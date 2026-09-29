@@ -158,6 +158,11 @@ let dependency_tables (circuit : circuit) =
       dependency_tables_cache := Some (circuit, tables);
       tables
 
+(* MZK-O R9: indexed wire lookup (moved up from below so every
+   lowering-path caller can use it). First-wins: matches wire_by_id
+   (List.find_opt) exactly. *)
+let wire_by_id_tables tables id = Hashtbl.find_opt tables.wires_by_id id
+
 let wire_producers circuit wire_id =
   Hashtbl.find_opt (dependency_tables circuit).producers_by_wire wire_id
   |> Option.value ~default:[]
@@ -687,10 +692,20 @@ let unique_strings values =
            Hashtbl.add seen value ();
            true))
 
+(* MZK-O R9: linear duplicate detection (was O(n^2) via per-value
+   recount with polymorphic equality: ~20min CPU on the 54K-op S3
+   twin). Output identical: values occurring more than once, in
+   first-occurrence order, deduplicated. *)
 let duplicate_strings values =
+  let counts = Hashtbl.create 16 in
+  List.iter
+    (fun value ->
+      Hashtbl.replace counts value
+        (1 + (Hashtbl.find_opt counts value |> Option.value ~default:0)))
+    values;
   values
   |> List.filter (fun value ->
-         List.length (List.filter (( = ) value) values) > 1)
+         Hashtbl.find_opt counts value |> Option.value ~default:0 > 1)
   |> unique_strings
 
 let issue ?wire_id ?instruction_id ?field ?expected ?observed ~category
@@ -2653,7 +2668,7 @@ let length_property_static_fixed_bytes_receiver instruction receiver_wire_id =
   | _ -> false
 
 let vector_typed_wire circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | Some wire -> Option.is_some (wire_vector_element_type wire)
   | None -> false
 
@@ -2987,7 +3002,7 @@ let fixed_bytes_supported_receiver instruction wire_id =
   || fixed_bytes_return_receiver instruction wire_id
 
 let fixed_bytes_typed_wire circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | Some wire -> Option.is_some (bytes_width_of_type wire.typ)
   | None -> false
 
@@ -3014,7 +3029,7 @@ let vector_return_receiver instruction wire_id =
 
 let vector_wire_same_static_shape circuit source_wire_id output_wire_id =
   match
-    (wire_by_id circuit.wires source_wire_id, wire_by_id circuit.wires output_wire_id)
+    (wire_by_id_tables (dependency_tables circuit) source_wire_id, wire_by_id_tables (dependency_tables circuit) output_wire_id)
   with
   | Some source_wire, Some output_wire -> (
       match
@@ -3100,7 +3115,7 @@ let wire_vector_return_field_byte_widths (wire : wire) =
           vector_field_byte_widths ~element_type ~count)
 
 let vector_public_input_return_blocker circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | Some wire when vector_public_input_return_only circuit wire_id -> (
       match wire_vector_return_field_byte_widths wire with
       | Error reason -> Some reason
@@ -3159,8 +3174,6 @@ let field_identity_receiver instruction wire_id =
   | Some (identity_type, source_wire_id, _output_wire_id) ->
       String.equal identity_type "Field" && String.equal source_wire_id wire_id
   | _ -> false
-
-let wire_by_id_tables tables id = Hashtbl.find_opt tables.wires_by_id id
 
 let raw_data_wire_id_tables tables wire_id =
   match wire_by_id_tables tables wire_id with
@@ -3395,14 +3408,14 @@ let field_ledger_write_receiver circuit instruction wire_id =
   | _ -> false
 
 let native_scalar_field_wire_id circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | Some wire -> wire.typ = Some "Field" && wire.usage = Some "COMPUTATIONAL-X"
   | None -> false
 
 let selected_branch_ledger_write_target_supported circuit output_wire_id =
   List.mem output_wire_id circuit.ledger_write_wire_ids
   &&
-  match wire_by_id circuit.wires output_wire_id with
+  match wire_by_id_tables (dependency_tables circuit) output_wire_id with
   | Some { typ = Some "Boolean"; _ } -> true
   | Some { typ = Some typ; _ } when String.starts_with ~prefix:"Uint<" typ ->
       true
@@ -3537,7 +3550,7 @@ let field_vector_includes_needle_receiver circuit instruction wire_id =
                 match json_string_value "receiverType" payload with
                 | Some receiver_type -> vector_element_type (Some receiver_type)
                 | None -> (
-                    match wire_by_id circuit.wires receiver_wire_id with
+                    match wire_by_id_tables (dependency_tables circuit) receiver_wire_id with
                     | Some wire -> wire_vector_element_type wire
                     | None -> None))
           in
@@ -3545,7 +3558,7 @@ let field_vector_includes_needle_receiver circuit instruction wire_id =
             match json_string_value "needleType" payload with
             | Some _ as typ -> typ
             | None -> (
-                match wire_by_id circuit.wires needle_wire_id with
+                match wire_by_id_tables (dependency_tables circuit) needle_wire_id with
                 | Some wire -> wire.typ
                 | None -> None)
           in
@@ -3553,7 +3566,7 @@ let field_vector_includes_needle_receiver circuit instruction wire_id =
             match json_int_value "receiverVectorLength" payload with
             | Some count -> count > 0
             | None -> (
-                match wire_by_id circuit.wires receiver_wire_id with
+                match wire_by_id_tables (dependency_tables circuit) receiver_wire_id with
                 | Some wire -> (
                     match wire.occurs_count with
                     | Some count -> count > 0
@@ -3569,7 +3582,7 @@ let field_vector_includes_needle_receiver circuit instruction wire_id =
           && vector_length_static
           && field_typed_wire circuit needle_wire_id
           &&
-          (match wire_by_id circuit.wires output_wire_id with
+          (match wire_by_id_tables (dependency_tables circuit) output_wire_id with
           | Some wire -> wire.typ = Some "Boolean"
           | None -> false)
       | _ -> false)
@@ -3692,7 +3705,7 @@ and fixed_bytes_assignment_byte_split_only_with_seen circuit seen instruction
   match assignment_source_and_output instruction with
   | Some (source_wire_id, output_wire_id) when String.equal source_wire_id wire_id
     -> (
-      match wire_by_id circuit.wires source_wire_id with
+      match wire_by_id_tables (dependency_tables circuit) source_wire_id with
       | Some source_wire -> (
           match source_wire.typ with
           | Some typ
@@ -3722,7 +3735,7 @@ let fixed_bytes_reference_byte_split_only circuit instruction wire_id =
   fixed_bytes_reference_byte_split_only_with_seen circuit [] instruction wire_id
 
 let fixed_bytes_public_input_byte_split_only circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | Some wire when Option.is_some (bytes_width_of_type wire.typ) -> (
       match wire_consumers circuit wire_id with
       | [] -> false
@@ -4203,7 +4216,7 @@ let set_wire_memory ctx ~binding_kind circuit wire_id widths indices =
   bump_wire_epoch ctx wire_id;
   Hashtbl.replace ctx.wire_indices wire_id indices;
   Hashtbl.replace ctx.wire_widths wire_id widths;
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | None -> add_ir_source_blocker ctx "official-irsource-wire-unresolved"
   | Some wire ->
       ctx.memory_layout_rev <-
@@ -4540,7 +4553,7 @@ let data_constr_expected_argument_types = function
   | _ -> None
 
 let data_constr_wire_type circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | None -> None
   | Some wire -> wire.typ
 
@@ -4658,11 +4671,11 @@ let witness_callback_return_inputs circuit =
                        match List.assoc_opt "type" fields with
                        | Some (`String typ) -> Some typ
                        | _ -> (
-                           match wire_by_id circuit.wires output_wire_id with
+                           match wire_by_id_tables (dependency_tables circuit) output_wire_id with
                            | Some wire -> wire.typ
                            | None -> None))
                    | _ -> (
-                       match wire_by_id circuit.wires output_wire_id with
+                       match wire_by_id_tables (dependency_tables circuit) output_wire_id with
                        | Some wire -> wire.typ
                        | None -> None)
                  in
@@ -4689,7 +4702,7 @@ let map_lookup_selected_value_inputs circuit =
                    match json_string_value "expressionType" payload with
                    | Some _ as typ -> typ
                    | None -> (
-                       match wire_by_id circuit.wires output_wire_id with
+                       match wire_by_id_tables (dependency_tables circuit) output_wire_id with
                        | Some wire -> wire.typ
                        | None -> None)
                  in
@@ -4716,7 +4729,7 @@ let map_lookup_snapshot_commitment_inputs circuit =
                    match json_string_value "keyType" payload with
                    | Some _ as typ -> typ
                    | None -> (
-                       match wire_by_id circuit.wires key_wire_id with
+                       match wire_by_id_tables (dependency_tables circuit) key_wire_id with
                        | Some wire -> wire.typ
                        | None -> None)
                  in
@@ -4724,7 +4737,7 @@ let map_lookup_snapshot_commitment_inputs circuit =
                    match json_string_value "expressionType" payload with
                    | Some _ as typ -> typ
                    | None -> (
-                       match wire_by_id circuit.wires output_wire_id with
+                       match wire_by_id_tables (dependency_tables circuit) output_wire_id with
                        | Some wire -> wire.typ
                        | None -> None)
                  in
@@ -4732,7 +4745,7 @@ let map_lookup_snapshot_commitment_inputs circuit =
                  | Some (declared_key_type, declared_value_type)
                    when Some declared_key_type = key_type
                         && Some declared_value_type = expression_type -> (
-                     match wire_by_id circuit.wires map_wire_id with
+                     match wire_by_id_tables (dependency_tables circuit) map_wire_id with
                      | Some wire when map_shaped_type wire.typ -> (
                          match
                            ( field_byte_widths_for_type key_type,
@@ -4765,7 +4778,7 @@ let map_lookup_selected_entry_commitment_inputs circuit =
                    match json_string_value "keyType" payload with
                    | Some _ as typ -> typ
                    | None -> (
-                       match wire_by_id circuit.wires key_wire_id with
+                       match wire_by_id_tables (dependency_tables circuit) key_wire_id with
                        | Some wire -> wire.typ
                        | None -> None)
                  in
@@ -4773,7 +4786,7 @@ let map_lookup_selected_entry_commitment_inputs circuit =
                    match json_string_value "expressionType" payload with
                    | Some _ as typ -> typ
                    | None -> (
-                       match wire_by_id circuit.wires output_wire_id with
+                       match wire_by_id_tables (dependency_tables circuit) output_wire_id with
                        | Some wire -> wire.typ
                        | None -> None)
                  in
@@ -4781,7 +4794,7 @@ let map_lookup_selected_entry_commitment_inputs circuit =
                  | Some (declared_key_type, declared_value_type)
                    when Some declared_key_type = key_type
                         && Some declared_value_type = expression_type -> (
-                     match wire_by_id circuit.wires map_wire_id with
+                     match wire_by_id_tables (dependency_tables circuit) map_wire_id with
                      | Some wire when map_shaped_type wire.typ -> (
                          match
                            ( field_byte_widths_for_type key_type,
@@ -4890,7 +4903,7 @@ let wire_proof_input_plan ~public circuit (wire : wire) : wire_proof_input_plan 
     | Ok widths -> Wire_widths (widths, None))
 
 let wire_proof_input_plan_widths ~public circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | None -> None
   | Some wire -> (
       match wire_proof_input_plan ~public circuit wire with
@@ -4909,7 +4922,7 @@ let initialize_proof_inputs ctx circuit =
       widths
   in
   let initialize_wire ~binding_kind ~public wire_id =
-    match wire_by_id circuit.wires wire_id with
+    match wire_by_id_tables (dependency_tables circuit) wire_id with
     | None -> add_ir_source_blocker ctx "official-irsource-proof-input-unresolved"
     | Some wire -> (
         match wire_proof_input_plan ~public circuit wire with
@@ -5211,7 +5224,7 @@ let lower_persistent_hash_instruction ctx circuit instruction =
       add_ir_source_blocker ctx "official-irsource-persistent-hash-payload-missing"
 
 let wire_type circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | None -> None
   | Some wire -> wire.typ
 
@@ -5468,7 +5481,7 @@ let lower_conditional_instruction ctx circuit instruction =
                           Error
                             "official-irsource-conditional-constant-width-mismatch"
                       | None -> (
-                          match wire_by_id circuit.wires wire_id with
+                          match wire_by_id_tables (dependency_tables circuit) wire_id with
                           | Some wire
                             when wire.role = Some Constant
                                  && wire.typ = Some typ ->
@@ -6481,7 +6494,7 @@ let emit_constant_fixed_bytes_slice_from_decl ctx circuit instruction
   match source_type with
   | None -> false
   | Some source_type -> (
-      match wire_by_id circuit.wires source_wire_id with
+      match wire_by_id_tables (dependency_tables circuit) source_wire_id with
       | Some wire
         when wire.role = Some Constant && wire.typ = Some source_type -> (
           match parse_byte_constant ~expected_width:source_width wire.constant_value with
@@ -6694,7 +6707,7 @@ let compile_time_fixed_bytes_for_wire ctx circuit wire_id typ =
           | Some _ ->
               Error "official-irsource-bytes-concat-component-width-mismatch"
           | None -> (
-              match wire_by_id circuit.wires wire_id with
+              match wire_by_id_tables (dependency_tables circuit) wire_id with
               | Some wire
                 when wire.role = Some Constant && wire.typ = Some typ ->
                   parse_byte_constant ~expected_width:width wire.constant_value
@@ -7984,7 +7997,7 @@ let lower_binary_op_instruction ctx circuit instruction =
   | None -> add_ir_source_blocker ctx "official-irsource-binary-op-payload-missing"
 
 let wire_role circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | None -> None
   | Some wire -> wire.role
 
@@ -8027,12 +8040,12 @@ type map_lookup_wire_role_resolution =
   | Map_lookup_wire_role_supported of wire_role option
 
 let map_lookup_wire_role_resolution circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | None -> Map_lookup_wire_unresolved
   | Some _ ->
       let map_wires =
         equivalent_reference_wire_ids circuit wire_id
-        |> List.filter_map (wire_by_id circuit.wires)
+        |> List.filter_map (wire_by_id_tables (dependency_tables circuit))
         |> List.filter (fun (wire : wire) -> map_shaped_type wire.typ)
       in
       if map_wires = [] then Map_lookup_wire_not_map
@@ -8045,7 +8058,7 @@ let map_lookup_wire_role_resolution circuit wire_id =
         | Some wire -> Map_lookup_wire_role_supported wire.role
         | None ->
             let role =
-              match wire_by_id circuit.wires wire_id with
+              match wire_by_id_tables (dependency_tables circuit) wire_id with
               | Some wire when map_shaped_type wire.typ -> wire.role
               | _ -> (List.hd map_wires).role
             in
@@ -8489,7 +8502,7 @@ let map_insert_structured_output_policy =
 let map_insert_map_wire circuit instruction map_name =
   let output_candidates =
     instruction.output_wire_ids
-    |> List.filter_map (wire_by_id circuit.wires)
+    |> List.filter_map (wire_by_id_tables (dependency_tables circuit))
   in
   match
     output_candidates |> List.find_opt (fun wire -> map_shaped_type wire.typ)
@@ -8509,7 +8522,7 @@ let map_insert_map_wire_id circuit instruction map_name =
 let map_insert_map_wire_ledger_write circuit wire_id =
   List.mem wire_id circuit.ledger_write_wire_ids
   ||
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | Some { role = Some Ledger_write; _ } -> true
   | _ -> false
 
@@ -8591,7 +8604,7 @@ let map_insert_supported_shape_blockers circuit instruction payload =
         (match map_wire_id with
         | None -> [ "official-irsource-map-insert-map-output-missing" ]
         | Some wire_id ->
-            (match wire_by_id circuit.wires wire_id with
+            (match wire_by_id_tables (dependency_tables circuit) wire_id with
             | Some wire when map_shaped_type wire.typ -> []
             | Some _ -> [ "official-irsource-map-insert-map-wire-not-map" ]
             | None -> [ "official-irsource-map-insert-map-output-unresolved" ])
@@ -8973,7 +8986,7 @@ let lower_assign_instruction ctx circuit instruction =
               set_wire_memory ctx ~binding_kind:"assignment-output" circuit
                 output_wire_id widths output_indices;
               if List.mem output_wire_id circuit.ledger_write_wire_ids then (
-                match wire_by_id circuit.wires output_wire_id with
+                match wire_by_id_tables (dependency_tables circuit) output_wire_id with
                 | None ->
                     add_ir_source_blocker ctx "official-irsource-wire-unresolved"
                 | Some output_wire ->
@@ -8998,7 +9011,7 @@ let lower_return_instruction ctx circuit instruction =
               | Some reason -> add_ir_source_blocker ctx reason
               | None -> add_ir_source_blocker_or_defer ctx reason)
           | Ok source_indices -> (
-              match wire_by_id circuit.wires source_wire_id with
+              match wire_by_id_tables (dependency_tables circuit) source_wire_id with
               | None ->
                   List.iter
                     (fun source_index ->
@@ -9462,7 +9475,7 @@ let validate_branch_ledger_write_selection ctx circuit pair =
         Ok native_field_identity_byte_widths
     | result -> result
   in
-  match wire_by_id circuit.wires output_wire_id with
+  match wire_by_id_tables (dependency_tables circuit) output_wire_id with
   | None -> Error "official-irsource-wire-unresolved"
   | Some output_wire -> (
       match
@@ -9573,7 +9586,7 @@ let branch_working_target_supported circuit wire_id =
       false
 
 let branch_working_target_is_search_index ctx circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
   | Some { value_name = Some value_name; _ } ->
       string_list_contains value_name ctx.search_index_compacts
   | Some _ | None -> false
@@ -10332,7 +10345,7 @@ let lower_branch_return_reject_instruction ctx circuit instruction =
                       emit_assert ~source_instruction:instruction ctx
                         assertion_index;
                       (match
-                         wire_by_id circuit.wires
+                         wire_by_id_tables (dependency_tables circuit)
                            arm.branch_return_reject_return_wire_id
                        with
                       | None ->

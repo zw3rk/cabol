@@ -67692,8 +67692,8 @@ let test_midnight_r7_inspect_probes_lower_no_deferral _ =
 
 (* MZK-O R9: dyn-if lowers end-to-end (the R7 deferral witness is now
    the positive leg): plan blocks nothing with zero codes, and the
-   draft/wire/encoder/emitter renders carry no unlowered tokens with
-   the encoder ungated. *)
+   draft/wire/encoder renders carry no unlowered tokens with the
+   encoder ungated (emitter render is CLI evidence, see NOTE below). *)
 let test_midnight_r7_dyn_if_lowers _ =
   let ir, plan = r7_plan_of_golden "r7_dyn_if_defer" in
   let blocked, codes = r7_plan_codes_and_blocked plan in
@@ -67716,10 +67716,11 @@ let test_midnight_r7_dyn_if_lowers _ =
   in
   assert_not_contains "encoder emits no parametrized fallback for dyn-if"
     "encode.unsupported." direct_raw_encoder
-(* NOTE: the emitter render (render_official_text, ~35s CPU over 8600
-   instructions) is deliberately not in-suite: under host contention it
-   risks the 600s per-test timeout. End-to-end emitter lowering is
-   proven by CLI evidence instead (R9 report Item 3: exit 0,
+(* NOTE: the emitter render (render_official_text, ~15s CPU over 8600
+   instructions on top of a ~36s-CPU leg) is deliberately not
+   in-suite: under host contention the full leg risks the 600s
+   per-test timeout. End-to-end emitter lowering is proven by CLI
+   evidence instead (R9 report Item 3: exit 0,
    readyForRawEncoder=true, 8720 typed instructions, zero blockers). *)
 
 let r7_loop_temps_of_ir (ir : Cabol_midnight.Midnight_ir.t) =
@@ -67889,10 +67890,14 @@ ENTRY-POINT RUN USING SEARCH-TEXT LIMIT-VALUE.
 END CONTRACT PROBE-INSPECT-REPL-DYNLOOP.
 |}
 
-(* NOTE: plan-level only, deliberately not in examples/ or golden dirs:
-   the full emit pipeline over 512 unrolled inspect preludes hits the
-   IrSource retry-loop convergence follow-up (same class as dyn-if);
-   the plan itself must still wire. *)
+(* NOTE (MZK-O R9): in-suite legs stay plan-level, deliberately not in
+   examples/ or golden dirs. Both twins now converge full-emit (R9
+   Item 4 CLI evidence: tally exit 0, blocked=[], readyForRawEncoder,
+   27176 instrs / 26154 wires, zero blockers — replacing twin likewise;
+   enablers: Item-1 worklist + indexed wire lookup + linear duplicate
+   detection), but at ~7min CPU each they cannot fit the 600s in-suite
+   budget under host contention, so full-emit stays CLI evidence (see
+   R9 report) while the plan wiring remains pinned here. *)
 let test_midnight_r7_dynloop_twin_wires (name, source, temp_prefix) _ =
   let program = parse_source ~filename:(name ^ ".cabol") source in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
