@@ -355,6 +355,33 @@ Ordered by dependency and evidence risk:
    pass, 0 errors, 0 failures, 1 INCONCLUSIVE** (group-27 lifecycle
    600s timeout; controller solo rerun per convention). Report:
    `implementer/midnight-r7/REPORT.md`.
+   **2026-09-29 progress (S2/S3 CONVERGENCE COMPLETE — MZK-O R9):**
+   commits `04b3cc6e0` (dependency-driven worklist replaces the
+   rescan-everything retry loop — per-wire fact epochs, fail-closed
+   Tarjan-SCC cycle code `official-irsource-dependency-cycle`,
+   byte-identical by construction, 9/9 goldens), `add786f41` (paren-atom
+   strip-and-retry re-applied inside the decl/synthetic atomic lookups —
+   the R7 fix that was blocked only by the retry loop; producer/Compact
+   byte-identical), `68390be16` (dyn-if/EVALUATE/MATCHING enablement —
+   exactly one golden flipped deferral→positive; S2 dynamic-loop-temps
+   row → Implemented; SITE legs retargeted to undeclared witnesses),
+   `fb1c010dd` (S3-twin full-emit: both 512-prelude inspect twins
+   converge — tally 27,176 instrs/437s CPU, replacing 32,808/445s, zero
+   blockers; enablers: indexed `wire_by_id_tables` (first-wins, 41
+   sites) + linear `duplicate_strings`, both semantics-preserving; too
+   slow for the 600s in-suite budget → CLI evidence, plan-level legs
+   kept). Perf budgets hold: dynif 206s CPU < 300s cap; dyn-until
+   end-to-end 41% faster (24.3s→14.3s). Full gate: **708 tests, 707
+   pass + 1 INCONCLUSIVE** (lifecycle 600s in-suite; controller solo
+   rerun OK in **1249s** — Ran: 708, OK, Skip: 707). Convention note
+   (controller, root-caused this round): OUnit2 enforces per-test
+   deadlines (Short=600s) **only under worker-based runners**; the solo
+   rerun convention is `OUNIT_RUNNER=sequential` (the default runner
+   runs in-process and cannot interrupt a test mid-call — a `processes`
+   rerun kills the lifecycle at 600s and reports a spurious failure).
+   Scaling debt recorded: `lode/DEBT.md` DEBT-MID-EMIT1/2
+   (`instruction_by_id` quadratic, worklist skip-check). Report:
+   `implementer/midnight-r9/REPORT.md`.
 3. **MZK-P:** broaden generated property replay — ABI-driven value/output
    generation, broader map read-modify scenarios, standalone replay, shrink
    integration.
