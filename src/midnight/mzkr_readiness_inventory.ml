@@ -296,9 +296,13 @@ let state_data =
            (blocked-state pinned, upstream-watch filed)";
           "S6 target evolution buffer deferred: needs v3/ledger-8 (MZK-Q \
            CLI/LSP closed R8 + aa838abc9)";
-          "official proof-runner gate: no audited binary yet (R12 Item 4 \
-           pending); serializer/proof-tool audited-executed 2026-09-29";
-          "Compact/direct comparison fixtures absent";
+          "official proof-runner gate: audited-executed 2026-09-29 \
+           via Route A in-process adapter 0.7.0 (audit exit 0, \
+           officialZkir:true); serializer/proof-tool audited-executed \
+           2026-09-29";
+          "Compact/direct comparison fixtures landed advisory \
+           (compactc 0.31.1 managed references; comparison executes to \
+           byte-mismatch-present; required-flip is controller-owned)";
         ];
     };
   ]
