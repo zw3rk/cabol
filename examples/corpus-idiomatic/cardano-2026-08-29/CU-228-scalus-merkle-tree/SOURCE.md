@@ -23,7 +23,10 @@ provenance; each lane re-verified independently (70/70 provenance_ok).
 ## pascard
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.pascard
-- Purpose (header): none (library module - no validator or script purpose declared in source; the single export verifyMe
+## pascard
+
+- Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.pascard
+- Purpose (header): none (library module - no validator or script purpose declared in source; the single export verifyMembership is purpose-agnostic, so no purpose clause is written)
 - Provenance verified by lane: yes
 
 ## adabasic

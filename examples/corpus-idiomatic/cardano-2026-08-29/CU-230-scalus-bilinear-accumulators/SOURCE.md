@@ -23,7 +23,10 @@ provenance; each lane re-verified independently (70/70 provenance_ok).
 ## pascard
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard
-- Purpose (header): none (library module - no validator or script purpose declared in source; both exports are purpose-a
+## pascard
+
+- Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard
+- Purpose (header): none (library module - no validator or script purpose declared in source; both exports are purpose-agnostic Boolean functions, so no purpose clause is written)
 - Provenance verified by lane: yes
 
 ## adabasic
