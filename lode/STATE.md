@@ -56,7 +56,8 @@
   separately and never overwrite the canonical Valid receipt. Evidence accepts
   only the exact current-flake Nix proof-tools output. Nix vendor path locks are
   sealed as final source trees bound to the manifest-declared pins.
-- **Midnight/ZKIR:** in-progress second compiler target (condensed status
+- **Midnight/ZKIR:** second compiler target; S7 release-readiness inventory
+  all-Green as of 2026-09-30 (R12/R13; condensed status + readiness record
   below).
 
 ## Blaster dual-path vocabulary and registry
