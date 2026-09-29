@@ -67525,6 +67525,11 @@ let test_midnight_mzk_r_matrix_closure _ =
       assert_equal ~msg:"mzk-r comparison fixtures green" Inventory.Green
         gate.status
   | None -> assert_failure "mzk-r matrix covers g-comparison-fixtures");
+  (match Inventory.find_gate "g-state-transcription" with
+  | Some gate ->
+      assert_equal ~msg:"mzk-r state transcription green" Inventory.Green
+        gate.status
+  | None -> assert_failure "mzk-r matrix covers g-state-transcription");
   let datum key =
     match Inventory.find_datum key with
     | Some datum -> datum.values

@@ -184,15 +184,16 @@ let gates =
     {
       id = "g-state-transcription";
       title = "S7 lode/STATE.md transcription";
-      status = Controller;
+      status = Green;
       blocker = None;
-      owner = Some "controller closeout";
+      owner = None;
       evidence =
-        "state_data below assembles the exact record (shapes, commands, \
-         artifacts, versions, verification, gaps); transcription into \
-         lode/STATE.md is controller-owned (lode/ out of implementor \
-         ACL). R5 G1/G2/G3 already closed by controller (e5a54f638, \
-         e069d0643, 666cbb893).";
+        "Controller closeout transcription landed as 71cc3858e \
+         (docs(midnight): S7 STATE.md transcription — R12/R13 executed \
+         truth): matrix 11G/0B/1C -> all-Green, known gaps re-stated to \
+         post-R12 truth, audited tool instances recorded (zkir 2.1.0 \
+         rebuilt + audit byte-identical, Route A proof-runner adapter \
+         0.7.0, compactc 0.31.1 advisory comparison fixtures).";
     };
   ]
 
