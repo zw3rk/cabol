@@ -1,0 +1,65 @@
+# LIMITATIONS — CU-064-cardano-ambassador-tool-validators
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- LIMITATIONS.md not written: it is a second file outside this lane's one-artifact constraint; the full CBL-26/CBL-28 gap record and net-acceptance sentence live in the artifact banner for the controller to mirror into the unit LIMITATIONS.md (A10).
+- SOURCE.md/VERIFICATION.md not written (same one-file constraint; controller infrastructure).
+- No parse/build run — forbidden by the ask; controller verifies (checklist A6 expects exit-1 on locked forms from the pre-lock route).
+- Artifact accepts nothing by design (fail-closed reject-all on the inexpressible burn legs); this is the recorded posture, not a route failure.
+- Sibling ambassador-tool validators (oracle, counter, member, etc.) are outside the corpus row's single pinned path and are not rendered; only proposal/spend.ak is the unit subject.
+
+Lane uncertainties for the reviewer: cocktail's own source (policy_only_minted_token, value_policy_info) is not in the pinned snapshot (aiken.lock lists only stdlib+vodka; no vendored copy anywhere in the corpus); its semantics are pinned from usage sites spend.ak:21-23, the repo spec spec/5_proposal/spend.md:16-18, and the repo tests validators/tests/proposal/spend.ak:19-123 — stated as such in the banner. base-commit recorded as the campaign pin 2c2700dcc... (style-guide/precedent value; git commands forbidden this ask, so HEAD not re-checked). Lane id w5-cu-064-cabol follows the W1-W4 artifact practice (w<wave>-cu-<nnn>-cabol); CBL-30(2)'s 'wave-<unit-slug>-cabol' wording could alternatively admit wave-cu-064-cardano-ambassador-tool-validators-cabol. Parser/compile verification NOT run (forbidden); locked tagged-LINKAGE forms are expected accepted-pending-route per style-guide checklist A6.
+
+## pascard
+
+- Whole source policy inexpressible on the locked pascard surface; expressible subset is the spending program shell alone (header records this per PAS-19).
+- Oracle leg dropped: no reference-input accessor, no find-with-predicate scan, no Option handling (PAS-15(6), (8)); no Value quantity lookup (PAS-15(12)); no inline-datum decode form.
+- Own-input lookup by output reference (find_input, spend.ak:19) dropped: inputs scan + Option (PAS-15(6), (8)).
+- Token-identity recovery (value_policy_info, spend.ak:21-22) dropped: Value operation (PAS-15(12)).
+- Mint burn check (policy_only_minted_token with -1, spend.ak:23) dropped: no evidenced mint accessor (PAS-11; PAS-15(11), (12)); negative quantity and no-other-policy confinement unspellable; FC04 MintsExactlyOne/AuthoritySpent are minting-purpose forms, not reused under spending (CU-084 twin disposition).
+- Validator parameter oracle_nft: PolicyId has no surface form; no datum-relocation (would change trust model) and no placeholder const fabricated (PAS-21(3), A7).
+- No datum record declared: Option<ProposalDatum> envelope unspellable (PAS-15(8)) and ProposalDatum's receiver: Address / metadata: Data are outside evidenced field types (PAS-04, PAS-15(10)); a typed-datum shell would add a Just/shape rejection the source does not make.
+- No redeemer enum exists in the source; PAS-18 constructor-order preservation not applicable (recorded).
+- Net acceptance relation: artifact strictly weaker than source (bare accept accepts a strict superset; source rejects when any expect/leg fails); no leg stronger - a recorded deviation, not a silence (PAS-19(c)).
+- Parse gate NOT run by this lane (ask forbids builds/parsers; plan L-4/A5) - controller must run 'dune exec pascard -- parse <artifact>' and record VERIFICATION.md.
+
+Lane uncertainties for the reviewer: 1) The cocktail dependency (value_policy_info, policy_only_minted_token) is NOT vendored in the pinned snapshot (aiken.lock lists only stdlib v2.2.0 + vodka 0.1.13; the corpus row records the same), so its helpers are characterized from use sites (spend.ak:21-23), the repo spec (spec/5_proposal/spend.md:16-18), and the pinned lib/utils.ak+types.ak only - the posture is unaffected since every leg is inexpressible on any reading, but the header's cocktail semantics are use-site grounding, not cocktail source. 2) PAS-19 says review sets the posture when the whole policy is inexpressible: the senior reviewer must confirm bare-accept fail-open (CU-084 precedent) is the intended rung here. 3) The units.jsonl note calls the cocktail helper scans 'expressible' (corpus-general sense); on the pascard locked surface they are below the expressive subset (PAS-15(6)/(8)/(12)) - wording difference is deliberate, not a contradiction.
+
+## adabasic
+
+- Whole policy fail-closed (ABA-22 rung b): oracle reference-input lookup (spend.ak:16-18, utils.ak:13-32), own-input resolution (:19), own-input value match (:21-22), mint burn gate (:23) all inexpressible; artifact accepts nothing, strictly stronger than the source on every input.
+- No iteration on the locked surface (ABA-13): the reference-input list scan (utils.ak:17-23) is a gap.
+- Value/token predicates unattested (ABA-20): value_policy_info, quantity_of==1, policy_only_minted_token unmapped.
+- No USES/DIM: source binds _datum unused (spend.ak:9); a stand-in ProposalDatumV1 decode would add a reject condition the source lacks (CU-085/CU-087/CU-060 posture).
+- oracle_nft PolicyId parameter recorded, not relocated: no parameter construct, no constant-literal spelling (FAM-2/ABA-16), no placeholder-const alternative (ABA-24); datum relocation would move trusted oracle selection into transaction data.
+- cocktail helper body unavailable in snapshot (aiken.lock: stdlib v2.2.0, vodka 0.1.13 only); burn-gate semantics from call site spend.ak:23 alone.
+- Source else(_) { fail } (spend.ak:26-28) realized by the SPENDING CONTEXT boundary (ABA-20: only spending sanctioned).
+- No SELECT CASE/REQUIRE added: source has no redeemer or datum condition; adding either would strengthen the policy beyond the source.
+- Header line 6 (source-sha256) is 81 columns - comment-only over-width, CU-041 header precedent.
+- Parse route NOT run (work order forbids parsers/builds; controller verifies): expect accepted-pending-route (A5/A6) at base 2c2700dcc; checks I ran were hash (shasum -a 256, matched twice), citation verification against source lines, and artifact structure greps (tabs, statement forms, indent).
+
+Lane uncertainties for the reviewer: 1) policy_only_minted_token semantics recorded from the call site alone (spend.ak:23): the cocktail package is not vendored in the snapshot and aiken.lock pins only stdlib v2.2.0 + vodka 0.1.13, so "mint solely that token at -1" is the call-site reading; net-relation wording hedges accordingly. 2) Bare top-level REJECT with no REQUIRE/SELECT mirrors the source's redeemer-less, datum-ignoring gate; shape attested by queued CU-060 and reviewed CU-084..087, but a degenerate always-reject policy is inherently a reviewer-confirm item. 3) No-USES rationale differs from CU-060's: here the datum exists upstream (ProposalDatum, types.ak:102-107) but is never read; a DIM would add a reject the source lacks (None-datum spends accepted upstream). Reviewer token left queued; reviewer fills it at acceptance.
+
+## karda
+
+- Reference-input, own-input-value, and mint-field TxInfo views do not exist on the locked surface (KRD-15(5)/(6)) — the oracle scan, token identification, and burn legs stay contract, not code.
+- No expect-failure decode or list.find-with-predicate vocabulary (KRD-15(4) family) — the typed OracleDatum/Option decodes stay contract.
+- Datum-less spending unattested (KRD-15(3)) — required-Just datum added; acceptance-moot because the body rejects every input.
+- PolicyId datum-field spelling module-owned (only PubKeyHash/POSIXTime attested) — gap recorded per CU-094/CU-124 convention.
+- Parameter relocated to output-datum configuration (KRD-19(3)) — instance/trust-model change, disclosed; differs from the AdaBasic sibling only by surface capability (its datum-less spending form), unit subject consistent, both reject-all.
+
+Lane uncertainties for the reviewer: 1) cocktail helpers (policy_only_minted_token, value_policy_info) are not vendored: aiken.lock pins only stdlib v2.2.0 + vodka 0.1.13 (verified first-hand), so the burn-gate reading is from the call site alone; the AdaBasic sibling records the same reading. 2) PolicyId's exact byte-width is not re-verified (stdlib not vendored); the artifact only claims the module owns the field spelling. 3) The karda surface check route was NOT run: the ask forbids parsers/compilers (controller verifies); per the style guide's verification note the base-commit route rejects the locked surface anyway, so A6 accepted-pending-route applies at the wave gate.
+
+## cardalog
+
+- All four source policy gates are unspellable on the locked surface; artifact is reject-all (entry with no clause) and must not be deployed in the source's place.
+- Spending-purpose boundary shell deliberately refused (would accept any spend of the proposal UTxO without the burn); rationale recorded in header.
+- No datum module imported: source never decodes its Option<ProposalDatum> datum; a stand-in module would fabricate an unused construct.
+- Accepted-pending-route per A6: locked-form artifact not checkable by today's cardalog route; per work order this lane ran no builds, parsers, or compilers (controller verifies).
+- No LIMITATIONS.md written: the ask restricts this lane to one artifact file; all gap/posture disclosure lives in the % header per the CU-060/CU-116 single-file convention.
+
+Lane uncertainties for the reviewer: 1. cocktail (value_policy_info, policy_only_minted_token) is not vendored in the snapshot (on-chain/aiken.lock:4-24 pins only stdlib v2.2.0 + vodka 0.1.13; no cocktail dir under on-chain/); its semantics are read from call sites alone, with the burn reading additionally grounded by the repo's own spec (spec/5_proposal/spend.md:16-18, 'Proposal token in own input is burnt') — a stronger ground than the sibling .abas had. 2. Base commit 2c2700dcc... cited from the sibling artifacts' headers (the ask prohibits git commands, so HEAD was not checked). 3. Reviewer field left 'queued' per CLG-19.1; controller fills after review.

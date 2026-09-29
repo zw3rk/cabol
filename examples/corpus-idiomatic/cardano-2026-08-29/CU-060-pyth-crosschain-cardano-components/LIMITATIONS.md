@@ -1,0 +1,76 @@
+# LIMITATIONS — CU-060-pyth-crosschain-cardano-components
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Reject-all: accepts nothing; strictly stronger than the source, which accepts fully-verified zero-withdrawals (CBL-28(b), CU-051/CU-001 posture) — stated in banner.
+- state.find reference-input scan (pyth_price.ak:23-24; state.ak:17-33) unrenderable: no reference-input probe in the shipped registry (CU-213 recorded it genuinely absent); Pyth datum unreachable.
+- is_active_withdraw_script (pyth_price.ak:26, 47-58) unrenderable: unreachable datum fields + no range-containment verb for interval.includes (CBL-18; CU-027 gap class).
+- is_trusted (pyth/message.ak:15-30, 55) unrenderable: trusted_signers live in the unreachable datum; spelled signature legs attest self-consistency only since the key rides in the message.
+- Certifying publish branch (pyth_price.ak:17-20) dropped at the LD-C3 single-ScriptInfo boundary; its RegisterCredential expect is unattested at the pin (CBL-09 no-guess).
+- Validator parameter pyth_id (pyth_price.ak:16) not relocated — its only consumers are gapped legs (CU-016/CU-048 convention); no policy-id literal fabricated.
+- Updates walk bound WS-MAX-UPDATES=16 is an artifact bound, not source policy (source list unbounded); exceeding rejects, never truncates (CU-213 idiom).
+- Aiken test blocks and helpers (pyth_price.ak:60-214) not translated — test scaffolding, not on-chain policy (CU-041 test-block disposition).
+- Not parsed or built by this lane (work order forbids it); locked forms expected rejected by today's route — accepted-pending-route per A6, controller verifies.
+
+Lane uncertainties for the reviewer: 1) REWARDING-INFO TAG 2: ScriptInfo position 2 (Rewarding) follows the Plutus V3/Aiken ledger encoding and the attested TAG 0 (Minting, CU-051) / TAG 1 (Spending, LOCK) siblings, but TAG 2 itself is a first use on this surface — reviewer should confirm. 2) Credential arm order (PubKey Constr 0 / Script Constr 1) rests on CU-117's accepted banner reading, not a primary encoding source. 3) The RegisterCredential tag inside Aiken's Certificate sum type was NOT verifiable at the pin (stdlib not mirrored in the corpus) — one reason publish is dropped, not guessed. 4) Dependency pin cited as corpus mirror dir 217b5917228b + aiken.lock etag 5b972db4…; the full dependency commit hash was not derivable from the mirror. 5) Per the work order this lane ran NO parser/build — layout checks were awk/grep text inspections only; artifact is accepted-pending-route per A6 and the controller verifies.
+
+## pascard
+
+- Certifying purpose unspellable (PAS-15(13)): publish leg (:17-20) reduced to header disclosure, no purpose clause written.
+- Rewarding purpose unspellable (PAS-15(13)): withdraw leg (:22-40) has no surface route; relation stated branch-wise.
+- Reference-input state lookup state.find (:23-24, lib/state.ak:17-33): no reference-input access, collection iteration (PAS-15(6)), or Option plumbing (PAS-15(8)).
+- Withdraw-script currency check (:25, :47-58): needs hash equality and disjunction (PAS-15(11)), list.any over pairs (PAS-15(6)), an interval-includes verb (PAS-10 evidences only Validity endpoint checks), and own-credential inspection (no form).
+- Price-message verification (:27-38): needs ByteArray decoding (no byte-array type), list iteration (PAS-15(6)), and a signature verb — PAS-13 evidences only the redeemer Sha256 predicate.
+- Net acceptance relation: strictly WEAKER than the source's withdraw branch; identical to the publish branch within its purpose; bare accept is documented fail-open (PAS-19(c)); posture left for senior review.
+- Pinned snapshot carries 12 Aiken files but not the pyth / pyth_state / pyth/message modules the validator imports (nor parser/types/*); those bodies are known only at use sites — the price-message signature scheme is not evidenced in the snapshot.
+- No datum record declared: the Pyth state is a reference-input inline datum, unreachable on this surface; PAS-18 has no redeemer constructor order to preserve.
+- Validator parameter pyth_id (state NFT policy id) neither instantiated nor fabricated (CU-025 treatment; a PAS-21(3) placeholder would mistype a PolicyId as a key hash and feed no expressible consumer).
+- Sibling validators pyth_state.ak / wormhole_state.ak and lib modules are outside the pinned path — disclosed dropped alternatives (CU-056 same-repo wording); SOURCE.md and LIMITATIONS.md were NOT written by this lane (the ask restricts writes to the one artifact file), so the controller should integrate this self-report into them.
+
+Lane uncertainties for the reviewer: 1) The corpus row (units.jsonl row 48, CC-0060) carries no explicit purpose field; the header purpose value 'certifying/rewarding + disclosure' follows the accepted CU-085 device — the controller may prefer different phrasing at integration. 2) Lane id w5-cu-060-pascard derived from PAS-21(2) and wave practice (w1-cu-0117-pascard, w4-cu-0085-pascard); grep found no pre-created W5 coverage row to match. 3) Program name PythCrosschainCardanoComponents is slug-derived per PAS-14; no WO file pins it (none exists for CU-060). 4) date 2026-09-29 self-pinned from the ask/W5-selection date. 5) Parse gate NOT run (ask + L-4 forbid); the identical-shape CU-085 artifact parsed clean per its r1 review — precedent, not a run. All source-line citations in the header were spot-verified at exact line numbers with awk during this ask.
+
+## adabasic
+
+- Purpose gap: only SPENDING CONTEXT is sanctioned (ABA-20 row 1); the source's certifying (publish, pyth_price.ak:17-20) and rewarding (withdraw, :22-39) legs are unspellable - both recorded fail-closed; artifact must not be deployed in the source's place.
+- Reference-input access and value/NFT predicates unexposed (ABA-08/ABA-20): the state.find lookup leg (pyth_price.ak:23-24, state.ak:17-33) cannot be stated.
+- Credential inspection and script-hash equality unexposed (ABA-20; no ScriptHash values or Script construction): the self-credential leg (pyth_price.ak:25-26, :47-58) cannot be stated.
+- Iteration gap (ABA-13): traversal of the updates redeemer list and deprecated_withdraw_scripts list (:27-38, :52-57) has no locked form.
+- Crypto gap: ed25519 verification is pre-lock-only (ABA-20); binary Wormhole framing parse and any byte-array literal spelling do not exist (FAM-2/ABA-16): message verification (pyth-lazer-cardano lib/pyth/message.ak:43-72) cannot be stated.
+- Validity-range gap: only Ctx.ValidityStart (lower bound) is exposed; the deprecated-script window and trusted-signer window both need full-range inclusion (interval.includes) - unspellable (ABA-08/ABA-20).
+- Parameter gap: pyth_id:StateId has no parameter construct; not relocated into a datum because that would move trusted state-NFT selection into transaction data and change the policy (ABA-24; CU-227 precedent); no CONST alternative exists (ABA-16).
+- Net acceptance relation: artifact accepts nothing (empty acceptance set; strictly stronger than the source on any shared input, exercised on a different purpose than either leg); source accepts certificate invocations carrying a stake registration of this script and withdrawals whose staking credential is the active or validity-covered deprecated withdraw script with every redeemer message passing framing/signature/trusted-signer verification within the tx validity range.
+- Parse check not run - prohibited for lanes by the ask; controller owns verification (expected accepted-pending-route at base 2c2700dc, HARNESS.md A5/A6).
+
+Lane uncertainties for the reviewer: Parser intentionally NOT run (ask forbids it; controller verifies) - expected accepted-pending-route at base 2c2700dc per HARNESS.md A5/A6. First adabasic artifact whose source has no spending purpose at all (W1-W4 precedents always rendered a spending leg); the purpose-header value 'certifying/rewarding (source validator has no spending purpose; both legs recorded fail-closed on the spending shell)' is a new phrasing inside the established parenthetical convention - reviewer should confirm. Lane id w5-cu-060-adabasic follows accepted w4-cu-0085-adabasic precedent rather than ABA-24(2)'s literal longer wave-<unit-slug>-adabasic form. Posture call (reject-all, not a partial leg render) is the one judgment to review against ABA-22. Dependency docs cited from vendored pyth-lazer-cardano/217b5917228b (aiken.lock pins 'main'), not the unit commit.
+
+## karda
+
+- No entry registered: source endpoints are certifying (publish) and rewarding (withdraw); no locked combinator exists for either (KRD-15(2)) and none may be fabricated as spending (CU-084/CU-104 disposition).
+- Publish RegisterCredential check, state.find reference-input fetch (strict NFT value check, script credential, inline datum), and Script-credential discrimination kept as contracts — no certificates/reference-input/value/datum views, no expect (KRD-15(4)-(6)).
+- Every-update message parse+verify universal kept as contract — no byte-level parsing or signature primitives on the surface; no weaker surrogate (e.g. non-empty check) fabricated; the units.jsonl-flagged VAA byte-parsing budget is unrendered.
+- Primary-OR-any-deprecated disjunction and list.any over Pair records unspellable — no attested scalar | (census over all 119 accepted .karda artifacts: zero code-line hits, re-verified excluding only comment lines), no Pair constrType; only the two arm kernels render.
+- interval.includes bound resolution (open/closed flags, infinities) gapped; kernels take resolved inclusive integers; infinite window bounds unrepresentable.
+- pyth_id (StateId = PolicyId) remains a named contract parameter — no datum module to relocate into on a non-spending path, no placeholder literal (KRD-12, KRD-19(3)).
+- Test scaffolding (source :60-214: test_tx, signer_ref_input, consts, six probes) not translated — host-side code.
+- Net acceptance relation (stated in artifact tail): neither weaker nor stronger as a policy; deploys nothing — accepts nothing and rejects nothing.
+- Route not run by this lane (L-4): `dune exec karda -- check` is controller-owned; artifact is accepted-pending-route per A6 (base-commit route rejects the locked surface per the style guide's verification note).
+
+Lane uncertainties for the reviewer: Provenance: ran `shasum -a 256` on the pinned source; output equals e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9 (controller pre-verified). Purpose token 'certifying+rewarding' follows CU-088's combined-source-purpose record (spending/minting); sibling languages may diverge — controller reconciles. interval.includes renders over already-resolved inclusive integers per CU-089; Aiken's inclusivity-flag/infinite-bound handling is the disclosed gap, so the kernel is exact only post-resolution and infinite window bounds have no spelling. KRD-16's pinned fence mappings do not directly apply: interval-on-interval containment is not a valid_after-style fence, and no sanctioned interval view exists at all, hence full parameter relocation. pyth/message.parse_and_verify lives in the aiken.lock-pinned external package (not vendored); its contract is taken from the pinned call site and sibling lib/wormhole/vaa.ak:45-59. Karda route NOT run (lane-forbidden, L-4): accepted-pending-route per A6; controller verifies.
+
+## cardalog
+
+- No certifying or rewarding purpose constructor exists on the locked locked head schema (only spending_script attested); both source legs are unrenderable and the purpose is never swapped to spending_script.
+- No reference-input read, no value/NFT predicate, no non-spent-output datum access: the state.find lookup leg (pyth_price.ak:23-24) is unrenderable.
+- No withdrawn-credential vocabulary: the expect Script(hash) and both active/deprecated script-hash equalities (pyth_price.ak:25-26, 47-58) are unrenderable.
+- No iteration over redeemer payload or state-carried pairs; no data-carried interval-inclusion relation (only tx_validity_start/2 over the tx's own validity field is attested).
+- No byte-slice framing comparison and no ed25519 (or any locked-surface) crypto relation: per-message verification (pyth_price.ak:27-38) is unrenderable.
+- Whole policy inexpressible, so posture is reject-all (CLG-17 rung (b)): acceptance set empty, strictly stronger than the source; the artifact must not be deployed in the source's place.
+- pyth_id: StateId parameter is recorded only — no datum relocation (no spending datum exists; trust-model change) and no policy-id literal fabricated (CLG-10).
+- Accepted-pending-route (A6): authored on the locked surface that today's check route still rejects (HARNESS.md baseline 2026-09-22); controller verifies the route.
+- Test scaffolding (pyth_price.ak:60-79, 121-214) not translated; no constants fabricated from the test literals (CLG-10).
+
+Lane uncertainties for the reviewer: Posture reconciliation risk: pilot-era CU-201 kept a succeed-always polymorphic _ScriptInfo head for a purpose-gapped source; this artifact follows the post-v1.1 W4 precedent CU-055 (reject-all with export kept) because the gapped checks gate real state transitions; the sibling AdaBasic artifact (written this wave, not touched by this lane) independently failed closed. The controller reconciles per unit. The pyth/pyth_state/state modules live in the pyth-lazer-cardano GitHub dependency (aiken.lock pins 'main'); the corpus snapshot carries it at repositories/pyth-network/pyth-lazer-cardano/217b5917228b/ and all dependency-file line cites (lib/pyth.ak, lib/pyth/message.ak) are from that snapshot, read this session — a different package snapshot could shift line numbers, not facts. No parser/build/compiler run (lane law): accepted-pending-route per A6; the controller's locked-route check is the gate. Reviewer field left 'queued' per CLG-19.1.

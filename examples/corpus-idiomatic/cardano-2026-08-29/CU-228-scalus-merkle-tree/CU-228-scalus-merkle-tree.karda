@@ -1,0 +1,136 @@
+/ unit-id: CU-228-scalus-merkle-tree
+/ corpus-row: CC-0228
+/ source-repo: scalus3/scalus
+/ source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+/ source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala
+/ source-sha256: 8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5
+/ license: Apache-2.0
+/ purpose: none (library module -- no validator or script purpose in source)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0228-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Merkle tree (Scalus, MerkleTree.scala), translated onto the
+/ locked Karda surface (locked FC01 fixture layer: slash comments
+/ and q-shaped bindings). The source is a crypto LIBRARY object,
+/ not a validator: one @Compile object MerkleTree (source lines
+/ 18-19) declaring no validator entry, no datum, no redeemer, and
+/ no script purpose, so the fixture's four-part validator skeleton
+/ has no counterpart here -- nothing is imported and no entry is
+/ exported, the recorded CU-084/085/086/087 library-row
+/ disposition.
+
+/ The module docstring fixes the pattern (source lines 8-17): a
+/ plain Merkle tree for static membership verification (line 8),
+/ built once from a known set of elements, supporting membership
+/ proofs only -- no insert/delete/append (lines 10-11) -- "the
+/ cheapest on-chain option when the set is static" (line 11).
+/ Membership proofs are interleaved, the same format as IMT:
+/ direction[1] + sibling[32] per level, D * 33 bytes for depth D
+/ (lines 13-14); the depth is derived from the proof length, so no
+/ depth parameter is needed (line 14); the cost is D + 1
+/ blake2b_256 calls for depth D (line 16).
+
+/ Row subject: the whole module is on-chain library code for
+/ consumer validators -- the membership-verification protocol is
+/ its entire content; no contract-free subject choice arises (no
+/ off-chain tx builder, native script, or wallet leg exists in the
+/ source to prefer or drop).
+
+/ Shape of the source (56 lines, two functions). verifyMembership
+/ (lines 30-36) takes the expected 32-byte root hash (lines
+/ 22-23), the element, and the interleaved proof, and states two
+/ require legs: the proof length must be a multiple of 33 (line
+/ 33, "MerkleTree: malformed proof length") and the recomputed
+/ root must equal the expected one (line 35, "MerkleTree: not a
+/ member"). Between the legs it derives the leaf hash
+/ blake2b_256(element) (line 31), the proof length
+/ lengthOfByteString(proof) (line 32), and the computed root
+/ merkleUp(proof, leafHash, BigInt(0), proofLen) (line 34).
+/ merkleUp (lines 42-55) walks from the leaf up to the root: at
+/ the end offset it returns the accumulated hash (line 48);
+/ otherwise it reads the direction byte
+/ indexByteString(proof, offset) (line 50), slices the 32-byte
+/ sibling sliceByteString(offset + 1, 32, proof) (line 51), and
+/ hashes the level pair in direction order --
+/ blake2b_256(appendByteString(hash, sibling)) for direction 0,
+/ blake2b_256(appendByteString(sibling, hash)) otherwise (lines
+/ 52-54) -- recursing with offset + 33 (line 55).
+
+/ Mapping -- what is kept as its contract, not as code. Every
+/ derivation leg sits outside the sanctioned locked construct set.
+/ Hashing: blake2b_256 (lines 31, 53-54) -- the sanctioned set has
+/ no hashing facility (the recorded CU-086 disposition for this
+/ library class; a survey of every accepted karda corpus artifact
+/ at this base commit run this session finds blake/sha/keccak
+/ only inside slash comments, never as code), and the
+/ sha256'-style traversal views are pre-lock route only
+/ (KRD-15(5)). Bytestring machinery: lengthOfByteString (line 32),
+/ indexByteString (line 50), sliceByteString (line 51), and
+/ appendByteString (lines 53-54) -- no byte-string length, index,
+/ slice, or append form is attested (same survey: zero code
+/ occurrences). Arithmetic: modInteger (line 33) -- comparisons
+/ and the +/ and &/ reductions are the sanctioned arithmetic; no
+/ modulo exists. Control: the direction branch (lines 52-54) is
+/ in-policy branching -- guard clauses replace branching and
+/ if/then/else is not sanctioned (KRD-07) -- and merkleUp's
+/ self-call (lines 48, 55) is recursion, unattested (unsupported
+/ general operations receive located refusals, KRD-13). No weaker
+/ surrogate replaces any of these: the walk is exactly what makes
+/ the membership decision sound, so it is kept as its contract.
+
+/ The module declares no datum type and no identity literal, so no
+/ datum module exists to import and the KRD-19(3) relocation
+/ default has no constrType record to relocate into. The derived
+/ quantities therefore arrive by parameter -- the proof-length
+/ remainder and the computed root, exactly the derivations kept as
+/ contract above -- while the expected root stays a parameter as
+/ in the source's own signature (line 30). The element parameter
+/ survives in no leg: without hashing the leaf never enters a
+/ comparison. A spendingValidator registration would fabricate an
+/ entry and a required-Just datum the source does not have
+/ (KRD-15(3)), and the frozen locked extension list is exactly
+/ module, imports:, constrType, cast, spendingValidator,
+/ exportValidator -- no combinator exists under which a library
+/ object's membership check could be registered at all, so the
+/ artifact records the gap and registers no entry (KRD-17
+/ no-export, the CU-085 posture for this class).
+
+/ What the locked surface does express is verifyMembership's two
+/ require decisions themselves, rendered as one pure Boolean
+/ conjunction over relocated parameters -- the family idiom of the
+/ CU-085 identity kernels and the CU-088 continuation checks:
+/ scalar comparisons and the scalar & conjunction over short
+/ per-leg bindings, one scalar Boolean result. 1b admits the
+/ membership claim; 0b rejects it.
+
+/ verifyMembership: the source function's two require legs (source
+/ lines 33 and 35), conjoined exactly as the source conjuncts
+/ them by sequencing. proofLengthRemainder is proofLen mod 33 --
+/ the modInteger arithmetic is the recorded gap above, so the
+/ remainder arrives derived elsewhere; computedRoot is
+/ merkleUp(proof, blake2b_256(element)) (lines 31, 34, 42-55) for
+/ the same reason; root is the source's own expected-root
+/ parameter (line 30). The source's require messages
+/ ("MerkleTree: malformed proof length", "MerkleTree: not a
+/ member") have no combinator require to carry them here and live
+/ in this comment.
+verifyMembership:{[proofLengthRemainder;computedRoot;root]
+  lengthAligned:proofLengthRemainder=0;
+  rootMatches:computedRoot=root;
+  member:lengthAligned&rootMatches;
+  member };
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ admits nothing on-chain -- it accepts nothing and rejects
+/ nothing. Against the source module (library functions, no
+/ validator of its own) the relation is neither weaker nor
+/ stronger as a policy: the source defines no endpoint of its
+/ own, its check lives only inside consumer validators that call
+/ verifyMembership, every decision leg with policy content that
+/ the locked surface can spell is rendered above rather than
+/ dropped, and the omissions are library machinery (hashing,
+/ byte-string length/index/slice/append, modulo, branching,
+/ recursion) -- never a weaker surrogate that accepts a membership
+/ claim the source would reject.

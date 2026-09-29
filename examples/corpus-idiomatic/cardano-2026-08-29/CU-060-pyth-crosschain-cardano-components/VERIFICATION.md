@@ -1,0 +1,43 @@
+# Verification — CU-060-pyth-crosschain-cardano-components
+
+- date: 2026-09-29
+- surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+- mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
+  accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
+  parsed-clean and their A3 sanction is the reviewer's call
+
+## cabol
+
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
+- exit: 1
+- mechanical state: parse-rejected-route-prelock
+- diagnostic: error: [CABOL-SYNTAX-ERROR] examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.cabol:199:36
+
+## pascard
+
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: name: PythCrosschainCardanoComponents
+
+## adabasic
+
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
+- exit: 1
+- mechanical state: parse-rejected-route-prelock
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.abas:95:1: [ABAS-E2101] TARGET requires a dotted target name
+- controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose header value onto one line; pins unchanged (verified from the fixed header)
+
+## karda
+
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
+- exit: 1
+- mechanical state: parse-rejected-route-prelock
+- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+
+## cardalog
+
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog, snapshot copy)
+- exit: 1
+- mechanical state: parse-rejected-route-prelock
+- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.clog:168:53-168:53: invalid character

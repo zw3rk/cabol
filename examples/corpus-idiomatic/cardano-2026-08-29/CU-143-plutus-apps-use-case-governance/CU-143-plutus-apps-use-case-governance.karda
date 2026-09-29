@@ -1,0 +1,244 @@
+/ unit-id: CU-143-plutus-apps-use-case-governance
+/ corpus-row: CC-0143
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/Governance.hs
+/ source-sha256: 82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0143-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ plutus-apps use-case governance (module docstring :19, haddock :69-71:
+/ the contract starts by producing tokens that represent voting rights;
+/ holders propose changes to the state and vote on them; after a
+/ deadline the voting ends and the proposal is rejected or accepted),
+/ spending side. The file's only on-chain subject is the state-machine
+/ transition (:183-208), compiled into the spending validator
+/ mkValidator (:156-158) through machine (:151-154) and deployed by
+/ typedValidator (:160-164); the new-law and add-vote endpoints
+/ (initLaw :222-226, addVote :219-220), the selectList schema
+/ (:120-122), the state-machine client (:167-168), the proposalContract
+/ driver (:229-244) and covIdx (:258-262) are off-chain Contract-monad
+/ host code, not policy - translated onto the locked Karda surface in
+/ the CU-138/CU-142/CU-145 sense: the on-chain validator subset is what
+/ is translated. machine builds SM.mkStateMachine Nothing (:152): the
+/ machinery's thread-token parameter is Nothing, whose
+/ threadTokenValueInner is const mempty (StateMachine/OnChain.hs:73-75,
+/ the pinned library copy at
+/ plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs), so the
+/ machinery adds no thread token of its own and the instance is
+/ identified by its script address alone.
+
+/ The instance is parameterized by Params (:125-132): baseTokenName,
+/ the stem the client derives each holder's voting token name from
+/ (mkTokenName :171-172 appends the holder's index; consumed at :225),
+/ initialHolders, the addresses receiving the voting tokens (:128,
+/ consumed by the transition :189-190 and the client :225), and
+/ requiredVotes, the ayes a proposal needs to pass (:130-131, consumed
+/ at :206). The spent datum is GovState (:96-102): { law :: Law,
+/ mph :: MintingPolicyHash, voting :: Maybe Voting }, where Law is a
+/ newtype over BuiltinByteString (:73), Voting (:89-94) carries
+/ proposal :: Proposal (:78-85: newLaw, tokenName, votingDeadline ::
+/ POSIXTime) and votes :: AssocMap.Map TokenName Bool. The redeemer is
+/ GovInput (:104-111) = MintTokens [TokenName] | ProposeChange Address
+/ Proposal | AddVote Address TokenName Bool | FinishVoting | Check.
+/ The new-law endpoint seeds the initial state GovState law mph Nothing
+/ with mph the validator's own forwarding minting policy hash (:223)
+/ locked with 1 lovelace (SM.runInitialise, :224).
+
+/ Source transitions, transition (:185-208); every other state and
+/ input combination is rejected (:208, the `_ -> Nothing` arm, the
+/ machinery's "S6" state-transition-invalid rejection,
+/ StateMachine/OnChain.hs:140):
+/ MintTokens tokenNames, from any state (the arm pattern GovState{mph}
+/   (:187) binds only the mph field every GovState carries): for each
+/   (addr, nm) pair of zip initialHolders tokenNames (:189-190) the
+/   transaction must pay one voting token votingValue mph nm -
+/   Value.singleton (mpsSymbol mph) nm 1 (:174-177) - to addr
+/   (:181, ownsVotingToken = mustPayToAddress), and must mint the
+/   summed tokens under mph with no Ada component (:191, mustMintValue
+/   over Value.noAdaValue); the state is unchanged. Pairwise zip
+/   truncates at the shorter list - a source-level fact, recorded.
+/ ProposeChange owner proposal, only from a state with
+/   voting == Nothing (:193): the transaction must pay one voting
+/   token under mph with the proposal's tokenName to owner (:194,
+/   ownsVotingToken); the state's voting opens at Voting proposal
+/   AssocMap.empty (:195).
+/ AddVote owner tokenName vote, only from a state with
+/   voting == Just (Voting p oldMap) (:197): the transaction must pay
+/   one voting token under mph with tokenName to owner (:200) and
+/   validate strictly before the proposal's deadline - 1 (:199,
+/   mustValidateInTimeRange over Interval.lessThan; the pinned
+/   ValidityInterval.lessThan s = ValidityInterval Nothing (Just s),
+/   an exclusive upper bound [-infty,s), plutus-tx-constraints .../
+/   ValidityInterval.hs:78-82); the vote joins the map (:198,
+/   AssocMap.insert) and the state keeps the proposal.
+/ FinishVoting, only from a state with voting == Just (Voting p votes)
+/   (:204): no constraints (mempty, :206); the ayes are counted over
+/   the map's Bool values (:205, foldMap Sum of if b then 1 else 0)
+/   and the law becomes the proposal's newLaw when ayes >=
+/   requiredVotes, keeping oldLaw otherwise (:206); voting closes back
+/   to Nothing.
+
+/ Dead input constructor, recorded: Check (:109) has no transition arm
+/ - it falls to the catch-all (:208) and the machinery rejects it
+/ (StateMachine/OnChain.hs:140). Dead code is translated nowhere (the
+/ CU-145 disposition).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just decode
+/ of the spent datum - the state machine's Data unwrapping, its
+/ transition-constraint enforcement and next-state re-locking with
+/ inline datum (StateMachine/OnChain.hs:127-141), and the
+/ untyped-wrapper plumbing (Scripts.mkUntypedValidator :165,
+/ V2.mkTypedValidatorParam :161) are boundary machinery the
+/ combinator replaces. The locked policy receives only the checked
+/ TxInfo and the decoded datum; no redeemer reaches it, so the
+/ four-arm dispatch and the redeemer-carried owner, token name, vote
+/ and proposal payload have no carrier here (KRD-15(4), KRD-15(6);
+/ the CU-135/CU-138/CU-142/CU-145/CU-149 same-family precedent). One
+/ body serves all inputs, and a redeemer-blind policy is sound only
+/ if it holds for every redeemer the transaction could carry.
+
+/ Inexpressible legs, recorded not silenced: the state discriminators
+/ are state+input dispatch - ProposeChange is admitted only with
+/ voting == Nothing (:193), AddVote and FinishVoting only with
+/ voting == Just (:197, :204), MintTokens from any state (:187) - no
+/ in-policy dispatch (KRD-15(4)); whichever discriminator the policy
+/ held, an adversary attaching another redeemer gets a spend the
+/ source refuses (a propose while a vote is open, a vote or a finish
+/ with none open). The arms' fence postures contradict outright:
+/ AddVote requires validity strictly before deadline - 1 (:199) while
+/ MintTokens (:187-191) and FinishVoting (:204-206) carry no fence at
+/ all - so a redeemer-blind policy enforcing the vote fence refuses
+/ every token mint and every tally the source admits, and dropping it
+/ admits post-deadline votes the source refuses (the CU-138
+/ refund-fence / CU-145 contradicting-fence argument). The AddVote
+/ fence is additionally an upper-bound fence (exclusive, per the
+/ pinned lessThan above), and only the effective lower bound
+/ tx[`validity;`from] is a documented checked view (KRD-15(5),
+/ KRD-15(6); the CU-135/CU-138/CU-145 upper-bound finding); the
+/ deadline sits inside the datum's voting payload, behind the Maybe
+/ discriminator and the nested Voting/Proposal records the datum
+/ module owns - no policy carrier. The voting-token payment
+/ obligations (ownsVotingToken :180-181, applied :189-190, :194, :200)
+/ are output obligations and the MintTokens mint (mustMintValue :191)
+/ is a mint view - output traversal is unsanctioned (KRD-15(5)) and
+/ the mint field is not a sanctioned TxInfo view (KRD-15(6)). The
+/ FinishVoting tally (:205-206) iterates the datum-carried votes map
+/ of Booleans and counts the ayes against requiredVotes: datum-map
+/ traversal has no sanctioned spelling and requiredVotes is
+/ Params-carried (below); spelled alone it is unsound redeemer-blind
+/ besides - a source-admitted ProposeChange or MintTokens transaction
+/ over a datum with an empty vote map fails it (the CU-138
+/ refund-signer / CU-145 threshold-leg argument). The source states
+/ no signer condition anywhere - the transition touches neither the
+/ signatories nor a mustBeSignedBy (verified by search over the pinned
+/ file: no signer construct occurs) - authorization is carried
+/ entirely by the voting-token payment obligations, so there is not
+/ even a spellable signer guard to hold redeemer-blind (the
+/ CU-142/CU-149 finding). Posture (KRD-17(b)): fail closed - an
+/ unconditional accept would let any transaction spend the machine's
+/ UTxO, re-mint voting tokens under the forwarding policy and swap or
+/ preserve the law without any of the source's guards, a class the
+/ source refuses under every input but a well-formed transition.
+
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+
+/ Datum module: GovStateV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; named
+/ for the source's own datum type) declares GovState as constrType
+/ tag 0 with the source datum's three fields law, mph and voting in
+/ field order (:97-99) - the source datum is a flat record, not a
+/ sum, so no state discriminator is dropped here (unlike the CU-142/
+/ CU-145 sums). No field type is attested on the locked contract:
+/ law is a byte string (newtype Law, :73; no byte-string field
+/ spelling attested - the CU-142/CU-023 convention), mph a minting
+/ policy hash, and voting a Maybe of the nested Voting record
+/ carrying the further Proposal record and the votes map - only
+/ PubKeyHash and POSIXTime are attested; the field types are the
+/ product datum library's implementation contract, and the gaps are
+/ recorded (the CU-145 disposition). The policy reads no datum
+/ field. A spend here requires the declared constructor-wrapped
+/ GovState record; the recorded deviations are the unattested field
+/ spellings and the required constructor wrapper.
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)).
+/ Params (:125-132) has no locked construct: baseTokenName is
+/ consumed only by the client's token-name derivation (:225, :171-172),
+/ initialHolders is a list of full Addresses and requiredVotes a bare
+/ integer. Relocating the record into the datum would reshape the
+/ source's GovState - whose fields carry the law, the policy hash and
+/ the vote, not the configuration - and move instance configuration
+/ to output-datum configuration while buying no enforceable check
+/ (the CU-135/CU-138/CU-145/CU-149 disposition, not the CU-144
+/ relocation). The parameter record is a recorded gap - not
+/ relocated and not left an unresolved symbol.
+
+/ Minting side (dual-purpose disclosure): the voting tokens are
+/ minted under mph = Scripts.forwardingMintingPolicyHash
+/ (typedValidator params) (:223) by the MintTokens arm's
+/ mustMintValue (:191) - a transition constraint enforced by the
+/ state-machine machinery inside the spending validator
+/ (checkScriptContext, StateMachine/OnChain.hs:131/:139), not by a
+/ separate policy script: unlike GameStateMachine.hs, this file ships
+/ no minting-policy binding (verified by search - the only
+/ forwarding-policy occurrence is the hash at :223), and the
+/ forwarding policy itself is library machinery built from the
+/ validator's hash carrying no authored conjunct in this file (the
+/ Ledger/Typed/Scripts.hs forwarder, the CU-142 record). The file's
+/ actual script purpose stays spending and no purpose is swapped here
+/ (the CU-084 disposition); the locked surface sanctions no minting
+/ combinator (KRD-15(2)) and the forwarder has no authored conjunct
+/ to record, so no entry is stated for it (the CU-201/CU-084
+/ no-export posture); its effect is covered by the spending-side
+/ record, because the mint obligation is checked at spending by the
+/ very machinery the combinator replaces.
+
+/ The source module also ships the client machinery - the new-law
+/ endpoint (:222-226, seeding the initial state with 1 lovelace :224
+/ and deriving per-holder token names :225), the add-vote endpoint
+/ (:219-220), the selectList schema (:120-122), the state-machine
+/ client (:167-168), the proposalContract driver with its
+/ awaitTime (:229-244), the token-name helper (:171-172) and covIdx
+/ (:258-262). The locked surface expresses on-chain validators only,
+/ so that machinery has no representation here; the on-chain
+/ validator subset is translated faithfully.
+
+imports:`PlutusV3`GovStateV1;
+
+/ Pure business logic receives checked TxInfo and GovState values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+governanceLogic:{[tx;datum]
+  / MintTokens - from any state, pay one voting token to each initial
+  / holder and mint the tokens under the machine's policy hash.
+  / ProposeChange - from a vote-closed state, pay the proposal's
+  / voting token to the proposer; the vote opens empty. AddVote -
+  / from a vote-open state, pay the voting token to the voter,
+  / validity strictly before deadline - 1, the vote joins the map.
+  / FinishVoting - from a vote-open state, no constraints: the law
+  / swaps to the proposal's new law when the ayes reach
+  / requiredVotes, and the vote closes. Redeemer dispatch, the state
+  / discriminators, the contradicting fence postures, the upper-bound
+  / validity view, the token payment and mint views, the datum map
+  / tally, and the Params configuration are all outside the
+  / sanctioned surface - fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  GovStateV1.GovState;
+  governanceLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

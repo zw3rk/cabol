@@ -1,0 +1,219 @@
+% unit-id: CU-229-scalus-merkle-patricia-forestry
+% corpus-row: CC-0229
+% source-repo: scalus3/scalus
+% source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+% source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala
+% source-sha256: 56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3
+% license: Apache-2.0
+% purpose: none (library module -- no validator or script purpose in source)
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-29
+% lane: w5-cu-0229-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Scalus Merkle Patricia Forestry (source MerklePatriciaForestry.scala,
+% hash-verified with `shasum -a 256` this session): a radix-16
+% (nibble-addressed) Merkle-Patricia trie LIBRARY with full nibble prefix
+% encoding - "the Aiken-compatible version that encodes the full nibble
+% values in branch prefix hashes" (source :8-12) - not a validator: it
+% declares no entry, no datum, no redeemer, and no script purpose. The
+% one-field case-class wrapper MerklePatriciaForestry(root: ByteString)
+% (:13) carries the trie root; the @Compile object (:15-16) holds the
+% code. Digest size is fixed at Blake2b256DigestSize = 32 (:20). Proof
+% payload types: Neighbor(nibble, prefix, root) (:23-28) and the
+% three-variant enum ProofStep - Branch(skip, neighbors), Fork(skip,
+% neighbor), Leaf(skip, key, value) (:33-36, declaration order) - with
+% Proof = List[ProofStep] (:41); both types derive FromData/ToData
+% (:27-28, :33). Public operations: isEmpty (:48), has (:51-52),
+% verifyMembership (:55-59), verifyNonMembership (:62-66), insert
+% (:71-78), delete (:83-90), update (:94-104), empty (:107), and the
+% apply(root) constructor with its 32-byte length gate (:111-113).
+% Internals: including/doIncluding (:116-148) - the recursive proof walk
+% over List.Nil/List.Cons with a nested Branch/Fork/Leaf match and
+% cursor arithmetic cursor + 1 + skip (:131, :136, :141) - doBranch
+% (:150-170) and doFork (:172-192, require branch != neighbor.nibble at
+% :182), and the single-pass combined family doCombined/doBranch2/
+% doFork2 (:201-308) that parses each proof step once and computes the
+% excluding and including roots simultaneously as a 64-byte
+% excl[32] || incl[32] string (:194-195), with special last-step arms
+% for Fork (skip == 0 vs skip > 0 prefix reconstruction, :219-239) and
+% Leaf (neighbor leaf promoted up, :247-259). The decision gates are
+% five require(...) rejections - verifyMembership (:55-59),
+% verifyNonMembership (:62-66), insert (:71-78), delete (:83-90), update
+% (:94-104) - plus the constructor gate (:111-113); the pure queries
+% isEmpty (:48) and has (:52) carry equality tests but no require.
+% All hashing is blake2b_256 (:63, :72-73, :85-86, :117) routed through
+% the sibling Merkling helpers (combine/combine3 Merkling.scala:25-30,
+% suffix :33-43, nibbles :56-62, nibble :65-68, and the merkle16/
+% sparseMerkle16 combining ladders :85-205) imported at :17; that
+% dependency lies outside the pinned source path and is not translated
+% (the CU-085 utils.ak sibling-citation practice) - its NullHash = 64
+% hex zeros empty-trie convention (Merkling.scala:13) and precomputed
+% NullHash2/4/8 literals (Merkling.scala:17-22) are recorded here, not
+% instantiated. Sibling read and hash-recorded this session:
+% Merkling.scala sha256
+% bc89972a4e66ce29e0df131e6cc4caa0c7662db53403bc306602bfcf687bdc39.
+%
+% Row subject (CLG-18): the whole module is on-chain library code
+% (@Compile) for consumer validators, and the proof-verification
+% protocol family - membership, non-membership, and the insert/delete/
+% update transition gates sharing one proof walk - is the strongest
+% on-chain policy the row contains and is the subject here; no
+% contract-free subject choice arises (no off-chain tx builder, native
+% script, or wallet leg exists in the source to prefer or drop).
+%
+% Locked-surface expressibility (CLG-15): every construct of every
+% operation is gapped, so rung (a) has no content. 1. Hashing:
+% blake2b_256 (direct :63, :72-73, :85-86, :117; via Merkling combine/
+% combine3, Merkling.scala:25-30) has no spelling on any .clog surface -
+% a sweep of all 109 accepted corpus artifacts' code lines this session
+% finds zero blake/keccak/sha256 tokens (the only hash-flavored
+% relations anywhere are the pre-lock FC06 redeemer-preimage views
+% tx_redeemer_sha256/1 and tx_signed_by/1, pending-route, CLG-15, which
+% read a redeemer preimage, never arbitrary bytes). 2. Bytestring
+% machinery: sliceByteString (:65, :75-76, :87-88, :165-168, :278-285,
+% :299-300), appendByteString (:208, :230, :239, :286, :305),
+% consByteString (:225, :232; Merkling.scala:37, :43, :59-62),
+% lengthOfByteString (:112), and indexByteString (Merkling.scala:42,
+% :67-68) - the same sweep finds zero slice/append/cons/index/lengthOf
+% tokens in any code line. 3. Arithmetic and equality: the cursor
+% arithmetic cursor + 1 + skip (:131, :136, :141, :213, :241, :250,
+% :261) and nextCursor - 1 (:144, :157, :179, :253, :280, :301), the
+% Merkling nibble index math (quotientInteger/modInteger,
+% Merkling.scala:34-68), the equality tests (== at :48, :52, :57, :66,
+% :77, :89, :101), and the disequality gate branch != neighbor.nibble
+% (:182, :303) - the sweep finds zero == or unification-= tokens in
+% code lines; the attested comparisons are >= over ground relation
+% outputs (locked fixture family_vesting_claim.clog:20). 4. Recursion:
+% doIncluding (:124-148) and doCombined (:206-268) self-calls over the
+% proof list, and Merkling's nibbles (:56-62) and the merkle16->8->4->2
+% / sparseMerkle16->8->4->2 ladders (Merkling.scala:85-205) are
+% unrestricted recursion, excluded (CLG-15) - traversal_bound/2 is the
+% only traversal form on the surface and it bounds imported-relation
+% enumerations (LD-D1/LD-D2), not a hand-written walk. 5. Branching:
+% the skip == BigInt(0) test (:223) and Merkling's branch ladders
+% (branch <= 7 Merkling.scala:93, me < 8 :141) would need if-then-else
+% (excluded, CLG-08/CLG-15), and alternative clauses cannot recover it
+% because every derivation leg is gapped regardless of branch spelling.
+% 6. Data-structured proof walk: Proof is List[ProofStep]; the
+% List.Nil/List.Cons decomposition (:125-128, :207-210) and the
+% per-step Branch/Fork/Leaf match with constructor-payload binding
+% (:130-148, :212-268) need a schema for Neighbor/ProofStep - datum
+% schemas come only from imported datum modules (CLG-15; inline schema
+% declarations are dossier 09 section 6 draft) and this datum-agnostic
+% library declares none - and a payload-bearing list-of-variant
+% argument has no attested head pattern (redeemer-pattern heads
+% unattested, CLG-15). 7. Root equality: the seven equality tests have
+% no computable left side once 1-6 are gapped. 8. Return values:
+% insert/delete/update return a new MerklePatriciaForestry root (:78,
+% :90, :104) - a Horn policy predicate is boolean, so the state
+% transition's result is not a policy delta on this surface (the
+% CU-089 note; the CU-085 record). 9. The Scalus require messages
+% "Membership verification failed" (:58), "Non-membership verification
+% failed" (:66), "Invalid proof or element exists" (:77), "Invalid
+% proof or element missing" (:89), "Invalid proof or old value missing"
+% (:102), and "Root must be 32 bytes" (:112) have no message channel on
+% this surface and live in this comment (the CU-227 error-string-drop
+% precedent).
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all - export_validator
+% declares the entry and NO clause is given, so no admissible context
+% matches (a solution accepts, no solution rejects, LD-D1; the CU-104/
+% CU-108 whole-policy reject-all cardalog artifacts, the same-repo
+% CU-227 record, the same-wave CU-228 sibling, and the CU-017
+% inexpressible-leg pattern named in CLG-17). The CU-084/CU-085/CU-086
+% same-repo library disposition (an accept-every-spending-context
+% shell) is refused here on the CU-228 recorded rationale, a fortiori:
+% those modules impose no concrete policy of their own (every gate is a
+% caller parameter or callback), while this module's algorithm is
+% concrete and inline - five require gates plus the constructor gate
+% over a Data-typed proof structure - and it declares no boundary a
+% shell could carry (no purpose exists to widen). A bare-accept shell
+% would admit membership, non-membership, and insert/delete/update
+% claims the source's own procedures reject: documented fail-open is
+% reserved for no-op-ish source accepts (CLG-17(c)) and these gates are
+% the opposite of no-op-ish, so accepting without the hash/walk/
+% equality machinery would authorize unverified state transitions.
+% No-export is permitted (CLG-17) but refused: no accepted cardalog
+% artifact omits export_validator (sweep: 109/109 export it, this
+% session), the cardalog family's recorded whole-policy posture is the
+% reject-all, and exporting renders the gate as a deployable
+% fail-closed endpoint rather than an absent one. Net acceptance
+% relation (CLG-17): strictly stronger than the source - every argument
+% tuple rejects here where the source's procedures conditionally accept
+% (a proof whose walk recomputes the expected root through
+% verifyMembership/verifyNonMembership, or an absent-key/present-key
+% transition through insert/delete/update, or any 32-byte root through
+% apply), and nothing is accepted where the source rejects; against any
+% consumer validator embedding the helpers the entry likewise accepts
+% nothing (strictly stronger, accepts strictly fewer transactions) and
+% must not be deployed in the source's place as a functioning trie
+% gate.
+%
+% Parameters (CLG-19.3): root (the trie's 32-byte root, :13, :111-113),
+% key/value (:51, :55, :62, :71, :83, :94-99), the proof (List[
+% ProofStep], :41), the Neighbor fields nibble/prefix/root (:23-28),
+% and update's oldValue/newValue (:94-99) are caller-supplied arguments
+% with no literal values in the source, and every consuming leg is a
+% recorded gap above, so none has a cardalog call site here - none is
+% relocated to a datum (the library declares no datum to relocate into;
+% the CU-019/CU-227/CU-228 disposition) and no hex/byte literal is
+% fabricated (CLG-10). The only literal bytes - Merkling's NullHash
+% (64 hex zeros, Merkling.scala:13) and the precomputed NullHash2/4/8
+% (Merkling.scala:17-22) - live in the un-translated sibling dependency
+% above and are recorded, not instantiated.
+%
+% Sibling divergence (CLG-18, disclosed for controller reconciliation):
+% the concurrently written pascard sibling lane (same unit directory,
+% dated 2026-09-29) takes documented fail-open - a clauseless bare
+% accept - because its surface has no reject channel (its PAS-15(4)
+% record); this lane takes whole-policy reject-all because cardalog HAS
+% the fail-closed spelling (the clauseless exported entry: a solution
+% accepts, no solution rejects, LD-D1) and the cardalog family's
+% recorded whole-policy posture is the reject-all. Subjects agree (the
+% proof-verification protocol is the row's only policy content; neither
+% artifact fabricates a purpose); token and posture reconciliation is
+% controller business. No other sibling artifact existed at writing
+% time (checked this session).
+%
+% Skeleton notes (CLG-02): no datum module is imported because the
+% library is datum-agnostic and declares no datum schema (the CU-085/
+% CU-086/CU-227/CU-228 record); the Neighbor/ProofStep Data types are
+% proof-argument encodings for the library's callers (derives
+% FromData/ToData), not a spent-datum ABI, and with no clause no schema
+% and no tag facts could be consumed. No traversal_bound is declared
+% because no clause enumerates signatories - unused bounds are located
+% errors (LD-D2, CLG-13). No LD-D3 directives are declared because
+% there are no user-defined relations with call sites. No redeemer tag
+% facts are kept because the source declares no redeemer at all - the
+% CU-089 tag-fact idiom is for multi-variant redeemer ABIs, and
+% ProofStep's three variants (:33-36) are a proof-argument encoding,
+% never a redeemer. The multi-argument source operation family maps
+% onto the one ground context argument of export_validator/1 (LD-D1);
+% the arity change is nominal, not semantic (the CU-085/CU-228 record).
+% The entry name forestry_verify/1 stands for the whole gate family
+% (membership, non-membership, and the transitions); entry selection is
+% independent of the atom (authority boundary gate). No purpose
+% constructor appears in this artifact: with no clause there is no
+% head, and a clause head is the only purpose-bearing construct, so no
+% spending/minting narrowing is fabricated for a purpose the source
+% never declares (the CU-227/CU-228 no-purpose-swap rule). Locked-form
+% artifact: accepted-pending-route per A6 (the locked fixture itself
+% fails today's check route; HARNESS.md baseline 2026-09-22; the
+% controller verifies the route; this lane ran no builds, parsers, or
+% compilers per the work order).
+
+:- module(cu229_scalus_merkle_patricia_forestry, [forestry_verify/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(forestry_verify/1).
+
+% Reject-all posture (see header): forestry_verify/1 is intentionally
+% given no clause - the exported entry has no solution in any context,
+% and no solution rejects (LD-D1). Nothing is invented to close the
+% gapped legs (CLG-15): the blake2b_256 hashing, the bytestring
+% machinery, the cursor/nibble arithmetic, the recursive Data-typed
+% proof walk, the branch spelling, the equality/disequality gates, and
+% the state-transition return values are recorded capability gaps,
+% never silent drops (A2).

@@ -1,0 +1,174 @@
+/ unit-id: CU-166-plinth-plutarch-comparison-certifying-vo
+/ corpus-row: CC-0166
+/ source-repo: seungheonoh/plinth-plutarch-comparison
+/ source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+/ source-path: src/Certifying/Contracts/Certifying.hs
+/ source-sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026
+/ license: BSD-3-Clause
+/ purpose: certifying (the source's sole endpoint; no locked combinator -- no entry registered)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0166-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Plinth-Plutarch comparison -- certifying (vote delegation) (the
+/ Plutarch side of the pair, Certifying.hs; the module's only export,
+/ :11-13), translated onto the locked Karda surface (locked FC01
+/ fixture layer: slash comments and q-shaped bindings). One
+/ parameterized validator mkCertifyingValidator (:83-90) takes an
+/ integer expiration (its datum-position argument, decoded by pasInt,
+/ :85) and acts only on CertifyingScript script info (:88; every
+/ other script info errors, :90), handing the context's certificate
+/ to pcertifyingValidator (:59-77): a raw dispatch on the
+/ certificate's constr index. Index 0 (registration) accepts
+/ unconditionally (:66); 1 (deregistration, :67) requires the whole
+/ validity range lie entirely after expiration (pisEntirelyAfter,
+/ :30-40); 2 (:69-71) and 3 (:73-75) each require the certificate's
+/ second field -- the delegatee, phead # ptail # certFields (:70,
+/ :74) -- to be the abstention delegatee (pisDelegateToAbstain,
+/ :42-53: the field's constr index is 1 AND that constr's first
+/ field's constr index is 1, the raw-wire shape the Plinth twin types
+/ as DelegVote DRepAlwaysAbstain, CertifyingPlinth.hs:47-50); any
+/ other index rejects (:77). pcheck (:23-24) is the Boolean-to-Unit
+/ wrapper. The repo's Plinth twin pins the constructor names behind
+/ the four indices: TxCertRegStaking, TxCertUnRegStaking,
+/ TxCertDelegStaking, TxCertRegDeleg (CertifyingPlinth.hs:60-66).
+
+/ Purpose mapping: the source's sole endpoint is a certifying
+/ validator -- mkCertifyingValidator errors unless the script info is
+/ PCertifyingScript (:86-90). The frozen locked extension list is
+/ exactly module, imports:, constrType, cast, spendingValidator,
+/ exportValidator (PHASE8 authority, "Karda" freeze paragraph;
+/ KRD-15(2)); no certifying combinator exists, and registering a
+/ spendingValidator would swap the source's purpose while fabricating
+/ a required-Just spent datum the source does not have. The artifact
+/ therefore records the gap and registers no entry (KRD-17 no-export
+/ posture; the CU-201/CU-084/CU-060/CU-162 disposition for
+/ non-spending endpoint logic). No datum module exists to import on a
+/ non-spending path, so nothing is imported and no entry is exported
+/ (the CU-162/CU-060/CU-089 arrangement). The source's data unjections
+/ and casts (pasConstr :44, :50, :61; pasInt :85; punsafeCoerce :37),
+/ the phoistAcyclic plumbing (:31, :43, :60) and the pcheck Unit
+/ wrapper (:23-24; Boolean-to-Unit conversion is combinator-owned,
+/ LD-K3) are boundary and host machinery, not policy.
+
+/ Inexpressible legs, recorded not silenced:
+/
+/ CERT-EXTRACT (:86-90): reaching the certificate needs the script
+/ context's script info narrowed to PCertifyingScript -- ScriptInfo
+/ is not a TxInfo view at all, and the only documented TxInfo views
+/ are the signatories and the validity lower bound (KRD-06,
+/ KRD-15(6)); the certifying purpose itself has no locked combinator
+/ (KRD-15(2)). The _ -> perror fall-through (:90) has no counterpart.
+/
+/ CERT-DISPATCH (:62-77): the four-way dispatch on the certificate's
+/ constr index (certIdx #== 0/1/2/3, :66-75, read off the pasConstr
+/ pair at :61-63) is in-policy constructor dispatch over a value the
+/ surface cannot reach (CERT-EXTRACT; KRD-15(4)). Arm 0 accepts
+/ unconditionally (pconstant True, :66) -- a constant-Boolean result
+/ is an unattested combination (KRD-15(8)) and governs nothing
+/ without the dispatch that reaches it; recorded, not rendered
+/ (CU-162). The fall-through rejects (pconstant False, :77);
+/ recorded.
+/
+/ ABSTAIN (:42-53): both halves of pisDelegateToAbstain are
+/ constructor-index inspections -- pasConstr on the delegatee (:44)
+/ and on its first field (:50) -- and the delegatee itself arrives by
+/ the positional field traversal phead # ptail # certFields (:70,
+/ :74); data-list traversal joins the inspection gap (the
+/ KRD-15(4)-(6) family). The decision the surface CAN spell once both
+/ tags have arrived -- index equality on each, conjoined -- is
+/ rendered below.
+
+/ What the locked surface does express are the two decision cores
+/ with policy content, rendered as pure Boolean kernels over
+/ relocated values (the CU-084 amounts / CU-089 resolved-bounds
+/ device) -- everything the decisions need besides is recorded above.
+
+/ entirelyAfter: pisEntirelyAfter's deregistration decision (:30-40)
+/ as a Boolean projection over the checked TxInfo: the transaction's
+/ validity lower bound must lie entirely after the expiration
+/ parameter. tx carries the checked TxInfo shape the locked
+/ combinator's policies receive, and tx[`validity;`from] is the
+/ documented effective finite lower bound (closed t reads t, open t
+/ reads t+1 ms; KRD-06/KRD-09) -- spelled with the KRD-16 strict
+/ family (Time mapping below). 1b admits the deregistration; 0b
+/ rejects it. Disclosure for review: the attested tx-taking lambdas
+/ on this surface are combinator policies (e.g. the fixture's
+/ claimLogic, CU-020's validateSpend); no accepted karda kernel has
+/ taken tx before. The alternative CU-089 bounds-by-parameter
+/ spelling was declined because it would record as a gap a bound
+/ reading KRD-15 sanctions; if the reviewer prefers the attested
+/ shape, the bound arriving by parameter leaves the decision and the
+/ net relation unchanged.
+entirelyAfter:{[tx;expiration]
+  after:tx[`validity;`from]>expiration;
+  after };
+
+/ isDelegateToAbstain: pisDelegateToAbstain's decision (:42-53) once
+/ both constr tags have arrived by parameter: the delegatee's own
+/ constr index must be 1 (pasConstr :44, delegIdx :45, the #== 1
+/ test :47-48) AND its first field's constr index must be 1
+/ (drepIdx :50, the #== 1 test :51) -- the raw-wire
+/ shape of the abstention delegatee the Plinth twin types as
+/ DelegVote DRepAlwaysAbstain (CertifyingPlinth.hs:47-50). delegTag
+/ is the delegatee's constr index and kindTag the constr index of its
+/ first field; equality and the scalar & conjunction are the attested
+/ idiom (CU-060). 1b admits the delegation; 0b rejects it.
+isDelegateToAbstain:{[delegTag;kindTag]
+  outer:delegTag=1;
+  inner:kindTag=1;
+  abstain:outer&inner;
+  abstain };
+
+/ Validator parameter: the expiration has no locked destination. The
+/ locked combinator takes none (KRD-19(3)) and the datum-module
+/ relocation default has no datum module to live in on a non-spending
+/ path (the CU-060/CU-162 disposition); the expiration is an integer
+/ POSIX-millisecond threshold (pasInt decode, :85; no identity
+/ literals are involved, so no placeholder question arises) and
+/ remains a named contract parameter, consumed by entirelyAfter.
+
+/ Time mapping: the source's time fence is its own helper
+/ pisEntirelyAfter (:30-40), and its closure branch is arm-for-arm
+/ the strict derivation behind KRD-16's vodka pin: on a finite lower
+/ bound the closed arm demands time > expiration and the open arm
+/ time >= expiration (:38, pif (pfromData closure) (time #>
+/ threshold) (time #>= threshold); the twin's typed form, `if
+/ inclusive then threshold < t else threshold <= t`,
+/ CertifyingPlinth.hs:43-44), and open t reading t+1 makes both arms
+/ reduce to the effective lower bound F satisfying F > expiration --
+/ so the kernel spells > over the effective validity view, the
+/ KRD-16 strict family (the CU-041 spelling, .karda:44). Deviations
+/ recorded, both on non-finite bounds: a -infinity lower bound the
+/ source rejects (:39, PNegInf -> False) and the locked view rejects
+/ on access (KRD-09) -- agreement; a +infinity lower bound the source
+/ ACCEPTS (:40, PPosInf -> True) where the view rejects on access, so
+/ the artifact is stronger on that input class (fail-closed
+/ direction; the CU-164 deviation record). The bound's
+/ underlying-integer read (punsafeCoerce, :37) carries the same value
+/ the view yields; boundary machinery.
+
+/ Variant record: the repo's Plinth twin
+/ src/Certifying/Contracts/CertifyingPlinth.hs (same commit, sha256
+/ aa4f39ee8e070ad857a40148bb35b882835b38fc41cbd2c9838cfaa4f6c89b25,
+/ plinthCertifyingScript :83-85) is the unselected side of the
+/ comparison -- the same certifying policy in typed form. It pins the
+/ constructor names behind the four raw indices (TxCertRegStaking
+/ :60, TxCertUnRegStaking :61-62, TxCertDelegStaking :63-64,
+/ TxCertRegDeleg :65-66, else error :67), the helper semantics
+/ (isEntirelyAfter :38-45; isDelegateToAbstain :47-50) and the same
+/ CertifyingScript narrowing (:79-81). Only the row-pinned Plutarch
+/ source is translated.
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ deploys nothing on-chain -- it accepts nothing and rejects
+/ nothing. Against the source the relation is neither weaker nor
+/ stronger as a policy: the artifact states no endpoint at all, and
+/ the source's sole endpoint is a certifying validator no locked
+/ combinator can state (KRD-15(2)), so there is no input class on
+/ which both decide. Every decision leg with policy content the
+/ surface can spell is rendered above, and the omissions are
+/ script-info access, constructor dispatch, data-list traversal and
+/ the constant accept/fall-through arms -- never a weaker surrogate
+/ that would accept a transaction the source rejects.

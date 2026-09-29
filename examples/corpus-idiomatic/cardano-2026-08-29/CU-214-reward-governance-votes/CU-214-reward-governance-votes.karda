@@ -1,0 +1,161 @@
+/ unit-id: CU-214-reward-governance-votes
+/ corpus-row: CC-0214
+/ source-repo: HarmonicLabs/reward-gov-votes
+/ source-commit: 84b7c677d4c7e31f06b0f7010519b2c656addcb2
+/ source-path: src/index.pebble
+/ source-sha256: 6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0214-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Reward governance votes (Pebble contract RewardVotes,
+/ HarmonicLabs/reward-gov-votes, src/index.pebble:2, spending
+/ purpose), translated onto the locked Karda surface. One validator
+/ hosts two redeemer-numbered spend entries sharing three constructor
+/ parameters -- govActionId: TxOutRef, expiry: int, ownerPkh:
+/ PubKeyHash (index.pebble:4-6). rewardVote (redeemer Constr 0,
+/ driver-pinned: emulated/rewardVote.ts:59) spends a UTxO whose
+/ datum is Some of a Voter (index.pebble:9-12, optionalDatum:
+/ Some{ value: expectedVoter as Voter }) and requires the
+/ transaction to carry THAT voter's vote on the parametric
+/ governance action (index.pebble:14-15, tx.votes.lookup(
+/ expectedVoter)!.lookup(govActionId), else "missing vote"): the
+/ votes map is keyed by voter (the pebble prelude's Tx.votes,
+/ preludeTypesSrc.ts:310, LinearMap<Voter, LinearMap<TxOutRef,
+/ Vote>>), and the vote's kind is unconstrained -- the assert needs
+/ presence only. The negative driver confirms the datum pins the
+/ expected voter (emulated/wrongUserVote.ts:45 keeps the userVoter
+/ datum while the tx votes as wrongUserVoter, :70-74).
+/ recoverExpired (redeemer Constr 1, emulated/recoverExpired.ts:59)
+/ is the owner's reclaim: the validity interval's lower boundary
+/ must unwrap to a Finite value strictly above expiry
+/ (index.pebble:21), the transaction must have exactly one output
+/ (:22), and that output's payment credential must equal ownerPkh
+/ (:23).
+
+/ Time mapping: the source's boundary.finite() asserts the Finite
+/ constructor and returns its n -- the pebble compiler's own words
+/ are "ExtendedInteger.finite() asserts Finite and returns int"
+/ (compiler/TirCompiler/expressify/expressifyVars.ts:730; likewise
+/ compiler/SourceTypeMap.ts:198), and the compiler's test for this
+/ very contract destructures Finite{ n }
+/ (compiler/__tests__/compiler.rewardVoter.test.ts:31-35) -- so an
+/ infinite lower bound errors the assert and rejects, and isInclusive
+/ is not consulted: the raw n is read. The locked
+/ tx[`validity;`from] view is the documented checked reading of the
+/ same bound (closed t -> t, open t -> t+1 ms, infinite or malformed
+/ bounds reject on access). Strict `>` is the source's own
+/ comparison (KRD-16: the source decides, not a helper default).
+/ The bound classes coincide on the closed-bound and infinite-bound
+/ classes; on the open lower-bound class the view's t+1
+/ normalization makes the stated fence one tick more permissive
+/ exactly at t == expiry (the recorded CU-211 deviation class),
+/ moot under the fail-closed posture below.
+
+/ Mapping: the spendingValidator combinator owns the spending
+/ purpose (stated at the call site), the raw ABI, and the
+/ required-Just decode of the spent datum. No redeemer reaches the
+/ locked policy (KRD-15(4); the CU-211/CU-212 precedent), so one
+/ redeemer-blind body serves both entries. A redeemer-blind body is
+/ sound only if every tx it admits is still accepted by the source
+/ under some arm (the CU-212/CU-138 soundness rule). Here no sound
+/ accepting subset exists: the only expressible policy leg is
+/ recoverExpired's expiry fence, and the fence alone admits
+/ vote-claim spends carrying no vote and recovery sweeps with many
+/ outputs or a foreign payee -- txs the source refuses under both
+/ arms. The body below states the fence and nothing else, then
+/ fails closed.
+
+/ Inexpressible legs, recorded not silenced. rewardVote: its entire
+/ policy is the votes-map double lookup (index.pebble:14-15); the
+/ locked TxInfo exposes only the documented signatories and
+/ validity.from checked views (KRD-06, KRD-15(6)), there is no
+/ votes view, and keyed lookup is dossier algebra rather than
+/ surface (KRD-13). The voter-signature adjacency is spelled
+/ neither: a vote's presence entails the voter's witness only by
+/ the ledger's own rule, not by a source leg, and the datum field
+/ is the Voter sum rather than a key hash, so the membership form
+/ would need either policy-side destructuring (forbidden, KRD-04)
+/ or a datum flattening that mis-decodes the drivers' own Voter
+/ datums. recoverExpired: the exactly-one-output count
+/ (index.pebble:22) and the outputs[0].address.payment.hash() ===
+/ ownerPkh pin (:23) need output enumeration, indexed output
+/ access, and an address/payment-credential projection -- no output
+/ views on the locked surface (KRD-15(5)-(6)). The combinator's
+/ required-Just datum decode also adds a well-formed-datum
+/ requirement the recovery arm does not make (the source recovery
+/ reads no datum at all): on the malformed or missing-datum class
+/ this artifact is stronger than the source (the CU-212 precedent).
+
+/ Validator parameters: the locked combinator takes none
+/ (KRD-19(3)). govActionId, expiry, and ownerPkh relocate into the
+/ datum module's constrType record, appended in source param order
+/ after the claim datum's Some(Voter) payload (expectedVoter) --
+/ an instance/trust-model change: parameter selection moves to
+/ output-datum configuration, and the recovery path, which reads no
+/ datum in the source, here requires the typed record decode. The
+/ relocation is also what gives the fence its only enforceable
+/ carrier: without it the policy holds no name for expiry. The
+/ drivers fund the script with a bare Voter datum (datum:
+/ userVoter.toData(), rewardVote.ts:40, recoverExpired.ts:40); the
+/ relocated four-field record decodes neither driver's funding
+/ datum, so the artifact rejects the drivers' own txs on datum
+/ shape alone -- a consequence of the relocation, recorded.
+
+/ Posture (KRD-17(b)): fail closed. The fence require is the
+/ source's one expressible leg, stated for the record as in the
+/ accepted CU-211/CU-207 Karda precedents; the 0b result rejects
+/ every spend. Net acceptance relation against the source:
+/ strictly stronger -- this artifact accepts nothing; it accepts
+/ no tx the source accepts and none it rejects.
+
+/ RewardVotesDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ RewardVotesDatum as constrType tag 0 with the fields expectedVoter,
+/ govActionId, expiry, ownerPkh in that order. expectedVoter is the
+/ source's Voter -- the Plutus V3 voter-credential sum
+/ (preludeTypesSrc.ts:85-95: Committee{credential}, DRep{
+/ credential}, StakePool{pubKeyHash}; the drivers build DRepKeyHash
+/ voters over the payment key hash, rewardVote.ts:14-17) -- carried
+/ opaque: no stated leg reads it, the vote leg that consumed it
+/ being gapped. govActionId is the source's TxOutRef, the prelude's
+/ gov-action id carrier (preludeTypesSrc.ts:310). The fixture
+/ module form attests only the PubKeyHash and POSIXTime field
+/ types, so the Voter and TxOutRef constrType spellings are the
+/ product datum library's implementation contract, one class up
+/ from the CU-211/CU-212 unattested-integer-field precedent; the
+/ gap is recorded. expiry is POSIXTime -- the source's int rides
+/ the validity bound's POSIX-millisecond unit (KRD-09; the CU-211
+/ start/end precedent). ownerPkh is PubKeyHash (an attested locked
+/ spelling).
+
+imports:`PlutusV3`RewardVotesDatumV1;
+
+/ Pure business logic receives checked TxInfo and RewardVotesDatum
+/ values. The single require is the source's one expressible leg
+/ (recoverExpired's fence, index.pebble:21); the votes lookup and
+/ the output legs live in the mapping comments above, and the 0b
+/ below fails closed on every spend.
+rewardVotesLogic:{[tx;datum]
+  / index.pebble:21 -- a certain finite lower bound strictly above
+  / expiry, the source's own strict comparison and message.
+  require["not expired yet";tx[`validity;`from]>datum`expiry];
+  / index.pebble:14-15, 22-23 -- the votes-map double lookup and
+  / the single-owner-output legs are unspellable on this surface;
+  / tx and datum carry the combinator's checked types. Fail closed:
+  / a 0b result rejects every spend of the reward UTxO.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  RewardVotesDatumV1.RewardVotesDatum;
+  rewardVotesLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

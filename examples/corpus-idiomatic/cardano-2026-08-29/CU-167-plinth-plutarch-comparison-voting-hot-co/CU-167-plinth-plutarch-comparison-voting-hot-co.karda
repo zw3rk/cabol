@@ -1,0 +1,163 @@
+/ unit-id: CU-167-plinth-plutarch-comparison-voting-hot-co
+/ corpus-row: CC-0167
+/ source-repo: seungheonoh/plinth-plutarch-comparison
+/ source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+/ source-path: src/Voting/Contracts/Voting.hs
+/ source-sha256: ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed
+/ license: BSD-3-Clause
+/ purpose: voting (the source's sole endpoint; no locked combinator -- no entry registered)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0167-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Plinth-Plutarch comparison -- committee voting, hot committee
+/ credential (the Plutarch side of the pair, Voting.hs; the module's
+/ only export, :11-13), translated onto the locked Karda surface
+/ (locked FC01 fixture layer: slash comments and q-shaped bindings).
+/ One parameterized validator mkVotingValidator (:89-95) takes a
+/ currency symbol csData and a token name tnData -- the hot
+/ committee credential NFT's identity, deployed by argument (the
+/ repo's harness applies the script as [cs, tn, ctx], test/Voting/
+/ Test/Voting.hs:169-176, :216-219) -- and acts only on VotingScript
+/ script info (:93-94; every other script info errors, :95), handing
+/ the context's txInfo to pvotingValidator (:80-83): a pcheck over
+/ panyInputHasNFT cs tn inputs (:83, pcheck :22-23 the Boolean-to-
+/ Unit wrapper). panyInputHasNFT (:64-74) pfix-walks the tx input
+/ list; pinputHasNFT (:58-62) resolves each input's TxOut and reads
+/ its value; pvalueHasNFT (:29-32) takes the value's outer map
+/ (:31); pfindCSEntry (:34-44) walks the (currency symbol, token
+/ map) pairs comparing the symbol by Data equality (:39) and, on a
+/ match, pfindTNEntry (:46-56) walks the token entries comparing the
+/ name (:51) and requiring the quantity to be exactly 1 (:52). The
+/ vote is therefore authorized iff some transaction input carries
+/ exactly one unit of the (cs, tn) credential NFT -- an entry with
+/ quantity other than 1 fails the same test (:52). The repo's own
+/ tests pin the voter CommitteeVoter (HotCommitteeCredential ...)
+/ (test :59-60) and the credential "HotNFT" (test :38-39); the
+/ positive cases are the NFT in a script input, in a pubkey input,
+/ among multiple inputs, and alongside other tokens (test :96-121);
+/ the negative classes are no NFT, wrong symbol, wrong name, empty
+/ inputs, and multiple inputs without the NFT (test :127-161,
+/ runner :188-192); the Plinth/Plutarch conformance property pins
+/ both scripts agreeing on all of it (test :248-260).
+
+/ Purpose mapping: the source's sole endpoint is a voting validator
+/ -- mkVotingValidator errors unless the script info is PVotingScript
+/ (:93-95). The frozen locked extension list is exactly module,
+/ imports:, constrType, cast, spendingValidator, exportValidator
+/ (PHASE8 authority, "Karda" freeze paragraph; KRD-15(2)); no voting
+/ combinator exists, and registering a spendingValidator would swap
+/ the source's purpose while fabricating a required-Just spent datum
+/ the source does not have (the voting boundary carries no datum).
+/ The artifact therefore records the gap and registers no entry
+/ (KRD-17 no-export posture; the CU-201/CU-084/CU-060/CU-162/CU-166
+/ disposition for non-spending endpoint logic). No datum module
+/ exists to import on a non-spending path, so nothing is imported
+/ and no entry is exported (the CU-162/CU-166 arrangement). The
+/ source's data unjections and re-encodings (pasMap :31, :40; pasInt
+/ :52; pfromData/pdata/pforgetData :61-62, :82), the phoistAcyclic/
+/ pfix recursion plumbing (:30, :35, :47, :59, :65, :81) and the
+/ pcheck Unit wrapper (:22-23; Boolean-to-Unit conversion is
+/ combinator-owned, LD-K3) are boundary and host machinery, not
+/ policy.
+
+/ Inexpressible legs, recorded not silenced:
+/
+/ PURPOSE (:93-95): the PVotingScript narrowing needs the script
+/ context's script info -- ScriptInfo is not a TxInfo view at all,
+/ and the only documented TxInfo views are the signatories and the
+/ validity lower bound (KRD-06, KRD-15(6)); the voting purpose
+/ itself has no locked combinator (KRD-15(2)). The _ -> perror
+/ fall-through (:95) has no counterpart.
+/
+/ INPUT-SCAN (:64-74): the any-structure over the tx input list
+/ needs an inputs view -- no sanctioned TxInfo view exposes the
+/ input list (KRD-15(5)-(6)) -- and list recursion with a base case
+/ (pfix/pelimList, :65-74); the sanctioned set has membership,
+/ comparisons and +/ &/ reductions, no recursion or list walking
+/ (KRD-15).
+/
+/ VALUE-READ (:58-62): each input's resolved TxOut and its value
+/ need TxInInfo/TxOut projections the surface does not expose
+/ (KRD-15(5)); the pfromData/pforgetData re-encodings (:61-62) sit
+/ on top of that gap and are boundary machinery.
+/
+/ VALUE-WALK (:29-56): the value-as-outer-map read (:31) and the
+/ two-level pair walk need data-map traversal (KRD-15(5)). The cs
+/ and tn equalities (:39, :51) are sanctioned comparison forms with
+/ no carriers here (the CU-162 wording): cs is a byte-string
+/ currency symbol (56 hex digits in the repo's own harness, test
+/ :35-36) and tn a byte-string token name ("HotNFT", test :38-39) --
+/ identity-class byte strings with no frozen literal spelling
+/ (KRD-12, KRD-15(1)) and no placeholder alternative (KRD-19(3)),
+/ and the surface types no byte-string values to compare.
+
+/ What the locked surface does express is the walk's terminal
+/ decision with policy content -- the found token entry's quantity
+/ must equal exactly 1 (:52) -- rendered as a pure Boolean kernel
+/ over the relocated quantity (the CU-084 amounts / CU-162
+/ actual-and-expecteds / CU-166 tags by-parameter device). The find
+/ that produces the quantity -- the cs entry whose token map holds
+/ the tn entry -- is the recorded gap above; on tn-absence the
+/ source's base case is False (:55) and the kernel is simply never
+/ supplied. An any-over-inputs surrogate is NOT written: a per-input
+/ flag vector is not a direct source operand, and the per-input
+/ derivation is the gapped part -- a surrogate would state the
+/ any-structure while its operand is fabricated.
+
+/ quantityIsOne: the pfindTNEntry terminal decision (:52) -- the
+/ found (cs, tn) token entry's quantity must equal exactly 1 (the
+/ twin's unsafeDataAsI (snd tk) == 1, VotingPlinth.hs:54). `qty` is
+/ the integer quantity at the found entry; it arrives by parameter
+/ (the CU-084/CU-162/CU-166 device), the two-level value walk that
+/ finds the entry being the recorded gap above. Integer equality
+/ against a literal is the attested form (the adapter's
+/ 1=count fields / 0=constrTag, PHASE8 authority; CU-166's
+/ delegTag=1). 1b admits the credential entry; 0b rejects it.
+quantityIsOne:{[qty]
+  exactOne:qty=1;
+  exactOne };
+
+/ Validator parameters: cs and tn have no locked destination. The
+/ locked combinator takes none (KRD-19(3)) and the datum-module
+/ relocation default has no datum module to live in on a
+/ non-spending path (the CU-060/CU-162/CU-166 disposition); unlike
+/ CU-166's integer expiration, cs and tn are byte-string identities
+/ with no sanctioned literal spelling and no placeholder
+/ (KRD-12/KRD-19(3)), so they remain named contract parameters only
+/ -- pinned on the wire as the raw Data the repo's harness applies
+/ (test :169-176) -- consumed by the recorded walk, never spelled as
+/ literals here and never left as unresolved symbols in code (the
+/ only binding takes qty).
+
+/ Time mapping: the source states no validity or time fence anywhere
+/ (searched this session: no validity-interval, POSIX or finite-bound
+/ construct occurs in the pinned file) -- the KRD-16 helper pins do
+/ not arise.
+
+/ Variant record: the repo's Plinth twin
+/ src/Voting/Contracts/VotingPlinth.hs (same commit, sha256
+/ 755961a8e7dd134442db73da457efc0d9432fddf8fcfcfce01bc7c9594f38bb7,
+/ plinthVotingScript :114-116) is the unselected side of the
+/ comparison -- the same hot-credential policy in typed form. It
+/ pins the typed names behind the raw shapes this record cites
+/ (VotingScript :111; findTNEntry :41-56 with the quantity test
+/ :54, findCSEntry :58-74, valueHasNFT :76-79, inputHasNFT :81-84,
+/ anyInputHasNFT :86-88, votingValidator :94-99, the same
+/ VotingScript narrowing and error fall-through :105-112) and the
+/ same three-argument deploy shape (mkVotingValidator :105-112).
+/ Only the row-pinned Plutarch source is translated.
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ deploys nothing on-chain -- it accepts nothing and rejects
+/ nothing. Against the source the relation is neither weaker nor
+/ stronger as a policy: the artifact states no endpoint at all, and
+/ the source's sole endpoint is a voting validator no locked
+/ combinator can state (KRD-15(2)), so there is no input class on
+/ which both decide. Every decision leg with policy content the
+/ surface can spell is rendered above (the exactly-one quantity
+/ test), and the omissions are script-info access, the input-list
+/ traversal, the TxInInfo/TxOut/value projections, the data-map
+/ walk and the cs/tn equality carriers -- never a weaker surrogate
+/ that would accept a transaction the source rejects.

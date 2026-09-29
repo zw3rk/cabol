@@ -1,0 +1,93 @@
+' unit-id: CU-228-scalus-merkle-tree
+' corpus-row: CC-0228
+' source-repo: scalus3/scalus
+' source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+' source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala
+' source-sha256: 8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5
+' license: Apache-2.0
+' purpose: spending (source: library object, no script purpose of its own)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-0228-adabasic
+' reviewer: queued
+
+' Plain Merkle tree for static membership verification (scalus3/scalus,
+' @Compile object MerkleTree). The source is a library, not a
+' validator: it is built once from a known set of elements and
+' supports membership proofs only -- no insert/delete/append -- the
+' cheapest on-chain option when the set is static (docstring
+' :8-17). This artifact renders the consumer-side spending
+' integration point its callers occupy (the CU-085 disposition for
+' library rows); the membership evidence -- root, element, proof --
+' arrives at that boundary as caller arguments.
+'
+' The library owes, per function:
+' - verifyMembership (:30-36): hash the element with blake2b_256
+'   (:31); require the proof length to be a multiple of 33
+'   (:32-33), failing the transaction on a malformed proof length;
+'   walk the proof from the leaf hash with merkleUp (:34); and
+'   require the recomputed root to equal the expected root (:35),
+'   otherwise the element is "not a member".
+' - merkleUp (:42-55): a tail-recursive walk, one 33-byte chunk
+'   per level -- a direction byte (:50) and a 32-byte sibling
+'   (:51); the parent is blake2b_256(hash || sibling) when the
+'   direction is 0 and blake2b_256(sibling || hash) otherwise
+'   (:52-54), and the recursion stops when the offset reaches the
+'   proof's end (:48). The proof's length fixes the depth, so no
+'   depth parameter is needed (:13-14), and depth D costs D+1
+'   blake2b_256 calls (:16).
+'
+' None of that policy is expressible on this surface. There is no
+' hash builtin spelling -- crypto predicates are pre-lock (ABA-20;
+' the CU-086 record) -- and no byte-string primitive at all: no
+' length read, byte index, slice, or append (the source's
+' lengthOfByteString/indexByteString/sliceByteString/
+' appendByteString, :32,:50-51,:53-54), and no sanctioned
+' constant-literal spelling exists to carry a root or a sibling
+' (FAM-2, ABA-16). merkleUp is a recursive function: no function
+' form exists (ABA-20) and no loop exists (ABA-13), and the walk's
+' trip count is data-derived -- the proof's own length (:48,:55) --
+' so no constant-bound unrolling spells it either. The mod-33
+' well-formedness gate (:33) needs a bytestring length read and an
+' integer modulus; neither has a locked-surface spelling (the
+' surface attests comparison and membership only -- the fixture's
+' >= and IN -- and equality is unattested in code across the
+' accepted artifacts, the CU-085 record). With hash and walk both
+' unspellable, the root equality (:35) has no computable side.
+'
+' root, element and proof are caller-supplied arguments, not
+' validator parameters: this surface has no parameter construct,
+' and relocating them into a spender-supplied datum would move
+' membership configuration into transaction data -- a trust-model
+' change (ABA-24) -- so they are recorded, not relocated (the
+' CU-063/CU-085 posture). No USES module is declared: the library
+' is datum-agnostic, and a stand-in datum schema would fabricate a
+' construct with no source counterpart (ABA-03; the
+' CU-085/CU-086/CU-087 posture).
+'
+' The source's checks are require-based: they fail the transaction
+' when a proof is malformed or membership does not hold. This
+' validator therefore fails closed (ABA-22 rung b) rather than
+' accept a spend whose membership is unproven.
+'
+' Net acceptance relation: this validator accepts nothing. The
+' source's verifyMembership accepts exactly when the proof length
+' is a multiple of 33 (zero included -- a depth-0 tree whose root
+' must equal blake2b_256(element)) and the interleaved walk over
+' its direction/sibling chunks recomputes the expected root. It is
+' strictly stronger -- accepts strictly fewer transactions -- than
+' any validator embedding the source helpers, and must not be
+' deployed in the source's place.
+
+CONTRACT FamilyMerkleTree
+TARGET PlutusV3
+
+VALIDATOR VerifyMembership
+    SPENDING CONTEXT Ctx
+
+    ' The leaf hash, the mod-33 length gate, the interleaved proof
+    ' walk and the root equality have no locked-surface reading;
+    ' nothing is authorized without them.
+    REJECT "merkle tree membership cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

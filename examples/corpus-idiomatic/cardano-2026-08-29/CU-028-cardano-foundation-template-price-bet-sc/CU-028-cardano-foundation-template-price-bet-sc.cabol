@@ -1,0 +1,447 @@
+      * unit-id: CU-028-cardano-foundation-template-price-bet-sc
+      * corpus-row: CC-0028
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: pricebet/fullstack/scalus/PricebetValidator.scala
+      * source-sha256: 30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-028-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-028-PRICEBET.
+       AUTHOR. "W5-CU-028-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus
+      * price-bet template (PricebetValidator.scala): a wager on
+      * an oracle feed. An owner opens a bet at a target
+      * exchange rate; a player joins by doubling the pot; the
+      * player wins iff a genuine oracle reference input
+      * publishes a rate strictly above the target before the
+      * deadline; afterwards the owner reclaims.
+      *
+      * Datum (PricebetState :30-36, Constr 0, four positional
+      * fields, source order):
+      *   0 owner         payment-key hash of the bet opener
+      *   1 player        Option[PubKeyHash] — Some = Constr 0 /
+      *                   None = Constr 1 (vendored scalus
+      *                   ea3f939bdc3b prelude Option.scala:15-18,
+      *                   "order of cases matters" serialization
+      *                   note); declared opaque, read by the
+      *                   data-constr-tag/-field probes
+      *   2 deadline      POSIX time bounding WIN and TIMEOUT
+      *   3 exchangeRate  Rational = Constr 0 [numerator,
+      *                   denominator] (vendored scalus prelude
+      *                   Prelude.scala:190, ToData.derived);
+      *                   opaque, read field-wise
+      *
+      * Redeemer (Action :39-42, declaration order — CU-006/
+      * CU-008 Scalus-enum convention): JOIN = Constr 0, WIN =
+      * Constr 1 (field 0: oracle reference-input index),
+      * TIMEOUT = Constr 2.
+      *
+      * Oracle datum (OracleState, OracleValidator.scala:21-24
+      * at the pinned commit, read by the reference-input
+      * probes, never decoded in LINKAGE): field 0 timestamp
+      * (POSIX time), field 1 exchangeRate (Rational).
+      *
+      * Expressibility basis (the CU-007/CU-008/CU-056 probe
+      * idiom): the shipped V3 ScriptContext probe CALL table
+      * (src/cps/transform.ml dispatch table at the base pin) is
+      * the expressible side; every source leg with a probe
+      * spelling is translated (CBL-28(a)).
+      *
+      * Parameter disclosures (CBL-30(3); CU-084/CU-008/CU-056
+      * precedent, VALUE SPACES defers initialization to
+      * deployment):
+      *   - WS-ORACLE-HASH is PricebetConfig.oracleScriptHash
+      *     (:14-17), a spending-validator parameter with no
+      *     locked construct. Unresolved, the oracle probe finds
+      *     no reference input and WIN fails closed; JOIN and
+      *     TIMEOUT do not consult it.
+      *   - WS-OWN-HASH is this validator's own script hash (the
+      *     bet UTxO's address credential and the continuation
+      *     output's address, :57/:66): a spending validator has
+      *     no self-hash binding. Unresolved, the censuses read
+      *     0 and the output reads find no continuing output, so
+      *     JOIN fails closed; WIN and TIMEOUT do not consult
+      *     it.
+      *
+      * Capability gaps on the locked surface (CBL-25/CBL-26;
+      * disclosed here, never silenced):
+      *   - Oracle beacon (:116-126; OracleBeaconName "ORACLE"
+      *     :159): quantityOf(oracleScriptHash, "ORACLE") === 1
+      *     on the oracle reference input has no probe — the
+      *     three read-reference-input-datum-field-* probes are
+      *     the only reference-input accessors and read datum
+      *     fields, not values. Dropped: a forged datum paid to
+      *     the oracle address is accepted where the source's
+      *     one-shot beacon NFT pins the genuine oracle UTxO —
+      *     the exact forgery the beacon exists to stop.
+      *   - Oracle-input selection (:110 referenceInputs.at
+      *     (index), then :111-115 the script-credential check):
+      *     the probes select the FIRST reference input whose
+      *     payment credential is the oracle script (inline
+      *     datum required — :128-131 same direction), so the
+      *     redeemer index never selects the input. WIN keeps
+      *     the index bind and rejects negative indexes (the
+      *     source's at() throws there); non-negative
+      *     out-of-range indexes are not checkable (no
+      *     list-length intrinsic, CBL-25).
+      *   - Address equality (:66 the continuation filter; :57
+      *     the own input): the census and value probes match
+      *     the payment credential only; a differing staking
+      *     credential is not distinguished (CU-008/CU-050
+      *     disclosure).
+      *
+      * Time fences (CBL-27; vendored scalus Contexts.scala
+      * 253-267: isEntirelyAfter is strict on the effective
+      * finite lower bound — closed b -> t < b, open b -> t <=
+      * b, non-finite -> false): TIMEOUT's positive fence spells
+      * IS AFTER; WIN's negated fence (!isEntirelyAfter, :108)
+      * is spelled tx-valid-from + IF (effective start <=
+      * deadline). One disclosed strengthening corner: a
+      * non-finite (infinite) lower bound makes the source's
+      * isEntirelyAfter false and its negation true (accept),
+      * while tx-valid-from errors on an infinite bound
+      * (reject).
+      *
+      * Fixed-width note: the cross-multiplied rate legs
+      * (:95-99 RationalEq.equals cross multiplication, :140-145
+      * Ord cross products) are spelled COMPUTE in S9(18) COMP-5
+      * (CU-056 convention); adversarial operands near 2^62
+      * overflow where the source's BigInt cannot, and the
+      * probe-returned deadline/timestamp (:94, :133-138) is
+      * likewise fixed-width (unit limitations).
+      *
+      * Inline-datum notes: the continuation (:82-85) and oracle
+      * (:128-131) inline requirements are enforced by the read
+      * probes (they require the inline OutputDatum form and
+      * fail closed otherwise — the source's match + fail
+      * direction); the SPENT datum (:54 datum.getOrFail)
+      * carries no inline requirement in the source, and this
+      * surface cannot distinguish inline from resolved-hashed
+      * decode (CU-008 record).
+      *
+      * Posture (CBL-28): rung (a) — expressible-subset
+      * faithful translation on all three arms; no leg fails
+      * closed (the signature fences are the design's own
+      * authorization anchors; CU-008 posture, flagged for
+      * reviewer reconciliation against the CU-117 fail-closed
+      * lineage). Net acceptance relation: weaker than the
+      * source on the beacon leg, the oracle-index selection
+      * leg, payment-credential-only address matching (which
+      * also bounds JOIN's doubling when a second input shares
+      * the payment credential under a different staking
+      * credential), and non-negative out-of-range oracle
+      * indexes; stronger than the source on the
+      * infinite-lower-bound corner of WIN's deadline fence and
+      * on multi-input JOIN spends (census == 1); exact on the
+      * signature, unchanged-field, doubling, timestamp and
+      * cross-multiplied rate legs, on the continuation and
+      * oracle inline requirements, and on TIMEOUT; malformed
+      * datum/redeemer shapes reject at the boundary decode or
+      * WHEN OTHER.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    The oracle script hash — the source validator's
+      *    parameter (banner: parameter disclosures).
+       01 WS-ORACLE-CONFIG.
+          05 WS-ORACLE-HASH     PIC X(28) VALUE SPACES.
+      *    This validator's own script hash (banner: parameter
+      *    disclosures).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-008/CU-056 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DOUBLE          PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-TIME.
+          05 WS-NOW             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ORACLE-TIME     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-TAGS.
+          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-RATES.
+          05 WS-BET-NUM         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BET-DEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OTHER-NUM       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OTHER-DEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CROSS-LHS       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CROSS-RHS       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-RATE        USAGE DATA.
+          05 WS-ORACLE-RATE     USAGE DATA.
+       01 WS-JOIN-READS.
+          05 WS-JOINER          PIC X(28).
+          05 WS-NEW-PLAYER      USAGE DATA.
+          05 WS-NEW-OWNER       PIC X(28).
+          05 WS-NEW-DEADLINE    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WIN-READS.
+          05 WS-PLAYER-PKH      PIC X(28).
+      *    Per-arm bind target (FC05 pattern): WIN's oracle
+      *    reference-input index (Action.Win field 0).
+       01 WS-BIND-WIN.
+          05 WIN-ORACLE-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (JOIN census)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census+reads)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe PricebetState]
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just PricebetState (Constr 0, four
+      * fields, source order; the Option and Rational payloads
+      * stay opaque per the banner and are read by the
+      * data-constr probes).
+             03 PRICEBET-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 OWNER       PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 PLAYER      USAGE DATA. *> 1 Option[PubKeyHash]
+                04 DEADLINE    USAGE POSIX-TIME.
+                04 EXCHANGE-RATE
+                   USAGE DATA. *> 3 Rational (num, den)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-PRICEBET.
+      *
+      *    1. A spending datum is required (:54
+      *       datum.getOrFail).
+      *    2. JOIN (Constr 0, :60-99): the player slot still
+      *       None; exactly one continuation output at the
+      *       script address carrying the inline updated state
+      *       with the pot exactly doubled; the new player
+      *       signs; owner, deadline and exchange rate
+      *       unchanged.
+      *    3. WIN (Constr 1, :101-145): the joined player signs
+      *       before the deadline; the oracle reference input
+      *       at the oracle script carries an inline state
+      *       whose timestamp the validity range strictly
+      *       covers and whose rate strictly exceeds the bet
+      *       rate. The beacon leg (:116-126) and the
+      *       redeemer-index selection (:110) are the recorded
+      *       gaps (banner).
+      *    4. TIMEOUT (Constr 2, :147-152): the owner signs and
+      *       the deadline has passed.
+      *
+           IF PRICEBET-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       PERFORM JOIN-BET
+                   WHEN CONSTR 1 (WIN-ORACLE-IDX)
+                       PERFORM WIN-BET
+                   WHEN CONSTR 2 ()
+                       PERFORM TIMEOUT-BET
+                   WHEN OTHER
+                       REJECT BECAUSE
+                          "PRICE BET ACTION NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "DATUM MUST BE PRESENT"
+           END-IF.
+      *
+       JOIN-BET.
+      *
+      *    The player slot is still None (:62). Option = Some
+      *    Constr 0 | None Constr 1 (banner).
+               CALL "data-constr-tag"
+                  USING PLAYER OF PRICEBET-DATUM
+                     RETURNING WS-TAG
+               IF WS-TAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "PLAYER ALREADY JOINED"
+               END-IF
+      *    The own input (:57 findOwnInputOrFail), spelled as
+      *    the count == 1 census (banner; CU-013/CU-056
+      *    disclosure).
+               CALL "count-tx-inputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
+               IF WS-IN-COUNT IS NOT EQUAL TO 1
+                   REJECT BECAUSE "BET INPUT NOT FOUND"
+               END-IF
+      *    Exactly one continuation output at the script
+      *    address (:65-72).
+               CALL "count-tx-outputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+               IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "MUST HAVE EXACTLY ONE CONTINUATION OUTPUT"
+               END-IF
+      *    The continuation carries exactly twice the bet
+      *    (:73-79); under the censuses the sums are the single
+      *    bet UTxO's and the single continuation output's
+      *    lovelace.
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-IN-LOVELACE
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-OUT-LOVELACE
+               COMPUTE WS-DOUBLE = WS-IN-LOVELACE * 2
+               IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-DOUBLE
+                   REJECT BECAUSE "MUST MATCH BET AMOUNT"
+               END-IF
+      *    The new state's player must be Some and sign
+      *    (:82-90); the read probes require the inline datum,
+      *    the same direction as the source's OutputDatum
+      *    match (banner).
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 1 RETURNING WS-NEW-PLAYER
+               CALL "data-constr-tag"
+                  USING WS-NEW-PLAYER RETURNING WS-NEW-TAG
+               IF WS-NEW-TAG IS NOT EQUAL TO 0
+                   REJECT BECAUSE "PLAYER MUST BE SET IN NEW DATUM"
+               END-IF
+               CALL "data-constr-field-bytes"
+                  USING WS-NEW-PLAYER 0 RETURNING WS-JOINER
+               VALIDATE SIGNATURE OF WS-JOINER
+      *    Owner unchanged (:93).
+               CALL "read-output-datum-field-bytes"
+                  USING WS-OWN-HASH 0 RETURNING WS-NEW-OWNER
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-NEW-OWNER, OWNER OF PRICEBET-DATUM)
+                   REJECT BECAUSE "OWNER MUST NOT CHANGE"
+               END-IF
+      *    Deadline unchanged (:94).
+               CALL "read-output-datum-field-int"
+                  USING WS-OWN-HASH 2 RETURNING WS-NEW-DEADLINE
+               IF WS-NEW-DEADLINE IS NOT EQUAL TO
+                      DEADLINE OF PRICEBET-DATUM
+                   REJECT BECAUSE "DEADLINE MUST NOT CHANGE"
+               END-IF
+      *    Exchange rate unchanged by value (:95-99): the
+      *    source's RationalEq.equals cross multiplication
+      *    (a*d == c*b, vendored prelude Prelude.scala:239-241),
+      *    spelled field-wise + COMPUTE (banner: fixed-width).
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 3 RETURNING WS-NEW-RATE
+               CALL "data-constr-field-int"
+                  USING WS-NEW-RATE 0 RETURNING WS-OTHER-NUM
+               CALL "data-constr-field-int"
+                  USING WS-NEW-RATE 1 RETURNING WS-OTHER-DEN
+               CALL "data-constr-field-int"
+                  USING EXCHANGE-RATE OF PRICEBET-DATUM 0
+                     RETURNING WS-BET-NUM
+               CALL "data-constr-field-int"
+                  USING EXCHANGE-RATE OF PRICEBET-DATUM 1
+                     RETURNING WS-BET-DEN
+               COMPUTE WS-CROSS-LHS = WS-OTHER-NUM * WS-BET-DEN
+               COMPUTE WS-CROSS-RHS = WS-BET-NUM * WS-OTHER-DEN
+               IF WS-CROSS-LHS IS NOT EQUAL TO WS-CROSS-RHS
+                   REJECT BECAUSE "EXCHANGE RATE MUST NOT CHANGE"
+               END-IF.
+      *
+       WIN-BET.
+      *
+      *    The bet must be joined (:103) and the player signs
+      *    (:104-105).
+               CALL "data-constr-tag"
+                  USING PLAYER OF PRICEBET-DATUM
+                     RETURNING WS-TAG
+               IF WS-TAG IS NOT EQUAL TO 0
+                   REJECT BECAUSE "NO PLAYER JOINED YET"
+               END-IF
+               CALL "data-constr-field-bytes"
+                  USING PLAYER OF PRICEBET-DATUM 0
+                     RETURNING WS-PLAYER-PKH
+               VALIDATE SIGNATURE OF WS-PLAYER-PKH
+      *    Before the deadline (:108): the source negates the
+      *    strict isEntirelyAfter, so the effective lower bound
+      *    must be at or before the deadline (banner: time
+      *    fences, infinite-bound corner).
+               CALL "tx-valid-from" RETURNING WS-NOW
+               IF WS-NOW IS GREATER THAN DEADLINE OF PRICEBET-DATUM
+                   REJECT BECAUSE "DEADLINE PASSED"
+               END-IF
+      *    The redeemer's oracle-input index (:110): negative
+      *    indexes fail here as the source's at() throws;
+      *    non-negative out-of-range indexes are not checkable
+      *    (no list-length intrinsic) and the index never
+      *    selects the input — the probes pick the first
+      *    reference input at the oracle script (banner).
+               IF WIN-ORACLE-IDX IS LESS THAN 0
+                   REJECT BECAUSE "ORACLE INPUT INDEX IS NEGATIVE"
+               END-IF
+      *    The oracle input must sit at the oracle script with
+      *    an inline state (:111-115 credential, :128-131
+      *    inline): the probe errors when none matches — the
+      *    same reject direction (banner: selection deviation).
+               CALL "read-reference-input-datum-field-int"
+                  USING WS-ORACLE-HASH 0 RETURNING WS-ORACLE-TIME
+      *    The oracle timestamp must be inside the validity
+      *    window (:133-138): the strict isEntirelyAfter is
+      *    effective start > timestamp.
+               IF WS-NOW IS NOT GREATER THAN WS-ORACLE-TIME
+                   REJECT BECAUSE
+                      "ORACLE TIMESTAMP OUTSIDE VALIDITY RANGE"
+               END-IF
+      *    The rate comparison (:140-145): the source's Ord
+      *    cross products — the oracle rate strictly exceeds
+      *    the bet rate iff or.num * bet.den > or.den *
+      *    bet.num (vendored prelude Prelude.scala:208-209) —
+      *    spelled field-wise + COMPUTE (banner: fixed-width).
+               CALL "read-reference-input-datum-field-data"
+                  USING WS-ORACLE-HASH 1 RETURNING WS-ORACLE-RATE
+               CALL "data-constr-field-int"
+                  USING WS-ORACLE-RATE 0 RETURNING WS-OTHER-NUM
+               CALL "data-constr-field-int"
+                  USING WS-ORACLE-RATE 1 RETURNING WS-OTHER-DEN
+               CALL "data-constr-field-int"
+                  USING EXCHANGE-RATE OF PRICEBET-DATUM 0
+                     RETURNING WS-BET-NUM
+               CALL "data-constr-field-int"
+                  USING EXCHANGE-RATE OF PRICEBET-DATUM 1
+                     RETURNING WS-BET-DEN
+               COMPUTE WS-CROSS-LHS = WS-OTHER-NUM * WS-BET-DEN
+               COMPUTE WS-CROSS-RHS = WS-OTHER-DEN * WS-BET-NUM
+               IF WS-CROSS-LHS IS NOT GREATER THAN WS-CROSS-RHS
+                   REJECT BECAUSE "ORACLE RATE MUST EXCEED BET RATE"
+               END-IF.
+      *
+       TIMEOUT-BET.
+      *
+      *    The owner signs (:149) and the deadline has passed
+      *    (:152): the strict isEntirelyAfter spells IS AFTER
+      *    (CBL-27; vendored Contexts.scala:253-259).
+               VALIDATE SIGNATURE OF OWNER OF PRICEBET-DATUM
+                   USING TX-INFO OF SCRIPT-CONTEXT
+               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                   IS AFTER DEADLINE OF PRICEBET-DATUM.
+      *
+       END CONTRACT CU-028-PRICEBET.

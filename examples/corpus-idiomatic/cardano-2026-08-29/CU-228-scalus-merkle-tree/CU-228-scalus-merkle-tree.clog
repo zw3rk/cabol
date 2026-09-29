@@ -1,0 +1,163 @@
+% unit-id: CU-228-scalus-merkle-tree
+% corpus-row: CC-0228
+% source-repo: scalus3/scalus
+% source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+% source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala
+% source-sha256: 8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5
+% license: Apache-2.0
+% purpose: none (library module -- no validator or script purpose in source)
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-29
+% lane: w5-cu-0228-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Scalus Merkle tree (source MerkleTree.scala, hash-verified with
+% `shasum -a 256` this session): a plain Merkle tree LIBRARY for static
+% membership verification (@Compile object MerkleTree, source :18-19),
+% not a validator - it declares no entry, no datum, no redeemer, and no
+% script purpose. The docstring fixes the pattern (source :8-17): built
+% once from a known set of elements, membership proofs only (no
+% insert/delete/append, :10-11), "the cheapest on-chain option when the
+% set is static" (:11); proofs are interleaved, the same format as IMT -
+% D repetitions of direction[1] + sibling[32], D * 33 bytes for depth D
+% (:13-14, :28); the depth is derived from the proof length, so no depth
+% parameter is needed (:14); the cost is D + 1 blake2b_256 calls for
+% depth D (:16).
+%
+% Shape (56 lines, two functions). verifyMembership(root, element,
+% proof) (source :30-36): leafHash = blake2b_256(element) (:31);
+% proofLen = lengthOfByteString(proof) (:32); require(modInteger(
+% proofLen, 33) == BigInt(0), "MerkleTree: malformed proof length")
+% (:33); computedRoot = merkleUp(proof, leafHash, BigInt(0), proofLen)
+% (:34); require(computedRoot == root, "MerkleTree: not a member")
+% (:35). merkleUp(proof, hash, offset, endOffset) (source :42-55) is the
+% private walk: at the end offset it returns the accumulated hash (:48);
+% otherwise it reads the direction byte indexByteString(proof, offset)
+% (:50), slices the 32-byte sibling sliceByteString(offset + 1, 32,
+% proof) (:51), hashes the level pair in direction order -
+% blake2b_256(appendByteString(hash, sibling)) for direction 0,
+% blake2b_256(appendByteString(sibling, hash)) otherwise (:52-54) - and
+% recurses at offset + 33 (:55). The source's accept set is nonempty:
+% proofLen = 0 passes the mod-33 gate (0 mod 33 == 0) and merkleUp
+% returns leafHash immediately (:48), so root == blake2b_256(element)
+% with an empty proof is a depth-0 member.
+%
+% Row subject (CLG-18): the whole module is on-chain library code
+% (@Compile) for consumer validators, and the membership-verification
+% protocol is its entire content - verifyMembership is the strongest
+% on-chain policy the row contains and is the subject here; no
+% contract-free subject choice arises (no off-chain tx builder, native
+% script, or wallet leg exists in the source to prefer or drop).
+%
+% Locked-surface expressibility (CLG-15): every construct of both
+% functions is gapped, so rung (a) has no content. 1. Hashing:
+% blake2b_256 (:31, :53-54) has no spelling on any .clog surface - a
+% sweep of all 108 accepted corpus artifacts' code lines this session
+% finds zero blake/keccak occurrences (the only hash tokens are
+% payment_key_hash type atoms inside LD-D3 argument directives), and the
+% sole hash-flavored relations anywhere are the pre-lock FC06
+% redeemer-preimage views tx_redeemer_sha256/1 and tx_signed_by/1
+% (pending-route, CLG-15), which read a redeemer preimage, never
+% arbitrary bytes. 2. Bytestring machinery: lengthOfByteString (:32),
+% indexByteString (:50), sliceByteString (:51), and appendByteString
+% (:53-54) - the same sweep finds zero length, index, slice, or append
+% forms in any code line. 3. Arithmetic: modInteger(proofLen, 33) ==
+% BigInt(0) (:33) needs a modulo and an integer-arithmetic relation; the
+% attested comparisons are >= over ground relation outputs (locked
+% fixture family_vesting_claim.clog:20), and equality/unification (=,
+% ==) appears in zero code lines across the accepted artifacts (same
+% sweep). 4. Recursion: merkleUp's self-call (:48, :55) is unrestricted
+% recursion, excluded (CLG-15) - traversal_bound/2 is the only
+% traversal form on the surface and it bounds imported-relation
+% enumerations (LD-D1/LD-D2), not a hand-written walk. 5. Branching:
+% the direction branch (:52-54) would need if-then-else (excluded,
+% CLG-08/CLG-15), and alternative clauses cannot recover it because
+% every derivation leg is gapped regardless of branch spelling.
+% 6. Root equality: computedRoot == root (:35) has no computable left
+% side once 1-5 are gapped. The Scalus require messages "MerkleTree:
+% malformed proof length" (:33) and "MerkleTree: not a member" (:35)
+% have no message channel on this surface and live in this comment (the
+% CU-227 error-string-drop precedent).
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all - export_validator
+% declares the entry and NO clause is given, so no admissible context
+% matches (a solution accepts, no solution rejects, LD-D1; the
+% CU-104/CU-108 whole-policy reject-all cardalog artifacts, the
+% same-repo CU-227 Scalus record, and the CU-017 inexpressible-leg
+% pattern named in CLG-17). The CU-084/CU-085/CU-086 same-repo library
+% disposition (an accept-every-spending-context shell) is refused here
+% on its own recorded rationale: those modules impose no concrete
+% policy of their own (every gate is a caller parameter or callback),
+% while this module's algorithm is concrete and inline - both requires
+% are rejection legs - and it declares no boundary a shell could carry
+% (no purpose exists to widen). A bare-accept shell would admit
+% membership claims the source's own procedure rejects: documented
+% fail-open is reserved for no-op-ish source accepts (CLG-17(c)) and
+% verifyMembership is the opposite of no-op-ish, so accepting without
+% the hash/walk/equality machinery would authorize unverified state
+% transitions. No-export (the sibling karda reading) is permitted
+% (CLG-17) but refused: no accepted cardalog artifact omits
+% export_validator (sweep: 108/108 export it), the cardalog family's
+% recorded whole-policy posture is the reject-all, and exporting
+% renders the gate as a deployable fail-closed endpoint rather than an
+% absent one. Net acceptance relation (CLG-17): strictly stronger than
+% the source - every argument triple rejects here where the source's
+% verifyMembership conditionally accepts (a mod-33-well-formed proof -
+% zero length included - whose interleaved walk recomputes the expected
+% root), and nothing is accepted where the source rejects; against any
+% consumer validator embedding the helpers the entry likewise accepts
+% nothing (strictly stronger, accepts strictly fewer transactions) and
+% must not be deployed in the source's place as a functioning
+% membership gate.
+%
+% Parameters (CLG-19.3): root (the expected 32-byte root hash, source
+% :22-23, :30), element (:25-26, :30), and proof (D * 33 interleaved
+% bytes, :28) are caller-supplied function arguments with no literal
+% values in the source, and every consuming leg is a recorded gap
+% above, so none has a cardalog call site here - none is relocated to a
+% datum (the library declares no datum to relocate into) and no
+% hex/byte literal is fabricated (CLG-10; the CU-019/CU-227
+% disposition).
+%
+% Sibling divergence (CLG-18, disclosed for controller reconciliation):
+% the concurrently written sibling lanes diverge - adabasic renders a
+% spending boundary with unconditional REJECT, karda takes no-export
+% with the two require decisions kept as a parameterized conjunction,
+% and pascard takes the clauseless bare-accept shell (documented
+% fail-open). Subjects agree (the membership gate is the row's only
+% policy); this lane follows the cardalog family's own recorded
+% whole-policy posture; token and posture reconciliation is controller
+% business.
+%
+% Skeleton notes (CLG-02): no datum module is imported because the
+% library is datum-agnostic and declares no datum schema (the
+% CU-085/CU-086/CU-227 record); no traversal_bound is declared because
+% no clause enumerates signatories - unused bounds are located errors
+% (LD-D2, CLG-13); no LD-D3 directives are declared because there are
+% no user-defined relations with call sites; no redeemer tag facts are
+% kept because no tagged redeemer ABI occurs in the source (the CU-089
+% tag-fact idiom is for multi-variant types). The three-argument source
+% function maps onto the one ground V3 context argument of
+% export_validator/1 (LD-D1); the arity change is nominal, not semantic
+% (the CU-085 record). No purpose constructor appears in this artifact:
+% with no clause there is no head, and a clause head is the only
+% purpose-bearing construct, so no spending/minting narrowing is
+% fabricated for a purpose the source never declares (the CU-227
+% no-purpose-swap rule). Locked-form artifact: accepted-pending-route
+% per A6 (the locked fixture itself fails today's check route;
+% HARNESS.md baseline 2026-09-22; the controller verifies the route;
+% this lane ran no builds, parsers, or compilers per the work order).
+
+:- module(cu228_scalus_merkle_tree, [verify_membership/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(verify_membership/1).
+
+% Reject-all posture (see header): verify_membership/1 is intentionally
+% given no clause - the exported entry has no solution in any context,
+% and no solution rejects (LD-D1). Nothing is invented to close the
+% gapped legs (CLG-15): the blake2b_256 leaf hashing, the proof-length
+% mod-33 well-formedness gate, the interleaved direction/sibling walk,
+% and the recomputed-root equality are recorded capability gaps, never
+% silent drops (A2).

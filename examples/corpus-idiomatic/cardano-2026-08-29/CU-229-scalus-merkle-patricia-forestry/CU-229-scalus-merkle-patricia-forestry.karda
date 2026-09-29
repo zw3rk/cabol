@@ -1,0 +1,215 @@
+/ unit-id: CU-229-scalus-merkle-patricia-forestry
+/ corpus-row: CC-0229
+/ source-repo: scalus3/scalus
+/ source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+/ source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala
+/ source-sha256: 56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3
+/ license: Apache-2.0
+/ purpose: none (library module -- no validator or script purpose in source)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0229-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Merkle Patricia Forestry (Scalus, MerklePatriciaForestry.scala),
+/ translated onto the locked Karda surface (locked FC01 fixture
+/ layer: slash comments and q-shaped bindings). The source is a
+/ crypto LIBRARY object, not a validator: one @Compile object
+/ MerklePatriciaForestry (source lines 15-16) over a case class
+/ wrapping a single ByteString root (line 13), declaring no
+/ validator entry, no datum, no redeemer, and no script purpose,
+/ so the fixture's four-part validator skeleton has no counterpart
+/ here -- nothing is imported and no entry is exported, the
+/ recorded CU-084/085/086/087 library-row disposition (the CU-228
+/ twin from this same repo, commit, and crypto package).
+
+/ The module docstring fixes the pattern (source lines 8-12): a
+/ Merkle Patricia Forestry is a radix-16 trie with full nibble
+/ prefix encoding -- "the Aiken-compatible version that encodes
+/ the full nibble values in branch prefix hashes" (line 11). Its
+/ constants are Blake2b256DigestSize = 32 (line 20) and, imported
+/ from the sibling Merkling object of the same package at this
+/ commit (Merkling.scala), NullHash -- 32 zero bytes (Merkling
+/ line 13) -- and the derivation helpers: combine =
+/ blake2b_256(appendByteString(left, right)) (lines 25-30),
+/ suffix/nibble/nibbles byte-window extraction over
+/ indexByteString/sliceByteString/consByteString with
+/ modInteger/quotientInteger (lines 33-68), and the recursive
+/ merkle2..merkle16 and sparseMerkle16..sparseMerkle4 16-way hash
+/ combiners (Merkling lines 85-132, 135-205).
+
+/ Row subject: the whole module is on-chain library code for
+/ consumer validators -- membership, non-membership, insert,
+/ delete, and update proofs against a radix-16 trie; no
+/ contract-free subject choice arises (no off-chain tx builder,
+/ native script, or wallet leg exists in the source to prefer or
+/ drop).
+
+/ Shape of the source (309 lines). The proof wire types: Neighbor
+/ (nibble, prefix, root; lines 23-28) and the ProofStep enum
+/ Branch(skip, neighbors) / Fork(skip, neighbor) / Leaf(skip, key,
+/ value) (lines 33-36), both deriving FromData/ToData; a Proof is
+/ the list of steps "processed left to right" (lines 38-41). The
+/ trie operations: isEmpty -- root equals NullHash (line 48); has
+/ -- including(key, value, proof) = self.root (lines 50-52);
+/ verifyMembership -- the same equality under require, message
+/ "Membership verification failed" (lines 54-59);
+/ verifyNonMembership -- the excluding half of
+/ doCombined(path, NullHash, 0, proof) sliced to 32 bytes must
+/ equal the root, "Non-membership verification failed" (lines
+/ 61-66); insert (lines 68-78) and delete (lines 80-90) -- the
+/ single-pass doCombined yields both roots at once, the excluding
+/ root must equal the trie root ("Invalid proof or element
+/ exists" / "Invalid proof or element missing") and the other
+/ half becomes the new trie; update (lines 92-104) -- including
+/ (key, oldValue, proof) must equal the root ("Invalid proof or
+/ old value missing") and the new value's including root becomes
+/ the new trie; empty (line 107) and apply (lines 109-113), the
+/ latter requiring lengthOfByteString(root) = 32, "Root must be
+/ 32 bytes". The private derivations: including (lines 115-117)
+/ and doIncluding (lines 119-148) walk the proof recursively --
+/ the nil base combines the path suffix with the value hash
+/ (line 126), each arm advances nextCursor = cursor + 1 + skip
+/ and folds through doBranch (lines 150-170), doFork (lines
+/ 172-192), or a synthesized Leaf neighbor (lines 140-148);
+/ doCombined (lines 197-268) is the single-pass twin returning
+/ the 64-byte excl[32] || incl[32] pair (comment lines 194-195),
+/ with special last-step excluding reconstruction for Fork (lines
+/ 218-239) and Leaf (lines 245-259), shared by doBranch2 (lines
+/ 270-289) and doFork2 (lines 292-308).
+
+/ Mapping -- what is kept as its contract, not as code. Every
+/ derivation leg sits outside the sanctioned locked construct set.
+/ Hashing: blake2b_256 (source lines 63, 72-74, 84-86, 117;
+/ Merkling combine lines 25-30) -- the sanctioned set has no
+/ hashing facility (the recorded CU-086/228 disposition for this
+/ library class; a survey of all 109 accepted karda corpus
+/ artifacts at this base commit run this session finds
+/ blake/sha256/keccak and the byte-string builtins only inside
+/ slash comments -- 161 raw grep hits, zero as code after
+/ comment stripping). Bytestring machinery:
+/ lengthOfByteString (line 112), indexByteString, sliceByteString
+/ (lines 65, 75-76, 87-88, 165-168, 278-285, 299-300),
+/ appendByteString (lines 208, 230, 239, 259, 286-288, 305-307),
+/ and consByteString (lines 225, 232) -- no byte-string length,
+/ index, slice, append, or cons form is attested (same survey).
+/ Nibble arithmetic: modInteger/quotientInteger over indexed
+/ bytes (Merkling lines 34-43, 66-68) -- comparisons and the +/
+/ and &/ reductions are the sanctioned arithmetic; no modulo,
+/ quotient, or byte index exists. Control: the proof walk is
+/ recursion over the step list (doIncluding lines 132, 137, 142;
+/ doCombined lines 214, 242, 267; Merkling nibbles lines 56-62
+/ and the merkle/sparseMerkle combiners) -- the sanctioned set
+/ has no recursion, loop, or fold (KRD-07; unsupported general
+/ operations receive located refusals, KRD-13) -- and the branch
+/ dispatch over the three ProofStep constructors (lines 124-148,
+/ 206-268) plus Merkling's branch-order and quadrant conditionals
+/ are in-policy branching: guard clauses replace branching and
+/ if/then/else is not sanctioned (KRD-07). Proof wire types:
+/ Neighbor and ProofStep derive FromData/ToData (lines 27-28,
+/ 33-36) -- datum types come only from imported constrType
+/ modules (KRD-14), constrType declares one constructor with an
+/ explicit tag and a fixed field dictionary (authority lines
+/ 947-953), so a three-constructor enum with per-arm arity has no
+/ locked spelling (the CU-147 precedent: "the two-constructor
+/ IDState enum has no attested constrType"), and its ByteString
+/ and BigInt fields have no attested constrType field types (the
+/ attested field types are PlutusV3.PubKeyHash and
+/ PlutusV3.POSIXTime, authority lines 956-959). Constants:
+/ NullHash and the precomputed NullHash2/4/8 byte sequences
+/ (Merkling lines 13-22) have no literal spelling -- byte-sequence
+/ constant spellings remain an open decision outside the locked
+/ fixtures (authority lines 1281-1282; KRD-12). No weaker
+/ surrogate replaces any of these: the proof walk is exactly what
+/ makes root recomputation sound, so it is kept as its contract
+/ (the CU-228 twin wording).
+
+/ The source's own declared data (Neighbor, ProofStep) are
+/ proof-carried wire types, not script datums: no entry exists to
+/ attach a datum to, so the KRD-19(3) relocation default has no
+/ constrType record to relocate into, and their fields arrive by
+/ parameter in the kernels below. A spendingValidator
+/ registration would fabricate an entry and a required-Just datum
+/ the source does not have (KRD-15(3)), and the frozen locked
+/ extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator (authority lines 1266-1270)
+/ -- no combinator exists under which a library object's trie
+/ operations could be registered at all, so the artifact records
+/ the gap and registers no entry (KRD-17 no-export, the CU-085/
+/ 228 posture for this class).
+
+/ What the locked surface does express are the module's decision
+/ legs, rendered as pure Boolean kernels over relocated
+/ parameters -- the family idiom of the CU-085 identity kernels,
+/ the CU-088 continuation checks, and the CU-228 membership
+/ check: scalar comparisons over short per-leg bindings, one
+/ scalar Boolean result each. 1b admits the decision; 0b rejects
+/ it. The source's require messages have no combinator require to
+/ carry them here and live in the comments above.
+
+/ proofRootMatches: the one root-equality decision every
+/ proof-consuming operation states against the trie's own root --
+/ has (source line 52), verifyMembership (lines 56-59),
+/ verifyNonMembership (line 66, on the excluding half of the
+/ combined pass), insert (line 77, excluding half, "Invalid proof
+/ or element exists"), delete (line 89, including half, "Invalid
+/ proof or element missing"), and update's precondition (lines
+/ 100-103, on the old value). computedRoot arrives derived
+/ elsewhere -- the recorded hashing/slicing/walk gaps above; root
+/ is the trie's own root (line 13). The insert, delete, and
+/ update continuations (lines 78, 90, 104) are value plumbing --
+/ they wrap the other derived half in a new trie and carry no
+/ decision of their own. 1b: the proof recomputes the claimed
+/ root; 0b: it does not.
+proofRootMatches:{[computedRoot;root]
+  rootMatches:computedRoot=root;
+  rootMatches };
+
+/ forkNibblesDistinct: doFork's require (source line 182) and
+/ doFork2's shared copy (line 303): the path's branch nibble must
+/ differ from the neighbor's claimed nibble before the two legs
+/ are combined under sparseMerkle16. branch and neighborNibble
+/ arrive derived elsewhere (nibble extraction is a recorded gap
+/ above). 1b admits the fork shape; 0b rejects a proof whose two
+/ legs claim the same branch.
+forkNibblesDistinct:{[branch;neighborNibble]
+  distinct:branch<>neighborNibble;
+  distinct };
+
+/ digestRootWellFormed: apply's require (source line 112): a trie
+/ root is exactly Blake2b256DigestSize = 32 bytes (line 20, "Root
+/ must be 32 bytes"). rootByteLength arrives derived elsewhere
+/ (lengthOfByteString is a recorded gap above); 32 is the
+/ source's own constant. 1b admits the trie value; 0b rejects a
+/ malformed root.
+digestRootWellFormed:{[rootByteLength]
+  wellFormed:rootByteLength=32;
+  wellFormed };
+
+/ isEmpty: the source predicate of the same name (source line 48)
+/ with its constructor counterpart empty (line 107): the trie is
+/ empty exactly when its root equals NullHash (Merkling line 13,
+/ 32 zero bytes). root is the trie's own root; nullHash is the
+/ module's NullHash constant, arriving by parameter because no
+/ byte-sequence literal spelling exists on this surface (KRD-12,
+/ the open decision recorded above). 1b: the trie is empty; 0b:
+/ it is populated.
+isEmpty:{[root;nullHash]
+  emptyState:root=nullHash;
+  emptyState };
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ admits nothing on-chain -- it accepts nothing and rejects
+/ nothing. Against the source module (library functions, no
+/ validator of its own) the relation is neither weaker nor
+/ stronger as a policy: the source defines no endpoint of its
+/ own, its checks live only inside consumer validators that call
+/ these operations, every decision leg with policy content that
+/ the locked surface can spell is rendered above rather than
+/ dropped, and the omissions are library machinery (blake2b_256
+/ hashing, byte-string length/index/slice/append/cons, nibble
+/ extraction with mod/quotient, the recursive proof walk,
+/ constructor dispatch over the three ProofStep arms, the
+/ FromData/ToData proof types, and the NullHash constants) --
+/ never a weaker surrogate that accepts a trie transition the
+/ source would reject.

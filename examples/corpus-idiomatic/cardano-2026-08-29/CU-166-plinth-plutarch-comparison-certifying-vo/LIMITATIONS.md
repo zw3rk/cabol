@@ -1,0 +1,70 @@
+# LIMITATIONS — CU-166-plinth-plutarch-comparison-certifying-vo
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- PPosInf validity lower bound: the source accepts (Certifying.hs 40) where the locked VALIDATE TIME-RANGE view rejects (CU-164 banner note) - strictly stronger on this one degenerate arm, which no confirmable transaction can carry; disclosed in the banner (CBL-26/28), not silenced.
+- This lane wrote only the .cabol artifact per the work order; the banner carries the full disclosure and LIMITATIONS.md is left for controller reconciliation.
+- Certificate tags beyond the source-hardcoded 0..3 are not numbered in the artifact (not load-bearing; WHEN OTHER covers them), so the pool/committee tags are named, not indexed.
+- No parser/build run - forbidden by the work order (controller verifies); locked forms are accepted-pending-route per A6, recorded in the banner.
+
+Lane uncertainties for the reviewer: 1) REDEEMER OF SCRIPT-CONTEXT as the VALIDATE TIME-RANGE operand is grammar-conformant (GRAMMAR 149-150, 183, 191) and CU-110 shows a bare integer REDEEMER referenced by name, but no prior artifact validates against the redeemer itself - r1 review should confirm the spelling reads as the expiration. 2) The PPosInf divergence direction assumes the locked lower-bound view rejects non-finite bounds (CU-164 banner note citing FC05 tx-valid-from) - not independently re-verified this session. 3) Certificate tags 4..7 numbering (genTxCert order) is not asserted by the artifact; only the source-hardcoded 0..3 and the tag-1/tag-1 pair are load-bearing.
+
+## pascard
+
+- purpose certifying has no surface clause (gap 13, PAS-15(13)) - clauseless shell carries the purpose in the header only, never swapped to spending
+- certifying script-info view unexposed (only SpendingScript downcast is evidenced, PAS-05) - the certificate, its constr index and Delegatee/DRep field inspection are recorded, not rendered
+- redeemer integer expiration has no carrier (no constructor-payload binding, no integer redeemer predicate) - sunset leg untranslated; datum relocation and placeholder threshold declined (PAS-21(3)/A7, certifying consumes no datum)
+- pisEntirelyAfter maps to strict StartsAfter (PAS-16) - recorded for any future rendering; not rendered because a uniform guard would misgate the source's accept-outright registration class
+- +inf validity lower bound passes vacuously in source (Certifying.hs:40) where the surface guard rejects non-finite bounds - recorded fail-closed subclass on the degenerate empty-interval arm
+- no redeemer enum declared: source dispatches no redeemer constructor (bare integer, :85), so PAS-18 raises no wire position to protect
+- trust-model inversion explicitly rejected: re-casting the certificate dispatch as a redeemer enum would let the submitter choose the accept-outright class
+- posture PAS-19(b) fail-closed via PAS-21(3) 56-zero placeholder signatory - artifact rejects every transaction; net acceptance relation strictly stronger than the source (disclosed liveness loss)
+- pcheck, pasConstr decomposition, phoistAcyclic and punsafeCoerce are host machinery, not policy - not translated (A7)
+- parse gate not run (ask forbids parsers/builds/compilers) - controller verifies; route-register forms expected to parse per the style guide's parse-gate note
+
+Lane uncertainties for the reviewer: Shell: PAS-17(1) clauseless per same-repo same-wave CU-162 (certifying purpose clause is gap 13); a reviewer could prefer shell 2, but a purpose spending clause would misstate the source (PAS-03 never-swap). Posture rung (b) follows the CU-143 W5 governance convention via CU-162; CU-164's render-expressible-legs pattern is unavailable (no leg spellable). Net relation (strictly stronger, empty acceptance) matches the unit's adabasic sibling. Plinth twin (sha256 aa4f39ee8e070ad857a40148bb35b882835b38fc41cbd2c9838cfaa4f6c89b25) and driver test/Certifying/Test/Certifying.hs (:156 apply order, positive/negative cases) were read for corroboration only - outside the row-pinned hash. Parse gate NOT run (ask forbids parsers/builds); controller verifies. Reviewer token left queued.
+
+## adabasic
+
+- CERTIFYING purpose inexpressible on locked surface (ABA-20): artifact is a fail-closed record on a SPENDING shell and must not be deployed in the source's place
+- Certificate selector unobservable (script-info projection unexposed, ABA-08): the 0-3 index dispatch is recorded, not rendered
+- Expiration script argument recorded, not relocated (no PARAMETER construct, no CONST spelling: ABA-16/FAM-2; ABA-24)
+- Deregistration leg content expressible in isolation (Ctx.ValidityStart > expiration) but not rendered: uniform application would reject source-accepted registrations and accept source-rejected non-abstain delegations (policy change, ABA-22)
+- Source's +infinite lower bound passes (:40) where the locked projection rejects infinite bounds (LD-A3) — recorded deviation, never exercised by the repo's own driver
+- Delegation legs' raw Constr field inspection unspellable (ABA-07; in-file CONSTR type declarations pre-lock, ABA-20)
+- Parse route `dune exec adabasic -- parse <file>` NOT RUN — forbidden by this lane's ask; controller verifies
+- No VERIFICATION.md/LIMITATIONS.md shipped (lane restricted to one artifact file; record in header comments per W5 sibling convention)
+
+Lane uncertainties for the reviewer: 1) Parse route not run — the ask forbids parsers/compilers ('the controller verifies'); the artifact uses only fixture/authority forms (CONTRACT/TARGET/VALIDATOR/SPENDING CONTEXT/REJECT/END, apostrophe comments) so it should route like sibling W5 reject-all cells, but that is unverified here. 2) No VERIFICATION.md/LIMITATIONS.md written: lane law forbids writing outside the one artifact file, so the limitations record lives in the header comments (same as W5 siblings CU-060/CU-162, whose dirs carry only the 5 language files); the controller may generate the ancillary docs at acceptance. 3) The Delegatee/DRep constr-index reading (DelegVote=1, DRepAlwaysAbstain=1) is grounded in the repo's own driver outcomes (Test/Certifying.hs:75-81, 99-143), not a ledger-tag specification.
+
+## karda
+
+- No certifying combinator on the locked surface (KRD-15(2)) — no entry registered (KRD-17 no-export); the artifact deploys nothing on-chain.
+- ScriptInfo/PCertifyingScript access (:86-90) and the four-way certificate constr-index dispatch (:62-77) are unspellable — recorded (KRD-15(4)/(6)).
+- Registration arm's unconditional accept (:66, KRD-15(8), CU-162 precedent) and the reject fall-through (:77) are recorded, not rendered.
+- pisDelegateToAbstain's constructor-index inspections and positional field traversal (:42-53, :70/:74) are recorded; only the conjoined equality decision is rendered over relocated tags.
+- PPosInf validity lower bound: source accepts (:40), locked view rejects on access — artifact stronger on that class; PNegInf (:39): both reject.
+- expiration has no locked destination — named contract parameter only (KRD-19(3) datum relocation unavailable on a non-spending path); no identity literals involved, so no placeholder question arises.
+- Syntax route not run (ask prohibits parsers/builds) — locked-form artifact is accepted-pending-route (checklist A6), controller verifies.
+- Plinth twin CertifyingPlinth.hs (sha256 aa4f39ee…, hashed this session) is cited for constructor names/helper semantics only; the row-pinned Plutarch source alone is translated.
+
+Lane uncertainties for the reviewer: 1) Novelty disclosed in-artifact for reviewer: the entirelyAfter kernel takes tx and reads the documented tx[`validity;`from] view — no accepted karda kernel has taken tx before (attested tx-lambdas are combinator policies, e.g. CU-020's validateSpend). The CU-089 bounds-by-parameter alternative was declined because it would record a KRD-15-sanctioned view as a gap; it is offered in-artifact as a reviewer fallback leaving the decision and net relation unchanged. 2) pisEntirelyAfter is the repo's own helper, not one of KRD-16's two pinned library helpers; its closure branch (Certifying.hs:38, twin :43-44) is arm-for-arm the vodka derivation, so the strict > spelling was applied — the reviewer may want this recorded as added KRD-16 grounds. 3) Syntax check NOT run (ask prohibits parsers/builds); accepted-pending-route per the style-guide verification note/A6 — the campaign-base route rejects locked forms; controller verifies at the integration gate. 4) Only the .karda file is mine; the .abas/.cabol/.clog/.pascard in the unit dir are sibling lanes' concurrent outputs.
+
+## cardalog
+
+- Certifying purpose has no locked head constructor (0 occurrences across 112 artifacts, this session's census) — gap recorded, never swapped to spending_script (CLG-15).
+- ScriptInfo certificate carrier (PCertifyingScript, Certifying.hs:88) unexpressible — locked surface exposes no scriptInfo beyond the spending head.
+- Arbitrary-Data constr index/field decode (:61-63, 48-50) has no locked form (CLG-04) — certificate/delegatee/DRep dispatch gapped.
+- Redeemer-carried expiration threshold (pasInt, :85) unbindable — payload-bearing redeemer unattested (CLG-09/CLG-15); recorded, not relocated (no datum slot; trust-model refusal per CU-060/CU-162).
+- Strict valid_after comparison (CLG-16-exact: From > Threshold over tx_validity_start/2) recorded in header, not rendered — a free threshold would be fail-open on the time axis (CLG-07).
+- Whole-policy CLG-17(b) reject-all: entry declared, no clause, no tag-fact ladder (dead-fact rule, CU-162); net acceptance relation strictly stronger — empty acceptance set.
+- PPosInf lower-bound arm (source True, :40) vs tx_validity_start/2 failure — fail-closed deviation, subsumed under reject-all.
+- punsafeCoerce POSIXTime→Integer decode and phoistAcyclic plumbing are host machinery, not policy — not translated (A7).
+- No datum module, no traversal_bound, no LD-D3 directives: no spending datum, no signatory enumeration, no local helper relations (unused bounds are located errors, LD-D2).
+- Accepted-pending-route per A6: locked-form artifact; no parser/build/compiler run in this lane (work-order prohibition) — controller verifies.
+
+Lane uncertainties for the reviewer: 1. Reviewer token queued per CLG-19.1; senior review pending, never self-accepted. 2. CU-166 unit directory did not exist; this lane created it with the cardalog artifact only — SOURCE.md/LIMITATIONS.md/VERIFICATION.md assembly is controller-owned (CU-164 layout); sibling language lanes may land later. 3. Lane id written w5-cu-166-cardalog following the same-day same-repo sibling CU-162; CLG-19.2 spells wave-<unit-slug>-cardalog — controller may normalize across the wave. 4. Scalus sibling citations (TxCert/Delegatee/DRep enum indices, Contexts.scala:184-194/136-139/87-90, sha256 4a55e6c7… recomputed this session) are off-surface facts used only to name the raw indices the source dispatches on. 5. Check route NOT run — work order forbids parsers/builds/compilers; accepted-pending-route per A6/HARNESS baseline 2026-09-22; controller verifies.

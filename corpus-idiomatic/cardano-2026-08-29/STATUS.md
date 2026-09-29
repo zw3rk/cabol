@@ -216,6 +216,24 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 - The 2026-08-06 regression law held: every FE fix ran in per-task worktrees; controller never
   implemented FE; merges are controller-owned.
 
+## Stage 6 — W5 wave (T-19 authoring + controller r1 gate) — AUTHORED 2026-09-29
+
+- W5 selection: 14 units (governance/voting/oracle/advanced crypto; waves/W5-selection.md,
+  committed 96421d98d — 11 W5-tagged + 3 note-justified Plinth slides CU-162/166/167).
+  70 lanes via the w5-authoring workflow (dwfrun-fb0f53a4, GLM-5.3-Flash, in parallel with the
+  R9 prelaunch): **70/70 authored, 0 stopped, 70/70 provenance verification**.
+- Controller r1 mechanical gate (fresh binary snapshot): A1 lint **70/70** after 8 controller
+  header-layout fixes (CU-060 abas / CU-162 abas+pas / CU-166 abas+pas / CU-167 abas+clog+pas:
+  wrapped purpose values joined onto one line; CU-162 pas 12-key block moved to file top;
+  CU-167 clog lane id normalized) — pins verified unchanged from the fixed headers, recorded
+  per coverage controller_fix + VERIFICATION.md. Parse sweep: **56 parse-rejected-route-prelock**
+  + **14 parsed-clean** (all pascard route-register shells) = 70/70.
+- Unit docs assembled; coverage now **570 rows**. Notable lane-flagged items: CU-060's purpose
+  token (certifying/rewarding source, no spending leg — five languages diverge on the header
+  phrasing, controller reconciliation at review); CU-027/028 posture ladders (rung-a vs rung-b
+  per arm) flagged per cell for the reviewers.
+- Next: W5 r1 senior reviews on GLM-5.3 (70 cells), then revise loop / r2 / T-22-style gate.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five

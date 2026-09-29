@@ -1,0 +1,73 @@
+# LIMITATIONS — CU-028-cardano-foundation-template-price-bet-sc
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Beacon NFT leg (source :116-126, quantityOf(oracleScriptHash,"ORACLE")==1) has no reference-input value probe — dropped, disclosed in banner; forged datums at the oracle address become acceptable.
+- Oracle-input redeemer index (:110) unenforceable: probe selects by script hash, not index; only the negative-index corner is spelled.
+- Address equality is payment-credential-only (staking credential not compared) — census/sum probes (CU-008/CU-050 record).
+- WIN's negated deadline fence strengthens one corner: non-finite lower bound is accepted by the source (isEntirelyAfter=false) but rejects via tx-valid-from error.
+- Fixed-width arithmetic corners: cross products and probe-read times in S9(18) COMP-5 vs source BigInt.
+- Spent-datum inline-vs-hashed indistinguishable (source has no inline requirement there; continuation and oracle inline requirements ARE enforced by the probes).
+- Mint/cert/other purposes: source is spending-only; non-spending invocations reject at the TAG 1 boundary.
+
+Lane uncertainties for the reviewer: Two posture judgments flagged for the reviewer, both mirroring accepted CU-008 precedent: (1) rung (a) on WIN despite the dropped beacon NFT leg (the exact anti-forgery anchor) — CU-008's accepted posture kept authorization-anchored arms open with disclosure, but the CU-117 fail-closed lineage is the alternative; (2) the oracle-input selection deviation: probes pick the FIRST reference input at the oracle script, so the redeemer index never selects (negative indexes still reject; out-of-range/mismatch disclosed weaker). Fixed-width S9(18) COMPUTE cross multiplication can overflow where the source's BigInt cannot (CU-056 accepted the same spelling). No parse/check run — forbidden by the ask; artifact is accepted-pending-route (A6) pending controller verification.
+
+## pascard
+
+- Join accepts nothing (strictly stronger, liveness loss): 56-zero nobody signature placeholder plus unjoined-datum decode failure (PAS-19(b)/PAS-21(3), CU-007/CU-008 precedent)
+- Win strictly weaker on the artifact-ABI datum class: any player-signed tx accepted at any time; deadline fence (negated isEntirelyAfter), reference-input view, credential equality, beacon-NFT quantityOf, oracle inline datum, oracle-timestamp fence, and Rational cross-multiplication all inexpressible (two new gaps beyond the PAS-15 register: negated lower-bound validity spelling; reference-input access)
+- Timeout exact on joined datums (SignedBy(owner) + STRICT StartsAfter); strictly stronger on unjoined datums (None-shaped player fails decode, killing the source-accepted unjoined reclaim)
+- Win redeemer payload (oracle input index) dropped - no constructor payloads (PAS-15(3))
+- Validator parameter PricebetConfig(oracleScriptHash) unmapped - both consumption sites inexpressible, so neither PAS-21(3) relocation nor placeholder has any use
+- Rational exchange_rate declared but never dereferenced; Option[PubKeyHash] player flattened (PAS-15(8)); PosixTime->Integer (PAS-15(10)); PubKeyHash->PaymentKeyHash nominal coarsening
+- Inline-vs-hashed datum distinction not expressible (CU-040 record); source require(<msg>) error strings dropped (PAS-07); OracleBeaconName/error vals unrendered (PAS-15(7))
+- Whole-artifact net acceptance relation: neither weaker nor stronger (stronger on Join and unjoined decode classes, weaker on Win)
+- Parse gate not run by the lane (L-4: lanes never run parsers/builds); controller owns A5/A6 verification
+
+Lane uncertainties for the reviewer: 1) The Option-flattening of player is the judgment call a reviewer should adjudicate: CU-006 flattened highestBidder without discussing decode, but here I explicitly disclose that source-wire Option-shaped datums (Constr payloads at field 1, both Some and None) fail the typed decode, so against source-wire datums the artifact rejects where the source accepts; the alternative (dropping the field) would shift later datum positions. Per-branch net relations in the header account for both comparison classes. 2) Win posture is rung (a) expressible-subset (signature only) with the deadline+oracle legs dropped-weaker, mirroring CU-008 AnnounceWinner rather than rung (b); the player signature is the branch's own authorization anchor. 3) Timeout guard order follows source order (signature then fence), unlike CU-008's reversed order - conjunction is order-insensitive. 4) Program name CardanoFoundationTemplatePriceBetSc derives from the truncated unit slug per PAS-14 (no work-order pin existed). 5) exchange_rate uses the accepted corpus snake_case convention for multiword fields (highest_bidder x5, end_time x3). Parse gate not run (L-4) - controller verifies; locked forms accepted-pending-route per A6.
+
+## adabasic
+
+- Join arm (:60-99) fails closed: continuing-output census (:65-70), doubled lovelace (:73-79), inline updated datum (:82-85), joiner signature (:88-90), unchanged owner/deadline/exchangeRate (:93-99), player-empty sentinel (:62) all need output/value/option-emptiness access the surface does not expose; net strictly stronger on this leg
+- Win oracle authentication entirely unexpressed: reference-input access (:110), Win index payload (ABA-20), script-credential match vs oracleScriptHash (:111-115), beacon NFT quantity (:117-126), 'ORACLE' constant literal (ABA-16), oracle datum read (:128-131, OracleState), timestamp-in-range (:133-138), cross-multiplied rational comparison (:140-145); net weaker on this leg
+- Non-finite validity-start class: source's negated isEntirelyAfter accepts (helper yields false), surface rejects at evaluation (LD-A3) — fail-closed tick, CU-138 precedent
+- Parameter oracleScriptHash not relocated (dead payload; ABA-24(3)) — its enforcement legs are the dropped oracle legs
+- Own-input script-credential precondition (:57 findOwnInputOrFail) has no surface spelling
+- Inline-datum requirements apply only to continuation/oracle outputs (:82-85, :128-131), both in dropped legs; spent-datum presence+decode is exactly the DIM
+- ExchangeRate Rational carried nominally by the decode; no surface spelling for rational comparison
+- Parse gate NOT run — forbidden by the ask (controller verifies); artifact is accepted-pending-route (A5/A6)
+
+Lane uncertainties for the reviewer: Three reviewer-adjudication points, all disclosed in-artifact. (1) The Win deadline-not-passed leg is spelled as an ELSE-less IF-guard REJECT ('IF Ctx.ValidityStart > BetState.Deadline THEN REJECT ... END IF') — exact for the pinned isEntirelyAfter reduction; '<' (CU-204) would be one tick strict on the deadline instant and '<=' has no corpus instance; but REJECT inside an IF branch has no prior artifact instance (each piece is sanctioned: LD-A4 ELSE-less IF, ABA-06 REJECT-in-branch). (2) Win posture is rung (a) expressible-core ACCEPT (CU-008 same-template r2-ACCEPT precedent, 'rung (a) is ABA-22's stated default') over CU-117's rung-(b) claim-arm — defensible because the source's own Win arm polices no payout output; the player signature is the spending anchor. (3) Option[PubKeyHash] Player coarsened to a plain field; the None decode is stand-in-specified (no schema resolves at base). Sibling CU-027 (aiken price bet, same wave) had no artifacts on disk; I did not read sibling-language CU-028 work.
+
+## karda
+
+- Redeemer dispatch Join/Win(index)/Timeout (PricebetValidator.scala:59-153) inexpressible: the locked combinator passes no redeemer (KRD-15(4)); one body serves all three paths.
+- Stated guard set is the Timeout path's two legs only, in source order (:149 owner membership, :152 strict post-deadline fence), with the source's own error strings; every other source leg is a recorded gap.
+- Win path unstated: its own deadline leg is the negated isEntirelyAfter test (:108) — an effective lower bound <= deadline that contradicts the stated reclaim fence in the redeemer-blind body; disclosed, not spelled (spelling both would reject every transaction, the CU-006 contradictory-fences posture).
+- Win remaining legs need unsanctioned views: Option-typed player authorization (:103-105), redeemer-indexed reference input (:110), script-credential match against the parameter (:111-115), beacon-NFT quantityOf (:117-126, OracleBeaconName constant kept as contract, not code), inline oracle datum (:128-131), oracle-timestamp entirely-after fence (:133-138), cross-multiplied Rational comparison (:140-145) (KRD-15(5)/(6)).
+- Join path unstated: Option emptiness (:62), continuation-output address filter (:65-72), lovelace doubling via getLovelace (:73-79), inline updated datum (:82-85), player set+signature (:88-90), unchanged owner/deadline/exchangeRate incl. Rational equality (:93-99).
+- Validator parameter oracleScriptHash (PricebetConfig) not relocated into the datum: KRD-19(3) default declined on the CU-020/CU-006 posture (would reshape the source-enforced datum while all consuming legs stay inexpressible regardless); recorded as a gap, not relocated, not left an unresolved symbol, no literal fabricated (KRD-12, KRD-15(1)).
+- Option player field: Some/None spelling owned by the datum module; the policy reads no field of it (CU-006 highestBidder / CU-040 Status precedent).
+- Rational exchangeRate: no rational spelling on this surface; module-owned field spelling (Data Constr 0, two integer fields per vendored Prelude.scala:190); the policy reads no field of it.
+- Time-fence pin (KRD-16, per helper): Scalus isEntirelyAfter => STRICT > over the effective lower-bound view, verified against vendored scalus-core Contexts.scala:253-259 with the v3 Interval re-export (v3 Contexts.scala:31,881); non-finite bounds reject on both sides.
+- Net acceptance relation vs source: neither weaker nor stronger — exact on Timeout-shaped inputs; stronger on all source-accepted Wins and on Joins lacking the owner signature; weaker on owner-signed post-deadline spends under Join/Win redeemers with none of that path's checks (stated in the artifact header).
+- Datum module PricebetStateV1 is an implementation-contract declaration (EscrowDatumV1 pattern), named for the source datum type and distinct from the Aiken sibling's differently shaped PriceBetDatumV1; not compiled or verified in this lane.
+- Syntax route not run: the ask forbids parsers/compilers for this lane; the locked-form artifact is A6 accepted-pending-route for the controller's wave-gate re-verification.
+
+Lane uncertainties for the reviewer: Posture: KRD-17 rung (a) expressible-guards (CU-008/CU-022/CU-027 lineage), not the CU-006 0b lineage — unlike CU-006 the two fences belong to different redeemer paths and the Timeout path is fully expressible (2/2 legs, exact on Timeout-shaped inputs); flagged for reviewer reconciliation. L-1 disclosure: I read the same-wave sibling artifact CU-027.../CU-027...karda (it appeared in the precedent directory the ask pointed me at minutes into this ask); every form I used is independently grounded in the style guide and accepted W1/W2 artifacts (CU-006/CU-008/CU-020), and cross-unit reconciliation stays controller-owned (KRD-18). Header date 2026-09-29 and lane id w5-cu-0028-karda follow the corrected CU-008 convention (ABA-24(2)). No parser/build run (ask forbids; controller verifies) — accepted-pending-route (A6).
+
+## cardalog
+
+- Join leg fail-closed (CLG-17(b)): continuing-output enumeration, exact doubling, new-datum decode, None sentinel, joiner-from-continuing-datum signature and unchanged-field equalities all inexpressible; rejects every join incl. source-valid ones (liveness loss).
+- Win leg fail-closed (CLG-17(b)): reference-input selection by index, script-credential check, beacon-NFT quantityOf, oracle OracleState decode, oracle-timestamp fence and cross-multiplied rate comparison inexpressible; player-isDefined guard unattested (Some/None field discrimination, CU-006).
+- Win deadline fence !isEntirelyAfter reduces to inclusive F <= deadline; no =< spelling attested (repo grep; negation excluded, CLG-15) and < mis-renders the boundary tick.
+- Win redeemer payload oracleOut (reference-input index) unreachable - tag-only redeemer decode on this surface (CU-008 record).
+- Rational exchange-rate semantics (cross-multiplied equality/ordering) unspellable; field carried opaque, never dereferenced.
+- Validator parameter oracleScriptHash unrelocated, no constant fabricated - no expressible call site (CU-088 treatment; pkh/1 would mistype a script hash).
+- Accepted-pending-route (A6): locked-surface forms (datum module product, tx_redeemer_constr/1, tx_validity_strict_after/1) route-rejected at base commit; no parse/build run by this lane (work order + L-4) - controller verifies.
+
+Lane uncertainties for the reviewer: Posture call: Join and Win fail-closed follows the same-contract cardalog lineage (CU-027, same wave) plus CU-008/CU-040 adversarial-party reasoning; the same-wave pascard sibling kept Win's player signature (a weaker posture) - per-language divergence disclosed in-artifact for controller reconciliation. Net relation claimed: strictly stronger overall (Join/Win reject-all; Timeout exact: owner-signed + strict-after + present decodable datum + tag). Tag-only redeemer decode admits a payload-carrying Constr 2 the source decoder would reject. L-1 note: I read the sibling pascard artifact early; every disposition is grounded in cardalog authorities and prior-wave cardalog precedents only (disclosed in header). pricebet_state_v1 spelling pending schema products.
