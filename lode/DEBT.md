@@ -782,3 +782,27 @@ wedges + their dedicated tests + the two entangled test sites' wedge
 usage (re-homing the boolean/membership lowering coverage onto a live
 route), or keep them as a documented teaching library. Until then they
 are fenced here: product-dead, test-kept, public-API-exported.
+
+## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
+
+Surfaced by the R9 twin convergence work (`fb1c010dd`); controller decisions
+recorded in `implementer/midnight-r9/REPORT.md` open questions.
+
+### DEBT-MID-EMIT1: `instruction_by_id` is the same quadratic class as the fixed `wire_by_id`
+
+`src/midnight/direct_zkir_emit.ml` `instruction_by_id` still does
+`List.find_opt` over the full instruction list per branch-arm lookup — the
+same O(n·lookups) shape that made `wire_by_id` cost ~95% `caml_equal` samples
+on the 54K-op S3 twin before the R9 indexed `wire_by_id_tables` fix. Cold on
+the current corpus (the twin has 2 branches), so deliberately not fixed in R9.
+Trigger to fix: any branch-heavy program (wide EVALUATE/MATCHING lowering)
+profiling hot here; fix shape is identical (indexed table in
+`dependency_tables`, first-wins).
+
+### DEBT-MID-EMIT2: worklist skip-check scaling (noted, no action)
+
+R9 Item 1's dependency-driven worklist re-attempts an instruction only when
+touched wire facts change; per-wave cost is O(remaining × touched-set). Fine
+at 27K instructions (both twins converge: 437s/445s CPU), but a ~10x bigger
+program with fat touch sets would need a coarser generation scheme. Recorded
+for the next scaling wall; no action until profiled.
