@@ -109,6 +109,26 @@ pending verbatim). Evidence:
 `lode/critical-review/zkir-real-tool-audit-2026-09-29/EVIDENCE.md`.
 Next: Item 3 (Compact pin) + Item 4 (proof-server adapter).
 
+**2026-09-29 progress (MUS-R12 Item 4 — ROUTE A):** the runner leg
+executes for real via a new in-process adapter
+(`src/midnight_audit/proof_adapter/`, 0.7.0, superseding the archived
+0.6.x branch adapter): it resolves the promoted artifacts from the
+proof index (digest-verified + certified digests), derives the commit
+preimage from the v1 replay input through pinned-crate encodings,
+proves in-process against the k13 SRS params, and verifies explicitly
+against the derived statement with the static k≤14 verifier params.
+Full audit: **exit 0, `officialZkir:true`** (promotion-decided, not
+hardcoded; first honest true). The container route (Route B) was
+analyzed with evidence — the commit preimage is fully constructible
+(no tx-context gap for this pure circuit) — but superseded: it needs
+the identical local machinery plus container/network/server trust, a
+strictly larger TCB for zero transparency gain. The pulled
+`proof-server:8.0.3` image (manifest + arm64 digests verified) stays
+recorded in the dossier. Runner evidence row flipped to
+`executed-with-digests-2026-09-29` (adapter binary + deterministic
+return-value digests); `g-tool-suites` flips Blocked→Green. Evidence:
+`lode/critical-review/zkir-proof-runner-adapter-2026-09-29/EVIDENCE.md`.
+
 **Risks:** real serializer may reject candidate bytes → fix the writer under
 closed semantics only (never widen by guessing). Runner availability may lag →
 record as blocked-on-upstream, not blocked-on-us.

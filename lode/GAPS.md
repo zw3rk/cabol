@@ -247,8 +247,9 @@ review, and publication. See
 > (upstream map-membership schema absent), S6 target-evolution buffer
 > (needs v3/ledger-8), official tool-required suites (serializer +
 > proof-tool audited-executed 2026-09-29, R12 Items 1-2; proof-runner
-> pending R12 Item 4) + Compact/direct comparison fixtures (pending
-> R12 Item 3).
+> audited-executed 2026-09-29, R12 Item 4 Route A — audit exit 0,
+> officialZkir:true) + Compact/direct comparison fixtures (landed
+> R12 Item 3, advisory).
 > MZK-R/S7's full-support release claim stays gated on those. The
 > mirror text below is kept verbatim for provenance.
 

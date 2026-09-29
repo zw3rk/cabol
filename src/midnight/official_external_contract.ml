@@ -45,10 +45,12 @@ let string_list_json values =
 let selected_contract_evidence_status =
   "selected-public-contracts-structured-audited-execution-pending"
 
-(* NOTE (MUS-R12 Item 2): publicExecutionEvidenceStatus is intentionally
+(* NOTE (MUS-R12 Items 2+4): publicExecutionEvidenceStatus is intentionally
    NOT a common field: each row carries its own audited-execution state.
    Serializer + proof-tool rows record the 2026-09-29 audited execution
-   with full digests; ledger-package + proof-runner rows stay pending. *)
+   with full digests (Item 2); the proof-runner row records the 2026-09-29
+   audited in-process prove-and-verify execution (Item 4, Route A). Only
+   the ledger-package row stays pending. *)
 let selected_evidence_common_fields =
   [
     ("selectionStatus", `String "selected-stable");
@@ -164,8 +166,7 @@ let selected_proof_runner_evidence_json =
     ([
        ("evidenceKind", `String "selected-proof-runner-contract");
        ("contractKind", `String "proof-runner-replay");
-       ( "evidenceSourceStatus",
-         `String "public-runner-contract-evidence-unavailable" );
+       ("evidenceSourceStatus", `String "public-source-backed");
        ("contractName", `String selected_proof_runner_contract);
        ("contractVersion", `String selected_proof_contract_version);
        ("binaryToolName", `String selected_proof_runner_binary_tool_name);
@@ -181,12 +182,20 @@ let selected_proof_runner_evidence_json =
            "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
        );
        ( "trustBoundary",
-         `String "pin-validation-only-until-audited-runner-evidence" );
+         `String "pin-plus-audited-tool-execution-2026-09-29" );
        ( "releaseEligibility",
          `String "not-release-eligible-without-audited-runner-evidence" );
-       ("currentHarnessStatus", `String "test-harness-only");
+       ("currentHarnessStatus", `String "audited-execution-2026-09-29");
        ( "publicExecutionEvidenceStatus",
-         `String pending_execution_evidence_status );
+         `String executed_execution_evidence_status );
+       ( "auditedRunnerBinarySha256",
+         `String
+           "4cca6d372b8a784967a61c6682168e2d90d94a84075a07b372c6442c78d9518d"
+       );
+       ( "auditedProofReturnValueSha256",
+         `String
+           "7155178159e3398e515d693e5ba406ebc648312797732ad61359f798d8edaa95"
+       );
      ]
     @ selected_evidence_common_fields)
 

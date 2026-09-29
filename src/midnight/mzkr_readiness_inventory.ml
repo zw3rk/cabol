@@ -143,12 +143,9 @@ let gates =
     {
       id = "g-tool-suites";
       title = "S7 official tool-required suites";
-      status = Blocked;
-      blocker =
-        Some
-          "proof-runner gate has no audited binary yet (R12 Item 4 \
-           adapter pending); compact toolchain pending (R12 Item 3)";
-      owner = Some "midnight implementor (R12 Items 3-4 in flight)";
+      status = Green;
+      blocker = None;
+      owner = None;
       evidence =
         "2026-09-29 audited execution (R12 Item 1, dossier \
          zkir-real-tool-audit-2026-09-29): zkir 2.1.0 binary sha256 \
@@ -160,10 +157,13 @@ let gates =
          prover \
          45695a20d2bb7d85843329cb9050e198b7f4670ac537ae573338f340fc71951d, \
          verifier \
-         873cd0a65dc702459417a9fee908b4267d18f14725fd7a078e3b91cdda6be1e5. \
-         R5 Q4 SUFFICIENT basis unchanged for toolchain tests (fake \
-         scripts); evidence rows flipped for serializer + proof-tool, \
-         runner row stays pending.";
+         873cd0a65dc702459417a9fee908b4267d18f14725fd7a078e3b91cdda6be1e5; \
+         runner prove-and-verify exit 0 (R12 Item 4 Route A in-process \
+         adapter 0.7.0, dossier zkir-proof-runner-adapter-2026-09-29), \
+         audit exit 0, officialZkir:true promotion-decided. R5 Q4 \
+         SUFFICIENT basis unchanged for toolchain tests (fake scripts); \
+         all evidence rows flipped (runner row carries adapter binary + \
+         return-value digests).";
     };
     {
       id = "g-comparison-fixtures";

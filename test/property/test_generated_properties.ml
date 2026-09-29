@@ -24402,17 +24402,17 @@ let assert_external_contract_decision_evidence label json =
   in
   assert_string [ "evidenceKind" ] "selected-proof-runner-contract"
     proof_runner;
-  assert_string [ "evidenceSourceStatus" ]
-    "public-runner-contract-evidence-unavailable" proof_runner;
+  assert_string [ "evidenceSourceStatus" ] "public-source-backed" proof_runner;
   assert_string [ "contractName" ] Official.selected_proof_runner_contract
     proof_runner;
   assert_string [ "binaryToolName" ]
     Official.selected_proof_runner_binary_tool_name proof_runner;
-  assert_string [ "trustBoundary" ]
-    "pin-validation-only-until-audited-runner-evidence" proof_runner;
+  assert_string [ "trustBoundary" ] "pin-plus-audited-tool-execution-2026-09-29"
+    proof_runner;
   assert_string [ "releaseEligibility" ]
     "not-release-eligible-without-audited-runner-evidence" proof_runner;
-  assert_string [ "currentHarnessStatus" ] "test-harness-only" proof_runner;
+  assert_string [ "currentHarnessStatus" ] "audited-execution-2026-09-29"
+    proof_runner;
   assert_list_length
     [ "externalContractDecision"; "observedNotSelectedEvidence" ]
     1 json;

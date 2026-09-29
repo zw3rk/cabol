@@ -3041,20 +3041,25 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"contractKind": "proof-artifact-compiler"|} official_manifest;
   assert_contains "official readiness records proof runner evidence row"
     {|"contractKind": "proof-runner-replay"|} official_manifest;
-  assert_contains "official readiness records serializer/proof-tool audited execution"
+  assert_contains "official readiness records serializer/proof-tool/runner audited execution"
     {|"publicExecutionEvidenceStatus": "executed-with-digests-2026-09-29"|}
     official_manifest;
   assert_contains "official readiness records audited tool binary digest"
     {|"auditedToolBinarySha256": "ad0ab522f9f513614f21544043e55f3c17d3a8c9c6de667ffad102e64b0f702a"|}
     official_manifest;
-  assert_contains "official readiness keeps ledger/runner audited execution pending"
+  assert_contains "official readiness records audited runner binary digest"
+    {|"auditedRunnerBinarySha256": "4cca6d372b8a784967a61c6682168e2d90d94a84075a07b372c6442c78d9518d"|}
+    official_manifest;
+  assert_contains "official readiness records audited proof return value digest"
+    {|"auditedProofReturnValueSha256": "7155178159e3398e515d693e5ba406ebc648312797732ad61359f798d8edaa95"|}
+    official_manifest;
+  assert_contains "official readiness keeps ledger audited execution pending"
     {|"publicExecutionEvidenceStatus": "pending-audited-real-tool-contract"|}
     official_manifest;
   assert_contains "official readiness records source-backed evidence rows"
     {|"evidenceSourceStatus": "public-source-backed"|} official_manifest;
-  assert_contains "official readiness records runner evidence unavailable"
-    {|"evidenceSourceStatus": "public-runner-contract-evidence-unavailable"|}
-    official_manifest;
+  assert_contains "official readiness records runner evidence source-backed"
+    {|"evidenceSourceStatus": "public-source-backed"|} official_manifest;
   assert_contains "official readiness records runner release blocker"
     {|"releaseEligibility": "not-release-eligible-without-audited-runner-evidence"|}
     official_manifest;
@@ -3189,9 +3194,8 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"selectedContractEvidence": [|} official_proof_index;
   assert_contains "official proof index records proof runner evidence row"
     {|"contractKind": "proof-runner-replay"|} official_proof_index;
-  assert_contains "official proof index records runner evidence unavailable"
-    {|"evidenceSourceStatus": "public-runner-contract-evidence-unavailable"|}
-    official_proof_index;
+  assert_contains "official proof index records runner evidence source-backed"
+    {|"evidenceSourceStatus": "public-source-backed"|} official_proof_index;
   assert_contains "official proof index records backend consistency"
     {|"backendModeConsistency": {|} official_proof_index;
   assert_contains "official proof index records consistency success"
@@ -13156,16 +13160,16 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "verified standalone replay artifact records proof runner evidence row"
     {|"contractKind": "proof-runner-replay"|} verified_replay_artifact;
   assert_contains
-    "verified standalone replay artifact records audited runner evidence pending"
-    {|"trustBoundary": "pin-validation-only-until-audited-runner-evidence"|}
+    "verified standalone replay artifact records audited runner evidence executed"
+    {|"trustBoundary": "pin-plus-audited-tool-execution-2026-09-29"|}
     verified_replay_artifact;
   assert_contains
-    "verified standalone replay artifact records public runner evidence unavailable"
-    {|"evidenceSourceStatus": "public-runner-contract-evidence-unavailable"|}
+    "verified standalone replay artifact records public runner evidence source-backed"
+    {|"evidenceSourceStatus": "public-source-backed"|}
     verified_replay_artifact;
   assert_contains
     "verified standalone replay artifact records runner harness status"
-    {|"currentHarnessStatus": "test-harness-only"|}
+    {|"currentHarnessStatus": "audited-execution-2026-09-29"|}
     verified_replay_artifact;
   assert_contains "verified standalone replay artifact records stable ledger"
     {|"selectedLedger": "ledger-v8"|} verified_replay_artifact;
@@ -67513,7 +67517,7 @@ let test_midnight_mzk_r_matrix_closure _ =
     [ "g-baseline-guard" ];
   (match Inventory.find_gate "g-tool-suites" with
   | Some gate ->
-      assert_equal ~msg:"mzk-r tool suites blocked" Inventory.Blocked
+      assert_equal ~msg:"mzk-r tool suites green" Inventory.Green
         gate.status
   | None -> assert_failure "mzk-r matrix covers g-tool-suites");
   (match Inventory.find_gate "g-comparison-fixtures" with
