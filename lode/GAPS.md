@@ -236,7 +236,19 @@ canonical V3 behavior, bounds and purpose, exact execution evidence, fresh
 review, and publication. See
 `lode/critical-review/four-language-post-l4-audit-2026-08-28/CHECKLIST.md`.
 
-## 2026-08-26 Midnight/ZKIR open work mirrored from the design-doc checklist — OPEN
+## 2026-08-26 Midnight/ZKIR open work mirrored from the design-doc checklist — SUPERSEDED 2026-09-29 (see status note)
+
+> **2026-09-29 status (controller):** all codable rows below are
+> RESOLVED through the R1–R11 rounds (execution record:
+> `lode/MIDNIGHT_NEXT.md` slices S1–S6, all GREEN; gate 708/708).
+> The residual rows are external-gated by definition and tracked in
+> the machine-pinned readiness inventory
+> (`src/midnight/mzkr_readiness_inventory.ml` known-gaps): MZK-K
+> (upstream map-membership schema absent), S6 target-evolution buffer
+> (needs v3/ledger-8), official tool-required suites + Compact/direct
+> comparison fixtures (need audited managed-zkir toolchain binaries).
+> MZK-R/S7's full-support release claim stays gated on those. The
+> mirror text below is kept verbatim for provenance.
 
 The ZKIR backend state review
 (`lode/critical-review/zkir-backend-state-2026-08-26/REPORT.md`) confirmed
