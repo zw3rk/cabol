@@ -464,6 +464,24 @@ The backend audit found no miscompiles; these are hygiene/latent items.
 
 ## WO-E — Midnight (`src/midnight/`, substrate)
 
+**STATUS 2026-09-28:** DEF-E-01…E-30 implemented by mus (commits
+`caaaa1ad5..57449e0d3`, 23 commits) and verified: full suite 611 tests OK
+(isolated `_build_midnight`), both compile modes green, replay consistent.
+Controller review of the E-30 diff: ACCEPTED (minimal, gated emission + stale
+removal; E-29 rework `1422ac6e4` noted).
+
+**STATUS 2026-09-29 (R12):** DEF-E-31 CLOSED — the pinned `zkir` 2.1.0 binary
+was rebuilt from source at rev `b3551952…` (sha256
+`ad0ab522f9f513614f21544043e55f3c17d3a8c9c6de667ffad102e64b0f702a`) and
+`make midnight-official-audit` re-run at HEAD against a wiped out dir:
+serializer + proof-tool PASS, artifacts byte-identical to 2026-08-26
+(dossier `lode/critical-review/zkir-real-tool-audit-2026-09-29/EVIDENCE.md`,
+commits `db218f8d0` + `3f2df1f56`). The proof-runner leg then executed for
+real via the R12 Item 4 Route A adapter (`d2bd26f86`; dossier
+`zkir-proof-runner-adapter-2026-09-29`), so the audit directory now holds
+fresh verified artifacts including `commit.proof.json` /
+`commit.verification.json`. WO-E is fully closed.
+
 Gate: `dune build -j 1` + midnight package tests; targeted repros listed per
 finding. Large WO — schedule as its own task.
 
@@ -694,6 +712,29 @@ finding. Large WO — schedule as its own task.
 - **Where:** `src/midnight/compact_gen.ml:487` (`has_exit` scans only top level).
 - **Fix:** detect nested returns, or reject non-unit circuits lacking a
   top-level return with a diagnostic.
+
+### DEF-E-30 [MEDIUM] `cabol replay` rejects the compiler's own non-official-mode replay artifacts
+- **Where:** surfaced by the 2026-09-27 functional probe: compiling
+  `examples/midnight/privacy_bulletin_board.cabol` in the default
+  `compact-managed-zkir` (or `experimental-direct-handoff`) mode emits
+  `contract.midnight-proof-runner-replay.json`, but `cabol replay` on it exits 1:
+  `backendMode expected "official-direct-zkir", got "compact-managed-zbir"`-class
+  schema error. Since `official-direct-zkir` mode is hard-gated off at the CLI
+  (`src/midnight/backend.ml:15094`), replay validation is green **only** on
+  synthetic property fixtures at HEAD.
+- **Fix:** either stop emitting the replay envelope in modes the replay validator
+  refuses, or teach the replay validator a declared non-official replay schema
+  (with `officialSuccessGateStatus` already saying `proof-runner-not-successful`,
+  refusal adds no safety). Decision: prefer emitting replay artifacts only when
+  the mode can produce a replay-valid bundle.
+
+### DEF-E-31 [LOW] `build/midnight-official-audit/` artifacts are stale (predate the Gate-2 fix)
+- **Where:** the checked-out audit artifact set still records the old 6-arg
+  proof-tool compile failure (2026-08-26 15:54), superseded by the same-day fix
+  and `lode/critical-review/zkir-real-tool-audit-2026-08-26/EVIDENCE.md`.
+- **Fix:** re-run `make midnight-official-audit` against the pinned zkir binary
+  (requires `CABOL_MIDNIGHT_OFFICIAL_ZKIR`) and refresh the directory, or annotate
+  it as superseded pointing at EVIDENCE.md.
 
 ---
 
