@@ -400,6 +400,32 @@ Ordered by dependency and evidence risk:
    685 tests, 684 pass, 0 errors, 0 failures, 1 INCONCLUSIVE (group-26
    lifecycle, 600s OUnit timeout at load ~51; controller rerun per R5
    convention). Report: `implementer/midnight-r6/REPORT.md`.
+   **2026-09-29 progress (P1/P2 SHIPPED — MZK-P R10, deferrals closed):**
+   commits `d438fdb83` (hygiene: stale MZK-Q known-gaps string
+   disambiguated to the S6 target-evolution buffer; numeric OUnit group
+   references converted to the name-based lifecycle path),
+   `a3af3e423` (P1: Generated_model map-state model — normalized assoc
+   state, deterministic key/value streams per boundary kind, per-case
+   7-op sequences, independent-rederivation validator — plus
+   `generated-model-map-read-modify` property legs asserting
+   read-after-write equality and missing-key absent/no-op, producer
+   cross-checked; mzk-p-map-read-modify NEEDS-PROPERTY→Shipped),
+   `4c0e3dd9a` (P2: integer/bytes shrinkers — dichotomy toward 0,
+   doubling prefixes toward empty, greedy predicate-preserving
+   minimizer — wired into the invalid-families/shrinkers failure path
+   behind `--shrink-limit` (default 0 = byte-identical existing runs);
+   failures emit GENERATED-PROPERTY-MINIMIZED before propagating;
+   mzk-p-shrink NEEDS-PROPERTY→Shipped; the 6 identity payload families
+   enumerated as beyond the minimal contract). Read-modify output
+   promotion stays blocked (MZK-K-adjacent). Full gate: **708 tests,
+   707 pass + 1 INCONCLUSIVE** (lifecycle 600s in-suite; controller
+   solo rerun OK in 1288s — Ran: 708, OK, Skip: 707);
+   machine-tokens PASS (6 legs); unlowered guard PASS (39 sources);
+   property `--all --count 19` EXIT=0 with both new properties green.
+   Surfaced and recorded pre-existing defect (R11): replay-schema
+   iteration-19 `digestBinding.missingDigestFields` at --count 24
+   (lode/GAPS.md, `bccd8aa79`). Report:
+   `implementer/midnight-r10/REPORT.md`.
 4. **MZK-Q:** CLI summaries + LSP preview navigation for official artifacts
    (text, `.bzkir`, keys, maps, ABI, proof index, replay, stale state);
    VSCode-side wiring for `cabol.compileToMidnight` views
