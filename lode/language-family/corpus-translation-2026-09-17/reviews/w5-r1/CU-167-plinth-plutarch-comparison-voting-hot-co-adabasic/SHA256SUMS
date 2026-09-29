@@ -1,0 +1,6 @@
+188996da97cfc796c98aab6234907e5cdfdba40a41d7a20d88e66a721e44a7fd  examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.abas
+73fea662bb211da8bb03e8123ad1244d0508afe319510ee91b9bf54f4e23fe44  examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/SOURCE.md
+646ef2e59cf909f03b0a052955ab8b4c4a5edb1a54120f4b2af117247a617d74  examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/LIMITATIONS.md
+9a97e5f83bad873be22788f4ece186044d3970b6e2607e1086b4ef6fbd319062  examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/VERIFICATION.md
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Voting/Contracts/Voting.hs

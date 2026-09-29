@@ -1,0 +1,7 @@
+a068e00faaaa89f1c5e22152550826eb778b3151446593e602767f5cf8299e08  examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.clog
+51ae905c4409d8b48970919fc6fc14143a0f693be29537793b679a4cc184ae6d  examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/SOURCE.md
+6b3c435e57b39c8b40da642fd6af523488c76bf224a3be6ebf419ad843fdacad  examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/LIMITATIONS.md
+b8a588f31950dcc41cb50785aa3ff84a283db2e5a3e730c7aa8344bf48d858a6  examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/VERIFICATION.md
+ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
+2714df4822c75e93c17207bcf2f7816f4fd5f3b6c0bdbfc32a1e5a7bcf8404a3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/Poly.scala
+c110f200b272cedfff95c6710e4ed2d5ac5434f586bacb18c4e5d67f0e3f2e45  lode/language-family/corpus-translation-2026-09-17/reviews/w5-r1/CU-230-scalus-bilinear-accumulators-cardalog/REVIEW.md

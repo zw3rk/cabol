@@ -1,0 +1,8 @@
+65077cc5b453fb66b6954ffedf31c7bca053fb8d10076eb701c2b35fc89f7dd9  examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.cabol
+a77a56321083ebb516cac1f8f5c09946455e922d1311fcf32e4335fa5a0b5fbb  examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/SOURCE.md
+d4481fd7e4f8160c1d9946cc201702d37974afafbb723b85c345b52a7d8ab790  examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/LIMITATIONS.md
+e4d65188aaac68c1a948b5b6b0ad000b863a34880ecf02159f0abd0182bd0f4e  examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/VERIFICATION.md
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329  CORPUS/cardano-foundation/cardano-templates@cbc86fc5d5a2/PricebetValidator.scala
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md

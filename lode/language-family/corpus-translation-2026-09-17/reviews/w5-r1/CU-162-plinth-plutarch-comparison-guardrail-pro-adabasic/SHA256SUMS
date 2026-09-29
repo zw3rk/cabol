@@ -1,0 +1,8 @@
+# SHA256SUMS — CU-162-plinth-plutarch-comparison-guardrail-pro x adabasic (W5 r1 review)
+# Verified 2026-09-29 by reviewer GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context.
+304f5f0503b04240520c4a7cb64fc33d98aa84b9d7ce66f9ec28778eebb1b441  examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.abas
+ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Constitution/Contracts/ConstitutionSorted.hs
+77615f26ce3caac216592a0f54da79853190cac465f17b99a324c74d5422f5b4  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Constitution/Types/ConstitutionConfig.hs
+cc221c36ba672e3f84f8bb001722f18127be0bde252d977575a3bae531840ea7  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Constitution/Contracts/ConstitutionSortedPlinth.hs
+69b2d4b94d67e54cc63d0f1095a785fd85e07c02b980c18210109093efbfc976  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/test/Constitution/Test/ConstitutionSorted.hs
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas

@@ -1,0 +1,11 @@
+2f7886e44e9bc8a91680214c69428d2ad9442444e74c2d095973eeb984ef9a65  examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/CU-064-cardano-ambassador-tool-validators.karda
+99303e11e5e6605bda0a3d07d7ebc35ec4d7cbab13e460f1554b4428b7c5e636  examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/SOURCE.md
+c1e925e271e9ff7c1111ae706e165be9df03857a8694acc81d4962a56c5da5a4  examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/LIMITATIONS.md
+a90c1bbbee919dec61af8aac1eadf33f35215b26d9cc37d7280fb30ffcfe3da2  examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/VERIFICATION.md
+ca4d7a99de8b90c9f65f2acf550d6bf9f976210bfa80086cf91dc54ef1d22668  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-ambassador-tool/77297436704b/on-chain/validators/proposal/spend.ak
+f0f68453f7bd7dd9b2b8eed1731cc2371d32603bf2be4f5727d0b1ce9ac8467f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-ambassador-tool/77297436704b/on-chain/lib/utils.ak
+81193f497b1d66fa98f37642ec4d4c063616d403aa9178c58c911eb700a7924c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-ambassador-tool/77297436704b/on-chain/lib/types.ak
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html

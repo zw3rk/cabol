@@ -1,0 +1,5 @@
+43a92ff2add20f27f91f7dffb04bc6f97a82ffc8b4b4c42de1afdf98125b882c  examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.cabol
+ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8  repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
+2714df4822c75e93c17207bcf2f7816f4fd5f3b6c0bdbfc32a1e5a7bcf8404a3  repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/Poly.scala
+910cb1e432bb560a5830abe24ce4b38133642b44241d4dbec8c6bfc444f2ac3d  repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/prelude/List.scala
+128d061dc61941218da4acd09a8e731bf66be4b4fe1bcb174241e9cdcea64dcc  repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/prelude/bls12_381/G2.scala

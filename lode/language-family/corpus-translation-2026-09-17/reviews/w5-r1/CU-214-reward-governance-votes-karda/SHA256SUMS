@@ -1,0 +1,17 @@
+7a1ec46cc7d7384d4886438d9dc5f93c1815c2ace3e72e75b8fe8e4a0d388c53  examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.karda
+9b0a0af291a5eda01bd233315fc015a53d4a2f113086be6a6fab2be93b2b6893  examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/SOURCE.md
+9426ad696e8051865ca9d894730b5bb168834f0ca934cb041112142ddc42d0cd  examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/LIMITATIONS.md
+d66e5aa3e9b2b479ca98741755b21178d6dec63ae7d04a7982308ba3bd634134  examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/VERIFICATION.md
+6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/reward-gov-votes/84b7c677d4c7/src/index.pebble
+23a40212caab393bc85d2589c496b50ab1f5878194789258aecd05bae3945cd3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/reward-gov-votes/84b7c677d4c7/LICENSE
+5076c9b301d2d3189c4484e8d7d6880c08aa2c0852274acc460cddc230567f8d  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/reward-gov-votes/84b7c677d4c7/src/offchain/emulated/rewardVote.ts
+65b533bf3ff7f0b105d9c6cc782e85241324c093bb99963cc08503a4738654ac  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/reward-gov-votes/84b7c677d4c7/src/offchain/emulated/recoverExpired.ts
+7a63b3b72a4d78fde4ecbc792196eedfaff16ab7651666cade8eb15b07d106c0  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/reward-gov-votes/84b7c677d4c7/src/offchain/emulated/wrongUserVote.ts
+3df8c8fa2dfeec81ae72de85d417da5a7acc72051d015c273dc153aa870caa5f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/packages/pebble/src/compiler/TirCompiler/expressify/expressifyVars.ts
+9c19d9afe6b69993915ec919dc6d9fd9fb50180a6c714754c32d2a9e94f84cc5  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/packages/pebble/src/compiler/SourceTypeMap.ts
+74f8af617cf02876e2fcbbe267306763624915c386d000db51c10f78b2155182  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/packages/pebble/src/compiler/__tests__/compiler.rewardVoter.test.ts
+ae8a2c3d28781a1f255c9e22dc94525e00e03839547ffebd715f8498f429c78a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/packages/pebble/src/compiler/tir/program/stdScope/prelude/preludeTypesSrc.ts
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
