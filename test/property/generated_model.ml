@@ -16977,6 +16977,198 @@ let map_insert_account_key_declaration =
 let map_insert_account_key_hex =
   "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
 
+(* MZK-P R10 P1: abstract ledger-map state threaded through generated
+   map_set/map_get sequences. Keys and values are boundary payloads in
+   the owning proof-output case's shapes: bytes keys/values are
+   lowercase hex, uint/field keys/values are canonical decimal text
+   (no leading zeros, no sign, no whitespace). Key normalization
+   matches the producer's fingerprint convention (lowercase hex for
+   bytes; trimmed text otherwise). A get of a never-set key yields
+   [Map_state_miss] and leaves the state unchanged (absent/no-op);
+   read-modify output promotion itself stays blocked upstream
+   (blocked-map-output-semantics-not-lowered, MZK-K-adjacent). *)
+
+type map_state_operation =
+  | Map_state_set of { operation_key : string; operation_value : string }
+  | Map_state_get of { operation_key : string }
+
+type map_state = { map_state_entries : (string * string) list }
+
+type map_state_get_outcome = Map_state_hit of string | Map_state_miss
+
+let map_state_empty = { map_state_entries = [] }
+
+let map_state_normalize_key ~key_kind key =
+  if String.equal key_kind "bytes" then String.lowercase_ascii key
+  else String.trim key
+
+let map_state_set ~key_kind state key value =
+  let normalized = map_state_normalize_key ~key_kind key in
+  {
+    map_state_entries =
+      (normalized, value)
+      :: List.filter
+           (fun (entry_key, _entry_value) ->
+             not (String.equal entry_key normalized))
+           state.map_state_entries;
+  }
+
+let map_state_get ~key_kind state key =
+  List.assoc_opt (map_state_normalize_key ~key_kind key) state.map_state_entries
+
+let map_state_run ~key_kind state operations =
+  let rec loop state outcomes = function
+    | [] -> (state, List.rev outcomes)
+    | Map_state_set { operation_key; operation_value } :: rest ->
+        loop
+          (map_state_set ~key_kind state operation_key operation_value)
+          outcomes rest
+    | Map_state_get { operation_key } :: rest ->
+        let outcome =
+          match map_state_get ~key_kind state operation_key with
+          | Some value -> Map_state_hit value
+          | None -> Map_state_miss
+        in
+        loop state ((operation_key, outcome) :: outcomes) rest
+  in
+  loop state [] operations
+
+let map_state_stream_hex_byte seed index position =
+  let mixed = (seed * 31) + (index * 131) + (position * 17) + 7 in
+  Printf.sprintf "%02x" (Int.abs mixed mod 256)
+
+(* 32-byte generated keys. The "cab0" prefix keeps every generated key
+   clear of the replay builder's fixed extra keys (all-"7f"/all-"8f");
+   the index is folded into every byte so distinct indices always give
+   distinct keys. *)
+let map_state_key_at ~seed ~key_kind index =
+  match key_kind with
+  | "bytes" ->
+      "cab0"
+      ^ String.concat ""
+          (List.init 30 (fun position ->
+               map_state_stream_hex_byte seed index (position + 1)))
+  | "uint" | "field" ->
+      string_of_int (1000 + (Int.abs ((seed * 131) + (index * 7919)) mod 900000))
+  | kind -> invalid_arg ("map_state_key_at: unsupported key kind " ^ kind)
+
+let map_state_value_at ~seed ~value_kind index =
+  match value_kind with
+  | "bytes" ->
+      "d00d"
+      ^ String.concat ""
+          (List.init 30 (fun position ->
+               map_state_stream_hex_byte (seed + 1) index (position + 101)))
+  | "uint" | "field" ->
+      string_of_int (7000 + (Int.abs ((seed * 17) + (index * 104729)) mod 900000))
+  | kind -> invalid_arg ("map_state_value_at: unsupported value kind " ^ kind)
+
+let map_state_key_stream ~seed ~key_kind ~count =
+  List.init count (fun index -> map_state_key_at ~seed ~key_kind index)
+
+let map_state_value_stream ~seed ~value_kind ~count =
+  List.init count (fun index -> map_state_value_at ~seed ~value_kind index)
+
+(* Deterministic 7-op sequence per (seed, iteration): miss-then-set
+   (get before its set), read-after-write, overwrite, and a second
+   never-set miss. Stream indices stride by iteration so every
+   iteration exercises fresh keys/values. *)
+let map_state_sequence_for_case ~seed ~iteration map_case =
+  let key_kind = map_case.expected_key_boundary_kind in
+  let value_kind = map_case.expected_value_boundary_kind in
+  let base = iteration * 4 in
+  let key offset = map_state_key_at ~seed ~key_kind (base + offset) in
+  let value offset = map_state_value_at ~seed ~value_kind (base + offset) in
+  let first_key = key 0 in
+  let second_key = key 1 in
+  let missing_key = key 2 in
+  [
+    Map_state_get { operation_key = first_key };
+    Map_state_set { operation_key = first_key; operation_value = value 0 };
+    Map_state_get { operation_key = first_key };
+    Map_state_set { operation_key = second_key; operation_value = value 1 };
+    Map_state_set { operation_key = first_key; operation_value = value 2 };
+    Map_state_get { operation_key = first_key };
+    Map_state_get { operation_key = missing_key };
+  ]
+
+let map_state_operation_is_get = function
+  | Map_state_get _ -> true
+  | Map_state_set _ -> false
+
+(* Independent re-derivation over normalized keys: the validator walks
+   the operations with its own assoc fold (no map_state_run sharing
+   beyond the pinned normalization) and reports any divergence. *)
+let validate_map_state_trace ~trace_id ~key_kind operations outcomes =
+  let gets =
+    List.filter_map
+      (function
+        | Map_state_get { operation_key } -> Some operation_key
+        | Map_state_set _ -> None)
+      operations
+  in
+  let arity =
+    if List.length gets = List.length outcomes then []
+    else
+      [
+        violation ~owner:trace_id
+          ~code:"CABOL-MODEL-MAP-STATE-ARITY"
+          ~message:
+            "map-state trace must record exactly one outcome per get operation";
+      ]
+  in
+  let expected =
+    let _, expected =
+      List.fold_left
+        (fun (entries, expected) operation ->
+          match operation with
+          | Map_state_set { operation_key; operation_value } ->
+              let normalized =
+                map_state_normalize_key ~key_kind operation_key
+              in
+              ( (normalized, operation_value)
+                :: List.remove_assoc normalized entries,
+                expected )
+          | Map_state_get { operation_key } ->
+              let normalized =
+                map_state_normalize_key ~key_kind operation_key
+              in
+              let outcome =
+                match List.assoc_opt normalized entries with
+                | Some value -> Map_state_hit value
+                | None -> Map_state_miss
+              in
+              (entries, (operation_key, outcome) :: expected))
+        ([], []) operations
+    in
+    List.rev expected
+  in
+  let paired =
+    match
+      (if List.length outcomes = List.length expected then
+         List.combine outcomes expected
+         |> List.find_opt (fun ((key, outcome), (expected_key, expected_outcome)) ->
+                (not (String.equal key expected_key))
+                || outcome <> expected_outcome)
+       else None)
+    with
+    | None -> []
+    | Some ((key, outcome), (_expected_key, expected_outcome)) ->
+        let describe = function
+          | Map_state_hit value -> "hit:" ^ value
+          | Map_state_miss -> "miss"
+        in
+        [
+          violation ~owner:trace_id
+            ~code:"CABOL-MODEL-MAP-STATE-DIVERGENCE"
+            ~message:
+              (Printf.sprintf
+                 "map-state trace diverges at key %s: observed %s, re-derived %s"
+                 key (describe outcome) (describe expected_outcome));
+        ]
+  in
+  arity @ paired
+
 let map_insert_entry_argument_input () =
   {
     input_id =

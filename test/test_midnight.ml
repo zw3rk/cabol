@@ -67176,7 +67176,7 @@ let test_midnight_mzk_p_gap_inventory_closure _ =
             classification entry.classification)
     [
       ("mzk-p-abi-values", Inventory.Implementable);
-      ("mzk-p-map-read-modify", Inventory.Needs_property);
+      ("mzk-p-map-read-modify", Inventory.Shipped);
       ("mzk-p-standalone-replay", Inventory.Implementable);
       ("mzk-p-shrink", Inventory.Needs_property);
     ]

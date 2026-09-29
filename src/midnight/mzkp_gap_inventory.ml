@@ -75,20 +75,19 @@ let entries =
          model scenarios, and read-modify output promotion stays \
          blocked (blocked-map-output-semantics-not-lowered).";
       shipped_evidence =
-        "Generated_model.generated_map_write_proof_output_cases \
-         (generated_model.ml:16860+): assign/add/subtract incl. \
-         add-uint-key and subtract-field-key combos; read-modify legs \
-         assert blocked semantics + policy statuses.";
-      classification = Needs_property;
-      pin = None;
-      prescription =
-        Some
-          "test/property-owned: add Generated_model map-write cases \
-           (missing boundary combos, conditional/multi-key writes), \
-           renderer support, and property legs asserting blocked \
-           semantics machine rows; read-modify output promotion itself \
-           needs upstream membership-ish evidence (MZK-K-adjacent) and \
-           stays blocked.";
+        "R10 Item 1 (commit subject 'feat(midnight): MZK-P R10 Item 1 \
+         map read-modify-write under property (P1)'): \
+         Generated_model map-state model (map_state_empty/set/get/run, \
+         deterministic key/value streams, per-case 7-op sequences, \
+         validate_map_state_trace) riding \
+         generated_map_write_proof_output_cases boundary kinds; \
+         generated-model-map-read-modify property legs assert \
+         read-after-write equality, missing-key absent/no-op, and \
+         producer cross-checks (hit replays valid, miss fails with \
+         official-proof-runner-replay-map-lookup-key-not-found).";
+      classification = Shipped;
+      pin = Some "generated-model-map-read-modify";
+      prescription = None;
     };
     {
       id = "mzk-p-standalone-replay";

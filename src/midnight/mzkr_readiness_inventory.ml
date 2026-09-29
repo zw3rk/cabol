@@ -110,7 +110,10 @@ let slices =
         "This round: gap inventory + closure pin (e828ad8d7), ABI \
          value/output legs (df3c555c1), standalone exact-replay legs + 9 \
          goldens (0a07e1ecf); NEEDS-PROPERTY prescriptions recorded for \
-         map read-modify scenarios + shrink integration.";
+         map read-modify scenarios + shrink integration. R10 Item 1 \
+         (P1): map-state model + generated-model-map-read-modify legs \
+         ship read-after-write/missing-key coverage (read-modify output \
+         promotion still blocked, MZK-K-adjacent).";
     };
     {
       id = "s6-mzk-q";
@@ -281,7 +284,6 @@ let state_data =
            CLI/LSP closed R8 + aa838abc9)";
           "official tool-required suites absent: no audited binaries";
           "Compact/direct comparison fixtures absent";
-          "MZK-P NEEDS-PROPERTY: broader map read-modify scenarios";
           "MZK-P NEEDS-PROPERTY: shrink integration (6 families)";
         ];
     };

@@ -188,6 +188,9 @@ let property_generated_model_invalid_replay_determinism =
 let property_generated_source_syntax_models =
   "generated-source-syntax-models"
 
+let property_generated_model_map_read_modify =
+  "generated-model-map-read-modify"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -292,7 +295,8 @@ let usage () =
     ^ property_generated_model_invalid_replays ^ "\n  "
     ^ property_generated_model_invalid_replay_file ^ "\n  "
     ^ property_generated_model_invalid_replay_determinism ^ "\n  "
-    ^ property_generated_source_syntax_models ^ "\n"
+    ^ property_generated_source_syntax_models ^ "\n  "
+    ^ property_generated_model_map_read_modify ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -16974,7 +16978,7 @@ let replay_wrong_domain_value_for_abi_boundary label boundary =
 
 let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
     ?(duplicate_map_key = false) ?(selected_map_value_wrong_domain = false)
-    ?(omit_selected_map_value = false) boundary =
+    ?(omit_selected_map_value = false) ?selected_map_value_integer boundary =
   match replay_boundary_kind_value label boundary with
   | "bytes" ->
       let bytes_hex =
@@ -17024,7 +17028,10 @@ let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
                      value_boundary
                  else
                    replay_value_for_abi_boundary label
-                     ~bytes_hex:(map_replay_hex "41" 32) ~integer:"10"
+                     ~bytes_hex:(map_replay_hex "41" 32)
+                     ~integer:
+                       (Option.value selected_map_value_integer
+                          ~default:"10")
                      value_boundary ));
         ]
         |> List.filter_map Fun.id
@@ -17053,7 +17060,7 @@ let map_abi_contract_replay_input_for ?(extra_top_level_fields = "")
     ?(selected_key_hex = map_lookup_selected_key_hex) ?map_key_hex
     ?(duplicate_map_key = false)
     ?(selected_map_value_wrong_domain = false)
-    ?(omit_selected_map_value = false)
+    ?(omit_selected_map_value = false) ?selected_map_value_integer
     ?(include_selected_key = true) ?(include_ledger_snapshot = true)
     ~contract_name ~circuit_name ~map_name () =
   let map_key_hex = Option.value map_key_hex ~default:selected_key_hex in
@@ -17101,7 +17108,8 @@ let map_abi_contract_replay_input_for ?(extra_top_level_fields = "")
                        replay_value_for_abi_boundary label ~bytes_hex:map_key_hex
                          ~integer:"10" ~duplicate_map_key
                          ~selected_map_value_wrong_domain
-                         ~omit_selected_map_value map_boundary );
+                         ~omit_selected_map_value ?selected_map_value_integer
+                         map_boundary );
                    ];
                ]
            else `List [] );
@@ -19022,6 +19030,252 @@ let assert_generated_map_proof_output_case
 
 let assert_generated_map_proof_output_rows () =
   List.iter assert_generated_map_proof_output_case generated_map_write_cases
+
+(* MZK-P R10 P1: map read-modify-write under property. The map-state
+   model (Generated_model map-state helpers) threads abstract ledger-map
+   state through generated map_set/map_get sequences per proof-output
+   case; these legs assert read-after-write equality and missing-key
+   absent/no-op at the model level, then cross-check the bytes/uint
+   shape against the producer: hits must replay valid, misses must
+   fail with exactly the emitter's key-not-found contract code. *)
+
+let generated_map_state_lookup_contract = "LEDGER-MAP-LOOKUP"
+let generated_map_state_lookup_circuit = "lookup_balance"
+let generated_map_state_lookup_map = "balances"
+
+let assert_generated_map_state_static_legs () =
+  let label = "generated map-state static legs" in
+  (* Normalization agrees with the producer fingerprint convention:
+     bytes keys match case-insensitively, uint keys ignore padding. *)
+  let bytes_key = String.uppercase_ascii (Model.map_state_key_at ~seed:0 ~key_kind:"bytes" 0) in
+  let bytes_state =
+    Model.map_state_set ~key_kind:"bytes" Model.map_state_empty bytes_key "9"
+  in
+  (match
+     Model.map_state_get ~key_kind:"bytes" bytes_state
+       (String.lowercase_ascii bytes_key)
+   with
+  | Some "9" -> ()
+  | _ -> failwith (label ^ " bytes keys must match case-insensitively"));
+  let uint_state =
+    Model.map_state_set ~key_kind:"uint" Model.map_state_empty "42" "7"
+  in
+  (match Model.map_state_get ~key_kind:"uint" uint_state "  42 " with
+  | Some "7" -> ()
+  | _ -> failwith (label ^ " uint keys must ignore padding whitespace"));
+  (* Empty model: every get misses. *)
+  (match Model.map_state_get ~key_kind:"bytes" Model.map_state_empty bytes_key with
+  | None -> ()
+  | Some _ -> failwith (label ^ " empty map-state must miss every key"));
+  (* Streams are deterministic and index-distinct. *)
+  let stream_key index = Model.map_state_key_at ~seed:0xCAB0 ~key_kind:"bytes" index in
+  if not (String.equal (stream_key 3) (stream_key 3)) then
+    failwith (label ^ " key stream must be deterministic");
+  if String.equal (stream_key 3) (stream_key 4) then
+    failwith (label ^ " key stream must give distinct keys per index");
+  (* Fixed-shape pin: the (seed, iteration 0) assign sequence is
+     miss, hit v0, hit v2 (overwrite), miss. *)
+  let assign_case =
+    match
+      List.find_opt
+        (fun map_case -> String.equal map_case.Model.case_id "assign")
+        generated_map_write_cases
+    with
+    | Some map_case -> map_case
+    | None -> failwith (label ^ " assign proof-output case is not registered")
+  in
+  let operations =
+    Model.map_state_sequence_for_case ~seed:0xCAB0 ~iteration:0 assign_case
+  in
+  let _final_state, outcomes =
+    Model.map_state_run ~key_kind:"bytes" Model.map_state_empty operations
+  in
+  let expected_hit index =
+    Model.Map_state_hit (Model.map_state_value_at ~seed:0xCAB0 ~value_kind:"uint" index)
+  in
+  let expected =
+    [
+      Model.Map_state_miss;
+      expected_hit 0;
+      expected_hit 2;
+      Model.Map_state_miss;
+    ]
+  in
+  let observed = List.map snd outcomes in
+  if observed <> expected then
+    failwith (label ^ " assign iteration-0 trace must be miss/hit/hit/miss")
+
+let generated_map_state_replay_validation label replay_input =
+  let dir = make_temp_dir "cabol_generated_map_state_replay" in
+  let proof_artifacts_file = Filename.concat dir "contract.proof-artifacts.json" in
+  let replay_input_path =
+    Filename.concat dir "contract.midnight-map-state-replay-input.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  write_text_file replay_input_path replay_input;
+  let abi = replay_abi_json label "ledger-map-lookup" in
+  Cabol_midnight.Backend.official_replay_input_validation_json
+    ~requested_official:true ~output_dir:dir ~midnight_abi:abi
+    ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+
+let assert_generated_map_state_lookup_hit label key_hex value_integer =
+  let replay_input =
+    map_abi_contract_replay_input_for
+      ~contract_name:generated_map_state_lookup_contract
+      ~circuit_name:generated_map_state_lookup_circuit
+      ~map_name:generated_map_state_lookup_map ~selected_key_hex:key_hex
+      ~selected_map_value_integer:value_integer ()
+  in
+  let validation = generated_map_state_replay_validation label replay_input in
+  if not validation.Cabol_midnight.Backend.replay_input_valid then
+    failwith
+      (Printf.sprintf "%s expected generated-key lookup hit to replay valid: %s"
+         label
+         (String.concat "\n"
+            validation.Cabol_midnight.Backend.replay_input_failures));
+  let input_rows =
+    require_json_list label [ "replayInputPayload"; "inputRows" ]
+      validation.Cabol_midnight.Backend.replay_input_json
+  in
+  let evidence_row =
+    match
+      List.filter
+        (fun row ->
+          json_string_path row [ "section" ] = Some "mapLookupEvidence"
+          && json_string_path row [ "mapName" ]
+             = Some generated_map_state_lookup_map)
+        input_rows
+    with
+    | [ row ] -> row
+    | _ -> failwith (label ^ " expected exactly one mapLookupEvidence row")
+  in
+  assert_int [ "mapSnapshotEntryCount" ] 2 evidence_row;
+  assert_bool [ "membershipProofMaterialized" ] true evidence_row;
+  assert_bool [ "readOnlyLookupEvidenceComplete" ] true evidence_row
+
+let assert_generated_map_state_lookup_miss label missing_key_hex snapshot_key_hex =
+  let replay_input =
+    map_abi_contract_replay_input_for
+      ~contract_name:generated_map_state_lookup_contract
+      ~circuit_name:generated_map_state_lookup_circuit
+      ~map_name:generated_map_state_lookup_map ~selected_key_hex:missing_key_hex
+      ~map_key_hex:snapshot_key_hex ()
+  in
+  let validation = generated_map_state_replay_validation label replay_input in
+  if validation.Cabol_midnight.Backend.replay_input_valid then
+    failwith
+      (label ^ " generated missing-key lookup unexpectedly replayed valid");
+  let failures =
+    String.concat "\n" validation.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains_text label
+    ("official-proof-runner-replay-map-lookup-key-not-found:input-adapter:mapLookupEvidence:"
+   ^ generated_map_state_lookup_map)
+    failures
+
+let assert_generated_map_state_iteration ~seed ~iteration =
+  let cases = generated_map_write_cases in
+  let map_case = List.nth cases (iteration mod List.length cases) in
+  let label =
+    Printf.sprintf "generated map-state/%s/seed-%d/iteration-%d" map_case.Model.case_id
+      seed iteration
+  in
+  let key_kind = map_case.Model.expected_key_boundary_kind in
+  let operations = Model.map_state_sequence_for_case ~seed ~iteration map_case in
+  let final_state, outcomes =
+    Model.map_state_run ~key_kind Model.map_state_empty operations
+  in
+  assert_no_model_violations label
+    (Model.validate_map_state_trace ~trace_id:label ~key_kind operations outcomes);
+  (* Read-after-write, stated literally: every set is immediately
+     readable with the set value. *)
+  let _ =
+    List.fold_left
+      (fun state operation ->
+        match operation with
+        | Model.Map_state_set { operation_key; operation_value } ->
+            let state =
+              Model.map_state_set ~key_kind state operation_key operation_value
+            in
+            (match Model.map_state_get ~key_kind state operation_key with
+            | Some observed when String.equal observed operation_value -> ()
+            | _ ->
+                failwith
+                  (label ^ " map_get after map_set must yield the set value"));
+            state
+        | Model.Map_state_get _ -> state)
+      Model.map_state_empty operations
+  in
+  (* Gets are no-ops on state: dropping every get keeps the final state. *)
+  let sets_only =
+    List.filter
+      (fun operation -> not (Model.map_state_operation_is_get operation))
+      operations
+  in
+  let sets_final_state, _ =
+    Model.map_state_run ~key_kind Model.map_state_empty sets_only
+  in
+  let sorted entries =
+    List.sort
+      (fun (left, _) (right, _) -> String.compare left right)
+      entries
+  in
+  if
+    sorted final_state.Model.map_state_entries
+    <> sorted sets_final_state.Model.map_state_entries
+  then failwith (label ^ " map_get operations must leave map-state unchanged");
+  (* The sequence must exercise both sides; a degenerate future edit
+     that drops all hits or all misses fails here, not silently. *)
+  let hits =
+    List.filter_map
+      (fun (_key, outcome) ->
+        match outcome with
+        | Model.Map_state_hit value -> Some value
+        | Model.Map_state_miss -> None)
+      outcomes
+  in
+  let misses =
+    List.filter_map
+      (fun (key, outcome) ->
+        match outcome with
+        | Model.Map_state_hit _ -> None
+        | Model.Map_state_miss -> Some key)
+      outcomes
+  in
+  if hits = [] then failwith (label ^ " map-state sequence must contain a hit");
+  if misses = [] then
+    failwith (label ^ " map-state sequence must contain a miss");
+  (* Producer cross-check on the lookup-covered shape: the model hit
+     replays valid against a snapshot holding the set value, and the
+     model miss fails with exactly the emitter's key-not-found code. *)
+  if
+    String.equal key_kind "bytes"
+    && String.equal map_case.Model.expected_value_boundary_kind "uint"
+  then (
+    let hit_key, hit_value =
+      match
+        List.find_opt
+          (fun (_key, outcome) ->
+            match outcome with
+            | Model.Map_state_hit _ -> true
+            | Model.Map_state_miss -> false)
+          outcomes
+      with
+      | Some (key, Model.Map_state_hit value) -> (key, value)
+      | _ -> failwith (label ^ " map-state sequence must contain a hit")
+    in
+    assert_generated_map_state_lookup_hit label hit_key hit_value;
+    let missing_key =
+      match misses with
+      | key :: _ -> key
+      | [] -> failwith (label ^ " map-state sequence must contain a miss")
+    in
+    let snapshot_key =
+      Model.map_state_key_at ~seed ~key_kind (iteration * 4 + 3)
+    in
+    if String.equal missing_key snapshot_key then
+      failwith (label ^ " miss key must differ from the snapshot key");
+    assert_generated_map_state_lookup_miss label missing_key snapshot_key)
 
 let assert_proof_output_validation_matches_contract
     ?(path = [ "proofRunnerOutputValidation" ]) label artifact circuit
@@ -26633,6 +26887,24 @@ let run_generated_source_syntax_models_property cfg =
       ~message:(Printexc.to_string exn);
     exit 1
 
+let run_generated_model_map_read_modify_property cfg =
+  try
+    assert_generated_map_state_static_legs ();
+    for iteration = 0 to cfg.count - 1 do
+      assert_generated_map_state_iteration ~seed:cfg.seed ~iteration
+    done;
+    Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_map_read_modify cfg.seed;
+    Printf.printf "scenario=typed-model-map-read-modify ";
+    Printf.printf "target=mixed backend=mixed shrinkLimit=%d count=%d\n%!"
+      cfg.shrink_limit cfg.count
+  with exn ->
+    report_model_failure cfg
+      ~property:property_generated_model_map_read_modify
+      ~code:"generated-model-map-read-modify-invalid"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
 let selected_properties cfg =
   match cfg.property_filter with
   | None | Some "all" ->
@@ -26646,6 +26918,7 @@ let selected_properties cfg =
         property_generated_model_invalid_replays;
         property_generated_model_invalid_replay_determinism;
         property_generated_source_syntax_models;
+        property_generated_model_map_read_modify;
         property_midnight_direct_comparison_machine_schema;
         property_midnight_replay_schema;
       ]
@@ -26690,6 +26963,9 @@ let selected_properties cfg =
   | Some name
     when String.equal name property_generated_source_syntax_models ->
       [ property_generated_source_syntax_models ]
+  | Some name
+    when String.equal name property_generated_model_map_read_modify ->
+      [ property_generated_model_map_read_modify ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -26747,4 +27023,7 @@ let () =
        | property
          when String.equal property property_generated_source_syntax_models ->
            run_generated_source_syntax_models_property cfg
+       | property
+         when String.equal property property_generated_model_map_read_modify ->
+           run_generated_model_map_read_modify_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))
