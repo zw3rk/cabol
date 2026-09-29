@@ -24,21 +24,21 @@
       * quantity == 1 (52). Datum and redeemer are opaque and
       * unchecked (89; pcheck 22-23 is the only gate).
       *
-      * Variant record (the CU-162/CU-164 convention): the repo's
-      * Plinth twin src/Voting/Contracts/VotingPlinth.hs (same
-      * commit, same mkVotingValidator csData tnData ctxData
-      * shape) is the unselected variant; this artifact
-      * translates only the row-pinned Plutarch source Voting.hs.
+      * Variant record (CU-164 convention; CU-162 same-repo context):
+      * the repo's Plinth twin src/Voting/Contracts/VotingPlinth.hs
+      * (same commit, same mkVotingValidator csData tnData ctxData
+      * shape) is the unselected variant; this artifact translates
+      * only the row-pinned Plutarch source Voting.hs.
       *
       * Wire shapes (PHASE8 wire facts): ScriptContext = Constr 0
       * [TxInfo, Redeemer, ScriptInfo]; VotingScript = Constr 4
       * [Voter]; Just = Constr 0 / Nothing = Constr 1. The source
       * ignores the Voter payload (the `PVotingScript _` pattern,
-      * 93), so it is carried opaque (the CU-162 ignored-field
-      * convention). The source reads no TxInfo field except
-      * inputs (82): the rest of the transaction record is
-      * carried opaque, and the census probe walks the inputs
-      * from the preamble binding.
+      * 93), so it is carried opaque (CBL-09's FILLER-skip rule,
+      * LOCK; CU-162 same-repo context). The source reads no TxInfo
+      * field except inputs (82): the rest of the transaction record
+      * is carried opaque, and the census probe walks the inputs from
+      * the preamble binding.
       *
       * Parameter disclosure (CBL-30(3)): csData/tnData (90) are
       * applied-validator parameters — on the real chain they are
@@ -68,8 +68,8 @@
       * whose value maps the credential to exactly 1 (52) — is
       * restated as the aggregate identity total-spent == 1 via
       * the shipped value-spent-of-asset probe (src/cps/transform.ml
-      * dispatch table at the base pin, entry 3612; builder
-      * 2758-2776; lookup transform_v3_helpers.ml 2216-2240: it
+      * dispatch table at the base pin, entry 3569; builder
+      * 2715-2732; lookup transform_v3_helpers.ml 2216-2240: it
       * folds txInfo.inputs with no credential filter, walks each
       * resolved value's map of maps, and returns 0 when the
       * asset is absent). Input quantities are nonnegative, so

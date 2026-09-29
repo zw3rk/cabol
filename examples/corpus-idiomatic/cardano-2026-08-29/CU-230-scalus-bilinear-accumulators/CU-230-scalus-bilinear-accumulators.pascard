@@ -35,7 +35,10 @@
     validator, no datum, no redeemer, and no script purpose - both
     exports are purpose-agnostic Boolean helpers any script may call -
     so no purpose clause is written: clauseless shell 1, the
-    CU-085/CU-089 same-repo disposition for purpose-less library rows,
+    CU-085/CU-089 cross-repo (Anastasia-Labs/aiken-design-patterns)
+    disposition for purpose-less library rows — no pre-W5 same-repo
+    (scalus) precedent exists; the only same-repo pascard sibling with
+    an accepted review, CU-227, has a minting source with real guards —
     as carried by the sibling CU-228 Scalus MerkleTree row (same repo,
     same pinned commit; CU-084/CU-086 took purpose spending only where
     the source itself named spending validators). The artifact is the
@@ -70,9 +73,10 @@
     collection iteration (PAS-15(6)), and arithmetic beyond the one
     evidenced >= comparison (PAS-15(11)). No leg survives, so the whole
     module is inexpressible; per PAS-19 this record says so and review
-    sets the posture: this artifact carries the same-repo pascard
-    precedent, bare accept, documented fail-open (PAS-19(c)) - a
-    recorded deviation, not a silence. Net acceptance relation: the
+    sets the posture: this artifact carries the accepted cross-repo
+    pascard precedent (CU-084/CU-085/CU-089), bare accept, documented
+    fail-open (PAS-19(c)) - a recorded deviation, not a silence. Net
+    acceptance relation: the
     source module defines no acceptance relation of its own (it is a
     function library, never a transaction gate), so the artifact is
     neither stronger nor weaker against the module itself, and strictly

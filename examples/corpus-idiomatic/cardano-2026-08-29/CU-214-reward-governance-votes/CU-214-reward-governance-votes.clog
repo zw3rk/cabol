@@ -205,7 +205,7 @@ reward_votes_spend(
         spending_script(_TxOutRef,
                         just(_ExpectedVoter)))
 ) :-
-    selected_reward_vote(_).
+    selected_reward_vote(Action).
 
 % recoverExpired (Constr 1, source lines 18-24): the finite lower validity
 % bound strictly after the deployed expiry - the source's own strict > on
@@ -222,7 +222,7 @@ reward_votes_spend(
         spending_script(_TxOutRef,
                         _Datum))
 ) :-
-    selected_recover_expired(_),
+    selected_recover_expired(Action),
     expiry(Expiry),
     tx_validity_start(TxInfo, From),
     From > Expiry,

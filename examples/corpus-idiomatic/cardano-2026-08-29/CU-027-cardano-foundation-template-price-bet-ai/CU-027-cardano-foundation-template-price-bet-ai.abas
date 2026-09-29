@@ -72,10 +72,15 @@
 ' defensive totality only (LD-A4).
 ' Net acceptance relation: Join and Win accept nothing where the
 ' source conditionally accepts (strictly stronger arms); Timeout
-' keeps its timing and signature legs exact and drops payout
-' routing, so it also accepts owner-signed post-deadline spends
-' the source rejects (weaker arm); overall the artifact is neither
-' weaker nor stronger than the source spend validator.
+' keeps its timing and signature legs exact on closed lower
+' bounds and one tick (1 ms) wider on open lower bounds - where
+' the effective view (t+1 > deadline) accepts what the source's
+' raw bound (t > deadline, price_bet.ak:146) rejects; non-finite
+' bounds reject on both (_ -> False vs LD-A3 evaluation reject) -
+' and drops payout routing, so it also accepts owner-signed
+' post-deadline spends the source rejects (weaker arm); overall
+' the artifact is neither weaker nor stronger than the source
+' spend validator.
 
 CONTRACT FamilyPriceBet
 TARGET PlutusV3

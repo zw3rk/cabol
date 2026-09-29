@@ -99,20 +99,27 @@
 % itself, spelled by the source as a raw interval match with no
 % vodka/cocktail helper, so no CLG-16 helper pin is needed. tx_validity_
 % start/2 yields the closed lower bound and FAILS on an infinite or
-% malformed lower bound (Phase 8 authority, fc01-cardalog section), which
-% is exactly the source's _ -> False arm - so From > Deadline is faithful
-% on every arm, finite and non-finite alike (contrast CU-007/CU-041, where
-% the strict reading came from the pinned valid_after helper). Not carried,
-% recorded: the payout check - some output to from_verification_key(owner)
-% with lovelace >= the spent UTxO's full value (price_bet.ak:152-158) - has
-% no output enumeration, value, address-derivation or lovelace-of relation
-% on this surface (the CU-007 payout-routing gap).
+% malformed lower bound (Phase 8 authority, fc01-cardalog section) - so
+% From > Deadline is exact on closed finite lower bounds and on the
+% non-finite arm (relation failure is the source's _ -> False arm), and
+% one tick wider on an open finite lower bound at exactly the deadline:
+% tx_validity_start maps an open bound L to L+1 (Phase 8 "closed t and
+% open t + 1 rules"), so open@deadline passes here while the source's
+% raw tx_lower > deadline rejects - the 1 ms boundary-slack class
+% CU-042/CU-112 record, inherent to the locked surface (CLG-07, CLG-15).
+% Not carried, recorded: the payout check - some output to
+% from_verification_key(owner) with lovelace >= the spent UTxO's full
+% value (price_bet.ak:152-158) - has no output enumeration, value,
+% address-derivation or lovelace-of relation on this surface (the CU-007
+% payout-routing gap).
 %
 % Net acceptance relation against the source (CLG-17): neither weaker nor
 % stronger overall - the Join and Win legs always reject where the source
 % conditionally accepts (strictly narrower there), while the Timeout leg
 % accepts every source-accepted timeout (owner signature and
 % strictly-post-deadline lower bound both carry) and additionally accepts
+% owner-signed spends with an open lower bound at exactly the deadline
+% (accepted here, rejected by the source's raw comparison) and
 % owner-signed, strictly-post-deadline spends whose payout routing or
 % amount the source would reject (strictly wider there); a Nothing datum,
 % a non-Spending purpose and non-Timeout redeemer tags reject in both.

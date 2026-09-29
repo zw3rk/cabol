@@ -26,9 +26,12 @@
     datum, and no redeemer, and its single export is purpose-agnostic
     (usable from a spending validator, a minting policy, or any other
     script), so no purpose clause is written: clauseless shell 1, the
-    CU-085/CU-089 same-repo disposition for purpose-less library rows
-    (CU-084/CU-086 took purpose spending only where the source itself
-    named spending validators, which MerkleTree does not). The artifact
+    CU-085/CU-089 cross-repo (Anastasia-Labs/aiken-design-patterns)
+    disposition for purpose-less library rows - no pre-W5 same-repo
+    (scalus) precedent exists; the only same-repo pascard sibling,
+    CU-227, has a minting source (CU-084/CU-086 took purpose spending
+    only where the source itself named spending validators, which
+    MerkleTree does not). The artifact
     is the one entry-program skeleton alone. The alternative reading -
     instantiating a spending validator with root/element/proof relocated
     to datum and redeemer (PAS-21(3)) - was dropped: relocation is for
@@ -57,9 +60,9 @@
     failed require aborts silently here (PAS-07; the CU-227
     error-string-drop precedent). No leg survives, so the whole policy
     is inexpressible; per PAS-19 this record says so and review sets the
-    posture: this artifact carries the same-repo pascard precedent, bare
-    accept, documented fail-open (PAS-19(c)) - a recorded deviation, not
-    a silence. Net acceptance relation: the source module defines no
+    posture: this artifact carries the accepted cross-repo pascard
+    precedent (CU-085/CU-089), bare accept, documented fail-open
+    (PAS-19(c)) - a recorded deviation, not a silence. Net acceptance relation: the source module defines no
     acceptance relation of its own (it is a function library, never a
     transaction gate), so the artifact is neither stronger nor weaker
     against the module itself, and strictly weaker (accepts a strict

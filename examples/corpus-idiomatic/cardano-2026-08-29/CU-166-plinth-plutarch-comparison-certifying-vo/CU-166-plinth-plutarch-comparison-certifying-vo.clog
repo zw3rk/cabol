@@ -119,7 +119,7 @@
 % NO clause, so no admissible context matches (a solution accepts, no
 % solution rejects, LD-D1); the CU-060 whole-policy precedent (CU-060
 % .clog:97-115, 174-181), the CU-104 pure-minting precedent (CU-104
-% .clog:79-90, 113-117) and the CU-162 same-repo same-wave sibling
+% .clog:79-89) and the CU-162 same-repo same-wave sibling
 % (CU-162:95-126, 176-184). A boundary shell - a context-shape head
 % alone, succeeding (the CU-201 pilot form) - is refused exactly as
 % CU-055/CU-060/CU-162 refused theirs: it would accept every

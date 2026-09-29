@@ -191,7 +191,7 @@
       *    TxCertRegStaking (genTxCert 235-236): the source's
       *    own pconstant True (66); the deposit is ignored,
       *    Nothing or Just alike (register tests 167-168).
-      *    Falls through to ACCEPT.
+                  ACCEPT
               WHEN CONSTR 1 (WS-CRED, WS-REG-DEPOSIT)
       *    TxCertUnRegStaking (67): the validity range must be
       *    entirely after the expiration (pisEntirelyAfter

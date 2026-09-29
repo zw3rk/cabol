@@ -10,14 +10,14 @@
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: error: [CABOL-SYNTAX-ERROR] examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.cabol:177:36
+- mechanical state: parse-rejected-route-prelock (re-gated post w5-r1-revise 2026-09-30)
+- diagnostic: error: [CABOL-SYNTAX-ERROR] examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.cabol:181:36
 
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
 - exit: 0
-- mechanical state: parsed-clean
+- mechanical state: parsed-clean (re-gated post w5-r1-revise 2026-09-30)
 - diagnostic: name: ScalusMerkleTree
 
 ## adabasic

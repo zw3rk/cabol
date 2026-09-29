@@ -82,11 +82,15 @@
       * LENGTH-BYTES, modInteger = FUNCTION MOD-INTEGER,
       * indexByteString = FUNCTION INDEX-BYTES, sliceByte
       * String = FUNCTION SLICE-BYTES, appendByteString =
-      * FUNCTION APPEND-BYTES (GRAMMAR section 6 catalogue;
-      * append attested CU-213:499, length CU-024:312, mod
-      * CU-024:450, slice CU-060:293, index CU-087:233,
-      * quotient CU-153:873). The recursive merkleUp renders
-      * as the bounded PERFORM VARYING walk in MERKLE-UP
+      * FUNCTION APPEND-BYTES (GRAMMAR section 6 catalogue
+      * for BLAKE2B-256/LENGTH-BYTES/SLICE-BYTES/
+      * APPEND-BYTES/MOD-INTEGER/QUOTIENT-INTEGER;
+      * INDEX-BYTES is implementation-catalogued
+      * (transform_expr) and precedent-attested — append
+      * CU-213:499, length CU-024:312, mod CU-024:450,
+      * slice CU-060:293, index CU-087:233, quotient
+      * CU-153:873). The recursive merkleUp renders as
+      * the bounded PERFORM VARYING walk in MERKLE-UP
       * (recursion is a CBL-25 construct gap); the level
       * count derives from LENGTH-BYTES / QUOTIENT-INTEGER
       * exactly as the source derives depth from proof

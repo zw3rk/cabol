@@ -106,18 +106,35 @@
 % the negated strict helper reduces to the inclusive before-direction,
 % F <= deadline on finite lower bounds (and vacuous accept on a
 % non-finite one, since Scalus's case _ => false negates to true);
-% that inclusive before spelling is unattested on this surface - this
-% lane's repo-wide grep of the cardalog artifacts finds no "=<"
-% occurrence, only "<" (CU-204 line 114 in code; CU-210 spells the
-% same comparison operand-swapped as CancelWindowStart > From, line
-% 301), ">" and ">=" forms - and "<" would mis-render the boundary
-% tick (the source accepts F = deadline; "<" rejects it), so no
-% faithful spelling exists (negation is excluded outright, CLG-15);
+% that inclusive before spelling IS attested on this surface:
+% tx_validity_start(TxInfo, From), Deadline >= From - >= over
+% tx_validity_start/2 is the locked fixture's own form
+% (family_vesting_claim.clog:19-20 From >= Deadline), the operand
+% swap is attested in code (CU-210 line 301 CancelWindowStart > From
+% over tx_validity_start; "<" in code at CU-204 line 114), and direct
+% <= is corpus code (CU-032:80 Required <= Count, CU-040:146
+% 1 <= OwnerOutputCount, CU-018:180, CU-214:230, canonical FC03
+% port.clog:13 2 <= Count) - this lane's earlier repo grep keyed on
+% the ISO token "=<" and found nothing because "=<" is not the corpus
+% token (corrected record: "<=" in 26+ cardalog artifacts, ">=" in
+% the locked fixture). Exact on every finite arm including the
+% boundary tick (the source accepts F = deadline; Deadline >= From
+% accepts it too); the only divergence is the non-finite-lower-bound
+% corner - the source vacuously accepts, the spelled view fails - a
+% disclosed strengthening, the same corner the cabol and adabasic
+% siblings of this unit disclose for the same fence. The fence is
+% therefore expressible but NOT carried (no Win clause exists to
+% carry it), and Win's fail-closed posture re-grounds on the remaining
+% gaps alone;
 % the oracle input
 % selected among REFERENCE inputs by index (line 110 - no
-% reference-input relation on the locked surface; only tx_signer/2,
-% tx_validity_start/2, tx_validity_strict_after/1 and
-% tx_redeemer_constr/1 are attested on it, LD-D1/CLG-06/CLG-07; the
+% reference-input relation on the locked surface; only tx_signer/2 and
+% tx_validity_start/2 are attested on the LOCKED surface (LD-D1/
+% CLG-06/CLG-07), while tx_redeemer_constr/1, tx_validity_strict_after/1
+% and tx_validity_lower/1 are pre-lock attested (tx_redeemer_constr/1
+% FC05 dispatch.clog:20, FC06 dispatch.clog:21; tx_validity_strict_after/1
+% FC06 dispatch.clog:24; tx_validity_lower/1 FC05 claim.clog:15 +
+% dispatch.clog:22, FC06 refund.clog:12); the
 % CU-008/CU-027 sweep), the script-credential check against the
 % parameter (lines 111-115 - no credential inspection; a pubkey
 % credential fails the leg outright, line 112), the beacon-NFT
@@ -132,12 +149,13 @@
 % strict family, but its subject is unreachable), and the
 % cross-multiplied rate comparison oracleState.exchangeRate >
 % rateToBeat (lines 140-145 - the oracle side unreachable, and the
-% Rational ordering is unspellable). The expressible residue is only
-% the player's signature, and accepting it would let the player drain
-% the whole pot with no oracle, price, deadline or routing evidence -
-% exactly the unverified transfer the CU-027/CU-008 reasoning rejects -
-% so win_tag(1) is kept and no clause selects it: the leg always
-% rejects (LD-D1).
+% Rational ordering is unspellable). The expressible residue is the
+% player's signature plus the deadline fence above, and accepting even
+% that pair would let the player drain the whole pot with no joiner
+% guard and no oracle, price or routing evidence - exactly the
+% unverified transfer the CU-027/CU-008 reasoning rejects - so
+% win_tag(1) is kept and no clause selects it: the leg always rejects
+% (LD-D1).
 %
 % Timeout (source lines 147-152) is translated on its expressible
 % subset - which here is the WHOLE leg (CLG-17(a), the CU-027/CU-041
@@ -164,18 +182,17 @@
 % negation is Win's fence above - the per-helper pin (CLG-16) keeps
 % the two readings distinct.
 %
-% Net acceptance relation against the source (CLG-17): the Join and
-% Win legs always reject here where the source conditionally accepts -
-% strictly stronger on those legs; the Timeout leg accepts exactly the
-% source-accepted timeout class - owner-signed, validity lower bound
-% strictly past the recorded deadline, present and decodable datum,
-% Timeout tag - neither weaker nor stronger on that leg; overall the
-% artifact's acceptance set is a proper subset of the source's
-% (strictly stronger, a liveness loss on Join and Win, disclosed),
-% with the surface-boundary caveat that the redeemer is matched by
-% constructor tag only (a payload-carrying Constr 2 the source's
-% decoder rejects would still select the timeout clause here - the
-% CU-008 tag-only-decode record).
+% Net acceptance relation against the source (CLG-17): neither weaker
+% nor stronger. Strictly stronger on the Join and Win legs - both
+% always reject here where the source conditionally accepts (a
+% liveness loss on Join and Win, disclosed) - and on the ordinary
+% Timeout class, which the Timeout leg accepts exactly as the source
+% does: owner-signed, validity lower bound strictly past the recorded
+% deadline, present and decodable datum, Timeout tag (neither weaker
+% nor stronger on that leg); strictly wider on the surface-boundary
+% corner where the redeemer is matched by constructor tag only (a
+% payload-carrying Constr 2 the source's decoder rejects would still
+% select the timeout clause here - the CU-008 tag-only-decode record).
 %
 % Skeleton notes (CLG-02): traversal_bound is declared because the
 % Timeout clause enumerates signatories via tx_signer/2 (CLG-13). The

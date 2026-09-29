@@ -118,9 +118,11 @@
 % treats them: the ZK payload (ephemeral_public_key, max_epoch, proofs)
 % has no locked read (CLG-15) and _datum is opaque Option<Data> in the
 % source (zk_login.ak:17); both enclosing schema positions are still
-% checked completely (LD-D1, CLG-05). A non-Spending purpose or a Nothing
-% datum fails the head match - ordinary clause failure, the source's
-% rejection path (CLG-03).
+% checked completely (LD-D1, CLG-05). A non-Spending purpose fails the
+% head match; a Nothing datum matches the _Datum ignore exactly as the
+% source's ignored Option<Data> (zk_login.ak:17) - rejection of every
+% context comes from the unsatisfiable body, ordinary clause failure
+% (CLG-03, LD-D1).
 %
 % Body, in source order (zk_login.ak:28-34): leg 1 spelled as its one
 % expressible fragment (the CU-001 signer-existence reduction,

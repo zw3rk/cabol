@@ -49,10 +49,16 @@
     (:169-188), absent state input (:190-198), missing state NFT (:200-214) —
     none expressible.
 
-    Snapshot completeness (stated, not papered over): the pinned snapshot
-    carries 12 Aiken files, and the validator's pyth (the Pyth state record),
-    pyth/message (price-message verification), and pyth_state (config) imports
-    are NOT among them, so those bodies are known only at their use sites;
+    Snapshot completeness (stated, not papered over): the pinned snapshot's
+    12 Aiken files do not include the validator's pyth (the Pyth state
+    record) or pyth/message (price-message verification) modules — both
+    live in the aiken.lock-pinned external dependency
+    pyth-network/pyth-lazer-cardano (carried by the corpus at
+    repositories/pyth-network/pyth-lazer-cardano/217b5917228b/), so their
+    bodies are known only at their use sites here; pyth_state IS in the
+    snapshot — validators/pyth_state.ak:16-17 defines the imported config
+    (state_nft: "Pyth State", owner_nft: "Pyth Ops"), whose values feed
+    only the already-gapped state.find leg (PAS-15(6), (8));
     lib/state.ak (StateId, find) and lib/pyth/governance.ak
     (UpdateTrustedSigner(VerificationKey, Option<ValidityRange>), :18) are
     present and ground the readings above. The subtree's Wormhole VAA path

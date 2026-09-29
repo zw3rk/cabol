@@ -62,7 +62,9 @@ Lane uncertainties for the reviewer: Syntax route NOT run (ask bars parsers/comp
 - Upper-bound validity read and range equality (leg 2) inexpressible (CU-089 gap record); tx_validity_start/2 deliberately not probed — it rejects the NegativeInfinity lower bound the source requires, so the probe would invert the leg
 - blake2b_224 and redeemer-payload read inexpressible; leg 1 reduced to signer existence — a recorded weakening that is acceptance-neutral here
 - Validator parameter zk_login_id: no locked construct; datum relocation impossible without fabrication (source datum opaque and ignored); no call site, no value fabricated (CU-019 disposition)
+- LD-D3 directive declarations (`:- predicate/1`, `:- argument/4`, `:- determinism/2`, artifact lines 109-114) for the two fail-closed carriers: authority-sanctioned supplemental forms, not fixture-attested (CLG-12) — pending-route with the whole artifact
 - Net acceptance relation: strictly STRONGER than source — the artifact accepts nothing
 - Not machine-checked: no parse/check run (lane law L-4; locked surface rejected by today's route per HARNESS baseline) — accepted-pending-route per A6
 
 Lane uncertainties for the reviewer: 1) The pinned snapshot does not vendor aiken-lang/stdlib v2.2.0 (backend/build holds only package.json), so entirely_before/1's exact bound inclusivity is unverifiable from the pinned tree; the translation does not depend on it — leg 2 is gapped either way and the header states the reading conservatively. 2) base-commit 2c2700dc… is transcribed from the campaign's uniform artifact headers (including same-day CU-060), not from git (git barred for this lane). 3) Whether tx_signer(TxInfo, _Signer) with multiple signatories stays inside the entry's semidet contract is not independently verifiable here; the spelling is the accepted CU-001 precedent. 4) LIMITATIONS.md/SOURCE.md/VERIFICATION.md are controller-owned; this lane wrote only the .clog.
+

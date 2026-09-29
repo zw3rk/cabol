@@ -149,15 +149,17 @@
 % and the five test blocks (pyth_price.ak:60-79, 121-214) are off-chain
 % test scaffolding, not translated.
 %
-% Dependency-package citation: the pinned file imports pyth, pyth_state,
-% and state, whose sources live in the pyth-network/pyth-lazer-cardano
-% dependency (aiken.toml [[dependencies]]; aiken.lock pins version
-% "main"); the corpus snapshot carries that package at repositories/
-% pyth-network/pyth-lazer-cardano/217b5917228b/. Sibling files of the
-% pinned snapshot are cited for facts only (lib/pyth.ak:24-36,
-% lib/pyth/message.ak:10-23,43-72, lib/state.ak:14-38,
-% validators/pyth_state.ak:16-17), off-surface per the CU-055
-% sibling-citation practice (CU-055 .clog:142-148).
+% Dependency-package citation: the pinned file imports pyth and
+% pyth/message, whose sources live in the pyth-network/
+% pyth-lazer-cardano GitHub dependency (aiken.toml [[dependencies]];
+% aiken.lock pins version "main"; corpus snapshot at repositories/
+% pyth-network/pyth-lazer-cardano/217b5917228b/ - cited:
+% lib/pyth.ak:24-36, lib/pyth/message.ak:10-23,43-72), and state and
+% pyth_state, which are local modules of the pinned contracts package
+% itself (lib/state.ak:14-38, validators/pyth_state.ak:16-17, siblings
+% of the pinned file inside 465e8dcb5592/lazer/contracts/cardano/), all
+% cited for facts only, off-surface per the CU-055 sibling-citation
+% practice (CU-055 .clog:142-148).
 %
 % Verification: source sha256 recomputed this session with
 % shasum -a 256 and matches the pinned value above. Locked-form artifact:

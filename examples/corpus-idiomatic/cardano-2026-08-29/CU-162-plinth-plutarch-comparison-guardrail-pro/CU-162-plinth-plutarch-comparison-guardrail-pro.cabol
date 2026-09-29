@@ -221,6 +221,7 @@
       *    source's own pconstant True - the arm accepts
       *    unconditionally; the binds state the arm's wire
       *    shape and are deliberately unconsumed.
+                  ACCEPT
               WHEN OTHER
       *    Every other governance action tag errors in the
       *    source (the pcond fall-through, 265; the repo's
@@ -229,7 +230,5 @@
                   REJECT BECAUSE
                       "GOVERNANCE ACTION NOT RECOGNISED"
            END-EVALUATE.
-      *
-           ACCEPT.
       *
        END CONTRACT CU-162-CONSTITUTION.
