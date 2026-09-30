@@ -189,3 +189,15 @@ the script reviewer), so the cap, not file-sharing, is the binding limit.
   G2FIX integrated (939ba9657/79b989614/1c3e19c26/d02aef2a9). Wave D
   (D1/D2/D3) dispatched as dwfrun-4c60222e. G2-r2 queued on the fixed
   implementation.
+
+- Wave E COMPLETE: baseline verified 24/24 at 011c428e5; candidates diffed
+  (r1 + post-D-INT r2 packs); every delta causally classified (D2b
+  Option-totalling + ctf-08 use-site hunks + D-INT ListTail/guard + Sept
+  CPS/binder fixes; manifest metric-only); Muse G5 r1 REVISE (5×P1) →
+  corrections → r2 REVISE (1 remaining: a controller edit that had silently
+  failed to apply — admitted and grep-verified this time) → **G5-r3
+  ACCEPT**. Anchored repin executed (--emit == independent anchor table
+  over the reviewed trees, 24/24; header+order preserved); identity gate
+  twice from clean generation — both exit 0. Identity joined
+  test-blaster-fast as a required gate. Gate scoreboard: G1-r2, G2-r3,
+  G3-r2, G4-r2, G5-r3 ACCEPT; G6 pending final.
