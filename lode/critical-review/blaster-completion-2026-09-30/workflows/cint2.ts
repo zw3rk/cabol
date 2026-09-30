@@ -73,7 +73,7 @@ const LANES: LaneSpec[] = [
       "Python only: no Lake, no nix commands of any kind, no dune build; do not run test_blaster_evidence_freshness (controller-deferred).",
     addendum:
       "The frozen formula decision is in the WO: closureDigest over exactly the per-bank required module set, no bank field. Removing the expectedFailure marker on the finding test is REQUIRED by the WO (the fix landing), not a weakening."
-    gateTimeoutMs: 1_800_000,
+    gateTimeoutMs: 2_100_000,
     gateArgs: (wt) => [
       "-c",
       `cd ${wt} && timeout 600 python3 scripts/test_blaster_evidence_mutation.py && timeout 400 python3 scripts/test_blaster_provenance_v2_unit.py && timeout 400 python3 scripts/test_blaster_status_v3_unit.py && timeout 400 python3 scripts/blaster_status.py --self-test && PYTHONDONTWRITEBYTECODE=1 timeout 60 python3 scripts/blaster_status.py --check-drift && PYTHONDONTWRITEBYTECODE=1 timeout 60 python3 scripts/blaster_status.py --check-vacuity`,
