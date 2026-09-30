@@ -131,7 +131,9 @@ def theorem_name(fid: str) -> str:
 
 
 def theorem_id(fid: str) -> str:
-    return "CabolBlaster.Theorems." + theorem_name(fid)
+    # Top-level declarations (no namespace block): the qualified id is the
+    # bare leanName (freeze §4 amendment, Wave-H smoke finding).
+    return theorem_name(fid)
 
 
 class ScratchRepo:
@@ -263,7 +265,7 @@ name=$(printf '%s' "$label" | tr '-' '_')_final
 case "${FAKE_MAKE_MANIFEST_MODE:-ok}" in
   ok)
     cat > "$project/manifest.json" <<JSON
-{"sourceTheorems": [{"theorem": "x", "leanTheorem": {"module": "CabolBlaster.Theorems", "name": "$name"}}]}
+{"sourceTheorems": [{"theorem": "x", "leanName": "$name", "leanTheorem": {"module": "CabolBlaster.Theorems", "name": "$name"}}]}
 JSON
     ;;
   none)

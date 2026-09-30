@@ -495,7 +495,13 @@ def extract_theorem_id(project_dir: Path) -> tuple[str | None, str | None]:
     name = lean["name"]
     if not module or not name:
         return None, "sourceTheorems leanTheorem module/name must be non-empty"
-    return f"{module}.{name}", None
+    # The generator emits top-level declarations (no namespace block), so the
+    # declaration's qualified name is the bare leanName (freeze §4 amendment;
+    # module+'.'+name does not resolve — Wave-H smoke finding).
+    lean_name = sources[0].get("leanName") if isinstance(sources[0], dict) else None
+    if not isinstance(lean_name, str) or not lean_name:
+        return None, "sourceTheorems entry has no leanName"
+    return lean_name, None
 
 
 class CampaignDriver:

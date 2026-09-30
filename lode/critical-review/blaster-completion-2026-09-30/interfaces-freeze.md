@@ -178,11 +178,13 @@ Roles and per-role transitive-axiom rules (checked live at B5 via
   --theorem <qualified-id> --role <role> --policy
   scripts/blaster_axiom_policy.json --out <log>` under
   `scripts/run_lake_timeout.sh`; the per-row product-final `<qualified-id>` is
-  `leanTheorem.module + '.' + leanTheorem.name` of that fixture's manifest
-  `sourceTheorems` entry (the Lean namespace, not the CABOL
-  `theorem`-label field), failing closed unless the manifest has exactly one
-  such entry; exit 0 plus a complete `depends on` axioms listing matching the
-  role allowlist is required.
+  the manifest `sourceTheorems` entry's `leanName` — the generator emits
+  TOP-LEVEL theorem declarations (no `namespace` block), so the declaration's
+  fully qualified name is the bare lowered name and `leanTheorem.module +
+  '.' + leanTheorem.name` does NOT resolve (Wave-H smoke finding:
+  `Unknown constant` on the first live check). Failing closed unless the
+  manifest has exactly one such entry. (Controller amendment 2026-09-30;
+  supersedes the module+name construction.)
 - Every live check requires: complete expected declaration set, process exit
   0, reviewed role allowlist. Missing/partial/unexpected-axiom/failed output
   fails the gate. Each check log is retained and bound (declaration set
