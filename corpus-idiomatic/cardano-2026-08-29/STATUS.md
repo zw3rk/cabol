@@ -322,9 +322,33 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   CC-0125 KZG membership-proof verification (deposit.ak subset carveable), CC-0238
   higher-order interpreter datum (re-derivation path only) — each verified missing from ALL
   five style guides (grep 2026-09-30, zero hits), recorded per language in the registry.
-- **T-27 disposition-set review dispatched**: 7 fresh GLM-5.3 reviewers (one per blocker
-  class; script gate APPROVE) auditing every record against the corpus and wave docs —
-  dossiers reviews/dispositions-t27/.
+- **T-27 disposition-set review COMPLETE** (7 fresh GLM-5.3 class reviewers,
+  dwfrun-b6cbff99, dossiers reviews/dispositions-t27/): **109 UPHOLD / 1 RECLASSIFY /
+  3 ESCALATE** over 113 records. The reviewers verified claims against the pinned corpus
+  tree, manifests, and wave docs line-by-line. Adjudications applied to the registry:
+  - RECLASSIFY: CC-0133 → user-promoted-untranslated (carries the same 2026-09-23 PROMOTED
+    tail as the other promoted rows; my 400-char note truncation had hidden it — notes
+    un-truncated to 1200).
+  - ESCALATE ×3, all upheld by the controller as rows that should have been translated:
+    CC-0165 (the "no minting pair in snapshot" claim is FALSE — pinned README maps
+    SundaeSwap NFT to src/Settings with complete Settings.hs 422 lines + Plinth twin,
+    license-promoted) → user-promoted-untranslated; CC-0083 (the inventory's ONLY
+    stake-validator/REWARDING row, all gates pass, no wave-doc ground — W1's "none remain
+    unconsidered" claim is contradicted by this row; fall-through); CC-0181 (completeness
+    claim true only for the 227-file selected inventory — the pinned repo contains complete
+    StructuredProducts.hs, 175 lines, Apache-2.0, siblings translated) → wave-selection-pass
+    escalated.
+  - Evidence corrections: CC-0158's evidence path narrowed to W2-selection.md (six-doc
+    overclaim).
+  - Class summaries: duplicate / off-chain-only / user-promoted-untranslated / capability-gap
+    classes fully honest; license 12/13 honest (the RECLASSIFY above); wave-pass 16/17;
+    fragment-only 53/55 (the two ESCALATEs). Reviewer T-28 finding: promotion ingestion was
+    uneven across waves (W3/W5 honored promotion-carried licenses; W4/W6 license-record
+    hard-bias excluded promoted rows; W4–W6 ran below the plan's 20–40 sizing).
+  - **T-28 open-obligation set now 15 rows**: 13 user-promoted-untranslated (CC-0062, 0081,
+    114, 115, 128, 133, 160, 161, 163, 165, 226, 235, 236) + 2 escalated fall-throughs
+    (CC-0083, CC-0181). User decision pending: makeup wave or explicit revocation/deferral
+    per row.
 - **T-29 registry↔filesystem reconciliation PASSED**: 635 artifacts on disk ↔ 635 registry
   rows 1:1, zero digest drift, all unit docs (SOURCE/LIMITATIONS/VERIFICATION ×127) present.
 - **T-30 whole-campaign matrix PASSED at final HEAD**: all 635 artifacts re-parsed through
