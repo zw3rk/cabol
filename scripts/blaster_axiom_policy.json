@@ -14,7 +14,7 @@
   "roles": {
     "product-final": {
       "targets": [
-        "CabolBlaster.Theorems.*"
+        "*"
       ],
       "sorryAx": "forbidden",
       "undeclaredAxioms": "forbidden",
@@ -24,7 +24,8 @@
           "Blaster.Tactic.blasterProven"
         ],
         "note": "recorded, never presented as axiom-free"
-      }
+      },
+      "targetNote": "Top-level declarations carry no namespace (freeze \u00a74 amendment), so no module glob can match; the binding is the per-row manifest leanName (driver, single-entry fail-closed) plus the receipt's declarationSetDigest pinning the exact expected declaration set."
     },
     "pattern-final": {
       "targets": [
