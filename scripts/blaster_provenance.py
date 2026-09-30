@@ -594,7 +594,7 @@ def _git_output(runner_repo: Path, *args: str) -> subprocess.CompletedProcess:
         [git, "-C", str(runner_repo), *args],
         text=True,
         capture_output=True,
-        timeout=30,
+        timeout=180,
         check=False,
     )
 
@@ -703,7 +703,7 @@ def _current_proof_tools_output(repo_text: str) -> Path:
             [str(nix), "path-info", f"{repo}#blaster-proof-tools"],
             text=True,
             capture_output=True,
-            timeout=30,
+            timeout=180,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
