@@ -168,6 +168,24 @@
   contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol
   contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol))
 
+; WO-D1 (2026-09-30): OCCURS tails ± ASSUME VALID LEDGER CONTEXT — bounded
+; collection-view semantics pinned against the compiled runtime walkers
+; (model side: emitted Lean text; runtime side: compile_to_uplc pipeline +
+; Eval_reference differential).
+(test
+ (name blaster_theorem_occurs)
+ (libraries
+  cabol_parser
+  cabol_common
+  cabol_cps
+  cabol_uplc
+  cabol.backend
+  cabol.kernel
+  cabol.blaster
+  ounit2
+  zarith)
+ (modules blaster_theorem_occurs))
+
 ; M49: official-tool invocations are bounded (timeout kill + exit 124).
 (test
  (name reg_M49_bounded_tool_invocations)
