@@ -21,7 +21,7 @@
       "status": "ACCEPT (r3, after C-INT5; muse max)"
     },
     "G3-theorem-semantics": {
-      "status": "pending"
+      "status": "ACCEPT (r2, after D-INT; muse max)"
     },
     "G4-driver": {
       "status": "REVISE (r1; 2 P2 driver fixes -> F-INT2 running)"
