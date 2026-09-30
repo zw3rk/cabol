@@ -36,7 +36,9 @@ PROOF_REVISION = "b" * 40
 OTHER_REVISION = "c" * 40
 AXIOM_MODULE = "CabolBlaster.Theorems"
 AXIOM_NAME = "check_theorem"
-AXIOM_THEOREM_ID = f"{AXIOM_MODULE}.{AXIOM_NAME}"
+# Top-level declarations (no namespace block): #print axioms prints the BARE
+# declaration name (freeze §4 amendment, Wave-H smoke finding).
+AXIOM_THEOREM_ID = AXIOM_NAME
 AXIOM_DECLARATIONS = ["blasterProven", "propext"]
 UL_TARGET = "CabolBlaster.UniversalLift"
 

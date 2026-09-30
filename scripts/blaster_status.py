@@ -1031,7 +1031,10 @@ def _axiom_check_live_reason(
         or not isinstance(lean_theorem.get("name"), str)
     ):
         return "manifest sourceTheorems entry has no leanTheorem module/name"
-    expected = f"{lean_theorem['module']}.{lean_theorem['name']}"
+    # Top-level declarations (no namespace block): the printed declaration is
+    # the bare leanName (freeze §4 amendment, Wave-H smoke finding).
+    lean_name = sources[0].get("leanName") if isinstance(sources[0], dict) else None
+    expected = lean_name if isinstance(lean_name, str) and lean_name else lean_theorem["name"]
     if theorem != expected:
         return (
             f"axiom log theorem {theorem} disagrees with the sealed theorem "

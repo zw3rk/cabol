@@ -246,7 +246,9 @@ blaster_provenance.verify_live_proof_tool = _relaxed_verify
 
 AXIOM_MODULE = "CabolBlaster.Theorems"
 AXIOM_NAME = "check_theorem"
-AXIOM_THEOREM_ID = f"{AXIOM_MODULE}.{AXIOM_NAME}"
+# Top-level declarations (no namespace): #print axioms prints the bare name
+# (freeze §4 amendment, Wave-H smoke finding).
+AXIOM_THEOREM_ID = AXIOM_NAME
 AXIOM_DECLARATIONS = ["blasterProven", "propext"]
 
 DEPENDENCY_SPECS = {
