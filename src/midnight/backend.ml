@@ -3245,11 +3245,14 @@ let official_serializer_candidate_input_report_json ~requested_official
                  | _ -> false
                in
                let ir_source_json_shape_valid =
+                 (* Lane K (G0): IR 2.0 shares the 2.x schema (upstream
+                    IrSource::load accepts minor 0..=1); accept both so
+                    flag-on (minor:0) candidates validate. *)
                  (match
                     ( field_or_null "major" ir_source_version,
                       field_or_null "minor" ir_source_version )
                   with
-                 | `Int 2, `Int 1 -> true
+                 | `Int 2, (`Int 0 | `Int 1) -> true
                  | _ -> false)
                  && json_int_opt "num_inputs" ir_source_candidate <> None
                  && json_bool_equals "do_communications_commitment" true

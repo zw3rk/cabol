@@ -232,7 +232,21 @@ faucet drip `001585fd…`, dust registration in block 2772749, deploy tx
 deterministic cross-network), BB-POST-001 negative client-side, CLEAR
 block 2772853, indexer readbacks after each step. Proofs via local
 proof-server 8.0.3 container; faucet is Cloudflare-Turnstile human-gated
-(5000 tNIGHT/address/day).
+(5000 tNIGHT/address/day). Educational walkthrough: `REPORT.html` in
+the same dossier.
+
+Direct-deploy (compactc-free) programme Lane K (2026-09-30, dossier
+`zkir-ir20-compat-2026-09-30`, gates G0+G1 GREEN): the direct-ZKIR
+backend now emits IR 2.0 behind `CABOL_MIDNIGHT_IR_MINOR=0`
+(default 1 unchanged); V0 op-set equivalence proven (no delta for
+CABOL's op inventory); proof-server 8.0.3 accepts the direct minor-0
+artifacts on both `/check` and `/prove` (real 4508-byte proofs,
+twice, reproducible with recorded secret); digest-recorded
+compactc-free `zkir/`+`keys/` layout for bulletin-board + commit
+(`build/midnight-direct/layout/`). Deviation recorded: single distinct
+zkir binary on host (planned second binary absent); compensated by the
+stronger proof-server acceptance. Next: Lane D (compactc-free deploy
+milestone on devnet).
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,

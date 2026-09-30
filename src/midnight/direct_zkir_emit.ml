@@ -497,6 +497,16 @@ let official_serializer_pin_path_from_env () =
     ?env_path:(Sys.getenv_opt "CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN")
     ()
 
+let ir_minor_version_env_var = "CABOL_MIDNIGHT_IR_MINOR"
+
+(* Lane K (G0): IR minor flip for the deployed proof-server line (8.0.3
+   accepts IR 2.0 only). Default 1 preserves audit-line behavior until
+   the comparison story exists. *)
+let ir_minor_version_from_env () =
+  match Sys.getenv_opt ir_minor_version_env_var with
+  | Some value when String.trim value = "0" -> 0
+  | _ -> 1
+
 let official_serializer_pin_failures pin =
   let failures = ref [] in
   let require_nonempty field value =
@@ -11904,7 +11914,7 @@ let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
         `Assoc
           [
             ( "version",
-              `Assoc [ ("major", `Int 2); ("minor", `Int 1) ] );
+              `Assoc [ ("major", `Int 2); ("minor", `Int (ir_minor_version_from_env ())) ] );
             ("do_communications_commitment", `Bool true);
             ("num_inputs", `Int num_inputs);
             ("instructions", `List instructions);

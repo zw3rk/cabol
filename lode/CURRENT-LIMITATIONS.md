@@ -81,7 +81,7 @@ staging (boundary metadata, replay, fail-closed rejection, 15 verified
 map surfaces, 5 pinned tests) is already done — the flip round is pure
 lowering + promotion.
 
-## 2. Direct-backend IR 2.1 vs deployed proof-server line — LATENT MISMATCH
+## 2. Direct-backend IR 2.1 vs deployed proof-server line — RESOLVED (Lane K, flag `CABOL_MIDNIGHT_IR_MINOR=0`)
 
 **Limitation:** CABOL's direct-ZKIR emitter hardcodes IR
 `{major:2, minor:1}` (`src/midnight/direct_zkir_emit.ml:11906-11907`)
@@ -105,12 +105,23 @@ mismatch bites exactly when direct-backend artifacts meet the deployed
 proof-server/node — i.e. the direct-deployment programme
 (`lode/MIDNIGHT-DIRECT-DEPLOY-PLAN.md`).
 
-**Unblock condition:** emit `minor:0` (one-line emitter change + key
-regeneration + a V0-semantics verification pass — the VM has
-version-conditional instruction arms, and CABOL's op inventory includes
-the affected `cond_select`/`constrain_bits`), or target the post-8.1.0
-server line when it ships. Lane K of the direct-deploy plan owns the
-verification.
+**Unblock condition:** ~~emit `minor:0` (one-line emitter change + key
+regeneration + a V0-semantics verification pass ...)~~ **MET 2026-09-30
+by Lane K (gates G0/G1 GREEN — dossier
+`lode/critical-review/zkir-ir20-compat-2026-09-30/`):**
+`CABOL_MIDNIGHT_IR_MINOR=0` flag added (`direct_zkir_emit.ml`,
+default stays 1); V0 op-set equivalence proven by static-arm analysis
+against `ir_vm.rs` (cond_select/constrain_bits/pi_skip — no delta for
+our inventory); proof-server 8.0.3 `/check` AND `/prove` accept the
+minor-0 artifacts (HTTP 200 ×2 rounds, 4508-byte versioned proofs);
+digest-recorded `zkir/`+`keys/` layout produced compactc-free
+(`build/midnight-direct/layout/`). One documented deviation: the
+planned b355195-built second zkir binary does not exist on this host
+(the compactc 0.30.0/0.31.1 bundled zkir are byte-identical), so
+cross-binary agreement was substituted by the strictly stronger
+proof-server acceptance evidence. Remaining backend gap for Lane D/X:
+no OCaml bzkir serializer + `binaryZkirOutputPolicy` expects the keygen
+tool to write `.bzkir` while the real CLI writes keys only.
 
 ## 3. ledger-v9 / ZKIR 2.2 retarget — POLICY FROZEN
 
