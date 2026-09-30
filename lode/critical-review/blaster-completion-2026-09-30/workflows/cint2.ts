@@ -1,7 +1,7 @@
-// C-INT — single corrective lane: make C2 fixture/classification agree with
-// integrated C1 provenance (campaign blaster-completion-2026-09-30). Same
-// reviewed pattern as wave-b/wave-c; the gate IS the WO's full verification
-// chain (all six commands), so gate-pass means the union is green.
+// C-INT2 — single corrective lane: unify the deepPin closureDigest formula
+// (writer vs classifier) so writer-sealed UL stamps classify (campaign
+// blaster-completion-2026-09-30). Same reviewed pattern; the gate IS the WO's
+// full six-command verification chain.
 
 interface WorkerReport {
   /** Full SHAs of the commits made on the task branch (may be empty when blocked). */
@@ -72,7 +72,7 @@ const LANES: LaneSpec[] = [
     buildPolicy:
       "Python only: no Lake, no nix commands of any kind, no dune build; do not run test_blaster_evidence_freshness (controller-deferred).",
     addendum:
-      "The frozen formula decision is in the WO: closureDigest over exactly the per-bank required module set, no bank field. Removing the expectedFailure marker on the finding test is REQUIRED by the WO (the fix landing), not a weakening."
+      "The frozen formula decision is in the WO: closureDigest over exactly the per-bank required module set, no bank field. Removing the expectedFailure marker on the finding test is REQUIRED by the WO (the fix landing), not a weakening.",
     gateTimeoutMs: 2_100_000,
     gateArgs: (wt) => [
       "-c",
@@ -94,7 +94,7 @@ function askText(spec: LaneSpec): string {
     `- ${DOSSIER}/WORK-ORDER-COMMON.md (binding terms, all ten)`,
     `- ${DOSSIER}/interfaces-freeze.md (frozen interfaces v1.1 — the assertions encode it)`,
     ``,
-    `Working method: reproduce the 7 failures first (red output recorded); fix fixture or`,
+    `Working method: reproduce the finding failure first (run the expectedFailure-marked closureDigest test and record the underlying assertion failing); fix per`,
     `classifier per the WO rules; make the WO's ENTIRE verification chain green; inspect`,
     `your complete diff (git -C ${spec.worktree} diff ${BASE}..HEAD); confirm ACL; commit`,
     `clean semantic commits; leave the worktree fully committed (porcelain empty).`,
@@ -169,7 +169,7 @@ artifact.board("lanes", {
   detail: [{ field: "commits", label: "Commits" }, { field: "summary", label: "Summary" }],
 });
 
-phase("Run the C-INT corrective lane");
+phase("Run the C-INT2 corrective lane");
 
 interface LaneOutcome {
   lane: string;
@@ -284,7 +284,7 @@ const blocked = outcomes.filter((o) => o.report.verdict === "blocked");
 const failed = outcomes.filter((o) => !passed.includes(o) && !blocked.includes(o));
 
 await artifact.markdown(
-  "cint-report",
+  "cint2-report",
   [
     `# C-INT2 corrective lane`,
     ``,
