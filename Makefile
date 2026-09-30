@@ -1000,6 +1000,8 @@ test-blaster-fast: ## Hermetic Blaster fast gate (no Nix realization; generator 
 	@timeout 300 bash scripts/test_blaster_direct_matrix_caps.sh
 	@echo "== blaster-fast: generator-identity unit, tree/diff logic only (B-ID; real generation at B4 exit) =="
 	@timeout 300 python3 scripts/test_blaster_generator_identity_unit.py
+	@echo "== blaster-fast: generator identity (required green gate at B4 exit) =="
+	@timeout 2400 nix develop -c python3 scripts/test_blaster_generator_identity.py
 	@echo "== blaster-fast: pin fidelity =="
 	@$(MAKE) --no-print-directory test-blaster-pin-fidelity
 	@echo "== blaster-fast: residual structural checks =="
