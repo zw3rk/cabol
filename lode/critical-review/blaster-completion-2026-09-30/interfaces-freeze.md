@@ -84,11 +84,14 @@ Classification law in `blaster_status.py`:
 - Supersession note: the plan's B5.3/Completion-claim "proof-run-v2" strings
   are satisfied by `proof-run-v3`, the versioned successor B1.1 requires; v2
   classifies `unsupported-evidence`.
-- **Extra-target rule (plan B1.1):** evidence-bearing product runs refuse
-  `BLASTER_ALLOW_EXTRA_TARGETS=1` (runner error); status rejects any sealed
-  completion whose `targets` are not all manifest-declared (Theorems present,
-  zero extras), with a C4 negative. The same refusal applies to UL-evidence
-  runs (§3.1).
+- **Extra-target rule (plan B1.1, G2 amendment):** evidence-bearing product
+  runs refuse `BLASTER_ALLOW_EXTRA_TARGETS=1` (runner error); status rejects
+  any sealed completion whose `targets` are not all manifest-declared with at
+  least one `*.Theorems` present — **zero UNDECLARED extras** (manifest-
+  declared multi-target completions are the pipeline's honest default;
+  declaredness is the soundness-relevant law), with a C4 negative using an
+  UNDECLARED extra target and a multi-target declared positive. The same
+  refusal applies to UL-evidence runs (§3.1).
 
 ## 3. UniversalLift receipt v2 (universallift-rebuild-v2)
 
@@ -204,9 +207,16 @@ Roles and per-role transitive-axiom rules (checked live at B5 via
 - Immutable attempts: a new attempt never writes into an existing attempt
   directory; failed retries append new `attempt-<n+1>`; the canonical Valid
   receipt and every referenced artifact remain byte-unchanged.
-- **Retention ordering:** the driver copies each attempt log into its
-  `attempt-<n>/` dir BEFORE invoking the receipt writer with `--log` pointing
-  at that copy, so canonical receipts reference only campaign-root paths.
+- **Retention ordering (G2 amendment — durable sealed inputs):** the driver
+  copies each attempt log into its `attempt-<n>/` dir BEFORE invoking the
+  receipt writer with `--log` pointing at that copy, so canonical receipts
+  reference only campaign-root paths. BEYOND logs: the generated project and
+  proof workspace are created INSIDE the attempt dir (per-attempt project
+  root), so every sealed absolute path (manifest, artifacts, Lean sources,
+  toolchain, lock, dependency trees, fresh olean) resolves inside the
+  retained attempt tree and live validation survives SCRATCH cleanup. The
+  driver never deletes a sealed attempt workspace; cleanup may only remove
+  scratch that no receipt references.
 - Required regression (contract seeded red in Wave B by B-CAP for
   logs/workdirs; the full receipt+artifact byte-identity red test is authored
   in the Wave-F WO, enforced from Wave F): successful receipt → failed retry
