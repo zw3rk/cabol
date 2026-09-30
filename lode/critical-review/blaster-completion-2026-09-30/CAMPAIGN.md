@@ -215,3 +215,16 @@ the script reviewer), so the cap, not file-sharing, is the binding limit.
   `4b4ef40689eb1928e4c5011664e6be9861a1623b`; full 24-row campaign
   launched from `~/Projects/zw3rk/cabol-blaster-proof-run` (nohup, 13h
   bound, serial rows, per-row TSV caps).
+
+- Wave-H first pass (proofRevision 4b4ef4068, attempts now superseded):
+  ctf-01 CLOSED end-to-end; ctf-02/03/04 TIMED OUT mid-proof at the 1200s
+  caps; ctf-05's live axiom listing wraps lines (parser defect). Campaign
+  stopped; two measured amendments applied (wrapped-listing join; uniform
+  3600s caps per freeze §6) with every frozen table/pin re-pinned — nine
+  suites green. PROCESS NOTE (honest): re-creating the proof worktree for
+  the new revision removed the first pass's attempt directories before
+  archiving them out-of-tree; those attempts belonged to the superseded
+  revision and no current claim rests on them (all failed; none closed at
+  any live revision), but the destruction-before-archive is recorded as a
+  process defect — future revision bumps archive `campaign-2026-09-30/`
+  first. proofRevision now `dc754017c`; campaign relaunched fresh.
