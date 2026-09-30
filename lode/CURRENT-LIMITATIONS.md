@@ -1,8 +1,9 @@
 # CABOL — Current Limitations (Midnight/ZKIR)
 
-**As of:** 2026-09-30 (post R12/R13 + devnet deploy spike; readiness
-inventory 12/12 Green, suite 709/709 exit 0, first honest
-`officialZkir:true`, first live devnet deployment)
+**As of:** 2026-09-30 (post R12/R13 + devnet AND Preprod deploy spikes;
+readiness inventory 12/12 Green, suite 709/709 exit 0, first honest
+`officialZkir:true`, first live devnet deployment, first public-network
+deployment with call legs and readbacks)
 **Scope:** what Midnight/ZKIR cannot do at HEAD, the exact blocker for
 each, and the condition that unblocks it. Machine-pinned source of truth:
 `src/midnight/mzkr_readiness_inventory.ml` (`state_data` known-gaps);
@@ -31,12 +32,21 @@ wallet derivation needs `wallet-sdk-hd`; the npm line resolves
 transitively to ledger-v8 8.1.2 / onchain-runtime 3.1.1. Full deviation
 record in the dossier EVIDENCE.md §6.
 
-Remaining caveats: demonstrated on the local devnet only —
-Preview/Preprod/Mainnet are endpoint-configuration changes, not new
-code. The direct-ZKIR route (bypassing compactc) still has no
-submission path: midnight-js consumes compactc-produced JS executors,
-so direct-ZKIR submission would require hand-assembled ledger-v8
-transaction envelopes. Not planned.
+Remaining caveats: demonstrated on local devnet AND on the public
+**Preprod** testnet (2026-09-30, all 6 AC GREEN —
+`lode/critical-review/midnight-testnet-deploy-2026-09-30/`): deploy
+block 2772845, POST/CLEAR blocks 2772849/2772853, full readbacks.
+Preprod was NOT a pure endpoint-config change — it required chunked
+wallet sync (genesis replay OOMs an 8GB heap), a spike-local dust
+`batchSize` 10→1000 perf patch (~54→~420 events/s; pristine copy
+preserved), polkadot-js direct submission to work around SDK error
+opacity, and a human faucet step (Cloudflare Turnstile; 5000 tNIGHT
+per address per day). Mainnet remains untested. The direct-ZKIR route
+(bypassing compactc) still has no submission path: midnight-js consumes
+compactc-produced JS executors, so direct-ZKIR submission would require
+hand-assembled ledger-v8 transaction envelopes — that is now planned:
+`lode/MIDNIGHT-DIRECT-DEPLOY-PLAN.md` (lanes K/D/R/E/P/X/V, gates
+G0–G5).
 
 ---
 

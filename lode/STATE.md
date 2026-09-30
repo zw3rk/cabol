@@ -221,6 +221,19 @@ unchanged), CLEAR-MESSAGE (block 115), full state readbacks. Documented
 deviations: compact-runtime 0.16.0 hard requirement, wallet-sdk-hd
 addition. Details: `lode/CURRENT-LIMITATIONS.md` §0.
 
+Preprod testnet spike (2026-09-30, dossier
+`midnight-testnet-deploy-2026-09-30`, all 6 AC GREEN): the same
+bulletin board (byte-identical compact artifacts) deployed to the
+public Preprod network — fresh HD wallet synced to strict completion
+(chunked sync + documented dust `batchSize` perf patch), 5000 tNIGHT
+faucet drip `001585fd…`, dust registration in block 2772749, deploy tx
+`003ac3f9…` block 2772845 (contract `24aa6df2…13f`), POST
+`HELLO FROM CABOL` block 2772849 (author key identical to devnet —
+deterministic cross-network), BB-POST-001 negative client-side, CLEAR
+block 2772853, indexer readbacks after each step. Proofs via local
+proof-server 8.0.3 container; faucet is Cloudflare-Turnstile human-gated
+(5000 tNIGHT/address/day).
+
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
   `ledger_group_leaf_read`, `ledger_read_abi`, `map_insert_abi`,
