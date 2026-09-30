@@ -207,7 +207,11 @@ let with_legacy_token_cli ~source f =
   let directory = marker_path ^ ".private" in
   (try Unix.mkdir directory 0o700 with exn -> remove marker_path; raise exn);
   let source_path = Filename.concat directory "source.karda" in
-  let output_path = Filename.concat directory "--x" in
+  (* DEF-J-04 (breaking change, user-approved 2026-09-30): the legacy [-o]
+     no longer swallows a flag-looking token, so the output path here is a
+     plain filename; the new [-o --x] refusal is pinned in
+     [test_legacy_token_compatibility]. *)
+  let output_path = Filename.concat directory "x.uplc" in
   let stdout_path = Filename.concat directory "stdout" in
   let stderr_path = Filename.concat directory "stderr" in
   Fun.protect
@@ -218,7 +222,7 @@ let with_legacy_token_cli ~source f =
     (fun () ->
       write_file source_path source;
       let args =
-        [ "compile"; source_path; "-o"; "--x"; "--beneficiary"; "-x";
+        [ "compile"; source_path; "-o"; "x.uplc"; "--beneficiary"; "-x";
           "--minimum"; "5"; "--deadline"; "10" ]
       in
       let command =
@@ -243,7 +247,10 @@ let with_legacy_flagship_output_cli ~source f =
   let directory = marker_path ^ ".private" in
   (try Unix.mkdir directory 0o700 with exn -> remove marker_path; raise exn);
   let source_path = Filename.concat directory "fc03_source.karda" in
-  let output_path = Filename.concat directory "--flagship" in
+  (* DEF-J-04 (breaking change, user-approved 2026-09-30): [-o --flagship]
+     used to pin a dash-named output file; the legacy [-o] now refuses
+     flag-looking values, so the pin uses a plain filename. *)
+  let output_path = Filename.concat directory "flagship.uplc" in
   let stdout_path = Filename.concat directory "stdout" in
   let stderr_path = Filename.concat directory "stderr" in
   Fun.protect
@@ -253,7 +260,7 @@ let with_legacy_flagship_output_cli ~source f =
       remove marker_path)
     (fun () ->
       write_file source_path source;
-      let args = [ "compile"; "fc03_source.karda"; "-o"; "--flagship" ] in
+      let args = [ "compile"; "fc03_source.karda"; "-o"; "flagship.uplc" ] in
       let command =
         String.concat " "
           ([ "cd"; quote directory; "&&"; quote karda_exe ]
@@ -367,19 +374,30 @@ let test_legacy_token_compatibility _ctx =
       artifact_of_outcome "legacy token direct"
         (Surface.compile_auto ~path ~fc01_specialization:specialization fc01_source)
     in
-    assert_artifact "legacy -o --x / --beneficiary -x" direct.uplc_text result)
+    assert_artifact "legacy -o x.uplc / --beneficiary -x" direct.uplc_text result;
+    (* DEF-J-04 (breaking change, user-approved 2026-09-30): the legacy [-o]
+       refuses a flag-looking value instead of writing the artifact to a
+       file named after the flag — another flag may now follow [-o]'s slot. *)
+    with_cli ~source:fc01_source ~args:[ "-o"; "--x" ] ~output:false
+      (fun _path rejected ->
+        assert_equal ~msg:"legacy -o --x rejection exit" 1 rejected.status;
+        assert_equal ~msg:"legacy -o --x rejection stdout" "" rejected.stdout;
+        assert_equal ~msg:"legacy -o --x rejection stderr"
+          "karda compile: -o requires an argument\n" rejected.stderr;
+        assert_bool "legacy -o --x rejection emits no artifact"
+          (rejected.artifact = None)))
 
 let test_fc03_flagship_output_compatibility _ctx =
   with_legacy_flagship_output_cli ~source:fc03_source (fun path result ->
-    assert_equal ~msg:"FC03 -o --flagship exit" 0 result.status;
-    assert_equal ~msg:"FC03 -o --flagship stdout" "stamp=[RESIDUAL-SC] ok\n"
+    assert_equal ~msg:"FC03 -o flagship.uplc exit" 0 result.status;
+    assert_equal ~msg:"FC03 -o flagship.uplc stdout" "stamp=[RESIDUAL-SC] ok\n"
       result.stdout;
-    assert_equal ~msg:"FC03 -o --flagship stderr" "" result.stderr;
+    assert_equal ~msg:"FC03 -o flagship.uplc stderr" "" result.stderr;
     let direct =
       artifact_of_outcome "FC03 direct public artifact"
         (Surface.compile_auto ~path fc03_source)
     in
-    assert_artifact "FC03 -o --flagship artifact" direct.uplc_text result)
+    assert_artifact "FC03 -o flagship.uplc artifact" direct.uplc_text result)
 
 let test_flagship_in_legacy_value_positions _ctx =
   let cases =
