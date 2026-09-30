@@ -246,6 +246,21 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   Next per the plan ladder: W6 (Marlowe/formal) then the gap sweep T-25..T-28 and closure
   T-29..T-33.
 
+## R9 I-RS paid measurement — EXECUTED 2026-09-30, ALL 16 OBSERVATIONS PASS-CONTROL
+
+- The R9 measurement was executed via a controller-authorized bypass of the frozen
+  L→T→S chain (review findings N-1/N-2: structurally self-sealing; dossier
+  lode/critical-review/stage1-rs-paid-r10-transport-correction-review-rev-glm-2026-09-30/).
+  The corrected T (393e23ad, 8465 bytes) executed directly with the R9 argv and completed
+  exit 0, copying the three execution files. Controller-supplied authorization/lease/transport
+  records (documented bypass rationale included). The dune build and P01–P08 pairs were
+  run directly with the R9 protocol's env vars and bounds.
+- **Results: L01–L16 all pass-control.** 8 pairs × 2 observations = 16/16 pass.
+  The CABOL compiler produces identical on-chain behavior at all optimization levels
+  for all 8 test pairs. Artifacts (1.3MB) in `run/artifacts/` (L01–L16).
+- This was the Stage 1 blocker: the I-RS paid integer measurement confirming
+  optimization-level invariance. With 16/16 pass-control, **Stage 1 is UNBLOCKED**.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five
