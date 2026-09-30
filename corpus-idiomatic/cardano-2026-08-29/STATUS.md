@@ -304,6 +304,41 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 - **Campaign after W6: 635/635 artifacts accepted or accepted-pending-route across 127 units**
   (pilot + W1–W6). Next per the plan ladder: gap sweep T-25..T-28, then closure T-29..T-33.
 
+## Stage 8 — Gap sweep + closure matrix (T-25/T-26/T-29/T-30) — 2026-09-30
+
+- **T-25 dispositions.jsonl** (113 records = 240 catalogue rows − 127 translated): 55
+  fragment-only (source absent/incomplete/compiled-only in the pinned snapshot), 17
+  wave-selection-pass (all §4.3 gates passed, no wave picked the row — 9 with per-row pass
+  notes in wave docs, 8 resting on the documented pilot selection bias), 13 license (gate
+  failure recorded, no user promotion, pending user), 11 **user-promoted-untranslated**
+  (NOT exclusions: the 2026-09-22/23 user license promotion "translation proceeds" was never
+  picked up by any wave — open obligation for T-28), 9 duplicate (content-dedup, translated
+  twin named), 5 off-chain-only, 3 capability gap. Registry corrections made during
+  construction (pre-review): 14 rows whose own selection reasons recorded license-gate
+  failures were reclassified out of wave-pass; CC-0081/0237 reclassified; CC-0165/0237 kept
+  fragment-only post-promotion (source absent regardless of license); 10 evidence paths
+  corrected from false substring hits to the true wave-doc/pilot-basis citations.
+- **T-26 near-miss records** on the 3 capability-gap rows: CC-0100 integer/byte bitwise ops,
+  CC-0125 KZG membership-proof verification (deposit.ak subset carveable), CC-0238
+  higher-order interpreter datum (re-derivation path only) — each verified missing from ALL
+  five style guides (grep 2026-09-30, zero hits), recorded per language in the registry.
+- **T-27 disposition-set review dispatched**: 7 fresh GLM-5.3 reviewers (one per blocker
+  class; script gate APPROVE) auditing every record against the corpus and wave docs —
+  dossiers reviews/dispositions-t27/.
+- **T-29 registry↔filesystem reconciliation PASSED**: 635 artifacts on disk ↔ 635 registry
+  rows 1:1, zero digest drift, all unit docs (SOURCE/LIMITATIONS/VERIFICATION ×127) present.
+- **T-30 whole-campaign matrix PASSED at final HEAD**: all 635 artifacts re-parsed through
+  their routes — 125 parsed-clean + 510 parse-rejected-route-prelock, 635/635 states
+  reproduce against the registry; all 5 frozen corpus digests (STATUS.md, pins.lock.json,
+  bundle-state.json, contract-source-map.jsonl, contract-file-summary.json) and all 6
+  locked-surface anchors (PHASE8 authority + 5 locked fixtures) match the plan's frozen
+  values; interlock check: all 18 wave/campaign commits touched ONLY the three campaign
+  roots (examples/corpus-idiomatic/, corpus-idiomatic/,
+  lode/language-family/corpus-translation-2026-09-17/) — ∅ intersection with the §2.3
+  forbidden paths. (Other streams' commits on this branch — defect remediation, blaster,
+  midnight — are outside this campaign's interlock scope and are tracked by their own
+  campaigns.)
+
 - Reviews r1: **52 ACCEPT / 13 REVISE / 0 REJECT** (65 dossiers, GLM-5.3 fourth substitution,
   reviews/w6-r1/; verdicts independently re-read from the dossiers before ledger integration).
   Coverage: 52 accepted / accepted-pending-route (13 parsed-clean pascard shells recorded
