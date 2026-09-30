@@ -153,8 +153,10 @@ R4_HYBRID_PARTIAL = {
 # Wave-7 architecture boundary.  The fuel-10000 bank-09 free leaf remains a
 # useful research probe, but it is not a product closure gate: the explicit CEK
 # trampoline removes the interpreter-stack abort yet still exceeds the bounded
-# proof budget.  Product closure therefore continues to rely on the committed,
-# digest-checked UniversalLift evidence rather than mandatory live rebuilding.
+# proof budget.  The committed free-leaf/UL evidence recorded below is research
+# provenance; not a product path — residual product closure always requires the
+# fully sealed universallift-rebuild-v2 receipt (classify_row's
+# ul_receipt_sealed gate), Bank-09 included.
 BANK09_ARCHITECTURE_LOCK = {
     "freeLeafStatus": "hard-deferred-by-proof",
     "universalLiftRebuild": "trusted-digest-only",
@@ -1039,11 +1041,19 @@ def _axiom_check_live_reason(
 
 
 def _product_targets_reason(core_provenance: dict, core_completion: dict, repo: Path) -> str | None:
-    """Freeze §2 extra-target rule: Theorems present, zero extras — every
-    evidence completion target must be manifest-declared and *.Theorems."""
+    """Freeze §2 extra-target rule (G2 amendment): non-empty, at least one
+    ``*.Theorems`` evidence target, and zero UNDECLARED extras — every
+    completion target must be manifest-declared. Manifest-declared
+    multi-target completions are the pipeline's honest default (the sealer
+    already accepts them); declaredness is the soundness-relevant law."""
     targets = core_completion["targets"]
-    if not targets or any(not str(t).endswith(".Theorems") for t in targets):
-        return "evidence completion targets must be exactly *.Theorems (zero extras)"
+    if not targets:
+        return "evidence completion targets must be non-empty"
+    if not any(str(t).endswith(".Theorems") for t in targets):
+        return (
+            "evidence completion targets must include at least one "
+            "*.Theorems target"
+        )
     manifest_record = core_provenance["projectManifest"]
     manifest_path = blaster_provenance._resolve_stored_path(
         manifest_record["path"], repo, "projectManifest.path"
@@ -1149,6 +1159,15 @@ def _classify_product_v3(
     if log_path is None:
         return invalid("missing proof log path")
     try:
+        # G2 P3-1: the sealed logDigest is re-verified live (mirror of the UL
+        # path) so an appended/rewritten log demotes even when its stamp and
+        # completion records still parse.
+        if blaster_provenance.sha256_bounded_file(
+            log_path,
+            max_bytes=blaster_provenance.MAX_LOG_BYTES,
+            purpose="product proof log",
+        ) != receipt["logDigest"]:
+            return stale("product proof log digest mismatch")
         if blaster_provenance.sha256_json(receipt["sealedProvenance"]) != sealed_digest:
             raise blaster_provenance.ProvenanceError("sealed provenance digest mismatch")
         if blaster_provenance.sha256_json(receipt["sealedCompletion"]) != completion_digest:
@@ -1424,6 +1443,11 @@ def _validate_ul_v2_receipt(
                 "toolIdentity"
             )
         blaster_provenance.verify_live_provenance(core_provenance, repo=repo)
+        # G2 P3-2: mirror the product path's cabolHash↔stamp-source cross-check
+        # — the receipt's top-level source hash must equal the hash sealed in
+        # the stamp, not merely the live file.
+        if receipt["cabolHash"] != core_provenance["source"]["sha256"]:
+            return stale("UL cabolHash differs from the sealed stamp source hash")
         if isinstance(cabol_path, Path):
             if (
                 blaster_provenance.sha256_file(cabol_path) != receipt["cabolHash"]
@@ -1948,9 +1972,10 @@ def render_md(reg: dict) -> str:
         "for bank-10 (forward is Falsified by proof; counterexample recorded in",
         "`test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`) and bank-09.",
         "Bank-09 is architecture-locked as `freeLeafStatus=hard-deferred-by-proof`",
-        "and `universalLiftRebuild=trusted-digest-only`: its committed Valid evidence",
-        "remains digest-checked, while live fuel-10000 free-leaf/UL rebuilding is not",
-        "a product gate.",
+        "and `universalLiftRebuild=trusted-digest-only`: its committed free-leaf/UL",
+        "evidence is research provenance; not a product path — product closure",
+        "requires the fully sealed universallift-rebuild-v2 receipt like every",
+        "residual bank.",
         "",
         "| ID | path | residualReject | residualFidelity | bugInResidual | pinSpecDir | result | productClosed | status |",
         "|----|------|----------------|------------------|---------------|------------|--------|---------------|--------|",
@@ -2134,6 +2159,50 @@ def self_test_theatrical_lift_patterns() -> None:
     print("ok: reject docstring-only lift claim")
 
 
+def _fixture_honest_ul_receipt(repo, receipt: dict) -> dict:
+    """``fresh_ul_receipt`` with the stamp source re-bound to the UL source.
+
+    G2 P3-2: the classifier now cross-checks the receipt's ``cabolHash``
+    against the hash sealed in the stamp's ``source`` record (the product-path
+    law, mirrored). The shared synthetic corpus generates ONE project whose
+    manifest names the product source, so its UL stamp seals the product file
+    while the receipt binds the UL file — a shortcut the §2-era classifier
+    never inspected. Re-bind the stamp source and re-derive the bound digests
+    so the sealed shape is the honest production shape (stamp source ==
+    receipt source == UL file). The shared fixture module itself is read-only
+    here; the rebind lives at this seam (the same seam
+    test_blaster_status_v3_unit.py applies).
+    """
+    stamp_at = completion_at = None
+    lines = repo.ul_log.read_text(encoding="utf-8").splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith(blaster_provenance.STAMP_PREFIX):
+            stamp_at = index
+            stamp = json.loads(line[len(blaster_provenance.STAMP_PREFIX):])
+        elif line.startswith(blaster_provenance.COMPLETION_PREFIX):
+            completion_at = index
+            completion = json.loads(
+                line[len(blaster_provenance.COMPLETION_PREFIX):]
+            )
+    if stamp_at is None or completion_at is None:
+        die("synthetic UL fixture log lacks the sealed stamp/completion records")
+    stamp["source"] = {
+        "path": str(repo.ul_source),
+        "sha256": sha256_file(repo.ul_source),
+    }
+    completion["provenanceDigest"] = blaster_provenance.sha256_json(stamp)
+    lines[stamp_at] = blaster_provenance.STAMP_PREFIX + (
+        blaster_provenance.canonical_json(stamp)
+    )
+    lines[completion_at] = blaster_provenance.COMPLETION_PREFIX + (
+        blaster_provenance.canonical_json(completion)
+    )
+    repo.ul_log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    receipt["completion"] = completion
+    receipt["logDigest"] = sha256_file(repo.ul_log)
+    return receipt
+
+
 def self_test_sealed_receipt_fixtures() -> None:
     """B2.2: sealed-receipt classification on isolated fixtures.
 
@@ -2168,7 +2237,7 @@ def self_test_sealed_receipt_fixtures() -> None:
             print("ok: fixture null proofRevision never closes (honestly open)")
 
             repo.write_ledger()
-            receipt = repo.fresh_ul_receipt()
+            receipt = _fixture_honest_ul_receipt(repo, repo.fresh_ul_receipt())
             state = classify_universal_lift_receipt(
                 repo.fixture_id, cabol_path=repo.ul_source, repo=repo.root,
                 receipt=receipt,
@@ -2453,6 +2522,7 @@ def _drift_fixture_projection(row: dict) -> dict:
                 "productClosed",
                 "status",
                 "universalLift",
+                "universalLiftReceipt",
                 "vacuousModel",
                 "residualRejectCount",
                 "residualFidelity",

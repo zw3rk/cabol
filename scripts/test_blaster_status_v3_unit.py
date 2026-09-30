@@ -41,6 +41,50 @@ def other_axiom_text() -> str:
     return f"'Some.Other.theorem' depends on axioms: [{', '.join(AXIOM_DECLARATIONS)}]\n"
 
 
+def rebind_ul_stamp_source(repo, receipt: dict) -> dict:
+    """Re-bind the UL stamp's sealed source to the fixture's UL CABOL source.
+
+    G2 P3-2: the amended classifier cross-checks the receipt's ``cabolHash``
+    against the hash sealed in the stamp's ``source`` record (the product-path
+    law, mirrored). The shared synthetic corpus generates ONE project whose
+    manifest names the product source, so its UL stamp seals the product file
+    while the receipt binds the UL file — a fixture shortcut the §2-era
+    classifier never inspected. Re-bind the stamp source to the UL source and
+    re-derive the bound digests so every UL case starts from the honest sealed
+    shape a production UL run produces (stamp source == receipt source == UL
+    file). Fixture module is shared and outside this suite's ownership, so the
+    rebind lives at this seam.
+    """
+    lines = repo.ul_log.read_text(encoding="utf-8").splitlines()
+    stamp_at = completion_at = None
+    for index, line in enumerate(lines):
+        if line.startswith(blaster_provenance.STAMP_PREFIX):
+            stamp_at = index
+            stamp = json.loads(line[len(blaster_provenance.STAMP_PREFIX):])
+        elif line.startswith(blaster_provenance.COMPLETION_PREFIX):
+            completion_at = index
+            completion = json.loads(
+                line[len(blaster_provenance.COMPLETION_PREFIX):]
+            )
+    if stamp_at is None or completion_at is None:
+        raise AssertionError("UL log lacks the sealed stamp/completion records")
+    stamp["source"] = {
+        "path": str(repo.ul_source),
+        "sha256": blaster_status.sha256_file(repo.ul_source),
+    }
+    completion["provenanceDigest"] = blaster_provenance.sha256_json(stamp)
+    lines[stamp_at] = blaster_provenance.STAMP_PREFIX + (
+        blaster_provenance.canonical_json(stamp)
+    )
+    lines[completion_at] = blaster_provenance.COMPLETION_PREFIX + (
+        blaster_provenance.canonical_json(completion)
+    )
+    repo.ul_log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    receipt["completion"] = completion
+    receipt["logDigest"] = blaster_status.sha256_file(repo.ul_log)
+    return receipt
+
+
 class StatusV3ClassificationTests(unittest.TestCase):
     """Classification law over synthetic fixtures (freeze v1.1)."""
 
@@ -48,6 +92,14 @@ class StatusV3ClassificationTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.repo = SyntheticRepo(Path(self._tmp.name))
         self.addCleanup(self._tmp.cleanup)
+        # G2 P3-2 seam (see rebind_ul_stamp_source): every UL case starts from
+        # the honest sealed shape (stamp source == receipt source == UL file).
+        def fresh_ul_receipt(**kwargs):
+            return rebind_ul_stamp_source(
+                self.repo, SyntheticRepo.fresh_ul_receipt(self.repo, **kwargs)
+            )
+
+        self.repo.fresh_ul_receipt = fresh_ul_receipt
 
     # -- helpers -------------------------------------------------------------
 
@@ -249,6 +301,19 @@ class StatusV3ClassificationTests(unittest.TestCase):
         )
         self.assertEqual("stale", verdict.result)
 
+    def test_product_log_append_only_tamper_stale(self) -> None:
+        """G2 P3-1: the sealed logDigest is re-verified live — an appended
+        line demotes even though stamp and completion records still parse."""
+        receipt = self.repo.fresh_product_receipt()
+        verdict = self.classify_product(
+            receipt,
+            mutate=lambda: self.repo.product_log.open(
+                "a", encoding="utf-8"
+            ).write("appended tamper line (records intact)\n"),
+        )
+        self.assertEqual("stale", verdict.result)
+        self.assertIn("log digest", verdict.reason or "")
+
     def test_theorem_object_mutation_stale(self) -> None:
         receipt = self.repo.fresh_product_receipt()
         verdict = self.classify_product(
@@ -378,14 +443,71 @@ class StatusV3ClassificationTests(unittest.TestCase):
         )
         self.assertEqual("stale", verdict.result)
 
+    def resealed_completion_receipt(self, receipt: dict, completion: dict) -> dict:
+        """Seal a mutated completion into BOTH the log and the receipt (the
+        runner writes the completion record into the same proof log)."""
+        lines = self.repo.product_log.read_text(encoding="utf-8").splitlines()
+        hit = False
+        for index, line in enumerate(lines):
+            if line.startswith(blaster_provenance.COMPLETION_PREFIX):
+                lines[index] = blaster_provenance.COMPLETION_PREFIX + (
+                    blaster_provenance.canonical_json(completion)
+                )
+                hit = True
+        self.assertTrue(hit, "product log has no completion record to re-seal")
+        self.repo.product_log.write_text(
+            "\n".join(lines) + "\n", encoding="utf-8"
+        )
+        log_digest = blaster_status.sha256_file(self.repo.product_log)
+        receipt["sealedCompletion"] = completion
+        receipt["sealedCompletionDigest"] = blaster_provenance.sha256_json(
+            completion
+        )
+        receipt["logDigest"] = log_digest
+        receipt["digest"] = log_digest
+        return receipt
+
     def test_extra_target_completion_stale(self) -> None:
+        """G2 P1-1 amended freeze: a manifest-declared extra target is honest;
+        an UNDECLARED extra target is stale (zero undeclared extras)."""
         receipt = self.repo.fresh_product_receipt()
         completion = dict(receipt["sealedCompletion"])
-        completion["targets"] = ["CabolBlaster.Theorems", "CabolBlaster.Spec"]
-        receipt["sealedCompletion"] = completion
-        receipt["sealedCompletionDigest"] = blaster_provenance.sha256_json(completion)
+        completion["targets"] = [
+            "CabolBlaster.Theorems",
+            "CabolBlaster.NotManifestDeclared",
+        ]
+        receipt = self.resealed_completion_receipt(receipt, completion)
         verdict = self.classify_product(receipt)
         self.assertEqual("stale", verdict.result)
+        self.assertIn("manifest-declared", verdict.reason or "")
+
+    def test_multi_target_declared_completion_valid(self) -> None:
+        """G2 P1-1 positive: a manifest-declared multi-target completion is the
+        pipeline's honest default (≥1 *.Theorems, all declared) and classifies
+        Valid — the shape every real strict-default product run seals."""
+        receipt = self.repo.fresh_product_receipt()
+        completion = dict(receipt["sealedCompletion"])
+        multi = ["CabolBlaster.Theorems", "CabolBlaster.Spec"]
+        completion["targets"] = multi
+        self.assertNotEqual(
+            multi, ["CabolBlaster.Theorems"], "positive must be multi-target"
+        )
+        receipt = self.resealed_completion_receipt(receipt, completion)
+        verdict = self.classify_product(receipt)
+        self.assertEqual("Valid", verdict.result, verdict.reason)
+        self.assertIsNone(verdict.reason)
+        self.assertEqual(receipt["logDigest"], verdict.digest)
+
+    def test_theorems_less_completion_stale(self) -> None:
+        """G2 P1-1: declared-but-no-Theorems completions never close (the
+        fresh theorem object is the evidence anchor)."""
+        receipt = self.repo.fresh_product_receipt()
+        completion = dict(receipt["sealedCompletion"])
+        completion["targets"] = ["CabolBlaster.Spec", "CabolBlaster.Prepared"]
+        receipt = self.resealed_completion_receipt(receipt, completion)
+        verdict = self.classify_product(receipt)
+        self.assertEqual("stale", verdict.result)
+        self.assertIn("*.Theorems", verdict.reason or "")
 
     def test_undeclared_theorems_target_stale(self) -> None:
         receipt = self.repo.fresh_product_receipt()
@@ -550,6 +672,20 @@ class StatusV3ClassificationTests(unittest.TestCase):
         receipt["cabolHash"] = blaster_status.sha256_file(self.repo.product_source)
         state = self.classify_ul(receipt)
         self.assertFalse(state.eligible)
+
+    def test_ul_cabol_hash_stamp_source_cross_check_stale(self) -> None:
+        """G2 P3-2: the receipt's mutable top-level cabolHash is cross-checked
+        against the hash sealed in the stamp (mirror of the product path) —
+        a swapped top-level hash demotes on the sealed-stamp disagreement,
+        with every sealed file intact. (The synthetic corpus seals the product
+        source as the stamp source, so any other hash disagrees.)"""
+        receipt = self.repo.fresh_ul_receipt()
+        receipt["cabolHash"] = blaster_status.sha256_text(
+            "swapped top-level source hash"
+        )
+        state = self.classify_ul(receipt)
+        self.assertEqual("stale", state.classification)
+        self.assertIn("sealed stamp source", state.reason or "")
 
     # -- UL path: deep-pin closure -------------------------------------------------
 

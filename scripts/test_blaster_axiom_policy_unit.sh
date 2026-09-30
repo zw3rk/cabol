@@ -273,6 +273,73 @@ printf "'CabolBlaster.Lift.lift_main' depends on axioms: [propext, Blaster.Tacti
 lc "B10 lift role records+permits blaster-tactic dependency" ok \
   lift CabolBlaster.Lift.lift_main "$SCRATCH/lc-lift.log"
 
+# G2 P3-3: declaration-set parser unification — the checker dedupes repeated
+# identical listings and duplicates inside one listing (same law as
+# blaster_status.parse_axiom_listing), so the declarationSetDigest is the
+# digest of the sorted axiom SET; only conflicting listings fail.
+lc_digest() { # lc_digest <logfile> — the bound declarationSetDigest= line
+  grep -oE 'declarationSetDigest=[0-9a-f]{64}' "$1" | head -1
+}
+expect_digest() { # expect_digest <name> <logfile> <reference-logfile>
+  local name=$1 log=$2 ref=$3 d1 d2
+  d1=$(lc_digest "$log")
+  d2=$(lc_digest "$ref")
+  if [ -n "$d1" ] && [ "$d1" = "$d2" ]; then
+    PASS=$((PASS + 1)); echo "ok: $name"
+  else
+    FAIL=$((FAIL + 1)); echo "FAIL: $name (digest mismatch: ${d1:-none} vs ${d2:-none})" >&2
+  fi
+}
+
+printf "'CabolBlaster.Theorems.thm_ok' depends on axioms: [propext, propext, Classical.choice, Quot.sound, Blaster.Tactic.blasterProven]\n" \
+  > "$SCRATCH/lc-dup-in-list.log"
+python3 "$CHECKER" --live-check --policy "$POLICY" --role product-final \
+  --theorem CabolBlaster.Theorems.thm_ok --log "$SCRATCH/lc-dup-in-list.log" \
+  >"$SCRATCH/lc-dup.log" 2>&1
+report "B11 duplicate axiom inside one listing dedupes (P3-3 unified parser)" \
+  ok $? "$SCRATCH/lc-dup.log"
+expect_digest "B12 duplicated-listing digest equals deduped-listing digest" \
+  "$SCRATCH/lc-dup.log" "$SCRATCH/lc-digest.log"
+
+printf "'CabolBlaster.Theorems.thm_ok' depends on axioms: [propext, Classical.choice, Quot.sound, Blaster.Tactic.blasterProven]\n'CabolBlaster.Theorems.thm_ok' depends on axioms: [propext, Classical.choice, Quot.sound, Blaster.Tactic.blasterProven]\n" \
+  > "$SCRATCH/lc-repeat-lines.log"
+python3 "$CHECKER" --live-check --policy "$POLICY" --role product-final \
+  --theorem CabolBlaster.Theorems.thm_ok --log "$SCRATCH/lc-repeat-lines.log" \
+  >"$SCRATCH/lc-repeat.log" 2>&1
+report "B13 repeated identical listing dedupes (P3-3 unified parser)" \
+  ok $? "$SCRATCH/lc-repeat.log"
+expect_digest "B14 repeated-listing digest equals single-listing digest" \
+  "$SCRATCH/lc-repeat.log" "$SCRATCH/lc-digest.log"
+
+printf "'CabolBlaster.Theorems.thm_ok' depends on axioms: [propext]\n'CabolBlaster.Theorems.thm_ok' depends on axioms: [propext, sorryAx]\n" \
+  > "$SCRATCH/lc-conflict.log"
+lc "B15 conflicting repeated listings still fail" fail product-final \
+  CabolBlaster.Theorems.thm_ok "$SCRATCH/lc-conflict.log"
+
+# Cross-side unification: the checker's declarationSetDigest equals the
+# blaster_status digest over the same listing (the status validator re-derives
+# it from the live-check log and must agree).
+python3 - "$SCRIPT_DIR" "$SCRATCH/lc-digest.log" >"$SCRATCH/b16.log" 2>&1 <<'PY'
+import re
+import sys
+sys.path.insert(0, sys.argv[1])
+import blaster_status
+
+bound = re.search(
+    r"declarationSetDigest=([0-9a-f]{64})", open(sys.argv[2]).read()
+).group(1)
+listing = (
+    "'CabolBlaster.Theorems.thm_ok' depends on axioms: "
+    "[propext, Classical.choice, Quot.sound, Blaster.Tactic.blasterProven]\n"
+)
+_theorem, declarations = blaster_status.parse_axiom_listing(listing)
+assert blaster_status.axiom_declaration_set_digest(declarations) == bound, (
+    "checker declarationSetDigest != blaster_status digest (P3-3 broken)"
+)
+print("checker/status declarationSetDigest unified")
+PY
+report "B16 checker digest equals blaster_status digest" ok $? "$SCRATCH/b16.log"
+
 echo "== C. live-check shell contract (fake lake shim, no real Lake) =="
 grep_fail "C1 script runs the check under run_lake_timeout.sh" \
   "run_lake_timeout.sh" "$LIVE"

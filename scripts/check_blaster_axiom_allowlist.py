@@ -371,16 +371,25 @@ def policy_structural_errors(policy: dict, root: Path) -> tuple[list[str], int]:
 
 
 def _declaration_axioms(log_text: str) -> dict[str, list[str]]:
-    """Extract per-declaration axiom lists; raise ValueError on partial input."""
+    """Extract per-declaration axiom lists; raise ValueError on partial input.
+
+    G2 P3-3 unification: repeated identical listings and duplicates inside one
+    listing are deduped (same law as ``blaster_status.parse_axiom_listing``);
+    only mixed or conflicting listings are rejected. The declared set — and so
+    the ``declarationSetDigest`` — is the sorted set of axiom names.
+    """
     decls: dict[str, list[str]] = {}
     for lineno, line in enumerate(log_text.splitlines(), 1):
         no_ax = NO_AXIOMS.search(line)
         if no_ax:
             name = no_ax.group(1)
             if name in decls:
-                raise ValueError(
-                    f"log line {lineno}: duplicate listing for {name!r}"
-                )
+                if decls[name]:
+                    raise ValueError(
+                        f"log line {lineno}: conflicting axiom listings for "
+                        f"{name!r}"
+                    )
+                continue  # identical repeat — dedupe
             decls[name] = []
             continue
         dep = DEPENDS_ON.search(line)
@@ -391,11 +400,17 @@ def _declaration_axioms(log_text: str) -> dict[str, list[str]]:
                     f"log line {lineno}: partial (unterminated) axiom listing "
                     f"for {name!r}: {rest!r}"
                 )
+            axioms = sorted(
+                {s.strip() for s in rest[1:-1].split(",") if s.strip()}
+            )
             if name in decls:
-                raise ValueError(
-                    f"log line {lineno}: duplicate listing for {name!r}"
-                )
-            decls[name] = [s.strip() for s in rest[1:-1].split(",") if s.strip()]
+                if decls[name] != axioms:
+                    raise ValueError(
+                        f"log line {lineno}: conflicting axiom listings for "
+                        f"{name!r}"
+                    )
+                continue  # identical repeat — dedupe
+            decls[name] = axioms
     return decls
 
 
@@ -463,7 +478,7 @@ def evaluate_live_check(
             f"FAIL: role {role} axiom allowlist violated for {theorem!r}:"
         ] + [f"  - {p}" for p in problems]
     digest = hashlib.sha256(
-        json.dumps(sorted(axioms), separators=(",", ":")).encode("utf-8")
+        json.dumps(sorted(set(axioms)), separators=(",", ":")).encode("utf-8")
     ).hexdigest()
     lines = [
         f"ok: live-check role={role} theorem={theorem} policy={POLICY_VERSION}",
