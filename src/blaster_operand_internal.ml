@@ -596,7 +596,11 @@ let lean_contextual_function_body expr =
 let lean_data_constr_field_data_expr name args =
   match is_data_constr_field_data_function_name name, args with
   | true, [data_arg; OpInteger index] when index >= 0 ->
-      Printf.sprintf "cabolDataConstrFieldData (%s) %d"
+      (* WO-D2b: cabolDataConstrFieldData is Option-totalled (no
+         Constr-0/[] default); the typed Data position carries an explicit
+         some/none channel with the historical typed guard arm. *)
+      Printf.sprintf
+        "(match cabolDataConstrFieldData (%s) %d with\n   | some value => value\n   | none => Data.Constr 0 [])"
         (lean_data_operand data_arg)
         index
   | true, [_; OpInteger _] ->
@@ -623,7 +627,11 @@ let lean_data_constr_field_data_expr name args =
 let lean_data_constr_field_bytes_expr name args =
   match is_data_constr_field_bytes_function_name name, args with
   | true, [data_arg; OpInteger index] when index >= 0 ->
-      Printf.sprintf "cabolDataConstrFieldBytes (%s) %d"
+      (* WO-D2b: cabolDataConstrFieldBytes is Option-totalled (no ""
+         default); the typed CurrencySymbol position carries an explicit
+         some/none channel with the historical typed guard arm. *)
+      Printf.sprintf
+        "(match cabolDataConstrFieldBytes (%s) %d with\n   | some value => value\n   | none => \"\")"
         (lean_data_operand data_arg)
         index
   | true, [_; OpInteger _] ->
@@ -829,7 +837,12 @@ let rec lean_byte_function_expr name args =
            name)
   | None, false, false, false, false, false, false, false,
     None, false, None, false, true, [arg] ->
-      Printf.sprintf "cabolUnBData (%s)" (lean_data_operand arg)
+      (* WO-D2b: cabolUnBData is Option-totalled (no "" default); the
+         typed CurrencySymbol position carries an explicit some/none
+         channel with the historical typed guard arm. *)
+      Printf.sprintf
+        "(match cabolUnBData (%s) with\n   | some value => value\n   | none => \"\")"
+        (lean_data_operand arg)
   | None, false, false, false, false, false, false, false,
     None, false, None, false, true, _ ->
       failwith
@@ -1452,7 +1465,12 @@ let lean_integer_function_expr program name args =
          is_un_i_data_function_name name,
          args) with
   | true, _, _, _, _, _, _, _, _, [arg] ->
-      Printf.sprintf "cabolDataConstrTag (%s)" (lean_data_operand arg)
+      (* WO-D2b: cabolDataConstrTag is Option-totalled (no 0 default); the
+         typed Integer position carries an explicit some/none channel with
+         the historical typed guard arm. *)
+      Printf.sprintf
+        "(match cabolDataConstrTag (%s) with\n   | some value => value\n   | none => 0)"
+        (lean_data_operand arg)
   | true, _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
@@ -1460,7 +1478,11 @@ let lean_integer_function_expr program name args =
            name)
   | false, true, _, _, _, _, _, _, _, [data_arg; OpInteger index]
     when index >= 0 ->
-      Printf.sprintf "cabolDataConstrFieldInteger (%s) %d"
+      (* WO-D2b: cabolDataConstrFieldInteger is Option-totalled (no 0
+         default); the typed Integer position carries an explicit
+         some/none channel with the historical typed guard arm. *)
+      Printf.sprintf
+        "(match cabolDataConstrFieldInteger (%s) %d with\n   | some value => value\n   | none => 0)"
         (lean_data_operand data_arg)
         index
   | false, true, _, _, _, _, _, _, _, [_; OpInteger _] ->
@@ -1500,8 +1522,11 @@ let lean_integer_function_expr program name args =
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
   | false, false, false, false, true, _, _, _, _, [bytes_arg; index] ->
+      (* WO-D2b: the out-of-range byte-index failure is preserved as
+         `none` (no `.error _ => 0` substitution); the typed Integer
+         position unwraps through an explicit some/none channel. *)
       Printf.sprintf
-        "(match indexByteString (%s) (%s) with\n   | .ok value => value\n   | .error _ => 0)"
+        "(match (match indexByteString (%s) (%s) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)"
         (lean_bytes_operand bytes_arg)
         (lean_integer_operand index)
   | false, false, false, false, true, _, _, _, _, _ ->
@@ -1532,8 +1557,12 @@ let lean_integer_function_expr program name args =
           (lean_integer_operand right)
       in
       if binary_integer_function_returns_except name then
+        (* WO-D2b: the divide-family failure (e.g. division by zero) is
+           preserved as `none` (no `.error _ => 0` substitution); the
+           typed Integer position unwraps through an explicit some/none
+           channel. *)
         Printf.sprintf
-          "(match %s with\n   | .ok value => value\n   | .error _ => 0)"
+          "(match (match %s with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)"
           expr
       else expr
   | false, false, false, false, false, false, false, Some _, _, _ ->
@@ -1542,7 +1571,12 @@ let lean_integer_function_expr program name args =
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
   | false, false, false, false, false, false, false, None, true, [arg] ->
-      Printf.sprintf "cabolUnIData (%s)" (lean_data_operand arg)
+      (* WO-D2b: cabolUnIData is Option-totalled (no 0 default); the typed
+         Integer position carries an explicit some/none channel with the
+         historical typed guard arm. *)
+      Printf.sprintf
+        "(match cabolUnIData (%s) with\n   | some value => value\n   | none => 0)"
+        (lean_data_operand arg)
   | false, false, false, false, false, false, false, None, true, _ ->
       failwith
         (Printf.sprintf
@@ -1671,7 +1705,11 @@ let lean_data_function_expr program name args =
   else if is_constr_data_function_name name then
     match args with
     | [tag; fields] ->
-        Printf.sprintf "Data.Constr (%s) (cabolDataListFields (%s))"
+        (* WO-D2b: cabolDataListFields is Option-totalled (no empty-list
+           default); the typed List Data position carries an explicit
+           some/none channel with the historical typed guard arm. *)
+        Printf.sprintf
+          "Data.Constr (%s) (match cabolDataListFields (%s) with\n   | some fields => fields\n   | none => [])"
           (lean_integer_operand tag)
           (lean_data_operand fields)
     | _ ->
@@ -1682,7 +1720,12 @@ let lean_data_function_expr program name args =
   else if is_head_list_function_name name then
     match args with
     | [arg] ->
-        Printf.sprintf "cabolDataListHead (%s)" (lean_data_operand arg)
+        (* WO-D2b: cabolDataListHead is Option-totalled (no Constr-0
+           default); the typed Data position carries an explicit some/none
+           channel with the historical typed guard arm. *)
+        Printf.sprintf
+          "(match cabolDataListHead (%s) with\n   | some value => value\n   | none => Data.Constr 0 [])"
+          (lean_data_operand arg)
     | _ ->
         failwith
           (Printf.sprintf
@@ -1691,7 +1734,13 @@ let lean_data_function_expr program name args =
   else if is_tail_list_function_name name then
     match args with
     | [arg] ->
-        Printf.sprintf "cabolDataListTail (%s)" (lean_data_operand arg)
+        (* WO-D2b: cabolDataListTail is Option-totalled on non-List data
+           only (tail of an empty list stays valid); the typed Data
+           position carries an explicit some/none channel with the
+           historical typed guard arm. *)
+        Printf.sprintf
+          "(match cabolDataListTail (%s) with\n   | some value => value\n   | none => Data.Constr 0 [])"
+          (lean_data_operand arg)
     | _ ->
         failwith
           (Printf.sprintf

@@ -908,54 +908,53 @@ def cabolSerialiseData (d : Data) : CurrencySymbol :=
   | some bytes => { data := bytes }
   | none => ""
 
-def cabolDataConstrTag (data : Data) : Integer :=
+def cabolDataConstrTag (data : Data) : Option Integer :=
   match data with
-  | Data.Constr tag _ => tag
-  | _ => 0
+  | Data.Constr tag _ => some tag
+  | _ => none
 
-def cabolDataConstrFieldData (data : Data) (index : Nat) : Data :=
+def cabolDataConstrFieldData (data : Data) (index : Nat) : Option Data :=
   match data with
   | Data.Constr _ fields =>
       match fields[index]? with
-      | some value => value
-      | none => Data.Constr 0 []
-  | _ => Data.Constr 0 []
+      | some value => some value
+      | none => none
+  | _ => none
 
-def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Integer :=
+def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Option Integer :=
   match cabolDataConstrFieldData data index with
-  | Data.I value => value
-  | _ => 0
+  | some (Data.I value) => some value
+  | _ => none
 
-def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=
+def cabolDataConstrFieldBytes (data : Data) (index : Nat) : Option CurrencySymbol :=
   match cabolDataConstrFieldData data index with
-  | Data.B value => value
-  | _ => ""
+  | some (Data.B value) => some value
+  | _ => none
 
-def cabolDataListFields : Data -> List Data
-  | Data.List fields => fields
-  | _ => []
+def cabolDataListFields : Data -> Option (List Data)
+  | Data.List fields => some fields
+  | _ => none
 
-def cabolDataListHead : Data -> Data
-  | Data.List (head :: _) => head
-  | _ => Data.Constr 0 []
+def cabolDataListHead : Data -> Option Data
+  | Data.List (head :: _) => some head
+  | _ => none
 
-def cabolDataListTail : Data -> Data
-  | Data.List (_ :: tail) => Data.List tail
-  | Data.List [] => Data.List []
-  | _ => Data.List []
+def cabolDataListTail : Data -> Option Data
+  | Data.List tail => some (Data.List tail)
+  | _ => none
 
 def cabolDataListNull : Data -> Bool
   | Data.List [] => true
   | Data.List (_ :: _) => false
   | _ => true
 
-def cabolUnIData : Data -> Integer
-  | Data.I value => value
-  | _ => 0
+def cabolUnIData : Data -> Option Integer
+  | Data.I value => some value
+  | _ => none
 
-def cabolUnBData : Data -> CurrencySymbol
-  | Data.B value => value
-  | _ => ""
+def cabolUnBData : Data -> Option CurrencySymbol
+  | Data.B value => some value
+  | _ => none
 
 def cabolScriptCredentialMatches (scriptHash : ScriptHash) : CardanoLedgerApi.V1.Credential.Credential -> Bool
   | .ScriptCredential actual => equalsData (Data.B actual) (Data.B scriptHash)

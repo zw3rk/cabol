@@ -15774,7 +15774,7 @@ let test_generated_current_redeemer_selected_datum _ =
   assert_contains spec
     "def cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_ (ctx : ScriptContext) : Data :=\n  Data.B (sha2_256 (cabolBytes_beneficiary_pkh_of_spend_datum ctx))";
   assert_contains spec
-    "def cabolData_function_data_constr_tag_spend_redeemer_ (ctx : ScriptContext) : Data :=\n  Data.I (cabolDataConstrTag (cabolData_spend_redeemer ctx))";
+    "def cabolData_function_data_constr_tag_spend_redeemer_ (ctx : ScriptContext) : Data :=\n  Data.I ((match cabolDataConstrTag (cabolData_spend_redeemer ctx) with\n   | some value => value\n   | none => 0))";
   assert_occurs_before spec
     "def cabolBytes_beneficiary_pkh_of_spend_datum (ctx : ScriptContext) : CurrencySymbol :="
     "def cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_ (ctx : ScriptContext) : Data :=";
@@ -16733,11 +16733,11 @@ let test_generator_lowers_integer_function_theorem_operand _ =
         "artifacts/blaster_integer_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "def cabolDataConstrTag (data : Data) : Integer :=\n  match data with\n  | Data.Constr tag _ => tag\n  | _ => 0";
+    "def cabolDataConstrTag (data : Data) : Option Integer :=\n  match data with\n  | Data.Constr tag _ => some tag\n  | _ => none";
   assert_contains spec
     "def cabolData_vesting_redeemer (ctx : ScriptContext) : Data :=\n  ctx.scriptContextRedeemer";
   assert_contains spec
-    "def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrTag (cabolData_vesting_redeemer ctx)";
+    "def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrTag (cabolData_vesting_redeemer ctx) with\n   | some value => value\n   | none => 0)";
   assert_contains lean
     "cabolCurrentRedeemerConstrTagIs (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) ctx";
   assert_not_contains spec
@@ -16759,19 +16759,19 @@ let test_generator_lowers_integer_arithmetic_function_theorem_operands _ =
   assert_contains spec
     "def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
-    "def cabolInteger_function_divide_integer_deadline_timestamp__2_ (ctx : ScriptContext) : Integer :=\n  (match divideInteger (cabolInteger_deadline_timestamp ctx) (2) with\n   | .ok value => value\n   | .error _ => 0)";
+    "def cabolInteger_function_divide_integer_deadline_timestamp__2_ (ctx : ScriptContext) : Integer :=\n  (match (match divideInteger (cabolInteger_deadline_timestamp ctx) (2) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)";
   assert_contains spec
-    "def cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ (ctx : ScriptContext) : Integer :=\n  (match quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) with\n   | .ok value => value\n   | .error _ => 0)";
+    "def cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ (ctx : ScriptContext) : Integer :=\n  (match (match quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)";
   assert_contains spec
     "addInteger (cabolInteger_function_divide_integer_deadline_timestamp__2_ ctx) (cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ ctx)";
   assert_contains spec
-    "def cabolInteger_function_remainder_integer_deadline_timestamp__97_ (ctx : ScriptContext) : Integer :=\n  (match remainderInteger (cabolInteger_deadline_timestamp ctx) (97) with\n   | .ok value => value\n   | .error _ => 0)";
+    "def cabolInteger_function_remainder_integer_deadline_timestamp__97_ (ctx : ScriptContext) : Integer :=\n  (match (match remainderInteger (cabolInteger_deadline_timestamp ctx) (97) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)";
   assert_contains spec
     "subtractInteger (cabolInteger_function_remainder_integer_deadline_timestamp__97_ ctx) (1)";
   assert_contains spec
-    "def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrTag (cabolData_vesting_redeemer ctx)";
+    "def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrTag (cabolData_vesting_redeemer ctx) with\n   | some value => value\n   | none => 0)";
   assert_contains spec
-    "def cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ (ctx : ScriptContext) : Integer :=\n  (match modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2) with\n   | .ok value => value\n   | .error _ => 0)";
+    "def cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ (ctx : ScriptContext) : Integer :=\n  (match (match modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)";
   assert_contains spec
     "multiplyInteger (cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ ctx) (2)";
   assert_contains lean
@@ -17269,7 +17269,7 @@ let test_generator_lowers_length_bytestring_function_theorem_operands _ =
   assert_contains spec
     "def cabolInteger_function_length_bytestring_function_append_bytestring__aa___beneficiary_pkh__ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx)";
   assert_contains spec
-    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => \"\")";
   assert_contains spec
     "def cabolInteger_function_length_bytestring_function_data_constr_field_bytes_vesting_redeemer__0__ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ ctx)";
   assert_contains lean
@@ -17296,13 +17296,13 @@ let test_generator_lowers_index_bytestring_function_theorem_operands _ =
   assert_contains spec
     "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
-    "def cabolInteger_function_index_bytestring_function_append_bytestring__aa___beneficiary_pkh___0_ (ctx : ScriptContext) : Integer :=\n  (match indexByteString (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx) (0) with\n   | .ok value => value\n   | .error _ => 0)";
+    "def cabolInteger_function_index_bytestring_function_append_bytestring__aa___beneficiary_pkh___0_ (ctx : ScriptContext) : Integer :=\n  (match (match indexByteString (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx) (0) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)";
   assert_contains spec
-    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => \"\")";
   assert_contains spec
-    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 1";
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 1 with\n   | some value => value\n   | none => 0)";
   assert_contains spec
-    "def cabolInteger_function_index_bytestring_function_data_constr_field_bytes_vesting_redeemer__0___function_data_constr_field_int_vesting_redeemer__1__ (ctx : ScriptContext) : Integer :=\n  (match indexByteString (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ ctx) (cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ ctx) with\n   | .ok value => value\n   | .error _ => 0)";
+    "def cabolInteger_function_index_bytestring_function_data_constr_field_bytes_vesting_redeemer__0___function_data_constr_field_int_vesting_redeemer__1__ (ctx : ScriptContext) : Integer :=\n  (match (match indexByteString (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ ctx) (cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ ctx) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_function_index_bytestring_function_append_bytestring__aa___beneficiary_pkh___0_ ctx) ctx";
   assert_contains lean
@@ -17329,7 +17329,7 @@ let test_generator_lowers_bytestring_to_integer_function_theorem_operands _ =
   assert_contains spec
     "def cabolInteger_function_bytestring_to_integer_true__function_append_bytestring__aa___beneficiary_pkh__ (ctx : ScriptContext) : Integer :=\n  byteStringToInteger true ((cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx).data)";
   assert_contains spec
-    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => \"\")";
   assert_contains spec
     "def cabolInteger_function_bytestring_to_integer_false__function_data_constr_field_bytes_vesting_redeemer__0__ (ctx : ScriptContext) : Integer :=\n  byteStringToInteger false ((cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ ctx).data)";
   assert_contains lean
@@ -17353,7 +17353,7 @@ let test_generator_lowers_integer_to_bytestring_function_theorem_operands _ =
   assert_contains spec
     "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)";
   assert_contains spec
-    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 0";
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => 0)";
   assert_contains spec
     "def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
@@ -17403,7 +17403,7 @@ let test_generator_lowers_construct_bytes_function_theorem_operands _ =
   assert_contains spec
     "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
-    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 0";
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => 0)";
   assert_contains spec
     "def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
@@ -17431,7 +17431,7 @@ let test_generator_lowers_slice_bytestring_function_theorem_operands _ =
   assert_contains spec
     "open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
-    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 0";
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => 0)";
   assert_contains spec
     "def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
@@ -17439,9 +17439,9 @@ let test_generator_lowers_slice_bytestring_function_theorem_operands _ =
   assert_contains spec
     "def cabolScriptHash_function_slice_bytestring_function_data_constr_field_int_vesting_redeemer__0___function_length_bytestring_beneficiary_pkh___function_append_bytestring__aa___beneficiary_pkh__ (ctx : ScriptContext) : ScriptHash :=\n  sliceByteString (cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx)";
   assert_contains spec
-    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 1";
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 1 with\n   | some value => value\n   | none => 0)";
   assert_contains spec
-    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__2_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 2";
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__2_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 2 with\n   | some value => value\n   | none => \"\")";
   assert_contains spec
     "def cabolPubKeyHash_function_slice_bytestring_0__function_data_constr_field_int_vesting_redeemer__1___function_data_constr_field_bytes_vesting_redeemer__2__ (ctx : ScriptContext) : PubKeyHash :=\n  sliceByteString (0) (cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ ctx) (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__2_ ctx)";
   assert_contains lean
@@ -17521,7 +17521,7 @@ let test_generator_lowers_bool_function_theorem_predicates _ =
   assert_contains spec
     "def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
-    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => \"\")";
   assert_contains lean
     "(match PlutusCore.Bitwise.readBit ((cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx).data) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) with\n   | .ok value => cabolBoolHolds value\n   | .error _ => False)";
   assert_contains lean
@@ -17551,7 +17551,7 @@ let test_generator_lowers_bytestring_bool_function_theorem_predicates _ =
   assert_contains spec
     "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
-    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => \"\")";
   assert_contains spec
     "def cabolBytes_function_append_bytestring_beneficiary_pkh___ff__ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (cabolBytes_beneficiary_pkh ctx) (\"ff\")";
   assert_contains lean
@@ -17662,11 +17662,11 @@ let test_generator_lowers_data_bool_function_theorem_predicates _ =
   assert_contains spec
     "def cabolData_vesting_redeemer (ctx : ScriptContext) : Data :=\n  ctx.scriptContextRedeemer";
   assert_contains spec
-    "def cabolData_function_data_constr_field_data_vesting_redeemer__0_ (ctx : ScriptContext) : Data :=\n  cabolDataConstrFieldData (cabolData_vesting_redeemer ctx) 0";
+    "def cabolData_function_data_constr_field_data_vesting_redeemer__0_ (ctx : ScriptContext) : Data :=\n  (match cabolDataConstrFieldData (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => Data.Constr 0 [])";
   assert_contains spec
     "def cabolData_function_sha_256_beneficiary_pkh_ (ctx : ScriptContext) : Data :=\n  Data.B (sha2_256 (cabolBytes_beneficiary_pkh ctx))";
   assert_contains spec
-    "def cabolData_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Data :=\n  Data.I (cabolDataConstrTag (cabolData_vesting_redeemer ctx))";
+    "def cabolData_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Data :=\n  Data.I ((match cabolDataConstrTag (cabolData_vesting_redeemer ctx) with\n   | some value => value\n   | none => 0))";
   assert_occurs_before spec
     "def cabolData_vesting_redeemer (ctx : ScriptContext) : Data :="
     "def cabolData_function_data_constr_field_data_vesting_redeemer__0_ (ctx : ScriptContext) : Data :=";
@@ -17704,17 +17704,17 @@ let test_generator_lowers_data_wrapper_function_theorem_operands _ =
         "artifacts/blaster_data_wrapper_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "def cabolUnIData : Data -> Integer\n  | Data.I value => value\n  | _ => 0";
+    "def cabolUnIData : Data -> Option Integer\n  | Data.I value => some value\n  | _ => none";
   assert_contains spec
-    "def cabolUnBData : Data -> CurrencySymbol\n  | Data.B value => value\n  | _ => \"\"";
+    "def cabolUnBData : Data -> Option CurrencySymbol\n  | Data.B value => some value\n  | _ => none";
   assert_contains spec
     "def cabolData_function_i_data_deadline_timestamp_ (ctx : ScriptContext) : Data :=\n  Data.I (cabolInteger_deadline_timestamp ctx)";
   assert_contains spec
     "def cabolData_function_b_data_beneficiary_pkh_ (ctx : ScriptContext) : Data :=\n  Data.B (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
-    "def cabolInteger_function_un_i_data_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolUnIData (cabolData_vesting_redeemer ctx)";
+    "def cabolInteger_function_un_i_data_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  (match cabolUnIData (cabolData_vesting_redeemer ctx) with\n   | some value => value\n   | none => 0)";
   assert_contains spec
-    "def cabolPubKeyHash_function_un_b_data_vesting_redeemer_ (ctx : ScriptContext) : PubKeyHash :=\n  cabolUnBData (cabolData_vesting_redeemer ctx)";
+    "def cabolPubKeyHash_function_un_b_data_vesting_redeemer_ (ctx : ScriptContext) : PubKeyHash :=\n  (match cabolUnBData (cabolData_vesting_redeemer ctx) with\n   | some value => value\n   | none => \"\")";
   assert_contains lean
     "cabolCurrentRedeemerIs (cabolData_function_i_data_deadline_timestamp_ ctx) ctx";
   assert_contains lean
@@ -17766,11 +17766,11 @@ let test_generator_lowers_constr_data_function_theorem_operands _ =
         "artifacts/blaster_constr_data_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "def cabolDataListFields : Data -> List Data\n  | Data.List fields => fields\n  | _ => []";
+    "def cabolDataListFields : Data -> Option (List Data)\n  | Data.List fields => some fields\n  | _ => none";
   assert_contains spec
     "def cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__ (ctx : ScriptContext) : Data :=\n  Data.List [cabolData_beneficiary_pkh ctx, cabolData_function_i_data_deadline_timestamp_ ctx, cabolData_function_b_data_beneficiary_pkh_ ctx]";
   assert_contains spec
-    "def cabolData_function_constr_data_2__function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh___ (ctx : ScriptContext) : Data :=\n  Data.Constr (2) (cabolDataListFields (cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__ ctx))";
+    "def cabolData_function_constr_data_2__function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh___ (ctx : ScriptContext) : Data :=\n  Data.Constr (2) (match cabolDataListFields (cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__ ctx) with\n   | some fields => fields\n   | none => [])";
   assert_contains lean
     "theorem constr_data_function_operands_are_actionable";
   assert_contains lean
@@ -17792,15 +17792,15 @@ let test_generator_lowers_list_accessor_function_theorem_operands _ =
         "artifacts/blaster_list_accessor_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "def cabolDataListHead : Data -> Data\n  | Data.List (head :: _) => head\n  | _ => Data.Constr 0 []";
+    "def cabolDataListHead : Data -> Option Data\n  | Data.List (head :: _) => some head\n  | _ => none";
   assert_contains spec
-    "def cabolDataListTail : Data -> Data\n  | Data.List (_ :: tail) => Data.List tail\n  | Data.List [] => Data.List []\n  | _ => Data.List []";
+    "def cabolDataListTail : Data -> Option Data\n  | Data.List tail => some (Data.List tail)\n  | _ => none";
   assert_contains spec
     "def cabolDataListNull : Data -> Bool\n  | Data.List [] => true\n  | Data.List (_ :: _) => false\n  | _ => true";
   assert_contains spec
-    "def cabolData_function_head_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___ (ctx : ScriptContext) : Data :=\n  cabolDataListHead (cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp__ ctx)";
+    "def cabolData_function_head_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___ (ctx : ScriptContext) : Data :=\n  (match cabolDataListHead (cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp__ ctx) with\n   | some value => value\n   | none => Data.Constr 0 [])";
   assert_contains spec
-    "def cabolData_function_tail_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___ (ctx : ScriptContext) : Data :=\n  cabolDataListTail (cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp__ ctx)";
+    "def cabolData_function_tail_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___ (ctx : ScriptContext) : Data :=\n  (match cabolDataListTail (cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp__ ctx) with\n   | some value => value\n   | none => Data.Constr 0 [])";
   assert_contains lean
     "theorem list_accessor_function_operands_are_actionable";
   assert_contains lean
@@ -17898,7 +17898,7 @@ let test_generator_lowers_signature_bool_function_theorem_predicates _ =
   assert_contains spec
     "def cabolBytes_function_append_bytestring__msg___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"msg\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
-    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => \"\")";
   assert_contains spec
     "def cabolBytes_function_append_bytestring_beneficiary_pkh___sig__ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (cabolBytes_beneficiary_pkh ctx) (\"sig\")";
   assert_contains lean
@@ -18107,17 +18107,17 @@ let test_generator_lowers_data_field_function_theorem_operands _ =
         "artifacts/blaster_data_field_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "def cabolDataConstrFieldData (data : Data) (index : Nat) : Data :=\n  match data with\n  | Data.Constr _ fields =>";
+    "def cabolDataConstrFieldData (data : Data) (index : Nat) : Option Data :=\n  match data with\n  | Data.Constr _ fields =>";
   assert_contains spec
-    "def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Integer :=\n  match cabolDataConstrFieldData data index with";
+    "def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Option Integer :=\n  match cabolDataConstrFieldData data index with";
   assert_contains spec
-    "def cabolData_function_data_constr_field_data_vesting_redeemer__0_ (ctx : ScriptContext) : Data :=\n  cabolDataConstrFieldData (cabolData_vesting_redeemer ctx) 0";
+    "def cabolData_function_data_constr_field_data_vesting_redeemer__0_ (ctx : ScriptContext) : Data :=\n  (match cabolDataConstrFieldData (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => Data.Constr 0 [])";
   assert_contains spec
-    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 1";
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 1 with\n   | some value => value\n   | none => 0)";
   assert_contains spec
-    "def cabolData_function_data_constr_field_data_vesting_redeemer__2_ (ctx : ScriptContext) : Data :=\n  cabolDataConstrFieldData (cabolData_vesting_redeemer ctx) 2";
+    "def cabolData_function_data_constr_field_data_vesting_redeemer__2_ (ctx : ScriptContext) : Data :=\n  (match cabolDataConstrFieldData (cabolData_vesting_redeemer ctx) 2 with\n   | some value => value\n   | none => Data.Constr 0 [])";
   assert_contains spec
-    "def cabolInteger_function_data_constr_tag_function_data_constr_field_data_vesting_redeemer__2__ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrTag (cabolData_function_data_constr_field_data_vesting_redeemer__2_ ctx)";
+    "def cabolInteger_function_data_constr_tag_function_data_constr_field_data_vesting_redeemer__2__ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrTag (cabolData_function_data_constr_field_data_vesting_redeemer__2_ ctx) with\n   | some value => value\n   | none => 0)";
   assert_contains lean
     "cabolCurrentDatumDataFieldEquals 0 (cabolData_function_data_constr_field_data_vesting_redeemer__0_ ctx) ctx";
   assert_contains lean
@@ -18139,19 +18139,19 @@ let test_generator_lowers_byte_field_function_theorem_operands _ =
         "artifacts/blaster_byte_field_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=\n  match cabolDataConstrFieldData data index with\n  | Data.B value => value\n  | _ => \"\"";
+    "def cabolDataConstrFieldBytes (data : Data) (index : Nat) : Option CurrencySymbol :=\n  match cabolDataConstrFieldData data index with\n  | some (Data.B value) => some value\n  | _ => none";
   assert_contains spec
-    "def cabolScriptHash_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : ScriptHash :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+    "def cabolScriptHash_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : ScriptHash :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => \"\")";
   assert_contains spec
-    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__1_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 1";
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__1_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 1 with\n   | some value => value\n   | none => \"\")";
   assert_contains spec
     "def cabolBytes_function_blake2b_224_function_data_constr_field_bytes_vesting_redeemer__1__ (ctx : ScriptContext) : CurrencySymbol :=\n  blake2b_224 (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__1_ ctx)";
   assert_contains spec
-    "def cabolTokenName_function_data_constr_field_bytes_vesting_redeemer__2_ (ctx : ScriptContext) : TokenName :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 2";
+    "def cabolTokenName_function_data_constr_field_bytes_vesting_redeemer__2_ (ctx : ScriptContext) : TokenName :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 2 with\n   | some value => value\n   | none => \"\")";
   assert_contains spec
     "def cabolDatumHash_function_blake2b_256_function_data_constr_field_bytes_vesting_redeemer__3__ (ctx : ScriptContext) : DatumHash :=\n  blake2b_256 (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__3_ ctx)";
   assert_contains spec
-    "def cabolPubKeyHash_function_data_constr_field_bytes_vesting_redeemer__4_ (ctx : ScriptContext) : PubKeyHash :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 4";
+    "def cabolPubKeyHash_function_data_constr_field_bytes_vesting_redeemer__4_ (ctx : ScriptContext) : PubKeyHash :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 4 with\n   | some value => value\n   | none => \"\")";
   assert_contains lean
     "cabolOutputsAtScriptHashAssetCount (cabolScriptHash_function_data_constr_field_bytes_vesting_redeemer__0_ ctx) (cabolBytes_function_blake2b_224_function_data_constr_field_bytes_vesting_redeemer__1__ ctx) (cabolTokenName_function_data_constr_field_bytes_vesting_redeemer__2_ ctx)";
   assert_contains lean
@@ -18178,7 +18178,7 @@ let test_generator_lowers_append_bytestring_function_theorem_operands _ =
   assert_contains spec
     "def cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
-    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0 with\n   | some value => value\n   | none => \"\")";
   assert_contains spec
     "def cabolBytes_function_append_bytestring__bb___function_data_constr_field_bytes_vesting_redeemer__0__ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"bb\") (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ ctx)";
   assert_contains spec
@@ -20276,7 +20276,7 @@ let test_generated_current_spending_utxo_function_operand _ =
   assert_contains spec
     "def cabolUtxoRef_function_constr_data_0__function_list_data_function_b_data_expected_tx_id___function_i_data_1___ (ctx : ScriptContext) : TxOutRef :=";
   assert_contains spec
-    "match cabolTxOutRefFromData (Data.Constr (0) (cabolDataListFields (cabolData_function_list_data_function_b_data_expected_tx_id___function_i_data_1__ ctx))) with";
+    "match cabolTxOutRefFromData (Data.Constr (0) (match cabolDataListFields (cabolData_function_list_data_function_b_data_expected_tx_id___function_i_data_1__ ctx) with\n   | some fields => fields\n   | none => [])) with";
   assert_contains spec
     "def cabolData_function_list_data_function_b_data_expected_tx_id___function_i_data_1__ (ctx : ScriptContext) : Data :=";
   assert_contains spec

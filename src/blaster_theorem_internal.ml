@@ -281,6 +281,59 @@ let theorem_linkage_root_guard_exprs program =
            None)
   |> List.sort_uniq String.compare
 
+(* WO-D2b step 2 (validated-precondition hypotheses): the audited partial
+   ops are Option-totalled, and the typed Integer/CurrencySymbol/Data
+   operand positions carry an explicit some/none channel whose none arm is
+   the historical typed guard. For every theorem whose boolean
+   integer-FUNCTION hypotheses read a datum field through a
+   DATA-CONSTR-TAG over DATA-CONSTR-FIELD-DATA chain (ctf-08's borrower
+   and skipped-borrower address reads), add the explicit
+   validated-precondition hypothesis: the datum field read via the
+   defaulting op has the expected Constr-0 shape. This makes the typed
+   guard arms unreachable in that theorem — the CEK fails on those
+   contexts instead, so the model matches the reference. THEOREM-DOMAIN
+   CHANGE: flagged in the WO-D2b worker report for supervisor + Muse G3
+   review. Other audited chains (bare tags, list heads/tails, unI/unB) are
+   exercised by no product row today and stay un-preconditioned. *)
+let theorem_partial_op_precondition_guards ~program:_ theorem =
+  let predicates =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies predicates
+    | BlasterPredicatesImplyAccepts predicates ->
+        predicates
+  in
+  let rec operand_constr_field_chains operand acc =
+    match operand with
+    | OpFunctionCall (name, [inner])
+      when is_data_constr_tag_function_name name ->
+        (match inner with
+         | OpFunctionCall (inner_name, [field_arg; OpInteger index])
+           when is_data_constr_field_data_function_name inner_name
+                && index >= 0 ->
+             operand_constr_field_chains field_arg ((field_arg, index) :: acc)
+         | other -> operand_constr_field_chains other acc)
+    | OpFunctionCall (_, args) ->
+        List.fold_left
+          (fun acc arg -> operand_constr_field_chains arg acc)
+          acc args
+    | _ -> acc
+  in
+  predicates
+  |> List.concat_map (fun predicate ->
+         match predicate with
+         | BlasterFunctionBoolIs (OpFunctionCall (name, args), _)
+           when lean_bool_integer_function_name name <> None ->
+             List.concat_map
+               (fun arg -> operand_constr_field_chains arg [])
+               args
+         | _ -> [])
+  |> List.map (fun (field_arg, index) ->
+         Printf.sprintf
+           "(match cabolDataConstrFieldData (%s) %d with\n   | some (Data.Constr 0 _) => True\n   | _ => False)"
+           (lean_data_operand field_arg)
+           index)
+  |> List.sort_uniq String.compare
+
 let valid_context_guards ~program theorem =
   let purpose = theorem_purpose program theorem in
   let purpose_guards =
@@ -292,7 +345,9 @@ let valid_context_guards ~program theorem =
        @ transparent_bounded_spending_datum_guard ~program theorem purpose)
   in
   if not theorem.assume_valid_context then
-    purpose_guards
+    (purpose_guards
+     @ theorem_partial_op_precondition_guards ~program theorem)
+    |> List.sort_uniq String.compare
   else
     let guards =
       purpose_guards
@@ -321,7 +376,7 @@ let valid_context_guards ~program theorem =
             @ [theorem_field_guard_expr field]))
       @ transparent_singleton_txout_value_validity_guards ~program purpose
     in
-    guards
+    (guards @ theorem_partial_op_precondition_guards ~program theorem)
     |> List.sort_uniq String.compare
 
 let valid_context_hypothesis_lines ~program theorem =
@@ -813,6 +868,10 @@ let theorem_should_preserve_valid_context_fact ~program theorem guard =
   (string_has_prefix ~prefix:"(match " guard
    &&
    (string_contains ~needle:"PathField" guard
+    (* WO-D2b validated-precondition hypotheses pin the shapes the
+       defaulting-op reads depend on; the final SMT call needs them to
+       keep the typed guard arms unreachable. *)
+    || string_contains ~needle:"cabolDataConstrFieldData" guard
     || string_contains ~needle:"cabolSpendingDatum" guard
     || string_contains ~needle:"ctx.scriptContextRedeemer" guard
     || string_contains ~needle:"ownTxOutRef" guard))

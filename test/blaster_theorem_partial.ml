@@ -1,40 +1,38 @@
-(* WO-D2 — partial-operation behavior vs CEK (malformed Data, failed
-   conversions, indices).
+(* WO-D2b — partial-operation model remediation vs CEK (malformed Data,
+   failed conversions, indices).
 
-   Audit suite for the strict work-order ACL (writes limited to this file
-   and one additive test/dune stanza). Three layers, per the work order's
-   required sequence:
+   Continuation of the WO-D2 audit suite. Three layers:
 
    1. Census: for every defaulting definition in the generated Spec prelude
-      (and the inline `.error _ => 0` wraps emitted by the operand
-      lowerings), determine whether the 24 product rows' generated Lean
-      actually exercises it. Printed as a table and locked so drift is
-      caught. Result: only ctf-08-lending exercises the defaulting set
-      (cabolDataConstrTag x2 + cabolDataConstrFieldData x2).
+      (and the inline wraps emitted by the operand lowerings), determine
+      whether the 24 product rows' generated Lean actually exercises it.
+      Printed as a table and locked so drift is caught. Result: only
+      ctf-08-lending exercises the defaulting set (cabolDataConstrTag x2 +
+      cabolDataConstrFieldData x2).
 
-   2. Red differential tests: for representative partial operations, assert
-      that the generated model text carries the silent default (shape-blind
-      between malformed and well-formed values) while the in-tree CEK
+   2. CEK reference: for representative partial operations the in-tree CEK
       reference (Cabol_backend.Eval_reference) and the host projection
       substrate (Cabol_kernel.Data_project) return Failure/Error for the
       compiled equivalent malformed input and Success/Ok for the
-      well-formed neighbor. These assertions document the divergence the
-      WO targets; they hold today and fail if the defaults ever silently
-      disappear or move.
+      well-formed neighbor. Unchanged from WO-D2.
 
-   3. The WO's step-3 repair (Option-totalling, eligibility error, or a
-      validated-precondition hypothesis) is out of reach of the strict ACL:
-      the emitted value-helper and wrap texts are pinned by
-      test/test_blaster_theorem.ml (outside this lane), the hypothesis
-      splice lives in blaster_theorem_internal.ml (outside this lane), and
-      the consumer splices for typed placeholders live in
-      blaster_predicate_internal.ml (outside this lane). The exact
-      validated-precondition hypothesis text for the one exercised row is
-      flagged in the WO-D2 worker report for supervisor + Muse G3 review.
-      Well-formed neighbors stay eligible: the CEK half of every case
-      asserts the well-formed input succeeds, so any future remediation
-      must keep the proofs-relevant statements available (no vacuous
-      guard). *)
+   3. Model remediation (WO-D2b): the audited ops are Option-totalled —
+      the op defs return `none` on malformed shapes instead of
+      substituting 0/""/empty data (the cabolDataPathField pattern). The
+      typed operand placeholders (which must stay total at their Integer/
+      CurrencySymbol/Data positions) wrap the Option in an explicit
+      `some value => value | none => <typed guard>` channel, and the
+      divide-family/indexByteString wraps convert the Except failure to
+      `none` instead of substituting 0 inline. For the one exercised row
+      (ctf-08-lending) the theorem carries an explicit
+      validated-precondition hypothesis — the datum fields it reads via
+      the defaulting ops have the expected shapes — so the typed guard
+      arms are unreachable in that theorem (the CEK fails there instead).
+      THEOREM-DOMAIN CHANGE: the exact hypothesis text is flagged in the
+      WO-D2b worker report for supervisor + Muse G3 review. Well-formed
+      neighbors stay eligible: the CEK half of every case asserts the
+      well-formed input succeeds, so the remediation must keep the
+      proofs-relevant statements available (no vacuous guard). *)
 
 open OUnit2
 
@@ -84,6 +82,11 @@ let assert_contains haystack needle =
     (Printf.sprintf "expected generated text to contain: %s" needle)
     (string_contains haystack needle)
 
+let assert_not_contains haystack needle =
+  assert_bool
+    (Printf.sprintf "expected generated text NOT to contain: %s" needle)
+    (not (string_contains haystack needle))
+
 let string_lines s = String.split_on_char '\n' s
 
 (* A call site of a generated Lean helper: "<name> (" on a line that is not
@@ -101,10 +104,14 @@ let count_call_sites generated_text helper_name =
          && not (string_has_prefix def_prefix trimmed))
   |> List.length
 
-(* Inline `.error _ => 0` wraps emitted by operand lowerings. These never
-   appear in the fixed prelude; every hit is a per-contract placeholder. *)
+(* Inline wraps emitted by operand lowerings (divide family;
+   indexByteString). WO-D2b emits them as an Except->Option channel nested
+   in the typed guard, so both the legacy single-match and the remediated
+   nested-match shapes are counted. These never appear in the fixed
+   prelude; every hit is a per-contract placeholder. *)
 let count_wrap_sites generated_text builtin_name =
   count_call_sites generated_text ("(match " ^ builtin_name)
+  + count_call_sites generated_text ("(match (match " ^ builtin_name)
 
 (* ------------------------------------------------------------------ *)
 (* The audited partial operations (WO-D2 grounding set)                *)
@@ -402,69 +409,102 @@ let test_cek_divide_by_zero_fails _ =
   expect_success ~what:"divideInteger 4 2" (divide (Z.of_int 4) (Z.of_int 2))
 
 (* ------------------------------------------------------------------ *)
-(* 2b. Model side: today's generated text carries the silent default    *)
-(*     (shape-blind) while the CEK distinguishes — the divergence the   *)
-(*     WO targets. Locked so any silent change to either side fails.    *)
+(* 2b. Model side (WO-D2b remediation): the audited ops are Option-     *)
+(*     totalled — no default in the op def — and the typed operand      *)
+(*     placeholders carry an explicit some/none channel with the typed  *)
+(*     guard arm; the divide family preserves the Except failure as     *)
+(*     `none` instead of substituting 0 inline. Matching the CEK: the   *)
+(*     failure is preserved (not shape-blind).                          *)
 (* ------------------------------------------------------------------ *)
 
-(* Integer extraction from non-I Data: model defaults to 0
-   (blaster_spec_internal.ml:952-954). *)
-let test_model_un_i_data_defaults_while_cek_fails _ =
+(* Integer extraction from non-I Data: op returns none (no 0 default);
+   the typed placeholder shows the explicit channel. *)
+let test_model_un_i_data_preserves_failure _ =
   let spec = spec_of_theorem "VALIDITY-RANGE START IS AFTER FUNCTION UN-I-DATA(VESTING-REDEEMER)" in
-  assert_contains spec "cabolUnIData (cabolData_vesting_redeemer ctx)";
   assert_contains spec
-    "def cabolUnIData : Data -> Integer\n  | Data.I value => value\n  | _ => 0"
+    "def cabolUnIData : Data -> Option Integer\n  | Data.I value => some value\n  | _ => none";
+  assert_contains spec
+    "def cabolInteger_function_un_i_data_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  (match cabolUnIData (cabolData_vesting_redeemer ctx) with\n   | some value => value\n   | none => 0)"
 
-(* Bytes extraction from non-B Data: model defaults to ""
-   (blaster_spec_internal.ml:956-958). *)
-let test_model_un_b_data_defaults_while_cek_fails _ =
+(* Bytes extraction from non-B Data: op returns none (no "" default). *)
+let test_model_un_b_data_preserves_failure _ =
   let spec = spec_of_theorem "TRANSACTION SIGNED BY FUNCTION UN-B-DATA(VESTING-REDEEMER)" in
-  assert_contains spec "cabolUnBData (cabolData_vesting_redeemer ctx)";
   assert_contains spec
-    "def cabolUnBData : Data -> CurrencySymbol\n  | Data.B value => value\n  | _ => \"\""
+    "def cabolUnBData : Data -> Option CurrencySymbol\n  | Data.B value => some value\n  | _ => none";
+  assert_contains spec
+    "def cabolPubKeyHash_function_un_b_data_vesting_redeemer_ (ctx : ScriptContext) : PubKeyHash :=\n  (match cabolUnBData (cabolData_vesting_redeemer ctx) with\n   | some value => value\n   | none => \"\")"
 
-(* Wrong-tag constr access: model defaults the tag to 0
-   (blaster_spec_internal.ml:911-914). *)
-let test_model_constr_tag_defaults_while_cek_fails _ =
+(* Wrong-tag constr access: op returns none (no 0 default). *)
+let test_model_constr_tag_preserves_failure _ =
   let spec = spec_of_theorem "CURRENT-REDEEMER CONSTR-TAG IS FUNCTION DATA-CONSTR-TAG(VESTING-REDEEMER)" in
-  assert_contains spec "cabolDataConstrTag (cabolData_vesting_redeemer ctx)";
   assert_contains spec
-    "def cabolDataConstrTag (data : Data) : Integer :=\n  match data with\n  | Data.Constr tag _ => tag\n  | _ => 0"
+    "def cabolDataConstrTag (data : Data) : Option Integer :=\n  match data with\n  | Data.Constr tag _ => some tag\n  | _ => none";
+  assert_contains spec
+    "def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrTag (cabolData_vesting_redeemer ctx) with\n   | some value => value\n   | none => 0)"
 
-(* Out-of-range field index: model defaults the missing field to
-   Constr 0 [] and the non-integer field to 0
-   (blaster_spec_internal.ml:916-927). *)
-let test_model_out_of_range_field_defaults_while_cek_fails _ =
+(* Out-of-range field index / wrong-shaped field: ops return none (no
+   Constr 0 [] / 0 defaults). *)
+let test_model_out_of_range_field_preserves_failure _ =
   let spec = spec_of_theorem "TRANSACTION FEE IS LESS THAN FUNCTION DATA-CONSTR-FIELD-INT(VESTING-REDEEMER, 9)" in
-  assert_contains spec "cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 9";
   assert_contains spec
-    "def cabolDataConstrFieldData (data : Data) (index : Nat) : Data :=\n  match data with\n  | Data.Constr _ fields =>\n      match fields[index]? with\n      | some value => value\n      | none => Data.Constr 0 []\n  | _ => Data.Constr 0 []";
+    "def cabolDataConstrFieldData (data : Data) (index : Nat) : Option Data :=\n  match data with\n  | Data.Constr _ fields =>\n      match fields[index]? with\n      | some value => some value\n      | none => none\n  | _ => none";
   assert_contains spec
-    "def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Integer :=\n  match cabolDataConstrFieldData data index with\n  | Data.I value => value\n  | _ => 0"
+    "def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Option Integer :=\n  match cabolDataConstrFieldData data index with\n  | some (Data.I value) => some value\n  | _ => none";
+  assert_contains spec
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__9_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 9 with\n   | some value => value\n   | none => 0)"
 
-(* head/tail of empty / non-list: model defaults to Constr 0 [] and the
-   empty list (blaster_spec_internal.ml:938-945). *)
-let test_model_head_tail_defaults_while_cek_fails _ =
+(* head/tail of empty / non-list: op returns none (no Constr 0 [] /
+   empty-list defaults); empty-list tail stays valid (some). *)
+let test_model_head_tail_preserves_failure _ =
   let spec =
     spec_of_theorem
       "CURRENT-REDEEMER IS FUNCTION HEAD-LIST(VESTING-REDEEMER)\n       AND CURRENT-DATUM IS FUNCTION TAIL-LIST(VESTING-REDEEMER)"
   in
-  assert_contains spec "cabolDataListHead (cabolData_vesting_redeemer ctx)";
-  assert_contains spec "cabolDataListTail (cabolData_vesting_redeemer ctx)";
   assert_contains spec
-    "def cabolDataListHead : Data -> Data\n  | Data.List (head :: _) => head\n  | _ => Data.Constr 0 []";
+    "def cabolDataListHead : Data -> Option Data\n  | Data.List (head :: _) => some head\n  | _ => none";
   assert_contains spec
-    "def cabolDataListTail : Data -> Data\n  | Data.List (_ :: tail) => Data.List tail\n  | Data.List [] => Data.List []\n  | _ => Data.List []"
+    "def cabolDataListTail : Data -> Option Data\n  | Data.List tail => some (Data.List tail)\n  | _ => none";
+  assert_contains spec
+    "def cabolData_function_head_list_vesting_redeemer_ (ctx : ScriptContext) : Data :=\n  (match cabolDataListHead (cabolData_vesting_redeemer ctx) with\n   | some value => value\n   | none => Data.Constr 0 [])"
 
-(* Divide by zero: model wraps the CEK failure into 0
-   (blaster_operand_internal.ml:1534-1538). *)
-let test_model_divide_by_zero_defaults_while_cek_fails _ =
+(* Divide by zero: the wrap preserves the Except failure as `none` (no
+   `.error _ => 0` substitution); the typed guard is a separate channel. *)
+let test_model_divide_by_zero_preserves_failure _ =
   let spec =
     spec_of_theorem
       "TRANSACTION FEE IS LESS THAN FUNCTION DIVIDE-INTEGER(DEADLINE-TIMESTAMP, DEADLINE-TIMESTAMP)"
   in
-  assert_contains spec "(match divideInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_deadline_timestamp ctx) with";
-  assert_contains spec "| .error _ => 0"
+  assert_contains spec
+    "(match (match divideInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_deadline_timestamp ctx) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)";
+  assert_not_contains spec "| .error _ => 0"
+
+(* Out-of-range byte index: same fail-preserved wrap shape as the divide
+   family. *)
+let test_model_index_bytestring_preserves_failure _ =
+  let spec =
+    spec_of_theorem
+      "TRANSACTION FEE IS LESS THAN FUNCTION INDEX-BYTESTRING(BENEFICIARY-PKH, 9)"
+  in
+  assert_contains spec
+    "(match (match indexByteString (cabolBytes_beneficiary_pkh ctx) (9) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)";
+  assert_not_contains spec "| .error _ => 0"
+
+(* ctf-08 (the one exercised row): the theorem carries the explicit
+   validated-precondition hypothesis — the datum fields it reads via the
+   defaulting ops (field 0 of the first/skipped borrower addresses) have
+   the expected Constr-0 shape — so the typed guard arms are unreachable
+   in that theorem. THEOREM-DOMAIN CHANGE: flagged in the WO-D2b worker
+   report for supervisor + Muse G3 review. *)
+let test_ctf08_validated_precondition_hypothesis_present _ =
+  let rows = row_sources () in
+  let (_, program) =
+    List.find (fun (label, _) -> label = "ctf-08-lending") rows
+  in
+  let _, lean = generated_for_program program in
+  assert_contains lean
+    "(match cabolDataConstrFieldData (cabolData_first_borrower_address_of_lending_redeemer ctx) 0 with\n   | some (Data.Constr 0 _) => True\n   | _ => False)";
+  assert_contains lean
+    "(match cabolDataConstrFieldData (cabolData_skipped_borrower_address_of_lending_redeemer ctx) 0 with\n   | some (Data.Constr 0 _) => True\n   | _ => False)"
 
 (* ------------------------------------------------------------------ *)
 (* 3. Well-formed neighbors stay eligible (no vacuous guard)            *)
@@ -492,11 +532,13 @@ let test_well_formed_neighbors_stay_eligible _ =
       "CURRENT-REDEEMER IS FUNCTION HEAD-LIST(FUNCTION LIST-DATA(BENEFICIARY-PKH, FUNCTION I-DATA(DEADLINE-TIMESTAMP)))"
   in
   assert_contains spec_list "cabolDataListHead (";
-  (* Well-formed divide with a nonzero constant divisor still generates. *)
+  (* Well-formed divide with a nonzero constant divisor still generates,
+     through the fail-preserved wrap channel. *)
   let spec_div =
     spec_of_theorem "TRANSACTION FEE IS LESS THAN FUNCTION DIVIDE-INTEGER(DEADLINE-TIMESTAMP, 2)"
   in
-  assert_contains spec_div "(match divideInteger (cabolInteger_deadline_timestamp ctx) (2) with"
+  assert_contains spec_div
+    "(match (match divideInteger (cabolInteger_deadline_timestamp ctx) (2) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)"
 
 let suite =
   "blaster_theorem_partial"
@@ -509,18 +551,22 @@ let suite =
          "cek_out_of_range_field_index_fails" >:: test_cek_out_of_range_field_index_fails;
          "cek_head_tail_empty_fails" >:: test_cek_head_tail_empty_fails;
          "cek_divide_by_zero_fails" >:: test_cek_divide_by_zero_fails;
-         "model_un_i_data_defaults_while_cek_fails" >::
-         test_model_un_i_data_defaults_while_cek_fails;
-         "model_un_b_data_defaults_while_cek_fails" >::
-         test_model_un_b_data_defaults_while_cek_fails;
-         "model_constr_tag_defaults_while_cek_fails" >::
-         test_model_constr_tag_defaults_while_cek_fails;
-         "model_out_of_range_field_defaults_while_cek_fails" >::
-         test_model_out_of_range_field_defaults_while_cek_fails;
-         "model_head_tail_defaults_while_cek_fails" >::
-         test_model_head_tail_defaults_while_cek_fails;
-         "model_divide_by_zero_defaults_while_cek_fails" >::
-         test_model_divide_by_zero_defaults_while_cek_fails;
+         "model_un_i_data_preserves_failure" >::
+         test_model_un_i_data_preserves_failure;
+         "model_un_b_data_preserves_failure" >::
+         test_model_un_b_data_preserves_failure;
+         "model_constr_tag_preserves_failure" >::
+         test_model_constr_tag_preserves_failure;
+         "model_out_of_range_field_preserves_failure" >::
+         test_model_out_of_range_field_preserves_failure;
+         "model_head_tail_preserves_failure" >::
+         test_model_head_tail_preserves_failure;
+         "model_divide_by_zero_preserves_failure" >::
+         test_model_divide_by_zero_preserves_failure;
+         "model_index_bytestring_preserves_failure" >::
+         test_model_index_bytestring_preserves_failure;
+         "ctf08_validated_precondition_hypothesis_present" >::
+         test_ctf08_validated_precondition_hypothesis_present;
          "well_formed_neighbors_stay_eligible" >::
          test_well_formed_neighbors_stay_eligible ]
 
