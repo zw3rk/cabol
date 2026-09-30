@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -20,6 +21,111 @@ COMPLETION_PREFIX = "CABOL_BLASTER_COMPLETION_V1 "
 COMPLETION_SCHEMA = "cabol.blaster.proof-completion/v1"
 HEX_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 HEX_REVISION = re.compile(r"[0-9a-f]{40}\Z")
+
+# interfaces-freeze v1.1 §1: the stamp seals the tooling that produced the run.
+RUNNER_SCRIPT_NAME = "run_blaster_manifest.sh"
+PROVENANCE_SCRIPT_NAME = "blaster_provenance.py"
+SCRIPT_DIR = Path(__file__).resolve().parent
+GENERATOR_REVISION_PATHS = (
+    "Makefile",
+    "scripts",
+    "src",
+    "test",
+    "flake.nix",
+    "flake.lock",
+)
+
+# interfaces-freeze v1.1 §3.1: the only UniversalLift evidence target.
+UNIVERSAL_LIFT_TARGET = "CabolBlaster.UniversalLift"
+
+# interfaces-freeze v1.1 §3 per-bank required deep-pin module set. A missing
+# required module fails closed (Muse G1 P2-6); the closureDigest covers
+# exactly these modules.
+DEEP_PIN_BANKS: dict[str, tuple[str, ...]] = {
+    "01": (
+        "PinnedConversion",
+        "PreparedDeep",
+        "PreparedComposed",
+        "PropSpecDeep",
+        "PropSpecDeepNC",
+        "TheoremsDeep",
+        "PinSpec",
+        "Lift",
+        "LiftKernel",
+        "LiftObs",
+        "UniversalLift",
+    ),
+    "04": (
+        "PinnedConversion",
+        "PreparedDeep",
+        "PropSpecDeep",
+        "PropSpecDeepNC",
+        "TheoremsDeep",
+        "PinSpec",
+        "Lift",
+        "UniversalLift",
+    ),
+    "05": (
+        "PinnedConversion",
+        "PreparedDeep",
+        "PropSpecDeep",
+        "PropSpecDeepNC",
+        "TheoremsDeep",
+        "PinSpec",
+        "Lift",
+        "UniversalLift",
+    ),
+    "07": (
+        "PinnedConversion",
+        "PreparedDeep",
+        "PropSpecDeep",
+        "PropSpecDeepNC",
+        "TheoremsDeep",
+        "PinSpec",
+        "Lift",
+        "UniversalLift",
+    ),
+    "08": (
+        "PinnedConversion",
+        "PreparedDeep",
+        "PropSpecDeep",
+        "PropSpecDeepNC",
+        "TheoremsDeep",
+        "PinSpec",
+        "Lift",
+        "UniversalLift",
+    ),
+    "09": (
+        "PinnedConversion",
+        "PreparedDeep",
+        "PreparedComposed",
+        "PropSpecDeep",
+        "PropSpecDeepNC",
+        "TheoremsDeep",
+        "PinSpecModel",
+        "PinSpecNeg",
+        "Lift",
+        "LiftKernel",
+        "LiftObs",
+        "LiftEq",
+        "Refinement",
+        "UniversalLift",
+        "DecisionDagCore",
+        "ObsCongruenceProbe",
+        "ObsCongruenceProbeBase",
+    ),
+    "10": (
+        "PinnedConversion",
+        "PreparedDeep",
+        "PropSpecDeep",
+        "PropSpecDeepNC",
+        "TheoremsDeep",
+        "PinSpec",
+        "Lift",
+        "UniversalLift",
+    ),
+}
+DEEP_PIN_BANK = re.compile(r"[0-9]{2}\Z")
 
 MAX_LOG_BYTES = 64 * 1024 * 1024
 MAX_LOG_LINE_BYTES = 4 * 1024 * 1024
@@ -480,6 +586,110 @@ def _absolute_file_record(path: Path) -> dict[str, str]:
     return {"path": str(path), "sha256": sha256_file(path)}
 
 
+def _git_output(runner_repo: Path, *args: str) -> subprocess.CompletedProcess:
+    git = shutil.which("git")
+    if git is None:
+        raise FileNotFoundError("git is not available")
+    return subprocess.run(
+        [git, "-C", str(runner_repo), *args],
+        text=True,
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+
+
+def _generator_revision(runner_repo: Path) -> dict[str, Any]:
+    """interfaces-freeze v1.1 §1: HEAD + porcelain dirt over proof-relevant paths.
+
+    ``dirty`` is true when ``git status --porcelain`` over ``Makefile scripts
+    src test flake.nix flake.lock`` reports ANY entry, tracked or untracked.
+    Without git metadata the revision is ``unknown`` and ``dirty`` is true.
+    """
+    try:
+        head = _git_output(runner_repo, "rev-parse", "HEAD")
+    except (OSError, subprocess.TimeoutExpired):
+        return {"gitRevision": "unknown", "dirty": True}
+    if head.returncode != 0:
+        return {"gitRevision": "unknown", "dirty": True}
+    revision = head.stdout.strip()
+    if HEX_REVISION.fullmatch(revision) is None:
+        return {"gitRevision": "unknown", "dirty": True}
+    try:
+        status = _git_output(
+            runner_repo, "status", "--porcelain", "--", *GENERATOR_REVISION_PATHS
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return {"gitRevision": "unknown", "dirty": True}
+    dirty = status.returncode != 0 or bool(status.stdout.strip())
+    return {"gitRevision": revision, "dirty": dirty}
+
+
+def seal_tool_identity(
+    *, repo: Path, generator: Path, runner_repo: Path | None = None
+) -> dict[str, Any]:
+    """Seal the runner, provenance, and generator identities (freeze v1.1 §1)."""
+    repo = repo.resolve(strict=True)
+    runner_repo = (
+        runner_repo.resolve(strict=True) if runner_repo is not None else SCRIPT_DIR.parent
+    )
+    runner = SCRIPT_DIR / RUNNER_SCRIPT_NAME
+    provenance = SCRIPT_DIR / PROVENANCE_SCRIPT_NAME
+    generator = _required_file(generator.resolve(), "cabol generator")
+    if not os.access(generator, os.X_OK):
+        raise ProvenanceError(f"cabol generator is not executable: {generator}")
+    return {
+        "runner": _file_record(runner, repo),
+        "provenance": _file_record(provenance, repo),
+        "generator": _absolute_file_record(generator),
+        "generatorRevision": _generator_revision(runner_repo),
+    }
+
+
+def validate_tool_identity(value: Any) -> dict[str, Any]:
+    record = _expect_keys(
+        value,
+        {"runner", "provenance", "generator", "generatorRevision"},
+        "toolIdentity",
+    )
+    for field, expected_name in (
+        ("runner", RUNNER_SCRIPT_NAME),
+        ("provenance", PROVENANCE_SCRIPT_NAME),
+    ):
+        item = _validate_file_record(record[field], f"toolIdentity.{field}")
+        if not item["path"].endswith(expected_name):
+            raise ProvenanceError(
+                f"malformed provenance stamp: toolIdentity.{field} path must "
+                f"name {expected_name}"
+            )
+    generator = _validate_file_record(record["generator"], "toolIdentity.generator")
+    if not Path(generator["path"]).is_absolute():
+        raise ProvenanceError(
+            "malformed provenance stamp: toolIdentity.generator path must be absolute"
+        )
+    revision = _expect_keys(
+        record["generatorRevision"],
+        {"gitRevision", "dirty"},
+        "toolIdentity.generatorRevision",
+    )
+    if revision["gitRevision"] != "unknown" and (
+        not isinstance(revision["gitRevision"], str)
+        or HEX_REVISION.fullmatch(revision["gitRevision"]) is None
+    ):
+        raise ProvenanceError(
+            "malformed provenance stamp: toolIdentity.generatorRevision.gitRevision"
+        )
+    if type(revision["dirty"]) is not bool:
+        raise ProvenanceError(
+            "malformed provenance stamp: toolIdentity.generatorRevision.dirty"
+        )
+    return record
+
+
+def tool_identity_digest(tool_identity: Any) -> str:
+    return sha256_json(validate_tool_identity(tool_identity))
+
+
 @functools.lru_cache(maxsize=8)
 def _current_proof_tools_output(repo_text: str) -> Path:
     repo = Path(repo_text).resolve(strict=True)
@@ -628,6 +838,120 @@ def verify_live_proof_tool(identity: Any, *, repo: Path | None = None) -> dict[s
     return record
 
 
+def is_evidence_target(target: str) -> bool:
+    """interfaces-freeze v1.1 §3.1: the only evidence-bearing Lake targets."""
+    return target.endswith(".Theorems") or target == UNIVERSAL_LIFT_TARGET
+
+
+def evidence_target_role(target: str) -> str:
+    if target.endswith(".Theorems"):
+        return "product"
+    if target == UNIVERSAL_LIFT_TARGET:
+        return "universal-lift"
+    raise ProvenanceError(f"target is not evidence-bearing: {target}")
+
+
+def validated_evidence_targets(targets: Any) -> list[str]:
+    """Completion targets must include exactly one evidence role.
+
+    A product run may carry additional manifest-declared targets alongside
+    the *.Theorems target (the ctf-strict default
+    Prepared,Obligations,Theorems,Diagnostics keeps working); what is
+    forbidden is mixing the product and UniversalLift evidence roles in one
+    completion, and completing a run with no evidence target at all.
+    Manifest-declaredness itself is enforced by the runner's extra-target
+    refusal on evidence-bearing runs and re-checked by status.
+    """
+    if (
+        not isinstance(targets, list)
+        or not targets
+        or len(targets) > 32
+        or any(
+            not isinstance(target, str)
+            or not target
+            or len(target.encode("utf-8")) > 256
+            for target in targets
+        )
+    ):
+        raise ProvenanceError("malformed proof completion targets")
+    roles = {
+        evidence_target_role(target) for target in targets if is_evidence_target(target)
+    }
+    if not roles:
+        raise ProvenanceError(
+            "completion requires an evidence target (*.Theorems or "
+            f"{UNIVERSAL_LIFT_TARGET})"
+        )
+    if len(roles) != 1:
+        raise ProvenanceError(
+            "completion targets must not mix product and UniversalLift evidence roles"
+        )
+    return targets
+
+
+def deep_pin_required_modules(bank: str) -> tuple[str, ...]:
+    if (
+        not isinstance(bank, str)
+        or DEEP_PIN_BANK.fullmatch(bank) is None
+        or bank not in DEEP_PIN_BANKS
+    ):
+        raise ProvenanceError(f"unknown deep-pin bank: {bank!r}")
+    return DEEP_PIN_BANKS[bank]
+
+
+def deep_pin_section_digest(section: dict[str, Any]) -> str:
+    return sha256_json(
+        {"bank": section["bank"], "moduleDigests": section["moduleDigests"]}
+    )
+
+
+def build_deep_pin_section(*, project_dir: Path, repo: Path, bank: str) -> dict[str, Any]:
+    """Seal the copied-in committed deep-pin modules (freeze v1.1 §3.1)."""
+    modules = deep_pin_required_modules(bank)
+    project = project_dir.resolve(strict=True)
+    repo = repo.resolve(strict=True)
+    committed_dir = repo / "test" / f"blaster_bank{bank}_deep_pin"
+    module_digests: dict[str, str] = {}
+    for name in modules:
+        copied = _required_file(
+            project / "CabolBlaster" / f"{name}.lean", f"deep-pin module {name}"
+        )
+        committed = _required_file(
+            committed_dir / f"{name}.lean", f"committed deep-pin module {name}"
+        )
+        copied_sha = sha256_file(copied)
+        if copied_sha != sha256_file(committed):
+            raise ProvenanceError(
+                f"deep-pin module copy diverges from the committed source: {name}"
+            )
+        module_digests[name] = copied_sha
+    section: dict[str, Any] = {
+        "bank": bank,
+        "moduleDigests": module_digests,
+        "closureDigest": "",
+    }
+    section["closureDigest"] = deep_pin_section_digest(section)
+    return section
+
+
+def validate_deep_pin_section(value: Any) -> dict[str, Any]:
+    record = _expect_keys(value, {"bank", "moduleDigests", "closureDigest"}, "deepPin")
+    bank = record["bank"]
+    modules = deep_pin_required_modules(bank)
+    module_digests = record["moduleDigests"]
+    if not isinstance(module_digests, dict) or set(module_digests) != set(modules):
+        raise ProvenanceError(
+            "malformed provenance stamp: deepPin moduleDigests must cover exactly "
+            f"the bank {bank} required module set"
+        )
+    for name, digest in module_digests.items():
+        _validate_hash(digest, f"deepPin.moduleDigests.{name}")
+    _validate_hash(record["closureDigest"], "deepPin.closureDigest")
+    if record["closureDigest"] != deep_pin_section_digest(record):
+        raise ProvenanceError("malformed provenance stamp: deepPin closure digest mismatch")
+    return record
+
+
 def _load_generated_manifest(project: Path) -> tuple[Path, dict[str, Any]]:
     manifest_path = _required_file(project / "manifest.json", "manifest")
     manifest = load_bounded_json_file(
@@ -649,6 +973,8 @@ def build_provenance(
     repo: Path,
     prep_cek_patch: Path | None,
     proof_tool_identity: Any,
+    generator: Path,
+    deep_pin_bank: str | None = None,
 ) -> dict[str, Any]:
     """Hash the complete generated proof input after dependency patching."""
     project = project_dir.resolve(strict=True)
@@ -761,7 +1087,14 @@ def build_provenance(
             "trees": trees,
             "treeSetDigest": sha256_json({"policy": TREE_POLICY, "trees": trees}),
         },
+        # interfaces-freeze v1.1 §1: both product and UniversalLift evidence
+        # runs seal the toolIdentity block.
+        "toolIdentity": seal_tool_identity(repo=repo, generator=generator),
     }
+    if deep_pin_bank is not None:
+        provenance["deepPin"] = build_deep_pin_section(
+            project_dir=project, repo=repo, bank=deep_pin_bank
+        )
     validate_provenance(provenance)
     return provenance
 
@@ -793,16 +1126,31 @@ def _validate_file_record(value: Any, field: str) -> dict[str, Any]:
     return record
 
 
+REQUIRED_STAMP_KEYS = frozenset(
+    {
+        "schema", "phase", "source", "projectManifest", "artifacts",
+        "leanSources", "buildInputs", "proofTool", "prepCekPatch", "dependencies",
+        "toolIdentity",
+    }
+)
+OPTIONAL_STAMP_KEYS = frozenset({"deepPin"})
+
+
 def validate_provenance(provenance: Any) -> dict[str, Any]:
     _check_json_bounds(provenance, purpose="provenance stamp")
-    record = _expect_keys(
-        provenance,
-        {
-            "schema", "phase", "source", "projectManifest", "artifacts",
-            "leanSources", "buildInputs", "proofTool", "prepCekPatch", "dependencies",
-        },
-        "provenance",
-    )
+    if not isinstance(provenance, dict):
+        raise ProvenanceError(
+            f"malformed provenance stamp: expected object, got {type(provenance).__name__}"
+        )
+    missing = REQUIRED_STAMP_KEYS - set(provenance)
+    unexpected = set(provenance) - REQUIRED_STAMP_KEYS - OPTIONAL_STAMP_KEYS
+    if missing or unexpected:
+        raise ProvenanceError(
+            f"malformed provenance stamp: keys missing={sorted(missing)!r}, "
+            f"unexpected={sorted(unexpected)!r}, "
+            f"expected base={sorted(REQUIRED_STAMP_KEYS)!r}"
+        )
+    record = provenance
     if record["schema"] != STAMP_SCHEMA or record["phase"] != "post-generation-post-patch":
         raise ProvenanceError("malformed provenance stamp: unsupported schema or phase")
     _validate_file_record(record["source"], "source")
@@ -890,6 +1238,9 @@ def validate_provenance(provenance: Any) -> dict[str, Any]:
         {"policy": TREE_POLICY, "trees": trees}
     ):
         raise ProvenanceError("malformed provenance stamp: dependency tree set digest mismatch")
+    validate_tool_identity(record["toolIdentity"])
+    if "deepPin" in record:
+        validate_deep_pin_section(record["deepPin"])
     return record
 
 
@@ -936,10 +1287,48 @@ def verify_live_provenance(provenance: Any, *, repo: Path) -> dict[str, Any]:
         expected = {key: tree[key] for key in ("sha256", "fileCount", "byteCount")}
         if actual != expected:
             raise ProvenanceError(f"sealed dependency tree mismatch: {tree['name']}")
+    # interfaces-freeze v1.1 §1: runner/provenance paths are re-hashed live; a
+    # mismatch makes the receipt stale. The generator is re-hashed only while
+    # its recorded path still exists (freeze §1 closure-eligibility rule).
+    identity = record["toolIdentity"]
+    for field in ("runner", "provenance"):
+        _verify_file(identity[field], repo, f"toolIdentity.{field}")
+    generator_path = Path(identity["generator"]["path"])
+    if generator_path.is_file() and not generator_path.is_symlink():
+        if sha256_file(generator_path) != identity["generator"]["sha256"]:
+            raise ProvenanceError(
+                "sealed provenance hash mismatch: toolIdentity.generator"
+            )
+    if "deepPin" in record:
+        section = record["deepPin"]
+        project = _resolve_stored_path(
+            record["projectManifest"]["path"], repo, "projectManifest.path"
+        ).parent
+        for name, digest in section["moduleDigests"].items():
+            copied = project / "CabolBlaster" / f"{name}.lean"
+            if (
+                not copied.is_file()
+                or copied.is_symlink()
+                or sha256_file(copied) != digest
+            ):
+                raise ProvenanceError(f"sealed deep-pin module mismatch: {name}")
     return record
 
 
-def _theorem_object_path(project: Path, provenance: dict[str, Any], repo: Path) -> Path:
+def _evidence_role(targets: list[str]) -> str:
+    return evidence_target_role(
+        next(target for target in targets if is_evidence_target(target))
+    )
+
+
+def _theorem_object_path(
+    project: Path, provenance: dict[str, Any], repo: Path, targets: list[str]
+) -> Path:
+    if _evidence_role(targets) == "universal-lift":
+        return (
+            project
+            / ".lake/build/lib/lean/CabolBlaster/UniversalLift.olean"
+        )
     theorem_source = _resolve_stored_path(
         provenance["leanSources"]["theorems"]["path"], repo, "leanSources.theorems.path"
     )
@@ -958,31 +1347,31 @@ def build_completion(
     repo: Path,
     prep_cek_patch: Path | None,
     proof_tool_identity: Any,
+    generator: Path,
     provenance_digest_value: str,
     targets: list[str],
+    deep_pin_bank: str | None = None,
 ) -> dict[str, Any]:
     project = project_dir.resolve(strict=True)
     repo = repo.resolve(strict=True)
     if HEX_SHA256.fullmatch(provenance_digest_value) is None:
         raise ProvenanceError("completion provenance digest is malformed")
+    targets = validated_evidence_targets(targets)
     provenance = build_provenance(
         project_dir=project,
         repo=repo,
         prep_cek_patch=prep_cek_patch,
         proof_tool_identity=proof_tool_identity,
+        generator=generator,
+        deep_pin_bank=deep_pin_bank,
     )
     if provenance_digest(provenance) != provenance_digest_value:
         raise ProvenanceError("proof inputs changed after provenance stamp")
-    if (
-        not isinstance(targets, list)
-        or not targets
-        or len(targets) > 32
-        or any(not isinstance(target, str) or not target or len(target) > 256 for target in targets)
-        or not any(target.endswith(".Theorems") for target in targets)
-    ):
-        raise ProvenanceError("completion requires an exact Theorems target")
     theorem_object = _required_file(
-        _theorem_object_path(project, provenance, repo), "fresh Theorems object"
+        _theorem_object_path(project, provenance, repo, targets),
+        "fresh UniversalLift object"
+        if _evidence_role(targets) == "universal-lift"
+        else "fresh Theorems object",
     )
     completion: dict[str, Any] = {
         "schema": COMPLETION_SCHEMA,
@@ -995,6 +1384,7 @@ def build_completion(
         "provenanceDigest": provenance_digest_value,
         "targets": targets,
         "theoremObject": _file_record(theorem_object, repo),
+        "toolIdentityDigest": tool_identity_digest(provenance["toolIdentity"]),
     }
     validate_completion(completion)
     return completion
@@ -1007,6 +1397,7 @@ def validate_completion(completion: Any) -> dict[str, Any]:
         {
             "schema", "phase", "outcome", "runnerExit", "evidenceEligible",
             "toolMode", "proofToolDigest", "provenanceDigest", "targets", "theoremObject",
+            "toolIdentityDigest",
         },
         "completion",
     )
@@ -1024,16 +1415,9 @@ def validate_completion(completion: Any) -> dict[str, Any]:
         raise ProvenanceError("malformed proof completion eligibility")
     _validate_hash(record["proofToolDigest"], "completion.proofToolDigest")
     _validate_hash(record["provenanceDigest"], "completion.provenanceDigest")
-    targets = record["targets"]
-    if (
-        not isinstance(targets, list)
-        or not targets
-        or len(targets) > 32
-        or any(not isinstance(target, str) or not target or len(target.encode("utf-8")) > 256 for target in targets)
-        or not any(target.endswith(".Theorems") for target in targets)
-    ):
-        raise ProvenanceError("malformed proof completion targets")
+    validated_evidence_targets(record["targets"])
     _validate_file_record(record["theoremObject"], "completion.theoremObject")
+    _validate_hash(record["toolIdentityDigest"], "completion.toolIdentityDigest")
     return record
 
 
@@ -1045,10 +1429,13 @@ def verify_live_completion(
     completion: Any, *, provenance: Any, repo: Path
 ) -> dict[str, Any]:
     record = validate_completion(completion)
+    provenance = validate_provenance(provenance)
     if record["proofToolDigest"] != proof_tool_digest(provenance["proofTool"]):
         raise ProvenanceError("completion proof tool identity mismatch")
     if record["provenanceDigest"] != provenance_digest(provenance):
         raise ProvenanceError("completion provenance digest mismatch")
+    if record["toolIdentityDigest"] != tool_identity_digest(provenance["toolIdentity"]):
+        raise ProvenanceError("completion tool identity mismatch")
     _verify_file(record["theoremObject"], repo.resolve(strict=True), "completion.theoremObject")
     return record
 
@@ -1205,12 +1592,32 @@ def main() -> int:
     emit.add_argument("--prep-cek-patch", type=Path)
     emit.add_argument("--digest-file", type=Path)
     emit.add_argument("--proof-tool-identity", required=True, type=Path)
+    emit.add_argument(
+        "--generator",
+        required=True,
+        type=Path,
+        help="The exact cabol executable that produced the generated tree",
+    )
+    emit.add_argument(
+        "--deep-pin-bank",
+        help="Two-digit residual bank for UniversalLift evidence runs",
+    )
     complete = subparsers.add_parser("complete", help="Emit terminal proof completion")
     complete.add_argument("--project-dir", required=True, type=Path)
     complete.add_argument("--repo", required=True, type=Path)
     complete.add_argument("--prep-cek-patch", type=Path)
     complete.add_argument("--provenance-digest", required=True)
     complete.add_argument("--proof-tool-identity", required=True, type=Path)
+    complete.add_argument(
+        "--generator",
+        required=True,
+        type=Path,
+        help="The exact cabol executable that produced the generated tree",
+    )
+    complete.add_argument(
+        "--deep-pin-bank",
+        help="Two-digit residual bank for UniversalLift evidence runs",
+    )
     complete.add_argument("--target", action="append", required=True)
     resolve_tool = subparsers.add_parser(
         "resolve-tool", help="Resolve current-flake pinned proof tool identity"
@@ -1245,6 +1652,8 @@ def main() -> int:
                 repo=args.repo,
                 prep_cek_patch=args.prep_cek_patch,
                 proof_tool_identity=proof_tool,
+                generator=args.generator,
+                deep_pin_bank=args.deep_pin_bank,
             )
             if args.digest_file is not None:
                 args.digest_file.write_text(provenance_digest(provenance) + "\n", encoding="ascii")
@@ -1257,8 +1666,10 @@ def main() -> int:
                         repo=args.repo,
                         prep_cek_patch=args.prep_cek_patch,
                         proof_tool_identity=proof_tool,
+                        generator=args.generator,
                         provenance_digest_value=args.provenance_digest,
                         targets=args.target,
+                        deep_pin_bank=args.deep_pin_bank,
                     )
                 )
             )

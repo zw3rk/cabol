@@ -78,6 +78,64 @@ def publish_content_addressed(path: Path, data: bytes) -> None:
     atomic_publish(path, data)
 
 
+def sealed_axiom_check(args: argparse.Namespace) -> dict:
+    """Seal the CLI-supplied axiom evidence (interfaces-freeze v1.1 §2).
+
+    The writer accepts the axiom evidence as sealed inputs and publishes the
+    receipt ONCE, complete; it never post-edits a published receipt. Missing
+    or malformed inputs are refused — a Valid receipt always carries a
+    complete axiomCheck.
+    """
+    missing = [
+        flag
+        for flag, value in (
+            ("--axiom-log", args.axiom_log),
+            ("--declaration-set-digest", args.declaration_set_digest),
+            ("--policy-version", args.policy_version),
+        )
+        if value is None
+    ]
+    if missing:
+        raise blaster_provenance.ProvenanceError(
+            "Valid receipts require sealed axiom inputs: " + ", ".join(missing)
+        )
+    if (
+        not isinstance(args.declaration_set_digest, str)
+        or blaster_provenance.HEX_SHA256.fullmatch(
+            args.declaration_set_digest
+        )
+        is None
+    ):
+        raise blaster_provenance.ProvenanceError(
+            "--declaration-set-digest must be a SHA-256 hex digest"
+        )
+    policy_version = args.policy_version
+    if (
+        not isinstance(policy_version, str)
+        or not policy_version
+        or len(policy_version.encode("utf-8")) > 256
+    ):
+        raise blaster_provenance.ProvenanceError(
+            "--policy-version must be a non-empty bounded string"
+        )
+    axiom_log = args.axiom_log
+    if not axiom_log.is_file() or axiom_log.is_symlink():
+        raise blaster_provenance.ProvenanceError(
+            f"--axiom-log is not a regular file: {axiom_log}"
+        )
+    log_path = stored_path(axiom_log)
+    if Path(log_path).is_absolute() or ".." in Path(log_path).parts:
+        raise blaster_provenance.ProvenanceError(
+            "--axiom-log must live inside the repository (repo-relative)"
+        )
+    return {
+        "policyVersion": policy_version,
+        "logPath": log_path,
+        "declarationSetDigest": args.declaration_set_digest,
+        "outcome": "pass",
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixture_id", help="e.g. bank-00-core-invariant")
@@ -97,6 +155,21 @@ def main() -> int:
     parser.add_argument("--wall-clock-seconds", type=float, default=None)
     parser.add_argument("--cabol", type=Path)
     parser.add_argument("--note", default="")
+    parser.add_argument(
+        "--axiom-log",
+        type=Path,
+        help="Retained theorem-role axiom check log (Valid receipts only)",
+    )
+    parser.add_argument(
+        "--declaration-set-digest",
+        help="SHA-256 of the expected #print axioms declaration set "
+        "(Valid receipts only)",
+    )
+    parser.add_argument(
+        "--policy-version",
+        help="Axiom policy version sealed into the receipt, e.g. "
+        "cabol.blaster.axiom-policy/v2 (Valid receipts only)",
+    )
     args = parser.parse_args()
 
     if FIXTURE_ID.fullmatch(args.fixture_id) is None:
@@ -185,14 +258,20 @@ def main() -> int:
     try:
         if derived_result == "Valid":
             assert completion is not None
+            # interfaces-freeze v1.1 §2: the receipt is published once,
+            # complete, with the sealed axiom inputs and the tool identity.
             payload = {
-                "schemaVersion": 2,
-                "evidenceFormat": "proof-run-v2",
+                "schemaVersion": 3,
+                "evidenceFormat": "proof-run-v3",
                 **common,
                 "sealedCompletionDigest": blaster_provenance.completion_digest(
                     completion
                 ),
                 "sealedCompletion": completion,
+                "toolIdentity": provenance["toolIdentity"],
+                "toolIdentityDigest": completion["toolIdentityDigest"],
+                "theoremRole": "product-final",
+                "axiomCheck": sealed_axiom_check(args),
             }
             if canonical.exists():
                 old = canonical.read_bytes()

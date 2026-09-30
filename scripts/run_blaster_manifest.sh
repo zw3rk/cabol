@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run Lake targets listed in a generated CABOL Blaster manifest.
-# A real proof run emits one post-patch provenance stamp before Lake and one
-# terminal completion record only after a fresh Theorems object is produced.
+# A real proof run (evidence-bearing: *.Theorems or CabolBlaster.UniversalLift)
+# emits one post-patch provenance stamp before Lake and one terminal completion
+# record only after a fresh theorem object is produced.
 #
 # Usage:
 #   scripts/run_blaster_manifest.sh path/to/blaster-project
@@ -98,15 +99,26 @@ Environment:
   BLASTER_LAKE_QUIET_NIX_FALLBACK=1
                                   Do not print the nix fallback notice.
   BLASTER_ALLOW_EXTRA_TARGETS=1  Allow target overrides not declared
-                                  by the manifest.
+                                  by the manifest. Refused on
+                                  evidence-bearing runs (*.Theorems,
+                                  CabolBlaster.UniversalLift).
   USE_NIX_LAKE=1                 Run developer targets through the repository
                                   flake even when ambient lake is on PATH.
                                   This indirect mode is not evidence-eligible.
   LAKE                           Lake executable selection. For evidence it
                                   must be $BLASTER_NIX_PROOF_TOOLS/bin/lake.
   BLASTER_NIX_PROOF_TOOLS        Exact `.#blaster-proof-tools` Nix output.
-                                  Required for evidence-bearing Theorems runs;
-                                  LAKE must equal $root/bin/lake.
+                                  Required for evidence-bearing runs
+                                  (*.Theorems or UniversalLift); LAKE must
+                                  equal $root/bin/lake.
+  BLASTER_GENERATOR              The exact cabol executable that produced the
+                                  generated tree. Required for evidence-bearing
+                                  runs; defaults to cabol on PATH or the
+                                  repository _build cabol binary.
+  BLASTER_DEEP_PIN_BANK          Two-digit residual bank (01 04 05 07 08 09
+                                  10) for CabolBlaster.UniversalLift evidence
+                                  runs; the committed deep-pin modules must be
+                                  copied into <project>/CabolBlaster/ first.
 EOF
 }
 
@@ -319,19 +331,38 @@ if [ "${#targets[@]}" -eq 0 ]; then
   exit 1
 fi
 
-# Only an explicit Theorems build can create proof evidence. Focused modules,
-# root convenience targets, and explicitly allowed extra targets cannot.
+# Only evidence-bearing targets can create proof evidence: an explicit
+# *.Theorems build (product) or the CabolBlaster.UniversalLift deep-pin
+# rebuild (interfaces-freeze v1.1 §3.1). Focused modules, root convenience
+# targets, and explicitly allowed extra targets cannot.
 provenance_required=0
+ul_evidence=0
 for target in "${targets[@]}"; do
   case "$target" in
     *.Theorems) provenance_required=1 ;;
+    CabolBlaster.UniversalLift) provenance_required=1; ul_evidence=1 ;;
   esac
 done
+
+# Extra-target overrides are refused on ANY evidence-bearing run
+# (interfaces-freeze v1.1 §2 B1.1): a stamped run must build exactly the
+# manifest-declared target set (plus the runner-level UniversalLift
+# allowlist), never an ad-hoc override.
+if [ "$provenance_required" -eq 1 ] && \
+   { [ "${BLASTER_ALLOW_EXTRA_TARGETS:-0}" = "1" ] || \
+     [ "${BLASTER_ALLOW_EXTRA_TARGETS:-0}" = "true" ]; }; then
+  echo -e "${RED}BLASTER_ALLOW_EXTRA_TARGETS=1 is refused on evidence-bearing runs${NC}" >&2
+  echo "Evidence-bearing targets (*.Theorems, CabolBlaster.UniversalLift) run with the manifest-declared target set only." >&2
+  exit 2
+fi
 
 if [ "$#" -gt 0 ] && \
    [ "${BLASTER_ALLOW_EXTRA_TARGETS:-0}" != "1" ] && \
    [ "${BLASTER_ALLOW_EXTRA_TARGETS:-0}" != "true" ]; then
   for target in "${targets[@]}"; do
+    # The runner allowlists exactly CabolBlaster.UniversalLift as the
+    # UL-evidence target; no manifest edit or generator change is needed.
+    [ "$target" = "CabolBlaster.UniversalLift" ] && continue
     found=0
     for allowed in "${manifest_allowed_targets[@]}"; do
       if [ "$target" = "$allowed" ]; then
@@ -345,6 +376,28 @@ if [ "$#" -gt 0 ] && \
       exit 1
     fi
   done
+fi
+
+# UniversalLift evidence runs must name the residual bank whose committed
+# deep-pin modules were copied into the generated project (freeze v1.1 §3.1).
+if [ "$ul_evidence" -eq 1 ]; then
+  if [ -z "${BLASTER_DEEP_PIN_BANK:-}" ]; then
+    echo -e "${RED}UniversalLift evidence run requires BLASTER_DEEP_PIN_BANK (e.g. 04)${NC}" >&2
+    echo "The committed deep-pin modules must be copied into <project>/CabolBlaster/ before this run." >&2
+    exit 2
+  fi
+  case "$BLASTER_DEEP_PIN_BANK" in
+    01|04|05|07|08|09|10) ;;
+    *)
+      echo -e "${RED}BLASTER_DEEP_PIN_BANK is not a residual deep-pin bank:${NC} $BLASTER_DEEP_PIN_BANK" >&2
+      echo "residual banks: 01 04 05 07 08 09 10" >&2
+      exit 2
+      ;;
+  esac
+  if [ ! -d "$REPO_ROOT/test/blaster_bank${BLASTER_DEEP_PIN_BANK}_deep_pin" ]; then
+    echo -e "${RED}committed deep-pin modules not found:${NC} test/blaster_bank${BLASTER_DEEP_PIN_BANK}_deep_pin" >&2
+    exit 2
+  fi
 fi
 
 BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
@@ -462,7 +515,11 @@ emit_blaster_provenance_stamp() {
     --repo "$REPO_ROOT"
     --digest-file "$manifest_tmp/provenance-digest"
     --proof-tool-identity "$manifest_tmp/proof-tool.json"
+    --generator "$BLASTER_GENERATOR_RESOLVED"
   )
+  if [ "$ul_evidence" -eq 1 ]; then
+    command+=(--deep-pin-bank "$BLASTER_DEEP_PIN_BANK")
+  fi
   if truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
     command+=(--prep-cek-patch "$REPO_ROOT/scripts/blaster_prep_cek.patch")
   fi
@@ -472,7 +529,7 @@ emit_blaster_provenance_stamp() {
 resolve_blaster_proof_tool() {
   [ "$provenance_required" -eq 1 ] || return 0
   if [ -z "${BLASTER_NIX_PROOF_TOOLS:-}" ]; then
-    echo -e "${RED}evidence-bearing Theorems requires the current pinned Nix proof tools${NC}" >&2
+    echo -e "${RED}evidence-bearing runs require the current pinned Nix proof tools${NC}" >&2
     echo "Set BLASTER_NIX_PROOF_TOOLS to: nix build .#blaster-proof-tools --no-link --print-out-paths" >&2
     return 1
   fi
@@ -483,12 +540,42 @@ resolve_blaster_proof_tool() {
     --output "$manifest_tmp/proof-tool.json" >/dev/null
 }
 
+resolve_blaster_generator() {
+  # interfaces-freeze v1.1 §1: the stamp seals the exact cabol executable that
+  # produced the generated tree. Resolve it before any stamp is emitted.
+  [ "$provenance_required" -eq 1 ] || return 0
+  local generator=""
+  if [ -n "${BLASTER_GENERATOR:-}" ]; then
+    generator=$BLASTER_GENERATOR
+  elif command -v cabol >/dev/null 2>&1; then
+    generator=$(command -v cabol)
+  elif [ -x "$REPO_ROOT/_build/default/src/cabol.exe" ]; then
+    generator=$REPO_ROOT/_build/default/src/cabol.exe
+  elif [ -x "$REPO_ROOT/_build/install/default/bin/cabol" ]; then
+    generator=$REPO_ROOT/_build/install/default/bin/cabol
+  else
+    echo -e "${RED}evidence-bearing runs require the cabol generator executable${NC}" >&2
+    echo "Set BLASTER_GENERATOR to the cabol binary that produced the generated tree." >&2
+    return 1
+  fi
+  if [ ! -x "$generator" ]; then
+    echo -e "${RED}cabol generator is not executable:${NC} $generator" >&2
+    return 1
+  fi
+  BLASTER_GENERATOR_RESOLVED=$(CDPATH= cd -- "$(dirname -- "$generator")" && pwd)/$(basename -- "$generator")
+}
+
 remove_prior_theorem_object() {
   local workspace=$1
   [ "$provenance_required" -eq 1 ] || return 0
   rm -f -- \
     "$workspace/.lake/build/lib/lean/CabolBlaster/Theorems.olean" \
     "$workspace/.lake/build/lib/lean/CabolBlaster/Theorems.ilean"
+  if [ "$ul_evidence" -eq 1 ]; then
+    rm -f -- \
+      "$workspace/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean" \
+      "$workspace/.lake/build/lib/lean/CabolBlaster/UniversalLift.ilean"
+  fi
 }
 
 emit_blaster_completion() {
@@ -508,7 +595,11 @@ emit_blaster_completion() {
     --repo "$REPO_ROOT"
     --provenance-digest "$digest"
     --proof-tool-identity "$manifest_tmp/proof-tool.json"
+    --generator "$BLASTER_GENERATOR_RESOLVED"
   )
+  if [ "$ul_evidence" -eq 1 ]; then
+    command+=(--deep-pin-bank "$BLASTER_DEEP_PIN_BANK")
+  fi
   if truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
     command+=(--prep-cek-patch "$REPO_ROOT/scripts/blaster_prep_cek.patch")
   fi
@@ -9583,6 +9674,7 @@ NIXLAKE
 
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ]; then
   resolve_blaster_proof_tool
+  resolve_blaster_generator
 fi
 
 reuse=${BLASTER_LAKE_REUSE:-1}
