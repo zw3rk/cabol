@@ -900,9 +900,16 @@ def deep_pin_required_modules(bank: str) -> tuple[str, ...]:
 
 
 def deep_pin_section_digest(section: dict[str, Any]) -> str:
-    return sha256_json(
-        {"bank": section["bank"], "moduleDigests": section["moduleDigests"]}
-    )
+    """Unified deepPin closureDigest formula (WO-C-INT2, freeze v1.1 §3.1).
+
+    ``sha256_json`` over the ``{module: sha256}`` mapping of exactly the
+    frozen per-bank required module set — no ``bank`` field, no extra
+    modules. Identical to ``blaster_status.deep_pin_closure_digest`` so a
+    writer-sealed stamp classifies live (WO-C4 finding: the previous
+    ``{"bank", "moduleDigests"}`` wrapper here made honest UL evidence
+    unclassifiable).
+    """
+    return sha256_json(section["moduleDigests"])
 
 
 def build_deep_pin_section(*, project_dir: Path, repo: Path, bank: str) -> dict[str, Any]:

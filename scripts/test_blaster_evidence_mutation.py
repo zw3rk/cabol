@@ -42,32 +42,28 @@ Bounded verification: ``timeout 600 python3 scripts/test_blaster_evidence_mutati
 Red discipline: dispatch is after C1+C2 integration, so the suite is expected
 green; a red here is a real trust hole and is reported, never weakened away.
 
-Recorded WO-C4 finding (2026-09-30, found by this suite's retained positive):
-the real writer and the real classifier disagree on the deepPin closureDigest
-formula. ``blaster_provenance.deep_pin_section_digest`` (scripts/
-blaster_provenance.py:902) seals ``sha256_json({"bank", "moduleDigests"})``
+WO-C4 finding (2026-09-30, found by this suite's retained positive), RESOLVED
+by WO-C-INT2 (corrective lane): the real writer and the real classifier used
+to disagree on the deepPin closureDigest formula.
+``blaster_provenance.deep_pin_section_digest`` (scripts/
+blaster_provenance.py:902) sealed ``sha256_json({"bank", "moduleDigests"})``
 while ``blaster_status.deep_pin_closure_digest`` (scripts/blaster_status.py:844)
 recomputes ``sha256_json(<moduleDigests>)`` without the ``{"bank", ...}``
-wrapper, so a ``build_provenance(deep_pin_bank=...)`` stamp can NEVER satisfy
-``_deep_pin_live_reason``: every honest UniversalLift rebuild classifies
-``stale`` ("stamp deepPin closureDigest does not cover the frozen required
-set"). Fail-closed (no fake-close), but honest UL evidence can never close a
-row. C2's fixture corpus masked this because it hand-builds the deepPin
-extension with the classifier-side formula instead of using the real
-``build_deep_pin_section``.
-
-Fixture reconciliation (controller-directed gate fix, still no C1/C2 edits):
-``build_deep_pin_section`` itself still runs — real bank logic, real module
-digests, real copies — but the fixture fakes the ONE divergent field by
-delegating the writer-side ``deep_pin_section_digest`` to the classifier's own
-``blaster_status.deep_pin_closure_digest`` inside ``faked_campaign_seams``
-(the same seam-faking pattern as the pinned-Nix fake). Stamp and classifier
-therefore agree by construction, and every UL mutation exercises its targeted
-real checks. The divergence between the REAL modules is pinned by
-``test_finding_deep_pin_closure_digest_formula_divergence``:
-``@unittest.expectedFailure`` — it fails as an expected failure today (suite
-green) and turns into a loud ``unexpected success`` the moment a corrective
-lane reconciles the real formulas, forcing removal of the pin.
+wrapper, so a ``build_provenance(deep_pin_bank=...)`` stamp could NEVER
+satisfy ``_deep_pin_live_reason``: every honest UniversalLift rebuild
+classified ``stale`` ("stamp deepPin closureDigest does not cover the frozen
+required set"). Fail-closed (no fake-close), but honest UL evidence could
+never close a row. While the finding stood, this suite reconciled the ONE
+divergent field by delegating the writer-side digest to the classifier's
+helper inside its seam context manager, and pinned the divergence with
+``test_finding_deep_pin_closure_digest_formula_divergence`` as an
+``@unittest.expectedFailure``. WO-C-INT2 unified the writer on the
+controller-frozen formula (freeze v1.1 §3.1: ``sha256_json`` over EXACTLY
+the per-bank required ``moduleDigests`` — no ``bank`` field), the fixture
+seam was dropped (the nix fake is back to the plain C1/C2
+``fake_nix_proof_tools`` pattern), and the pin now runs as a plain
+regression asserting the REAL writer and REAL classifier agree over the
+REAL modules.
 
 Related finding: ``rebuild_blaster_universal_lift.sh`` ``write_success_receipt``
 reads ``toolIdentity`` from the ``_split_stamp`` extensions dict, which post
@@ -153,24 +149,15 @@ def sha256_file(path: Path) -> str:
 
 
 @contextlib.contextmanager
-def faked_campaign_seams(bp, bs, proof_tools_root: Path):
-    """Fake only the two seams the C1/C2 fixture-corpus pattern already fakes.
+def fake_nix_proof_tools(bp, proof_tools_root: Path):
+    """Fake only the pinned-Nix resolution/store-path law (the C1/C2 pattern).
 
-    1. Pinned-Nix resolution/store-path law (unchanged from the C1/C2 tests):
-       proof-tool shape validation, live lake/flake file hashing, and the
-       sealed-vs-resolved root equality stay real; the /nix/store
-       parent-string law and the ``nix path-info`` subprocess are faked.
-    2. WO-C4 finding reconciliation: the writer-side deepPin closureDigest
-       formula (``blaster_provenance.deep_pin_section_digest``) delegates to
-       the classifier's own helper (``blaster_status.deep_pin_closure_digest``)
-       so the fixture's writer-sealed stamp is verifiable by the real
-       classifier. ``build_deep_pin_section`` itself still runs (real bank
-       logic, real module digests, real committed copies); only the one
-       divergent digest field is reconciled. The divergence between the REAL
-       modules is pinned by
-       ``test_finding_deep_pin_closure_digest_formula_divergence``
-       (@expectedFailure — an ``unexpected success`` there signals that the
-       corrective lane has landed and the pin must be removed).
+    Real behaviour kept: proof-tool shape validation, live lake/flake file
+    hashing, and the sealed-vs-resolved root equality. Faked: the /nix/store
+    parent-string law and the ``nix path-info`` subprocess. No deepPin seam:
+    since WO-C-INT2 the writer's ``deep_pin_section_digest`` uses the same
+    frozen formula as ``blaster_status.deep_pin_closure_digest``, so
+    writer-sealed closures live-verify with no fixture reconciliation.
     """
     fake_store = Path("/nix/store") / (
         "00000000000000000000000000000000-cabol-blaster-proof-tools"
@@ -186,7 +173,6 @@ def faked_campaign_seams(bp, bs, proof_tools_root: Path):
     original_validate = bp.validate_proof_tool
     original_current = bp.current_official_proof_tools
     original_verify = bp.verify_live_proof_tool
-    original_section_digest = bp.deep_pin_section_digest
 
     def relaxed_validate(identity):
         return original_validate(doctored(identity))
@@ -220,22 +206,15 @@ def faked_campaign_seams(bp, bs, proof_tools_root: Path):
             )
         return identity
 
-    def reconciled_section_digest(section):
-        # Delegate to the classifier's own recomputation so the writer-sealed
-        # closureDigest agrees with _deep_pin_live_reason by construction.
-        return bs.deep_pin_closure_digest(section["bank"], section["moduleDigests"])
-
     bp.validate_proof_tool = relaxed_validate
     bp.current_official_proof_tools = fake_current
     bp.verify_live_proof_tool = relaxed_verify
-    bp.deep_pin_section_digest = reconciled_section_digest
     try:
         yield
     finally:
         bp.validate_proof_tool = original_validate
         bp.current_official_proof_tools = original_current
         bp.verify_live_proof_tool = original_verify
-        bp.deep_pin_section_digest = original_section_digest
 
 
 # A lift source that passes the real analyze_lift_source positive control (the
@@ -632,7 +611,7 @@ class SealedFixtureRepo:
         return self
 
     def build_provenance_for(self, project: Path, patch: Path):
-        with faked_campaign_seams(self.bp, self.bs, self.proof_tools_root):
+        with fake_nix_proof_tools(self.bp, self.proof_tools_root):
             return self.bp.build_provenance(
                 project_dir=project,
                 repo=self.root,
@@ -644,7 +623,7 @@ class SealedFixtureRepo:
     def product_run(self, project: Path, patch: Path, log_path: Path, *, targets):
         """Stamp + complete + log one product run with the real writer code."""
         bp = self.bp
-        with faked_campaign_seams(bp, self.bs, self.proof_tools_root):
+        with fake_nix_proof_tools(bp, self.proof_tools_root):
             provenance = bp.build_provenance(
                 project_dir=project,
                 repo=self.root,
@@ -705,7 +684,7 @@ class SealedFixtureRepo:
             "--policy-version", self.bs.AXIOM_POLICY_VERSION,
         ]
         with mock.patch.object(sys, "argv", argv), \
-                faked_campaign_seams(self.bp, self.bs, self.proof_tools_root), \
+                fake_nix_proof_tools(self.bp, self.proof_tools_root), \
                 contextlib.redirect_stdout(io.StringIO()):
             rc = self.writer.main()
         if rc != 0:
@@ -722,7 +701,7 @@ class SealedFixtureRepo:
         production script's extensions lookup predates the union — C4 finding).
         """
         bp, bs = self.bp, self.bs
-        with faked_campaign_seams(bp, self.bs, self.proof_tools_root):
+        with fake_nix_proof_tools(bp, self.proof_tools_root):
             provenance = bp.build_provenance(
                 project_dir=self.project_bank,
                 repo=self.root,
@@ -754,19 +733,20 @@ class SealedFixtureRepo:
         self.ul_log.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
         # _split_stamp re-validates the core stamp under the faked seam.
-        with faked_campaign_seams(bp, self.bs, self.proof_tools_root):
+        with fake_nix_proof_tools(bp, self.proof_tools_root):
             full_provenance, full_completion = bs._parse_sealed_log(self.ul_log)
             _core, extensions = bs._split_stamp(full_provenance)
         deep_pin = extensions.get("deepPin")
         if not isinstance(deep_pin, dict):
             raise RuntimeError("UL stamp lacks the deepPin extension")
         tool_identity = full_provenance["toolIdentity"]
-        # Fixture premise guard: with the documented closureDigest
-        # reconciliation in faked_campaign_seams, a healthy stack live-verifies
-        # the freshly sealed closure (reason None). A non-None reason means the
-        # reconciliation broke — fail the UL tests on this premise instead of
-        # passing them for the wrong reason. See the module docstring finding
-        # and the @expectedFailure divergence pin.
+        # Fixture premise guard: since WO-C-INT2 the writer seals the
+        # closureDigest with the classifier's own frozen formula, so a healthy
+        # stack live-verifies the freshly sealed closure (reason None) with no
+        # fixture reconciliation. A non-None reason means the unified formula
+        # broke — fail the UL tests on this premise instead of passing them
+        # for the wrong reason. See the module docstring finding resolution
+        # and the plain divergence regression pin.
         self.deep_pin_baseline_reason = bs._deep_pin_live_reason(
             deep_pin, self.BANK, self.root
         )
@@ -880,13 +860,13 @@ class EvidenceMutationTests(unittest.TestCase):
     # -- classification helpers ------------------------------------------------
 
     def classify_product(self, receipt: dict, cabol: Path):
-        with faked_campaign_seams(self.bp, self.bs, self.fx.proof_tools_root):
+        with fake_nix_proof_tools(self.bp, self.fx.proof_tools_root):
             return self.bs.classify_receipt_evidence(
                 receipt, cabol, repo=self.fx.root
             )
 
     def classify_ul(self, receipt: dict | None = None):
-        with faked_campaign_seams(self.bp, self.bs, self.fx.proof_tools_root):
+        with fake_nix_proof_tools(self.bp, self.fx.proof_tools_root):
             return self.bs.classify_universal_lift_receipt(
                 self.fx.UL_FID,
                 cabol_path=self.fx.ul_source,
@@ -895,13 +875,13 @@ class EvidenceMutationTests(unittest.TestCase):
             )
 
     def product_row(self) -> dict:
-        with faked_campaign_seams(self.bp, self.bs, self.fx.proof_tools_root):
+        with fake_nix_proof_tools(self.bp, self.fx.proof_tools_root):
             return self.bs.classify_row(
                 {"id": self.fx.PRODUCT_FID, "cabol": self.fx.PRODUCT_REL}
             )
 
     def ul_row(self) -> dict:
-        with faked_campaign_seams(self.bp, self.bs, self.fx.proof_tools_root):
+        with fake_nix_proof_tools(self.bp, self.fx.proof_tools_root):
             return self.bs.classify_row(
                 {"id": self.fx.UL_FID, "cabol": self.fx.UL_REL}
             )
@@ -927,14 +907,15 @@ class EvidenceMutationTests(unittest.TestCase):
 
     def assert_ul_demoted(self, receipt: dict | None = None, *, expect=None):
         # Premise: the fixture's writer-sealed closure must live-verify (the
-        # faked_campaign_seams reconciliation makes it agree with the real
-        # classifier by construction). A non-None baseline reason means the
-        # reconciliation broke, which would mask the targeted mutation — fail
+        # WO-C-INT2 unified formula makes the real writer and the real
+        # classifier agree). A non-None baseline reason means the unified
+        # formula broke, which would mask the targeted mutation — fail
         # loudly on the premise instead of passing for the wrong reason.
         self.assertIsNone(
             self.fx.deep_pin_baseline_reason,
-            "WO-C4 finding: the real writer's sealed deepPin closureDigest "
-            "fails the real classifier's live check on the UNMUTATED fixture: "
+            "WO-C-INT2 unified formula broken: the real writer's sealed "
+            "deepPin closureDigest fails the real classifier's live check on "
+            "the UNMUTATED fixture: "
             f"{self.fx.deep_pin_baseline_reason}",
         )
         if receipt is not None:
@@ -984,8 +965,9 @@ class EvidenceMutationTests(unittest.TestCase):
     def test_positive_ul_v2_eligible_and_residual_row_closes(self) -> None:
         self.assertIsNone(
             self.fx.deep_pin_baseline_reason,
-            "WO-C4 finding: the real writer's sealed deepPin closureDigest "
-            "fails the real classifier's live check on the UNMUTATED fixture: "
+            "WO-C-INT2 unified formula broken: the real writer's sealed "
+            "deepPin closureDigest fails the real classifier's live check on "
+            "the UNMUTATED fixture: "
             f"{self.fx.deep_pin_baseline_reason}",
         )
         receipt = self.fx.read_ul_receipt()
@@ -1000,20 +982,21 @@ class EvidenceMutationTests(unittest.TestCase):
         self.assertEqual("Valid", row["result"])
         self.assertEqual("product-closed", row["status"])
 
-    @unittest.expectedFailure
     def test_finding_deep_pin_closure_digest_formula_divergence(self) -> None:
-        """WO-C4 finding pin (2026-09-30): writer/classifier formula divergence.
+        """WO-C-INT2 regression (2026-09-30): unified deepPin closureDigest formula.
 
-        The REAL ``blaster_provenance.deep_pin_section_digest`` seals
+        Originally the WO-C4 finding pin (2026-09-30): the REAL
+        ``blaster_provenance.deep_pin_section_digest`` sealed
         ``sha256_json({"bank", "moduleDigests"})`` while the REAL
         ``blaster_status.deep_pin_closure_digest`` recomputes
         ``sha256_json(<moduleDigests>)`` — so an honest writer-sealed UL stamp
-        can never pass ``_deep_pin_live_reason``. The fixture reconciles this
-        via ``faked_campaign_seams``; this pin asserts the RECONCILED state
-        (equal digests) on the REAL unfaked modules, so while the finding
-        stands it fails as an ``expected failure`` (suite green), and the
-        moment a corrective lane reconciles the real formulas it passes as an
-        ``unexpected success`` — the loud signal to remove this pin.
+        could never pass ``_deep_pin_live_reason``. WO-C-INT2 unified the
+        writer on the controller-frozen formula (freeze v1.1 §3.1:
+        ``sha256_json`` over EXACTLY the per-bank required ``moduleDigests``,
+        no ``bank`` field) and removed the ``@unittest.expectedFailure``
+        marker: this pin now asserts as a plain test that the REAL unfaked
+        writer and classifier produce equal digests over the REAL modules —
+        any future formula divergence fails the suite loudly again.
         """
         fx = self.fx
         digests = {

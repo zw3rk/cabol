@@ -390,13 +390,10 @@ class ToolIdentitySealingTests(unittest.TestCase):
                 self.assertEqual(
                     blaster_provenance.sha256_file(copied), digest
                 )
+            # Unified frozen formula (WO-C-INT2): closureDigest = sha256_json
+            # over the {module: sha256} mapping only — no bank wrapper.
             self.assertEqual(
-                blaster_provenance.sha256_json(
-                    {
-                        "bank": section["bank"],
-                        "moduleDigests": section["moduleDigests"],
-                    }
-                ),
+                blaster_provenance.sha256_json(section["moduleDigests"]),
                 section["closureDigest"],
             )
             blaster_provenance.verify_live_provenance(stamped, repo=fixture.root)
