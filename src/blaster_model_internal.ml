@@ -43,6 +43,45 @@ let sanitize_lean_name s =
 
 let lower_lean_name s = sanitize_lean_name (String.lowercase_ascii s)
 
+(* WO-D3: Lean keywords a generated DECLARATION name could collide with.
+   The list is explicit by frozen design — Lean's parser stays the final
+   arbiter; escaping known keywords + sanitization is the scope (no
+   unknown-future-keyword safety). `#eval`/`#check` can never survive
+   sanitization (`#` → `_` yields `_eval`/`_check`), they are listed for
+   explicitness. *)
+let lean_decl_keywords =
+  [ "theorem"; "def"; "lemma"; "example"; "instance"; "axiom"; "sorry";
+    "match"; "end"; "private"; "section"; "namespace"; "mutual";
+    "partial"; "noncomputable"; "unsafe"; "macro"; "syntax"; "set_option";
+    "open"; "import"; "structure"; "inductively"; "fun"; "let"; "#eval";
+    "#check" ]
+
+let is_lean_decl_keyword s = List.mem s lean_decl_keywords
+
+(* WO-D3: the generated Lean DECLARATION identifier for a CABOL-level
+   name. When the sanitized lowered name coincides with a Lean keyword,
+   the whole identifier is emitted guillemet-escaped («def») — Lean
+   reference §5.2.3 allows identifier components to be surrounded by
+   guillemets — so `theorem «theorem» :` parses.
+
+   Escaping is only sound when EVERY consumer of the declaration name
+   (Theorems.lean decl and references, manifest `leanTheorem.name`)
+   records the same escaped form. The manifest emission lives outside the
+   D3 write boundary, so an escaped name cannot round-trip today; per the
+   frozen WO fallback, [validate_theorem_names] below therefore rejects
+   keyword-colliding theorem names with a source-located error instead of
+   emitting them inconsistently. For every name that passes validation,
+   [lean_decl_name] is identical to [lower_lean_name].
+
+   Apply ONLY at the bare declaration-name emission boundary. Never fold
+   this into `lower_lean_name`/`sanitize_lean_name`: prefixed names
+   (`cabolInteger_…`, `cabolBlasterDiagnostic_…`, `applied_…`) are
+   already keyword-safe as full identifiers, and an embedded
+   `cabolBytes_«end»` would be a token form Lean does not define. *)
+let lean_decl_name s =
+  let lowered = lower_lean_name s in
+  if is_lean_decl_keyword lowered then "«" ^ lowered ^ "»" else lowered
+
 (* DEF-G-13: Lean 4 string literals do not accept OCaml %S escaping
    (decimal backslash-escapes, and raw non-ASCII bytes pass through
    unescaped). Emit only the escapes Lean defines — escaped quote,
@@ -1265,7 +1304,25 @@ let validate_theorem_names program =
   program.verification.node.blaster_theorems
   |> List.iter (fun theorem ->
        let source_name = theorem.node.theorem_name in
-       let lean_name = lower_lean_name source_name in
+       let lowered = lower_lean_name source_name in
+       (* WO-D3 fallback: a theorem whose name lowers onto a Lean keyword
+          cannot be emitted consistently — the declaration would have to
+          be guillemet-escaped while the project manifest records the
+          plain sanitized form. Reject loudly at the shared validation
+          gate (runs before every generation entry point) instead of
+          emitting an unparseable declaration or a manifest that names no
+          real declaration. The CABOL surface is untouched; renaming the
+          theorem is the fix. *)
+       if is_lean_decl_keyword lowered then
+         failwith
+           (with_source_location theorem.loc
+              (Printf.sprintf
+                 "Blaster theorem %s lowers to Lean keyword %s; theorem names that collide with Lean keywords are rejected because the generated declaration and the project manifest could not record the same (escaped) name; rename the theorem"
+                 source_name lowered));
+       (* Uniqueness operates on the name that will actually be emitted
+          (identical to the sanitized form for every name that passes the
+          keyword gate above). *)
+       let lean_name = lean_decl_name source_name in
        match Hashtbl.find_opt seen lean_name with
        | None -> Hashtbl.add seen lean_name (source_name, theorem.loc)
        | Some (previous, previous_loc) ->

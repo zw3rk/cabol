@@ -2999,7 +2999,12 @@ def %s (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=
     hypothesis_projections
 
 let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
-  let theorem_name = lower_lean_name theorem.theorem_name in
+  (* WO-D3: declaration names go through the lean_decl_name boundary.
+     Keyword collisions are rejected upstream by validate_theorem_names
+     (the manifest cannot record the escaped form), so this equals
+     lower_lean_name for every theorem that reaches emission; it stays
+     the single name-emission boundary should that gate ever be relaxed. *)
+  let theorem_name = lean_decl_name theorem.theorem_name in
   let context_hypothesis = valid_context_hypothesis_lines ~program theorem in
   let hypotheses_name =
     diagnostic_theorem_name theorem.theorem_name "hypotheses"

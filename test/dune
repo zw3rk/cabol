@@ -461,3 +461,11 @@
  (name reg_C13_processed_cache)
  (libraries cabol.preprocessor unix ounit2)
  (modules reg_C13_processed_cache))
+
+; WO-D3: Lean-keyword collisions in generated theorem declaration names —
+; guillemet-escaped emission + manifest round-trip; ordinary names pinned
+; byte-identical.
+(test
+ (name blaster_theorem_keywords)
+ (libraries cabol_parser cabol.blaster ounit2 yojson)
+ (modules blaster_theorem_keywords))
