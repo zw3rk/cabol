@@ -8,12 +8,22 @@
 #   2. Copies the committed test/blaster_bankNN_deep_pin/*.lean modules in.
 #   3. Builds CabolBlaster.UniversalLift via run_blaster_manifest.sh, reusing
 #      the nix-built Lean dependency closure + proof tools (no network).
-#   4. Writes an honest receipt under test/blaster_evidence/<fid>-universallift.json
-#      (success records oleanSha256 + logDigest; failure records the real result).
+#   4. Writes an honest receipt under test/blaster_evidence/<fid>-universallift.json.
 #
-# Honesty policy: a bank is only "rebuilt" if lake reports Build completed and
-# the UniversalLift olean is present. Any failure (timeout, error, missing
-# olean) is recorded as deferred with the true outcome — never faked green.
+# Receipt law (interfaces-freeze.md v1.1 §3/§3.1): the canonical receipt is the
+# fully sealed universallift-rebuild-v2 shape, assembled from the runner log's
+# provenance stamp (with its toolIdentity + deepPin sections) and terminal
+# completion. A build whose log lacks the sealed UL v2 records (e.g. a
+# pre-C1 runner) is DEFERRED honestly — the canonical receipt is never
+# downgraded to a legacy digest-only shape, and no digest-only receipt can
+# product-close a row (blaster_status.py classifies those legacy-unsealed).
+#
+# Honesty policy: a bank is only "rebuilt" if lake reports Build completed, the
+# UniversalLift olean is present, AND the log seals the v2 evidence. Any
+# failure (timeout, error, missing olean, unsealed log) is recorded as deferred
+# with the true outcome — never faked green. Evidence-bearing runs never set
+# BLASTER_ALLOW_EXTRA_TARGETS: the runner refuses extra targets on evidence
+# runs, and CabolBlaster.UniversalLift must be runner-allowlisted (post-C1).
 #
 # Usage:
 #   scripts/rebuild_blaster_universal_lift.sh                 # all 7 residual banks
@@ -134,55 +144,110 @@ resolve_nix_tools() {
   fi
 }
 
-# Write a SUCCESS receipt ONLY for a genuine Build completed with a live olean.
-# This is the canonical test/blaster_evidence/<fid>-universallift.json that the
-# status registry validates. Never call this for a deferred/failed outcome.
+# Seal + write the canonical universallift-rebuild-v2 receipt ONLY for a
+# genuine Build completed whose runner log carries the sealed v2 UL evidence
+# (provenance stamp with toolIdentity + deepPin sections, terminal completion
+# for exactly CabolBlaster.UniversalLift). This is the canonical
+# test/blaster_evidence/<fid>-universallift.json that blaster_status.py
+# validates. Never call this for a deferred/failed outcome.
 #
 # The built olean is COPIED to a stable per-bank path ($WORKDIR/oleans/<fid>.olean)
 # before hashing, because run_blaster_manifest.sh builds every fixture in ONE
 # shared lake workspace and swaps in each fixture's CabolBlaster/ — so the
-# workspace olean path is overwritten by the next bank's build. Pointing a
-# receipt at the mutable workspace path would make it mismatch as soon as a
-# later bank rebuilds. The per-bank copy is stable and not overwritten.
-# Args: fid olean_path log_path workdir note
+# workspace olean path is overwritten by the next bank's build. The per-bank
+# log copy is stable for the same reason and is the receipt's bound log.
+#
+# On stdout: the sealed receipt path. On failure (unsealed log): the reason on
+# stdout with a nonzero exit — the caller defers honestly instead.
+# Args: fid bank_num cabol_src olean_path log_path workdir note
 write_success_receipt() {
-  local fid=$1 olean=$2 log=$3 workdir=$4 note=$5
-  local log_digest=""
-  [ -f "$olean" ] || { warn "write_success_receipt: olean missing ($olean)"; return 1; }
+  local fid=$1 bank=$2 cabol_src=$3 olean=$4 log=$5 workdir=$6 note=$7
+  [ -f "$olean" ] || { echo "olean missing ($olean)"; return 1; }
   # Stable per-bank olean copy (not overwritten by subsequent shared-workspace builds).
   local stable_dir="$WORKDIR/oleans"
   mkdir -p "$stable_dir"
   local stable_olean="$stable_dir/$fid.UniversalLift.olean"
   cp "$olean" "$stable_olean"
-  local olean_sha; olean_sha=$(shasum -a 256 "$stable_olean" | cut -d' ' -f1)
-  # Stable per-bank log copy (same reason).
+  # Stable per-bank log copy (same reason); the receipt binds THIS copy.
   local stable_log="$stable_dir/$fid-universallift.log"
   cp "$log" "$stable_log"
-  [ -f "$stable_log" ] && log_digest=$(shasum -a 256 "$stable_log" | cut -d' ' -f1)
-  python3 - "$EVIDENCE/$fid-universallift.json" "$fid" \
-    "$stable_olean" "$olean_sha" "$stable_log" "$log_digest" \
-    "$workdir" "$note" <<'PY'
-import json, sys
+  python3 - "$REPO_ROOT" "$EVIDENCE/$fid-universallift.json" "$fid" "$bank" \
+    "$cabol_src" "$stable_olean" "$stable_log" "$note" <<'PY'
+import hashlib
+import json
+import sys
 from datetime import datetime, timezone
-out, fid, olean, olean_sha, log, log_digest, workdir, note = sys.argv[1:9]
-rec = {
+from pathlib import Path
+
+repo_root, out, fid, bank, cabol_src, stable_olean, stable_log, note = sys.argv[1:9]
+# `note` is retained for the deferral record; the frozen v2 receipt shape has
+# no note field.
+sys.path.insert(0, str(Path(repo_root) / "scripts"))
+import blaster_provenance
+import blaster_status
+
+
+def fail(reason):
+    print(reason)
+    raise SystemExit(1)
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+log_path = Path(stable_log)
+try:
+    full_provenance, full_completion = blaster_status._parse_sealed_log(log_path)
+except blaster_provenance.ProvenanceError as exc:
+    fail(
+        "runner log lacks sealed UL v2 evidence (pre-C1 runner?): "
+        f"{exc}"
+    )
+if full_completion is None:
+    fail("runner log has no terminal completion record")
+core, extensions = blaster_status._split_stamp(full_provenance)
+deep_pin = extensions.get("deepPin")
+tool_identity = extensions.get("toolIdentity")
+if not isinstance(deep_pin, dict):
+    fail("runner log stamp lacks the deepPin closure section (pre-C1 runner?)")
+if not isinstance(tool_identity, dict):
+    fail("runner log stamp lacks the toolIdentity section (pre-C1 runner?)")
+reason = blaster_status._deep_pin_live_reason(deep_pin, bank, Path(repo_root))
+if reason:
+    fail(f"sealed deepPin closure failed live verification: {reason}")
+targets = full_completion.get("targets")
+if targets != [blaster_status.UNIVERSAL_LIFT_TARGET]:
+    fail(f"UL completion targets must be exactly [CabolBlaster.UniversalLift], got {targets!r}")
+olean_sha = sha256(stable_olean)
+if olean_sha != full_completion["theoremObject"]["sha256"]:
+    fail("stable olean copy differs from the sealed completion theorem object")
+receipt = {
+    "schemaVersion": 2,
+    "evidenceFormat": "universallift-rebuild-v2",
+    "theoremRole": "universal-lift",
     "id": fid,
-    "target": "CabolBlaster.UniversalLift",
-    "result": "Build completed",
-    "workdir": workdir,
-    "logPath": log,
-    "logDigest": log_digest or None,
-    "olean": olean,
-    "oleanPresent": True,
-    "oleanSha256": olean_sha,
+    "cabolHash": sha256(Path(repo_root) / "test" / "contracts" / cabol_src),
+    "generatedInputs": {
+        "manifest": full_provenance["projectManifest"],
+        "leanSources": full_provenance["leanSources"],
+    },
+    "deepPinClosure": deep_pin["closureDigest"],
+    "buildInputs": full_provenance["buildInputs"],
+    "dependencies": full_provenance["dependencies"],
+    "proofTool": full_provenance["proofTool"],
+    "toolIdentity": tool_identity,
+    "commandTarget": blaster_status.UNIVERSAL_LIFT_TARGET,
+    "logPath": str(Path(stable_log)),
+    "logDigest": sha256(stable_log),
+    "completion": full_completion,
+    "theoremObject": olean_sha,
     "recordedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "formalMethodsOnly": True,
-    "note": note,
 }
-with open(out, "w", encoding="utf-8") as fh:
-    json.dump(rec, fh, indent=2)
-    fh.write("\n")
-print(f"receipt: {out} result=Build completed oleanSha256={olean_sha[:12]}…")
+out_path = Path(out)
+out_path.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+print(f"receipt: {out} schema=universallift-rebuild-v2 oleanSha256={olean_sha[:12]}…")
 PY
 }
 
@@ -227,9 +292,13 @@ resolve_nix_tools
 
 runner_env() {
   # Build the env prefix for run_blaster_manifest.sh.
+  #
+  # Evidence-run law (interfaces-freeze §3.1): BLASTER_ALLOW_EXTRA_TARGETS is
+  # never set — CabolBlaster.UniversalLift must be runner-allowlisted as the
+  # UL-evidence target (post-C1); a runner that does not allowlist it fails
+  # here and the bank defers honestly instead of sealing unallowed evidence.
   local arr=()
   arr+=(BLASTER_LAKE_TIMEOUT_SECONDS="$LAKE_TIMEOUT")
-  arr+=(BLASTER_ALLOW_EXTRA_TARGETS=1)
   if [ "$PREP_CEK_ON" = "1" ]; then
     # CEK fast path: must patch PlutusCore source, so build project-local
     # (REUSE=0 — the runner refuses to patch the shared workspace cache).
@@ -320,10 +389,23 @@ for entry in "${RESIDUAL_BANKS[@]}"; do
   if [ "$rc" -eq 0 ] && grep -q "Build completed successfully" "$log" && [ -f "$olean" ]; then
     receipt_note="Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency)."
     [ "$PREP_CEK_ON" = "1" ] && receipt_note="$receipt_note CEK fast path (UL_REBUILD_PREP_CEK=1): project-local build with default product bridges (wave-6 S1). Required for bank-09 fuel-10000 prep; makes #prep_uplc <1s."
-    write_success_receipt "$fid" "$olean" "$log" "$project" "$receipt_note"
-    olean_sha=$(shasum -a 256 "$olean" | cut -d' ' -f1)
-    pass "$fid UniversalLift rebuilt (olean ${olean_sha:0:12}…)"
-    rebuilt=$((rebuilt + 1))
+    seal_reason=""
+    if seal_reason=$(write_success_receipt "$fid" "$num" "$cabol_src" "$olean" "$log" "$project" "$receipt_note" | tail -1) \
+       && [ -f "$EVIDENCE/$fid-universallift.json" ] \
+       && grep -q '"evidenceFormat": "universallift-rebuild-v2"' "$EVIDENCE/$fid-universallift.json"; then
+      olean_sha=$(shasum -a 256 "$olean" | cut -d' ' -f1)
+      pass "$fid UniversalLift rebuilt + sealed v2 receipt (olean ${olean_sha:0:12}…)"
+      rebuilt=$((rebuilt + 1))
+    else
+      # Honest unsealed outcome: the build succeeded but the log does not seal
+      # v2 UL evidence (e.g. a pre-C1 runner). Defer; canonical receipt untouched.
+      outcome="Build completed but log lacks sealed UL v2 evidence ($seal_reason)"
+      receipt_note="Durable U1 rebuild DEFERRED: $outcome. Scaffolding (project + deep_pin) is staged; rerun with the sealed runner to retry. Honest record — not product-closing; canonical receipt untouched."
+      record_deferred "$fid" "$outcome" "$olean" "$log" "$project" "$receipt_note" || true
+      warn "$fid deferred: $outcome"
+      deferred=$((deferred + 1))
+      deferred_list+=("$fid($outcome)")
+    fi
   else
     # Honest failure: record the real outcome to the deferred sidecar only;
     # never overwrite a previously-good canonical receipt.
