@@ -250,8 +250,16 @@ stronger proof-server acceptance. Lane D (2026-09-30, dossier
 **deployment** — 182-line hand-written Contract-class shim (initialState
 + VK embedding, no executors) + G1 artifacts → devnet block 84,
 contract `be85e3e7…cdcbb`, indexer readback verified, VK bytes
-byte-identical 4/4 on-chain. Next: Lane R (backend exec-IR emitter),
-then E (generic JS executor).
+byte-identical 4/4 on-chain. Lane R (2026-09-30, dossier
+`midnight-exec-ir-2026-09-30`): backend exec-IR emitter shipped —
+`src/midnight/exec_ir_emit.ml` emits `contract.midnight-exec.json`
+(schema v1: descriptor tables, cell layout, per-circuit op programs,
+witness points, transcript ordering, queryLedgerState-only cost model)
+from the same AST/wire program as the ZKIR emitter; 13 golden families
+ready (map_insert_abi honestly partial); soundness fix for shared
+ledger-reference rows (per-encounter duplication). Suite 711/712 (1
+known pre-existing timeout). Next: Lane E (generic JS executor, LARGE),
+then Lane P (proof plumbing) → G3 conformance → G4 full cycle.
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
