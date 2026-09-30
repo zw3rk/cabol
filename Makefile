@@ -952,6 +952,76 @@ test-blaster-status: ## Status registry + anti-fake-close + vacuity + drift
 test-blaster-evidence-freshness: ## Verify proof-log provenance sealing and stale-source rejection
 	@timeout 120 python3 ./scripts/test_blaster_evidence_freshness.py
 
+# ─── Blaster fast aggregate (WO-B-FAST, interfaces-freeze v1.1 §7) ──────────
+#
+# `test-blaster-fast` is the hermetic fast gate: no Nix realization. The one
+# Nix-touching line is the OCaml generator suite, invoked via `nix develop -c`
+# exactly as the plan's command (toolchain entry only — it realizes nothing).
+# Every other line is script-only (bash/python3) or an existing script-only
+# make target. All checks here are structural/hermetic: none claims a live
+# Lean proof.
+#
+#   - Generator identity (the real 24-project generation,
+#     `test-blaster-generator-identity`) joins ONLY at B4 exit. The aggregate
+#     carries the B-ID unit (tree/diff logic) until then.
+#   - Later-wave units are appended when their waves land: C4 evidence
+#     mutation suite, F campaign-driver unit, D theorem executables. None of
+#     these exist at the 2026-09-30 B-FAST base, so none are wired yet.
+#   - Checks that need realized Nix outputs live in
+#     `test-blaster-fast-integration`, never here.
+.PHONY: test-blaster-fast
+test-blaster-fast: ## Hermetic Blaster fast gate (no Nix realization; generator identity joins at B4 exit)
+	@echo "== blaster-fast: OCaml generator suite (nix develop toolchain only, -j 1 per plan) =="
+	nix develop -c dune exec -j 1 -- test/test_blaster_theorem.exe -runner sequential
+	@echo "== blaster-fast: status drift/vacuity/anti-fake-close + self-test (hermetic script) =="
+	@timeout 300 ./scripts/test_blaster_status.sh
+	@echo "== blaster-fast: status v3/UL-v2 classification unit =="
+	@timeout 300 python3 scripts/test_blaster_status_v3_unit.py
+	@echo "== blaster-fast: provenance v2 unit =="
+	@timeout 300 python3 scripts/test_blaster_provenance_v2_unit.py
+	@echo "== blaster-fast: axiom policy unit + policy-driven structural checker =="
+	@timeout 300 bash scripts/test_blaster_axiom_policy_unit.sh
+	@$(MAKE) --no-print-directory test-blaster-axiom-allowlist
+	@echo "== blaster-fast: selector strictness (B-SEL) =="
+	@$(MAKE) --no-print-directory test-blaster-ctf-driver
+	@echo "== blaster-fast: manifest validator =="
+	@$(MAKE) --no-print-directory test-blaster-manifest-validator
+	@echo "== blaster-fast: manifest runner =="
+	@$(MAKE) --no-print-directory test-blaster-manifest-runner
+	@echo "== blaster-fast: workspace lock =="
+	@$(MAKE) --no-print-directory test-blaster-workspace-lock
+	@echo "== blaster-fast: prep-CEK qualification unit (B-ENV) =="
+	@$(MAKE) --no-print-directory test-blaster-prep-cek-qualification-unit
+	@echo "== blaster-fast: prep-CEK matrix unit (B-ENV) =="
+	@$(MAKE) --no-print-directory test-blaster-ctf-prep-cek-matrix-unit
+	@echo "== blaster-fast: structural integrity incl. heartbeat + pin subcheck (B-HB) =="
+	@$(MAKE) --no-print-directory test-blaster-product-integrity-structural
+	@echo "== blaster-fast: direct-matrix caps unit (B-CAP) =="
+	@timeout 300 bash scripts/test_blaster_direct_matrix_caps.sh
+	@echo "== blaster-fast: generator-identity unit, tree/diff logic only (B-ID; real generation at B4 exit) =="
+	@timeout 300 python3 scripts/test_blaster_generator_identity_unit.py
+	@echo "== blaster-fast: pin fidelity =="
+	@$(MAKE) --no-print-directory test-blaster-pin-fidelity
+	@echo "== blaster-fast: residual structural checks =="
+	@$(MAKE) --no-print-directory test-blaster-residual-eq-lemmas
+
+# Nix-requiring half of the fast gate. Realizes `.#blaster-proof-tools` once —
+# the nix build itself is bounded by the caller (e.g. `timeout 3600 make …`).
+# Contains exactly the checks that need realized Nix outputs (today: the
+# pinned-proof-tools resolution exercised by evidence freshness).
+.PHONY: test-blaster-fast-integration
+test-blaster-fast-integration: ## Nix-requiring Blaster checks; realizes .#blaster-proof-tools once (caller bounds the build)
+	@echo "== blaster-fast-integration: realizing .#blaster-proof-tools once (bounded by the caller) =="
+	@tools=$$(nix build .#blaster-proof-tools --no-link --print-out-paths 2>&1) \
+	  || { echo "test-blaster-fast-integration: missing prerequisite derivation .#blaster-proof-tools" >&2; \
+	       echo "  realize it first, bounded by the caller, then re-run this target:" >&2; \
+	       echo "    nix build .#blaster-proof-tools --no-link" >&2; \
+	       printf '  nix said: %s\n' "$$tools" >&2; \
+	       exit 1; }; \
+	echo "== blaster-fast-integration: nix proof tools realized =="; \
+	echo "$$tools"
+	@$(MAKE) --no-print-directory test-blaster-evidence-freshness
+
 test-blaster-universal-lift-rebuild: ## Durable UniversalLift rebuild for residual banks (U1); pass BANKS="01 04" for subset
 	@dune build src/cabol.exe
 	@bash ./scripts/rebuild_blaster_universal_lift.sh $(BANKS)

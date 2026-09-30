@@ -92,3 +92,16 @@ jobs:
 
       - name: Blaster product Optimize characterization (hermetic fixture)
         run: nix develop -c make test-blaster-product-optimize
+
+      - name: Blaster fast aggregate (hermetic)
+        # WO-B-FAST / interfaces-freeze v1.1 §7: one self-documenting hermetic
+        # fast gate — generator suite, status drift/vacuity/anti-fake-close +
+        # self-test, status-v3 + provenance-v2 units, axiom policy, selector
+        # strictness, manifest validator + runner, workspace lock, prep-CEK
+        # qualification + matrix units, structural integrity, direct-matrix
+        # caps unit, generator-identity unit (tree/diff logic only), pin
+        # fidelity, residual structural checks. No Nix realization here:
+        # checks that need realized Nix outputs live in
+        # test-blaster-fast-integration. Generator identity (the real
+        # 24-project generation) joins only at B4 exit.
+        run: nix develop -c make test-blaster-fast
