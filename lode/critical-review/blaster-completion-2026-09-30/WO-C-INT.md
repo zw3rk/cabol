@@ -27,7 +27,7 @@ base key that C1's `build_provenance` now seals and C2's validator requires.
   test_ul_missing_required_deep_pin_module_fails_closed, +1 more (run the
   suite for the exact list). Reproduce first:
   `python3 scripts/test_blaster_status_v3_unit.py`.
-- **Allowed writes:** `scripts/test_blaster_status_fixtures/synthetic_corpus.py`,
+- **Allowed writes:** `scripts/test_blaster_status_fixtures/` (the directory — new fixture files are allowed),
   `scripts/test_blaster_status_v3_unit.py`,
   `scripts/blaster_status.py` (only if a classifier bug is proven — justify
   each classifier edit against the freeze text),

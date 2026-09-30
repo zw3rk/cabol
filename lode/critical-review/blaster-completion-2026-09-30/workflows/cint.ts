@@ -4,11 +4,17 @@
 // chain (all six commands), so gate-pass means the union is green.
 
 interface WorkerReport {
+  /** Full SHAs of the commits made on the task branch (may be empty when blocked). */
   commits: string[];
+  /** implemented = WO complete and committed; blocked = stopped with reasons; failed = could not finish. */
   verdict: "implemented" | "blocked" | "failed";
+  /** Two or three sentences: what was changed and why. */
   summary: string;
+  /** Every verification command the worker ran, with its exit code. */
   verification: { command: string; exitCode: number }[];
+  /** One paragraph: the red evidence before the fix and the green evidence after. */
   redGreen: string;
+  /** Remaining risks, open questions, or "none". */
   risks: string;
 }
 
@@ -24,7 +30,7 @@ interface LaneSpec {
   gateArgs: (wt: string) => string[];
 }
 
-const BASE = "2fec74bd7";
+const BASE = "32d088ce7";
 const DOSSIER = "lode/critical-review/blaster-completion-2026-09-30";
 const CONTROLLER_REPO = "/Users/angerman/Projects/zw3rk/cabol";
 const FORBIDDEN_TRAILER_RES: RegExp[] = [
@@ -64,7 +70,7 @@ const LANES: LaneSpec[] = [
     buildPolicy:
       "Python only: no Lake, no nix commands of any kind, no dune build; do not run test_blaster_evidence_freshness (controller-deferred).",
     addendum:
-      "Classifier/provenance edits are allowed ONLY with a per-edit justification against interfaces-freeze.md v1.1 quoted in your report; prefer fixture fixes.",
+      "Classifier/provenance edits are allowed ONLY with a per-edit justification against interfaces-freeze.md v1.1 quoted in your report; prefer fixture fixes. The gate adds timeout 60 to the drift/vacuity segments; base 32d088ce7 is docs-only ahead of the WO's 'current HEAD' base line.",
     gateTimeoutMs: 1_800_000,
     gateArgs: (wt) => [
       "-c",
@@ -317,6 +323,6 @@ return {
     return `${o.lane}: ACL+trailer+porcelain held; bash ${spec === undefined ? "" : spec.gateArgs(spec.worktree).join(" ")} → exit 0`;
   }),
   notCovered: [
-    "test_blaster_evidence-freshness remains controller-deferred (nix contention)",
+    "the evidence-freshness make target (scripts/test_blaster_evidence_freshness.py) remains controller-deferred (nix contention)",
   ],
 };
