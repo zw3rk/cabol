@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-24T06:36:05Z",
+  "generatedAt": "2026-09-30T05:05:13Z",
   "corpusSize": 24,
   "productClosedCount": 0,
   "fixtures": [
@@ -23,6 +23,7 @@
       "wallClockSeconds": 158.0,
       "evidenceDigest": "08b4501486992dedf767d36b7d3806f45fabe1e23448e3e15596f72ab3c66d51",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -47,6 +48,7 @@
       "wallClockSeconds": 149.0,
       "evidenceDigest": "0eb0fe29dc08ebc20849687caeb29c62252fb0fc4314720b3f672d8049a11858",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -71,6 +73,7 @@
       "wallClockSeconds": 240.0,
       "evidenceDigest": "535ffa893211eefcc850f4482deebc729c363100a52230ab9f6357ab5b17acaf",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -95,6 +98,7 @@
       "wallClockSeconds": 220.0,
       "evidenceDigest": "0a9a6a99276dafcf4fb371c451d64a1a6e040ff37e8e665091b946225420e163",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -119,6 +123,7 @@
       "wallClockSeconds": 203.0,
       "evidenceDigest": "0c4e4202f200f948008091e8e8c47f167f64711dcfe69931c3b7787e88439903",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -143,6 +148,7 @@
       "wallClockSeconds": 204.0,
       "evidenceDigest": "2c7930d9d4e3b1f813d918388a477b18b0862fed6982238d486068d0f02408ce",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -167,6 +173,7 @@
       "wallClockSeconds": 3620.0,
       "evidenceDigest": "a3033051bbce4512e1b4f11dea4c69f843798a046fcb4ff0021cf34bbd19cda6",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -191,6 +198,7 @@
       "wallClockSeconds": 369.0,
       "evidenceDigest": "eabbb13f1829e8fe0e68e724c16325401e350aefbf6b10567beaa1bb4642144c",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -215,6 +223,7 @@
       "wallClockSeconds": 324.0,
       "evidenceDigest": "d41a5573015adbed9b9b1067ddeee5d2cc77d9303fee08ead886703dbef714e0",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -239,6 +248,7 @@
       "wallClockSeconds": 297.0,
       "evidenceDigest": "0fcae30948a24c07b4b6743671e344aa1d2cd2788ede34460284d56e3d671d42",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -263,6 +273,7 @@
       "wallClockSeconds": 1782.0,
       "evidenceDigest": "beecdf4e5db55291648310a3ea90d23af42c83d5448a94754da5f5d17a76d08e",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -287,6 +298,7 @@
       "wallClockSeconds": 210.0,
       "evidenceDigest": "b952fda5938a51a9c99914d3f8d397a3a18637b434cce9f4641e83f0a8105350",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": "legacy-unsealed",
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -311,6 +323,7 @@
       "wallClockSeconds": 615.0,
       "evidenceDigest": "a082a4275bed662152c483608e538c9787944bba86e241467e34efff60b7b0f1",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -335,6 +348,7 @@
       "wallClockSeconds": 504.0,
       "evidenceDigest": "721818075f2908fb1bc90d106efb461a2f100bc3655f00f9e9f0f37a0031390a",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -359,6 +373,7 @@
       "wallClockSeconds": 240.0,
       "evidenceDigest": "19582c4b535f8054e46ff071f915972a69771bbfaafae8493734802c4e8aa54b",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": "legacy-unsealed",
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -383,6 +398,7 @@
       "wallClockSeconds": 120.0,
       "evidenceDigest": "3e2e32fb0e53e5d34c3a2a112a01c9c326429aa912bb206d50db22752021e4db",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": "legacy-unsealed",
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -407,6 +423,7 @@
       "wallClockSeconds": 156.0,
       "evidenceDigest": "8ed74797c59692d69ab9259928d12c6d7a093f9ab9ae04acc5569620d1edd07c",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -431,6 +448,7 @@
       "wallClockSeconds": 200.0,
       "evidenceDigest": "a845635c978b56e60b3a20343fabdcdaa2c9afd3af696902d81a81bcd0eaa794",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": "legacy-unsealed",
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -455,6 +473,7 @@
       "wallClockSeconds": 300.0,
       "evidenceDigest": "6e0fa11b8406af122d5c67e660ac6d5ca13ac8ab7805c61da192b50775553e77",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": "legacy-unsealed",
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -479,6 +498,7 @@
       "wallClockSeconds": 797.0,
       "evidenceDigest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": "legacy-unsealed",
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -506,6 +526,7 @@
       "wallClockSeconds": 150.0,
       "evidenceDigest": "204f07b3fb92b8eb367c4c02e5907a4469cd0886316b19abc1b699a47c662f9e",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": "legacy-unsealed",
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -530,6 +551,7 @@
       "wallClockSeconds": 1538.0,
       "evidenceDigest": "69afbd54f1039e7f4296fb630959b8278601ed8326d765387f7594b660df7006",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -554,6 +576,7 @@
       "wallClockSeconds": 1179.0,
       "evidenceDigest": "e7e076fd167ebda052ecdd990a3ec441580b684e5e7f7ddf28ed4da6662e5b73",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"
@@ -578,6 +601,7 @@
       "wallClockSeconds": 2715.0,
       "evidenceDigest": "94d754b68155a84b2941281c950e08ff2f1f9fc12ef9f950599c123a638829a9",
       "evidenceFormat": "legacy-unsealed",
+      "universalLiftReceipt": null,
       "openReasons": [
         "legacy-unsealed receipt: source hash mismatch",
         "result=stale"

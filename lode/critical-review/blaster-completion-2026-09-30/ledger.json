@@ -232,9 +232,10 @@
         "scripts/blaster_status.py",
         "scripts/blaster_provenance.py"
       ],
-      "status": "dispatch-pending",
-      "resultCommit": null,
-      "verdict": null
+      "status": "integrated",
+      "resultCommit": "e5fe02213b7f39b90a01e26e6a4f41a6fda94524",
+      "verdict": "ACCEPT (union battery green post-integration; registry regenerated honestly 0/24)",
+      "integratedCommit": "945afa34a"
     }
   },
   "rows": [

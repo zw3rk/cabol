@@ -18,14 +18,19 @@ v1.1 §7.
 - **Aggregate contents (§7):** OCaml generator suite (`dune exec -j 1 --
   test/test_blaster_theorem.exe -runner sequential` — invoked via
   `nix develop -c` exactly as the plan's command), status drift/vacuity/
-  anti-fake-close + self-test, selector strictness (B-SEL), manifest
+  anti-fake-close + self-test + the status-v3 unit
+  (`scripts/test_blaster_status_v3_unit.py`), provenance-v2 unit
+  (`scripts/test_blaster_provenance_v2_unit.py`), axiom-policy unit +
+  policy-driven structural checker (`scripts/test_blaster_axiom_policy_unit.sh`
+  + `check_blaster_axiom_allowlist.py`), selector strictness (B-SEL), manifest
   validator + runner, workspace lock, prep-CEK qualification unit + matrix
   unit (B-ENV), structural integrity incl. repaired heartbeat + new pin
   subcheck (B-HB), direct-matrix caps unit (B-CAP), generator-identity unit
   (B-ID, tree/diff logic only — NOT the 24-project generation), pin
-  fidelity, residual structural checks, axiom allowlist structural check.
-  Generator identity (real generation) joins only at B4 exit — keep it out
-  and say so in the target's doc comment.
+  fidelity, residual structural checks. Generator identity (real generation)
+  joins only at B4 exit — keep it out and say so in the target's doc comment.
+  Later waves add their units to the aggregate (C4 mutation suite, F campaign
+  unit, D theorem executables) — add the ones that exist at your base.
 - **Integration subtarget:** `test-blaster-fast-integration` realizes
   `.#blaster-proof-tools` once (nix build, bounded by the caller) or fails
   with a precise prerequisite diagnostic naming the missing derivation; it
