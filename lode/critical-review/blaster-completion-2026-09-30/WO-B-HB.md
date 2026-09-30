@@ -5,7 +5,8 @@ Incorporates `WORK-ORDER-COMMON.md` (all ten terms).
 - **Task ID:** B-HB. **Objective:** repair the two structural checks that
   still point at the three-line facade `src/blaster_gen.ml` so they check the
   real generator implementation, with red→green structural tests.
-- **Base commit:** `bbb008a4a669f4477c9a4f4ab2e53aa45c547d11`
+- **Base commit:** `d1e581825` (campaign dossier commit; code state identical
+  to the plan-verified `bbb008a4a` — the delta is docs-only)
 - **Worktree:** `~/Projects/zw3rk/cabol-blaster-bhb-20260930`
 - **Branch:** `blaster/bhb-20260930`
 - **Allowed writes:** `scripts/test_blaster_product_integrity_structural.sh`,

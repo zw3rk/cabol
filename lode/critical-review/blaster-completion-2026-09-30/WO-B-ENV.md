@@ -6,7 +6,8 @@ Incorporates `WORK-ORDER-COMMON.md` (all ten terms).
   `env -i` boundary so the exact approved Nix proof-tool identity reaches the
   real runner boundary, with paired tests proving passthrough and fail-closed
   behavior — without running Lake or Nix.
-- **Base commit:** `bbb008a4a669f4477c9a4f4ab2e53aa45c547d11`
+- **Base commit:** `d1e581825` (campaign dossier commit; code state identical
+  to the plan-verified `bbb008a4a` — the delta is docs-only)
 - **Worktree:** `~/Projects/zw3rk/cabol-blaster-benv-20260930`
 - **Branch:** `blaster/benv-20260930`
 - **Allowed writes:** `test/blaster_prep_cek/run_ctf_matrix.sh`,

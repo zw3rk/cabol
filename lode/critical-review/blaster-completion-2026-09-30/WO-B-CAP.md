@@ -6,7 +6,8 @@ Incorporates `WORK-ORDER-COMMON.md` (all ten terms).
   driver consume the committed per-row timeout/profile authority, stop the
   blanket override, and stop reusing mutable log/workspace paths across
   invocations; hermetic tests with a faked `make`.
-- **Base commit:** `bbb008a4a669f4477c9a4f4ab2e53aa45c547d11`
+- **Base commit:** `d1e581825` (campaign dossier commit; code state identical
+  to the plan-verified `bbb008a4a` — the delta is docs-only)
 - **Worktree:** `~/Projects/zw3rk/cabol-blaster-bcap-20260930`
 - **Branch:** `blaster/bcap-20260930`
 - **Allowed writes:** `scripts/test_blaster_direct_matrix.sh`, new file

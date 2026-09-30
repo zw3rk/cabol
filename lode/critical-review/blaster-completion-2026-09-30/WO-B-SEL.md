@@ -7,7 +7,8 @@ Incorporates `WORK-ORDER-COMMON.md` (all ten terms).
   identifiers must abort the strict driver with a precise, located error
   naming every bad identifier, before any work runs. A set containing one
   valid and one unknown case must fail and name the unknown case.
-- **Base commit:** `bbb008a4a669f4477c9a4f4ab2e53aa45c547d11`
+- **Base commit:** `d1e581825` (campaign dossier commit; code state identical
+  to the plan-verified `bbb008a4a` — the delta is docs-only)
 - **Worktree:** `~/Projects/zw3rk/cabol-blaster-bsel-20260930`
 - **Branch:** `blaster/bsel-20260930` (already created from base)
 - **Allowed writes:** `scripts/test_blaster_ctf_strict.sh`,
