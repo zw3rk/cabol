@@ -216,9 +216,9 @@
             jq
           ];
         } ''
-          grep -q "0cc9b4604afc33eb3df9c1d44faeeadf63044869" ${./src/blaster_gen.ml}
-          grep -q "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0" ${./src/blaster_gen.ml}
-          grep -q "402f6d22c1fc42e6e26255faac77e15b2450e4ab" ${./src/blaster_gen.ml}
+          grep -q "0cc9b4604afc33eb3df9c1d44faeeadf63044869" ${./src/blaster_scaffold_internal.ml}
+          grep -q "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0" ${./src/blaster_scaffold_internal.ml}
+          grep -q "402f6d22c1fc42e6e26255faac77e15b2450e4ab" ${./src/blaster_scaffold_internal.ml}
           jq -e '
             .nodes."plutus-core-blaster".locked.rev == "0cc9b4604afc33eb3df9c1d44faeeadf63044869" and
             .nodes."cardano-ledger-api-blaster".locked.rev == "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0" and
