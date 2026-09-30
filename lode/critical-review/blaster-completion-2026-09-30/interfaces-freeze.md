@@ -199,11 +199,16 @@ Roles and per-role transitive-axiom rules (checked live at B5 via
   baseRevision, attempts:[{n, startedAt, command, profile, capSeconds,
   exitCode, outcome, logPath, receiptPath}], acceptedReceipt, evidenceDigest,
   axiomLog, notes}` plus top-level `{campaign, proofRevision, gates:{...}}`.
-- Campaign evidence root (durable, repo-tracked, referenced by canonical
+- Campaign evidence root (durable DISK retention, referenced by canonical
   receipts): `test/blaster_evidence/campaign-2026-09-30/<fixture-id>/`
   containing per-attempt `attempt-<n>/` dirs (bounded log copy, stamp
-  extraction, axiom log) — canonical receipts reference these repo-relative
-  paths so validation survives SCRATCH cleanup.
+  extraction, axiom log, per-attempt workspace). Controller amendment
+  (Wave-G freeze, 2026-09-30): the campaign root is GITIGNORED — attempt
+  trees under `test/` would otherwise trip §1's untracked-file dirty rule
+  and stale every stamp; canonical receipts in `test/blaster_evidence/`
+  remain tracked and reference these repo-relative paths, so validation
+  survives SCRATCH cleanup while retention is a documented on-disk policy
+  (the proof worktree retains the full tree for the campaign's lifetime).
 - Immutable attempts: a new attempt never writes into an existing attempt
   directory; failed retries append new `attempt-<n+1>`; the canonical Valid
   receipt and every referenced artifact remain byte-unchanged.

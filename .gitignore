@@ -72,3 +72,4 @@ SCRATCH/
 # Private live-composition receipts; regenerated from the staged candidate.
 test/family/d123_candidate_install.json
 test/family/d123_live_roots.json
+test/blaster_evidence/campaign-2026-09-30/
