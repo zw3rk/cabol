@@ -15,7 +15,7 @@
 # lake timeouts propagate 124.
 #
 # Usage:
-#   print_blaster_product_axioms.sh --workdir <attempt-workdir> \
+#   print_blaster_product_axioms.sh --workdir <attempt-workdir> --module <import-module> \
 #     --theorem <qualified-id> --role <role> \
 #     [--policy scripts/blaster_axiom_policy.json] --out <log>
 #
@@ -29,7 +29,7 @@ REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 
 usage() {
   cat >&2 <<'USAGE'
-usage: print_blaster_product_axioms.sh --workdir <attempt-workdir> \
+usage: print_blaster_product_axioms.sh --workdir <attempt-workdir> --module <import-module> \
          --theorem <qualified-id> --role <role> \
          [--policy scripts/blaster_axiom_policy.json] --out <log>
 
@@ -49,6 +49,7 @@ USAGE
 }
 
 WORKDIR=""
+MODULE=""
 THEOREM=""
 ROLE=""
 POLICY=""
@@ -65,6 +66,7 @@ need_value() { # need_value <flag> <next-argc>
 while [ $# -gt 0 ]; do
   case "$1" in
     --workdir) need_value "$1" "$#"; WORKDIR=$2; shift 2 ;;
+    --module) need_value "$1" "$#"; MODULE=$2; shift 2 ;;
     --theorem) need_value "$1" "$#"; THEOREM=$2; shift 2 ;;
     --role)    need_value "$1" "$#"; ROLE=$2; shift 2 ;;
     --policy)  need_value "$1" "$#"; POLICY=$2; shift 2 ;;
@@ -86,10 +88,12 @@ fail_use() { echo "FAIL: $1" >&2; usage; exit 2; }
   exit 1
 }
 [ -f "$POLICY" ] || { echo "FAIL: policy file missing: $POLICY" >&2; exit 1; }
-case "$THEOREM" in
-  *.*) : ;;
-  *) fail_use "--theorem must be a qualified id (module.name): $THEOREM" ;;
-esac
+# The generator emits TOP-LEVEL theorem declarations (no namespace block):
+# the printed declaration is the bare leanName (freeze §4 amendment), and
+# the module that must be imported comes from --module (manifest
+# leanTheorem.module). Wave-H smoke finding: deriving either from a dotted
+# id printed Unknown constants.
+[ -n "$MODULE" ] || fail_use "--module is required (the module importing the theorem)"
 
 # Pinned tool resolution (sibling-gate law): bare-PATH lake is not eligible.
 if [ -z "${BLASTER_NIX_PROOF_TOOLS:-}" ]; then
@@ -106,11 +110,6 @@ fi
 if [ ! -x "$LAKE" ]; then
   echo "FAIL: pinned lake is not executable: $LAKE" >&2
   exit 1
-fi
-
-MODULE=${THEOREM%.*}
-if [ -z "$MODULE" ] || [ "$MODULE" = "$THEOREM" ]; then
-  fail_use "--theorem must be a qualified id (module.name): $THEOREM"
 fi
 
 LIVE_TO=${BLASTER_AXIOM_LIVECHECK_TIMEOUT_SECONDS:-600}

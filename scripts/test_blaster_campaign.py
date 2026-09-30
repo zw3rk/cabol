@@ -322,10 +322,11 @@ exec "$@"
 # hard-requires BLASTER_NIX_PROOF_TOOLS with an executable bin/lake, and
 # LAKE — when set — must equal the pinned lake.
 set -euo pipefail
-workdir= theorem= role= policy= out=
+workdir= module= theorem= role= policy= out=
 while [ $# -gt 0 ]; do
   case "$1" in
     --workdir) workdir=$2; shift 2 ;;
+    --module) module=$2; shift 2 ;;
     --theorem) theorem=$2; shift 2 ;;
     --role) role=$2; shift 2 ;;
     --policy) policy=$2; shift 2 ;;
@@ -343,7 +344,8 @@ lake="${LAKE:-${BLASTER_NIX_PROOF_TOOLS}/bin/lake}"
   echo "fake axioms: LAKE must be ${BLASTER_NIX_PROOF_TOOLS}/bin/lake (got $lake)" >&2
   exit 1
 }
-printf '%s\\t%s\\t%s\\t%s\\t%s\\n' "$workdir" "$theorem" "$role" "$policy" "$out" \\
+: "${module:?fake axioms: --module is required (production law)}" >&2
+printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$workdir" "$module" "$theorem" "$role" "$policy" "$out" \\
   >> "${FAKE_DIR:?}/axioms.tsv"
 if [ -n "${FAKE_AXIOM_RC:-}" ]; then
   echo "fake axioms: induced failure" >&2
@@ -921,9 +923,10 @@ class CampaignTests(unittest.TestCase):
         self.assert_exit(proc, 0, fid)
         axioms = self.scratch.record_lines("axioms.tsv")
         self.assertEqual(len(axioms), 1, "live-check must run exactly once per row")
-        workdir, theorem, role, policy, out = axioms[0].split("\t")
+        workdir, module, theorem, role, policy, out = axioms[0].split("\t")
         self.assertTrue(workdir.endswith(f"{fid}.blaster"), workdir)
-        self.assertEqual(theorem, theorem_id(fid), "theorem id from manifest leanTheorem")
+        self.assertEqual(module, "CabolBlaster.Theorems", module)
+        self.assertEqual(theorem, theorem_id(fid), "theorem id from manifest leanName")
         self.assertEqual(role, "product-final")
         self.assertTrue(policy.endswith("scripts/blaster_axiom_policy.json"), policy)
         attempt_dir_rel = CAMPAIGN_ROOT_REL / fid / "attempt-1"
@@ -1005,7 +1008,7 @@ class CampaignTests(unittest.TestCase):
         workdir_arg = self.scratch.record_lines("axioms.tsv")[0].split("\t")[0]
         workspace = str(Path(workdir_arg).parent)
         self.assertNotIn(workspace, log_arg)
-        axiom_out = self.scratch.record_lines("axioms.tsv")[0].split("\t")[4]
+        axiom_out = self.scratch.record_lines("axioms.tsv")[0].split("\t")[5]
         self.assertEqual(Path(axiom_out), attempt_dir_rel / "axiom.log")
 
     def test_manifest_ambiguity_fails_closed(self):

@@ -349,11 +349,19 @@ else
   PASS=$((PASS + 1)); echo "ok: C1b no bare-PATH lake resolution"
 fi
 
-for miss in --workdir --theorem --role --out; do
-  run_fail "C2 argv validation rejects missing $miss" \
-    bash "$LIVE" --workdir "$SCRATCH" --theorem T --role product-final \
-      --out "$SCRATCH/x.log"
+all_args=(--workdir "$SCRATCH" --module CabolBlaster.Theorems --theorem thm_ok --role product-final --out "$SCRATCH/x.log")
+for miss in --workdir --module --theorem --role --out; do
+  args=()
+  skip=0
+  for a in "${all_args[@]}"; do
+    if [ "$skip" -eq 1 ]; then skip=0; continue; fi
+    if [ "$a" = "$miss" ]; then skip=1; continue; fi
+    args+=("$a")
+  done
+  run_fail "C2 argv validation rejects missing $miss" bash "$LIVE" "${args[@]}"
 done
+# (bare-name acceptance is exercised by the fake-lake section below, where
+# the workdir has the packages dir; the argv loop above only proves refusal)
 run_fail "C2b unknown flag rejected" \
   bash "$LIVE" --frobnicate
 
@@ -387,7 +395,7 @@ shim_case() { # shim_case <name> <expect> <role> <theorem> <rc> <body-file> [ext
   LIVECHECK_WORKDIR="$FAKE_WD" \
   LIVECHECK_SHIM_RC="$rc" \
   BLASTER_NIX_PROOF_TOOLS="$TOOLS" \
-    bash "$LIVE" --workdir "$FAKE_WD" --theorem "$thm" --role "$role" \
+    bash "$LIVE" --workdir "$FAKE_WD" --module CabolBlaster.Theorems --theorem "$thm" --role "$role" \
       --policy "$POLICY" --out "$SCRATCH/live-out.log" "$@" \
     >"$SCRATCH/live-run.log" 2>&1
   report "$name" "$expect" $? "$SCRATCH/live-run.log"
@@ -442,7 +450,7 @@ shim_case "C10 role/target mismatch fails closed" fail product-final \
 
 # C11: pinned-tool law — no BLASTER_NIX_PROOF_TOOLS, no run.
 env -u BLASTER_NIX_PROOF_TOOLS -u LAKE PATH="$TOOLS/bin:$PATH" \
-  bash "$LIVE" --workdir "$FAKE_WD" --theorem CabolBlaster.Theorems.thm_ok \
+  bash "$LIVE" --workdir "$FAKE_WD" --module CabolBlaster.Theorems --theorem CabolBlaster.Theorems.thm_ok \
     --role product-final --policy "$POLICY" --out "$SCRATCH/live-out.log" \
   >"$SCRATCH/c11.log" 2>&1
 report "C11 missing BLASTER_NIX_PROOF_TOOLS fails even with lake on PATH" \
@@ -451,14 +459,14 @@ grep_fail "C11 names the pinned-tools remedy" \
   "BLASTER_NIX_PROOF_TOOLS" "$SCRATCH/c11.log"
 
 LAKE="$TOOLS/bin/other-lake" BLASTER_NIX_PROOF_TOOLS="$TOOLS" \
-  bash "$LIVE" --workdir "$FAKE_WD" --theorem CabolBlaster.Theorems.thm_ok \
+  bash "$LIVE" --workdir "$FAKE_WD" --module CabolBlaster.Theorems --theorem CabolBlaster.Theorems.thm_ok \
     --role product-final --policy "$POLICY" --out "$SCRATCH/live-out.log" \
   >"$SCRATCH/c12.log" 2>&1
 report "C12 LAKE not equal to pinned path fails" fail $? "$SCRATCH/c12.log"
 
 run_fail "C13 unusable workdir (no .lake packages) fails" \
   env BLASTER_NIX_PROOF_TOOLS="$TOOLS" \
-    bash "$LIVE" --workdir "$SCRATCH/nowhere" \
+    bash "$LIVE" --workdir "$SCRATCH/nowhere" --module CabolBlaster.Theorems \
       --theorem CabolBlaster.Theorems.thm_ok --role product-final \
       --policy "$POLICY" --out "$SCRATCH/live-out.log"
 

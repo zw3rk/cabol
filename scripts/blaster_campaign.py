@@ -468,6 +468,21 @@ def classify_make_run(runner_exit: int, log_text: str) -> str:
     return "error"
 
 
+def manifest_lean_module(project_dir: Path) -> str:
+    """Import module (manifest leanTheorem.module) for the live check."""
+    manifest_path = project_dir / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    sources = manifest.get("sourceTheorems")
+    if isinstance(sources, list) and len(sources) == 1 and isinstance(sources[0], dict):
+        lean = sources[0].get("leanTheorem")
+        if isinstance(lean, dict):
+            return str(lean.get("module") or "")
+    return ""
+
+
 def extract_theorem_id(project_dir: Path) -> tuple[str | None, str | None]:
     """Per-row product-final qualified id: exactly one sourceTheorems entry
     with leanTheorem module + name (interfaces-freeze §4), else fail closed."""
@@ -501,7 +516,7 @@ def extract_theorem_id(project_dir: Path) -> tuple[str | None, str | None]:
     lean_name = sources[0].get("leanName") if isinstance(sources[0], dict) else None
     if not isinstance(lean_name, str) or not lean_name:
         return None, "sourceTheorems entry has no leanName"
-    return lean_name, None
+    return lean_name, None  # (bare declaration id; module read separately)
 
 
 class CampaignDriver:
@@ -789,6 +804,7 @@ class CampaignDriver:
         with the row's TSV cap (G4 P2-1; the subprocess timeout below is
         only a safety net), forward its outputs to the writer."""
         theorem_id, reason = extract_theorem_id(project)
+        import_module = manifest_lean_module(project)
         if theorem_id is None:
             return None, None, reason
         axiom_out = attempt_dir / "axiom.log"
@@ -802,6 +818,8 @@ class CampaignDriver:
                     "--",
                     "bash",
                     str(self.repo / LIVE_CHECK_REL),
+                    "--module",
+                    import_module,
                     "--workdir",
                     str(project),
                     "--theorem",
