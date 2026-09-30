@@ -1,0 +1,6 @@
+1085c9045bc9aa72252eb9621b904ef17fe03f246bbc71abaf3fe430fab74250  examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/CU-145-plutus-apps-use-case-multisig-state-mach.clog
+93a934b5ae18696d6603d1393221ff367e693a7359157fc0fe989e260d637d2f  examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.karda
+880bd40f879da21d39881f5ff9152ff61f2f462a7ed75d74673b54a9e6c76b85  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/MultiSigStateMachine.hs
+5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/liquidity_pool.py
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda

@@ -104,7 +104,7 @@
 / below and in the lane limitations, not approximated by a
 / surrogate.
 /
-/ Net acceptance relation: strictly weaker than the source -- the
+/ Net acceptance relation: strictly stronger than the source -- the
 / artifact admits no spend, while the source admits licensed,
 / correctly balanced add-liquidity, remove-liquidity, swap, and
 / upgrade spends over a pool UTxO.

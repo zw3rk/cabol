@@ -26,7 +26,9 @@
 / interval containment (contains(make_from(deadline), valid_range)) is
 / expressed with the documented tx[`validity;`from] checked view (the
 / effective finite lower bound: closed t -> t, open t -> t+1, infinite
-/ bounds reject), which is verdict-equivalent to that containment. The
+/ bounds reject): exact for closed finite lower bounds and open bounds
+/ with limit >= deadline; one tick permissive at an open lower bound of
+/ exactly deadline-1 (T-31 review, recorded in LIMITATIONS). The
 / source's beneficiary: bytes is the payment-key hash role; it travels
 / as the locked PubKeyHash field of VestingDatumV1.VestingDatum, whose
 / single-constructor shape matches the source's VestingParams.

@@ -348,7 +348,51 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   - **T-28 open-obligation set now 15 rows**: 13 user-promoted-untranslated (CC-0062, 0081,
     114, 115, 128, 133, 160, 161, 163, 165, 226, 235, 236) + 2 escalated fall-throughs
     (CC-0083, CC-0181). User decision pending: makeup wave or explicit revocation/deferral
-    per row.
+    per row. (Supersedes the T-25 census bullet above, which records the pre-adjudication
+    class split.)
+
+## Stage 9 — Closure (T-29/T-30 done above; T-31 final review) — 2026-09-30
+
+- **T-31 final independent senior review COMPLETE** (9 legs, dwfrun-de722f9a, GLM-5.3,
+  dossiers reviews/t31-final/): **6 ACCEPT / 3 REVISE / 0 REJECT**. Deterministic sample:
+  2 cells per wave (pilot + W1..W6, wave membership derived from the selection docs — the
+  script gate caught and fixed a catalogue-tag misattribution before submission) + 3-unit
+  cross-language consistency + disposition-honesty audit.
+- ACCEPT legs: W1/W2/W3/W5/W6 samples all clean on fresh six-class re-scores (provenance
+  sha256 + mechanical gate reproduction + full source reads; valuable non-blocking
+  conventions recorded: 63 lane-id header/coverage mismatches are all zero-padding
+  normalization; authoring-date vs revise-date header practice is settled; reviewer:queued
+  header practice with ledger-recorded acceptance is the settled A12 reading). The
+  disposition-honesty leg passed on a full-population verification: all 113 t27_verdict
+  fields join the 7 T-27 dossiers bijectively with ZERO mismatches; adjudication facts
+  independently re-verified on the pinned corpus; the 15-row T-28 set confirmed complete
+  (240 = 113 + 127 accounting closes exactly).
+- REVISE legs, all corrections applied by the controller (post-acceptance fixes on the
+  CU-130-karda precedent; comment-only; digests re-gated into coverage as controller_fix):
+  1. CU-103 karda: KRD-17 net-relation sentence inverted — 'strictly weaker' where the 0b
+     reject-all posture is strictly STRONGER (campaign convention + this unit's own four
+     sibling sections); one word corrected in artifact header and LIMITATIONS (sample-W4
+     dossier).
+  2. CU-112 karda: the deadline-guard 'verdict-equivalent' claim overstated — the checked
+     view is one tick permissive at an open lower bound of exactly deadline-1 (opshin
+     interval.py:67-83; sibling records already disclosed the corner) and rejects a
+     degenerate +inf lower bound where contains() returns True; comment and LIMITATIONS
+     restated precisely; the spelled guard itself unchanged (KRD-16-pinned DO spelling)
+     (sample-pilot dossier).
+  3. Consistency leg (CU-214 + CU-031): two units shipped per-language posture splits that
+     were disclosed per cell but never reconciled at unit level (CU-214's w5-r1 O-2 open
+     item was never discharged). Controller adjudication: option (a) — unit-level
+     reconciliation notes recorded in both units' LIMITATIONS.md endorsing the disclosed
+     splits with their security/liveness trade-offs (CU-214: cardalog rewardVote fail-open
+     vs four fail-closed; pascard recoverExpired fail-open vs three fail-closed. CU-031:
+     cabol ExecuteTx continuation fail-closed vs four accept-on-owner-signature; owner
+     carrier splits). Harmonization to fail-closed remains available to any future revise.
+- Dispositions-leg minors applied: CC-0082's note now records the in-repo Apache-2.0
+  plutus-tx/LICENSE.md fact (the corpus-recorded gate still fails; defer-pending-user
+  stands); CC-0181's deciding_rule names the 9 translated Marlowe siblings precisely.
+  Known stale records intentionally left (documented here): catalogue-map.jsonl
+  disposition/completeness fields for CC-0165/0181/0237 predate the T-27 adjudication —
+  dispositions.jsonl + this file are the corrected record of note.
 - **T-29 registry↔filesystem reconciliation PASSED**: 635 artifacts on disk ↔ 635 registry
   rows 1:1, zero digest drift, all unit docs (SOURCE/LIMITATIONS/VERIFICATION ×127) present.
 - **T-30 whole-campaign matrix PASSED at final HEAD**: all 635 artifacts re-parsed through

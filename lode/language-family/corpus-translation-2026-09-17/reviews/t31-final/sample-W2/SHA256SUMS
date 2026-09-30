@@ -1,0 +1,16 @@
+# T-31 final spot-audit sample-W2 — inputs reviewed (sha256, computed 2026-09-30 by GLM-5.3 reviewer)
+ac44909cd5806b8688357a35ad226f84e2825f31780ff1eb7aba5727351b21f3  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.cabol
+8980672abeb9841547ea5b79a0cb703bd6fa997fcd00d3122d87fd45b9e06c4b  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/SOURCE.md
+c09397ee6b7b240ea015b771b343e1e12989f06fc1c7af772e6721cb2e1f33d1  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/LIMITATIONS.md
+4c4d3f1a510e276b669dccc9eea2536778d52c87d6ca38bedbf528d3c1fb39bc  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/VERIFICATION.md
+e66fadb435e705e4b342fa3bc240d8cec63aa845c6b52eacdfe1a08283bfc42e  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.karda
+c9362a711fd341c75381ffe30b30f0a5a5e4241e72ece91f93ecef8fddb16314  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/SOURCE.md
+ee93e74ec0dacc1832ef9544d5be513e4b0997e494d84e324bac5a781d4b87dc  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/LIMITATIONS.md
+002a9c32829480071d07c503c437197accf97ea30589381ac194937cd3a142d8  examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/VERIFICATION.md
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/bet/fullstack/scalus/BettingValidator.scala
+b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/crowdfund/fullstack/scalus/Crowdfunding.scala
