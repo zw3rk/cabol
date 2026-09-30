@@ -275,11 +275,15 @@ UL_V2_FIELDS = frozenset(
     }
 )
 
-# C1-sealed stamp/completion extensions (interfaces-freeze §1/§3.1). Status
-# core-validates the stripped records with blaster_provenance and validates the
-# extensions here, so pre- and post-C1 seals classify identically.
-STAMP_EXTENSION_KEYS = ("toolIdentity", "deepPin")
-COMPLETION_EXTENSION_KEYS = ("toolIdentityDigest",)
+# Optional C1 stamp extension (interfaces-freeze §3.1). deepPin is the only
+# extension: freeze v1.1 §1 seals toolIdentity into the provenance stamp and
+# toolIdentityDigest into the completion record proper, and blaster_provenance's
+# core validators (REQUIRED_STAMP_KEYS / validate_completion) require both —
+# stripping them here would fail core validation for every C1-conforming seal
+# (union defect C-INT). Status core-validates the stripped stamp with
+# blaster_provenance and validates the deepPin extension here.
+STAMP_EXTENSION_KEYS = ("deepPin",)
+COMPLETION_EXTENSION_KEYS = ()
 COMPLETION_CORE_FIELDS = frozenset(
     {
         "schema", "phase", "outcome", "runnerExit", "evidenceEligible",
