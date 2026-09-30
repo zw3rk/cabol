@@ -269,9 +269,9 @@ PASS (39 sources); property exit codes proven both directions
   comparison gate stays advisory — the required-flip is controller-owned;
   ledger-v9 / ZKIR 2.2 retarget remains policy-frozen
   (observed-not-selected, `official_external_contract.ml:32-37`); MZK-P
-  NEEDS-PROPERTY — broader map read-modify scenarios and shrink integration
-  (6 families), both deferred with written prescriptions (owner:
-  property-harness owner, controller to assign).
+  read-modify scenarios + shrink integration shipped R11 (`a3af3e423`,
+  `4c0e3dd9a`) — the residual is the 6 identity payload families deferred
+  as beyond the minimal contract (enumerated in `MIDNIGHT_NEXT.md` S6).
 
 ## Feature Status Legend
 
