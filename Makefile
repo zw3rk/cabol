@@ -1021,6 +1021,8 @@ test-blaster-fast-integration: ## Nix-requiring Blaster checks; realizes .#blast
 	echo "== blaster-fast-integration: nix proof tools realized =="; \
 	echo "$$tools"
 	@$(MAKE) --no-print-directory test-blaster-evidence-freshness
+	@echo "== blaster-fast-integration: official nix tool identity + Make wiring =="
+	@timeout 300 python3 ./scripts/test_blaster_evidence_freshness_nix.py
 
 test-blaster-universal-lift-rebuild: ## Durable UniversalLift rebuild for residual banks (U1); pass BANKS="01 04" for subset
 	@dune build src/cabol.exe
