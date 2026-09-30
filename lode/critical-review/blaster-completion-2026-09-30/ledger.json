@@ -257,10 +257,11 @@
         "scripts/test_blaster_status_v3_unit.py",
         "scripts/test_blaster_status_fixtures/"
       ],
-      "status": "running",
+      "status": "integrated",
       "workflowRun": "dwfrun-1a21c583-4e4d-4e5f-94e5-160a30e00f3e",
       "resultCommit": null,
-      "verdict": null
+      "verdict": "ACCEPT (union battery green; formula unified writer=classifier)",
+      "integratedCommit": "c053b6dec"
     }
   },
   "rows": [
