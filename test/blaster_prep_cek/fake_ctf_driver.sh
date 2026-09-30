@@ -16,7 +16,7 @@ case ${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES-unset}:${BLASTER_LAKE_PREP_CEK_LE
   *) profile=invalid ;;
 esac
 
-printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
   "${BLASTER_CTF_CASES-unset}" \
   "$profile" \
   "${BLASTER_LAKE_TIMEOUT_SECONDS-unset}" \
@@ -30,4 +30,8 @@ printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
   "${BLASTER_CTF_OPTIMIZATION_LEVEL-unset}" \
   "${BLASTER_CTF_PREP_FUEL-unset}" \
   "${BLASTER_CTF_SOLVER_TIMEOUT-unset}" \
-  "${BLASTER_LAKE_PREP_CEK_PATCH-unset}" >> "$record"
+  "${BLASTER_LAKE_PREP_CEK_PATCH-unset}" \
+  "${BLASTER_NIX_PROOF_TOOLS-unset}" \
+  "${LAKE-unset}" \
+  "${BLASTER_CTF_WORKDIR-unset}" \
+  "${BLASTER_CTF_MATRIX_DRIVER-unset}" >> "$record"

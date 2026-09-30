@@ -27,6 +27,12 @@ driver_record=${4:-}
   fail "committed manifest runner is missing"
 [ -n "${BLASTER_NIX_DEPS:-}" ] || fail "BLASTER_NIX_DEPS is required"
 [ -n "${LAKE:-}" ] || fail "LAKE is required"
+# Every matrix row targets CabolBlaster.Theorems, so every row is
+# evidence-bearing: the pinned proof-tool identity must be present and its
+# Lake must be the matching one (run_blaster_manifest.sh resolve_blaster_proof_tool).
+[ -n "${BLASTER_NIX_PROOF_TOOLS:-}" ] || fail "BLASTER_NIX_PROOF_TOOLS is required"
+[ "$LAKE" = "$BLASTER_NIX_PROOF_TOOLS/bin/lake" ] ||
+  fail "LAKE must be \$BLASTER_NIX_PROOF_TOOLS/bin/lake for evidence-bearing matrix rows"
 
 run_case() {
   local label=$1
@@ -69,6 +75,7 @@ run_case() {
     HOME="${HOME:-/nonexistent}" \
     TMPDIR="${TMPDIR:-/tmp}" \
     BLASTER_NIX_DEPS="$BLASTER_NIX_DEPS" \
+    BLASTER_NIX_PROOF_TOOLS="$BLASTER_NIX_PROOF_TOOLS" \
     LAKE="$LAKE" \
     CABOL="$repo_root/_build/default/src/cabol.exe" \
     BLASTER_MANIFEST_RUNNER="$repo_root/scripts/run_blaster_manifest.sh" \
