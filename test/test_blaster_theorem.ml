@@ -19669,14 +19669,6 @@ let test_generated_selected_reference_input_fields _ =
   let program = parse selected_reference_input_fields_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
-  List.iter
-    (fun line ->
-      if line <> "" then
-        let pat = "DatumFromList" in
-        let pl = String.length pat and ll = String.length line in
-        let rec go i = i + pl <= ll && (String.sub line i pl = pat || go (i + 1)) in
-        if go 0 then print_endline ("DUMP2: " ^ line))
-    (String.split_on_char '\n' spec);
   let lean =
     Cabol_blaster.Blaster_gen.lean_source
       ~program
