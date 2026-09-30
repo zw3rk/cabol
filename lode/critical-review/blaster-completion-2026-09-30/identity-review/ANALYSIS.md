@@ -77,3 +77,14 @@ nothing unexplained remains. Repin acceptance, in order:
    exit 0 against the repinned file (header line + row order preserved).
 Repin executes ONLY after Muse G5-r2 ACCEPT. Post-B4: identity joins the
 fast aggregate as a required gate (G5 P3-2, tracked).
+
+## Round-2 addendum (post-D-INT regeneration)
+
+Candidates regenerated at the post-D-INT revision (D-INT = G3 P2-1/P2-2).
+Fresh diff pack in `r2/`. Census UNCHANGED in shape: 22×6, ctf-08×8,
+ctf-09×4, zero added/removed files. D-INT's edits modify only the CONTENT of
+already-classified hunks: the Spec prelude's `cabolDataListTail` arm
+(`Data.List (_ :: tail)`, empty fails like CEK — appears in the 24/24
+prelude hunk) and ctf-08's precondition guard text (`Data.Constr _ fields`,
+shape-only). No new file class; no new attribution needed beyond naming
+D-INT (commit 5ac30416d) alongside D2b in classes 1–2.
