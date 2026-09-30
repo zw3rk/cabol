@@ -124,6 +124,8 @@ class SyntheticRepo:
             path.write_bytes(content) if mode == "wb" else path.write_text(
                 content, encoding="utf-8"
             )
+            # The v3 seal requires the generator to be executable.
+            path.chmod(0o755)
 
         # --- CABOL sources ----------------------------------------------------
         self.product_source = self.root / "test" / "contracts" / "product.cabol"
@@ -354,6 +356,7 @@ class SyntheticRepo:
                 repo=self.root,
                 prep_cek_patch=self.patch,
                 proof_tool_identity=self.proof_tool_identity,
+                generator=self.generator,
             )
 
     def _write_theorems_olean(self) -> None:
@@ -368,6 +371,7 @@ class SyntheticRepo:
                 repo=self.root,
                 prep_cek_patch=self.patch,
                 proof_tool_identity=self.proof_tool_identity,
+                generator=self.generator,
                 provenance_digest_value=blaster_provenance.provenance_digest(
                     provenance
                 ),
