@@ -179,6 +179,68 @@ and orders the flip.
 - **S6 target-evolution buffer:** out of scope for this line ("needs
   v3/ledger-8"); folds into the retarget round when policy unfreezes.
 
+## 6. R7 unrolled PERFORM loops never converge — OPEN BUG (found by Lane E smoke, 2026-09-30)
+
+**Limitation:** the unrolled `PERFORM VARYING`/`UNTIL` exec-IR (and, if
+the wire program shares the shape, the ZKIR circuits equally) never
+converges for ANY inputs. Mechanism (traced to values by Lane E,
+`midnight-direct-executor-2026-09-30` EVIDENCE §5): the UNTIL test
+samples `idx` before the `FROM start` assign in program order, so the
+test folds to a loop-invariant; all 512 unrolled iterations evaluate
+against the stale sample and the `PERFORM-UNROLL-LIMIT` guard always
+fires. Minimal repro: `r7_dyn_varying` with `[9,1,5]` (COBOL
+TEST-BEFORE would run zero iterations). Affects `r7_dyn_varying`,
+`r7_dyn_until`, `r7_dyn_if_defer` (same shape). Golden tests pass
+because they pin artifacts, not runtime behavior.
+
+**Open question (controller-owned):** backend unroller shape (ZKIR side
+affected equally — verify via zkir VM run) vs Lane R interleave order
+(`>` row's closure emitted before the idx-init assign). Not blocking
+the direct-deploy programme (bulletin board has no loops); loop-family
+promotion to any on-chain use is blocked until resolved.
+
+**Unblock condition:** fix the stale-sample ordering (whichever layer
+owns it) + a zkir-VM/exec-IR convergence test for the three families.
+
+## 7. Direct-backend ledger-circuit shape is not provable by deployed proof-server — RESOLVED (Lane S, 2026-10-01)
+
+**Was:** CABOL's direct-ZKIR bulletin-board circuits were structurally
+unbindable by proof-server 8.0.3 (`/check` and `/prove` HTTP 400 against
+G1 key material; `num_inputs` 6 vs 3, no `public_input`/`private_input`,
+4 vs 45 `declare_pub_input` — Lane P finding,
+`lode/critical-review/midnight-direct-proving-2026-09-30/` EVIDENCE §2).
+
+**Resolution (Lane S, dossier
+`lode/critical-review/midnight-circuit-shape-2026-09-30/`):** the direct
+emitter's ledger-circuit lowering was reshaped to the transcript-binding
+discipline compactc uses, with binding rules derived from pinned upstream
+source (`ir_vm.rs:221`, `ir.rs:430/439/194/111-116`, `ops.rs:427-430`,
+`fab.rs:504/581/588`). The transcript skeleton now matches compactc
+0.31.1 exactly (`post_message`: 45 declares / 12 pi_skips / 1+2
+public+private transcript inputs, `num_inputs` 3; `clear_message`:
+55/15/3+2, `num_inputs` 0). All three circuits proven PER CIRCUIT
+against real proof-server 8.0.3 with fresh key material
+(`layout-v2/`, SHA256SUMS 9/9): `post_message` /check 200 (12 nulls) +
+/prove 200 (4508 B versioned), `clear_message` /check 200 (15 nulls) +
+/prove 200, `commit` /check 200 ([None], byte-identical to Lane K's
+digest) + /prove 200. Verbatim response bytes + digests on disk under
+`build/midnight-direct/shape/`; suite 712 tried / 0 failures (test-31
+WO-excepted 600s timeout, solo-green in 1309s); Lane R cross-check and
+goldens green throughout; controller independently re-verified evidence
+bytes, citations, digests, build, and suite.
+
+**Principled carve-outs (not blockers):** index-access over a
+transcript-bound value and any circuit containing a map insert stay on
+the legacy emission path (E-20 byte-split pin preserved; a mixed
+transcript/map output leg would be incoherent — map-ABI remains honestly
+partial per Lane R).
+
+**Residual action (G4):** Lane D's G2 devnet deployment embedded VKs
+from the unprovable producer chain — redeploy with `layout-v2` key
+material as part of the G4 full-cycle gate. Review-process lesson
+recorded in Lane P: gate acceptance is per-circuit, no
+green-by-assumption.
+
 ---
 
 **Summary:** everything implementable against the pinned, stable,

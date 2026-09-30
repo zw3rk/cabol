@@ -232,6 +232,7 @@ val official_serializer_pin_from_file :
 val official_serializer_pin_path_from_sources :
   ?cli_path:string -> ?env_path:string -> unit -> string option
 val official_serializer_pin_path_from_env : unit -> string option
+val ir_minor_version_from_env : unit -> int
 val official_serializer_pin_failures : official_serializer_pin -> string list
 val official_serializer_pin_validation_json :
   official_serializer_pin option ->
@@ -923,6 +924,8 @@ type ir_source_emit_context = {
   wire_uint_ranges : (string, uint_range) Hashtbl.t;
   wire_byte_constants : (string, string) Hashtbl.t;
   map_lookup_selected_entry_commitment_indices : (string, int list) Hashtbl.t;
+  mutable transcript_binding_model : bool;
+  write_value_indices : (string, int list) Hashtbl.t;
   map_lookup_membership_proof_indices : (string, int list) Hashtbl.t;
   map_lookup_selected_value_membership_binding_indices :
     (string, int list) Hashtbl.t;
@@ -1738,6 +1741,7 @@ val official_ir_source_candidate_json :
   contract:string ->
   ?search_index_compacts:string list ->
   ?source_shape_blockers:string list ->
+  ?ledger_cells:(string * int) list ->
   circuit -> official_ir_source_candidate
 val official_ir_source_candidate_validation_json :
   circuit:circuit ->
@@ -1764,6 +1768,7 @@ val circuit_official_text_candidate_json :
   source_official_emitter:string ->
   ?search_index_compacts:string list ->
   ?source_shape_blockers:string list ->
+  ?ledger_cells:(string * int) list ->
   circuit -> [> `Assoc of (string * Yojson.Safe.t) list ]
 val official_text_status :
   [> `Assoc of (string * [> `Bool of bool ]) list ] list -> string

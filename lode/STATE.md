@@ -258,8 +258,29 @@ witness points, transcript ordering, queryLedgerState-only cost model)
 from the same AST/wire program as the ZKIR emitter; 13 golden families
 ready (map_insert_abi honestly partial); soundness fix for shared
 ledger-reference rows (per-encounter duplication). Suite 711/712 (1
-known pre-existing timeout). Next: Lane E (generic JS executor, LARGE),
-then Lane P (proof plumbing) → G3 conformance → G4 full cycle.
+known pre-existing timeout). Lane E (2026-09-30, dossier
+`midnight-direct-executor-2026-09-30`, gate G3 GREEN): generic JS
+executor `cabol-compact-executor` shipped — 7/7 conformance cases match
+the compactc oracle (transcripts + gasCost, negatives included);
+controller independently re-ran the differential GREEN. Lane P
+(2026-09-30, dossier `midnight-direct-proving-2026-09-30`): proof
+plumbing fully proven through wired providers (real 4508-B
+`midnight:proof-versioned:` proof in 4.0s; Lane E preimages
+server-valid; BB-POST-001 negative short-circuits client-side with zero
+server contact) — and found G1's bboard key material unprovable
+(circuit-shape mismatch vs compactc; recorded as CURRENT-LIMITATIONS
+§7). Lane S (2026-10-01, dossier
+`midnight-circuit-shape-2026-09-30`, §7 RESOLVED): direct emitter
+reshaped to compactc's transcript-binding discipline (source-cited:
+`ir_vm.rs:221`, `ir.rs:430/439/194`, `ops.rs:427-430`, `fab.rs`); the
+transcript skeleton now matches compactc 0.31.1 exactly and all three
+circuits (`post_message`, `clear_message`, `commit`) prove PER CIRCUIT
+against real proof-server 8.0.3 (/check 200 with all-null pi_skip
+vectors + /prove 200 4508-B versioned proofs, verbatim bytes on disk).
+Fresh `layout-v2/` key material delivered (SHA256SUMS 9/9). Suite
+712/712 (test-31 WO-excepted timeout, solo-green); Lane R cross-check
+green. Next: G4 full compactc-free devnet cycle with real proofs, then
+Lane X (packaging/policy) and Lane V (parity) → G5 Preprod.
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,

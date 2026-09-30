@@ -416,6 +416,33 @@ let assert_not_contains label needle haystack =
        false
      with Not_found -> true)
 
+(* Lane S: transcript write blocks repeat per selected target; count literal
+   occurrences to pin multiplicities. *)
+let count_occurrences needle haystack =
+  let re = Str.regexp_string needle in
+  let rec loop pos acc =
+    match Str.search_forward re haystack pos with
+    | next -> loop (next + max 1 (String.length needle)) (acc + 1)
+    | exception Not_found -> acc
+  in
+  loop 0 0
+
+let assert_count_contains label needle expected haystack =
+  assert_equal ~msg:label
+    ~printer:string_of_int expected
+    (count_occurrences needle haystack)
+
+(* Lane S: the IR minor version follows CABOL_MIDNIGHT_IR_MINOR (Lane K flag:
+   "0" -> IR 2.0 for proof-server 8.0.3, otherwise 2.1). Tests that pin the
+   version must expect the env-driven value so the suite stays green under
+   both invocations. *)
+let expected_ir_version_json () =
+  Printf.sprintf {|"version": { "major": 2, "minor": %d }|}
+    (Cabol_midnight.Direct_zkir_emit.ir_minor_version_from_env ())
+
+let assert_ir_version label haystack =
+  assert_contains label (expected_ir_version_json ()) haystack
+
 let content_digest_json content =
   Printf.sprintf {|"contentDigest": "%s"|}
     (Digest.to_hex (Digest.string content))
@@ -1850,7 +1877,9 @@ let test_midnight_artifacts_are_written _ =
     "direct-zkir/official-text/post_message.ir-source-v2.zkir.map.json"
     (json_string_field "officialIrSourceJsonCandidateMapPath"
        post_official_text_row);
-  assert_equal ~msg:"post message IrSource input count" 6
+  (* Lane S: num_inputs covers the public input leg only; the ledger
+     read and witness arrive via transcript vectors. *)
+  assert_equal ~msg:"post message IrSource input count" 3
     (json_int_field "officialIrSourceJsonCandidateNumInputs"
        post_official_text_row);
   assert_equal ~msg:"post message IrSource blockers" 0
@@ -1898,7 +1927,7 @@ let test_midnight_artifacts_are_written _ =
     "direct-zkir/official-text/clear_message.ir-source-v2.zkir.map.json"
     (json_string_field "officialIrSourceJsonCandidateMapPath"
        clear_official_text_row);
-  assert_equal ~msg:"clear message IrSource input count" 5
+  assert_equal ~msg:"clear message IrSource input count" 0
     (json_int_field "officialIrSourceJsonCandidateNumInputs"
        clear_official_text_row);
   assert_equal ~msg:"clear message IrSource blockers" 0
@@ -1977,16 +2006,31 @@ let test_midnight_artifacts_are_written _ =
            | None -> false)
     |> List.length
   in
-  assert_equal ~msg:"post IrSource input count" 6
+  (* Lane S: transcript binding — 3 public inputs; 1 ledger read + 3
+     ledger writes declared as query programs; the output leg carries the
+     return value only. *)
+  assert_equal ~msg:"post IrSource input count" 3
     (json_int_field "num_inputs" post_ir_source_json);
-  assert_equal ~msg:"post IrSource declares public chunks only" 4
+  assert_equal ~msg:"post IrSource declares transcript program inputs" 45
     (post_ir_source_op_count "declare_pub_input");
   assert_equal ~msg:"post IrSource emits one reject guard assertion" 1
     (post_ir_source_op_count "assert");
   assert_equal ~msg:"post IrSource computes one persistent hash" 1
     (post_ir_source_op_count "persistent_hash");
-  assert_equal ~msg:"post IrSource emits six ledger output chunks" 6
+  assert_equal ~msg:"post IrSource emits no legacy ledger outputs" 0
     (post_ir_source_op_count "output");
+  assert_count_contains "post IrSource declares one dup read op"
+    {|{ "op": "load_imm", "imm": "30" }|} 1 post_ir_source;
+  assert_count_contains "post IrSource declares one idx read op"
+    {|{ "op": "load_imm", "imm": "50" }|} 1 post_ir_source;
+  assert_count_contains "post IrSource declares one popeq read op"
+    {|{ "op": "load_imm", "imm": "0C" }|} 1 post_ir_source;
+  assert_count_contains "post IrSource declares three push header ops"
+    {|{ "op": "load_imm", "imm": "10" }|} 3 post_ir_source;
+  assert_count_contains "post IrSource declares three push value ops"
+    {|{ "op": "load_imm", "imm": "11" }|} 3 post_ir_source;
+  assert_count_contains "post IrSource declares three ins seal ops"
+    {|{ "op": "load_imm", "imm": "91" }|} 3 post_ir_source;
   let post_ir_source_map =
     read_file
       (Filename.concat dir
@@ -1996,17 +2040,17 @@ let test_midnight_artifacts_are_written _ =
     {|"bindingKind": "witness-callback-return-private-input"|}
     post_ir_source_map;
   assert_contains "post IrSource map keeps witness chunks private"
-    {|"fieldIndices": [ 4, 5 ]|} post_ir_source_map;
+    {|"fieldIndices": [ 13, 14 ]|} post_ir_source_map;
   assert_contains "post IrSource map maps reject guard to branch assert"
     {|"wireOpcode": "wire.branch"|} post_ir_source_map;
   assert_contains "post IrSource map records assert instruction"
     {|"op": "assert"|} post_ir_source_map;
-  assert_contains "post IrSource map labels status output"
-    {|"outputValueName": "board_status"|} post_ir_source_map;
-  assert_contains "post IrSource map labels message output"
-    {|"outputValueName": "current_message"|} post_ir_source_map;
-  assert_contains "post IrSource map labels author output"
-    {|"outputValueName": "author_public_key"|} post_ir_source_map;
+  assert_contains "post IrSource map names status write target"
+    {|"valueName": "board_status"|} post_ir_source_map;
+  assert_contains "post IrSource map names message write target"
+    {|"valueName": "current_message"|} post_ir_source_map;
+  assert_contains "post IrSource map names author write target"
+    {|"valueName": "author_public_key"|} post_ir_source_map;
   let clear_ir_source =
     read_file
       (Filename.concat dir
@@ -2024,16 +2068,30 @@ let test_midnight_artifacts_are_written _ =
            | None -> false)
     |> List.length
   in
-  assert_equal ~msg:"clear IrSource input count" 5
+  (* Lane S: transcript binding — no public inputs; 2 ledger reads + 3
+     ledger writes declared as query programs. *)
+  assert_equal ~msg:"clear IrSource input count" 0
     (json_int_field "num_inputs" clear_ir_source_json);
-  assert_equal ~msg:"clear IrSource declares ledger snapshot chunks only" 3
+  assert_equal ~msg:"clear IrSource declares transcript program inputs" 55
     (clear_ir_source_op_count "declare_pub_input");
   assert_equal ~msg:"clear IrSource emits vacancy and auth assertions" 2
     (clear_ir_source_op_count "assert");
   assert_equal ~msg:"clear IrSource computes one persistent hash" 1
     (clear_ir_source_op_count "persistent_hash");
-  assert_equal ~msg:"clear IrSource emits six ledger output chunks" 6
+  assert_equal ~msg:"clear IrSource emits no legacy ledger outputs" 0
     (clear_ir_source_op_count "output");
+  assert_count_contains "clear IrSource declares two dup read ops"
+    {|{ "op": "load_imm", "imm": "30" }|} 2 clear_ir_source;
+  assert_count_contains "clear IrSource declares two idx read ops"
+    {|{ "op": "load_imm", "imm": "50" }|} 2 clear_ir_source;
+  assert_count_contains "clear IrSource declares two popeq read ops"
+    {|{ "op": "load_imm", "imm": "0C" }|} 2 clear_ir_source;
+  assert_count_contains "clear IrSource declares three push header ops"
+    {|{ "op": "load_imm", "imm": "10" }|} 3 clear_ir_source;
+  assert_count_contains "clear IrSource declares three push value ops"
+    {|{ "op": "load_imm", "imm": "11" }|} 3 clear_ir_source;
+  assert_count_contains "clear IrSource declares three ins seal ops"
+    {|{ "op": "load_imm", "imm": "91" }|} 3 clear_ir_source;
   assert_equal ~msg:"clear IrSource lowers fixed-byte equality chunks" 3
     (clear_ir_source_op_count "test_eq");
   let clear_ir_source_map =
@@ -2045,17 +2103,17 @@ let test_midnight_artifacts_are_written _ =
     {|"bindingKind": "witness-callback-return-private-input"|}
     clear_ir_source_map;
   assert_contains "clear IrSource map keeps witness chunks private"
-    {|"fieldIndices": [ 3, 4 ]|} clear_ir_source_map;
+    {|"fieldIndices": [ 10, 11 ]|} clear_ir_source_map;
   assert_contains "clear IrSource map maps auth guard to branch assert"
     {|"sourceInstructionId": "instr-0005"|} clear_ir_source_map;
   assert_contains "clear IrSource map records assert instruction"
     {|"op": "assert"|} clear_ir_source_map;
-  assert_contains "clear IrSource map labels status reset output"
-    {|"outputValueName": "board_status"|} clear_ir_source_map;
-  assert_contains "clear IrSource map labels message reset output"
-    {|"outputValueName": "current_message"|} clear_ir_source_map;
-  assert_contains "clear IrSource map labels author reset output"
-    {|"outputValueName": "author_public_key"|} clear_ir_source_map;
+  assert_contains "clear IrSource map names status reset target"
+    {|"valueName": "board_status"|} clear_ir_source_map;
+  assert_contains "clear IrSource map names message reset target"
+    {|"valueName": "current_message"|} clear_ir_source_map;
+  assert_contains "clear IrSource map names author reset target"
+    {|"valueName": "author_public_key"|} clear_ir_source_map;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -11391,7 +11449,18 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     disclosed_field_official_text;
   assert_contains "disclosed field official text records native width"
     {|"fieldByteWidths": [ 32 ]|} disclosed_field_official_text;
-  assert_contains "disclosed field official text emits ledger output"
+  (* Lane S: the disclosed Field write is declared as one transcript write
+     block (one value var, byte_length 32 per fab.rs Field encoding); the
+     output leg carries the return value only. *)
+  assert_contains "disclosed field official text declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} disclosed_field_official_text;
+  assert_contains "disclosed field official text declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} disclosed_field_official_text;
+  assert_contains "disclosed field official text declares field byte length"
+    {|{ "op": "load_imm", "imm": "20" }|} disclosed_field_official_text;
+  assert_contains "disclosed field official text declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} disclosed_field_official_text;
+  assert_not_contains "disclosed field official text emits no ledger output"
     {|"outputKind": "ledger-write"|} disclosed_field_official_text;
   assert_not_contains "disclosed field avoids unsupported scalarizer"
     "official-irsource-type-unsupported" disclosed_field_official_text;
@@ -11526,8 +11595,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_not_contains "witness hash lowering clears old witness proof blocker"
     {|"full-witness-proof-semantics-not-promoted"|}
     witness_hash_official_text;
+  (* Lane S: num_inputs covers the public input leg only; the witness
+     arrives via transcript PrivateInput ops. *)
   assert_contains "witness hash IrSource records private input count"
-    {|"officialIrSourceJsonCandidateNumInputs": 2|}
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
     witness_hash_official_text;
   assert_not_contains "witness hash official text does not leak secret"
     witness_hash_secret_hex_32 witness_hash_official_text;
@@ -11537,20 +11608,28 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "direct-zkir/official-text/post.ir-source-v2.zkir")
   in
   assert_contains "witness hash IrSource scalarizes private witness"
-    {|"num_inputs": 2|} witness_hash_ir_source;
+    {|"num_inputs": 0|} witness_hash_ir_source;
+  (* Lane S: guard occupies var 0; the transcript witness binds at 1-2. *)
   assert_contains "witness hash IrSource constrains first private chunk"
-    {|"op": "constrain_bits", "var": 0, "bits": 8|}
+    {|"op": "constrain_bits", "var": 1, "bits": 8|}
     witness_hash_ir_source;
   assert_contains "witness hash IrSource constrains second private chunk"
-    {|"op": "constrain_bits", "var": 1, "bits": 248|}
+    {|"op": "constrain_bits", "var": 2, "bits": 248|}
     witness_hash_ir_source;
   assert_contains "witness hash IrSource computes persistent hash"
     {|"op": "persistent_hash"|} witness_hash_ir_source;
-  assert_contains "witness hash IrSource emits ledger output"
+  (* Lane S: the ledger write is declared as a transcript write block. *)
+  assert_contains "witness hash IrSource declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} witness_hash_ir_source;
+  assert_contains "witness hash IrSource declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} witness_hash_ir_source;
+  assert_contains "witness hash IrSource declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} witness_hash_ir_source;
+  assert_not_contains "witness hash IrSource emits no legacy ledger output"
     {|"op": "output"|} witness_hash_ir_source;
-  assert_not_contains "witness hash IrSource has no public input declaration"
+  assert_contains "witness hash IrSource declares write program inputs"
     {|"op": "declare_pub_input"|} witness_hash_ir_source;
-  assert_not_contains "witness hash IrSource has no public input skip"
+  assert_contains "witness hash IrSource skips write program inputs"
     {|"op": "pi_skip"|} witness_hash_ir_source;
   assert_not_contains "witness hash IrSource does not leak secret"
     witness_hash_secret_hex_32 witness_hash_ir_source;
@@ -11565,7 +11644,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "witness hash IrSource map records witness role"
     {|"role": "witness"|} witness_hash_ir_source_map;
   assert_contains "witness hash IrSource map records private indices"
-    {|"fieldIndices": [ 0, 1 ]|} witness_hash_ir_source_map;
+    {|"fieldIndices": [ 1, 2 ]|} witness_hash_ir_source_map;
   assert_contains "witness hash IrSource map records byte widths"
     {|"fieldByteWidths": [ 1, 31 ]|} witness_hash_ir_source_map;
   let witness_hash_ir_source_map_json =
@@ -11632,16 +11711,43 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
            "witness hash assignment copies persistent hash output var %d" index)
         (List.mem index assignment_copy_source_vars))
     persistent_hash_indices;
-  let ledger_output_vars =
+  (* Lane S: no ledger-write output ops exist; the write is declared by the
+     0x11 push group (opcode, one, one, len, then the value vars). The
+     declared value vars must be exactly the assigned hash copy vars. *)
+  let mapping_sequence row =
+    match json_field "sequence" row with `Int n -> n | _ -> -1
+  in
+  let push_value_seq =
     witness_hash_instruction_mappings
-    |> List.filter (string_field_matches "outputKind" "ledger-write")
-    |> List.filter (string_field_matches "outputValueName" "author_public_key")
-    |> List.filter (string_field_matches "op" "output")
+    |> List.filter (string_field_matches "op" "load_imm")
+    |> List.filter (fun row ->
+        match json_path [ "irSourceInstruction"; "imm" ] row with
+        | `String "11" -> true
+        | _ -> false)
+    |> List.map mapping_sequence
+    |> only_json "witness hash push value group"
+  in
+  let expected_value_count = List.length assignment_indices in
+  let declared_vars =
+    witness_hash_instruction_mappings
+    |> List.filter (fun row ->
+        let seq = mapping_sequence row in
+        seq > push_value_seq
+        && seq <= push_value_seq + 4 + expected_value_count
+        && string_field_matches "op" "declare_pub_input" row)
     |> List.filter_map ir_instruction_var
+  in
+  assert_equal
+    ~msg:"witness hash push group declares header plus assigned value vars"
+    (4 + expected_value_count) (List.length declared_vars);
+  let declared_value_vars =
+    List.rev declared_vars
+    |> List.filteri (fun index _ -> index < expected_value_count)
     |> List.sort compare
   in
-  assert_equal ~msg:"witness hash ledger output emits assigned hash copy vars"
-    (List.sort compare assignment_indices) ledger_output_vars;
+  assert_equal ~msg:"witness hash push group declares assigned hash copy vars"
+    (List.sort compare assignment_indices)
+    declared_value_vars;
   assert_not_contains "witness hash IrSource map does not leak secret"
     witness_hash_secret_hex_32 witness_hash_ir_source_map;
   let witness_hash_replay_artifact =
@@ -12212,7 +12318,17 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"wireOpcode": "wire.branch"|} branch_same_target_official_text;
   assert_contains "same-target branch write irsource emits selection"
     {|"op": "cond_select"|} branch_same_target_official_text;
-  assert_contains "same-target branch write irsource emits ledger output"
+  (* Lane S: the selected write is declared as one transcript write block
+     (byte_length 8 for the uint target). *)
+  assert_contains "same-target branch write irsource declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} branch_same_target_official_text;
+  assert_contains "same-target branch write irsource declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} branch_same_target_official_text;
+  assert_contains "same-target branch write irsource declares uint byte length"
+    {|{ "op": "load_imm", "imm": "08" }|} branch_same_target_official_text;
+  assert_contains "same-target branch write irsource declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} branch_same_target_official_text;
+  assert_not_contains "same-target branch write irsource emits no ledger output"
     {|"outputKind": "ledger-write"|} branch_same_target_official_text;
   assert_contains "same-target branch write irsource records selected binding"
     {|"bindingKind": "branch-selected-ledger-write-output"|}
@@ -12309,7 +12425,15 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"wireOpcode": "wire.branch"|} branch_same_target_boolean_official_text;
   assert_contains "same-target branch boolean irsource emits selection"
     {|"op": "cond_select"|} branch_same_target_boolean_official_text;
-  assert_contains "same-target branch boolean irsource emits ledger output"
+  (* Lane S: the selected boolean write is declared as one transcript
+     write block. *)
+  assert_contains "same-target branch boolean irsource declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} branch_same_target_boolean_official_text;
+  assert_contains "same-target branch boolean irsource declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} branch_same_target_boolean_official_text;
+  assert_contains "same-target branch boolean irsource declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} branch_same_target_boolean_official_text;
+  assert_not_contains "same-target branch boolean irsource emits no ledger output"
     {|"outputKind": "ledger-write"|} branch_same_target_boolean_official_text;
   assert_contains "same-target branch boolean irsource records selected binding"
     {|"bindingKind": "branch-selected-ledger-write-output"|}
@@ -12419,7 +12543,17 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"wireOpcode": "wire.branch"|} branch_same_target_field_official_text;
   assert_contains "same-target branch field irsource emits selection"
     {|"op": "cond_select"|} branch_same_target_field_official_text;
-  assert_contains "same-target branch field irsource emits ledger output"
+  (* Lane S: the selected Field write is declared as one transcript write
+     block (byte_length 32 per fab.rs Field encoding). *)
+  assert_contains "same-target branch field irsource declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} branch_same_target_field_official_text;
+  assert_contains "same-target branch field irsource declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} branch_same_target_field_official_text;
+  assert_contains "same-target branch field irsource declares field byte length"
+    {|{ "op": "load_imm", "imm": "20" }|} branch_same_target_field_official_text;
+  assert_contains "same-target branch field irsource declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} branch_same_target_field_official_text;
+  assert_not_contains "same-target branch field irsource emits no ledger output"
     {|"outputKind": "ledger-write"|} branch_same_target_field_official_text;
   assert_contains "same-target branch field irsource records selected binding"
     {|"bindingKind": "branch-selected-ledger-write-output"|}
@@ -12525,7 +12659,17 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"wireOpcode": "wire.branch"|} branch_same_target_bytes_official_text;
   assert_contains "same-target branch bytes irsource emits selection"
     {|"op": "cond_select"|} branch_same_target_bytes_official_text;
-  assert_contains "same-target branch bytes irsource emits ledger output"
+  (* Lane S: the selected Bytes<32> write is declared as one transcript
+     write block (byte_length 32, two value vars). *)
+  assert_contains "same-target branch bytes irsource declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} branch_same_target_bytes_official_text;
+  assert_contains "same-target branch bytes irsource declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} branch_same_target_bytes_official_text;
+  assert_contains "same-target branch bytes irsource declares bytes byte length"
+    {|{ "op": "load_imm", "imm": "20" }|} branch_same_target_bytes_official_text;
+  assert_contains "same-target branch bytes irsource declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} branch_same_target_bytes_official_text;
+  assert_not_contains "same-target branch bytes irsource emits no ledger output"
     {|"outputKind": "ledger-write"|} branch_same_target_bytes_official_text;
   assert_contains "same-target branch bytes irsource records selected binding"
     {|"bindingKind": "branch-selected-ledger-write-output"|}
@@ -12632,15 +12776,25 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"wireOpcode": "wire.branch"|} branch_multi_target_official_text;
   assert_contains "multi-target branch irsource emits selection"
     {|"op": "cond_select"|} branch_multi_target_official_text;
-  assert_contains "multi-target branch irsource emits ledger output"
+  (* Lane S: each selected target is declared as its own transcript write
+     block (per-target multiplicity is pinned by the MOVE CORRESPONDING
+     test). *)
+  assert_contains "multi-target branch irsource declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} branch_multi_target_official_text;
+  assert_contains "multi-target branch irsource declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} branch_multi_target_official_text;
+  assert_contains "multi-target branch irsource declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} branch_multi_target_official_text;
+  assert_not_contains "multi-target branch irsource emits no ledger output"
     {|"outputKind": "ledger-write"|} branch_multi_target_official_text;
   assert_contains "multi-target branch irsource records selected binding"
     {|"bindingKind": "branch-selected-ledger-write-output"|}
     branch_multi_target_official_text;
-  assert_contains "multi-target branch official text records left output"
-    {|"outputValueName": "current_left"|} branch_multi_target_official_text;
-  assert_contains "multi-target branch official text records right output"
-    {|"outputValueName": "current_right"|} branch_multi_target_official_text;
+  (* Lane S: per-target merged bindings replace per-target output rows. *)
+  assert_contains "multi-target branch official text records left binding"
+    {|"valueName": "current_left"|} branch_multi_target_official_text;
+  assert_contains "multi-target branch official text records right binding"
+    {|"valueName": "current_right"|} branch_multi_target_official_text;
   let branch_multi_target_replay_artifact =
     read_file
       (Filename.concat branch_multi_target_dir
@@ -13576,7 +13730,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure constant irsource records uint64 width"
     {|"fieldByteWidths": [ 8 ]|} pure_constant_official_text;
   assert_contains "pure constant irsource records literal load"
-    {|"op": "load_imm", "imm": "0000000000000001"|}
+    {|"op": "load_imm", "imm": "0100000000000000"|}
     pure_constant_official_text;
   let pure_constant_replay_artifact =
     read_file
@@ -13664,7 +13818,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure field constant irsource records literal load"
     {|"op": "load_imm"|} pure_field_constant_official_text;
   assert_contains "pure field constant irsource records field immediate"
-    {|"imm": "000000000000000000000000000000000000000000000000000000000000002A"|}
+    {|"imm": "2A00000000000000000000000000000000000000000000000000000000000000"|}
     pure_field_constant_official_text;
   assert_not_contains "pure field constant avoids unsupported constant type"
     "official-irsource-constant-type-unsupported"
@@ -13812,7 +13966,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure constant arithmetic irsource records uint64 width"
     {|"fieldByteWidths": [ 8 ]|} pure_constant_arithmetic_official_text;
   assert_contains "pure constant arithmetic irsource records folded load"
-    {|"op": "load_imm", "imm": "0000000000000003"|}
+    {|"op": "load_imm", "imm": "0300000000000000"|}
     pure_constant_arithmetic_official_text;
   assert_not_contains
     "pure constant arithmetic avoids runtime range-policy blocker"
@@ -13930,7 +14084,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     pure_source_constant_arithmetic_official_text;
   assert_contains
     "pure source constant arithmetic irsource records folded load"
-    {|"op": "load_imm", "imm": "0000000000000003"|}
+    {|"op": "load_imm", "imm": "0300000000000000"|}
     pure_source_constant_arithmetic_official_text;
   assert_not_contains
     "pure source constant arithmetic avoids runtime range-policy blocker"
@@ -14584,7 +14738,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure length irsource records uint64 width"
     {|"fieldByteWidths": [ 8 ]|} pure_length_official_text;
   assert_contains "pure length irsource records fixed length literal"
-    {|"op": "load_imm", "imm": "0000000000000005"|}
+    {|"op": "load_imm", "imm": "0500000000000000"|}
     pure_length_official_text;
   let pure_length_replay_artifact =
     read_file
@@ -14716,7 +14870,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure octet length irsource records uint64 width"
     {|"fieldByteWidths": [ 8 ]|} pure_octet_length_official_text;
   assert_contains "pure octet length irsource records fixed length literal"
-    {|"op": "load_imm", "imm": "0000000000000020"|}
+    {|"op": "load_imm", "imm": "2000000000000000"|}
     pure_octet_length_official_text;
   let pure_octet_length_replay_artifact =
     read_file
@@ -14817,7 +14971,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure vector length irsource records uint64 width"
     {|"fieldByteWidths": [ 8 ]|} pure_vector_length_official_text;
   assert_contains "pure vector length irsource records static count literal"
-    {|"op": "load_imm", "imm": "0000000000000003"|}
+    {|"op": "load_imm", "imm": "0300000000000000"|}
     pure_vector_length_official_text;
   let pure_vector_length_replay_artifact =
     read_file
@@ -18542,7 +18696,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     pure_identity_mixed_concat_official_text;
   assert_contains
     "pure identity mixed concat irsource emits fixed length literal"
-    {|"op": "load_imm", "imm": "0000000000000002"|}
+    {|"op": "load_imm", "imm": "0200000000000000"|}
     pure_identity_mixed_concat_official_text;
   assert_contains
     "pure identity mixed concat irsource records split identity widths"
@@ -19041,15 +19195,18 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains "ledger official text has irsource candidate"
     {|"officialIrSourceJsonCandidateReady": true|} ledger_official_text;
-  assert_contains "ledger official text counts one irsource input"
-    {|"officialIrSourceJsonCandidateNumInputs": 1|} ledger_official_text;
+  (* Lane S: num_inputs covers the public input leg only; the ledger read
+     arrives via transcript PublicInput ops. *)
+  assert_contains "ledger official text counts no public irsource inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|} ledger_official_text;
   let ledger_ir_source_map =
     read_file
       (Filename.concat ledger_dir
          "direct-zkir/official-text/read_value.ir-source-v2.zkir.map.json")
   in
+  (* Lane S: the ledger read binds as a transcript public input. *)
   assert_contains "ledger irsource map records ledger snapshot binding"
-    {|"bindingKind": "ledger-snapshot"|} ledger_ir_source_map;
+    {|"bindingKind": "ledger-read-public-input"|} ledger_ir_source_map;
   assert_contains "ledger irsource map records uint width"
     {|"fieldBitWidths": [ 64 ]|} ledger_ir_source_map;
   let ledger_replay_artifact =
@@ -19122,8 +19279,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "bytes ledger official text has irsource candidate"
     {|"officialIrSourceJsonCandidateReady": true|}
     bytes_ledger_official_text;
-  assert_contains "bytes ledger official text counts two irsource inputs"
-    {|"officialIrSourceJsonCandidateNumInputs": 2|}
+  (* Lane S: num_inputs covers the public input leg only. *)
+  assert_contains "bytes ledger official text counts no public irsource inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
     bytes_ledger_official_text;
   let bytes_ledger_ir_source_map =
     read_file
@@ -19131,7 +19289,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "direct-zkir/official-text/read_key.ir-source-v2.zkir.map.json")
   in
   assert_contains "bytes ledger irsource map records ledger binding"
-    {|"bindingKind": "ledger-snapshot"|} bytes_ledger_ir_source_map;
+    {|"bindingKind": "ledger-read-public-input"|} bytes_ledger_ir_source_map;
   assert_contains "bytes ledger irsource map records compact type"
     {|"type": "Bytes<32>"|} bytes_ledger_ir_source_map;
   assert_contains "bytes ledger irsource map records exact byte chunking"
@@ -19214,8 +19372,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "group leaf official text has irsource candidate"
     {|"officialIrSourceJsonCandidateReady": true|}
     group_leaf_official_text;
-  assert_contains "group leaf official text counts one irsource input"
-    {|"officialIrSourceJsonCandidateNumInputs": 1|}
+  (* Lane S: num_inputs covers the public input leg only. *)
+  assert_contains "group leaf official text counts no public irsource inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
     group_leaf_official_text;
   let group_leaf_ir_source_map =
     read_file
@@ -19223,7 +19382,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "direct-zkir/official-text/read_nonce.ir-source-v2.zkir.map.json")
   in
   assert_contains "group leaf irsource map records ledger binding"
-    {|"bindingKind": "ledger-snapshot"|} group_leaf_ir_source_map;
+    {|"bindingKind": "ledger-read-public-input"|} group_leaf_ir_source_map;
   assert_contains "group leaf irsource map records source name"
     {|"sourceName": "ACCOUNT-NONCE"|} group_leaf_ir_source_map;
   assert_contains "group leaf irsource map records uint width"
@@ -19287,7 +19446,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "direct-zkir/official-text/read_right_nonce.ir-source-v2.zkir.map.json")
   in
   assert_contains "duplicate group leaf irsource map records ledger binding"
-    {|"bindingKind": "ledger-snapshot"|} duplicate_group_leaf_ir_source_map;
+    {|"bindingKind": "ledger-read-public-input"|} duplicate_group_leaf_ir_source_map;
   assert_contains "duplicate group leaf irsource map records qualified value name"
     {|"valueName": "right_state_account_nonce"|}
     duplicate_group_leaf_ir_source_map;
@@ -22165,8 +22324,8 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
       (Filename.concat dir
          "direct-zkir/official-text/commit.ir-source-v2.zkir")
   in
-  assert_contains "irsource candidate uses v2.1 JSON"
-    {|"version": { "major": 2, "minor": 1 }|} official_ir_source;
+  assert_ir_version "irsource candidate uses env-pinned IR JSON version"
+    official_ir_source;
   assert_contains "irsource candidate scalarizes bytes32 input"
     {|"num_inputs": 2|} official_ir_source;
   assert_contains "irsource candidate constrains byte remainder"
@@ -24749,8 +24908,8 @@ let test_midnight_official_irsource_lowers_identity_function_call _ =
   in
   assert_equal "direct-zkir/official-text/identity_once.ir-source-v2.zkir"
     ir_source_path;
-  assert_contains "identity irsource uses v2.1 JSON"
-    {|"version": { "major": 2, "minor": 1 }|} ir_source_content;
+  assert_ir_version "identity irsource uses env-pinned IR JSON version"
+    ir_source_content;
   assert_contains "identity irsource scalarizes bytes32 input"
     {|"num_inputs": 2|} ir_source_content;
   assert_contains "identity irsource copies first input chunk"
@@ -26504,7 +26663,7 @@ END CONTRACT OFFICIAL-IRSOURCE-FIXED-BYTES-LENGTH.
   assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
     ir_source_path;
   assert_contains "length irsource emits fixed uint literal"
-    {|"op": "load_imm", "imm": "0000000000000005"|}
+    {|"op": "load_imm", "imm": "0500000000000000"|}
     ir_source_content;
   assert_contains "length irsource emits public output"
     {|"op": "output"|} ir_source_content;
@@ -26598,7 +26757,7 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-LENGTH.
   assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
     ir_source_path;
   assert_contains "vector length irsource emits static count literal"
-    {|"op": "load_imm", "imm": "0000000000000003"|}
+    {|"op": "load_imm", "imm": "0300000000000000"|}
     ir_source_content;
   assert_contains "vector length irsource emits public output"
     {|"op": "output"|} ir_source_content;
@@ -28846,14 +29005,14 @@ let test_midnight_official_irsource_lowers_remaining_comparison_spellings _ =
 let test_midnight_official_irsource_lowers_constant_uint_arithmetic _ =
   let cases =
     [
-      ("add", "add", "add", "1", "2", "0000000000000003");
-      ("plus", "+", "+", "10", "5", "000000000000000F");
-      ("subtract", "subtract", "subtract", "7", "2", "0000000000000005");
-      ("minus", "-", "-", "9", "4", "0000000000000005");
-      ("multiply", "multiply", "multiply", "3", "4", "000000000000000C");
-      ("times", "*", "*", "6", "7", "000000000000002A");
-      ("divide", "divide", "divide", "8", "2", "0000000000000004");
-      ("slash", "/", "/", "9", "3", "0000000000000003");
+      ("add", "add", "add", "1", "2", "0300000000000000");
+      ("plus", "+", "+", "10", "5", "0F00000000000000");
+      ("subtract", "subtract", "subtract", "7", "2", "0500000000000000");
+      ("minus", "-", "-", "9", "4", "0500000000000000");
+      ("multiply", "multiply", "multiply", "3", "4", "0C00000000000000");
+      ("times", "*", "*", "6", "7", "2A00000000000000");
+      ("divide", "divide", "divide", "8", "2", "0400000000000000");
+      ("slash", "/", "/", "9", "3", "0300000000000000");
     ]
   in
   List.iter
@@ -28948,8 +29107,9 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-CONSTANT-ARITHMETIC.
     {|"bindingKind": "uint-literal-output"|} official_text;
   assert_contains "source constant arithmetic records uint64 width"
     {|"fieldByteWidths": [ 8 ]|} official_text;
+  (* Lane S: integer immediates are little-endian (Fr::from_le_bytes). *)
   assert_contains "source constant arithmetic emits folded load"
-    {|"op": "load_imm", "imm": "0000000000000003"|} official_text;
+    {|"op": "load_imm", "imm": "0300000000000000"|} official_text;
   assert_not_contains "source constant arithmetic avoids runtime range policy"
     "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
     official_text;
@@ -29219,7 +29379,7 @@ let test_midnight_official_irsource_lowers_guarded_uint_add_delta _ =
     ~binding_kind:"binary-op-bounded-uint-add-delta-output"
     ~policy_blocker:
       "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
-    ~expected_hex:"0000000000000006"
+    ~expected_hex:"0600000000000000"
 
 let test_midnight_official_irsource_lowers_guarded_uint_reversed_add_delta _ =
   let source =
@@ -29233,7 +29393,7 @@ let test_midnight_official_irsource_lowers_guarded_uint_reversed_add_delta _ =
     ~binding_kind:"binary-op-bounded-uint-add-delta-output"
     ~policy_blocker:
       "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
-    ~expected_hex:"0000000000000006"
+    ~expected_hex:"0600000000000000"
 
 let test_midnight_official_irsource_lowers_guarded_uint_subtract_delta _ =
   let source =
@@ -30049,7 +30209,7 @@ END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-CONCAT-CANONICAL-CONSUMER.
   assert_contains "canonical consumer concat records length output binding"
     {|"bindingKind": "length-property-output"|} official_text;
   assert_contains "canonical consumer concat emits fixed length literal"
-    {|"op": "load_imm", "imm": "0000000000000002"|}
+    {|"op": "load_imm", "imm": "0200000000000000"|}
     official_text;
   assert_contains "canonical consumer concat records slice output binding"
     {|"bindingKind": "slice-output"|} official_text;
@@ -31324,7 +31484,7 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-CONSTANT.
   assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
     ir_source_path;
   assert_contains "uint constant irsource emits fixed uint literal"
-    {|"op": "load_imm", "imm": "0000000000000001"|}
+    {|"op": "load_imm", "imm": "0100000000000000"|}
     ir_source_content;
   assert_contains "uint constant irsource emits output"
     {|"op": "output"|} ir_source_content;
@@ -31401,7 +31561,7 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-CONSTANT.
   assert_contains "field constant irsource emits literal load"
     {|"op": "load_imm"|} ir_source_content;
   assert_contains "field constant irsource emits fixed field literal"
-    {|"imm": "000000000000000000000000000000000000000000000000000000000000002A"|}
+    {|"imm": "2A00000000000000000000000000000000000000000000000000000000000000"|}
     ir_source_content;
   assert_contains "field constant irsource emits output"
     {|"op": "output"|} ir_source_content;
@@ -31468,7 +31628,7 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-LITERAL.
   assert_contains "field literal emits field load"
     {|"op": "load_imm"|} official_text;
   assert_contains "field literal emits fixed field immediate"
-    {|"imm": "000000000000000000000000000000000000000000000000000000000000002A"|}
+    {|"imm": "2A00000000000000000000000000000000000000000000000000000000000000"|}
     official_text;
   assert_not_contains "field literal avoids assignment type blocker"
     "unsupported-assignment-type" official_text;
@@ -33091,8 +33251,10 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
     {|"wireOpcode": "wire.host-call"|} official_text;
   assert_contains "witness-only IrSource candidate is staged"
     {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  (* Lane S: num_inputs covers the public input leg only; the witness
+     arrives via transcript PrivateInput ops. *)
   assert_contains "witness-only IrSource records private input count"
-    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+    {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
   assert_contains "witness-only validation records private input lowering"
     {|"witnessPrivateInputLowering": [|} official_text;
   assert_contains "witness-only lowering records private input kind"
@@ -33136,12 +33298,13 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
       (Filename.concat dir "direct-zkir/official-text/run.ir-source-v2.zkir")
   in
   assert_contains "witness-only IrSource scalarizes witness input"
-    {|"num_inputs": 2|} official_ir_source;
+    {|"num_inputs": 0|} official_ir_source;
+  (* Lane S: guard occupies var 0; the transcript witness binds at 1-2. *)
   assert_contains "witness-only IrSource constrains first private chunk"
-    {|"op": "constrain_bits", "var": 0, "bits": 8|}
+    {|"op": "constrain_bits", "var": 1, "bits": 8|}
     official_ir_source;
   assert_contains "witness-only IrSource constrains second private chunk"
-    {|"op": "constrain_bits", "var": 1, "bits": 248|}
+    {|"op": "constrain_bits", "var": 2, "bits": 248|}
     official_ir_source;
   assert_not_contains "witness-only IrSource does not declare public inputs"
     {|"op": "declare_pub_input"|} official_ir_source;
@@ -33160,7 +33323,7 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   assert_contains "witness-only IrSource map preserves witness role"
     {|"role": "witness"|} official_ir_source_map;
   assert_contains "witness-only IrSource map records private indices"
-    {|"fieldIndices": [ 0, 1 ]|} official_ir_source_map;
+    {|"fieldIndices": [ 1, 2 ]|} official_ir_source_map;
   assert_contains "witness-only IrSource map records private byte widths"
     {|"fieldByteWidths": [ 1, 31 ]|} official_ir_source_map;
   let direct_comparison =
@@ -35082,8 +35245,10 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
     {|"wireOpcode": "wire.return"|} official_text;
   assert_contains "read-only ledger official text emits irsource candidate"
     {|"officialIrSourceJsonCandidateReady": true|} official_text;
-  assert_contains "read-only ledger official text records one irsource input"
-    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  (* Lane S: num_inputs covers the public input leg only; the ledger read
+     arrives via transcript PublicInput ops. *)
+  assert_contains "read-only ledger official text records no public irsource inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
   assert_not_contains "read-only ledger official text no longer defers ledger read"
     "official-ledger-read-deferred" official_text;
   assert_bool "read-only ledger official text sidecar exists"
@@ -35188,10 +35353,27 @@ END CONTRACT DISCLOSE-TO-ALIAS-DIRECT.
       (Filename.concat dir
          "direct-zkir/official-text/set_value.ir-source-v2.zkir.map.json")
   in
-  assert_contains "DISCLOSE TO irsource map labels ledger output"
+  (* Lane S: the disclosed write is declared as a transcript write block;
+     the map records the assignment binding instead of an output row. *)
+  assert_contains "DISCLOSE TO irsource map records assignment binding"
+    {|"bindingKind": "assignment-output"|} ir_source_map;
+  assert_contains "DISCLOSE TO irsource map names ledger target"
+    {|"valueName": "current_value"|} ir_source_map;
+  assert_not_contains "DISCLOSE TO irsource map emits no ledger output row"
     {|"outputKind": "ledger-write"|} ir_source_map;
-  assert_contains "DISCLOSE TO irsource map names ledger output"
-    {|"outputValueName": "current_value"|} ir_source_map;
+  let ir_source =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/set_value.ir-source-v2.zkir")
+  in
+  assert_contains "DISCLOSE TO irsource declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} ir_source;
+  assert_contains "DISCLOSE TO irsource declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} ir_source;
+  assert_contains "DISCLOSE TO irsource declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} ir_source;
+  assert_not_contains "DISCLOSE TO irsource emits no legacy ledger output"
+    {|"op": "output"|} ir_source;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -35262,19 +35444,31 @@ END CONTRACT DISCLOSE-TO-BYTES-ALIAS-DIRECT.
       (Filename.concat byte_dir
          "direct-zkir/official-text/set_key.ir-source-v2.zkir")
   in
-  assert_contains "DISCLOSE bytes TO irsource emits output"
+  (* Lane S: the disclosed Bytes<32> write is declared as one transcript
+     write block (byte_length 32, two value vars). *)
+  assert_contains "DISCLOSE bytes TO irsource declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} byte_ir_source;
+  assert_contains "DISCLOSE bytes TO irsource declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} byte_ir_source;
+  assert_contains "DISCLOSE bytes TO irsource declares bytes byte length"
+    {|{ "op": "load_imm", "imm": "20" }|} byte_ir_source;
+  assert_contains "DISCLOSE bytes TO irsource declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} byte_ir_source;
+  assert_not_contains "DISCLOSE bytes TO irsource emits no legacy output"
     {|"op": "output"|} byte_ir_source;
   let byte_ir_source_map =
     read_file
       (Filename.concat byte_dir
          "direct-zkir/official-text/set_key.ir-source-v2.zkir.map.json")
   in
-  assert_contains "DISCLOSE bytes TO map labels ledger output"
+  assert_contains "DISCLOSE bytes TO map records assignment binding"
+    {|"bindingKind": "assignment-output"|} byte_ir_source_map;
+  assert_not_contains "DISCLOSE bytes TO map emits no ledger output row"
     {|"outputKind": "ledger-write"|} byte_ir_source_map;
-  assert_contains "DISCLOSE bytes TO map names ledger output"
-    {|"outputValueName": "ledger_key"|} byte_ir_source_map;
+  assert_contains "DISCLOSE bytes TO map names ledger target"
+    {|"valueName": "ledger_key"|} byte_ir_source_map;
   assert_contains "DISCLOSE bytes TO map records byte type"
-    {|"outputType": "Bytes<32>"|} byte_ir_source_map;
+    {|"type": "Bytes<32>"|} byte_ir_source_map;
   assert_contains "DISCLOSE bytes TO map records scalar widths"
     {|"fieldByteWidths": [ 1, 31 ]|} byte_ir_source_map
 
@@ -35460,7 +35654,17 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
   in
   assert_contains "disclosed write irsource copies public argument"
     {|"op": "copy"|} ir_source_sidecar;
-  assert_contains "disclosed write irsource emits ledger write output"
+  (* Lane S: the disclosed write is declared as one transcript write
+     block (byte_length 8 for the uint target). *)
+  assert_contains "disclosed write irsource declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} ir_source_sidecar;
+  assert_contains "disclosed write irsource declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} ir_source_sidecar;
+  assert_contains "disclosed write irsource declares uint byte length"
+    {|{ "op": "load_imm", "imm": "08" }|} ir_source_sidecar;
+  assert_contains "disclosed write irsource declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} ir_source_sidecar;
+  assert_not_contains "disclosed write irsource emits no legacy ledger output"
     {|"op": "output"|} ir_source_sidecar;
   let ir_source_map =
     read_file
@@ -35469,12 +35673,12 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
   in
   assert_contains "disclosed write irsource map records assignment binding"
     {|"bindingKind": "assignment-output"|} ir_source_map;
-  assert_contains "disclosed write irsource map labels ledger output"
+  assert_not_contains "disclosed write irsource map emits no ledger output row"
     {|"outputKind": "ledger-write"|} ir_source_map;
-  assert_contains "disclosed write irsource map names ledger output"
-    {|"outputValueName": "current_value"|} ir_source_map;
-  assert_contains "disclosed write irsource map records output type"
-    {|"outputType": "Uint<64>"|} ir_source_map;
+  assert_contains "disclosed write irsource map names ledger target"
+    {|"valueName": "current_value"|} ir_source_map;
+  assert_contains "disclosed write irsource map records value type"
+    {|"type": "Uint<64>"|} ir_source_map;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -35544,19 +35748,29 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-DIRECT.
       (Filename.concat byte_dir
          "direct-zkir/official-text/set_key.ir-source-v2.zkir")
   in
-  assert_contains "disclosed byte write irsource emits output"
+  (* Lane S: the disclosed Bytes<32> write is declared as one transcript
+     write block (byte_length 32, two value vars). *)
+  assert_contains "disclosed byte write irsource declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} byte_ir_source_sidecar;
+  assert_contains "disclosed byte write irsource declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} byte_ir_source_sidecar;
+  assert_contains "disclosed byte write irsource declares bytes byte length"
+    {|{ "op": "load_imm", "imm": "20" }|} byte_ir_source_sidecar;
+  assert_contains "disclosed byte write irsource declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} byte_ir_source_sidecar;
+  assert_not_contains "disclosed byte write irsource emits no legacy output"
     {|"op": "output"|} byte_ir_source_sidecar;
   let byte_ir_source_map =
     read_file
       (Filename.concat byte_dir
          "direct-zkir/official-text/set_key.ir-source-v2.zkir.map.json")
   in
-  assert_contains "disclosed byte write map labels ledger output"
+  assert_not_contains "disclosed byte write map emits no ledger output row"
     {|"outputKind": "ledger-write"|} byte_ir_source_map;
-  assert_contains "disclosed byte write map names ledger output"
-    {|"outputValueName": "ledger_key"|} byte_ir_source_map;
+  assert_contains "disclosed byte write map names ledger target"
+    {|"valueName": "ledger_key"|} byte_ir_source_map;
   assert_contains "disclosed byte write map records byte type"
-    {|"outputType": "Bytes<32>"|} byte_ir_source_map;
+    {|"type": "Bytes<32>"|} byte_ir_source_map;
   assert_contains "disclosed byte write map records byte scalar widths"
     {|"fieldByteWidths": [ 1, 31 ]|} byte_ir_source_map;
   assert_contains "disclosed byte write map records byte bit widths"
@@ -35622,7 +35836,17 @@ END CONTRACT DISCLOSED-LEDGER-FIELD-DIRECT.
     {|"wireOpcode": "wire.assign"|} field_official_text;
   assert_contains "disclosed field write records native field width"
     {|"fieldByteWidths": [ 32 ]|} field_official_text;
-  assert_contains "disclosed field write records ledger output"
+  (* Lane S: the disclosed Field write is declared as one transcript write
+     block (one value var, byte_length 32 per fab.rs Field encoding). *)
+  assert_contains "disclosed field write declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} field_official_text;
+  assert_contains "disclosed field write declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} field_official_text;
+  assert_contains "disclosed field write declares field byte length"
+    {|{ "op": "load_imm", "imm": "20" }|} field_official_text;
+  assert_contains "disclosed field write declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} field_official_text;
+  assert_not_contains "disclosed field write emits no ledger output"
     {|"outputKind": "ledger-write"|} field_official_text;
   assert_not_contains "disclosed field write avoids unsupported scalarizer"
     "official-irsource-type-unsupported" field_official_text;
@@ -35645,7 +35869,7 @@ END CONTRACT DISCLOSED-LEDGER-FIELD-DIRECT.
     {|"op": "declare_pub_input"|} field_ir_source_sidecar;
   assert_contains "disclosed field write irsource copies public input"
     {|"op": "copy"|} field_ir_source_sidecar;
-  assert_contains "disclosed field write irsource emits output"
+  assert_not_contains "disclosed field write irsource emits no legacy output"
     {|"op": "output"|} field_ir_source_sidecar;
   let field_ir_source_map =
     read_file
@@ -35656,12 +35880,12 @@ END CONTRACT DISCLOSED-LEDGER-FIELD-DIRECT.
     {|"bindingKind": "public-input"|} field_ir_source_map;
   assert_contains "disclosed field write map records assignment binding"
     {|"bindingKind": "assignment-output"|} field_ir_source_map;
-  assert_contains "disclosed field write map labels ledger output"
+  assert_not_contains "disclosed field write map emits no ledger output row"
     {|"outputKind": "ledger-write"|} field_ir_source_map;
-  assert_contains "disclosed field write map names ledger output"
-    {|"outputValueName": "current_field"|} field_ir_source_map;
+  assert_contains "disclosed field write map names ledger target"
+    {|"valueName": "current_field"|} field_ir_source_map;
   assert_contains "disclosed field write map records field type"
-    {|"outputType": "Field"|} field_ir_source_map;
+    {|"type": "Field"|} field_ir_source_map;
   assert_contains "disclosed field write map records native width"
     {|"fieldByteWidths": [ 32 ]|} field_ir_source_map
 
@@ -35768,15 +35992,73 @@ END CONTRACT GROUP-DISCLOSURE-ORDER-DIRECT.
       (Filename.concat dir "direct-zkir/official-text/run.ir-source-v2.zkir.map.json")
     |> Yojson.Safe.from_string
   in
-  let ledger_output_names =
-    ir_source_map |> json_list_field "instructionMappings"
-    |> List.filter_map (fun row ->
-           match json_string_field_opt "outputKind" row with
-           | Some "ledger-write" -> json_string_field_opt "outputValueName" row
-           | _ -> None)
+  (* Lane S: no ledger-write output rows exist; write order is the 0x11
+     push-group order, and each group's value var identifies the written
+     target through its assignment binding. *)
+  let mappings = ir_source_map |> json_list_field "instructionMappings" in
+  let mapping_seq row =
+    match json_field "sequence" row with `Int n -> n | _ -> -1
   in
-  assert_names "IrSource output rows preserve group leaf order"
-    ledger_output_names
+  let mapping_var row =
+    match json_path [ "irSourceInstruction"; "var" ] row with
+    | `Int value -> Some value
+    | _ -> None
+  in
+  let push_value_seqs =
+    mappings
+    |> List.filter (fun row ->
+        json_string_field_opt "op" row = Some "load_imm"
+        &&
+        match json_path [ "irSourceInstruction"; "imm" ] row with
+        | `String "11" -> true
+        | _ -> false)
+    |> List.map mapping_seq |> List.sort compare
+  in
+  let binding_targets =
+    ir_source_map |> json_list_field "memoryLayout"
+    |> List.filter_map (fun row ->
+        match
+          ( json_string_field_opt "bindingKind" row,
+            json_string_field_opt "valueName" row,
+            json_field "fieldIndices" row )
+        with
+        | Some "assignment-output", Some name, `List indices ->
+            let vars =
+              List.filter_map
+                (function `Int value -> Some value | _ -> None)
+                indices
+            in
+            Some (List.sort compare vars, name)
+        | _ -> None)
+  in
+  let group_target seq =
+    let vars =
+      mappings
+      |> List.filter (fun row ->
+          let s = mapping_seq row in
+          s > seq && s <= seq + 5
+          && json_string_field_opt "op" row = Some "declare_pub_input")
+      |> List.filter_map mapping_var
+    in
+    assert_equal
+      ~msg:"push group declares header plus one uint value var" ~printer:string_of_int
+      5 (List.length vars);
+    match List.rev vars with
+    | value :: _ -> (
+        match
+          List.find_opt
+            (fun (binding_vars, _) -> binding_vars = [ value ])
+            binding_targets
+        with
+        | Some (_, name) -> name
+        | None ->
+            assert_failure
+              (Printf.sprintf "push group %d value var %d has no target" seq
+                 value))
+    | [] -> assert_failure (Printf.sprintf "push group %d declares nothing" seq)
+  in
+  assert_names "IrSource push groups preserve group leaf order"
+    (List.map group_target push_value_seqs)
 
 let test_midnight_ledger_write_events_preserve_repeated_writes _ =
   let source =
@@ -35999,7 +36281,15 @@ END CONTRACT BRANCH-MOVE-CORRESPONDING-MULTI-TARGET.
   in
   assert_contains "branch MOVE CORRESPONDING emits selected branch ops"
     {|"op": "cond_select"|} ir_source;
-  assert_contains "branch MOVE CORRESPONDING emits ledger outputs"
+  (* Lane S: one transcript write block per selected leaf; the output leg
+     carries the return value only. *)
+  assert_count_contains "branch MOVE CORRESPONDING declares two push headers"
+    {|{ "op": "load_imm", "imm": "10" }|} 2 ir_source;
+  assert_count_contains "branch MOVE CORRESPONDING declares two push values"
+    {|{ "op": "load_imm", "imm": "11" }|} 2 ir_source;
+  assert_count_contains "branch MOVE CORRESPONDING declares two ins seals"
+    {|{ "op": "load_imm", "imm": "91" }|} 2 ir_source;
+  assert_not_contains "branch MOVE CORRESPONDING emits no legacy outputs"
     {|"op": "output"|} ir_source;
   let ir_source_map =
     read_file
@@ -36009,10 +36299,11 @@ END CONTRACT BRANCH-MOVE-CORRESPONDING-MULTI-TARGET.
   assert_contains "branch MOVE CORRESPONDING records selected binding"
     {|"bindingKind": "branch-selected-ledger-write-output"|}
     ir_source_map;
-  assert_contains "branch MOVE CORRESPONDING records left ledger output"
-    {|"outputValueName": "ledger_dst_left_value"|} ir_source_map;
-  assert_contains "branch MOVE CORRESPONDING records right ledger output"
-    {|"outputValueName": "ledger_dst_right_value"|} ir_source_map
+  (* Lane S: per-target merged bindings replace per-target output rows. *)
+  assert_contains "branch MOVE CORRESPONDING records left selected binding"
+    {|"valueName": "ledger_dst_left_value"|} ir_source_map;
+  assert_contains "branch MOVE CORRESPONDING records right selected binding"
+    {|"valueName": "ledger_dst_right_value"|} ir_source_map
 
 let test_midnight_branch_multi_target_missing_target_stays_path_sensitive _ =
   let source =
@@ -36321,7 +36612,15 @@ END CONTRACT BRANCH-SAME-TARGET-DISPLAY-STATEMENT.
   in
   assert_contains "branch display write emits selected branch cond_select"
     {|"op": "cond_select"|} ir_source;
-  assert_contains "branch display write emits ledger output"
+  (* Lane S: the selected write is declared as one transcript write block;
+     the output leg carries the return value only. *)
+  assert_count_contains "branch display write declares one push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} 1 ir_source;
+  assert_count_contains "branch display write declares one push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} 1 ir_source;
+  assert_count_contains "branch display write declares one ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} 1 ir_source;
+  assert_not_contains "branch display write emits no legacy ledger output"
     {|"op": "output"|} ir_source;
   assert_not_contains "branch display is not emitted as a proof operation"
     {|"op": "display"|} ir_source
@@ -42564,8 +42863,8 @@ END CONTRACT PURE-UNIT-DIRECT-ARTIFACT.
   in
   assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
     ir_source_path;
-  assert_contains "unit irsource uses v2.1 JSON"
-    {|"version": { "major": 2, "minor": 1 }|} ir_source_content;
+  assert_ir_version "unit irsource uses env-pinned IR JSON version"
+    ir_source_content;
   assert_contains "unit irsource declares zero proof inputs"
     {|"num_inputs": 0|} ir_source_content;
   assert_contains "unit irsource instruction list is empty"

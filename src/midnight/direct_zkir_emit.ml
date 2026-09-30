@@ -3998,6 +3998,10 @@ let decimal_divmod_small digits divisor =
   in
   (quotient, !remainder)
 
+(* Lane S: load_imm hex parses via Fr::from_le_bytes (zkir-wasm), so
+   integer immediates must be little-endian. Big-endian here would
+   misparse (e.g. u64 1 as 2^56) at every absolute boundary (transcript
+   declares, input comparisons). *)
 let decimal_to_fixed_width_bytes ~width digits =
   if width <= 0 then Error "official-irsource-uint-literal-width-invalid"
   else
@@ -4011,17 +4015,17 @@ let decimal_to_fixed_width_bytes ~width digits =
           let next_quotient, byte = decimal_divmod_small quotient 256 in
           if List.length bytes >= width then
             Error "official-irsource-uint-literal-overwide"
-          else loop next_quotient (Char.chr byte :: bytes)
+          else loop next_quotient (bytes @ [ Char.chr byte ])
       in
       match loop (normalize_decimal_digits digits) [] with
       | Error _ as err -> err
       | Ok bytes ->
           let padding = width - List.length bytes in
           let buf = Buffer.create width in
+          List.iter (Buffer.add_char buf) bytes;
           for _ = 1 to padding do
             Buffer.add_char buf (Char.chr 0)
           done;
-          List.iter (Buffer.add_char buf) bytes;
           Ok (Buffer.contents buf)
 
 let field_decimal_to_fixed_width_bytes ~context digits =
@@ -4123,6 +4127,17 @@ type ir_source_emit_context = {
   wire_uint_ranges : (string, uint_range) Hashtbl.t;
   wire_byte_constants : (string, string) Hashtbl.t;
   map_lookup_selected_entry_commitment_indices : (string, int list) Hashtbl.t;
+  (* Lane S: transcript-binding model. When true, ledger reads bind via
+     PublicInput ops, witness returns via PrivateInput ops, query programs
+     are declared per transcript op, and num_inputs covers the input leg
+     only (proof-server 8.0.3 binding rules; see collect_transcript_queries
+     below). False preserves the legacy static-snapshot behavior
+     bit-identically for pure/exotic circuits. *)
+  mutable transcript_binding_model : bool;
+  (* Lane S: assign instruction id -> written value memory indices, recorded
+     at assign-lowering time so write-program declares pin each write's own
+     values regardless of lowering order. *)
+  write_value_indices : (string, int list) Hashtbl.t;
   map_lookup_membership_proof_indices : (string, int list) Hashtbl.t;
   map_lookup_selected_value_membership_binding_indices :
     (string, int list) Hashtbl.t;
@@ -4160,6 +4175,8 @@ let make_ir_source_context ~num_inputs ~search_index_compacts =
     map_lookup_selected_entry_commitment_indices = Hashtbl.create 8;
     map_lookup_membership_proof_indices = Hashtbl.create 8;
     map_lookup_selected_value_membership_binding_indices = Hashtbl.create 8;
+    transcript_binding_model = false;
+    write_value_indices = Hashtbl.create 8;
     search_index_compacts;
     working_branch_selection_lowered = false;
     working_branch_search_selection_lowered = false;
@@ -4330,6 +4347,28 @@ let emit_copy ?source_instruction ctx var =
   let index = reserve_memory_indices ctx 1 |> List.hd in
   add_ir_source_instruction ?source_instruction ctx
     (`Assoc [ ("op", `String "copy"); ("var", `Int var) ]);
+  index
+
+(* Lane S: transcript input ops. [guard] is None (JSON null) for
+   unconditional consumption, matching compactc's emitted shape. *)
+let emit_public_input ?source_instruction ctx guard =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc
+      [
+        ("op", `String "public_input");
+        ("guard", match guard with None -> `Null | Some var -> `Int var);
+      ]);
+  index
+
+let emit_private_input ?source_instruction ctx guard =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc
+      [
+        ("op", `String "private_input");
+        ("guard", match guard with None -> `Null | Some var -> `Int var);
+      ]);
   index
 
 let emit_cond_select ?source_instruction ctx ~bit ~a ~b =
@@ -5029,11 +5068,16 @@ let initialize_proof_inputs ctx circuit =
   List.iter
     (initialize_wire ~binding_kind:"public-input" ~public:true)
     circuit.public_input_wire_ids;
-  List.iter
-    (initialize_wire ~binding_kind:"ledger-snapshot" ~public:true)
-    circuit.ledger_read_wire_ids;
-  List.iter initialize_witness_callback_return
-    (witness_callback_return_inputs circuit);
+  (* Lane S: under transcript binding, ledger reads bind via PublicInput
+     ops and witness returns via PrivateInput ops in the skeleton
+     prologue — never as static input slots (the preimage carries them
+     in transcript vectors, not in the input leg). *)
+  if not ctx.transcript_binding_model then (
+    List.iter
+      (initialize_wire ~binding_kind:"ledger-snapshot" ~public:true)
+      circuit.ledger_read_wire_ids;
+    List.iter initialize_witness_callback_return
+      (witness_callback_return_inputs circuit));
   List.iter initialize_data_constr_extraction
     (data_constr_extraction_inputs circuit);
   List.iter initialize_map_lookup_selected_value
@@ -5046,7 +5090,9 @@ let initialize_proof_inputs ctx circuit =
     (map_lookup_membership_proof_inputs circuit);
   List.iter initialize_map_lookup_selected_value_membership_binding
     (map_lookup_selected_value_membership_binding_inputs circuit);
-  if !public_input_indices <> [] then (
+  (* Lane S: the legacy snapshot declare block is replaced by the
+     transcript skeleton (prologue + epilogue) under transcript binding. *)
+  if (not ctx.transcript_binding_model) && !public_input_indices <> [] then (
     let guard = emit_load_imm ctx "01" in
     List.iter (fun index -> emit_declare_pub_input ctx index) !public_input_indices;
     emit_pi_skip ctx guard (List.length !public_input_indices));
@@ -8995,7 +9041,18 @@ let lower_assign_instruction ctx circuit instruction =
               in
               set_wire_memory ctx ~binding_kind:"assignment-output" circuit
                 output_wire_id widths output_indices;
-              if List.mem output_wire_id circuit.ledger_write_wire_ids then (
+              (* Lane S: record each write's value vars for the epilogue
+                 declares; the legacy ledger-write output ops are dropped
+                 under transcript binding (the output leg carries the
+                 return value only — ledger echoes would break the
+                 communications commitment). *)
+              if ctx.transcript_binding_model then
+                Hashtbl.replace ctx.write_value_indices
+                  instruction.instruction_id output_indices;
+              if
+                (not ctx.transcript_binding_model)
+                && List.mem output_wire_id circuit.ledger_write_wire_ids
+              then (
                 match wire_by_id_tables (dependency_tables circuit) output_wire_id with
                 | None ->
                     add_ir_source_blocker ctx "official-irsource-wire-unresolved"
@@ -10129,12 +10186,18 @@ let lower_branch_ledger_write_instruction ctx circuit instruction =
                                   "branch-selected-ledger-write-output"
                                 circuit output_wire_id output_widths
                                 selected_indices;
-                              List.iter
-                                (emit_output_for_wire
-                                   ~source_instruction:instruction
-                                   ~output_kind:"ledger-write" ctx
-                                   output_wire)
-                                selected_indices)
+                              (* Lane S: under transcript binding the
+                                 output leg carries the return value
+                                 only — the ledger echo is dropped and
+                                 the write is declared by the epilogue
+                                 from the merged binding above. *)
+                              if not ctx.transcript_binding_model then
+                                List.iter
+                                  (emit_output_for_wire
+                                     ~source_instruction:instruction
+                                     ~output_kind:"ledger-write" ctx
+                                     output_wire)
+                                  selected_indices)
                             selections;
                           List.iter
                             (fun selection ->
@@ -11788,14 +11851,614 @@ let witness_private_input_lowering_json circuit =
                  ])
          | _ -> None)
 
+(* Lane S: transcript-binding query model.
+
+   Proof-server 8.0.3 binds a preimage to a circuit iff (zkir/src/ir_vm.rs
+   [preprocess]): (1) [num_inputs] equals the input-leg field count;
+   (2) [public_input] ops consume popeq results in query order;
+   (3) [private_input] ops consume witness outputs in call order;
+   (4) [declare_pub_input]/[pi_skip] reconstruct and verify every query
+   program field; (5) all three transcript vectors are exactly consumed;
+   (6) [output] ops reproduce the output leg for the communications
+   commitment (ledger/src/construct.rs [communication_commitment]).
+
+   The walk below mirrors Lane R's encounter rule at query granularity:
+   one query per reference-to-ledger pull per operation closure (fresh
+   per encounter, matching compactc's per-use-site queries); a shared
+   reference pulled twice within one closure fails closed, exactly like
+   Lane R's [exec-ir-shared-ledger-use]. *)
+type transcript_query =
+  | Q_read of {
+      ref_instruction : instruction;
+      ledger_wire_id : string;
+      output_wire_id : string;
+      cell : int;
+      typ : string option;
+    }
+  | Q_write of {
+      assign_instruction : instruction;
+      ledger_wire_id : string;
+      cell : int;
+      value_wire_id : string;
+      typ : string option;
+      (* Lane S: branch-selected writes lower as one synthetic query per
+         selected target, positioned at the branch. [Some branch] marks a
+         synthetic query (value vars come from the merged target-wire
+         binding at epilogue time); [None] is a plain sequential write
+         (value vars recorded at assign-lowering time). *)
+      selected_branch : instruction option;
+    }
+  | Q_witness of {
+      host_instruction : instruction;
+      wire_id : string;
+      typ : string option;
+    }
+
+let ledger_cell_of_wire circuit ledger_cells wire_id =
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
+  | None -> None
+  | Some wire -> (
+      match wire.value_name with
+      | None -> None
+      | Some name -> List.assoc_opt name ledger_cells)
+
+let wire_type_opt circuit wire_id =
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
+  | None -> None
+  | Some wire -> wire.typ
+
+(* Lane S: branch-selected write detection for the transcript walk. This must
+   agree exactly with [lower_branch_ledger_write_instruction]: it calls the
+   merge's own arm parser and pairing, requires the disclosed-ledger gate on
+   every pair, and honors the merge's cross-target decline. Any ledger-armed
+   branch that fails one of these fails closed — the merge will decline it,
+   its arms lower as plain assigns while the plain scan skips them, so an
+   unblocked walk would silently drop writes. *)
+type branch_selected_write_scan =
+  | Branch_selected_no_ledger_effect
+  | Branch_selected_targets of string list
+  | Branch_selected_blocker of string
+
+let branch_arm_ledger_targets circuit operation_ids =
+  operation_ids
+  |> List.filter_map (fun operation_id ->
+      match instruction_by_id circuit.instructions operation_id with
+      | None -> None
+      | Some arm -> (
+          match branch_assignment_arm arm with
+          | Some parsed
+            when List.mem parsed.branch_assignment_output_wire_id
+                   circuit.ledger_write_wire_ids ->
+              Some parsed.branch_assignment_output_wire_id
+          | _ -> None))
+
+let scan_branch_selected_writes circuit branch_instruction =
+  match (branch_instruction.opcode, branch_instruction.encoder_payload) with
+  | Wire_branch, Some payload -> (
+      let branch_id = branch_instruction.instruction_id in
+      let then_ids = assoc_string_list "thenOperationIds" payload in
+      let else_ids = assoc_string_list "elseOperationIds" payload in
+      let ledger_armed =
+        branch_arm_ledger_targets circuit then_ids
+        @ branch_arm_ledger_targets circuit else_ids
+        <> []
+      in
+      match
+        ( branch_assignment_arms_and_display_noops_for_operation_ids circuit
+            then_ids,
+          branch_assignment_arms_and_display_noops_for_operation_ids circuit
+            else_ids )
+      with
+      | Some (then_arms, _), Some (else_arms, _) -> (
+          match branch_assignment_pairs then_arms else_arms with
+          | Some pairs
+            when List.for_all
+                   (branch_assignment_pair_is_disclosed_ledger_write circuit)
+                   pairs ->
+              if branch_working_branch_has_cross_target_source circuit payload
+              then
+                Branch_selected_blocker
+                  ("official-irsource-branch-cross-target-unlowered:" ^ branch_id)
+              else
+                Branch_selected_targets
+                  (List.map
+                     (fun pair ->
+                       pair.branch_assignment_then_arm
+                         .branch_assignment_output_wire_id)
+                     pairs)
+          | Some pairs ->
+              let targets_ledger =
+                List.exists
+                  (fun pair ->
+                    List.mem
+                      pair.branch_assignment_then_arm
+                        .branch_assignment_output_wire_id
+                      circuit.ledger_write_wire_ids)
+                  pairs
+              in
+              if targets_ledger then
+                Branch_selected_blocker
+                  ("official-irsource-branch-unmerged-ledger-write:" ^ branch_id)
+              else Branch_selected_no_ledger_effect
+          | None ->
+              if ledger_armed then
+                Branch_selected_blocker
+                  ("official-irsource-branch-partial-targets:" ^ branch_id)
+              else Branch_selected_no_ledger_effect)
+      | _ ->
+          let missing_arm =
+            List.exists
+              (fun operation_id ->
+                Option.is_none
+                  (instruction_by_id circuit.instructions operation_id))
+              (then_ids @ else_ids)
+          in
+          if missing_arm then
+            Branch_selected_blocker
+              ("official-irsource-branch-arm-unresolved:" ^ branch_id)
+          else if ledger_armed then
+            Branch_selected_blocker
+              ("official-irsource-branch-partial-targets:" ^ branch_id)
+          else Branch_selected_no_ledger_effect)
+  | _ -> Branch_selected_no_ledger_effect
+
+let collect_transcript_queries circuit ledger_cells =
+  let position = Hashtbl.create 32 in
+  List.iteri
+    (fun index (instruction : instruction) ->
+      Hashtbl.replace position instruction.instruction_id index)
+    circuit.instructions;
+  let position_of (instruction : instruction) =
+    Hashtbl.find_opt position instruction.instruction_id
+    |> Option.value ~default:Int.max_int
+  in
+  let producers_of wire_id = wire_producers circuit wire_id in
+  (* Expression closure of an operation's inputs, in instruction order. *)
+  let closure_of input_wire_ids =
+    let seen = Hashtbl.create 16 in
+    let collected = ref [] in
+    let rec visit wire_id =
+      if not (Hashtbl.mem seen wire_id) then (
+        Hashtbl.replace seen wire_id ();
+        List.iter
+          (fun producer ->
+            if expression_instruction producer then (
+              collected := producer :: !collected;
+              List.iter visit producer.input_wire_ids))
+          (producers_of wire_id))
+    in
+    List.iter visit input_wire_ids;
+    List.stable_sort
+      (fun a b -> compare (position_of a) (position_of b))
+      !collected
+  in
+  let queries = ref [] in
+  let unresolved_cells = ref 0 in
+  let pull query = queries := query :: !queries in
+  let reference_pull instruction =
+    match instruction.encoder_payload with
+    | None -> None
+    | Some payload -> (
+        let source_wire_id =
+          match json_string_value "sourceValueWireId" payload with
+          | Some id -> Some id
+          | None -> List.nth_opt instruction.input_wire_ids 0
+        in
+        let output_wire_id =
+          match json_string_value "outputExpressionWireId" payload with
+          | Some id -> Some id
+          | None -> List.nth_opt instruction.output_wire_ids 0
+        in
+        match (source_wire_id, output_wire_id) with
+        | Some source_wire_id, Some output_wire_id -> (
+            match wire_by_id_tables (dependency_tables circuit) source_wire_id with
+            | Some wire when wire.role = Some Ledger -> (
+                match ledger_cell_of_wire circuit ledger_cells source_wire_id with
+                | Some cell ->
+                    Some
+                      (Q_read
+                         {
+                           ref_instruction = instruction;
+                           ledger_wire_id = source_wire_id;
+                           output_wire_id;
+                           cell;
+                           typ = wire.typ;
+                         })
+                | None ->
+                    incr unresolved_cells;
+                    None)
+            | _ -> None)
+        | _ -> None)
+  in
+  let assign_pull instruction =
+    match instruction.encoder_payload with
+    | None -> None
+    | Some payload -> (
+        match
+          ( json_string_value "sourceExpressionInputWireId" payload,
+            json_string_value "targetValueOutputWireId" payload )
+        with
+        | Some value_wire_id, Some output_wire_id
+          when List.mem output_wire_id circuit.ledger_write_wire_ids
+               && not (instruction_is_branch_arm circuit instruction) -> (
+            match ledger_cell_of_wire circuit ledger_cells output_wire_id with
+            | Some cell ->
+                Some
+                  (Q_write
+                     {
+                       assign_instruction = instruction;
+                       ledger_wire_id = output_wire_id;
+                       cell;
+                       value_wire_id;
+                       typ = wire_type_opt circuit output_wire_id;
+                       selected_branch = None;
+                     })
+            | None ->
+                incr unresolved_cells;
+                None)
+        | _ -> None)
+  in
+  let host_pull instruction =
+    match instruction.encoder_payload with
+    | None -> None
+    | Some payload -> (
+        match json_string_value "returningValueOutputWireId" payload with
+        | Some wire_id
+          when List.mem wire_id circuit.witness_callback_return_wire_ids ->
+            Some
+              (Q_witness
+                 {
+                   host_instruction = instruction;
+                   wire_id;
+                   typ = wire_type_opt circuit wire_id;
+                 })
+        | _ -> None)
+  in
+  let order_ok = ref true in
+  let shared_ok = ref true in
+  let seen_write = ref false in
+  let branch_blockers = ref [] in
+  let synth_targets = Hashtbl.create 8 in
+  let plain_targets = Hashtbl.create 8 in
+  let is_operation instruction = not (expression_instruction instruction) in
+  List.iter
+    (fun (instruction : instruction) ->
+      if is_operation instruction then (
+        let pulled_in_closure = Hashtbl.create 8 in
+        let pull_reference ref_instruction =
+          match reference_pull ref_instruction with
+          | None -> ()
+          | Some query ->
+              if !seen_write then order_ok := false;
+              if Hashtbl.mem pulled_in_closure ref_instruction.instruction_id
+              then shared_ok := false
+              else (
+                Hashtbl.replace pulled_in_closure ref_instruction.instruction_id
+                  ();
+                pull query)
+        in
+        List.iter pull_reference (closure_of instruction.input_wire_ids);
+        (match instruction.opcode with
+        | Wire_assign -> (
+            match assign_pull instruction with
+            | None -> ()
+            | Some (Q_write { ledger_wire_id = target; _ } as query) ->
+                (* Lane S: a plain write sharing a target with a
+                   branch-selected write reads stale-or-final memory in
+                   one of the two declares — fail closed. *)
+                if Hashtbl.mem synth_targets target then
+                  branch_blockers :=
+                    ("official-irsource-branch-selected-mixed-plain:"
+                   ^ instruction.instruction_id ^ ":" ^ target)
+                    :: !branch_blockers
+                else (
+                  Hashtbl.replace plain_targets target ();
+                  seen_write := true;
+                  pull query)
+            | Some query -> pull query)
+        | Wire_host_call -> (
+            match host_pull instruction with
+            | None -> ()
+            | Some query -> pull query)
+        | Wire_branch -> (
+            (* Lane S: one synthetic write query per selected target,
+               positioned at the branch (program order for the declare
+               walk). The epilogue reads the merged target-wire binding. *)
+            match scan_branch_selected_writes circuit instruction with
+            | Branch_selected_no_ledger_effect -> ()
+            | Branch_selected_blocker blocker ->
+                branch_blockers := blocker :: !branch_blockers
+            | Branch_selected_targets targets ->
+                List.iter
+                  (fun target ->
+                    if Hashtbl.mem synth_targets target then
+                      branch_blockers :=
+                        ("official-irsource-branch-selected-retargeted:"
+                       ^ instruction.instruction_id ^ ":" ^ target)
+                        :: !branch_blockers
+                    else if Hashtbl.mem plain_targets target then
+                      branch_blockers :=
+                        ("official-irsource-branch-selected-mixed-plain:"
+                       ^ instruction.instruction_id ^ ":" ^ target)
+                        :: !branch_blockers
+                    else (
+                      match ledger_cell_of_wire circuit ledger_cells target with
+                      | None -> incr unresolved_cells
+                      | Some cell ->
+                          Hashtbl.replace synth_targets target ();
+                          seen_write := true;
+                          pull
+                            (Q_write
+                               {
+                                 assign_instruction = instruction;
+                                 ledger_wire_id = target;
+                                 cell;
+                                 value_wire_id = target;
+                                 typ = wire_type_opt circuit target;
+                                 selected_branch = Some instruction;
+                               })))
+                  targets)
+        | _ -> ())))
+    circuit.instructions;
+  ( List.rev !queries,
+    !order_ok,
+    !shared_ok,
+    !unresolved_cells,
+    List.rev !branch_blockers )
+
+(* Lane S: proof-input widths are byte widths per field chunk
+   (e.g. Bytes<64> -> [2; 31; 31]); the field count is the list length
+   and the alignment length is the sum. Must mirror
+   ValueReprAlignedValue field encoding (31-byte LE chunks, reversed). *)
+let transcript_field_count widths = List.length widths
+
+let transcript_alignment_length widths = List.fold_left ( + ) 0 widths
+
+let hex_of_small_int value = Printf.sprintf "%02X" value
+
+(* Lane S: declare one transcript op: opcode immediate plus already-bound
+   value vars, then verify exactly those fields. Follows compactc's
+   per-op pi_skip grouping (the proven shape). *)
+let emit_transcript_op ctx ~guard ~opcode value_vars =
+  let opcode_var = emit_load_imm ctx (hex_of_small_int opcode) in
+  emit_declare_pub_input ctx opcode_var;
+  List.iter (emit_declare_pub_input ctx) value_vars;
+  emit_pi_skip ctx guard (1 + List.length value_vars)
+
+let emit_transcript_imm ctx hex = emit_load_imm ctx hex
+
+(* Lane S: transcript query widths. Field-typed cells encode per upstream
+   transient-crypto fab.rs: AlignmentAtom::Field has field_len 1 and bin_len
+   FR_BYTES (32), and its field_repr is a single Fr (value_atom_as_field);
+   the query program declares one value var with byte_length 32. All other
+   types use the standard widths. *)
+let transcript_query_widths typ =
+  match typ with
+  | Some "Field" -> Ok [ 32 ]
+  | _ -> field_byte_widths_for_type typ
+
+(* Lane S: dup/idx/popeq program for one ledger read. Result vars hold the
+   popeq result fields in field order. Encodings per onchain-vm ops.rs
+   [Op::field_repr] + transient-crypto fab.rs [AlignedValue::field_repr]:
+   dup -> [0x30]; idx(path=[cell]) -> [0x50, 1, 1, cell];
+   popeq(u8 result tag) -> [0x0c, 1, N, result...] for a Bytes<N> result. *)
+let emit_transcript_read_block ctx ~guard ~cell ~byte_length result_vars =
+  emit_transcript_op ctx ~guard ~opcode:0x30 [];
+  let cell_var = emit_transcript_imm ctx (hex_of_small_int cell) in
+  let one_a = emit_transcript_imm ctx "01" in
+  let one_b = emit_transcript_imm ctx "01" in
+  emit_transcript_op ctx ~guard ~opcode:0x50 [ one_a; one_b; cell_var ];
+  let one_c = emit_transcript_imm ctx "01" in
+  let len_var = emit_transcript_imm ctx (hex_of_small_int byte_length) in
+  emit_transcript_op ctx ~guard ~opcode:0x0C (one_c :: len_var :: result_vars)
+
+(* Lane S: push/push/ins program for one ledger write. Value vars hold the
+   written value fields in field order. push -> [0x10|0x11, Cell=1,
+   atoms=1, len, fields...]; ins -> [0x91]. *)
+let emit_transcript_write_block ctx ~guard ~cell ~byte_length value_vars =
+  let cell_var = emit_transcript_imm ctx (hex_of_small_int cell) in
+  let one_a = emit_transcript_imm ctx "01" in
+  let one_b = emit_transcript_imm ctx "01" in
+  let one_c = emit_transcript_imm ctx "01" in
+  emit_transcript_op ctx ~guard ~opcode:0x10 [ one_a; one_b; one_c; cell_var ];
+  let one_d = emit_transcript_imm ctx "01" in
+  let one_e = emit_transcript_imm ctx "01" in
+  let len_var = emit_transcript_imm ctx (hex_of_small_int byte_length) in
+  emit_transcript_op ctx ~guard ~opcode:0x11
+    (one_d :: one_e :: len_var :: value_vars);
+  emit_transcript_op ctx ~guard ~opcode:0x91 []
+
+(* Lane S: skeleton prologue — bind ledger reads via PublicInput ops and
+   witness returns via PrivateInput ops (in query order), constrain them,
+   and declare every read program. Write programs wait for the epilogue
+   (their value vars bind during lowering). Returns the guard var. *)
+let emit_transcript_skeleton_prologue ctx circuit queries =
+  let guard = emit_load_imm ctx "01" in
+  let widths_or_blocker typ =
+    match transcript_query_widths typ with
+    | Error reason ->
+        add_ir_source_blocker ctx reason;
+        None
+    | Ok widths -> Some widths
+  in
+  let constrain_all indices widths =
+    List.iter2 (fun index width -> emit_constrain_bits ctx index (width * 8))
+      indices widths
+  in
+  List.iter
+    (function
+      | Q_read { ledger_wire_id; cell; typ; _ } -> (
+          match widths_or_blocker typ with
+          | None -> ()
+          | Some widths ->
+              let result_vars =
+                List.map
+                  (fun _ -> emit_public_input ctx None)
+                  widths
+              in
+              constrain_all result_vars widths;
+              set_wire_memory ctx ~binding_kind:"ledger-read-public-input"
+                circuit ledger_wire_id widths result_vars;
+              emit_transcript_read_block ctx ~guard ~cell
+                ~byte_length:(transcript_alignment_length widths)
+                result_vars)
+      | Q_witness { wire_id; typ; _ } -> (
+          match widths_or_blocker typ with
+          | None -> ()
+          | Some widths ->
+              let result_vars =
+                List.map
+                  (fun _ -> emit_private_input ctx None)
+                  widths
+              in
+              constrain_all result_vars widths;
+              set_wire_memory ctx
+                ~binding_kind:"witness-callback-return-private-input" circuit
+                wire_id widths result_vars)
+      | Q_write _ -> ())
+    queries;
+  guard
+
+(* Lane S: skeleton epilogue — declare every write program with the value
+   vars recorded at assign-lowering time. Runs after lowering so all value
+   wires are bound; declares follow walk order regardless of lowering
+   order. *)
+let emit_transcript_skeleton_epilogue ctx _circuit guard queries =
+  List.iter
+    (function
+      | Q_write
+          {
+            assign_instruction;
+            cell;
+            typ;
+            ledger_wire_id;
+            selected_branch;
+            _;
+          } -> (
+          match transcript_query_widths typ with
+          | Error reason -> add_ir_source_blocker ctx reason
+          | Ok widths -> (
+              (* Lane S: synthetic (branch-selected) writes read the live
+                 merged target-wire binding — the merge binds it during
+                 lowering; plain writes use the value vars recorded at
+                 assign-lowering time. *)
+              let bound =
+                match selected_branch with
+                | Some _ -> wire_memory ctx ledger_wire_id
+                | None -> (
+                    match
+                      Hashtbl.find_opt ctx.write_value_indices
+                        assign_instruction.instruction_id
+                    with
+                    | None ->
+                        Error
+                          ("official-irsource-write-value-unbound:"
+                         ^ assign_instruction.instruction_id)
+                    | Some value_vars -> Ok value_vars)
+              in
+              match bound with
+              | Error reason -> add_ir_source_blocker ctx reason
+              | Ok value_vars
+                when List.length value_vars
+                     <> transcript_field_count widths ->
+                  add_ir_source_blocker ctx
+                    ("official-irsource-write-value-width-mismatch:"
+                   ^ ledger_wire_id)
+              | Ok value_vars ->
+                  emit_transcript_write_block ctx ~guard ~cell
+                    ~byte_length:(transcript_alignment_length widths)
+                    value_vars))
+      | _ -> ())
+    queries
+
+(* Lane S: map inserts lower through the legacy adapter-grouped output
+   story, which the transcript walk does not model; any circuit containing
+   one stays on legacy (a mixed transcript/map output leg would be
+   incoherent). *)
+let map_insert_present circuit =
+  List.exists
+    (fun (instruction : instruction) -> instruction.opcode = Wire_map_insert)
+    circuit.instructions
+
+(* Lane S: index-access over a transcript-bound value (ledger read or
+   witness return) consumes the per-byte split binding, which only the
+   legacy input leg provides; the transcript binds chunked vectors. Such
+   circuits stay on legacy until chunk-aware indexing is modeled. *)
+let index_access_over_transcript_bound_value circuit =
+  let transcript_bound =
+    circuit.ledger_read_wire_ids @ circuit.witness_callback_return_wire_ids
+  in
+  List.exists
+    (fun (instruction : instruction) ->
+      match (instruction.opcode, instruction.encoder_payload) with
+      | Expr_index_access, Some payload -> (
+          match json_string_value "receiverInputWireId" payload with
+          | Some receiver -> List.mem receiver transcript_bound
+          | None -> false)
+      | _ -> false)
+    circuit.instructions
+
 let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
-    ?(source_shape_blockers = []) circuit =
+    ?(source_shape_blockers = []) ?(ledger_cells = []) circuit =
   let name = circuit_name circuit in
+  (* Lane S: transcript-binding model trigger. Ledger/witness circuits
+     bind per proof-server 8.0.3 rules; pure circuits and exotic-input
+     (data_constr/map) circuits keep legacy behavior bit-identically. *)
+  let ( transcript_queries,
+        queries_order_ok,
+        queries_shared_ok,
+        queries_unresolved,
+        queries_branch_blockers ) =
+    collect_transcript_queries circuit ledger_cells
+  in
+  let uses_ledger_wires =
+    circuit.ledger_read_wire_ids <> [] || circuit.ledger_write_wire_ids <> []
+  in
+  let uses_witness_inputs = witness_callback_return_inputs circuit <> [] in
+  let uses_exotic_inputs =
+    data_constr_extraction_inputs circuit <> []
+    || map_lookup_selected_value_inputs circuit <> []
+    || map_lookup_snapshot_commitment_inputs circuit <> []
+    || map_lookup_selected_entry_commitment_inputs circuit <> []
+    || map_lookup_membership_proof_inputs circuit <> []
+    || map_lookup_selected_value_membership_binding_inputs circuit <> []
+    || index_access_over_transcript_bound_value circuit
+    || map_insert_present circuit
+  in
+  let transcript_binding =
+    (uses_ledger_wires || uses_witness_inputs) && not uses_exotic_inputs
+  in
+  let transcript_blockers =
+    if not transcript_binding then []
+    else
+      (if queries_order_ok then []
+       else [ "official-irsource-query-order-interleaved" ])
+      @ (if queries_shared_ok then []
+         else [ "official-irsource-shared-ledger-use" ])
+      @ (if queries_unresolved = 0 then []
+         else [ "official-irsource-ledger-cell-unresolved" ])
+      @ queries_branch_blockers
+      @
+      if
+        List.exists
+          (fun query ->
+            let instruction =
+              match query with
+              | Q_read { ref_instruction; _ } -> ref_instruction
+              | Q_write { assign_instruction; _ } -> assign_instruction
+              | Q_witness { host_instruction; _ } -> host_instruction
+            in
+            instruction_is_branch_arm circuit instruction)
+          transcript_queries
+      then [ "official-irsource-conditional-query-unlowered" ]
+      else []
+  in
   let initial_blockers =
     circuit.structural_blockers
     @
     (circuit_validation_issues circuit
     |> List.map (fun issue -> issue.reason))
+    @ transcript_blockers
   in
   if initial_blockers <> [] then
     {
@@ -11811,18 +12474,30 @@ let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
       ir_source_num_inputs = 0;
     }
   else
-    let proof_input_widths =
-      ((circuit.public_input_wire_ids @ circuit.ledger_read_wire_ids)
+    let public_input_widths =
+      circuit.public_input_wire_ids
       |> List.filter_map (fun wire_id ->
-             wire_proof_input_plan_widths ~public:true circuit wire_id))
-      @ (witness_callback_return_inputs circuit
-        |> List.filter_map (fun (_instruction_id, _callback_name, wire_id,
-                                _return_type, _widths) ->
-               (* DEF-E-20: the slot plan, not the tuple's chunked widths,
-                  is authoritative — a byte-split-only Bytes<N> return
-                  allocates per-byte widths. *)
-               wire_proof_input_plan_widths ~public:false circuit wire_id))
-      @ (data_constr_extraction_inputs circuit
+             wire_proof_input_plan_widths ~public:true circuit wire_id)
+    in
+    let ledger_read_widths =
+      circuit.ledger_read_wire_ids
+      |> List.filter_map (fun wire_id ->
+             wire_proof_input_plan_widths ~public:true circuit wire_id)
+    in
+    let witness_widths =
+      witness_callback_return_inputs circuit
+      |> List.filter_map (fun (_instruction_id, _callback_name, wire_id,
+                              _return_type, _widths) ->
+             (* DEF-E-20: the slot plan, not the tuple's chunked widths,
+                is authoritative — a byte-split-only Bytes<N> return
+                allocates per-byte widths. *)
+             wire_proof_input_plan_widths ~public:false circuit wire_id)
+    in
+    (* Lane S: under transcript binding, num_inputs covers the input leg
+       only (preimage.inputs); ledger/witness values arrive via transcript
+       vectors. Legacy concatenation is preserved bit-identically below. *)
+    let exotic_widths =
+      (data_constr_extraction_inputs circuit
         |> List.map
              (fun (_instruction_id, _function_name, _wire_id, _result_type, widths) ->
                widths))
@@ -11863,8 +12538,13 @@ let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
                  widths )
              -> widths))
     in
+    let proof_input_widths =
+      if transcript_binding then public_input_widths
+      else public_input_widths @ ledger_read_widths @ witness_widths @ exotic_widths
+    in
     let num_inputs = proof_input_widths |> List.concat |> List.length in
     let ctx = make_ir_source_context ~num_inputs ~search_index_compacts in
+    ctx.transcript_binding_model <- transcript_binding;
     (* DEF-E-20: the initializer returns the number of input slots it
        actually allocated; it used to be ignored, so a count/alloc drift
        seeded ctx.next_index low and aliased live inputs. Fail closed on
@@ -11890,8 +12570,22 @@ let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
         ir_source_num_inputs = num_inputs;
       }
     else begin
+        (* Lane S: transcript skeleton prologue (input ops + read programs)
+           before lowering; epilogue (write programs) after, once value
+           wires are bound. *)
+        let transcript_guard =
+          if transcript_binding then
+            Some
+              (emit_transcript_skeleton_prologue ctx circuit transcript_queries)
+          else None
+        in
         initialize_constants ctx circuit;
         lower_ir_source_instructions ctx circuit circuit.instructions;
+        (match transcript_guard with
+        | None -> ()
+        | Some guard ->
+            emit_transcript_skeleton_epilogue ctx circuit guard
+              transcript_queries);
         let source_shape_blockers =
           filter_promoted_source_shape_blockers ctx source_shape_blockers
         in
@@ -11993,7 +12687,8 @@ let official_ir_source_candidate_validation_json ~circuit result =
     ]
 
 let circuit_official_text_candidate_json ~contract ~source_official_emitter
-    ?(search_index_compacts = []) ?(source_shape_blockers = []) circuit =
+    ?(search_index_compacts = []) ?(source_shape_blockers = [])
+    ?(ledger_cells = []) circuit =
   let ast =
     if circuit.structural_blockers = [] then
       Some (official_text_circuit_ast ~contract circuit)
@@ -12016,7 +12711,7 @@ let circuit_official_text_candidate_json ~contract ~source_official_emitter
   in
   let ir_source_candidate =
     official_ir_source_candidate_json ~contract ~search_index_compacts
-      ~source_shape_blockers circuit
+      ~source_shape_blockers ~ledger_cells circuit
   in
   let ir_source_digest, ir_source_digest_algorithm =
     if ir_source_candidate.ir_source_ready then
@@ -12758,13 +13453,22 @@ let official_text_json
           (List.assoc_opt compact_name source_shape_blockers_by_circuit)
           ~default:[]
   in
+  (* Lane S: ledger cell order is declaration order (verified against
+     compactc layout; same rule Lane R uses). compact_name -> cell index. *)
+  let ledger_cells =
+    ir.Midnight_ir.declarations
+    |> List.filter (fun (decl : Midnight_ir.declaration) ->
+           decl.Midnight_ir.storage = Midnight_ir.Ledger)
+    |> List.mapi (fun index (decl : Midnight_ir.declaration) ->
+           (decl.Midnight_ir.compact_name, index))
+  in
   let rows =
     List.map
       (fun circuit ->
         circuit_official_text_candidate_json ~contract ~source_official_emitter
           ~search_index_compacts
           ~source_shape_blockers:(source_shape_blockers_for_circuit circuit)
-          circuit)
+          ~ledger_cells circuit)
       model.circuits
   in
   let ast_circuits = official_text_ast_circuits rows in
