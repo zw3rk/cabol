@@ -179,3 +179,13 @@ the script reviewer), so the cap, not file-sharing, is the binding limit.
   Verbatim review under muse/g2/. Freeze amended (undeclared-extras rule;
   per-attempt durable sealed inputs) at a8df9b036. G2FIX corrective lanes
   (C-INT4/F-INT/C-FRESH) dispatched as dwfrun-ea282fa0.
+
+- 2026-09-30 (later): nix daemon recovered; `.#blaster-proof-tools` rebuilt
+  once for the post-B-HB flake state (bounded 3600s, exit 0). Deferred gates
+  all green at HEAD: hermetic evidence-freshness, nix-identity script (exit
+  0), `make test-blaster-status`, and the FULL `make test-blaster-fast`
+  aggregate (exit 0, incl. the OCaml generator suite via `nix develop -c
+  dune exec -j 1 -- test/test_blaster_theorem.exe -runner sequential`).
+  G2FIX integrated (939ba9657/79b989614/1c3e19c26/d02aef2a9). Wave D
+  (D1/D2/D3) dispatched as dwfrun-4c60222e. G2-r2 queued on the fixed
+  implementation.
