@@ -109,9 +109,10 @@
         "scripts/test_blaster_generator_identity.py",
         "scripts/test_blaster_generator_identity_unit.py"
       ],
-      "status": "dispatch-pending",
-      "resultCommit": null,
-      "verdict": null
+      "status": "integrated-pending-cint",
+      "resultCommit": "07e4095170d2338489aed3314b156227a7dbd530",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "d85ce9e20"
     },
     "B-FAST": {
       "wo": null,
@@ -136,9 +137,10 @@
         "scripts/run_blaster_manifest.sh",
         "scripts/write_blaster_evidence_receipt.py"
       ],
-      "status": "dispatch-pending",
-      "resultCommit": null,
-      "verdict": null
+      "status": "integrated-pending-cint",
+      "resultCommit": "25c7568e06141ab5ed2e3aa0a940c833f0d39ffe",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "0ad7d7d1f"
     },
     "C2": {
       "wo": null,
@@ -148,9 +150,10 @@
         "scripts/blaster_status.py",
         "scripts/rebuild_blaster_universal_lift.sh"
       ],
-      "status": "dispatch-pending",
-      "resultCommit": null,
-      "verdict": null
+      "status": "integrated-pending-cint",
+      "resultCommit": "f0d7ccb21dddd9b05ee5d4239408d69cdd5f9231 + a63a5d14ecec8569e44dae67f3a9f041a7aa1a53 (worker-reported full SHAs were wrong beyond prefix; resolved via rev-parse)",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "a7c809a84 + ac27417d0"
     },
     "C3": {
       "wo": null,
@@ -161,9 +164,10 @@
         "scripts/blaster_axiom_policy.json",
         "scripts/print_blaster_product_axioms.sh"
       ],
-      "status": "dispatch-pending",
-      "resultCommit": null,
-      "verdict": null
+      "status": "integrated-pending-cint",
+      "resultCommit": "d85e603115a7ba25f0d04d2d4212a4a10ba57e63 + 385ea0cce2633b2829df6aa7a4d8521fbbfe4489",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "7782cde34 + 774387828"
     },
     "C4": {
       "wo": null,
@@ -213,6 +217,22 @@
       "base": null,
       "branch": "blaster/f-driver-20260930",
       "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "C-INT": {
+      "wo": "WO-C-INT.md",
+      "model": "GLM-5.3-Flash",
+      "base": "2fec74bd7",
+      "branch": "blaster/cint-20260930",
+      "worktree": "cabol-blaster-cint-20260930",
+      "acl": [
+        "scripts/test_blaster_status_fixtures/",
+        "scripts/test_blaster_status_v3_unit.py",
+        "scripts/blaster_status.py",
+        "scripts/blaster_provenance.py"
+      ],
+      "status": "dispatch-pending",
       "resultCommit": null,
       "verdict": null
     }
