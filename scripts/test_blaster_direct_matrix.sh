@@ -8,9 +8,22 @@
 # archive and never replace a canonical Valid receipt. Receipt writing fails
 # closed unless the retained log and runner exit agree with their exact outcome.
 #
+# Per-row timeout/profile authority is the committed matrix TSV
+# test/blaster_prep_cek/ctf-matrix.tsv (label, profile, cap): this driver
+# never exports a blanket lake-timeout default; it exports the TSV cap and
+# the shared profile env per row (same mapping as
+# test/blaster_prep_cek/run_ctf_matrix.sh). The TSV must exactly match the
+# frozen expectations (interfaces-freeze.md §6) or the driver fails closed
+# before running anything, naming the drifted rows.
+#
+# Per-attempt artifacts: every invocation of a row writes
+# logs/<id>.<attempt>.log (unique attempt stamp; a retry never truncates or
+# overwrites a previous attempt's log) and runs in a fresh per-attempt
+# workdir work/<id>.<attempt>/.
+#
 # Env:
-#   BLASTER_DIRECT_CASES   comma-separated subset (default: all 17)
-#   BLASTER_LAKE_TIMEOUT_SECONDS  (default 1800)
+#   BLASTER_DIRECT_CASES   comma-separated subset (default: all 17); unknown,
+#                          duplicate, or TSV-missing ids fail closed
 #   CABOL_DIRECT_MATRIX_FAIL_FAST=1  stop on first non-Valid
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -18,6 +31,8 @@ REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 SCRATCH=${1:-${CABOL_DIRECT_MATRIX_SCRATCH:-${TMPDIR:-/tmp}/cabol-direct-matrix}}
 mkdir -p "$SCRATCH/logs"
 cd "$REPO_ROOT"
+
+MATRIX_TSV="$REPO_ROOT/test/blaster_prep_cek/ctf-matrix.tsv"
 
 ALL_CASES=(
   bank-00-core-invariant
@@ -39,15 +54,93 @@ ALL_CASES=(
   ctf-10-king-of-cardano
 )
 
+# Frozen per-row authority (interfaces-freeze.md §6). The committed TSV must
+# match this exactly: same rows, same profiles, same caps, no extras, no
+# duplicates. Any drift is a hard failure naming the drifted rows.
+frozen_matrix_rows() {
+  cat <<'EOF'
+ctf-01-sell-nft	plain	1200
+ctf-02-vesting	plain	1200
+ctf-03-multisig-treasury	plain	1200
+ctf-04-tipjar	plain	1200
+ctf-05-purchase-offer	plain	1200
+ctf-06-tipjar-v2	legacy-list	1200
+ctf-07-multisig-treasury-v2	legacy-list	3600
+ctf-08-lending	plain	1200
+ctf-09-multisig-treasury-v3	legacy-list	1200
+ctf-10-king-of-cardano	plain	1200
+bank-00-core-invariant	plain	1200
+bank-01-deposit	plain	1200
+bank-02-mutual-exclusion	plain	1200
+bank-03-increase-balance	plain	1200
+bank-04-lifecycle	legacy-list-data-only	1200
+bank-05-misconfiguration	plain	1200
+bank-06-free-mint	plain	1200
+bank-07-no-mint-no-problem	plain	1200
+bank-08-self-collision	plain	1200
+bank-09-twin-bank	plain	1200
+bank-10-transfer	plain	1200
+bank-11-cheques	plain	1200
+bank-12-free-pass	plain	1200
+bank-13-almost-there	plain	3600
+EOF
+}
+
+matrix_field() { # $1=id, $2=TSV column (2=profile, 3=cap)
+  awk -F'\t' -v id="$1" -v f="$2" '$1 == id { print $f }' "$MATRIX_TSV"
+}
+
+validate_matrix_tsv() {
+  local expected actual drifted
+  if [ ! -r "$MATRIX_TSV" ]; then
+    echo "FATAL: matrix authority TSV is not readable: $MATRIX_TSV" >&2
+    exit 2
+  fi
+  expected=$(frozen_matrix_rows | LC_ALL=C sort)
+  actual=$(LC_ALL=C sort "$MATRIX_TSV")
+  if [ "$expected" != "$actual" ]; then
+    drifted=$(diff <(printf '%s\n' "$expected") <(printf '%s\n' "$actual") 2>/dev/null |
+      awk '/^[<>] / { sub(/^[<>] /, ""); print }' |
+      cut -f1 | LC_ALL=C sort -u | paste -sd, - || true)
+    echo "FATAL: cap/profile drift in $MATRIX_TSV; drifted rows: ${drifted:-<unparsed>}" >&2
+    echo "FATAL: the TSV must exactly match the frozen matrix (interfaces-freeze.md §6)" >&2
+    exit 2
+  fi
+}
+
+validate_case_request() {
+  local id known_id dup known
+  dup=$(printf '%s\n' "${CASES[@]}" | LC_ALL=C sort | uniq -d)
+  if [ -n "$dup" ]; then
+    echo "FAIL: duplicate fixture ids in BLASTER_DIRECT_CASES: $(printf '%s' "$dup" | paste -sd, -)" >&2
+    exit 2
+  fi
+  for id in "${CASES[@]}"; do
+    known=0
+    for known_id in "${ALL_CASES[@]}"; do
+      if [ "$id" = "$known_id" ]; then
+        known=1
+        break
+      fi
+    done
+    if [ "$known" -ne 1 ]; then
+      echo "FAIL: unknown fixture id $id" >&2
+      exit 2
+    fi
+  done
+}
+
+validate_matrix_tsv
+
 if [ -n "${BLASTER_DIRECT_CASES:-}" ]; then
   IFS=',' read -r -a CASES <<< "$BLASTER_DIRECT_CASES"
 else
   CASES=("${ALL_CASES[@]}")
 fi
 
-export BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1800}
+validate_case_request
+
 export BLASTER_CTF_KEEP_WORKDIR=${BLASTER_CTF_KEEP_WORKDIR:-1}
-export BLASTER_CTF_WORKDIR=${BLASTER_CTF_WORKDIR:-$SCRATCH/workdir}
 
 fail_fast=${CABOL_DIRECT_MATRIX_FAIL_FAST:-0}
 failures=0
@@ -105,8 +198,49 @@ for id in "${CASES[@]}"; do
     echo "FAIL: unknown fixture id $id" >&2
     exit 2
   fi
-  log="$SCRATCH/logs/${id}.log"
-  echo "== $id ($tgt) =="
+  profile=$(matrix_field "$id" 2)
+  cap=$(matrix_field "$id" 3)
+  if [ -z "$profile" ] || [ -z "$cap" ]; then
+    echo "FAIL: fixture $id missing from matrix TSV $MATRIX_TSV" >&2
+    exit 2
+  fi
+  # Unique per-attempt stamp: a retry never reuses (and thus never truncates
+  # or overwrites) a previous attempt's log or workdir.
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)-$$
+  n=0
+  while [ -e "$SCRATCH/logs/${id}.${stamp}-${n}.log" ] ||
+    [ -e "$SCRATCH/work/${id}.${stamp}-${n}" ]; do
+    n=$((n + 1))
+  done
+  attempt="${stamp}-${n}"
+  log="$SCRATCH/logs/${id}.${attempt}.log"
+  row_work="$SCRATCH/work/${id}.${attempt}"
+  mkdir -p "$row_work"
+
+  # Per-row authority from the committed TSV; no blanket default, and the
+  # shared profile->env mapping from test/blaster_prep_cek/run_ctf_matrix.sh.
+  export BLASTER_LAKE_TIMEOUT_SECONDS="$cap"
+  export BLASTER_CTF_WORKDIR="$row_work"
+  case "$profile" in
+    plain)
+      unset BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES \
+        BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES_DATA_ONLY
+      ;;
+    legacy-list)
+      export BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1
+      unset BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES_DATA_ONLY
+      ;;
+    legacy-list-data-only)
+      export BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1
+      export BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES_DATA_ONLY=1
+      ;;
+    *)
+      echo "FAIL: unknown matrix profile for $id: $profile" >&2
+      exit 2
+      ;;
+  esac
+
+  echo "== $id ($tgt) attempt=$attempt cap=${cap}s profile=$profile =="
   start=$(date +%s)
   set +e
   make "$tgt" >"$log" 2>&1
