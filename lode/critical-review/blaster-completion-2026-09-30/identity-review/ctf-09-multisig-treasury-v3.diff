@@ -1,0 +1,1184 @@
+# blaster generated-tree diff
+tree_a: /tmp/blaster-baseline-trees/ctf-09-multisig-treasury-v3
+tree_b: /tmp/blaster-candidate-trees/ctf-09-multisig-treasury-v3
+
+## summary
+added: 0
+removed: 0
+changed: 4
+added files:
+  (none)
+removed files:
+  (none)
+changed files:
+  CabolBlaster/Spec.lean
+  README.md
+  artifacts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.uplc
+  manifest.json
+
+## unified diffs (path-sorted)
+=== CabolBlaster/Spec.lean
+--- /tmp/blaster-baseline-trees/ctf-09-multisig-treasury-v3/CabolBlaster/Spec.lean
++++ /tmp/blaster-candidate-trees/ctf-09-multisig-treasury-v3/CabolBlaster/Spec.lean
+@@ -213,54 +213,53 @@
+   | some bytes => { data := bytes }
+   | none => ""
+ 
+-def cabolDataConstrTag (data : Data) : Integer :=
++def cabolDataConstrTag (data : Data) : Option Integer :=
+   match data with
+-  | Data.Constr tag _ => tag
+-  | _ => 0
+-
+-def cabolDataConstrFieldData (data : Data) (index : Nat) : Data :=
++  | Data.Constr tag _ => some tag
++  | _ => none
++
++def cabolDataConstrFieldData (data : Data) (index : Nat) : Option Data :=
+   match data with
+   | Data.Constr _ fields =>
+       match fields[index]? with
+-      | some value => value
+-      | none => Data.Constr 0 []
+-  | _ => Data.Constr 0 []
+-
+-def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Integer :=
++      | some value => some value
++      | none => none
++  | _ => none
++
++def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Option Integer :=
+   match cabolDataConstrFieldData data index with
+-  | Data.I value => value
+-  | _ => 0
+-
+-def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=
++  | some (Data.I value) => some value
++  | _ => none
++
++def cabolDataConstrFieldBytes (data : Data) (index : Nat) : Option CurrencySymbol :=
+   match cabolDataConstrFieldData data index with
+-  | Data.B value => value
+-  | _ => ""
+-
+-def cabolDataListFields : Data -> List Data
+-  | Data.List fields => fields
+-  | _ => []
+-
+-def cabolDataListHead : Data -> Data
+-  | Data.List (head :: _) => head
+-  | _ => Data.Constr 0 []
+-
+-def cabolDataListTail : Data -> Data
+-  | Data.List (_ :: tail) => Data.List tail
+-  | Data.List [] => Data.List []
+-  | _ => Data.List []
++  | some (Data.B value) => some value
++  | _ => none
++
++def cabolDataListFields : Data -> Option (List Data)
++  | Data.List fields => some fields
++  | _ => none
++
++def cabolDataListHead : Data -> Option Data
++  | Data.List (head :: _) => some head
++  | _ => none
++
++def cabolDataListTail : Data -> Option Data
++  | Data.List tail => some (Data.List tail)
++  | _ => none
+ 
+ def cabolDataListNull : Data -> Bool
+   | Data.List [] => true
+   | Data.List (_ :: _) => false
+   | _ => true
+ 
+-def cabolUnIData : Data -> Integer
+-  | Data.I value => value
+-  | _ => 0
+-
+-def cabolUnBData : Data -> CurrencySymbol
+-  | Data.B value => value
+-  | _ => ""
++def cabolUnIData : Data -> Option Integer
++  | Data.I value => some value
++  | _ => none
++
++def cabolUnBData : Data -> Option CurrencySymbol
++  | Data.B value => some value
++  | _ => none
+ 
+ def cabolScriptCredentialMatches (scriptHash : ScriptHash) : CardanoLedgerApi.V1.Credential.Credential -> Bool
+   | .ScriptCredential actual => equalsData (Data.B actual) (Data.B scriptHash)
+=== README.md
+--- /tmp/blaster-baseline-trees/ctf-09-multisig-treasury-v3/README.md
++++ /tmp/blaster-candidate-trees/ctf-09-multisig-treasury-v3/README.md
+@@ -67,4 +67,4 @@
+ Default `blaster` solver timeout: `10` seconds
+ 
+ The prepared validator is nonrecursive under the current CABOL proof-preparation profile.
+-UPLC text profile: `49090` bytes, `582` lines, `67` builtin occurrences.
++UPLC text profile: `49238` bytes, `582` lines, `67` builtin occurrences.
+=== artifacts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.uplc
+--- /tmp/blaster-baseline-trees/ctf-09-multisig-treasury-v3/artifacts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.uplc
++++ /tmp/blaster-candidate-trees/ctf-09-multisig-treasury-v3/artifacts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.uplc
+@@ -1,309 +1,309 @@
+ (program 1.1.0
+-[(lam f_ifThenElse_10013
+-   [(lam f_headList_10014
+-      [(lam f_tailList_10015
+-         [(lam f_nullList_10016
+-            [(lam f_fstPair_10017
+-               [(lam f_sndPair_10018
++[(lam f_ifThenElse_10372
++   [(lam f_headList_10373
++      [(lam f_tailList_10374
++         [(lam f_nullList_10375
++            [(lam f_fstPair_10376
++               [(lam f_sndPair_10377
+                   (lam ctx_0
+-                    [(lam v3_ctx_pair_9824
++                    [(lam v3_ctx_pair_10177
+                        (force
+-                         [f_ifThenElse_10013
++                         [f_ifThenElse_10372
+                            [(builtin equalsInteger)
+-                             [f_fstPair_10017 v3_ctx_pair_9824]
++                             [f_fstPair_10376 v3_ctx_pair_10177]
+                              (con integer 0)]
+                            (delay
+-                             [(lam v3_ctx_fields_9827
+-                                [(lam v3_shape_tail_421_9828
+-                                   [(lam TOKEN_TRANSACTION_9829
+-                                      [(lam v3_shape_tail_422_9830
+-                                         [(lam TOKEN_REDEEMER_9831
+-                                            [(lam v3_shape_tail_423_9832
+-                                               [(lam v3_scriptInfo_9833
++                             [(lam v3_ctx_fields_10180
++                                [(lam v3_shape_tail_421_10181
++                                   [(lam TOKEN_TRANSACTION_10182
++                                      [(lam v3_shape_tail_422_10183
++                                         [(lam TOKEN_REDEEMER_10184
++                                            [(lam v3_shape_tail_423_10185
++                                               [(lam v3_scriptInfo_10186
+                                                   (force
+-                                                    [f_ifThenElse_10013
+-                                                      [f_nullList_10016
+-                                                        v3_shape_tail_423_9832]
++                                                    [f_ifThenElse_10372
++                                                      [f_nullList_10375
++                                                        v3_shape_tail_423_10185]
+                                                       (delay
+-                                                        [(lam v3_txinfo_pair_9835
++                                                        [(lam v3_txinfo_pair_10188
+                                                            (force
+-                                                             [f_ifThenElse_10013
++                                                             [f_ifThenElse_10372
+                                                                [(builtin equalsInteger)
+-                                                                 [f_fstPair_10017
+-                                                                   v3_txinfo_pair_9835]
++                                                                 [f_fstPair_10376
++                                                                   v3_txinfo_pair_10188]
+                                                                  (con integer 0)]
+                                                                (delay
+-                                                                 [(lam v3_txinfo_fields_9838
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    v3_txinfo_fields_9838]]]]]]]]]]]]]]]]]
+-                                                                    (delay
+-                                                                    [(lam v3_mint_pair_9856
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsInteger)
+-                                                                    [f_fstPair_10017
+-                                                                    v3_mint_pair_9856]
++                                                                 [(lam v3_txinfo_fields_10191
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    v3_txinfo_fields_10191]]]]]]]]]]]]]]]]]
++                                                                    (delay
++                                                                    [(lam v3_mint_pair_10209
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsInteger)
++                                                                    [f_fstPair_10376
++                                                                    v3_mint_pair_10209]
+                                                                     (con integer 0)]
+                                                                     (delay
+-                                                                    [(lam v3_mint_fields_9859
+-                                                                    [(lam v3_shape_tail_372_9860
+-                                                                    [(lam v3_mint_currency_data_9861
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    v3_shape_tail_372_9860]
+-                                                                    (delay
+-                                                                    [(lam v3_mint_currency_roundtrip_9864
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    v3_mint_currency_data_9861
+-                                                                    v3_mint_currency_roundtrip_9864]
+-                                                                    (delay
+-                                                                    [(lam v3_txinfo_field_2_list_9869
+-                                                                    [(lam link_fields_cached_token_redeemer_1_9872
+-                                                                    [(lam link_cached_validation_token_name_6_9874
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsInteger)
+-                                                                    [(lam voab_outer_p_25_9999
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    voab_outer_p_25_9999]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam voab_pol_head_27_10001
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_10017
+-                                                                    voab_pol_head_27_10001]
+-                                                                    v3_mint_currency_roundtrip_9864]
+-                                                                    (delay
+-                                                                    [(lam voab_inner_p_31_10005
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    voab_inner_p_31_10005]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam voab_tok_head_38_10007
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_10017
+-                                                                    voab_tok_head_38_10007]
+-                                                                    link_cached_validation_token_name_6_9874]
++                                                                    [(lam v3_mint_fields_10212
++                                                                    [(lam v3_shape_tail_372_10213
++                                                                    [(lam v3_mint_currency_data_10214
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    v3_shape_tail_372_10213]
++                                                                    (delay
++                                                                    [(lam v3_mint_currency_roundtrip_10217
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    v3_mint_currency_data_10214
++                                                                    v3_mint_currency_roundtrip_10217]
++                                                                    (delay
++                                                                    [(lam v3_txinfo_field_2_list_10222
++                                                                    [(lam link_fields_cached_token_redeemer_1_10225
++                                                                    [(lam link_cached_validation_token_name_6_10227
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsInteger)
++                                                                    [(lam voab_outer_p_25_10358
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    voab_outer_p_25_10358]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam voab_pol_head_27_10360
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_10376
++                                                                    voab_pol_head_27_10360]
++                                                                    v3_mint_currency_roundtrip_10217]
++                                                                    (delay
++                                                                    [(lam voab_inner_p_31_10364
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    voab_inner_p_31_10364]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam voab_tok_head_38_10366
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_10376
++                                                                    voab_tok_head_38_10366]
++                                                                    link_cached_validation_token_name_6_10227]
+                                                                     (delay
+                                                                     [(builtin unIData)
+-                                                                    [f_sndPair_10018
+-                                                                    voab_tok_head_38_10007]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_headList_10014
+-                                                                    voab_inner_p_31_10005]])]))
+-                                                                    [(builtin unMapData)
+-                                                                    [f_sndPair_10018
+-                                                                    voab_pol_head_27_10001]]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_headList_10014
+-                                                                    voab_outer_p_25_9999]])]))
+-                                                                    [(builtin unMapData)
+-                                                                    [f_headList_10014
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    [f_sndPair_10018
+-                                                                    [(builtin unConstrData)
+-                                                                    TOKEN_TRANSACTION_9829]]]]]]]]]
++                                                                    [f_sndPair_10377
++                                                                    voab_tok_head_38_10366]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_headList_10373
++                                                                    voab_inner_p_31_10364]])]))
++                                                                    [(builtin unMapData)
++                                                                    [f_sndPair_10377
++                                                                    voab_pol_head_27_10360]]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_headList_10373
++                                                                    voab_outer_p_25_10358]])]))
++                                                                    [(builtin unMapData)
++                                                                    [f_headList_10373
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    [f_sndPair_10377
++                                                                    [(builtin unConstrData)
++                                                                    TOKEN_TRANSACTION_10182]]]]]]]]]
+                                                                     (con integer 1)]
+                                                                     (delay
+-                                                                    [(lam sov_count_value_status_197_9938
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsInteger)
+-                                                                    sov_count_value_status_197_9938
++                                                                    [(lam sov_count_value_status_197_10293
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsInteger)
++                                                                    sov_count_value_status_197_10293
+                                                                     (con integer 0)]
+                                                                     (delay
+                                                                     (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsInteger)
+-                                                                    [(lam soad_bound_addr_expected_211_9944
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    v3_txinfo_field_2_list_9869]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam soad_bound_acc1_264_9966
+-                                                                    [(lam soad_bound_tail_265_9967
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    soad_bound_tail_265_9967]
+-                                                                    (delay
+-                                                                    soad_bound_acc1_264_9966)
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsInteger)
++                                                                    [(lam soad_bound_addr_expected_211_10299
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    v3_txinfo_field_2_list_10222]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam soad_bound_acc1_264_10323
++                                                                    [(lam soad_bound_tail_265_10324
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    soad_bound_tail_265_10324]
++                                                                    (delay
++                                                                    soad_bound_acc1_264_10323)
+                                                                     (delay
+                                                                     [(builtin addInteger)
+-                                                                    soad_bound_acc1_264_9966
+-                                                                    [(lam soad_bound_toflds_272_9971
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_10014
+-                                                                    soad_bound_toflds_272_9971]
+-                                                                    soad_bound_addr_expected_211_9944]
+-                                                                    (delay
+-                                                                    [(lam soad_bound_outer_283_9976
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    soad_bound_outer_283_9976]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam voab_pol_head_287_9978
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_10017
+-                                                                    voab_pol_head_287_9978]
+-                                                                    v3_mint_currency_roundtrip_9864]
+-                                                                    (delay
+-                                                                    [(lam voab_inner_p_291_9982
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    voab_inner_p_291_9982]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam voab_tok_head_298_9984
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_10017
+-                                                                    voab_tok_head_298_9984]
+-                                                                    link_cached_validation_token_name_6_9874]
++                                                                    soad_bound_acc1_264_10323
++                                                                    [(lam soad_bound_toflds_272_10328
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_10373
++                                                                    soad_bound_toflds_272_10328]
++                                                                    soad_bound_addr_expected_211_10299]
++                                                                    (delay
++                                                                    [(lam soad_bound_outer_283_10333
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    soad_bound_outer_283_10333]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam voab_pol_head_287_10335
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_10376
++                                                                    voab_pol_head_287_10335]
++                                                                    v3_mint_currency_roundtrip_10217]
++                                                                    (delay
++                                                                    [(lam voab_inner_p_291_10339
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    voab_inner_p_291_10339]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam voab_tok_head_298_10341
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_10376
++                                                                    voab_tok_head_298_10341]
++                                                                    link_cached_validation_token_name_6_10227]
+                                                                     (delay
+                                                                     [(builtin unIData)
+-                                                                    [f_sndPair_10018
+-                                                                    voab_tok_head_298_9984]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_headList_10014
+-                                                                    voab_inner_p_291_9982]])]))
+-                                                                    [(builtin unMapData)
+-                                                                    [f_sndPair_10018
+-                                                                    voab_pol_head_287_9978]]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_headList_10014
+-                                                                    soad_bound_outer_283_9976]])]))
+-                                                                    [(builtin unMapData)
+-                                                                    [f_headList_10014
+-                                                                    [f_tailList_10015
+-                                                                    soad_bound_toflds_272_9971]]]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_sndPair_10018
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_10014
+-                                                                    soad_bound_tail_265_9967]]]]])]))
+-                                                                    [f_tailList_10015
+-                                                                    v3_txinfo_field_2_list_9869]])
+-                                                                    [(lam soad_bound_toflds_261_9948
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_10014
+-                                                                    soad_bound_toflds_261_9948]
+-                                                                    soad_bound_addr_expected_211_9944]
+-                                                                    (delay
+-                                                                    [(lam soad_bound_outer_323_9953
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    soad_bound_outer_323_9953]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam voab_pol_head_327_9955
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_10017
+-                                                                    voab_pol_head_327_9955]
+-                                                                    v3_mint_currency_roundtrip_9864]
+-                                                                    (delay
+-                                                                    [(lam voab_inner_p_331_9959
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    voab_inner_p_331_9959]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam voab_tok_head_338_9961
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_10017
+-                                                                    voab_tok_head_338_9961]
+-                                                                    link_cached_validation_token_name_6_9874]
++                                                                    [f_sndPair_10377
++                                                                    voab_tok_head_298_10341]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_headList_10373
++                                                                    voab_inner_p_291_10339]])]))
++                                                                    [(builtin unMapData)
++                                                                    [f_sndPair_10377
++                                                                    voab_pol_head_287_10335]]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_headList_10373
++                                                                    soad_bound_outer_283_10333]])]))
++                                                                    [(builtin unMapData)
++                                                                    [f_headList_10373
++                                                                    [f_tailList_10374
++                                                                    soad_bound_toflds_272_10328]]]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_sndPair_10377
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_10373
++                                                                    soad_bound_tail_265_10324]]]]])]))
++                                                                    [f_tailList_10374
++                                                                    v3_txinfo_field_2_list_10222]])
++                                                                    [(lam soad_bound_toflds_261_10303
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_10373
++                                                                    soad_bound_toflds_261_10303]
++                                                                    soad_bound_addr_expected_211_10299]
++                                                                    (delay
++                                                                    [(lam soad_bound_outer_323_10308
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    soad_bound_outer_323_10308]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam voab_pol_head_327_10310
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_10376
++                                                                    voab_pol_head_327_10310]
++                                                                    v3_mint_currency_roundtrip_10217]
++                                                                    (delay
++                                                                    [(lam voab_inner_p_331_10314
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    voab_inner_p_331_10314]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam voab_tok_head_338_10316
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_10376
++                                                                    voab_tok_head_338_10316]
++                                                                    link_cached_validation_token_name_6_10227]
+                                                                     (delay
+                                                                     [(builtin unIData)
+-                                                                    [f_sndPair_10018
+-                                                                    voab_tok_head_338_9961]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_headList_10014
+-                                                                    voab_inner_p_331_9959]])]))
+-                                                                    [(builtin unMapData)
+-                                                                    [f_sndPair_10018
+-                                                                    voab_pol_head_327_9955]]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_headList_10014
+-                                                                    soad_bound_outer_323_9953]])]))
+-                                                                    [(builtin unMapData)
+-                                                                    [f_headList_10014
+-                                                                    [f_tailList_10015
+-                                                                    soad_bound_toflds_261_9948]]]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_sndPair_10018
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_10014
+-                                                                    v3_txinfo_field_2_list_9869]]]]])]))
+-                                                                    [f_headList_10014
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    link_fields_cached_token_redeemer_1_9872]]]]
++                                                                    [f_sndPair_10377
++                                                                    voab_tok_head_338_10316]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_headList_10373
++                                                                    voab_inner_p_331_10314]])]))
++                                                                    [(builtin unMapData)
++                                                                    [f_sndPair_10377
++                                                                    voab_pol_head_327_10310]]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_headList_10373
++                                                                    soad_bound_outer_323_10308]])]))
++                                                                    [(builtin unMapData)
++                                                                    [f_headList_10373
++                                                                    [f_tailList_10374
++                                                                    soad_bound_toflds_261_10303]]]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_sndPair_10377
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_10373
++                                                                    v3_txinfo_field_2_list_10222]]]]])]))
++                                                                    [f_headList_10373
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    link_fields_cached_token_redeemer_1_10225]]]]
+                                                                     (con integer 1)]
+                                                                     (delay
+                                                                     (con unit ()))
+@@ -311,211 +311,211 @@
+                                                                     (error))]))
+                                                                     (delay
+                                                                     (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsInteger)
+-                                                                    sov_count_value_status_197_9938
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsInteger)
++                                                                    sov_count_value_status_197_10293
+                                                                     (con integer 1)]
+                                                                     (delay
+                                                                     (error))
+                                                                     (delay
+                                                                     (error))]))]))
+                                                                     (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    v3_txinfo_field_2_list_9869]
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    v3_txinfo_field_2_list_10222]
+                                                                     (delay
+                                                                     (con integer 1))
+                                                                     (delay
+-                                                                    [(lam sov_one_value_script_cred_57_9877
+-                                                                    [(lam sov_one_value_tail_70_9879
+-                                                                    [(lam sov_one_value_toflds_62_9882
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_10014
+-                                                                    [f_sndPair_10018
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_10014
+-                                                                    sov_one_value_toflds_62_9882]]]]
+-                                                                    sov_one_value_script_cred_57_9877]
+-                                                                    (delay
+-                                                                    [(lam sov_one_value_outer_67_9915
+-                                                                    [(lam sov_one_value_amount_ok_69_9928
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    sov_one_value_tail_70_9879]
+-                                                                    (delay
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    sov_one_value_amount_ok_69_9928
++                                                                    [(lam sov_one_value_script_cred_57_10230
++                                                                    [(lam sov_one_value_tail_70_10232
++                                                                    [(lam sov_one_value_toflds_62_10235
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_10373
++                                                                    [f_sndPair_10377
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_10373
++                                                                    sov_one_value_toflds_62_10235]]]]
++                                                                    sov_one_value_script_cred_57_10230]
++                                                                    (delay
++                                                                    [(lam sov_one_value_outer_67_10269
++                                                                    [(lam sov_one_value_amount_ok_69_10283
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    sov_one_value_tail_70_10232]
++                                                                    (delay
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    sov_one_value_amount_ok_69_10283
+                                                                     (delay
+                                                                     (con integer 0))
+                                                                     (delay
+                                                                     (con integer 2))]))
+                                                                     (delay
+                                                                     (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_10014
+-                                                                    [f_sndPair_10018
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_10014
+-                                                                    [f_sndPair_10018
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_10014
+-                                                                    sov_one_value_tail_70_9879]]]]]]]
+-                                                                    sov_one_value_script_cred_57_9877]
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_10373
++                                                                    [f_sndPair_10377
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_10373
++                                                                    [f_sndPair_10377
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_10373
++                                                                    sov_one_value_tail_70_10232]]]]]]]
++                                                                    sov_one_value_script_cred_57_10230]
+                                                                     (delay
+                                                                     (con integer 1))
+                                                                     (delay
+                                                                     (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    sov_one_value_amount_ok_69_9928
++                                                                    [f_ifThenElse_10372
++                                                                    sov_one_value_amount_ok_69_10283
+                                                                     (delay
+                                                                     (con integer 0))
+                                                                     (delay
+                                                                     (con integer 2))]))]))]))
+                                                                     [(builtin equalsInteger)
+                                                                     (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    sov_one_value_outer_67_9915]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam voab_pol_head_151_9917
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_10017
+-                                                                    voab_pol_head_151_9917]
+-                                                                    v3_mint_currency_roundtrip_9864]
+-                                                                    (delay
+-                                                                    [(lam voab_inner_p_155_9921
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    voab_inner_p_155_9921]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam voab_tok_head_162_9923
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_10017
+-                                                                    voab_tok_head_162_9923]
+-                                                                    link_cached_validation_token_name_6_9874]
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    sov_one_value_outer_67_10269]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam voab_pol_head_151_10271
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_10376
++                                                                    voab_pol_head_151_10271]
++                                                                    v3_mint_currency_roundtrip_10217]
++                                                                    (delay
++                                                                    [(lam voab_inner_p_155_10275
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    voab_inner_p_155_10275]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam voab_tok_head_162_10277
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_10376
++                                                                    voab_tok_head_162_10277]
++                                                                    link_cached_validation_token_name_6_10227]
+                                                                     (delay
+                                                                     [(builtin unIData)
+-                                                                    [f_sndPair_10018
+-                                                                    voab_tok_head_162_9923]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_headList_10014
+-                                                                    voab_inner_p_155_9921]])]))
+-                                                                    [(builtin unMapData)
+-                                                                    [f_sndPair_10018
+-                                                                    voab_pol_head_151_9917]]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_headList_10014
+-                                                                    sov_one_value_outer_67_9915]])])
++                                                                    [f_sndPair_10377
++                                                                    voab_tok_head_162_10277]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_headList_10373
++                                                                    voab_inner_p_155_10275]])]))
++                                                                    [(builtin unMapData)
++                                                                    [f_sndPair_10377
++                                                                    voab_pol_head_151_10271]]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_headList_10373
++                                                                    sov_one_value_outer_67_10269]])])
+                                                                     (con integer 1)]])
+                                                                     [(builtin unMapData)
+-                                                                    [f_headList_10014
+-                                                                    [f_tailList_10015
+-                                                                    sov_one_value_toflds_62_9882]]]])
+-                                                                    (delay
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    sov_one_value_tail_70_9879]
++                                                                    [f_headList_10373
++                                                                    [f_tailList_10374
++                                                                    sov_one_value_toflds_62_10235]]]])
++                                                                    (delay
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    sov_one_value_tail_70_10232]
+                                                                     (delay
+                                                                     (con integer 1))
+                                                                     (delay
+-                                                                    [(lam sov_one_value_toflds_76_9891
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_10014
+-                                                                    [f_sndPair_10018
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_10014
+-                                                                    sov_one_value_toflds_76_9891]]]]
+-                                                                    sov_one_value_script_cred_57_9877]
+-                                                                    (delay
+-                                                                    [(lam sov_one_value_outer_81_9899
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsInteger)
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    sov_one_value_outer_81_9899]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam voab_pol_head_91_9901
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_10017
+-                                                                    voab_pol_head_91_9901]
+-                                                                    v3_mint_currency_roundtrip_9864]
+-                                                                    (delay
+-                                                                    [(lam voab_inner_p_95_9905
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [f_nullList_10016
+-                                                                    voab_inner_p_95_9905]
+-                                                                    (delay
+-                                                                    (con integer 0))
+-                                                                    (delay
+-                                                                    [(lam voab_tok_head_102_9907
+-                                                                    (force
+-                                                                    [f_ifThenElse_10013
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_10017
+-                                                                    voab_tok_head_102_9907]
+-                                                                    link_cached_validation_token_name_6_9874]
++                                                                    [(lam sov_one_value_toflds_76_10244
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_10373
++                                                                    [f_sndPair_10377
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_10373
++                                                                    sov_one_value_toflds_76_10244]]]]
++                                                                    sov_one_value_script_cred_57_10230]
++                                                                    (delay
++                                                                    [(lam sov_one_value_outer_81_10252
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsInteger)
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    sov_one_value_outer_81_10252]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam voab_pol_head_91_10254
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_10376
++                                                                    voab_pol_head_91_10254]
++                                                                    v3_mint_currency_roundtrip_10217]
++                                                                    (delay
++                                                                    [(lam voab_inner_p_95_10258
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [f_nullList_10375
++                                                                    voab_inner_p_95_10258]
++                                                                    (delay
++                                                                    (con integer 0))
++                                                                    (delay
++                                                                    [(lam voab_tok_head_102_10260
++                                                                    (force
++                                                                    [f_ifThenElse_10372
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_10376
++                                                                    voab_tok_head_102_10260]
++                                                                    link_cached_validation_token_name_6_10227]
+                                                                     (delay
+                                                                     [(builtin unIData)
+-                                                                    [f_sndPair_10018
+-                                                                    voab_tok_head_102_9907]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_headList_10014
+-                                                                    voab_inner_p_95_9905]])]))
+-                                                                    [(builtin unMapData)
+-                                                                    [f_sndPair_10018
+-                                                                    voab_pol_head_91_9901]]])
+-                                                                    (delay
+-                                                                    (con integer 0))]))
+-                                                                    [f_headList_10014
+-                                                                    sov_one_value_outer_81_9899]])])
++                                                                    [f_sndPair_10377
++                                                                    voab_tok_head_102_10260]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_headList_10373
++                                                                    voab_inner_p_95_10258]])]))
++                                                                    [(builtin unMapData)
++                                                                    [f_sndPair_10377
++                                                                    voab_pol_head_91_10254]]])
++                                                                    (delay
++                                                                    (con integer 0))]))
++                                                                    [f_headList_10373
++                                                                    sov_one_value_outer_81_10252]])])
+                                                                     (con integer 1)]
+                                                                     (delay
+                                                                     (con integer 0))
+                                                                     (delay
+                                                                     (con integer 2))]))
+                                                                     [(builtin unMapData)
+-                                                                    [f_headList_10014
+-                                                                    [f_tailList_10015
+-                                                                    sov_one_value_toflds_76_9891]]]])
++                                                                    [f_headList_10373
++                                                                    [f_tailList_10374
++                                                                    sov_one_value_toflds_76_10244]]]])
+                                                                     (delay
+                                                                     (con integer 1))]))
+-                                                                    [f_sndPair_10018
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_10014
+-                                                                    sov_one_value_tail_70_9879]]]])]))]))
+-                                                                    [f_sndPair_10018
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_10014
+-                                                                    v3_txinfo_field_2_list_9869]]]])
+-                                                                    [f_tailList_10015
+-                                                                    v3_txinfo_field_2_list_9869]])
++                                                                    [f_sndPair_10377
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_10373
++                                                                    sov_one_value_tail_70_10232]]]])]))]))
++                                                                    [f_sndPair_10377
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_10373
++                                                                    v3_txinfo_field_2_list_10222]]]])
++                                                                    [f_tailList_10374
++                                                                    v3_txinfo_field_2_list_10222]])
+                                                                     [(builtin constrData)
+                                                                     (con integer 1)
+                                                                     [(force
+@@ -526,52 +526,52 @@
+                                                                     (con unit ())]]]])])])
+                                                                     (delay
+                                                                     (error))]))
+-                                                                    [f_headList_10014
+-                                                                    link_fields_cached_token_redeemer_1_9872]])
+-                                                                    [f_sndPair_10018
+-                                                                    [(builtin unConstrData)
+-                                                                    TOKEN_REDEEMER_9831]]])
++                                                                    [f_headList_10373
++                                                                    link_fields_cached_token_redeemer_1_10225]])
++                                                                    [f_sndPair_10377
++                                                                    [(builtin unConstrData)
++                                                                    TOKEN_REDEEMER_10184]]])
+                                                                     [(builtin unListData)
+-                                                                    [f_headList_10014
+-                                                                    [f_tailList_10015
+-                                                                    [f_tailList_10015
+-                                                                    v3_txinfo_fields_9838]]]]])
++                                                                    [f_headList_10373
++                                                                    [f_tailList_10374
++                                                                    [f_tailList_10374
++                                                                    v3_txinfo_fields_10191]]]]])
+                                                                     (delay
+                                                                     (error))]))
+                                                                     [(builtin bData)
+                                                                     [(builtin unBData)
+-                                                                    v3_mint_currency_data_9861]]])
++                                                                    v3_mint_currency_data_10214]]])
+                                                                     (delay
+                                                                     (error))]))
+-                                                                    [f_headList_10014
+-                                                                    v3_mint_fields_9859]])
+-                                                                    [f_tailList_10015
+-                                                                    v3_mint_fields_9859]])
+-                                                                    [f_sndPair_10018
+-                                                                    v3_mint_pair_9856]])
++                                                                    [f_headList_10373
++                                                                    v3_mint_fields_10212]])
++                                                                    [f_tailList_10374
++                                                                    v3_mint_fields_10212]])
++                                                                    [f_sndPair_10377
++                                                                    v3_mint_pair_10209]])
+                                                                     (delay
+                                                                     (error))]))
+                                                                     [(builtin unConstrData)
+-                                                                    v3_scriptInfo_9833]])
++                                                                    v3_scriptInfo_10186]])
+                                                                     (delay
+                                                                     (error))]))
+-                                                                   [f_sndPair_10018
+-                                                                    v3_txinfo_pair_9835]])
++                                                                   [f_sndPair_10377
++                                                                    v3_txinfo_pair_10188]])
+                                                                (delay (error))]))
+                                                           [(builtin unConstrData)
+-                                                            TOKEN_TRANSACTION_9829]])
++                                                            TOKEN_TRANSACTION_10182]])
+                                                       (delay (error))]))
+-                                                 [f_headList_10014
+-                                                   v3_shape_tail_422_9830]])
+-                                              [f_tailList_10015
+-                                                v3_shape_tail_422_9830]])
+-                                           [f_headList_10014
+-                                             v3_shape_tail_421_9828]])
+-                                        [f_tailList_10015
+-                                          v3_shape_tail_421_9828]])
+-                                     [f_headList_10014 v3_ctx_fields_9827]])
+-                                  [f_tailList_10015 v3_ctx_fields_9827]])
+-                               [f_sndPair_10018 v3_ctx_pair_9824]])
++                                                 [f_headList_10373
++                                                   v3_shape_tail_422_10183]])
++                                              [f_tailList_10374
++                                                v3_shape_tail_422_10183]])
++                                           [f_headList_10373
++                                             v3_shape_tail_421_10181]])
++                                        [f_tailList_10374
++                                          v3_shape_tail_421_10181]])
++                                     [f_headList_10373 v3_ctx_fields_10180]])
++                                  [f_tailList_10374 v3_ctx_fields_10180]])
++                               [f_sndPair_10377 v3_ctx_pair_10177]])
+                            (delay (error))]))
+                       [(builtin unConstrData) ctx_0]]))
+                  (force (force (builtin sndPair)))])
+=== manifest.json
+--- /tmp/blaster-baseline-trees/ctf-09-multisig-treasury-v3/manifest.json
++++ /tmp/blaster-candidate-trees/ctf-09-multisig-treasury-v3/manifest.json
+@@ -40,7 +40,7 @@
+     "recursiveUplc": false,
+     "recursiveListWalker": false,
+     "preparedPhase": "nonrecursive",
+-    "uplcTextBytes": 49090,
++    "uplcTextBytes": 49238,
+     "uplcTextLines": 582,
+     "uplcBuiltinCount": 67
+   },

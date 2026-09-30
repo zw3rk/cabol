@@ -1,0 +1,1602 @@
+# blaster generated-tree diff
+tree_a: /tmp/blaster-baseline-trees/ctf-08-lending
+tree_b: /tmp/blaster-candidate-trees/ctf-08-lending
+
+## summary
+added: 0
+removed: 0
+changed: 8
+added files:
+  (none)
+removed files:
+  (none)
+changed files:
+  CabolBlaster/Obligations.lean
+  CabolBlaster/Spec.lean
+  CabolBlaster/Theorems.lean
+  README.md
+  artifacts/ctf_08_lending_missing_borrower_payment_defect.flat
+  artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex
+  artifacts/ctf_08_lending_missing_borrower_payment_defect.uplc
+  manifest.json
+
+## unified diffs (path-sorted)
+=== CabolBlaster/Obligations.lean
+--- /tmp/blaster-baseline-trees/ctf-08-lending/CabolBlaster/Obligations.lean
++++ /tmp/blaster-candidate-trees/ctf-08-lending/CabolBlaster/Obligations.lean
+@@ -13,7 +13,13 @@
+ 
+ /-- Valid ledger and script-context assumptions for CABOL theorem `NON-FIRST-LEND-INPUT-CAN-SKIP-BORROWER-PAYMENT`. -/
+ def cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context (ctx : ScriptContext) : Prop :=
+-  ((match cabolRedeemerIntegerPathField [1] ctx with | some _ => True | none => False))
++  ((match cabolDataConstrFieldData (cabolData_first_borrower_address_of_lending_redeemer ctx) 0 with
++   | some (Data.Constr 0 _) => True
++   | _ => False))
++  /\ ((match cabolDataConstrFieldData (cabolData_skipped_borrower_address_of_lending_redeemer ctx) 0 with
++   | some (Data.Constr 0 _) => True
++   | _ => False))
++  /\ ((match cabolRedeemerIntegerPathField [1] ctx with | some _ => True | none => False))
+   /\ ((match cabolRedeemerIntegerPathField [3] ctx with | some _ => True | none => False))
+   /\ ((match cabolRedeemerPathField [0] ctx with | some _ => True | none => False))
+   /\ ((match cabolRedeemerPathField [2] ctx with | some _ => True | none => False))
+@@ -85,199 +91,217 @@
+ 
+ 
+ theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_1 (ctx : ScriptContext) :
++  cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match cabolDataConstrFieldData (cabolData_first_borrower_address_of_lending_redeemer ctx) 0 with
++   | some (Data.Constr 0 _) => True
++   | _ => False) := by
++  intro h
++  unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
++  exact h.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_2 (ctx : ScriptContext) :
++  cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match cabolDataConstrFieldData (cabolData_skipped_borrower_address_of_lending_redeemer ctx) 0 with
++   | some (Data.Constr 0 _) => True
++   | _ => False) := by
++  intro h
++  unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
++  exact h.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_3 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match cabolRedeemerIntegerPathField [1] ctx with | some _ => True | none => False) := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_2 (ctx : ScriptContext) :
++  exact h.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_4 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match cabolRedeemerIntegerPathField [3] ctx with | some _ => True | none => False) := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_3 (ctx : ScriptContext) :
++  exact h.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_5 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match cabolRedeemerPathField [0] ctx with | some _ => True | none => False) := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_4 (ctx : ScriptContext) :
++  exact h.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_6 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match cabolRedeemerPathField [2] ctx with | some _ => True | none => False) := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_5 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_7 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_6 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_8 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_7 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_9 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_8 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_10 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match ctx.scriptContextScriptInfo with | .SpendingScript ownTxOutRef _ => (match ctx.scriptContextTxInfo.txInfoInputs with | inputData1 :: inputRest1 => inputData1.txInInfoOutRef = ownTxOutRef \/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False) | [] => False) | _ => False) := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_9 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_11 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match ctx.scriptContextTxInfo.txInfoInputs with | [] => True | _ :: inputBoundRest2 => (match inputBoundRest2 with | [] => True | _ :: inputBoundRest1 => (match inputBoundRest1 with | [] => True | _ :: _ => False))) := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_10 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_12 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> (match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | _ :: outputBoundRest2 => (match outputBoundRest2 with | [] => True | _ :: outputBoundRest1 => (match outputBoundRest1 with | [] => True | _ :: _ => False))) := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_11 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_13 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolCurrentRedeemerPresent ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_12 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_14 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolHasTxInputs ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_13 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_15 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolPositiveFee ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_14 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_16 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolSpendingInputDatumValid ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_15 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_17 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolSpendingOwnInputPresent ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_16 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_18 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidDatumMap ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_17 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_19 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidInputs ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_18 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_20 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidMintValue ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_19 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_21 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidOutputs ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_20 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_22 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidRedeemerMap ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_21 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_23 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidReferenceInputs ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_22 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_24 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidScriptInfo ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_23 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_25 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidSignatories ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_24 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_26 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidTreasuryAmount ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_25 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_27 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidTreasuryDonation ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_26 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_28 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidTxRange ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_27 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_29 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidVoterMap ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
+-
+-
+-theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_28 (ctx : ScriptContext) :
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.left
++
++
++theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_30 (ctx : ScriptContext) :
+   cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context ctx -> cabolValidWithdrawals ctx := by
+   intro h
+   unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context at h
+-  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right
++  exact h.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right.right
+ 
+ 
+ theorem cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_source_hypothesis_1 (ctx : ScriptContext) :
+=== CabolBlaster/Spec.lean
+--- /tmp/blaster-baseline-trees/ctf-08-lending/CabolBlaster/Spec.lean
++++ /tmp/blaster-candidate-trees/ctf-08-lending/CabolBlaster/Spec.lean
+@@ -213,54 +213,53 @@
+   | some bytes => { data := bytes }
+   | none => ""
+ 
+-def cabolDataConstrTag (data : Data) : Integer :=
++def cabolDataConstrTag (data : Data) : Option Integer :=
+   match data with
+-  | Data.Constr tag _ => tag
+-  | _ => 0
+-
+-def cabolDataConstrFieldData (data : Data) (index : Nat) : Data :=
++  | Data.Constr tag _ => some tag
++  | _ => none
++
++def cabolDataConstrFieldData (data : Data) (index : Nat) : Option Data :=
+   match data with
+   | Data.Constr _ fields =>
+       match fields[index]? with
+-      | some value => value
+-      | none => Data.Constr 0 []
+-  | _ => Data.Constr 0 []
+-
+-def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Integer :=
++      | some value => some value
++      | none => none
++  | _ => none
++
++def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Option Integer :=
+   match cabolDataConstrFieldData data index with
+-  | Data.I value => value
+-  | _ => 0
+-
+-def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=
++  | some (Data.I value) => some value
++  | _ => none
++
++def cabolDataConstrFieldBytes (data : Data) (index : Nat) : Option CurrencySymbol :=
+   match cabolDataConstrFieldData data index with
+-  | Data.B value => value
+-  | _ => ""
+-
+-def cabolDataListFields : Data -> List Data
+-  | Data.List fields => fields
+-  | _ => []
+-
+-def cabolDataListHead : Data -> Data
+-  | Data.List (head :: _) => head
+-  | _ => Data.Constr 0 []
+-
+-def cabolDataListTail : Data -> Data
+-  | Data.List (_ :: tail) => Data.List tail
+-  | Data.List [] => Data.List []
+-  | _ => Data.List []
++  | some (Data.B value) => some value
++  | _ => none
++
++def cabolDataListFields : Data -> Option (List Data)
++  | Data.List fields => some fields
++  | _ => none
++
++def cabolDataListHead : Data -> Option Data
++  | Data.List (head :: _) => some head
++  | _ => none
++
++def cabolDataListTail : Data -> Option Data
++  | Data.List tail => some (Data.List tail)
++  | _ => none
+ 
+ def cabolDataListNull : Data -> Bool
+   | Data.List [] => true
+   | Data.List (_ :: _) => false
+   | _ => true
+ 
+-def cabolUnIData : Data -> Integer
+-  | Data.I value => value
+-  | _ => 0
+-
+-def cabolUnBData : Data -> CurrencySymbol
+-  | Data.B value => value
+-  | _ => ""
++def cabolUnIData : Data -> Option Integer
++  | Data.I value => some value
++  | _ => none
++
++def cabolUnBData : Data -> Option CurrencySymbol
++  | Data.B value => some value
++  | _ => none
+ 
+ def cabolScriptCredentialMatches (scriptHash : ScriptHash) : CardanoLedgerApi.V1.Credential.Credential -> Bool
+   | .ScriptCredential actual => equalsData (Data.B actual) (Data.B scriptHash)
+@@ -1552,9 +1551,13 @@
+   | some value => value
+   | none => Data.Constr 0 []
+ def cabolData_function_data_constr_field_data_first_borrower_address_of_lending_redeemer__0_ (ctx : ScriptContext) : Data :=
+-  cabolDataConstrFieldData (cabolData_first_borrower_address_of_lending_redeemer ctx) 0
++  (match cabolDataConstrFieldData (cabolData_first_borrower_address_of_lending_redeemer ctx) 0 with
++   | some value => value
++   | none => Data.Constr 0 [])
+ def cabolData_function_data_constr_field_data_skipped_borrower_address_of_lending_redeemer__0_ (ctx : ScriptContext) : Data :=
+-  cabolDataConstrFieldData (cabolData_skipped_borrower_address_of_lending_redeemer ctx) 0
++  (match cabolDataConstrFieldData (cabolData_skipped_borrower_address_of_lending_redeemer ctx) 0 with
++   | some value => value
++   | none => Data.Constr 0 [])
+ 
+ def cabolScriptHash_lending_script : ScriptHash := { data := "\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\xAB\xCD\xEF\x38" }
+ 
+@@ -1567,6 +1570,10 @@
+   | some value => value
+   | none => 0
+ def cabolInteger_function_data_constr_tag_function_data_constr_field_data_first_borrower_address_of_lending_redeemer__0__ (ctx : ScriptContext) : Integer :=
+-  cabolDataConstrTag (cabolData_function_data_constr_field_data_first_borrower_address_of_lending_redeemer__0_ ctx)
++  (match cabolDataConstrTag (cabolData_function_data_constr_field_data_first_borrower_address_of_lending_redeemer__0_ ctx) with
++   | some value => value
++   | none => 0)
+ def cabolInteger_function_data_constr_tag_function_data_constr_field_data_skipped_borrower_address_of_lending_redeemer__0__ (ctx : ScriptContext) : Integer :=
+-  cabolDataConstrTag (cabolData_function_data_constr_field_data_skipped_borrower_address_of_lending_redeemer__0_ ctx)
++  (match cabolDataConstrTag (cabolData_function_data_constr_field_data_skipped_borrower_address_of_lending_redeemer__0_ ctx) with
++   | some value => value
++   | none => 0)
+=== CabolBlaster/Theorems.lean
+--- /tmp/blaster-baseline-trees/ctf-08-lending/CabolBlaster/Theorems.lean
++++ /tmp/blaster-candidate-trees/ctf-08-lending/CabolBlaster/Theorems.lean
+@@ -24,6 +24,12 @@
+ 
+ Expanded lowered obligation:
+   forall (ctx : ScriptContext),
++    (match cabolDataConstrFieldData (cabolData_first_borrower_address_of_lending_redeemer ctx) 0 with
++   | some (Data.Constr 0 _) => True
++   | _ => False) ->
++    (match cabolDataConstrFieldData (cabolData_skipped_borrower_address_of_lending_redeemer ctx) 0 with
++   | some (Data.Constr 0 _) => True
++   | _ => False) ->
+     (match cabolRedeemerIntegerPathField [1] ctx with | some _ => True | none => False) ->
+     (match cabolRedeemerIntegerPathField [3] ctx with | some _ => True | none => False) ->
+     (match cabolRedeemerPathField [0] ctx with | some _ => True | none => False) ->
+@@ -79,89 +85,99 @@
+       cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_source_hypotheses ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_hypotheses_source_hypotheses ctx hHypotheses
+   have hValidContext1 :
+-      (match cabolRedeemerIntegerPathField [1] ctx with | some _ => True | none => False) :=
++      (match cabolDataConstrFieldData (cabolData_first_borrower_address_of_lending_redeemer ctx) 0 with
++   | some (Data.Constr 0 _) => True
++   | _ => False) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_1 ctx hValidContext
+   have hValidContext2 :
+-      (match cabolRedeemerIntegerPathField [3] ctx with | some _ => True | none => False) :=
++      (match cabolDataConstrFieldData (cabolData_skipped_borrower_address_of_lending_redeemer ctx) 0 with
++   | some (Data.Constr 0 _) => True
++   | _ => False) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_2 ctx hValidContext
+   have hValidContext3 :
+-      (match cabolRedeemerPathField [0] ctx with | some _ => True | none => False) :=
++      (match cabolRedeemerIntegerPathField [1] ctx with | some _ => True | none => False) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_3 ctx hValidContext
+   have hValidContext4 :
+-      (match cabolRedeemerPathField [2] ctx with | some _ => True | none => False) :=
++      (match cabolRedeemerIntegerPathField [3] ctx with | some _ => True | none => False) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_4 ctx hValidContext
+   have hValidContext5 :
+-      (match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) :=
++      (match cabolRedeemerPathField [0] ctx with | some _ => True | none => False) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_5 ctx hValidContext
+   have hValidContext6 :
+-      (match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) :=
++      (match cabolRedeemerPathField [2] ctx with | some _ => True | none => False) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_6 ctx hValidContext
+   have hValidContext7 :
+-      (match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) :=
++      (match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_7 ctx hValidContext
+   have hValidContext8 :
+-      (match ctx.scriptContextScriptInfo with | .SpendingScript ownTxOutRef _ => (match ctx.scriptContextTxInfo.txInfoInputs with | inputData1 :: inputRest1 => inputData1.txInInfoOutRef = ownTxOutRef \/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False) | [] => False) | _ => False) :=
++      (match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_8 ctx hValidContext
+   have hValidContext9 :
+-      (match ctx.scriptContextTxInfo.txInfoInputs with | [] => True | _ :: inputBoundRest2 => (match inputBoundRest2 with | [] => True | _ :: inputBoundRest1 => (match inputBoundRest1 with | [] => True | _ :: _ => False))) :=
++      (match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_9 ctx hValidContext
+   have hValidContext10 :
+-      (match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | _ :: outputBoundRest2 => (match outputBoundRest2 with | [] => True | _ :: outputBoundRest1 => (match outputBoundRest1 with | [] => True | _ :: _ => False))) :=
++      (match ctx.scriptContextScriptInfo with | .SpendingScript ownTxOutRef _ => (match ctx.scriptContextTxInfo.txInfoInputs with | inputData1 :: inputRest1 => inputData1.txInInfoOutRef = ownTxOutRef \/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False) | [] => False) | _ => False) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_10 ctx hValidContext
+   have hValidContext11 :
+-      cabolCurrentRedeemerPresent ctx :=
++      (match ctx.scriptContextTxInfo.txInfoInputs with | [] => True | _ :: inputBoundRest2 => (match inputBoundRest2 with | [] => True | _ :: inputBoundRest1 => (match inputBoundRest1 with | [] => True | _ :: _ => False))) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_11 ctx hValidContext
+   have hValidContext12 :
+-      cabolHasTxInputs ctx :=
++      (match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | _ :: outputBoundRest2 => (match outputBoundRest2 with | [] => True | _ :: outputBoundRest1 => (match outputBoundRest1 with | [] => True | _ :: _ => False))) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_12 ctx hValidContext
+   have hValidContext13 :
+-      cabolPositiveFee ctx :=
++      cabolCurrentRedeemerPresent ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_13 ctx hValidContext
+   have hValidContext14 :
+-      cabolSpendingInputDatumValid ctx :=
++      cabolHasTxInputs ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_14 ctx hValidContext
+   have hValidContext15 :
+-      cabolSpendingOwnInputPresent ctx :=
++      cabolPositiveFee ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_15 ctx hValidContext
+   have hValidContext16 :
+-      cabolValidDatumMap ctx :=
++      cabolSpendingInputDatumValid ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_16 ctx hValidContext
+   have hValidContext17 :
+-      cabolValidInputs ctx :=
++      cabolSpendingOwnInputPresent ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_17 ctx hValidContext
+   have hValidContext18 :
+-      cabolValidMintValue ctx :=
++      cabolValidDatumMap ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_18 ctx hValidContext
+   have hValidContext19 :
+-      cabolValidOutputs ctx :=
++      cabolValidInputs ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_19 ctx hValidContext
+   have hValidContext20 :
+-      cabolValidRedeemerMap ctx :=
++      cabolValidMintValue ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_20 ctx hValidContext
+   have hValidContext21 :
+-      cabolValidReferenceInputs ctx :=
++      cabolValidOutputs ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_21 ctx hValidContext
+   have hValidContext22 :
+-      cabolValidScriptInfo ctx :=
++      cabolValidRedeemerMap ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_22 ctx hValidContext
+   have hValidContext23 :
+-      cabolValidSignatories ctx :=
++      cabolValidReferenceInputs ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_23 ctx hValidContext
+   have hValidContext24 :
+-      cabolValidTreasuryAmount ctx :=
++      cabolValidScriptInfo ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_24 ctx hValidContext
+   have hValidContext25 :
+-      cabolValidTreasuryDonation ctx :=
++      cabolValidSignatories ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_25 ctx hValidContext
+   have hValidContext26 :
+-      cabolValidTxRange ctx :=
++      cabolValidTreasuryAmount ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_26 ctx hValidContext
+   have hValidContext27 :
+-      cabolValidVoterMap ctx :=
++      cabolValidTreasuryDonation ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_27 ctx hValidContext
+   have hValidContext28 :
++      cabolValidTxRange ctx :=
++    cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_28 ctx hValidContext
++  have hValidContext29 :
++      cabolValidVoterMap ctx :=
++    cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_29 ctx hValidContext
++  have hValidContext30 :
+       cabolValidWithdrawals ctx :=
+-    cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_28 ctx hValidContext
++    cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_valid_context_hypothesis_30 ctx hValidContext
+   have hSource1 :
+       cabolIntegerEquals (cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_lending_script (1) ctx.scriptContextTxInfo.txInfoInputs) (2) :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_source_hypothesis_1 ctx hSourceHypotheses
+@@ -205,45 +221,45 @@
+       cabolCurrentRedeemerDataFieldIntegerCompare 3 CabolIntegerComparison.greaterThan (0) ctx :=
+     cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_source_hypothesis_12 ctx hSourceHypotheses
+   clear hHypotheses hValidContext hSourceHypotheses
+-  clear hValidContext12 hValidContext13 hValidContext16 hValidContext17 hValidContext18 hValidContext20 hValidContext21 hValidContext22 hValidContext23 hValidContext24 hValidContext25 hValidContext26 hValidContext27 hValidContext28
++  clear hValidContext14 hValidContext15 hValidContext18 hValidContext19 hValidContext20 hValidContext22 hValidContext23 hValidContext24 hValidContext25 hValidContext26 hValidContext27 hValidContext28 hValidContext29 hValidContext30
+   cases ctx
+   rename_i txInfo redeemer scriptInfo
+   cases txInfo
+   rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation
+   cases scriptInfo <;>
+-    simp at hValidContext5 hValidContext7 hValidContext8 hValidContext11 hValidContext14 hValidContext15 hSource1Eq hSource2Eq hSource3 hSource4 ‚ä¢
++    simp at hValidContext7 hValidContext9 hValidContext10 hValidContext13 hValidContext16 hValidContext17 hSource1Eq hSource2Eq hSource3 hSource4 ‚ä¢
+   rename_i ownTxOutRef ownDatum
+   cases txInfoInputs <;>
+-    simp at hValidContext8 hValidContext9 hSource1Eq ‚ä¢
++    simp at hValidContext10 hValidContext11 hSource1Eq ‚ä¢
+   try contradiction
+   rename_i inputData1 inputRest
+   all_goals
+     cases inputRest <;>
+-    simp at hValidContext8 hValidContext9 hSource1Eq ‚ä¢
++    simp at hValidContext10 hValidContext11 hSource1Eq ‚ä¢
+     try contradiction
+     all_goals
+       try (
+         rename_i inputData2 inputRest2
+         all_goals
+           cases inputRest2 <;>
+-          simp at hValidContext8 hValidContext9 hSource1Eq ‚ä¢
++          simp at hValidContext10 hValidContext11 hSource1Eq ‚ä¢
+           try contradiction
+       )
+   all_goals
+     cases txInfoOutputs <;>
+-      simp at hValidContext10 hValidContext19 hSource2Eq hSource3 hSource4 ‚ä¢
++      simp at hValidContext12 hValidContext21 hSource2Eq hSource3 hSource4 ‚ä¢
+     try contradiction
+     rename_i outputData1 outputRest
+   all_goals
+     cases outputRest <;>
+-    simp at hValidContext10 hValidContext19 hSource2Eq hSource3 hSource4 ‚ä¢
++    simp at hValidContext12 hValidContext21 hSource2Eq hSource3 hSource4 ‚ä¢
+     try contradiction
+     all_goals
+       try (
+         rename_i outputData2 outputRest2
+         all_goals
+           cases outputRest2 <;>
+-          simp at hValidContext10 hValidContext19 hSource2Eq hSource3 hSource4 ‚ä¢
++          simp at hValidContext12 hValidContext21 hSource2Eq hSource3 hSource4 ‚ä¢
+           try contradiction
+       )
+   all_goals
+@@ -253,64 +269,64 @@
+     try (rcases inputResolved2 with ‚ü®inputAddress2, inputValue2, inputDatum2, inputRefScript2‚ü©)
+     rcases outputData1 with ‚ü®outputAddress, outputValue, outputDatum, outputRefScript‚ü©
+     try (rcases outputData2 with ‚ü®outputAddress2, outputValue2, outputDatum2, outputRefScript2‚ü©)
+-    simp at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext14 hValidContext15 hValidContext19 hValidContext5 hValidContext7 hValidContext8 hValidContext9 ‚ä¢
++    simp at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext16 hValidContext17 hValidContext21 hValidContext7 hValidContext9 ‚ä¢
+   all_goals
+     rcases inputAddress with ‚ü®inputCredential, inputStakeCredential‚ü©
+     cases inputCredential <;>
+-      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext14 hValidContext15 hValidContext19 hValidContext5 hValidContext7 hValidContext8 hValidContext9 ‚ä¢
++      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext16 hValidContext17 hValidContext21 hValidContext7 hValidContext9 ‚ä¢
+   all_goals
+     try (
+       rcases inputAddress2 with ‚ü®inputCredential2, inputStakeCredential2‚ü©
+       cases inputCredential2 <;>
+-        try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext14 hValidContext15 hValidContext19 hValidContext5 hValidContext7 hValidContext8 hValidContext9 ‚ä¢
++        try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext16 hValidContext17 hValidContext21 hValidContext7 hValidContext9 ‚ä¢
+     )
+   all_goals
+     rcases outputAddress with ‚ü®outputCredential, outputStakeCredential‚ü©
+     cases outputCredential <;>
+-      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext14 hValidContext15 hValidContext19 hValidContext5 hValidContext7 hValidContext8 hValidContext9 ‚ä¢
++      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext16 hValidContext17 hValidContext21 hValidContext7 hValidContext9 ‚ä¢
+   all_goals
+     try (
+       rcases outputAddress2 with ‚ü®outputCredential2, outputStakeCredential2‚ü©
+       cases outputCredential2 <;>
+-        try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext14 hValidContext15 hValidContext19 hValidContext5 hValidContext7 hValidContext8 hValidContext9 ‚ä¢
++        try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext16 hValidContext17 hValidContext21 hValidContext7 hValidContext9 ‚ä¢
+     )
+   all_goals
+     cases ownDatum <;>
+-      try simp at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext14 hValidContext15 hValidContext19 hValidContext5 hValidContext7 hValidContext8 hValidContext9 ‚ä¢
++      try simp at hSource1Eq hSource2Eq hSource3 hSource4 hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext16 hValidContext17 hValidContext21 hValidContext7 hValidContext9 ‚ä¢
+     try contradiction
+   all_goals
+     cases redeemer
+   all_goals
+-    try simp [cabolDataPathField, cabolData_first_borrower_address_of_lending_redeemer, cabolData_skipped_borrower_address_of_lending_redeemer, cabolInteger_first_borrowed_amount_of_lending_redeemer, cabolInteger_skipped_borrowed_amount_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hSource3 hSource4 hSource5 hSource6 hValidContext1 hValidContext11 hValidContext2 hValidContext3 hValidContext4 hValidContext6 ‚ä¢
++    try simp [cabolDataPathField, cabolData_first_borrower_address_of_lending_redeemer, cabolData_skipped_borrower_address_of_lending_redeemer, cabolInteger_first_borrowed_amount_of_lending_redeemer, cabolInteger_skipped_borrowed_amount_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hSource3 hSource4 hSource5 hSource6 hValidContext1 hValidContext13 hValidContext2 hValidContext3 hValidContext4 hValidContext5 hValidContext6 hValidContext8 ‚ä¢
+     try contradiction
+     try rename_i redeemerTag redeemerFields
+   all_goals
+     try cases redeemerFields <;>
+-      try simp [cabolDataPathField, cabolData_first_borrower_address_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource3 hSource5 hValidContext3 ‚ä¢
++      try simp [cabolDataPathField, cabolData_first_borrower_address_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource3 hSource5 hValidContext1 hValidContext5 ‚ä¢
+     try contradiction
+     try rename_i redeemerField_0 redeemerFieldRest
+   all_goals
+     try cases redeemerFieldRest <;>
+-      try simp [cabolDataPathField, cabolData_first_borrowed_amount_of_lending_redeemer, cabolInteger_first_borrowed_amount_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource11 hSource3 hValidContext1 ‚ä¢
++      try simp [cabolDataPathField, cabolData_first_borrowed_amount_of_lending_redeemer, cabolInteger_first_borrowed_amount_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource11 hSource3 hValidContext3 ‚ä¢
+     try contradiction
+     try rename_i redeemerField_1 redeemerFieldRest1
+   all_goals
+     try cases redeemerFieldRest1 <;>
+-      try simp [cabolDataPathField, cabolData_skipped_borrower_address_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource4 hSource6 hValidContext4 ‚ä¢
++      try simp [cabolDataPathField, cabolData_skipped_borrower_address_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource4 hSource6 hValidContext2 hValidContext6 ‚ä¢
+     try contradiction
+     try rename_i redeemerField_2 redeemerFieldRest2
+   all_goals
+     try cases redeemerFieldRest2 <;>
+-      try simp [cabolDataPathField, cabolData_skipped_borrowed_amount_of_lending_redeemer, cabolInteger_skipped_borrowed_amount_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource12 hSource4 hValidContext2 ‚ä¢
++      try simp [cabolDataPathField, cabolData_skipped_borrowed_amount_of_lending_redeemer, cabolInteger_skipped_borrowed_amount_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource12 hSource4 hValidContext4 ‚ä¢
+     try contradiction
+     try rename_i redeemerField_3 redeemerFieldRest3
+   all_goals
+     try cases redeemerField_1 <;>
+-      try simp [cabolDataPathField, cabolData_first_borrowed_amount_of_lending_redeemer, cabolInteger_first_borrowed_amount_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource11 hSource3 hValidContext1 ‚ä¢
++      try simp [cabolDataPathField, cabolData_first_borrowed_amount_of_lending_redeemer, cabolInteger_first_borrowed_amount_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource11 hSource3 hValidContext3 ‚ä¢
+     try contradiction
+   all_goals
+     try cases redeemerField_3 <;>
+-      try simp [cabolDataPathField, cabolData_skipped_borrowed_amount_of_lending_redeemer, cabolInteger_skipped_borrowed_amount_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource12 hSource4 hValidContext2 ‚ä¢
++      try simp [cabolDataPathField, cabolData_skipped_borrowed_amount_of_lending_redeemer, cabolInteger_skipped_borrowed_amount_of_lending_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource12 hSource4 hValidContext4 ‚ä¢
+     try contradiction
+   -- Projection lemmas replace the older fully-expanded proof shape:
+   -- unfold cabolBlasterDiagnostic_non_first_lend_input_can_skip_borrower_payment_hypotheses
+=== README.md
+--- /tmp/blaster-baseline-trees/ctf-08-lending/README.md
++++ /tmp/blaster-candidate-trees/ctf-08-lending/README.md
+@@ -67,4 +67,4 @@
+ Default `blaster` solver timeout: `10` seconds
+ 
+ The prepared validator is nonrecursive under the current CABOL proof-preparation profile.
+-UPLC text profile: `36945` bytes, `449` lines, `55` builtin occurrences.
++UPLC text profile: `38037` bytes, `461` lines, `55` builtin occurrences.
+=== artifacts/ctf_08_lending_missing_borrower_payment_defect.flat
+--- /tmp/blaster-baseline-trees/ctf-08-lending/artifacts/ctf_08_lending_missing_borrower_payment_defect.flat
++++ /tmp/blaster-candidate-trees/ctf-08-lending/artifacts/ctf_08_lending_missing_borrower_payment_defect.flat
+@@ -1,24 +1,23 @@
+  222222##%30	3pÊ †ê 	ëëëëëëíôòÄô)ôÄâõá0- Ä LîÃ¿H¿<¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@ D…LÃÃ‹9Äx § Bddd¶f∆`&Jf`.f·Ã¿  30000 2S3É%300 J¶f&nº¿`¿P›QÄ¡Ä°∫£ÉsCuF Bd¶fF‡)@TÃ¿hÕ◊ò-ò
+-õ™007T`2`0`*n®¿d @LRà•p†n∞¿\¿L›Päôò-)ôÄ¡Ä® äP303uÊÊfÍåÃÕ’-Äâíôò-ò- •S3ì7^`0`(n®¿`¿P›QÄ¿ Äê•J¿)@TÃ¿`»…LÃå¿-RÄô)ôÄŸíôò∫Û∞ A23q ¶f¶@)  ô)ôÄÒõØ0 %300- H …LÃ-›yÄ‡ Ä0õ≠0 H -Ä›YÄ» ä@ `8 &ÍÃÃÄRÅÄ±∫£†¢&Jf`8`2 "îLÃ-îÃ¿tÕ◊ò âëõâ U30-0 H …LÃÃ›yÄÿ Ä(ô)ôÅÄË ä@ &Jf`BfÎÃ@ƒ›iÄ‡ ä@ `> &ÍÃÄR –7V`8`6 "î-Õ’-Ä•J n•" 7Z`0`.`(n®-ÃÕ’ X§¬¬¬∆Î-åL@XX›P ã
+- Äê òò ±∫†0- cu@
+-,`- fÄ` f@` F ` "∆ÍÄÕ“§ FjË-‘§A+ Ä LîÃ¿H¿<¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@¿@ D…LÃÃ‹9Äx § Bddddd¶f†&Jf`2f·Ã@  ##%30+0 !2S3”%30+0 J¶f∆nº¿t¿d›QÄÈÄ…∫£”√ìuF†‚d¶fÊÄ)@TÃ¿|Õ◊ò+™0+07T`<`:`4n®¿x @`Rà•¿†n∞¿p¿`›P	
++ôò©ôÄÈÄ– äP30+3uÊÜÍå++’ +	íôò+Ä•S3„7^`:`2n®¿t¿d›QÄË Ä∏•J`)@TÃ¿t»…LÃÃ +RÄô)ôÅíôòô∫Û  A23q ¶fF‡)  ô)ôÅõØ0 %30$0! H …LÃ	L›yÅ Ä0õ≠0  H +¿›YÄ ä@ `B &ÍÃ+¿RÅÄŸ∫£¢&Jf`B`< "îLÃLîÃ¿àÕ◊òÄâëõâ U30#0  H …LÃ	+›yÅ  Ä(ô)ôÅ)Å ä@ &Jf`LfÎÃÄƒ›iÅ ä@ `H &ÍÃ¿R  7V`B`@ "î++’ •J¿n•" 7Z`:`8`2n®L++’ Ä§¬¬¬∆Î+ÃåÄ,X¿h å ¿P Eç’ ±Ä∞ò
++ Ä†	 	Äp ã™ 1c ¿7T ¢∆¿` FÄ` F@` & Ä,n® å›*@fÆÄ›JE ´ÕÔ´ÕÔ´ÕÔ´ÕÔ´ÕÔ´ÕÔ´ÕÔ´ÕÔ´ÕÔ8 7bì*πÂW:Æç]∫sA
+=== artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex
+--- /tmp/blaster-baseline-trees/ctf-08-lending/artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex
++++ /tmp/blaster-candidate-trees/ctf-08-lending/artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex
+@@ -1 +1 @@
+-5902db0101003232323232322323253330093370e600a002900009919191919191929998081806801099299980899b87300d001480004c94ccc048c03cc040c040c040c040c040c040c040c040c040c040c040c040c040c040c040c0400044c94ccc04ccdc39807800a40042646464a66602c6026004264a66602e66e1cc04c0052000153330173014301530120011325333018325333019301600114a02a66603266ebcc060c050dd5180c180a1baa30183017301437546030002024264a666034602e002294054ccc068cdd7980c980a9baa30193015375460326030602a6ea8c06400404c5288a50301700114a06eb0c05cc04cdd50068a99980c299980c180a8008a50153330183375e602e60266ea8c05cc04cdd5180b800808899299980c980b0008a50153330193375e603060286ea8c060c050dd5180c0008090a5114a0602c002294054ccc060c8c94ccc068c05c00c528099299980d99299980e19baf301b00100413233712008a66603a603400229000099299980f19baf301a001004132533301f301c0011480004c94ccc080cdd7980e00080309bad301b001148000c078004dd5980c8008a400060380026eacc06cc068004528180b1baa301a00414a2264a6660386032002294054ccc070c94ccc074cdd7980e00080289919b89005533301e301b0011480004c94ccc07ccdd7980d8008028992999810180e8008a4000264a66604266ebcc07400401c4dd6980e0008a4000603e0026eacc06800452000301d0013756603860360022940c05cdd5180d8008a5114a060320086ea5220100375a6030602e60286ea8030c05cc04cdd50058a4c2c2c2c6eb0c058c054c0540185858dd50008b180a0011809000980898070008b1baa00316300c00116375400a2c601c0066018004601800660140046014004601000260080022c6ea8008cdd2a400466ae80dd4a4411cabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38003762932ab9e5573aae8d5d12ba157341
++5902eb0101003232323232322323253330093370e600a002900009919191919191929998081806801099299980899b87300d001480004c94ccc048c03cc040c040c040c040c040c040c040c040c040c040c040c040c040c040c040c0400044c94ccc04ccdc39807800a400426464646464a666030602a004264a66603266e1cc05400520001323232533301c3019002132533301d32533301e301b00114a02a66603c66ebcc074c064dd5180e980c9baa301d301c30193754603a00202e264a66603e6038002294054ccc07ccdd7980f180d1baa301e301a3754603c603a60346ea8c0780040605288a50301c00114a06eb0c070c060dd50090a99980ea99980e980d0008a501533301d3375e603860306ea8c070c060dd5180e00080b099299980f180d8008a501533301e3375e603a60326ea8c074c064dd5180e80080b8a5114a06036002294054ccc074c8c94ccc07cc07000c528099299981019299981099baf302000100413233712008a666044603e00229000099299981199baf301f001004132533302430210011480004c94ccc094cdd7981080080309bad3020001148000c08c004dd5980f0008a400060420026eacc080c07c004528180d9baa301f00414a2264a666042603c002294054ccc084c94ccc088cdd7981080080289919b89005533302330200011480004c94ccc090cdd79810000802899299981298110008a4000264a66604c66ebcc08800401c4dd698108008a400060480026eacc07c0045200030220013756604260400022940c070dd518100008a5114a0603c0086ea5220100375a603a603860326ea8044c070c060dd50080a4c2c2c2c6eb0c06cc068c06802c58c068008c060004c05000458dd50008b180b001980a001180a001180900098070008b1baa00316300c00116375400a2c601c0066018004601800660140046014004601000260080022c6ea8008cdd2a400466ae80dd4a451cabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38003762932ab9e5573aae8d5d12ba157341
+=== artifacts/ctf_08_lending_missing_borrower_payment_defect.uplc
+--- /tmp/blaster-baseline-trees/ctf-08-lending/artifacts/ctf_08_lending_missing_borrower_payment_defect.uplc
++++ /tmp/blaster-candidate-trees/ctf-08-lending/artifacts/ctf_08_lending_missing_borrower_payment_defect.uplc
+@@ -1,386 +1,389 @@
+ (program 1.1.0
+-[(lam f_ifThenElse_8309
+-   [(lam f_headList_8310
+-      [(lam f_tailList_8311
+-         [(lam f_nullList_8312
+-            [(lam f_fstPair_8313
+-               [(lam f_sndPair_8314
++[(lam f_ifThenElse_8866
++   [(lam f_headList_8867
++      [(lam f_tailList_8868
++         [(lam f_nullList_8869
++            [(lam f_fstPair_8870
++               [(lam f_sndPair_8871
+                   (lam ctx_0
+-                    [(lam selected_script_cred_1_8157
+-                       [(lam v3_ctx_pair_8158
++                    [(lam selected_script_cred_1_8705
++                       [(lam v3_ctx_pair_8706
+                           (force
+-                            [f_ifThenElse_8309
++                            [f_ifThenElse_8866
+                               [(builtin equalsInteger)
+-                                [f_fstPair_8313 v3_ctx_pair_8158]
++                                [f_fstPair_8870 v3_ctx_pair_8706]
+                                 (con integer 0)]
+                               (delay
+-                                [(lam v3_ctx_fields_8161
+-                                   [(lam v3_shape_tail_288_8162
+-                                      [(lam LENDING_TRANSACTION_8163
+-                                         [(lam v3_shape_tail_289_8164
+-                                            [(lam LENDING_REDEEMER_8165
+-                                               [(lam v3_shape_tail_290_8166
+-                                                  [(lam SCRIPT_INFO_8167
++                                [(lam v3_ctx_fields_8709
++                                   [(lam v3_shape_tail_288_8710
++                                      [(lam LENDING_TRANSACTION_8711
++                                         [(lam v3_shape_tail_289_8712
++                                            [(lam LENDING_REDEEMER_8713
++                                               [(lam v3_shape_tail_290_8714
++                                                  [(lam SCRIPT_INFO_8715
+                                                      (force
+-                                                       [f_ifThenElse_8309
+-                                                         [f_nullList_8312
+-                                                           v3_shape_tail_290_8166]
++                                                       [f_ifThenElse_8866
++                                                         [f_nullList_8869
++                                                           v3_shape_tail_290_8714]
+                                                          (delay
+-                                                           [(lam v3_txinfo_pair_8169
++                                                           [(lam v3_txinfo_pair_8717
+                                                               (force
+-                                                                [f_ifThenElse_8309
++                                                                [f_ifThenElse_8866
+                                                                   [(builtin equalsInteger)
+-                                                                    [f_fstPair_8313
+-                                                                    v3_txinfo_pair_8169]
++                                                                    [f_fstPair_8870
++                                                                    v3_txinfo_pair_8717]
+                                                                     (con integer 0)]
+                                                                   (delay
+-                                                                    [(lam v3_txinfo_fields_8172
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    v3_txinfo_fields_8172]]]]]]]]]]]]]]]]]
+-                                                                    (delay
+-                                                                    [(lam v3_si_pair_8190
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
++                                                                    [(lam v3_txinfo_fields_8720
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    v3_txinfo_fields_8720]]]]]]]]]]]]]]]]]
++                                                                    (delay
++                                                                    [(lam v3_si_pair_8738
++                                                                    (force
++                                                                    [f_ifThenElse_8866
+                                                                     [(builtin equalsInteger)
+-                                                                    [f_fstPair_8313
+-                                                                    v3_si_pair_8190]
++                                                                    [f_fstPair_8870
++                                                                    v3_si_pair_8738]
+                                                                     (con integer 1)]
+                                                                     (delay
+-                                                                    [(lam v3_shape_tail_236_8194
+-                                                                    [(lam v3_shape_tail_237_8196
+-                                                                    [(lam v3_maybeDatum_8197
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    v3_shape_tail_237_8196]
+-                                                                    (delay
+-                                                                    [(lam v3_md_pair_8199
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
++                                                                    [(lam v3_si_fields_8741
++                                                                    [(lam v3_shape_tail_236_8742
++                                                                    [(lam CURRENT_SPENDING_UTXO_8743
++                                                                    [(lam v3_shape_tail_237_8744
++                                                                    [(lam v3_maybeDatum_8745
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    v3_shape_tail_237_8744]
++                                                                    (delay
++                                                                    [(lam v3_md_pair_8747
++                                                                    (force
++                                                                    [f_ifThenElse_8866
+                                                                     [(builtin equalsInteger)
+-                                                                    [f_fstPair_8313
+-                                                                    v3_md_pair_8199]
++                                                                    [f_fstPair_8870
++                                                                    v3_md_pair_8747]
+                                                                     (con integer 0)]
+                                                                     (delay
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    [f_tailList_8311
+-                                                                    [f_sndPair_8314
+-                                                                    v3_md_pair_8199]]]
+-                                                                    (delay
+-                                                                    [(lam v3_txinfo_field_2_list_8209
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(lam cti_exact_ins_l_3_8281
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    cti_exact_ins_l_3_8281]
+-                                                                    (delay
+-                                                                    (con bool False))
+-                                                                    (delay
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_8310
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    [f_tailList_8311
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    cti_exact_ins_l_3_8281]]]]]]]]]]]
+-                                                                    selected_script_cred_1_8157]
+-                                                                    (delay
+-                                                                    [(lam cti_exact_tail_13_8283
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    cti_exact_tail_13_8283]
+-                                                                    (delay
+-                                                                    (con bool False))
+-                                                                    (delay
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_8310
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    [f_tailList_8311
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    cti_exact_tail_13_8283]]]]]]]]]]]
+-                                                                    selected_script_cred_1_8157]
++                                                                    [(lam v3_md_fields_8750
++                                                                    [(lam v3_shape_tail_226_8751
++                                                                    [(lam LENDING_DATUM_8752
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    v3_shape_tail_226_8751]
++                                                                    (delay
++                                                                    [(lam v3_txinfo_field_2_list_8757
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(lam cti_exact_ins_l_3_8836
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    cti_exact_ins_l_3_8836]
++                                                                    (delay
++                                                                    (con bool False))
++                                                                    (delay
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_8867
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    [f_tailList_8868
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    cti_exact_ins_l_3_8836]]]]]]]]]]]
++                                                                    selected_script_cred_1_8705]
++                                                                    (delay
++                                                                    [(lam cti_exact_tail_13_8851
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    cti_exact_tail_13_8851]
++                                                                    (delay
++                                                                    (con bool False))
++                                                                    (delay
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_8867
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    [f_tailList_8868
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    cti_exact_tail_13_8851]]]]]]]]]]]
++                                                                    selected_script_cred_1_8705]
+                                                                     (delay
+                                                                     (con bool True))
+                                                                     (delay
+                                                                     (con bool False))]))]))
+-                                                                    [f_tailList_8311
+-                                                                    cti_exact_ins_l_3_8281]])
++                                                                    [f_tailList_8868
++                                                                    cti_exact_ins_l_3_8836]])
+                                                                     (delay
+                                                                     (con bool False))]))]))
+                                                                     [(builtin unListData)
+-                                                                    [f_headList_8310
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    LENDING_TRANSACTION_8163]]]]]
+-                                                                    (delay
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    v3_txinfo_field_2_list_8209]
+-                                                                    (delay
+-                                                                    (con bool False))
+-                                                                    (delay
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_8310
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    v3_txinfo_field_2_list_8209]]]]]]]
+-                                                                    selected_script_cred_1_8157]
+-                                                                    (delay
+-                                                                    [(lam cto_exact_tail_78_8260
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    cto_exact_tail_78_8260]
+-                                                                    (delay
+-                                                                    (con bool False))
+-                                                                    (delay
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_8310
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    cto_exact_tail_78_8260]]]]]]]
+-                                                                    selected_script_cred_1_8157]
++                                                                    [f_headList_8867
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    LENDING_TRANSACTION_8711]]]]]
++                                                                    (delay
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    v3_txinfo_field_2_list_8757]
++                                                                    (delay
++                                                                    (con bool False))
++                                                                    (delay
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_8867
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    v3_txinfo_field_2_list_8757]]]]]]]
++                                                                    selected_script_cred_1_8705]
++                                                                    (delay
++                                                                    [(lam cto_exact_tail_78_8822
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    cto_exact_tail_78_8822]
++                                                                    (delay
++                                                                    (con bool False))
++                                                                    (delay
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_8867
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    cto_exact_tail_78_8822]]]]]]]
++                                                                    selected_script_cred_1_8705]
+                                                                     (delay
+                                                                     (con bool True))
+                                                                     (delay
+                                                                     (con bool False))]))]))
+-                                                                    [f_tailList_8311
+-                                                                    v3_txinfo_field_2_list_8209]])
++                                                                    [f_tailList_8868
++                                                                    v3_txinfo_field_2_list_8757]])
+                                                                     (delay
+                                                                     (con bool False))]))])
+                                                                     (delay
+                                                                     (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(lam coal_exists_addr_expected_119_8210
+-                                                                    [(lam coal_exists_min_120_8212
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    v3_txinfo_field_2_list_8209]
+-                                                                    (delay
+-                                                                    (con bool False))
+-                                                                    (delay
+-                                                                    [(lam coal_exists_ada_data_121_8213
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(lam coal_exists_toflds_123_8240
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_8310
+-                                                                    coal_exists_toflds_123_8240]
+-                                                                    coal_exists_addr_expected_119_8210]
+-                                                                    (delay
+-                                                                    [(lam coal_exists_outer_126_8245
++                                                                    [f_ifThenElse_8866
++                                                                    [(lam coal_exists_addr_expected_119_8758
++                                                                    [(lam coal_exists_min_120_8761
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    v3_txinfo_field_2_list_8757]
++                                                                    (delay
++                                                                    (con bool False))
++                                                                    (delay
++                                                                    [(lam coal_exists_ada_data_121_8762
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(lam coal_exists_toflds_123_8766
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_8867
++                                                                    coal_exists_toflds_123_8766]
++                                                                    coal_exists_addr_expected_119_8758]
++                                                                    (delay
++                                                                    [(lam coal_exists_outer_126_8771
+                                                                     [(builtin lessThanEqualsInteger)
+-                                                                    coal_exists_min_120_8212
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    coal_exists_outer_126_8245]
++                                                                    coal_exists_min_120_8761
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    coal_exists_outer_126_8771]
+                                                                     (delay
+                                                                     (con integer 0))
+                                                                     (delay
+-                                                                    [(lam lov_outer_head_187_8247
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_8313
+-                                                                    lov_outer_head_187_8247]
+-                                                                    coal_exists_ada_data_121_8213]
+-                                                                    (delay
+-                                                                    [(lam lov_inner_p_191_8251
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    lov_inner_p_191_8251]
++                                                                    [(lam lov_outer_head_187_8773
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_8870
++                                                                    lov_outer_head_187_8773]
++                                                                    coal_exists_ada_data_121_8762]
++                                                                    (delay
++                                                                    [(lam lov_inner_p_191_8777
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    lov_inner_p_191_8777]
+                                                                     (delay
+                                                                     (con integer 0))
+                                                                     (delay
+-                                                                    [(lam lov_inner_head_193_8253
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_8313
+-                                                                    lov_inner_head_193_8253]
+-                                                                    coal_exists_ada_data_121_8213]
++                                                                    [(lam lov_inner_head_193_8779
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_8870
++                                                                    lov_inner_head_193_8779]
++                                                                    coal_exists_ada_data_121_8762]
+                                                                     (delay
+                                                                     [(builtin unIData)
+-                                                                    [f_sndPair_8314
+-                                                                    lov_inner_head_193_8253]])
++                                                                    [f_sndPair_8871
++                                                                    lov_inner_head_193_8779]])
+                                                                     (delay
+                                                                     (con integer 0))]))
+-                                                                    [f_headList_8310
+-                                                                    lov_inner_p_191_8251]])]))
++                                                                    [f_headList_8867
++                                                                    lov_inner_p_191_8777]])]))
+                                                                     [(builtin unMapData)
+-                                                                    [f_sndPair_8314
+-                                                                    lov_outer_head_187_8247]]])
++                                                                    [f_sndPair_8871
++                                                                    lov_outer_head_187_8773]]])
+                                                                     (delay
+                                                                     (con integer 0))]))
+-                                                                    [f_headList_8310
+-                                                                    coal_exists_outer_126_8245]])])])
++                                                                    [f_headList_8867
++                                                                    coal_exists_outer_126_8771]])])])
+                                                                     [(builtin unMapData)
+-                                                                    [f_headList_8310
+-                                                                    [f_tailList_8311
+-                                                                    coal_exists_toflds_123_8240]]]])
++                                                                    [f_headList_8867
++                                                                    [f_tailList_8868
++                                                                    coal_exists_toflds_123_8766]]]])
+                                                                     (delay
+                                                                     (con bool False))]))
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    v3_txinfo_field_2_list_8209]]]]
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    v3_txinfo_field_2_list_8757]]]]
+                                                                     (delay
+                                                                     (con bool True))
+                                                                     (delay
+-                                                                    [(lam coal_exists_tail_128_8215
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    coal_exists_tail_128_8215]
+-                                                                    (delay
+-                                                                    (con bool False))
+-                                                                    (delay
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(lam coal_exists_toflds_137_8219
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(builtin equalsData)
+-                                                                    [f_headList_8310
+-                                                                    coal_exists_toflds_137_8219]
+-                                                                    coal_exists_addr_expected_119_8210]
+-                                                                    (delay
+-                                                                    [(lam coal_exists_outer_140_8224
++                                                                    [(lam coal_exists_tail_128_8787
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    coal_exists_tail_128_8787]
++                                                                    (delay
++                                                                    (con bool False))
++                                                                    (delay
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(lam coal_exists_toflds_137_8791
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(builtin equalsData)
++                                                                    [f_headList_8867
++                                                                    coal_exists_toflds_137_8791]
++                                                                    coal_exists_addr_expected_119_8758]
++                                                                    (delay
++                                                                    [(lam coal_exists_outer_140_8796
+                                                                     [(builtin lessThanEqualsInteger)
+-                                                                    coal_exists_min_120_8212
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    coal_exists_outer_140_8224]
++                                                                    coal_exists_min_120_8761
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    coal_exists_outer_140_8796]
+                                                                     (delay
+                                                                     (con integer 0))
+                                                                     (delay
+-                                                                    [(lam lov_outer_head_152_8226
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_8313
+-                                                                    lov_outer_head_152_8226]
+-                                                                    coal_exists_ada_data_121_8213]
+-                                                                    (delay
+-                                                                    [(lam lov_inner_p_156_8230
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [f_nullList_8312
+-                                                                    lov_inner_p_156_8230]
++                                                                    [(lam lov_outer_head_152_8798
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_8870
++                                                                    lov_outer_head_152_8798]
++                                                                    coal_exists_ada_data_121_8762]
++                                                                    (delay
++                                                                    [(lam lov_inner_p_156_8802
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [f_nullList_8869
++                                                                    lov_inner_p_156_8802]
+                                                                     (delay
+                                                                     (con integer 0))
+                                                                     (delay
+-                                                                    [(lam lov_inner_head_158_8232
+-                                                                    (force
+-                                                                    [f_ifThenElse_8309
+-                                                                    [(builtin equalsData)
+-                                                                    [f_fstPair_8313
+-                                                                    lov_inner_head_158_8232]
+-                                                                    coal_exists_ada_data_121_8213]
++                                                                    [(lam lov_inner_head_158_8804
++                                                                    (force
++                                                                    [f_ifThenElse_8866
++                                                                    [(builtin equalsData)
++                                                                    [f_fstPair_8870
++                                                                    lov_inner_head_158_8804]
++                                                                    coal_exists_ada_data_121_8762]
+                                                                     (delay
+                                                                     [(builtin unIData)
+-                                                                    [f_sndPair_8314
+-                                                                    lov_inner_head_158_8232]])
++                                                                    [f_sndPair_8871
++                                                                    lov_inner_head_158_8804]])
+                                                                     (delay
+                                                                     (con integer 0))]))
+-                                                                    [f_headList_8310
+-                                                                    lov_inner_p_156_8230]])]))
++                                                                    [f_headList_8867
++                                                                    lov_inner_p_156_8802]])]))
+                                                                     [(builtin unMapData)
+-                                                                    [f_sndPair_8314
+-                                                                    lov_outer_head_152_8226]]])
++                                                                    [f_sndPair_8871
++                                                                    lov_outer_head_152_8798]]])
+                                                                     (delay
+                                                                     (con integer 0))]))
+-                                                                    [f_headList_8310
+-                                                                    coal_exists_outer_140_8224]])])])
++                                                                    [f_headList_8867
++                                                                    coal_exists_outer_140_8796]])])])
+                                                                     [(builtin unMapData)
+-                                                                    [f_headList_8310
+-                                                                    [f_tailList_8311
+-                                                                    coal_exists_toflds_137_8219]]]])
++                                                                    [f_headList_8867
++                                                                    [f_tailList_8868
++                                                                    coal_exists_toflds_137_8791]]]])
+                                                                     (delay
+                                                                     (con bool False))]))
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    [f_headList_8310
+-                                                                    coal_exists_tail_128_8215]]]]
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    [f_headList_8867
++                                                                    coal_exists_tail_128_8787]]]]
+                                                                     (delay
+                                                                     (con bool True))
+                                                                     (delay
+                                                                     (con bool False))]))]))
+-                                                                    [f_tailList_8311
+-                                                                    v3_txinfo_field_2_list_8209]])]))
++                                                                    [f_tailList_8868
++                                                                    v3_txinfo_field_2_list_8757]])]))
+                                                                     [(builtin bData)
+                                                                     (con bytestring #)]])]))
+                                                                     [(builtin unIData)
+-                                                                    [f_headList_8310
+-                                                                    [f_tailList_8311
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    LENDING_REDEEMER_8165]]]]]])
+-                                                                    [f_headList_8310
+-                                                                    [f_sndPair_8314
+-                                                                    [(builtin unConstrData)
+-                                                                    LENDING_REDEEMER_8165]]]]
++                                                                    [f_headList_8867
++                                                                    [f_tailList_8868
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    LENDING_REDEEMER_8713]]]]]])
++                                                                    [f_headList_8867
++                                                                    [f_sndPair_8871
++                                                                    [(builtin unConstrData)
++                                                                    LENDING_REDEEMER_8713]]]]
+                                                                     (delay
+                                                                     (con unit ()))
+                                                                     (delay
+@@ -390,49 +393,58 @@
+                                                                     (delay
+                                                                     (error))]))
+                                                                     [(builtin unListData)
+-                                                                    [f_headList_8310
+-                                                                    [f_tailList_8311
+-                                                                    [f_tailList_8311
+-                                                                    v3_txinfo_fields_8172]]]]])
+-                                                                    (delay
+-                                                                    (error))]))
+-                                                                    (delay
+-                                                                    (error))]))
+-                                                                    [(builtin unConstrData)
+-                                                                    v3_maybeDatum_8197]])
+-                                                                    (delay
+-                                                                    (error))]))
+-                                                                    [f_headList_8310
+-                                                                    v3_shape_tail_236_8194]])
+-                                                                    [f_tailList_8311
+-                                                                    v3_shape_tail_236_8194]])
+-                                                                    [f_tailList_8311
+-                                                                    [f_sndPair_8314
+-                                                                    v3_si_pair_8190]]])
+-                                                                    (delay
+-                                                                    (error))]))
+-                                                                    [(builtin unConstrData)
+-                                                                    SCRIPT_INFO_8167]])
+-                                                                    (delay
+-                                                                    (error))]))
+-                                                                    [f_sndPair_8314
+-                                                                    v3_txinfo_pair_8169]])
++                                                                    [f_headList_8867
++                                                                    [f_tailList_8868
++                                                                    [f_tailList_8868
++                                                                    v3_txinfo_fields_8720]]]]])
++                                                                    (delay
++                                                                    (error))]))
++                                                                    [f_headList_8867
++                                                                    v3_md_fields_8750]])
++                                                                    [f_tailList_8868
++                                                                    v3_md_fields_8750]])
++                                                                    [f_sndPair_8871
++                                                                    v3_md_pair_8747]])
++                                                                    (delay
++                                                                    (error))]))
++                                                                    [(builtin unConstrData)
++                                                                    v3_maybeDatum_8745]])
++                                                                    (delay
++                                                                    (error))]))
++                                                                    [f_headList_8867
++                                                                    v3_shape_tail_236_8742]])
++                                                                    [f_tailList_8868
++                                                                    v3_shape_tail_236_8742]])
++                                                                    [f_headList_8867
++                                                                    v3_si_fields_8741]])
++                                                                    [f_tailList_8868
++                                                                    v3_si_fields_8741]])
++                                                                    [f_sndPair_8871
++                                                                    v3_si_pair_8738]])
++                                                                    (delay
++                                                                    (error))]))
++                                                                    [(builtin unConstrData)
++                                                                    SCRIPT_INFO_8715]])
++                                                                    (delay
++                                                                    (error))]))
++                                                                    [f_sndPair_8871
++                                                                    v3_txinfo_pair_8717]])
+                                                                   (delay
+                                                                     (error))]))
+                                                              [(builtin unConstrData)
+-                                                               LENDING_TRANSACTION_8163]])
++                                                               LENDING_TRANSACTION_8711]])
+                                                          (delay (error))]))
+-                                                    [f_headList_8310
+-                                                      v3_shape_tail_289_8164]])
+-                                                 [f_tailList_8311
+-                                                   v3_shape_tail_289_8164]])
+-                                              [f_headList_8310
+-                                                v3_shape_tail_288_8162]])
+-                                           [f_tailList_8311
+-                                             v3_shape_tail_288_8162]])
+-                                        [f_headList_8310 v3_ctx_fields_8161]])
+-                                     [f_tailList_8311 v3_ctx_fields_8161]])
+-                                  [f_sndPair_8314 v3_ctx_pair_8158]])
++                                                    [f_headList_8867
++                                                      v3_shape_tail_289_8712]])
++                                                 [f_tailList_8868
++                                                   v3_shape_tail_289_8712]])
++                                              [f_headList_8867
++                                                v3_shape_tail_288_8710]])
++                                           [f_tailList_8868
++                                             v3_shape_tail_288_8710]])
++                                        [f_headList_8867 v3_ctx_fields_8709]])
++                                     [f_tailList_8868 v3_ctx_fields_8709]])
++                                  [f_sndPair_8871 v3_ctx_pair_8706]])
+                               (delay (error))]))
+                          [(builtin unConstrData) ctx_0]])
+                       [(builtin constrData)
+=== manifest.json
+--- /tmp/blaster-baseline-trees/ctf-08-lending/manifest.json
++++ /tmp/blaster-candidate-trees/ctf-08-lending/manifest.json
+@@ -40,8 +40,8 @@
+     "recursiveUplc": false,
+     "recursiveListWalker": false,
+     "preparedPhase": "nonrecursive",
+-    "uplcTextBytes": 36945,
+-    "uplcTextLines": 449,
++    "uplcTextBytes": 38037,
++    "uplcTextLines": 461,
+     "uplcBuiltinCount": 55
+   },
+   "blasterDependencies": {
