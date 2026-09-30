@@ -139,8 +139,11 @@ rm -f \
 
 echo "[live-check] workdir=$WORKDIR theorem=$THEOREM role=$ROLE policy=$POLICY bound=${LIVE_TO}s" >&2
 rc=0
-"$REPO_ROOT/scripts/run_lake_timeout.sh" "$LIVE_TO" -- \
-  "$LAKE" build CabolBlaster.PrintAxiomsLive >"$OUT" 2>&1 || rc=$?
+# Lake must run from the workdir: the generated project (not the repo root)
+# holds the lakefile; from elsewhere lake walks up and fails with "no
+# configuration file" (found during the Wave-H driver smoke).
+( cd "$WORKDIR" && "$REPO_ROOT/scripts/run_lake_timeout.sh" "$LIVE_TO" -- \
+    "$LAKE" build CabolBlaster.PrintAxiomsLive ) >"$OUT" 2>&1 || rc=$?
 if [ "$rc" -ne 0 ]; then
   echo "FAIL: live #print axioms lake build exited $rc (theorem=$THEOREM role=$ROLE; see $OUT)" >&2
   tail -40 "$OUT" >&2 || true
