@@ -27,9 +27,12 @@ Per row the driver:
    Refinement rows: first `scripts/run_lake_timeout.sh <cap> -- bash
    scripts/rebuild_blaster_universal_lift.sh <bank>` (the UL rebuild path;
    skipped only when a structurally sealed `universallift-rebuild-v2`
-   receipt already exists — recorded in the ledger notes), then the product
-   step as above. **Both the UL receipt and the product receipt are
-   required to close a refinement row** (plan B5.4).
+   receipt already exists AND the status classifier live-validates it —
+   `universalLiftReceipt == eligible` from a fresh status-CLI call; a v2
+   shape alone never earns a skip, the rebuild is forced with a ledger note
+   otherwise), then the product step as above. **Both the UL receipt and
+   the product receipt are required to close a refinement row** (plan
+   B5.4).
 3. On a Valid build: copies the bounded log into the attempt dir, runs the
    C3 live-check contract `scripts/print_blaster_product_axioms.sh
    --workdir <generated project> --theorem <module>.<name> --role
@@ -42,8 +45,15 @@ Per row the driver:
    --declaration-set-digest <hex64> --policy-version
    cabol.blaster.axiom-policy/v2`. **Retention ordering:** the log copy
    lands in the attempt dir before the writer is invoked, so receipts
-   reference only campaign-root repo-relative paths. Failed attempts are
-   archived by the official writer (content-addressed
+   reference only campaign-root repo-relative paths. **Closure gate
+   (G2 P2-2):** writer-Valid is necessary, never sufficient — after the
+   writer publishes a `Valid` receipt the driver re-classifies the row
+   through a FRESH `blaster_status.py --print` call and requires
+   `result == Valid` + `productClosed` before `status="closed"`; on
+   refusal the row stays `attempted`, the attempt's `outcome` records the
+   classifier's verdict (`stale`, `open`, `error`), and the row notes
+   carry the full refusal reason. Failed attempts are archived by the
+   official writer (content-addressed
    `test/blaster_evidence/attempts/<fid>/`); the driver never hand-writes
    a receipt.
 
@@ -104,7 +114,10 @@ Statuses: `open` never-attempted/reopened; `running` mid-execution (a stale
 `running` row seen by a later run is reopened with a note — it means an
 interrupted run); `attempted` executed but not closed; `closed` product
 receipt `Valid` (refinement rows: plus a sealed UL receipt). `pending` is
-accepted by the loader and treated like `open`.
+accepted by the loader and treated like `open`. An attempt whose writer
+receipt the status classifier refuses carries the classifier's verdict in
+its `outcome` (`stale` / `open` / `error` instead of `Valid`) and its
+refusal reason in the row notes — the frozen §5 attempt shape is unchanged.
 
 ## Evidence layout and retention policy
 
@@ -114,6 +127,9 @@ test/blaster_evidence/
     bounded.log      # copy of the attempt's bounded make log (pre-writer)
     axiom.log        # retained C3 live-check output (Valid attempts)
     ul-rebuild.log   # refinement rows: UL rebuild log copy
+    workspace/       # per-attempt project root (freeze §5 G2 amendment)
+      <fixture-id>.blaster/   # generated project + proof workspace
+      ul/                     # refinement rows: UL rebuild workdir
   <fixture-id>.json                  # canonical product receipt (writer CLI)
   <fixture-id>-universallift.json    # UL receipt (official UL rebuild path)
   attempts/<fixture-id>/<sha>.json   # failed-attempt archive (writer CLI)
@@ -123,9 +139,14 @@ Attempt directories are created once and never written again; a retry uses
 the next free `attempt-<n>` (numbering also scans existing dirs, so a
 killed run's partial attempt dir is never reused). Canonical receipts bind
 only repo-relative campaign-root paths, so validation survives SCRATCH /
-workspace cleanup. The disposable generated-project workspace lives under
-`$TMPDIR/blaster-campaign-work` (override:
-`CABOL_BLASTER_CAMPAIGN_WORKROOT`) and is removed after each attempt.
+workspace cleanup. **Per-attempt durable workspace (G2 P1-4 / freeze §5
+amendment):** the generated project and proof workspace are created INSIDE
+the attempt dir (`attempt-<n>/workspace/`), so every sealed absolute path
+(manifest, artifacts, Lean sources, toolchain, lock, dependency trees,
+fresh olean) resolves inside the retained attempt tree and live validation
+survives cleanup. The driver never deletes a sealed attempt workspace —
+there is no post-attempt rmtree; cleanup may only remove scratch that no
+receipt references, and the workspace is referenced evidence, not scratch.
 
 ## Resume semantics
 
@@ -136,11 +157,13 @@ validation, `result == Valid`, `productClosed`, refinement rows additionally
 (accepted receipt present and `Valid`; the accepted attempt's log copy and
 axiom log exist; the log copy still hashes to the receipt's `logDigest`;
 digest agreement with the registry). Any invalidation downgrades the row to
-`open`, records the reason in `notes`, and re-executes it. Rows already
-closed and still valid are skipped. Without `--resume` every requested row
-re-executes (a closure is re-earned, never inherited); the writer's
-semantics keep the earlier canonical receipt and its artifacts byte-identical
-when a retry fails.
+`open`, clears the row's acceptance state (`acceptedReceipt`, `evidenceDigest`,
+`axiomLog` — the on-disk evidence stays byte-unchanged), records the reason
+in `notes`, and re-executes it; acceptance is re-earned only by a fresh
+attempt passing the closure gate. Rows already closed and still valid are
+skipped. Without `--resume` every requested row re-executes (a closure is
+re-earned, never inherited); the writer's semantics keep the earlier
+canonical receipt and its artifacts byte-identical when a retry fails.
 
 ## Tests
 
@@ -149,7 +172,7 @@ timeout 600 python3 scripts/test_blaster_campaign.py
 python3 -m py_compile scripts/blaster_campaign.py
 ```
 
-The suite (22 tests) drives the driver against PATH-shimmed `make` and
+The suite (26 tests) drives the driver against PATH-shimmed `make` and
 scratch-repo fakes for `run_lake_timeout.sh`,
 `print_blaster_product_axioms.sh`, `write_blaster_evidence_receipt.py`,
 `blaster_status.py`, and `rebuild_blaster_universal_lift.sh` (B-CAP's
@@ -160,7 +183,14 @@ negatives); the required regression (successful receipt → failed retry →
 receipt and every referenced artifact byte-unchanged, attempts append-only);
 resume after SIGKILL mid-row (closed rows skipped after revalidation,
 interrupted row reopened, partial attempt dir never reused); invalidated
-closure reopen; retention ordering (writer `--log` inside the attempt dir);
-live-check contract invocation with manifest-derived theorem id and outputs
-forwarded to the writer; refinement dual-receipt requirement; frozen §5
-ledger shape.
+closure reopen (including: with the invalidating condition still present the
+re-executed row must NOT re-close — the P2-2 gate); retention ordering
+(writer `--log` inside the attempt dir); live-check contract invocation with
+manifest-derived theorem id and outputs forwarded to the writer; refinement
+dual-receipt requirement; frozen §5 ledger shape; and the G2 corrective
+guards — durable per-attempt workspace surviving the row (P1-4), the
+writer-Valid-but-status-open refusal with recorded verdict (P2-2), and the
+stale-shaped UL receipt forcing a rebuild instead of a skip (P2-3, plus the
+live-validated skip positive). The fake status CLI mirrors the real
+classifier's derive law: `productClosed` is derived (refinement rows
+additionally require a sealed-eligible UL receipt), never hand-set.

@@ -20,7 +20,14 @@ Law this driver implements (WO-F required behavior):
      attempt-<n>/` is created once and never rewritten; the bounded log is
      COPIED into the attempt dir BEFORE the receipt writer is invoked with
      `--log` pointing at that copy (§5 retention ordering), so receipts
-     reference only campaign-root repo-relative paths.
+     reference only campaign-root repo-relative paths. Per the §5 G2
+     amendment the generated project and proof workspace are created
+     INSIDE the attempt dir (per-attempt project root), so every sealed
+     absolute path (manifest, artifacts, Lean sources, toolchain, lock,
+     dependency trees, fresh olean) resolves inside the retained attempt
+     tree; the driver NEVER deletes a sealed attempt workspace — cleanup
+     may only remove scratch that no receipt references, and the workspace
+     is referenced evidence, not scratch.
   4. Caps come from the committed TSV per row; a blanket
      BLASTER/CABOL_LAKE_TIMEOUT_SECONDS override in the environment is
      refused; TSV drift vs the frozen matrix fails closed (same frozen
@@ -34,6 +41,15 @@ Law this driver implements (WO-F required behavior):
   6. Resume revalidates ALL retained evidence for already-closed rows
      through the status CLI before skipping; any invalidation downgrades
      the row to open and records it — closure is never inherited.
+  7. Writer-Valid is necessary, never sufficient (G2 P2-2): after the
+     writer publishes a Valid receipt the driver re-classifies the row
+     through a FRESH status-CLI invocation and requires `Valid` +
+     `productClosed` before status="closed"; the classifier's verdict is
+     recorded on the attempt (outcome) and the refusal reason in the row
+     notes. The refinement UL skip-if-sealed path likewise live-validates
+     the existing receipt through the status classifier (universalLiftReceipt
+     == eligible) before skipping the rebuild (G2 P2-3) — a v2 shape alone
+     never earns a skip.
 
 No receipt is ever hand-written here: product receipts go through
 scripts/write_blaster_evidence_receipt.py only; UniversalLift receipts are
@@ -172,6 +188,10 @@ FROZEN_ROW_FIELDS = (
 
 class UsageError(Exception):
     """Validation failure before any execution (driver exit 2)."""
+
+
+class StatusCLIError(Exception):
+    """The status classifier CLI failed or emitted an unusable registry."""
 
 
 def fail_usage(message: str) -> None:
@@ -463,33 +483,56 @@ class CampaignDriver:
     def note(self, fid: str, message: str) -> None:
         self.rows[fid]["notes"].append(f"{utcnow()} {message}")
 
-    # -- status CLI (resume revalidation) -----------------------------------
+    # -- status CLI (resume revalidation + closure/skip gates) --------------
+
+    def run_status_cli(self) -> dict:
+        """One FRESH status-CLI invocation -> {fixture-id: fixture}.
+
+        Never cached: the P2-2 closure gate and the P2-3 UL skip gate must
+        classify the evidence as it exists right now (a receipt written
+        moments ago must be visible), unlike the resume path below which
+        may reuse one registry for revalidating untouched rows.
+        """
+        proc = subprocess.run(
+            [sys.executable, str(self.repo / STATUS_REL), "--print"],
+            cwd=str(self.repo),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=300,
+        )
+        if proc.returncode != 0:
+            raise StatusCLIError(
+                "status CLI failed: "
+                + proc.stderr.decode("utf-8", "replace").strip()
+            )
+        try:
+            registry = json.loads(proc.stdout.decode("utf-8"))
+        except ValueError as exc:
+            raise StatusCLIError(f"status CLI emitted unparsable JSON: {exc}") from exc
+        fixtures = registry.get("fixtures") if isinstance(registry, dict) else None
+        if not isinstance(fixtures, list):
+            raise StatusCLIError("status CLI registry has no fixtures list")
+        return {
+            fx.get("id"): fx for fx in fixtures if isinstance(fx, dict)
+        }
 
     def status_registry(self) -> dict:
         if self._status_registry is None:
-            proc = subprocess.run(
-                [sys.executable, str(self.repo / STATUS_REL), "--print"],
-                cwd=str(self.repo),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                timeout=300,
-            )
-            if proc.returncode != 0:
-                fail_usage(
-                    "status CLI failed during resume revalidation: "
-                    + proc.stderr.decode("utf-8", "replace").strip()
-                )
             try:
-                registry = json.loads(proc.stdout.decode("utf-8"))
-            except ValueError as exc:
-                fail_usage(f"status CLI emitted unparsable JSON: {exc}")
-            fixtures = registry.get("fixtures") if isinstance(registry, dict) else None
-            if not isinstance(fixtures, list):
-                fail_usage("status CLI registry has no fixtures list")
-            self._status_registry = {
-                fx.get("id"): fx for fx in fixtures if isinstance(fx, dict)
-            }
+                self._status_registry = self.run_status_cli()
+            except StatusCLIError as exc:
+                fail_usage(f"status CLI failed during resume revalidation: {exc}")
         return self._status_registry
+
+    def classify_row(self, fid: str) -> tuple[dict | None, str | None]:
+        """Fresh (uncached) status classification of one row's retained
+        evidence — the P2-2 closure gate and the P2-3 UL skip gate.
+        Returns (fixture, error_reason); fixture is None on error."""
+        try:
+            registry = self.run_status_cli()
+        except StatusCLIError as exc:
+            return None, str(exc)
+        return registry.get(fid), None
 
     def revalidate_closed_row(self, fid: str) -> bool:
         """Revalidate ALL retained evidence before skipping a closed row.
@@ -555,8 +598,21 @@ class CampaignDriver:
                         if not axiom_file.is_file():
                             reasons.append(f"referenced axiom log missing: {row['axiomLog']}")
         if reasons:
+            # Downgrade: the row stops claiming acceptance — a reopened row
+            # whose evidence the classifier just refused must not keep an
+            # acceptedReceipt/evidenceDigest/axiomLog pointing at refused
+            # evidence (closure is never inherited; the files on disk stay
+            # byte-unchanged). Acceptance is re-earned only by a fresh
+            # attempt passing the P2-2 gate.
             row["status"] = "open"
-            self.note(fid, "resume: closed evidence invalidated: " + "; ".join(reasons))
+            row["acceptedReceipt"] = None
+            row["evidenceDigest"] = None
+            row["axiomLog"] = None
+            self.note(
+                fid,
+                "resume: closed evidence invalidated (acceptance cleared, "
+                "row reopened): " + "; ".join(reasons),
+            )
             return False
         return True
 
@@ -712,19 +768,54 @@ class CampaignDriver:
         ul_receipt_rel = f"{EVIDENCE_REL}/{fid}-universallift.json"
         ul_receipt = self.repo / ul_receipt_rel
         if ul_receipt.is_file():
+            shaped = False
             try:
                 existing = json.loads(ul_receipt.read_text(encoding="utf-8"))
-                if (
+                shaped = (
                     existing.get("schemaVersion") == 2
                     and existing.get("evidenceFormat") == "universallift-rebuild-v2"
+                )
+            except (OSError, ValueError):
+                shaped = False
+            if shaped:
+                # P2-3: a v2 shape alone never earns a skip — the existing
+                # receipt must live-validate through the status classifier
+                # (wrong revision, rotated deep-pin etc. must force a
+                # rebuild, not a ledger close against an open registry).
+                fixture, status_error = self.classify_row(fid)
+                if (
+                    status_error is None
+                    and fixture is not None
+                    and fixture.get("universalLiftReceipt") == "eligible"
                 ):
                     return (
                         True,
                         ul_receipt_rel,
-                        f"UL rebuild skipped: existing sealed receipt {ul_receipt_rel}",
+                        f"UL rebuild skipped: existing sealed receipt "
+                        f"{ul_receipt_rel} live-validated by the status "
+                        f"classifier",
                     )
-            except (OSError, ValueError):
-                pass
+                reason = (
+                    status_error
+                    if status_error is not None
+                    else (
+                        "status universalLiftReceipt="
+                        f"{fixture.get('universalLiftReceipt')!r}, need eligible"
+                        if fixture is not None
+                        else "status registry has no fixture entry"
+                    )
+                )
+                self.note(
+                    fid,
+                    f"UL receipt {ul_receipt_rel} is sealed-v2 shaped but "
+                    f"failed live validation ({reason}); rebuilding",
+                )
+            else:
+                self.note(
+                    fid,
+                    f"UL receipt {ul_receipt_rel} is not sealed-v2 shaped; "
+                    f"rebuilding",
+                )
         profile, cap = self.matrix[fid]
         bank = BANK_NUM[fid]
         env = child_env(fid, profile, cap, workspace / "ul")
@@ -768,18 +859,15 @@ class CampaignDriver:
         row["status"] = "running"
         self.save_ledger()
 
-        workroot = Path(
-            os.environ.get(
-                "CABOL_BLASTER_CAMPAIGN_WORKROOT",
-                Path(tempfile.gettempdir()) / "blaster-campaign-work",
-            )
-        )
-        workroot.mkdir(parents=True, exist_ok=True)
-        workspace = Path(
-            tempfile.mkdtemp(
-                prefix=f"{fid}.attempt-{attempt_number}.", dir=str(workroot)
-            )
-        )
+        # P1-4 / freeze §5 G2 amendment: the generated project and proof
+        # workspace are created INSIDE the attempt dir (per-attempt project
+        # root), so every sealed absolute path (manifest, artifacts, Lean
+        # sources, toolchain, lock, dependency trees, fresh olean) resolves
+        # inside the retained attempt tree and live validation survives
+        # SCRATCH cleanup. The workspace is referenced evidence, not scratch:
+        # the driver never deletes a sealed attempt workspace.
+        workspace = attempt_dir / "workspace"
+        workspace.mkdir(parents=True, exist_ok=False)
 
         record = self.attempt_record(
             n=attempt_number,
@@ -877,6 +965,44 @@ class CampaignDriver:
                 row["status"] = "attempted"
                 return
 
+            # P2-2: writer-Valid is necessary, never sufficient (writer-Valid
+            # ⊋ status-Valid: targets, closure eligibility, live inputs).
+            # Classify through a FRESH status-CLI invocation and require
+            # Valid + productClosed before status="closed".
+            fixture, status_error = self.classify_row(fid)
+            gate_reasons: list[str] = []
+            if status_error is not None:
+                gate_reasons.append(f"status CLI failed: {status_error}")
+            elif fixture is None:
+                gate_reasons.append("status registry has no fixture entry")
+            else:
+                if fixture.get("result") != "Valid":
+                    gate_reasons.append(
+                        f"status result={fixture.get('result')!r}, need Valid"
+                    )
+                if not fixture.get("productClosed"):
+                    gate_reasons.append(
+                        "status does not classify the row product-closed"
+                    )
+            if gate_reasons:
+                if status_error is not None:
+                    verdict = "error"
+                elif fixture is not None and fixture.get("result") != "Valid":
+                    verdict = str(fixture.get("result"))
+                else:
+                    verdict = "open"
+                record["outcome"] = verdict
+                record["receiptPath"] = receipt_rel
+                row["attempts"].append(record)
+                self.note(
+                    fid,
+                    f"status gate refused closure for attempt {attempt_number} "
+                    f"(writer receipt Valid at {receipt_rel}): verdict="
+                    f"{verdict}; " + "; ".join(gate_reasons),
+                )
+                row["status"] = "attempted"
+                return
+
             record["outcome"] = "Valid"
             record["receiptPath"] = receipt_rel
             row["attempts"].append(record)
@@ -896,7 +1022,10 @@ class CampaignDriver:
                 if row["status"] == "running":
                     row["status"] = "attempted"
             self.save_ledger()
-            shutil.rmtree(workspace, ignore_errors=True)
+            # P1-4 (freeze §5 G2 amendment): no post-attempt deletion. The
+            # workspace lives inside the sealed attempt dir and is referenced
+            # evidence; the driver never rmtrees a sealed attempt workspace,
+            # and no scratch outside it remains to clean.
 
     # -- driver ----------------------------------------------------------------
 

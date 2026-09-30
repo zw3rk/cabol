@@ -29,7 +29,18 @@ Covered (WO-F required behavior 7):
   - refinement rows require BOTH the UL rebuild receipt and the product
     receipt (plan B5.4),
   - every heavy command routed through scripts/run_lake_timeout.sh with
-    the per-row TSV cap (asserted via the shim + grep-level negatives).
+    the per-row TSV cap (asserted via the shim + grep-level negatives),
+  - G2 corrective guards (WO-G2FIX-B): the generated project / proof
+    workspace is created INSIDE the attempt dir and survives the row
+    (freeze §5 amendment, P1-4); a writer-Valid receipt is re-classified
+    through the fresh status CLI and closure requires Valid + productClosed
+    (P2-2); a v2-shaped UL receipt is skipped only after the status
+    classifier live-validates it (P2-3).
+
+The fake status CLI mirrors the real blaster_status.py derivation law:
+refinement `productClosed` additionally requires a sealed-eligible UL
+receipt (blaster_status.py derive step), so the driver's closure gate is
+exercised against the real classification contract, not a looser one.
 """
 
 from __future__ import annotations
@@ -421,16 +432,26 @@ for fid in ALL:
             ul = "eligible"
         else:
             ul = "legacy-unsealed"
+    # Mirror the real classifier's derive law (blaster_status.py:
+    # "productClosed is DERIVED, never hand-set"): the control patch
+    # models what the classifier SEES (result / universalLiftReceipt), and
+    # productClosed is derived from those patched inputs — a refinement
+    # row additionally requires a sealed-eligible UL receipt.
     row = {
         "id": fid,
         "productPath": "refinement" if fid in %(refinement)s else "direct",
         "result": result,
-        "productClosed": result == "Valid",
         "evidenceDigest": digest,
         "universalLiftReceipt": ul,
     }
     if fid in control:
         row.update(control[fid])
+    if row["productPath"] == "refinement":
+        row["productClosed"] = (
+            row["result"] == "Valid" and row["universalLiftReceipt"] == "eligible"
+        )
+    else:
+        row["productClosed"] = row["result"] == "Valid"
     fixtures.append(row)
 
 print(json.dumps({"fixtures": fixtures}, indent=2))
@@ -449,11 +470,15 @@ print(json.dumps({"fixtures": fixtures}, indent=2))
         path = self.repo / "scripts/rebuild_blaster_universal_lift.sh"
         path.write_text(
             """#!/usr/bin/env bash
-# Fake UL rebuild: records the bank number, writes a sealed v2 UL receipt
-# unless FAKE_UL_FAIL is set.
+# Fake UL rebuild: records the bank number, materializes a workspace file
+# under UL_REBUILD_WORKDIR (the real rebuild honors the same variable), and
+# writes a sealed v2 UL receipt unless FAKE_UL_FAIL is set.
 set -euo pipefail
 num=${1:?bank number required}
 echo "$num" >> "${FAKE_DIR:?}/ul-banks.txt"
+: "${UL_REBUILD_WORKDIR:?UL_REBUILD_WORKDIR required}"
+mkdir -p "$UL_REBUILD_WORKDIR"
+printf 'deep-pin workspace marker\\n' > "$UL_REBUILD_WORKDIR/deep-pin-workspace.marker"
 if [ -n "${FAKE_UL_FAIL:-}" ]; then
   echo "fake UL rebuild: induced failure" >&2
   exit 1
@@ -529,6 +554,14 @@ echo "fake UL rebuild: wrote $out"
         if path.exists():
             control = json.loads(path.read_text(encoding="utf-8"))
         control[fid] = patch
+        path.write_text(json.dumps(control), encoding="utf-8")
+
+    def clear_status_control(self, fid: str) -> None:
+        path = self.records / "status-control.json"
+        if not path.exists():
+            return
+        control = json.loads(path.read_text(encoding="utf-8"))
+        control.pop(fid, None)
         path.write_text(json.dumps(control), encoding="utf-8")
 
 
@@ -996,16 +1029,35 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(self.scratch.row(fid)["status"], "closed")
         # Retained evidence goes stale (e.g. tool mutation): the status CLI
         # no longer classifies it Valid.
-        self.scratch.set_status_control(fid, {"result": "timeout", "productClosed": False})
+        self.scratch.set_status_control(fid, {"result": "timeout"})
         proc = self.run_driver("--resume", "--rows", fid)
-        self.assert_exit(proc, 0, "resume must re-run the invalidated row to closure")
+        # Re-pinned to the G2 amended closure law (P2-2): with the mutation
+        # still present the row is reopened and re-executed, but closure is
+        # REFUSED — a fresh writer-Valid receipt does not close the row while
+        # the status classifier reports the evidence stale (the old rule let
+        # the ledger re-close against an open registry).
+        self.assert_exit(proc, 1, "closure must not be re-earned while evidence is stale")
         row = self.scratch.row(fid)
-        self.assertEqual(row["status"], "closed")
+        self.assertNotEqual(row["status"], "closed")
         self.assertEqual([a["n"] for a in row["attempts"]], [1, 2])
         self.assertTrue(
             any("invalid" in n.lower() or "stale" in n.lower() for n in row["notes"]),
             f"invalidation must be recorded: {row['notes']}",
         )
+        self.assertTrue(
+            any("status gate refused closure" in n for n in row["notes"]),
+            f"closure refusal reason must be recorded: {row['notes']}",
+        )
+        self.assertEqual(row["attempts"][1]["outcome"], "timeout")
+        self.assertIsNone(row["acceptedReceipt"])
+        # Mutation repaired: the classifier validates the fresh evidence, the
+        # row re-earns closure with a new attempt (never inherited).
+        self.scratch.clear_status_control(fid)
+        proc = self.run_driver("--resume", "--rows", fid)
+        self.assert_exit(proc, 0, "resume after repair must re-close the row")
+        row = self.scratch.row(fid)
+        self.assertEqual(row["status"], "closed")
+        self.assertEqual([a["n"] for a in row["attempts"]], [1, 2, 3])
 
     def test_resume_does_not_inherit_closure_without_validation(self):
         # A closed ledger row whose receipt vanished must be downgraded to
@@ -1107,6 +1159,152 @@ class CampaignTests(unittest.TestCase):
         self.assertNotEqual(row["status"], "closed")
         self.assertIsNone(row["attempts"][0]["receiptPath"])
         self.assertIsNone(row["acceptedReceipt"])
+
+    # -- 10. G2 corrective guards (WO-G2FIX-B: P1-4 / P2-2 / P2-3) ------------
+
+    def test_durable_workspace_lives_inside_attempt_dir_and_survives_row(self):
+        # P1-4 / freeze §5 amendment: the generated project and proof
+        # workspace are created INSIDE the attempt dir (per-attempt project
+        # root) and are never deleted after the attempt — sealed absolute
+        # paths must keep resolving inside the retained attempt tree.
+        fid = "bank-06-free-mint"
+        proc = self.run_driver("--rows", fid)
+        self.assert_exit(proc, 0, fid)
+        attempt_dir = self.scratch.repo / CAMPAIGN_ROOT_REL / fid / "attempt-1"
+        make = self.scratch.record_lines("make.tsv")
+        self.assertEqual(len(make), 1)
+        workdir = make[0].split("\t")[4]
+        # resolve(): macOS /tmp is a symlink (/var -> /private/var); compare
+        # the real locations, not the spelling.
+        self.assertEqual(
+            Path(workdir).resolve(),
+            (attempt_dir / "workspace").resolve(),
+            "BLASTER_CTF_WORKDIR must be the per-attempt project root INSIDE "
+            f"the attempt dir, got {workdir}",
+        )
+        project = attempt_dir / "workspace" / f"{fid}.blaster"
+        self.assertTrue(
+            (project / "manifest.json").is_file(),
+            f"generated project must survive the row (no post-attempt rmtree): {project}",
+        )
+        # The C3 live-check ran against that same in-attempt project, so the
+        # retained axiom evidence references the durable tree.
+        axioms = self.scratch.record_lines("axioms.tsv")
+        self.assertEqual(len(axioms), 1)
+        self.assertEqual(
+            Path(axioms[0].split("\t")[0]).resolve(), project.resolve()
+        )
+
+    def test_writer_valid_but_status_open_does_not_close(self):
+        # P2-2: writer-Valid is necessary, never sufficient. When the status
+        # classifier reports the freshly written receipt open (e.g. stale),
+        # the row must NOT close and the verdict + reason must be recorded.
+        fid = "ctf-02-vesting"
+        self.scratch.set_status_control(fid, {"result": "stale"})
+        proc = self.run_driver("--rows", fid)
+        self.assert_exit(proc, 1, fid)
+        row = self.scratch.row(fid)
+        self.assertNotEqual(row["status"], "closed")
+        self.assertIsNone(row["acceptedReceipt"])
+        self.assertIsNone(row["evidenceDigest"])
+        attempt = row["attempts"][0]
+        self.assertEqual(attempt["outcome"], "stale", "classifier verdict recorded on the attempt")
+        self.assertEqual(attempt["receiptPath"], f"test/blaster_evidence/{fid}.json")
+        notes = "\n".join(row["notes"])
+        self.assertIn("status gate refused closure", notes)
+        self.assertIn("stale", notes)
+        # The receipt itself WAS published by the writer; only closure was refused.
+        receipt = json.loads(
+            (self.scratch.repo / f"test/blaster_evidence/{fid}.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(receipt["result"], "Valid")
+
+    def test_stale_shaped_ul_receipt_is_rebuilt_not_skipped(self):
+        # P2-3: a v2-SHAPED UL receipt earns no skip on shape alone. When the
+        # status classifier live-validation refuses it, the driver must run
+        # the rebuild; and because the classifier keeps refusing, the row
+        # must not close either (P2-2 refinement leg).
+        fid = "bank-05-misconfiguration"
+        ul_receipt = self.scratch.repo / f"test/blaster_evidence/{fid}-universallift.json"
+        ul_receipt.parent.mkdir(parents=True, exist_ok=True)
+        ul_receipt.write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 2,
+                    "evidenceFormat": "universallift-rebuild-v2",
+                    "theoremRole": "universal-lift",
+                    "id": fid,
+                    "recordedAt": "2026-09-30T00:00:00Z",
+                    "formalMethodsOnly": True,
+                },
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        self.scratch.set_status_control(fid, {"universalLiftReceipt": "stale"})
+        proc = self.run_driver("--rows", fid)
+        self.assert_exit(proc, 1, "classifier keeps refusing the UL receipt")
+        banks = self.scratch.record_lines("ul-banks.txt")
+        self.assertEqual(
+            banks,
+            ["05"],
+            "stale-shaped UL receipt must NOT skip the rebuild",
+        )
+        row = self.scratch.row(fid)
+        self.assertNotEqual(row["status"], "closed")
+        notes = "\n".join(row["notes"])
+        self.assertIn("failed live validation", notes)
+        self.assertIn("status gate refused closure", notes)
+        # The rebuilt UL workspace is durable inside the attempt dir (P1-4).
+        marker = (
+            self.scratch.repo
+            / CAMPAIGN_ROOT_REL
+            / fid
+            / "attempt-1"
+            / "workspace"
+            / "ul"
+            / "deep-pin-workspace.marker"
+        )
+        self.assertTrue(marker.is_file(), f"UL workspace must survive the row: {marker}")
+
+    def test_eligible_ul_receipt_skips_rebuild_after_live_validation(self):
+        # P2-3 positive leg: when the status classifier live-validates the
+        # existing sealed receipt, the rebuild is skipped and the row closes.
+        fid = "bank-07-no-mint-no-problem"
+        ul_receipt = self.scratch.repo / f"test/blaster_evidence/{fid}-universallift.json"
+        ul_receipt.parent.mkdir(parents=True, exist_ok=True)
+        ul_receipt.write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 2,
+                    "evidenceFormat": "universallift-rebuild-v2",
+                    "theoremRole": "universal-lift",
+                    "id": fid,
+                    "recordedAt": "2026-09-30T00:00:00Z",
+                    "formalMethodsOnly": True,
+                },
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        proc = self.run_driver("--rows", fid)
+        self.assert_exit(proc, 0, fid)
+        self.assertEqual(
+            self.scratch.record_lines("ul-banks.txt"),
+            [],
+            "live-validated UL receipt must skip the rebuild",
+        )
+        row = self.scratch.row(fid)
+        self.assertEqual(row["status"], "closed", proc.stdout)
+        notes = "\n".join(row["notes"])
+        self.assertIn("skip", notes.lower())
+        self.assertIn("live-valid", notes.lower())
 
 
 if __name__ == "__main__":
