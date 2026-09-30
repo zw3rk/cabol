@@ -1,28 +1,53 @@
 #!/usr/bin/env python3
-"""Static axiom / closer allowlist for deep-pin and product-path Lean modules.
+"""Role-aware axiom policy v2 + structural allowlist for Blaster Lean modules.
 
-This is a structural gate that runs without Lake. It fails when shipped product
-finals reintroduce tautology `blaster` closers or `sorry`/`admit`/`axiom` in
-the product theorem modules.
+WO-C3 (interfaces-freeze.md v1.1 §4): this checker consumes the versioned
+policy file `scripts/blaster_axiom_policy.json`
+(`cabol.blaster.axiom-policy/v2`) and enforces, without Lake:
 
-Live `#print axioms` under Lake is optional (see --olean-print when available).
+  1. the frozen per-bank required deep-pin module table (a missing required
+     module fails; nothing is optional any more),
+  2. the structural deny-list on strict-constructive modules and the
+     product-path targets (no bare `blaster` closer except the documented
+     NC `solve-result: 2` form, no `sorry`/`admit`, no `axiom` declarations),
+  3. the exact reviewed `set_option maxHeartbeats` site allowlist that
+     replaces the former directory-wide `deep_pin` exemption (multiset
+     equality: unlisted sites and stale entries both fail), and
+  4. the live-check evaluator (`--live-check`) for `#print axioms` output:
+     role target match, complete expected declaration set, and the role
+     allowlist (sorryAx/undeclared forbidden everywhere; `blaster`-tactic
+     deps recorded-and-permitted everywhere except `pattern-final`, which
+     stays strictly constructive).
 
-Allowlist policy (product / pattern finals):
-  - no bare `blaster` tactic (with or without `(`) after comment strip, except
-    documented NC modules that may only use `blaster … (solve-result: 2)`
-  - no `sorry` / `admit` / bare `axiom ` declarations
-  - prop_spec Iff may use decide/native_decide; document TCB separately
+Live `#print axioms` execution itself lives in
+`scripts/print_blaster_product_axioms.sh` (bounded, pinned-tool, exit-code
+honest). This module only evaluates its output.
 
-Exit 0 if clean, 1 if violations.
+Exit 0 if clean, 1 if violations, 2 on usage/policy errors.
 """
 from __future__ import annotations
 
 import argparse
+import fnmatch
+import hashlib
+import json
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+
+POLICY_VERSION = "cabol.blaster.axiom-policy/v2"
+DEFAULT_POLICY = Path(__file__).resolve().parent / "blaster_axiom_policy.json"
+FROZEN_ROLES = (
+    "product-final",
+    "pattern-final",
+    "pin-companion",
+    "lift",
+    "universal-lift",
+)
+SORRY_AXIOM = "sorryAx"
 
 # Bare tactic use: `blaster` as a word (with or without following `(`).
 FORBIDDEN_BLASTER = re.compile(r"\bblaster\b")
@@ -35,6 +60,17 @@ NC_BLASTER_OK = re.compile(
 # sorries are indented arbitrarily or mid-line; word boundaries suffice.
 SORRY = re.compile(r"\b(sorry|admit)\b", re.M)
 AXIOM_DECL = re.compile(r"^\s*axiom\s+\w+", re.M)
+MAX_HEARTBEATS = re.compile(r"set_option\s+maxHeartbeats\s+(\d+)")
+
+# `#print axioms` output shapes (Lean 4):
+#   info: 'Foo.bar' depends on axioms: [propext, Classical.choice, Quot.sound]
+#   info: 'Foo.bar' does not depend on any axioms
+DEPENDS_ON = re.compile(r"'([^']+)' depends on axioms:\s*(.*)")
+NO_AXIOMS = re.compile(r"'([^']+)' does not depend on any axioms")
+
+
+class PolicyError(Exception):
+    """The policy file is missing, malformed, or violates the v2 law."""
 
 
 @dataclass(frozen=True)
@@ -66,6 +102,8 @@ def _deep_pin_targets() -> list[Target]:
     return out
 
 
+# Legacy static deny-list targets. Kept for backward-compatible imports (e.g.
+# check_blaster_print_axioms.sh blasterProven scan); main() is policy-driven.
 TARGETS: list[Target] = [
     Target("test/blaster_product_path/ProductPathDemo.lean", True),
     # Demo NC may use blaster with solve-result: 2 only (expect undetermined).
@@ -147,11 +185,378 @@ def check_file(path: Path, forbid_all_blaster: bool = True) -> list[str]:
     return errs
 
 
+# ---------------------------------------------------------------------------
+# Policy loading and validation
+# ---------------------------------------------------------------------------
+
+
+def validate_policy(policy: dict) -> None:
+    """Validate policy content against the v2 law (fail closed)."""
+    if not isinstance(policy, dict):
+        raise PolicyError(f"policy must be a JSON object, got {type(policy)!r}")
+    if policy.get("version") != POLICY_VERSION:
+        raise PolicyError(
+            f"policy version must be {POLICY_VERSION!r}, got "
+            f"{policy.get('version')!r}"
+        )
+    for key in (
+        "roles",
+        "requiredDeepPinModules",
+        "strictConstructiveModules",
+        "productPathTargets",
+        "maxHeartbeats",
+    ):
+        if key not in policy:
+            raise PolicyError(f"policy missing required key {key!r}: {path}")
+    roles = policy["roles"]
+    if not isinstance(roles, dict) or set(roles) != set(FROZEN_ROLES):
+        raise PolicyError(
+            f"policy roles must be exactly {sorted(FROZEN_ROLES)}, got "
+            f"{sorted(roles) if isinstance(roles, dict) else roles!r}"
+        )
+    for role, spec in roles.items():
+        if not isinstance(spec, dict):
+            raise PolicyError(f"role {role}: spec must be an object")
+        if spec.get("sorryAx") != "forbidden":
+            raise PolicyError(f"role {role}: sorryAx must be forbidden")
+        if spec.get("undeclaredAxioms") != "forbidden":
+            raise PolicyError(f"role {role}: undeclaredAxioms must be forbidden")
+        targets = spec.get("targets")
+        if not isinstance(targets, list) or not targets or not all(
+            isinstance(t, str) and t for t in targets
+        ):
+            raise PolicyError(f"role {role}: targets must be a non-empty list")
+        btd = spec.get("blasterTacticDeps")
+        if not isinstance(btd, dict) or btd.get("mode") not in (
+            "recorded-permitted",
+            "forbidden",
+        ):
+            raise PolicyError(
+                f"role {role}: blasterTacticDeps.mode must be "
+                "recorded-permitted or forbidden"
+            )
+    required = policy["requiredDeepPinModules"]
+    if not isinstance(required, dict) or not required:
+        raise PolicyError("requiredDeepPinModules must be a non-empty object")
+    for bank, modules in required.items():
+        if not isinstance(modules, list) or not all(
+            isinstance(m, str) and m for m in modules
+        ):
+            raise PolicyError(f"requiredDeepPinModules[{bank}]: bad module list")
+    if not isinstance(policy["strictConstructiveModules"], list):
+        raise PolicyError("strictConstructiveModules must be a list")
+    targets = policy["productPathTargets"]
+    if not isinstance(targets, list):
+        raise PolicyError("productPathTargets must be a list")
+    for entry in targets:
+        if not isinstance(entry, dict) or "file" not in entry:
+            raise PolicyError("productPathTargets entries need a file field")
+        if entry.get("blasterTactic") not in (
+            "forbidden",
+            "nc-solve-result-2-only",
+        ):
+            raise PolicyError(
+                f"productPathTargets[{entry.get('file')}]: bad blasterTactic"
+            )
+    hb = policy["maxHeartbeats"]
+    if not isinstance(hb, dict) or hb.get("policy") != "exact-site-allowlist":
+        raise PolicyError("maxHeartbeats.policy must be exact-site-allowlist")
+    sites = hb.get("sites")
+    if not isinstance(sites, list):
+        raise PolicyError("maxHeartbeats.sites must be a list")
+    for site in sites:
+        if (
+            not isinstance(site, dict)
+            or not isinstance(site.get("file"), str)
+            or not isinstance(site.get("value"), int)
+            or isinstance(site.get("value"), bool)
+            or site["value"] < 0
+        ):
+            raise PolicyError(
+                f"maxHeartbeats site needs a file and non-negative value: {site!r}"
+            )
+    return policy
+
+
+def load_policy(path: Path) -> dict:
+    """Load the axiom policy file from disk and validate it (fail closed)."""
+    if not path.is_file():
+        raise PolicyError(f"policy file missing: {path}")
+    try:
+        policy = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise PolicyError(f"policy file is not valid JSON: {path}: {exc}")
+    validate_policy(policy)
+    return policy
+
+
+# ---------------------------------------------------------------------------
+# Structural pipeline (policy-driven, no Lake)
+# ---------------------------------------------------------------------------
+
+
+def policy_governed_files(policy: dict) -> list[str]:
+    """Repo-relative files the policy governs (required modules + product)."""
+    rels: list[str] = []
+    for bank, modules in sorted(policy["requiredDeepPinModules"].items()):
+        for mod in modules:
+            rels.append(f"test/blaster_bank{bank}_deep_pin/{mod}.lean")
+    for entry in policy["productPathTargets"]:
+        rels.append(entry["file"])
+    return rels
+
+
+def heartbeat_errors(policy: dict, root: Path) -> list[str]:
+    """Exact-site maxHeartbeats allowlist: multiset equality, both directions."""
+    errs: list[str] = []
+    want: Counter = Counter(
+        (site["file"], int(site["value"]))
+        for site in policy["maxHeartbeats"]["sites"]
+    )
+    got: Counter = Counter()
+    for rel in policy_governed_files(policy):
+        path = root / rel
+        if not path.is_file():
+            continue  # absence is reported by the required-module check
+        text = strip_lean_comments(path.read_text(encoding="utf-8"))
+        for m in MAX_HEARTBEATS.finditer(text):
+            got[(rel, int(m.group(1)))] += 1
+    for (rel, value), count in sorted(got.items()):
+        if want.get((rel, value), 0) < count:
+            errs.append(
+                f"{rel}: set_option maxHeartbeats {value} is not in the exact "
+                "reviewed site allowlist (policy drift)"
+            )
+    for (rel, value), count in sorted(want.items()):
+        if got.get((rel, value), 0) < count:
+            errs.append(
+                f"stale maxHeartbeats allowlist entry: {rel} value {value} "
+                "(no matching live site)"
+            )
+    return errs
+
+
+def policy_structural_errors(policy: dict, root: Path) -> tuple[list[str], int]:
+    """Errors from the policy-driven structural scan; also returns scan count."""
+    errs: list[str] = []
+    scanned = 0
+    strict = set(policy["strictConstructiveModules"])
+    for bank, modules in sorted(policy["requiredDeepPinModules"].items()):
+        for mod in modules:
+            rel = f"test/blaster_bank{bank}_deep_pin/{mod}.lean"
+            path = root / rel
+            if not path.is_file():
+                errs.append(f"missing required deep-pin module {rel}")
+                continue
+            scanned += 1
+            if mod in strict:
+                # Strictly constructive: no blaster closer, no sorry, no axiom.
+                errs.extend(check_file(path, forbid_all_blaster=True))
+    for entry in policy["productPathTargets"]:
+        rel = entry["file"]
+        path = root / rel
+        if not path.is_file():
+            errs.append(f"missing product-path target {rel}")
+            continue
+        scanned += 1
+        forbid_all = entry.get("blasterTactic", "forbidden") == "forbidden"
+        errs.extend(check_file(path, forbid_all_blaster=forbid_all))
+    errs.extend(heartbeat_errors(policy, root))
+    return errs, scanned
+
+
+# ---------------------------------------------------------------------------
+# Live-check evaluator (parse-level; execution lives in the shell contract)
+# ---------------------------------------------------------------------------
+
+
+def _declaration_axioms(log_text: str) -> dict[str, list[str]]:
+    """Extract per-declaration axiom lists; raise ValueError on partial input."""
+    decls: dict[str, list[str]] = {}
+    for lineno, line in enumerate(log_text.splitlines(), 1):
+        no_ax = NO_AXIOMS.search(line)
+        if no_ax:
+            name = no_ax.group(1)
+            if name in decls:
+                raise ValueError(
+                    f"log line {lineno}: duplicate listing for {name!r}"
+                )
+            decls[name] = []
+            continue
+        dep = DEPENDS_ON.search(line)
+        if dep:
+            name, rest = dep.group(1), dep.group(2).strip()
+            if not (rest.startswith("[") and rest.endswith("]")):
+                raise ValueError(
+                    f"log line {lineno}: partial (unterminated) axiom listing "
+                    f"for {name!r}: {rest!r}"
+                )
+            if name in decls:
+                raise ValueError(
+                    f"log line {lineno}: duplicate listing for {name!r}"
+                )
+            decls[name] = [s.strip() for s in rest[1:-1].split(",") if s.strip()]
+    return decls
+
+
+def evaluate_live_check(
+    policy: dict, role: str, theorem: str, log_text: str
+) -> tuple[int, list[str]]:
+    """Evaluate `#print axioms` output against the role allowlist.
+
+    Returns (exit_code, output_lines). Exit 0 requires the complete expected
+    declaration set and a role-allowlist match; missing/partial/
+    unexpected-axiom listings fail with the reason.
+    """
+    spec = policy["roles"].get(role)
+    if spec is None:
+        return 1, [f"FAIL: unknown role {role!r} in policy"]
+    if not any(
+        fnmatch.fnmatchcase(theorem, glob) for glob in spec["targets"]
+    ):
+        return 1, [
+            f"FAIL: theorem {theorem!r} does not match role {role!r} targets "
+            f"{spec['targets']} — failing closed"
+        ]
+    try:
+        decls = _declaration_axioms(log_text)
+    except ValueError as exc:
+        return 1, [f"FAIL: {exc}"]
+    if theorem not in decls:
+        return 1, [
+            f"FAIL: missing #print axioms listing for {theorem!r} "
+            "(incomplete expected declaration set; got "
+            f"{sorted(decls) or 'nothing'})"
+        ]
+    extra = sorted(name for name in decls if name != theorem)
+    if extra:
+        return 1, [
+            f"FAIL: unexpected extra declaration listings in output: {extra}"
+        ]
+    axioms = decls[theorem]
+    permitted = set(policy.get("permittedAxioms", []))
+    btd = spec.get("blasterTacticDeps", {})
+    blast_names = set(btd.get("names", []))
+    blast_mode = btd.get("mode", "forbidden")
+    problems: list[str] = []
+    recorded: list[str] = []
+    for axiom in axioms:
+        if axiom == SORRY_AXIOM:
+            problems.append(f"{SORRY_AXIOM} is forbidden for every role")
+        elif axiom in permitted:
+            continue
+        elif axiom in blast_names:
+            if blast_mode == "forbidden":
+                problems.append(
+                    f"blaster-tactic dependency {axiom} is forbidden for role "
+                    f"{role} (strictly constructive)"
+                )
+            else:
+                recorded.append(axiom)
+        else:
+            problems.append(
+                f"undeclared axiom {axiom!r} is not in the role {role} "
+                "allowlist"
+            )
+    if problems:
+        return 1, [
+            f"FAIL: role {role} axiom allowlist violated for {theorem!r}:"
+        ] + [f"  - {p}" for p in problems]
+    digest = hashlib.sha256(
+        json.dumps(sorted(axioms), separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    lines = [
+        f"ok: live-check role={role} theorem={theorem} policy={POLICY_VERSION}",
+        "axiomDependencies ({}): {}".format(
+            len(axioms), ", ".join(sorted(axioms)) if axioms else "none"
+        ),
+    ]
+    for axiom in sorted(recorded):
+        lines.append(
+            f"recorded blaster-tactic dependency: {axiom} (role {role} "
+            "permits; recorded, never presented as axiom-free)"
+        )
+    lines.append(f"policyVersion={POLICY_VERSION}")
+    lines.append(f"declarationSetDigest={digest}")
+    return 0, lines
+
+
+# ---------------------------------------------------------------------------
+# Self-test
+# ---------------------------------------------------------------------------
+
+
+def _synthetic_policy(hb_value: int = 0) -> dict:
+    kernel = ["propext", "Classical.choice", "Quot.sound"]
+    blast = {"names": ["Blaster.Tactic.blasterProven"]}
+
+    def role(targets: str, mode: str) -> dict:
+        return {
+            "targets": [targets],
+            "sorryAx": "forbidden",
+            "undeclaredAxioms": "forbidden",
+            "blasterTacticDeps": dict(blast, mode=mode),
+        }
+
+    return {
+        "version": POLICY_VERSION,
+        "permittedAxioms": kernel,
+        "roles": {
+            "product-final": role("CabolBlaster.Theorems.*", "recorded-permitted"),
+            "pattern-final": role("CabolBlaster.TheoremsDeep.*", "forbidden"),
+            "pin-companion": role(
+                "CabolBlaster.PinSpec.*pin_success_to_model",
+                "recorded-permitted",
+            ),
+            "lift": role("CabolBlaster.Lift.*", "recorded-permitted"),
+            "universal-lift": role(
+                "CabolBlaster.UniversalLift.*", "recorded-permitted"
+            ),
+        },
+        "requiredDeepPinModules": {
+            "zz": ["PinnedConversion", "PreparedDeep", "TheoremsDeep", "Lift"],
+        },
+        "strictConstructiveModules": [
+            "PinnedConversion",
+            "PreparedDeep",
+            "TheoremsDeep",
+        ],
+        "productPathTargets": [],
+        "maxHeartbeats": {
+            "policy": "exact-site-allowlist",
+            "sites": [
+                {
+                    "file": "test/blaster_bankzz_deep_pin/TheoremsDeep.lean",
+                    "value": hb_value,
+                }
+            ],
+        },
+    }
+
+
+def _synthetic_tree(root: Path, hb_value: int = 0) -> None:
+    bank = root / "test" / "blaster_bankzz_deep_pin"
+    bank.mkdir(parents=True, exist_ok=True)
+    clean = "theorem clean_goal (h : True) : True := by\n  exact h\n"
+    (bank / "PinnedConversion.lean").write_text(clean, encoding="utf-8")
+    (bank / "PreparedDeep.lean").write_text(clean, encoding="utf-8")
+    (bank / "TheoremsDeep.lean").write_text(
+        f"set_option maxHeartbeats {hb_value}\n{clean}", encoding="utf-8"
+    )
+    # Role module (lift): literal blaster tactic allowed outside strict scan.
+    (bank / "Lift.lean").write_text(
+        "theorem lift_goal (h : True) : True := by\n  blaster (timeout: 10)\n",
+        encoding="utf-8",
+    )
+
+
 def self_test() -> int:
-    """Prove the checker fails on bare blaster, blaster(, axiom in PinnedConversion;
-    accepts exact; ignores commented blaster; allows NC solve-result: 2 only."""
+    """Detector units, policy validation units, structural positives/negatives,
+    and live-check evaluator units (synthetic import chain, missing
+    declaration, axiom decl, sorry). No Lake."""
     import tempfile
 
+    # -- legacy detector units (unchanged semantics) -------------------------
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         rel = Path("test/blaster_bank04_deep_pin/PropSpecDeep.lean")
@@ -261,10 +666,182 @@ def self_test() -> int:
             )
             return 1
 
+    # -- policy validation units ---------------------------------------------
+    rc = 0
+    for what, mutate in (
+        ("tampered version must be rejected",
+         lambda p: p.update(version="cabol.blaster.axiom-policy/v1")),
+        ("missing role must be rejected",
+         lambda p: p["roles"].pop("lift")),
+        ("permissive sorryAx must be rejected",
+         lambda p: p["roles"]["product-final"].update(sorryAx="permitted")),
+        ("bad blasterTacticDeps mode must be rejected",
+         lambda p: p["roles"]["lift"]["blasterTacticDeps"].update(mode="silent-ok")),
+    ):
+        policy = _synthetic_policy()
+        mutate(policy)
+        try:
+            validate_policy(policy)
+        except PolicyError:
+            pass
+        else:
+            print(f"FAIL self-test: policy {what}", file=sys.stderr)
+            rc = 1
+
+    # -- structural pipeline units -------------------------------------------
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        _synthetic_tree(root, hb_value=0)
+        policy = _synthetic_policy(hb_value=0)
+        errs, scanned = policy_structural_errors(policy, root)
+        if errs or scanned != 4:
+            print(
+                f"FAIL self-test: synthetic approved-role tree must pass: "
+                f"{errs} (scanned={scanned})",
+                file=sys.stderr,
+            )
+            rc = 1
+
+        # missing required deep-pin module fails (no longer optional)
+        (root / "test/blaster_bankzz_deep_pin/PinnedConversion.lean").unlink()
+        errs, _ = policy_structural_errors(policy, root)
+        if not any("missing required deep-pin module" in e for e in errs):
+            print(
+                "FAIL self-test: missing required deep-pin module must fail",
+                file=sys.stderr,
+            )
+            rc = 1
+        _synthetic_tree(root, hb_value=0)
+
+        # role awareness: blaster in a strict module fails, in Lift it passes
+        strict_path = root / "test/blaster_bankzz_deep_pin/PreparedDeep.lean"
+        strict_path.write_text(
+            "theorem t : True := by\n  blaster (timeout: 10)\n",
+            encoding="utf-8",
+        )
+        errs, _ = policy_structural_errors(policy, root)
+        if not any("blaster tactic forbidden" in e for e in errs):
+            print(
+                "FAIL self-test: blaster in strict-constructive module must fail",
+                file=sys.stderr,
+            )
+            rc = 1
+        strict_path.write_text(
+            "axiom sneaky : Nat\ntheorem t : True := by\n  exact trivial\n",
+            encoding="utf-8",
+        )
+        errs, _ = policy_structural_errors(policy, root)
+        if not any("axiom declaration" in e for e in errs):
+            print(
+                "FAIL self-test: ^axiom declaration in required module must fail",
+                file=sys.stderr,
+            )
+            rc = 1
+        strict_path.write_text("theorem t : True := by\n  sorry\n", encoding="utf-8")
+        errs, _ = policy_structural_errors(policy, root)
+        if not any("sorry/admit" in e for e in errs):
+            print("FAIL self-test: sorry in required module must fail", file=sys.stderr)
+            rc = 1
+        _synthetic_tree(root, hb_value=0)
+
+        # heartbeat exact-site allowlist: drift in both directions fails
+        drift = _synthetic_policy(hb_value=4000000)
+        errs, _ = policy_structural_errors(drift, root)
+        if not any("stale maxHeartbeats allowlist entry" in e for e in errs):
+            print(
+                "FAIL self-test: stale heartbeat allowlist entry must fail",
+                file=sys.stderr,
+            )
+            rc = 1
+        policy = _synthetic_policy(hb_value=0)
+        (root / "test/blaster_bankzz_deep_pin/PreparedDeep.lean").write_text(
+            "set_option maxHeartbeats 0\ntheorem t : True := by\n  exact trivial\n",
+            encoding="utf-8",
+        )
+        errs, _ = policy_structural_errors(policy, root)
+        if not any("not in the exact reviewed site allowlist" in e for e in errs):
+            print(
+                "FAIL self-test: unlisted maxHeartbeats site must fail",
+                file=sys.stderr,
+            )
+            rc = 1
+        _synthetic_tree(root, hb_value=0)
+        errs, _ = policy_structural_errors(policy, root)
+        if errs:
+            print(
+                f"FAIL self-test: restored synthetic tree must pass: {errs}",
+                file=sys.stderr,
+            )
+            rc = 1
+
+    # -- live-check evaluator units ------------------------------------------
+    ok_product = (
+        "'CabolBlaster.Theorems.thm_ok' depends on axioms: "
+        "[propext, Classical.choice, Quot.sound, Blaster.Tactic.blasterProven]\n"
+    )
+    cases = (
+        ("product final permits kernel + recorded blasterProven",
+         ok_product, "product-final", "CabolBlaster.Theorems.thm_ok", 0),
+        ("pattern final forbids blaster dependency (strict constructive)",
+         "'CabolBlaster.TheoremsDeep.deep' depends on axioms: "
+         "[propext, Blaster.Tactic.blasterProven]\n",
+         "pattern-final", "CabolBlaster.TheoremsDeep.deep", 1),
+        ("sorryAx fails",
+         "'T' depends on axioms: [propext, sorryAx]\n",
+         "product-final", "CabolBlaster.Theorems.T", 1),
+        ("unexpected transitive axiom via synthetic import chain fails",
+         "'CabolBlaster.Theorems.chain_top' depends on axioms: "
+         "[propext, Classical.choice, Quot.sound, Synthetic.Chain.Axiom]\n",
+         "product-final", "CabolBlaster.Theorems.chain_top", 1),
+        ("missing declaration fails",
+         "info: compiling CabolBlaster.Theorems\n",
+         "product-final", "CabolBlaster.Theorems.thm_ok", 1),
+        ("partial (unterminated) listing fails",
+         "'CabolBlaster.Theorems.thm_ok' depends on axioms: [propext, Classical.choi\n",
+         "product-final", "CabolBlaster.Theorems.thm_ok", 1),
+        ("axiom-free theorem passes",
+         "'CabolBlaster.Theorems.thm_clean' does not depend on any axioms\n",
+         "product-final", "CabolBlaster.Theorems.thm_clean", 0),
+        ("depends-on line for a different declaration fails",
+         "'Some.Other.Theorem' depends on axioms: [propext]\n",
+         "product-final", "CabolBlaster.Theorems.thm_ok", 1),
+        ("theorem outside role target globs fails closed",
+         ok_product, "pattern-final", "CabolBlaster.Theorems.thm_ok", 1),
+        ("unknown role fails",
+         ok_product, "bank-internal", "CabolBlaster.Theorems.thm_ok", 1),
+    )
+    policy = _synthetic_policy()
+    for what, log_text, role, theorem, expected in cases:
+        got_rc, lines = evaluate_live_check(policy, role, theorem, log_text)
+        if got_rc != expected:
+            print(
+                f"FAIL self-test: live-check {what}: expected rc={expected}, "
+                f"got {got_rc}: {lines}",
+                file=sys.stderr,
+            )
+            rc = 1
+    _, ok_lines = evaluate_live_check(
+        policy, "product-final", "CabolBlaster.Theorems.thm_ok", ok_product
+    )
+    joined = "\n".join(ok_lines)
+    for needle in (
+        "Blaster.Tactic.blasterProven",
+        "policyVersion=" + POLICY_VERSION,
+        "declarationSetDigest=",
+    ):
+        if needle not in joined:
+            print(
+                f"FAIL self-test: live-check summary must record {needle}",
+                file=sys.stderr,
+            )
+            rc = 1
+
+    if rc:
+        return rc
     print(
         "ok: axiom allowlist self-test "
-        "(bare blaster, blaster(, comment strip, PinnedConversion axiom, "
-        "NC solve-result:2, exact)"
+        "(detector units, policy validation, required-module/heartbeat "
+        "structure, live-check evaluator)"
     )
     return 0
 
@@ -277,44 +854,61 @@ def main() -> int:
         default=Path(__file__).resolve().parent.parent,
     )
     ap.add_argument(
+        "--policy",
+        type=Path,
+        default=DEFAULT_POLICY,
+        help="axiom policy JSON (default: scripts/blaster_axiom_policy.json)",
+    )
+    ap.add_argument(
         "--self-test",
         action="store_true",
         help="Run negative/positive unit checks on the detector itself",
     )
+    ap.add_argument(
+        "--live-check",
+        action="store_true",
+        help="Evaluate a #print axioms log against the policy role allowlist",
+    )
+    ap.add_argument("--role", help="theorem role (with --live-check)")
+    ap.add_argument("--theorem", help="qualified theorem id (with --live-check)")
+    ap.add_argument("--log", help="#print axioms log path (with --live-check)")
     args = ap.parse_args()
     if args.self_test:
         return self_test()
+    try:
+        policy = load_policy(args.policy)
+    except PolicyError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 2
+    if args.live_check:
+        if not (args.role and args.theorem and args.log):
+            ap.error("--live-check requires --role, --theorem and --log")
+        log_path = Path(args.log)
+        if not log_path.is_file():
+            print(f"FAIL: live-check log missing: {log_path}", file=sys.stderr)
+            return 1
+        rc, lines = evaluate_live_check(
+            policy, args.role, args.theorem,
+            log_path.read_text(encoding="utf-8", errors="replace"),
+        )
+        for line in lines:
+            print(line, file=sys.stdout if rc == 0 else sys.stderr)
+        return rc
     root: Path = args.repo_root
-    all_errs: list[str] = []
-    scanned = 0
-    for t in TARGETS:
-        p = root / t.rel
-        if not p.is_file():
-            bank_dir = p.parent
-            # Optional stages only if the bank directory itself is missing.
-            optional_names = (
-                "PinnedConversion.lean",
-                "PreparedDeep.lean",
-                "PreparedComposed.lean",
-                "PropSpecDeepNC.lean",
-                "Refinement.lean",
-            )
-            if any(t.rel.endswith(n) for n in optional_names):
-                # Optional stage: skip if bank dir missing OR file simply not shipped.
-                if not bank_dir.is_dir() or not p.is_file():
-                    continue
-            all_errs.append(f"missing {t.rel}")
-            continue
-        scanned += 1
-        all_errs.extend(check_file(p, forbid_all_blaster=t.forbid_all_blaster))
+    all_errs, scanned = policy_structural_errors(policy, root)
     if all_errs:
         print("FAIL axiom/closer allowlist:", file=sys.stderr)
         for e in all_errs:
             print(f"  {e}", file=sys.stderr)
         return 1
+    sites = len(policy["maxHeartbeats"]["sites"])
+    required = sum(
+        len(mods) for mods in policy["requiredDeepPinModules"].values()
+    )
     print(
-        f"ok: {scanned} modules pass blaster/sorry/axiom allowlist "
-        f"({len(TARGETS)} targets; comments stripped)"
+        f"ok: {scanned} modules pass blaster/sorry/axiom allowlist under "
+        f"{POLICY_VERSION} ({required} required deep-pin modules, "
+        f"{sites} exact maxHeartbeats sites; comments stripped)"
     )
     return 0
 
