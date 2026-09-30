@@ -1,0 +1,13 @@
+7a86481eac919a0d22ef87132c60f31f74d84d91e241bb21cef93702c6be19b7  examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/CU-231-pluto-assembler-examples.karda
+873650d818859722b4674f04f4fee199d50213ae70a28565d27c91dd2106ce41  examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/SOURCE.md
+6f3c5af6761a80410cad958fba6a2f8c2caecd1d039ec065b7a5f84cd1d67e16  examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/LIMITATIONS.md
+7eabd060f07ee1517bba1f442eb3ed6111bc0227ee4b09254eed314acd690e35  examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+d5c30d712db68b6a756de83c33880651c991870010edc9f1bb8bd4366cb9c16c  lode/language-family/corpus-translation-2026-09-17/waves/W6-selection.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Plutonomicon/pluto/e0b326370232/examples/contracts/sample/validator.pluto
+4310d3659b887ecd1b55dd75f1079da3c4bbe4007a210762d09bf894c68110dd  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Plutonomicon/pluto/e0b326370232/examples/contracts/sample/src/Sample/Validator/Haskell.hs
+b0e354f50516dac5a652393ea99af3b60e0cc38e4627849e55962d0b12937456  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Plutonomicon/pluto/e0b326370232/README.md
+12ef87af54bc2db73927961b09f2b9de063e06f42c9af501348b6fe3097644e1  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Plutonomicon/pluto/e0b326370232/examples/contracts/sample/src/Sample/Offchain.hs

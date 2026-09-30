@@ -1,0 +1,5 @@
+54521a8f5863efd182488ffb16ffd86ca6d91bbc8a4cee4d39d5655892ac8f03  examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/CU-175-marlowe-example-guaranteed-coupon-bond.cabol
+95efc7eedcaa1e0292e90d65783efc2fb06909f56d2649af1a823aea5f3706a1  examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/SOURCE.md
+bd68df1012a973e5c0c1e5d02b3b4586b945a138ee451939f793f2d32a5c8402  examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/LIMITATIONS.md
+bacc50a4d958783b506136e167a30c81fe0dcc6983443569848fe142830b6ad5  examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/VERIFICATION.md
+4ee19fab42b15681e85e2164d5d3d13c66bb9f9891ec1732403edc86eb3b05d7  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml

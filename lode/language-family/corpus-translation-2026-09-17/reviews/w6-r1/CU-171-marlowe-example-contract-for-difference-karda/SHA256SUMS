@@ -1,0 +1,10 @@
+3c70b3ba426e99c1ebfb3ba6f7dedf445d68f0ef52923724e473685711489a82  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.karda
+d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml
+29c6be690d5ff388a36390021f4a80e4e27161e1087b778085243906f2c8b8c0  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/SOURCE.md
+4683338b99a13f67eb3b9336b0b5e5874d76c699651f4c483af64a3ef794fe44  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/LIMITATIONS.md
+fe4dc62cddf39f5dfefc568bfb54013e9901cf507258a8f2183db990d4bbb451  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+8c89b4969551510be0d82216c17e0738d049aa669a62ea2510042c79fc7f2889  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe/src/Language/Marlowe/Core/V1/Semantics.hs
+dbf7d25143f299727b725e31de2d62c9a20931ddf4c8d753753f92414cce4fcf  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs
+082e74dd7b386e76deef9cbc1d1a02e34208fd5455f6502b6ccbb5e8b827bdf0  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe/src/Language/Marlowe/Analysis/Safety/Transaction.hs

@@ -285,6 +285,24 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 - Next: W6 r1 senior reviews on GLM-5.3 (65 cells), then revise loop / r2 / T-22-style gate,
   then gap sweep T-25..T-28 and closure T-29..T-33.
 
+## Stage 7 — W6 wave (T-21 reviews r1 + L-5 revise) — IN PROGRESS 2026-09-30
+
+- Reviews r1: **52 ACCEPT / 13 REVISE / 0 REJECT** (65 dossiers, GLM-5.3 fourth substitution,
+  reviews/w6-r1/; verdicts independently re-read from the dossiers before ledger integration).
+  Coverage: 52 accepted / accepted-pending-route (13 parsed-clean pascard shells recorded
+  plain accepted — the route accepts them), 13 revise-needed; review-log 65 entries (816 total).
+- Systematic r1 findings: (1) four adabasic cells (CU-169/172/176/183) mislabeled the Marlowe
+  role-payout redemption boundary `rewarding` — reviewers verified at the pinned commit that
+  Scripts.hs declares payoutValidator (a SPENDING boundary on a second validator); (2) two
+  karda cells (CU-169/171) missing the mandatory KRD-17 net-acceptance sentence in the unit
+  LIMITATIONS record; (3) three cabol cells (CU-170/172/233) with CBL-28 net-acceptance-record
+  defects (false reject-all claim for one arm / contradictory over-locking record / over-broad
+  decision-exact claim); (4) record-accuracy singles (CU-169 pascard arm-sequencing implicit,
+  CU-176 pascard fence attribution, CU-183 cardalog CLG-12 notation absent, CU-233 adabasic
+  six-vs-seven .jrl count).
+- Revise r1: 13 fresh L-5 lanes dispatched (dwfrun-d821fcb1, session model; script gate
+  APPROVE) — lanes edit only the artifact and return LIMITATIONS sections for the controller.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five
