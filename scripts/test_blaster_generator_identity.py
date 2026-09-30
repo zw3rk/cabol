@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import difflib
 import hashlib
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -63,8 +65,8 @@ def add_part(digest: "hashlib._Hash", value: bytes) -> None:
     digest.update(value)
 
 
-def tree_sha256(root: Path) -> str:
-    digest = hashlib.sha256(DOMAIN)
+def tree_files(root: Path) -> list[Path]:
+    """Sorted regular files under root; symlinks and non-regular entries fail."""
     paths = sorted(root.rglob("*"), key=lambda path: path.relative_to(root).as_posix())
     files = []
     for path in paths:
@@ -75,6 +77,12 @@ def tree_sha256(root: Path) -> str:
         if not path.is_file():
             fail(f"generated tree contains a non-regular entry: {path}")
         files.append(path)
+    return files
+
+
+def tree_sha256(root: Path) -> str:
+    digest = hashlib.sha256(DOMAIN)
+    files = tree_files(root)
     if not files:
         fail(f"generated tree is empty: {root}")
     for path in files:
@@ -85,7 +93,19 @@ def tree_sha256(root: Path) -> str:
     return digest.hexdigest()
 
 
-def generate(cabol: Path, row: tuple[str, str]) -> tuple[str, str]:
+def retain_tree(project: Path, keep_root: Path, label: str) -> Path:
+    """Retention mode: move a generated tree to keep_root/<label>/."""
+    destination = keep_root / label
+    if destination.exists() or destination.is_symlink():
+        fail(f"keep destination already exists: {destination}")
+    keep_root.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(project), str(destination))
+    return destination
+
+
+def generate(
+    cabol: Path, row: tuple[str, str], keep_root: "Path | None" = None
+) -> tuple[str, str]:
     label, filename = row
     source = Path("test") / "contracts" / filename
     if not (ROOT / source).is_file():
@@ -114,7 +134,10 @@ def generate(cabol: Path, row: tuple[str, str]) -> tuple[str, str]:
         if result.returncode != 0:
             detail = (result.stdout + result.stderr).strip()
             fail(f"{label} generation failed with exit {result.returncode}: {detail}")
-        return label, tree_sha256(project)
+        digest = tree_sha256(project)
+        if keep_root is not None:
+            retain_tree(project, keep_root, label)
+        return label, digest
 
 
 def expected_digests() -> dict[str, str]:
@@ -134,6 +157,153 @@ def expected_digests() -> dict[str, str]:
     return expected
 
 
+def baseline_instructions(revision: str, trees_root: Path) -> list:
+    """Printed-only orchestration for baseline reconstruction (no git runs)."""
+    return [
+        "BASELINE RECONSTRUCTION INSTRUCTIONS",
+        f"revision: {revision}",
+        f"trees root: {trees_root}",
+        "This script never runs git; the controller owns checkout/worktree steps.",
+        "1. Create an isolated checkout of this repository at the revision above",
+        "   (for example: git worktree add <dir> <revision>) outside this script.",
+        "2. In that checkout, build the generator: dune build src/cabol.exe.",
+        "3. From that checkout, retain every generated project tree:",
+        f"     python3 scripts/test_blaster_generator_identity.py --keep {trees_root}",
+        f"   each generated project lands at {trees_root}/<label>.",
+        "4. Re-run this command; it verifies every <label> tree against the",
+        "   committed expected hashes in test/blaster_generator_identity.sha256",
+        "   and exits non-zero on any mismatch.",
+    ]
+
+
+def verify_baseline_trees(trees_root: Path, expected: dict) -> list:
+    """Per-label (label, status, detail) verification of provided trees."""
+    results = []
+    for label in sorted(expected):
+        tree = trees_root / label
+        if not tree.is_dir():
+            results.append((label, "missing", f"missing tree: {tree}"))
+            continue
+        try:
+            actual = tree_sha256(tree)
+        except SystemExit as error:
+            results.append((label, "mismatch", str(error)))
+            continue
+        if actual == expected[label]:
+            results.append((label, "match", "match"))
+        else:
+            results.append(
+                (label, "mismatch", f"expected {expected[label]}, got {actual}")
+            )
+    return results
+
+
+def report_baseline_results(results: list) -> int:
+    failures = 0
+    for label, status, detail in results:
+        if status == "match":
+            print(f"OK: {label}: match")
+        else:
+            print(f"FAIL: {label}: {status}: {detail}", file=sys.stderr)
+            failures += 1
+    if failures:
+        print(
+            f"FAIL: baseline reconstruction: {failures}/{len(results)} label(s) failed",
+            file=sys.stderr,
+        )
+        return 1
+    print(
+        f"OK: {len(results)}/{len(results)} reconstructed baseline trees match "
+        "the committed expected hashes"
+    )
+    return 0
+
+
+def run_baseline_mode(revision: str, trees_root: Path) -> int:
+    for line in baseline_instructions(revision, trees_root):
+        print(line)
+    return report_baseline_results(verify_baseline_trees(trees_root, expected_digests()))
+
+
+def _read_text_lines(path: Path) -> list:
+    """Decode tolerantly and keep line endings so output stays deterministic."""
+    return path.read_bytes().decode("utf-8", errors="surrogateescape").splitlines(
+        keepends=True
+    )
+
+
+def tree_diff(tree_a: Path, tree_b: Path) -> tuple:
+    """Deterministic file-level diff report of two trees; returns (report, identical)."""
+    files_a = {path.relative_to(tree_a).as_posix(): path for path in tree_files(tree_a)}
+    files_b = {path.relative_to(tree_b).as_posix(): path for path in tree_files(tree_b)}
+    added = sorted(set(files_b) - set(files_a))
+    removed = sorted(set(files_a) - set(files_b))
+    changed = sorted(
+        rel
+        for rel in set(files_a) & set(files_b)
+        if files_a[rel].read_bytes() != files_b[rel].read_bytes()
+    )
+    identical = not (added or removed or changed)
+    lines = [
+        "# blaster generated-tree diff",
+        f"tree_a: {tree_a}",
+        f"tree_b: {tree_b}",
+        "",
+        "## summary",
+        f"added: {len(added)}",
+        f"removed: {len(removed)}",
+        f"changed: {len(changed)}",
+    ]
+    for name, entries in (("added", added), ("removed", removed), ("changed", changed)):
+        lines.append(f"{name} files:")
+        if entries:
+            lines.extend(f"  {rel}" for rel in entries)
+        else:
+            lines.append("  (none)")
+    lines.append("")
+    lines.append("## unified diffs (path-sorted)")
+    if identical:
+        lines.append("(trees are identical)")
+    changed_set = set(changed)
+    for rel in sorted(set(files_a) | set(files_b)):
+        in_a = rel in files_a
+        in_b = rel in files_b
+        if in_a and in_b and rel not in changed_set:
+            continue
+        lines.append(f"=== {rel}")
+        chunk = "".join(
+            difflib.unified_diff(
+                _read_text_lines(files_a[rel]) if in_a else [],
+                _read_text_lines(files_b[rel]) if in_b else [],
+                fromfile=str(tree_a / rel) if in_a else "/dev/null",
+                tofile=str(tree_b / rel) if in_b else "/dev/null",
+            )
+        )
+        if chunk and not chunk.endswith("\n"):
+            chunk += "\n"
+        lines.append(chunk.rstrip("\n"))
+    return "\n".join(lines) + "\n", identical
+
+
+def run_diff_mode(tree_a: Path, tree_b: Path, report_path: Path) -> int:
+    if not tree_a.is_dir():
+        fail(f"--diff tree is not a directory: {tree_a}")
+    if not tree_b.is_dir():
+        fail(f"--diff tree is not a directory: {tree_b}")
+    report, identical = tree_diff(tree_a, tree_b)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(
+        str(report_path), "w", encoding="utf-8", errors="surrogateescape", newline=""
+    ) as handle:
+        handle.write(report)
+    if identical:
+        print(f"OK: trees are identical: {tree_a} == {tree_b}")
+        print(f"report: {report_path}")
+        return 0
+    print(f"DIFF: trees differ; report: {report_path}")
+    return 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -146,14 +316,90 @@ def main() -> int:
         type=int,
         default=int(os.environ.get("BLASTER_GENERATOR_JOBS", "4")),
     )
+    parser.add_argument(
+        "--keep",
+        "--retain",
+        dest="keep",
+        metavar="DIR",
+        type=Path,
+        default=None,
+        help="retain every generated project tree under DIR as <label>/ "
+        "instead of deleting it (identity check semantics unchanged)",
+    )
+    parser.add_argument(
+        "--baseline-reconstruct",
+        dest="baseline_reconstruct",
+        metavar="REV",
+        default=None,
+        help="print reconstruction instructions for REV, then verify "
+        "controller-provided trees under --baseline-out against the committed "
+        "expected hashes (this script never runs git)",
+    )
+    parser.add_argument(
+        "--baseline-out",
+        dest="baseline_out",
+        metavar="DIR",
+        type=Path,
+        default=None,
+        help="root directory holding reconstructed trees as <label>/ for "
+        "--baseline-reconstruct",
+    )
+    parser.add_argument(
+        "--diff",
+        dest="diff",
+        metavar=("TREE_A", "TREE_B"),
+        type=Path,
+        nargs=2,
+        default=None,
+        help="write a file-level diff report of two generated project trees "
+        "(requires --out; exit 1 when the trees differ)",
+    )
+    parser.add_argument(
+        "--out",
+        dest="out",
+        metavar="REPORT",
+        type=Path,
+        default=None,
+        help="report path for --diff",
+    )
     args = parser.parse_args()
     if args.jobs < 1 or args.jobs > 24:
         fail("--jobs must be between 1 and 24")
 
+    if args.diff is not None:
+        if args.baseline_reconstruct is not None:
+            parser.error("--diff and --baseline-reconstruct are mutually exclusive")
+        if args.out is None:
+            parser.error("--diff requires --out REPORT")
+        if args.keep is not None:
+            parser.error("--keep is not valid with --diff")
+        return run_diff_mode(args.diff[0], args.diff[1], args.out)
+    if args.baseline_reconstruct is not None:
+        if args.out is not None:
+            parser.error("--out is only valid with --diff")
+        if args.baseline_out is None:
+            parser.error("--baseline-reconstruct requires --baseline-out DIR")
+        if args.keep is not None:
+            parser.error("--keep is not valid with --baseline-reconstruct")
+        revision = args.baseline_reconstruct.strip()
+        if not revision:
+            parser.error("--baseline-reconstruct requires a non-empty revision")
+        return run_baseline_mode(revision, args.baseline_out.resolve())
+    if args.out is not None:
+        parser.error("--out is only valid with --diff")
+    if args.baseline_out is not None:
+        parser.error("--baseline-out is only valid with --baseline-reconstruct")
+
     rows = mappings()
     cabol = cabol_executable()
+    keep_root = args.keep.resolve() if args.keep is not None else None
+    if keep_root is not None and keep_root.exists() and not keep_root.is_dir():
+        fail(f"--keep path is not a directory: {keep_root}")
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        generated = dict(pool.map(lambda row: generate(cabol, row), rows))
+        generated = dict(pool.map(lambda row: generate(cabol, row, keep_root), rows))
+    if keep_root is not None:
+        for label, _ in rows:
+            print(f"kept: {label} -> {keep_root / label}")
 
     if args.emit:
         for label, _ in rows:
