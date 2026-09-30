@@ -1,127 +1,155 @@
 #!/usr/bin/env bash
-# #print axioms on re-smoked product fixtures (CTF-01, bank-00) and optional
-# pattern deep-pin workdir.
+# Bounded live-check contract for Blaster theorem finals (WO-C3,
+# interfaces-freeze.md v1.1 §4, cabol.blaster.axiom-policy/v2).
 #
-# Product policy: finals may list Blaster.Tactic.blasterProven (SMT Valid path).
-# Forbid sorryAx. Log dual-path interpretation under SCRATCH.
+# Runs `#print axioms <qualified-theorem-id>` for ONE theorem in a prepared
+# lake workdir, under scripts/run_lake_timeout.sh (bounded; default 600 s)
+# and the pinned Nix proof tools (LAKE must be
+# $BLASTER_NIX_PROOF_TOOLS/bin/lake — bare-PATH lake is never used), then
+# evaluates the output against the role allowlist in the policy file via
+# scripts/check_blaster_axiom_allowlist.py --live-check.
+#
+# Exit-code honest: success requires lake exit 0 AND the complete expected
+# declaration set AND a role-allowlist match. Missing, partial, unexpected-
+# axiom, or failed output exits nonzero with the reason. Usage errors exit 2;
+# lake timeouts propagate 124.
 #
 # Usage:
-#   print_blaster_product_axioms.sh [scratch] [ctf01_workdir] [bank00_workdir]
+#   print_blaster_product_axioms.sh --workdir <attempt-workdir> \
+#     --theorem <qualified-id> --role <role> \
+#     [--policy scripts/blaster_axiom_policy.json] --out <log>
+#
+# The per-row product-final <qualified-id> is
+# `leanTheorem.module + '.' + leanTheorem.name` of the fixture manifest's
+# `sourceTheorems` entry (Lean namespace, not the CABOL theorem label); the
+# caller derives it and fails closed on any ambiguity.
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
-SCRATCH=${1:-${CABOL_PRINT_AXIOMS_SCRATCH:-${TMPDIR:-/tmp}/cabol-print-product-axioms}}
-CTF01=${2:-${CABOL_CTF01_WORKDIR:-}}
-BANK00=${3:-${CABOL_BANK00_WORKDIR:-}}
-mkdir -p "$SCRATCH"
 
-print_product_theorems() {
-  local workdir=$1
-  local tag=$2
-  local thm=$3
-  if [ ! -d "$workdir/.lake/packages/PlutusCore" ]; then
-    echo "FAIL: missing lake packages for $tag: $workdir" >&2
-    return 1
-  fi
-  if ! command -v lake >/dev/null 2>&1; then
-    echo "FAIL: lake not found" >&2
-    return 1
-  fi
-  local log=$SCRATCH/print-axioms-${tag}.log
-  local print_lean=$workdir/CabolBlaster/PrintAxiomsProduct.lean
-  cat >"$print_lean" <<LEAN
-import CabolBlaster.Theorems
-import CabolBlaster.Obligations
+usage() {
+  cat >&2 <<'USAGE'
+usage: print_blaster_product_axioms.sh --workdir <attempt-workdir> \
+         --theorem <qualified-id> --role <role> \
+         [--policy scripts/blaster_axiom_policy.json] --out <log>
 
--- Product final theorem
-#print axioms ${thm}
-LEAN
-  # DEF-G-06: capture the guarded subshell's exit status instead of letting
-  # errexit kill the script before the `lake env lean` fallback and the
-  # diagnostics can run.
-  local rc=0
-  (
-    cd "$workdir"
-    set +e
-    lake build CabolBlaster.PrintAxiomsProduct
-    rc=$?
-    set -e
-    exit $rc
-  ) >"$log" 2>&1 || rc=$?
-  if ! grep -qE "depends on axioms" "$log"; then
-    # try lake env lean path as fallback
-    (
-      cd "$workdir"
-      lake env lean --tstack=1048576 CabolBlaster/PrintAxiomsProduct.lean
-    ) >>"$log" 2>&1 || true
-  fi
-  if ! grep -qE "depends on axioms" "$log"; then
-    echo "FAIL: $tag #print axioms produced no listings (see $log)" >&2
-    tail -40 "$log" >&2
-    return 1
-  fi
-  if grep -qE 'sorryAx' "$log"; then
-    echo "FAIL: $tag #print axioms lists sorryAx" >&2
-    return 1
-  fi
-  {
-    echo "tag=$tag workdir=$workdir theorem=$thm"
-    echo "policy: product SMT finals may list blasterProven; forbid sorryAx"
-    if grep -qE 'blasterProven' "$log"; then
-      echo "interpretation: blasterProven PRESENT (expected product SMT Valid path)"
-    else
-      echo "interpretation: blasterProven ABSENT (kernel/constructive closer)"
-    fi
-    echo "--- axiom listings ---"
-    grep -E "depends on axioms|'|propext|Classical|ofReduceBool|trustCompiler|Quot|blasterProven|sorryAx" "$log" || true
-  } | tee "$SCRATCH/print-axioms-${tag}-summary.txt"
-  echo "ok: #print axioms $tag → $log"
-  return 0
+  --workdir   generated lake project workdir (must contain
+              .lake/packages/PlutusCore)
+  --theorem   fully qualified Lean theorem id, e.g.
+              CabolBlaster.Theorems.one_payment_can_witness_sale
+  --role      policy role: product-final | pattern-final | pin-companion |
+              lift | universal-lift
+  --policy    axiom policy JSON (default: scripts/blaster_axiom_policy.json)
+  --out       log path for the raw #print axioms output
+
+Environment:
+  BLASTER_NIX_PROOF_TOOLS      required; LAKE must be $root/bin/lake
+  BLASTER_AXIOM_LIVECHECK_TIMEOUT_SECONDS  wall-clock bound (default 600)
+USAGE
 }
 
-# Discover default keep workdirs under SCRATCH if unset
-if [ -z "$CTF01" ]; then
-  for cand in \
-    "$SCRATCH/resmoke/keep-ctf01/ctf-01-sell-nft.blaster" \
-    "${CABOL_RESMOKE_SCRATCH:-}/keep-ctf01/ctf-01-sell-nft.blaster"; do
-    if [ -d "${cand}/.lake/packages/PlutusCore" ]; then
-      CTF01=$cand
-      break
-    fi
-  done
-fi
-if [ -z "$BANK00" ]; then
-  for cand in \
-    "$SCRATCH/resmoke/keep-bank00/bank-00-core-invariant.blaster" \
-    "${CABOL_RESMOKE_SCRATCH:-}/keep-bank00/bank-00-core-invariant.blaster"; do
-    if [ -d "${cand}/.lake/packages/PlutusCore" ]; then
-      BANK00=$cand
-      break
-    fi
-  done
-fi
+WORKDIR=""
+THEOREM=""
+ROLE=""
+POLICY=""
+OUT=""
 
-if [ -z "$CTF01" ] || [ -z "$BANK00" ]; then
-  echo "FAIL: need CTF-01 and bank-00 workdirs (set CABOL_CTF01_WORKDIR / CABOL_BANK00_WORKDIR)" >&2
-  echo "  CTF01=$CTF01 BANK00=$BANK00" >&2
+need_value() { # need_value <flag> <next-argc>
+  if [ "${2:-0}" -lt 2 ] || [ -z "${2:-}" ]; then
+    echo "FAIL: $1 requires a value" >&2
+    usage
+    exit 2
+  fi
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --workdir) need_value "$1" "$#"; WORKDIR=$2; shift 2 ;;
+    --theorem) need_value "$1" "$#"; THEOREM=$2; shift 2 ;;
+    --role)    need_value "$1" "$#"; ROLE=$2; shift 2 ;;
+    --policy)  need_value "$1" "$#"; POLICY=$2; shift 2 ;;
+    --out)     need_value "$1" "$#"; OUT=$2; shift 2 ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "FAIL: unknown argument: $1" >&2; usage; exit 2 ;;
+  esac
+done
+
+fail_use() { echo "FAIL: $1" >&2; usage; exit 2; }
+[ -n "$WORKDIR" ] || fail_use "--workdir is required"
+[ -n "$THEOREM" ] || fail_use "--theorem is required"
+[ -n "$ROLE" ] || fail_use "--role is required"
+[ -n "$OUT" ] || fail_use "--out is required"
+[ -n "$POLICY" ] || POLICY="$REPO_ROOT/scripts/blaster_axiom_policy.json"
+[ -d "$WORKDIR" ] || { echo "FAIL: workdir is not a directory: $WORKDIR" >&2; exit 1; }
+[ -d "$WORKDIR/.lake/packages/PlutusCore" ] || {
+  echo "FAIL: missing lake packages under $WORKDIR (.lake/packages/PlutusCore)" >&2
+  exit 1
+}
+[ -f "$POLICY" ] || { echo "FAIL: policy file missing: $POLICY" >&2; exit 1; }
+case "$THEOREM" in
+  *.*) : ;;
+  *) fail_use "--theorem must be a qualified id (module.name): $THEOREM" ;;
+esac
+
+# Pinned tool resolution (sibling-gate law): bare-PATH lake is not eligible.
+if [ -z "${BLASTER_NIX_PROOF_TOOLS:-}" ]; then
+  echo "FAIL: BLASTER_NIX_PROOF_TOOLS is required for the live axiom check" >&2
+  echo "Set BLASTER_NIX_PROOF_TOOLS to: nix build .#blaster-proof-tools --no-link --print-out-paths" >&2
+  exit 1
+fi
+pinned_lake="$BLASTER_NIX_PROOF_TOOLS/bin/lake"
+LAKE="${LAKE:-$pinned_lake}"
+if [ "$LAKE" != "$pinned_lake" ]; then
+  echo "FAIL: LAKE must be $pinned_lake (got $LAKE)" >&2
+  exit 1
+fi
+if [ ! -x "$LAKE" ]; then
+  echo "FAIL: pinned lake is not executable: $LAKE" >&2
   exit 1
 fi
 
-print_product_theorems "$CTF01" "ctf01" "one_payment_can_witness_sale"
-print_product_theorems "$BANK00" "bank00" "signed_owner_can_overdraw_account"
+MODULE=${THEOREM%.*}
+if [ -z "$MODULE" ] || [ "$MODULE" = "$THEOREM" ]; then
+  fail_use "--theorem must be a qualified id (module.name): $THEOREM"
+fi
 
-cat >"$SCRATCH/print-axioms-product-policy.md" <<'EOF'
-# Product fixture #print axioms (CTF-01, bank-00)
+LIVE_TO=${BLASTER_AXIOM_LIVECHECK_TIMEOUT_SECONDS:-600}
+case "$LIVE_TO" in
+  ''|*[!0-9]*) echo "FAIL: BLASTER_AXIOM_LIVECHECK_TIMEOUT_SECONDS must be an integer (got $LIVE_TO)" >&2; exit 2 ;;
+esac
 
-Captured after product re-smoke (useRootRewriteCache default false).
+mkdir -p "$(dirname -- "$OUT")"
+: > "$OUT"
 
-| Fixture | Theorem | Expected blasterProven? |
-|---------|---------|-------------------------|
-| CTF-01 | one_payment_can_witness_sale | often yes (product SMT Valid) |
-| bank-00 | signed_owner_can_overdraw_account | often yes (product SMT Valid) |
+# Freshness marker + prior-object removal: lake must re-elaborate the print
+# module every run (a cached build emits no #print axioms output, which would
+# masquerade as a partial result).
+print_lean="$WORKDIR/CabolBlaster/PrintAxiomsLive.lean"
+mkdir -p "$WORKDIR/CabolBlaster"
+stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+cat > "$print_lean" <<LEAN
+-- blaster live-check $stamp pid=$$: freshness marker (defeats lake caching)
+import ${MODULE}
 
-Forbidden: sorryAx on product/pattern finals.
-Pattern deep-pin finals: see check_blaster_print_axioms.sh (no blasterProven).
-EOF
+#print axioms ${THEOREM}
+LEAN
+rm -f \
+  "$WORKDIR/.lake/build/lib/lean/CabolBlaster/PrintAxiomsLive.olean" \
+  "$WORKDIR/.lake/build/lib/lean/CabolBlaster/PrintAxiomsLive.ilean"
 
-echo "✓ product fixture #print axioms complete under $SCRATCH"
+echo "[live-check] workdir=$WORKDIR theorem=$THEOREM role=$ROLE policy=$POLICY bound=${LIVE_TO}s" >&2
+rc=0
+"$REPO_ROOT/scripts/run_lake_timeout.sh" "$LIVE_TO" -- \
+  "$LAKE" build CabolBlaster.PrintAxiomsLive >"$OUT" 2>&1 || rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "FAIL: live #print axioms lake build exited $rc (theorem=$THEOREM role=$ROLE; see $OUT)" >&2
+  tail -40 "$OUT" >&2 || true
+  exit "$rc"
+fi
+
+# Role-allowlist evaluation (complete declaration set + allowlist match).
+python3 "$REPO_ROOT/scripts/check_blaster_axiom_allowlist.py" \
+  --live-check --policy "$POLICY" --role "$ROLE" --theorem "$THEOREM" \
+  --log "$OUT"
+
+echo "ok: live axiom check complete (role=$ROLE theorem=$THEOREM; log=$OUT)"
