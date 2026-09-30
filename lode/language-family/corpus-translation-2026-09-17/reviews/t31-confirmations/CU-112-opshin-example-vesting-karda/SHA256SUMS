@@ -1,0 +1,8 @@
+a18ee478b19d100704c54853a97ca97ba1325a0f299abbbfe41cdc62009becbd  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.karda
+47f13793253103eca87080e5d73817bdeddaf6fed664381bc2930067ec6366e1  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/LIMITATIONS.md
+fe4ff923ee944b7a523a5a04f8e839789d83db72bec83fb0d72a6ba343e24c7c  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+afb0bb587a1c8fd1747d13eb4f8e94267ba1af77c9f67d7d6954cef0bc582016  lode/language-family/corpus-translation-2026-09-17/reviews/t31-final/sample-pilot/REVIEW.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+977648532c6946bde94457522c7f9bbe2bd746f76c49380599eef47a9143ab7f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/opshin/ledger/interval.py
+9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/vesting.py

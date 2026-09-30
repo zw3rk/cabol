@@ -393,6 +393,77 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   Known stale records intentionally left (documented here): catalogue-map.jsonl
   disposition/completeness fields for CC-0165/0181/0237 predate the T-27 adjudication —
   dispositions.jsonl + this file are the corrected record of note.
+- **T-31 fix confirmations COMPLETE** (2 GLM-5.3 reviewers, dossiers
+  reviews/t31-confirmations/): **2 ACCEPT / 0 REVISE** — both fixes verified against the
+  pinned sources with independent hand-derivations (CU-112's reviewer hand-derived both
+  interval corners from interval.py:32-44/67-83/99-104 and PHASE8:978-982; CU-103's
+  reviewer re-hashed the pinned source and confirmed the non-empty acceptance set behind
+  the 'stronger' direction), guards byte-identical pre/post, hash trails verified at both
+  ends. Refinements from their notes applied (CU-112 net-relation wording precision;
+  CU-103 controller_fix census figure corrected to 57).
+
+## Stage 10 — CLOSE PACKAGE (T-32) — presented for acceptance 2026-09-30
+
+**Final counts.** 240 catalogue rows: **127 translated → 635/635 artifacts accepted**
+(510 accepted-pending-route + 125 accepted parsed-clean at final HEAD; the state split was
+normalized at close-package time: 23 early-wave rows carried plain 'accepted' with a
+route-rejected parse_state — the T-30 matrix had independently verified every
+parse_state, so the state fields were brought in line with the campaign's own law:
+route-rejected + review-ACCEPT ⇒ accepted-pending-route; no acceptance changed, only the
+route-pending classification). Every row reviewed
+ACCEPT by an independent senior reviewer through the r1/revise/r2 ladder, all review
+provenance recorded per dossier. 113 disposition records for the 240−127 = 113
+untranslated rows: 53 fragment-only, 18 wave-selection-pass, 12 license (no promotion,
+pending user), 13 user-promoted-untranslated (open obligations), 9 duplicate (translated
+twins named), 5 off-chain-only, 3 capability gap. Closure gates: T-22-style wave gates all
+PASSED; T-29 registry↔filesystem 1:1 (zero drift); T-30 full matrix (635/635 parse states
+reproduce at HEAD; 5 corpus digests + 6 locked-surface anchors match the plan's frozen
+values; 18/18 wave commits inside the three campaign roots); T-27 disposition review
+109/1/3 (adjudicated); T-31 final review 6 ACCEPT / 3 REVISE (corrected + confirmed 2/2).
+
+**Lessons learned (for the record).**
+- Per-cell reviews miss family-wide facts; cheap controller greps across the unit family
+  caught 3 additional 'rewarding'-mislabel cells beyond what reviewer lists named, and the
+  consistency class of defects (unit-level posture splits) needed a dedicated cross-language
+  leg to surface (CU-214/031).
+- Generated registries must not truncate source notes — a 400-char cap hid a user
+  promotion tail (CC-0133) and misfiled a row class; note un-truncation fixed it.
+- The pre-submission script review gate caught a real defect every single run (stale count
+  literals, a predicate matching 19 rows instead of 16, wave membership derived from the
+  wrong source misattributing 42 units, a dispatch-loop loss in an early wave); it is the
+  cheapest quality lever in the campaign.
+- Provider substitutions (Astra → qwen → GLM-Flash → Kimi → GLM-5.3) preserved review
+  honesty only because reviewer identity was recorded per dossier and never silently
+  fallen back; one mid-run quota stop recovered with zero lost work via journal replay.
+- Wave sizing drifted below the plan's 20–40 (W4–W6) and the 2026-09-22/23 license
+  promotions were ingested unevenly across waves — both recorded by T-27 as process
+  findings; the 15-row T-28 set is the residue.
+
+**Backlog items (capability gaps → family backlog; route-dependent re-verification).**
+- Capability gaps recorded per language (T-26): integer/byte bitwise builtins (CC-0100);
+  KZG membership-proof verification (CC-0125; the 7.7KB deposit.ak subset is carveable);
+  higher-order interpreter datum (CC-0238; re-derivation path only). None is exposed by
+  any of the five locked surfaces (verified by grep at closure).
+- Route-dependent re-verification: the 540 accepted-pending-route artifacts pin the base
+  commit; when the locked-surface migration lands its surface at HEAD, re-run the per-wave
+  parse sweep (mechanical; the recorded diagnostics and digests make it reproducible).
+- Normalization candidates (non-blocking, recorded in dossiers): 63 lane-id header/coverage
+  zero-padding mismatches; lane-id convention divergence (wN-cu-NNN vs wave-<slug>);
+  purpose-token separator variance; authoring-date vs revise-date header conventions;
+  catalogue-map.jsonl staleness for CC-0165/0181/0237.
+
+**Open decision reminders.**
+- **T-28 (this acceptance): the 15-row open-obligation set** — 13 user-promoted-untranslated
+  (CC-0062, 0081, 114, 115, 128, 133, 160, 161, 163, 165, 226, 235, 236; your 2026-09-22/23
+  'all' license promotion was never ingested by a wave) + 2 fall-throughs (CC-0083
+  stake-validator, CC-0181 Marlowe structured products). Decision: a makeup wave, or
+  explicit revocation/deferral per row.
+- 12 further license pending-user rows (CC-0043/44/45/46/57/58/59/82/118/127/129/134) await
+  license rulings of a different kind — dispositions.jsonl carries each row's evidence.
+- R19 fixture repair remains with the user; this campaign did not touch it (verified: the
+  campaign's commits never left the three campaign roots).
+
+**Campaign ends only on explicit user acceptance (T-33).**
 - **T-29 registry↔filesystem reconciliation PASSED**: 635 artifacts on disk ↔ 635 registry
   rows 1:1, zero digest drift, all unit docs (SOURCE/LIMITATIONS/VERIFICATION ×127) present.
 - **T-30 whole-campaign matrix PASSED at final HEAD**: all 635 artifacts re-parsed through
