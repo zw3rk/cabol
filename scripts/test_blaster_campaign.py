@@ -670,9 +670,14 @@ class CampaignTests(unittest.TestCase):
                 proc = self.run_driver("--rows", fid)
                 self.assert_exit(proc, 0, fid)
                 rlt = self.scratch.record_lines("rlt.tsv")
-                self.assertEqual(len(rlt), 1, fid)
+                # Both heavy steps bounded: the make target AND the C3
+                # live-check each under its own run_lake_timeout.sh call
+                # carrying the row's TSV cap (G4 P2-1).
+                self.assertEqual(len(rlt), 2, fid)
                 self.assertEqual(rlt[0].split("\t")[0], cap, fid)
                 self.assertIn(make_target(fid), rlt[0], fid)
+                self.assertIn("print_blaster_product_axioms.sh", rlt[1], fid)
+                self.assertEqual(rlt[1].split("\t")[0], cap, fid)
                 make = self.scratch.record_lines("make.tsv")
                 self.assertEqual(len(make), 1, fid)
                 cols = make[0].split("\t")
@@ -881,9 +886,16 @@ class CampaignTests(unittest.TestCase):
         # Both receipts referenced; product attempt recorded fully.
         self.assertEqual(row["attempts"][0]["outcome"], "Valid")
         rlt = self.scratch.record_lines("rlt.tsv")
-        self.assertEqual(len(rlt), 2, f"UL + product both bounded: {rlt}")
+        self.assertEqual(
+            len(rlt), 3, f"UL + product + live-check all bounded: {rlt}"
+        )
         caps = [line.split("\t")[0] for line in rlt]
-        self.assertEqual(caps, ["1200", "1200"], "TSV cap on both heavy steps")
+        self.assertEqual(
+            caps, ["1200", "1200", "1200"], "TSV cap on every heavy step"
+        )
+        self.assertIn(
+            "print_blaster_product_axioms.sh", rlt[2], "live-check bounded"
+        )
 
     def test_refinement_row_fails_without_ul_receipt(self):
         fid = "bank-04-lifecycle"
@@ -1143,8 +1155,13 @@ class CampaignTests(unittest.TestCase):
         proc = self.run_driver("--rows", fid)
         self.assert_exit(proc, 0, fid)
         rlt = self.scratch.record_lines("rlt.tsv")
-        self.assertEqual(len(rlt), 1)
+        # Every heavy command the driver launches — make target and C3
+        # live-check alike — is routed through run_lake_timeout.sh with
+        # the TSV cap (G4 P2-1).
+        self.assertEqual(len(rlt), 2)
         self.assertEqual(rlt[0].split("\t")[0], "1200")
+        self.assertEqual(rlt[1].split("\t")[0], "1200")
+        self.assertIn("print_blaster_product_axioms.sh", rlt[1])
         make = self.scratch.record_lines("make.tsv")
         self.assertEqual(len(make), 1)
         self.assertEqual(make[0].split("\t")[1], "1200")

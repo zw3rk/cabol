@@ -20,8 +20,10 @@ Per row the driver:
    (the single committed authority, freeze §6) after verifying the TSV
    matches the frozen 24-row matrix exactly.
 2. Direct rows: runs `scripts/run_lake_timeout.sh <cap> -- make
-   <per-fixture -nix target>` (every heavy command is routed through
-   `run_lake_timeout.sh`; the per-row TSV cap and the shared profile env —
+   <per-fixture -nix target>` (every heavy command the driver launches —
+   Make target, UL rebuild, live-check — is routed through
+   `run_lake_timeout.sh` with the TSV cap; the per-row TSV cap and the
+   shared profile env —
    `plain` / `legacy-list` / `legacy-list-data-only` — are exported exactly
    like `test/blaster_prep_cek/run_ctf_matrix.sh`).
    Refinement rows: first `scripts/run_lake_timeout.sh <cap> -- bash
@@ -34,10 +36,14 @@ Per row the driver:
    the product receipt are required to close a refinement row** (plan
    B5.4).
 3. On a Valid build: copies the bounded log into the attempt dir, runs the
-   C3 live-check contract `scripts/print_blaster_product_axioms.sh
+   C3 live-check contract `scripts/run_lake_timeout.sh <cap> -- bash
+   scripts/print_blaster_product_axioms.sh
    --workdir <generated project> --theorem <module>.<name> --role
    product-final --policy scripts/blaster_axiom_policy.json --out
-   <attempt>/axiom.log`, parses `declarationSetDigest=` from its output
+   <attempt>/axiom.log` (the Python-side `cap + 120s` subprocess timeout is
+   only a safety net; if it ever fires the row degrades to an error
+   attempt, it never crashes the run), parses `declarationSetDigest=` from
+   its output
    (the theorem id is `sourceTheorems[0].leanTheorem.module + '.' + name`
    of the generated project's `manifest.json`; ambiguity fails closed),
    then invokes `scripts/write_blaster_evidence_receipt.py` with

@@ -34,7 +34,9 @@ Law this driver implements (WO-F required behavior):
      table as scripts/test_blaster_direct_matrix.sh).
   5. Direct rows: per-fixture Make target under scripts/run_lake_timeout.sh
      with the TSV cap, then the C3 live-check contract
-     (print_blaster_product_axioms.sh, §4) and the receipt writer CLI.
+     (print_blaster_product_axioms.sh, §4) — itself routed through
+     scripts/run_lake_timeout.sh with the row's TSV cap (G4 P2-1) — and the
+     receipt writer CLI.
      Refinement rows: the UL rebuild path (rebuild_blaster_universal_lift.sh)
      then the product theorem; BOTH receipts are required to close (B5.4).
      Rows are strictly serialized; `--rows` and `--resume` are honored.
@@ -721,32 +723,48 @@ class CampaignDriver:
 
     def run_axiom_live_check(self, fid: str, attempt_dir: Path, project: Path) -> tuple:
         """C3 live-check contract per row (controller amendment): derive the
-        qualified theorem id from the generated manifest, run
-        print_blaster_product_axioms.sh, forward its outputs to the writer."""
+        qualified theorem id from the generated manifest, route
+        print_blaster_product_axioms.sh through scripts/run_lake_timeout.sh
+        with the row's TSV cap (G4 P2-1; the subprocess timeout below is
+        only a safety net), forward its outputs to the writer."""
         theorem_id, reason = extract_theorem_id(project)
         if theorem_id is None:
             return None, None, reason
         axiom_out = attempt_dir / "axiom.log"
-        proc = subprocess.run(
-            [
-                "bash",
-                str(self.repo / LIVE_CHECK_REL),
-                "--workdir",
-                str(project),
-                "--theorem",
-                theorem_id,
-                "--role",
-                "product-final",
-                "--policy",
-                str(self.repo / POLICY_REL),
-                "--out",
-                str(axiom_out.relative_to(self.repo)),
-            ],
-            cwd=str(self.repo),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=self.matrix[fid][1] + 120,
-        )
+        cap = self.matrix[fid][1]
+        try:
+            proc = subprocess.run(
+                [
+                    "bash",
+                    str(self.repo / RLT_REL),
+                    str(cap),
+                    "--",
+                    "bash",
+                    str(self.repo / LIVE_CHECK_REL),
+                    "--workdir",
+                    str(project),
+                    "--theorem",
+                    theorem_id,
+                    "--role",
+                    "product-final",
+                    "--policy",
+                    str(self.repo / POLICY_REL),
+                    "--out",
+                    str(axiom_out.relative_to(self.repo)),
+                ],
+                cwd=str(self.repo),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=cap + 120,
+            )
+        except subprocess.TimeoutExpired:
+            # G4 P2-1: a fired safety net must degrade to an error attempt,
+            # never crash the whole campaign run.
+            return None, None, (
+                f"live-check timed out (theorem {theorem_id}; "
+                f"run_lake_timeout.sh cap {cap}s plus the {cap + 120}s "
+                f"subprocess safety net); log retained at {axiom_out.name}"
+            )
         output = proc.stdout.decode("utf-8", "replace")
         match = re.search(r"declarationSetDigest=([0-9a-f]{64})", output)
         if proc.returncode != 0:
