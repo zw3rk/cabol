@@ -202,3 +202,16 @@ the script reviewer), so the cap, not file-sharing, is the binding limit.
   test-blaster-fast as a required gate. Gate scoreboard: G1-r2, G2-r3,
   G3-r2, G4-r2, G5-r3 ACCEPT; G6 pending final.
 - run_blaster_prep_cek_gate.sh exits 0 despite 'dune: command not found' (qualification false-green outside devshell; found during Wave G — rerun used nix develop -c; gate must fail-closed on missing tools)
+
+- Wave G close + Wave H smoke campaign (2026-09-30 evening): qualification
+  green after exposing a prep-cek gate FALSE-GREEN defect (missing dune ⇒
+  exit 0 outside the devshell — recorded; reran inside nix develop -c:
+  census/semantics/mutation all exit 0). Six controller smoke-hardening
+  fixes, each committed with re-freeze (live-check lake cwd; bare leanName
+  ids + --module contract; product-final targets='*' with digest binding;
+  nix resolution timeout 30→180s; classifier agreement check; fixture
+  alignments): ctf-01 CLOSED end-to-end (Valid v3 receipt + live axiom
+  check + status Valid/productClosed + ledger closed). FINAL proofRevision
+  `4b4ef40689eb1928e4c5011664e6be9861a1623b`; full 24-row campaign
+  launched from `~/Projects/zw3rk/cabol-blaster-proof-run` (nohup, 13h
+  bound, serial rows, per-row TSV caps).
