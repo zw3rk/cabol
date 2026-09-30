@@ -27,7 +27,7 @@
       "status": "REVISE (r1; 2 P2 driver fixes -> F-INT2 running)"
     },
     "G5-identity-repin": {
-      "status": "pending"
+      "status": "ACCEPT (r3, after P1-1 prose fix; anchored repin executed: 24/24 anchors, identity 2x green)"
     },
     "G6-final-claim": {
       "status": "pending"
@@ -305,8 +305,11 @@
       "base": "ea54f6dde",
       "branch": "blaster/d2b-20260930",
       "worktree": "cabol-blaster-d2b-20260930",
-      "status": "running",
-      "workflowRun": "dwfrun-d4dbf17e-1294-46e3-85a2-c997dba883b8"
+      "status": "integrated",
+      "workflowRun": "dwfrun-d4dbf17e-1294-46e3-85a2-c997dba883b8",
+      "resultCommit": "d7a3a3690",
+      "integratedCommit": "516aab5aa",
+      "verdict": "ACCEPT (gate + supervisor semantic review + G3-r2)"
     },
     "F-INT2": {
       "wo": "WO-F-INT2.md",
@@ -316,6 +319,15 @@
       "worktree": "cabol-blaster-f-int2-20260930",
       "status": "running",
       "workflowRun": "dwfrun-888c4d4c-9b34-4492-afb0-e5676abbbd4c"
+    },
+    "D-INT": {
+      "wo": "WO-D-INT.md",
+      "base": "d10cb9b9b",
+      "branch": "blaster/d-int-20260930",
+      "status": "integrated",
+      "resultCommit": "2e88dc4a7",
+      "integratedCommit": "5ac30416d",
+      "verdict": "ACCEPT (one authorized pin escalation dwfq-e8aa206b-1)"
     }
   },
   "rows": [
