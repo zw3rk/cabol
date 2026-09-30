@@ -44,21 +44,36 @@
    defect-remediation compiler fixes between the baseline and HEAD
    (`git log 011c428e5..HEAD -- src/kernel src/cps src/uplc src/parser
    src/backend`: DEF-A/B/C/D series — CPS binder freshening/splice fixes,
-   backend binder-name hygiene, UPLC textual escape fixes; each an
-   individually reviewed commit). Representative diff inspection: the
-   `.uplc` deltas are binder-suffix renumbering
-   (`f_ifThenElse_2978` → `f_ifThenElse_3245`) plus the corresponding
-   structure the fixes legitimize — no semantic change without a reviewed
-   commit behind it.
-4. **`manifest.json` + `README.md` (24/24)** — follow-on: they embed the
-   artifact digests/commands, so they change exactly when artifacts do
-   (plus D2b's Spec content hash in the manifest).
+   backend binder-name hygiene; each an individually reviewed commit).
+   Muse G5's normalized residual analysis: the deltas are uniformly added
+   `[(lam …]` wrappers + `[f_headList]/[f_tailList]` bindings + delay/error
+   re-wrap + re-bracketing, with ZERO constant/builtin changes (builtin
+   counts identical 24/24; ctf-09's `.uplc` residual is pure renumbering
+   and its `.flat`/`.hex` are byte-identical — a determinism cross-check).
+4. **`manifest.json` + `README.md` (24/24)** — follow-on metric embedding
+   only: the single manifest hunk changes just `uplcTextBytes`/
+   `uplcTextLines` (24/24; ctf-09 bytes only; values match the README
+   profile lines); no toolchain/buildTargets/requirements/dependency-rev/
+   proof-target changes (G5-verified).
 
-## Repin proposal
+## Sequencing note (G5 P1-3/P1-4)
+
+G5 r1 ran while Muse G3 was still in flight and independently confirmed
+G3's P2-1 (`cabolDataListTail` identity defect — zero corpus call sites
+today, but ships in pinned bytes). Sequence: D-INT corrective (G3 P2-1/P2-2)
+integrates → G3-r2 fresh review ACCEPTs at the exact revision → candidates
+REGENERATED at that revision with a delta addendum classifying D-INT's
+hunks → G5-r2 → repin.
+
+## Repin proposal (G5 P1-5 acceptance law)
 
 Every delta is classified and maps to reviewed, committed source changes;
-nothing unexplained remains. Proposal: regenerate
-`test/blaster_generator_identity.sha256` from the candidate trees
-(`--emit`), then run the identity gate twice from clean generation and
-require identical results (plan B4). Repin executes ONLY after Muse G5
-ACCEPT of this analysis + proposal.
+nothing unexplained remains. Repin acceptance, in order:
+1. Record the exact candidate source revision; build `cabol.exe` from it.
+2. `--emit` rows MUST equal an INDEPENDENT anchor table computed directly
+   over the reviewed candidate trees (digest reimplementation per the
+   frozen domain spec); any row mismatch aborts the repin.
+3. Only then run the identity gate twice from clean generation; both runs
+   exit 0 against the repinned file (header line + row order preserved).
+Repin executes ONLY after Muse G5-r2 ACCEPT. Post-B4: identity joins the
+fast aggregate as a required gate (G5 P3-2, tracked).
