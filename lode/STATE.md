@@ -210,6 +210,17 @@ conventional INCONCLUSIVE; solo rerun GREEN, exit 0, 1183s);
 PASS (39 sources); property exit codes proven both directions
 (green→0, tampered→1, empty→1).
 
+Post-S7 deployment spike (2026-09-30, dossier
+`midnight-devnet-deploy-2026-09-30`): `privacy_bulletin_board.cabol`
+taken end-to-end through the Compact-managed route to a live local
+devnet — CABOL compile with `CABOL_MIDNIGHT_COMPACTC` handoff →
+compactc 0.31.1 → midnight-js 4.0.4 + wallet-sdk 3.0.0 → docker devnet
+(node 0.22.3 / indexer 4.0.1 / proof-server 8.0.3). Deploy block 107,
+POST-MESSAGE positive (block 111) + negative (`BB-POST-001`, state
+unchanged), CLEAR-MESSAGE (block 115), full state readbacks. Documented
+deviations: compact-runtime 0.16.0 hard requirement, wallet-sdk-hd
+addition. Details: `lode/CURRENT-LIMITATIONS.md` §0.
+
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
   `ledger_group_leaf_read`, `ledger_read_abi`, `map_insert_abi`,
