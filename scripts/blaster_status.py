@@ -198,6 +198,97 @@ DEEP_PIN_BANK = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Frozen v3 / UL-v2 classification shapes (interfaces-freeze.md v1.1).
+# product closure requires a fully sealed proof-run-v3 receipt; residual
+# product closure additionally requires a fully sealed universallift-rebuild-v2
+# receipt. Legacy/digest-only receipts never close a row, Bank-09 included.
+# ---------------------------------------------------------------------------
+
+AXIOM_POLICY_VERSION = "cabol.blaster.axiom-policy/v2"
+UNIVERSAL_LIFT_TARGET = "CabolBlaster.UniversalLift"
+CAMPAIGN_LEDGER_RELPATH = Path(
+    "lode/critical-review/blaster-completion-2026-09-30/ledger.json"
+)
+
+# Per-bank required deep-pin module set (freeze §3; missing required module
+# fails closed). The stamp's deepPin.closureDigest covers exactly this set.
+DEEP_PIN_REQUIRED_MODULES: dict[str, tuple[str, ...]] = {
+    "01": (
+        "PinnedConversion", "PreparedDeep", "PreparedComposed", "PropSpecDeep",
+        "PropSpecDeepNC", "TheoremsDeep", "PinSpec", "Lift", "UniversalLift",
+        "LiftKernel", "LiftObs",
+    ),
+    "04": (
+        "PinnedConversion", "PreparedDeep", "PropSpecDeep", "PropSpecDeepNC",
+        "TheoremsDeep", "PinSpec", "Lift", "UniversalLift",
+    ),
+    "05": (
+        "PinnedConversion", "PreparedDeep", "PropSpecDeep", "PropSpecDeepNC",
+        "TheoremsDeep", "PinSpec", "Lift", "UniversalLift",
+    ),
+    "07": (
+        "PinnedConversion", "PreparedDeep", "PropSpecDeep", "PropSpecDeepNC",
+        "TheoremsDeep", "PinSpec", "Lift", "UniversalLift",
+    ),
+    "08": (
+        "PinnedConversion", "PreparedDeep", "PropSpecDeep", "PropSpecDeepNC",
+        "TheoremsDeep", "PinSpec", "Lift", "UniversalLift",
+    ),
+    "09": (
+        "PinnedConversion", "PreparedDeep", "PreparedComposed", "PropSpecDeep",
+        "PropSpecDeepNC", "TheoremsDeep", "PinSpecModel", "PinSpecNeg", "Lift",
+        "LiftKernel", "LiftObs", "LiftEq", "Refinement", "UniversalLift",
+        "DecisionDagCore", "ObsCongruenceProbe", "ObsCongruenceProbeBase",
+    ),
+    "10": (
+        "PinnedConversion", "PreparedDeep", "PropSpecDeep", "PropSpecDeepNC",
+        "TheoremsDeep", "PinSpec", "Lift", "UniversalLift",
+    ),
+}
+
+# Product receipt v2 field set (legacy sealed shape) and the v3 superset
+# (freeze §2): + toolIdentity, toolIdentityDigest, theoremRole, axiomCheck.
+PRODUCT_V2_FIELDS = frozenset(
+    {
+        "schemaVersion", "evidenceFormat", "id", "result", "runnerExit",
+        "cabol", "cabolHash", "wallClockSeconds", "logPath", "logDigest",
+        "digest", "sealedProvenanceDigest", "sealedProvenance",
+        "sealedCompletionDigest", "sealedCompletion", "recordedAt", "note",
+        "formalMethodsOnly",
+    }
+)
+PRODUCT_V3_FIELDS = PRODUCT_V2_FIELDS | {
+    "toolIdentity",
+    "toolIdentityDigest",
+    "theoremRole",
+    "axiomCheck",
+}
+
+# UL receipt v2 field set (freeze §3).
+UL_V2_FIELDS = frozenset(
+    {
+        "schemaVersion", "evidenceFormat", "theoremRole", "id", "cabolHash",
+        "generatedInputs", "deepPinClosure", "buildInputs", "dependencies",
+        "proofTool", "toolIdentity", "commandTarget", "logPath", "logDigest",
+        "completion", "theoremObject", "recordedAt", "formalMethodsOnly",
+    }
+)
+
+# C1-sealed stamp/completion extensions (interfaces-freeze §1/§3.1). Status
+# core-validates the stripped records with blaster_provenance and validates the
+# extensions here, so pre- and post-C1 seals classify identically.
+STAMP_EXTENSION_KEYS = ("toolIdentity", "deepPin")
+COMPLETION_EXTENSION_KEYS = ("toolIdentityDigest",)
+COMPLETION_CORE_FIELDS = frozenset(
+    {
+        "schema", "phase", "outcome", "runnerExit", "evidenceEligible",
+        "toolMode", "proofToolDigest", "provenanceDigest", "targets",
+        "theoremObject",
+    }
+)
+
+
 def die(msg: str) -> None:
     print(f"FAIL: {msg}", file=sys.stderr)
     sys.exit(1)
@@ -683,6 +774,765 @@ def _resolve_artifact(path_str: str) -> Path | None:
     return p2 if p2.is_file() else None
 
 
+# ---------------------------------------------------------------------------
+# Sealed-evidence classification machinery (freeze v1.1 §1–§3.1).
+# ---------------------------------------------------------------------------
+
+
+def campaign_proof_revision(repo: Path = REPO) -> str | None:
+    """The campaign's sealed proof revision, or None when nothing may close.
+
+    Fail-closed: a missing, malformed, or null ``proofRevision`` returns None,
+    which classifies every receipt stale (freeze §1: nothing closes).
+    """
+    path = Path(repo) / CAMPAIGN_LEDGER_RELPATH
+    if not path.is_file():
+        return None
+    try:
+        ledger = blaster_provenance.load_bounded_json_file(
+            path, purpose="campaign ledger"
+        )
+    except blaster_provenance.ProvenanceError:
+        return None
+    if not isinstance(ledger, dict):
+        return None
+    revision = ledger.get("proofRevision")
+    if (
+        not isinstance(revision, str)
+        or blaster_provenance.HEX_REVISION.fullmatch(revision) is None
+    ):
+        return None
+    return revision
+
+
+def parse_axiom_listing(text: str) -> tuple[str, list[str]]:
+    """Extract (theorem-id, sorted declaration set) from a #print axioms log.
+
+    The frozen live-check log shape (freeze §4) is Lean's
+    ``'<Qualified.Id>' depends on axioms: [a, b]`` (or the
+    ``does not depend on any axioms`` empty form). Multiple listings must be
+    identical; mixed or conflicting listings are rejected.
+    """
+    listing_re = re.compile(r"'([^']+)'\s+depends on axioms:\s*\[([^\]]*)\]")
+    none_re = re.compile(r"'([^']+)'\s+does not depend on any axioms")
+    results: list[tuple[str, list[str]]] = []
+    for m in listing_re.finditer(text):
+        declarations = sorted(
+            {part.strip() for part in m.group(2).split(",") if part.strip()}
+        )
+        results.append((m.group(1), declarations))
+    for m in none_re.finditer(text):
+        results.append((m.group(1), []))
+    if not results:
+        raise ValueError("axiom log has no complete 'depends on axioms' listing")
+    if len({theorem for theorem, _ in results}) != 1 or len(
+        {tuple(declarations) for _, declarations in results}
+    ) != 1:
+        raise ValueError("axiom log has mixed or conflicting axiom listings")
+    return results[0]
+
+
+def axiom_declaration_set_digest(declarations: list[str]) -> str:
+    """Canonical declaration-set digest: sha256 over the sorted set (freeze §4)."""
+    return blaster_provenance.sha256_json(sorted(set(declarations)))
+
+
+def deep_pin_closure_digest(bank_num: str, module_digests: dict[str, str]) -> str:
+    """ClosureDigest over exactly the frozen per-bank required set (freeze §3)."""
+    required = DEEP_PIN_REQUIRED_MODULES[bank_num]
+    return blaster_provenance.sha256_json(
+        {module: module_digests[module] for module in required}
+    )
+
+
+def _validate_tool_identity(value: object, field: str = "toolIdentity") -> dict:
+    """Shape law for the sealed toolIdentity block (freeze §1)."""
+    record = blaster_provenance._expect_keys(
+        value, {"runner", "provenance", "generator", "generatorRevision"}, field
+    )
+    for name in ("runner", "provenance", "generator"):
+        entry = blaster_provenance._expect_keys(
+            record[name], {"path", "sha256"}, f"{field}.{name}"
+        )
+        blaster_provenance._validate_bounded_string(
+            entry["path"], f"{field}.{name}.path"
+        )
+        blaster_provenance._validate_hash(entry["sha256"], f"{field}.{name}.sha256")
+    revision = blaster_provenance._expect_keys(
+        record["generatorRevision"], {"gitRevision", "dirty"},
+        f"{field}.generatorRevision",
+    )
+    git_revision = revision["gitRevision"]
+    if (
+        not isinstance(git_revision, str)
+        or not git_revision
+        or len(git_revision.encode("utf-8")) > 64
+        or (
+            git_revision != "unknown"
+            and blaster_provenance.HEX_REVISION.fullmatch(git_revision) is None
+        )
+    ):
+        raise blaster_provenance.ProvenanceError(
+            f"malformed provenance stamp: {field}.generatorRevision.gitRevision"
+        )
+    if type(revision["dirty"]) is not bool:
+        raise blaster_provenance.ProvenanceError(
+            f"malformed provenance stamp: {field}.generatorRevision.dirty"
+        )
+    return record
+
+
+def _repo_relative_path(value: str) -> Path | None:
+    path = Path(value)
+    if path.is_absolute() or ".." in path.parts:
+        return None
+    return path
+
+
+def _tool_identity_live_reason(tool: dict, repo: Path) -> str | None:
+    """Live re-hash of runner/provenance always; generator only when present.
+
+    Freeze §1: a recorded path that exists with a differing digest is stale;
+    an absent generator path defers to the sealed digest together with the
+    proofRevision + clean-tree eligibility check.
+    """
+    for name in ("runner", "provenance"):
+        relative = _repo_relative_path(tool[name]["path"])
+        if relative is None:
+            return f"toolIdentity.{name} path is not repo-relative"
+        path = Path(repo) / relative
+        if not path.is_file():
+            return f"toolIdentity.{name} file is missing: {tool[name]['path']}"
+        if blaster_provenance.sha256_file(path) != tool[name]["sha256"]:
+            return f"toolIdentity.{name} digest mismatch (stale receipt)"
+    generator = tool["generator"]
+    generator_path = Path(generator["path"])
+    if not generator_path.is_absolute():
+        if ".." in generator_path.parts:
+            return "toolIdentity.generator path escapes the repository"
+        generator_path = Path(repo) / generator_path
+    if generator_path.is_file() and (
+        blaster_provenance.sha256_file(generator_path) != generator["sha256"]
+    ):
+        return "toolIdentity.generator digest mismatch (stale receipt)"
+    return None
+
+
+def _closure_eligibility_reason(tool: dict, repo: Path) -> str | None:
+    """Freeze §1 closure eligibility: sealed revision == campaign proofRevision
+    AND a clean tree; unknown revision, dirty tree, or null proofRevision
+    classifies the receipt stale, never Valid."""
+    sealed = tool["generatorRevision"]["gitRevision"]
+    proof_revision = campaign_proof_revision(repo)
+    if proof_revision is None:
+        return "campaign proofRevision is null or unreadable: nothing may close"
+    if sealed != proof_revision:
+        return f"generatorRevision {sealed} is not the campaign proofRevision"
+    if tool["generatorRevision"]["dirty"] is not False:
+        return "generatorRevision.dirty is true (dirty tree at stamp time)"
+    return None
+
+
+def _split_stamp(record: dict) -> tuple[dict, dict]:
+    """Core-validate a possibly C1-extended stamp; return (core, extensions)."""
+    core = {
+        key: value for key, value in record.items()
+        if key not in STAMP_EXTENSION_KEYS
+    }
+    blaster_provenance.validate_provenance(core)
+    return core, {k: record[k] for k in STAMP_EXTENSION_KEYS if k in record}
+
+
+def _parse_sealed_log(log_path: Path) -> tuple[dict, dict | None]:
+    """Extension-tolerant sealed-log parse (scanner + canonical decode from
+    blaster_provenance; core validation happens in _split_stamp)."""
+    stamps, completions = blaster_provenance._scan_log_records(log_path)
+    if not stamps:
+        raise blaster_provenance.ProvenanceError(
+            "missing Blaster provenance stamp in proof log"
+        )
+    if len(stamps) != 1:
+        raise blaster_provenance.ProvenanceError(
+            "duplicate Blaster provenance stamps in proof log"
+        )
+    provenance = blaster_provenance._decode_json(
+        stamps[0], purpose="Blaster provenance stamp", canonical=True
+    )
+    if not isinstance(provenance, dict):
+        raise blaster_provenance.ProvenanceError(
+            "malformed provenance stamp: root is not an object"
+        )
+    if len(completions) > 1:
+        raise blaster_provenance.ProvenanceError(
+            "duplicate Blaster proof completions in proof log"
+        )
+    completion = None
+    if completions:
+        completion = blaster_provenance._decode_json(
+            completions[0], purpose="Blaster proof completion", canonical=True
+        )
+    return provenance, completion
+
+
+def _verify_file_record(record: object, repo: Path, field: str) -> None:
+    record = blaster_provenance._validate_file_record(record, field)
+    path = blaster_provenance._resolve_stored_path(record["path"], repo, f"{field}.path")
+    if not path.is_file() or path.is_symlink():
+        raise blaster_provenance.ProvenanceError(
+            f"sealed file is missing: {field}: {path}"
+        )
+    if blaster_provenance.sha256_file(path) != record["sha256"]:
+        raise blaster_provenance.ProvenanceError(
+            f"sealed file hash mismatch: {field}"
+        )
+
+
+def _axiom_check_live_reason(
+    axiom: dict, full_provenance: dict, full_completion: dict, repo: Path
+) -> str | None:
+    """Freeze §2 axiomCheck live validation: log present, declaration-set
+    digest match, and theorem-object agreement with sealedCompletion."""
+    log_path = Path(repo) / axiom["logPath"]
+    if not log_path.is_file():
+        return "axiom check log is missing"
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="strict")
+        theorem, declarations = parse_axiom_listing(text)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        return f"axiom check log is unreadable or incomplete: {exc}"
+    if axiom_declaration_set_digest(declarations) != axiom["declarationSetDigest"]:
+        return "axiom declaration-set digest mismatch"
+    # Theorem-object agreement (freeze §4): the printed qualified id must be
+    # the manifest's single product-final leanTheorem, whose fresh object is
+    # the sealed completion's theoremObject.
+    manifest_record = full_provenance["projectManifest"]
+    manifest_path = blaster_provenance._resolve_stored_path(
+        manifest_record["path"], repo, "projectManifest.path"
+    )
+    try:
+        manifest = blaster_provenance.load_bounded_json_file(
+            manifest_path, purpose="generated manifest"
+        )
+    except blaster_provenance.ProvenanceError:
+        return "generated manifest is unreadable for axiom agreement"
+    sources = manifest.get("sourceTheorems") if isinstance(manifest, dict) else None
+    if not isinstance(sources, list) or len(sources) != 1:
+        return "manifest must declare exactly one product-final sourceTheorems entry"
+    lean_theorem = sources[0].get("leanTheorem") if isinstance(sources[0], dict) else None
+    if (
+        not isinstance(lean_theorem, dict)
+        or not isinstance(lean_theorem.get("module"), str)
+        or not isinstance(lean_theorem.get("name"), str)
+    ):
+        return "manifest sourceTheorems entry has no leanTheorem module/name"
+    expected = f"{lean_theorem['module']}.{lean_theorem['name']}"
+    if theorem != expected:
+        return (
+            f"axiom log theorem {theorem} disagrees with the sealed theorem "
+            f"object ({expected})"
+        )
+    return None
+
+
+def _product_targets_reason(core_provenance: dict, core_completion: dict, repo: Path) -> str | None:
+    """Freeze §2 extra-target rule: Theorems present, zero extras — every
+    evidence completion target must be manifest-declared and *.Theorems."""
+    targets = core_completion["targets"]
+    if not targets or any(not str(t).endswith(".Theorems") for t in targets):
+        return "evidence completion targets must be exactly *.Theorems (zero extras)"
+    manifest_record = core_provenance["projectManifest"]
+    manifest_path = blaster_provenance._resolve_stored_path(
+        manifest_record["path"], repo, "projectManifest.path"
+    )
+    try:
+        manifest = blaster_provenance.load_bounded_json_file(
+            manifest_path, purpose="generated manifest"
+        )
+    except blaster_provenance.ProvenanceError:
+        return "generated manifest is unreadable for target check"
+    lean = manifest.get("lean") if isinstance(manifest, dict) else None
+    declared = lean.get("buildTargets") if isinstance(lean, dict) else None
+    if not isinstance(declared, list):
+        return "generated manifest declares no buildTargets"
+    for target in targets:
+        if target not in declared:
+            return f"completion target is not manifest-declared: {target}"
+    return None
+
+
+def _classify_product_v3(
+    receipt: dict, cabol_path: Path, *, repo: Path
+) -> ReceiptEvidence:
+    """Full live validation of one proof-run-v3 receipt (freeze §2)."""
+    digest = receipt.get("digest") or receipt.get("logDigest")
+
+    def invalid(reason: str) -> ReceiptEvidence:
+        return ReceiptEvidence("invalid-evidence", "sealed-v3", reason, None)
+
+    def stale(reason: str) -> ReceiptEvidence:
+        return ReceiptEvidence("stale", "sealed-v3", reason, None)
+
+    wall_clock = receipt.get("wallClockSeconds")
+    sealed_digest = receipt.get("sealedProvenanceDigest")
+    completion_digest = receipt.get("sealedCompletionDigest")
+    log_digest = receipt.get("logDigest")
+    axiom = receipt.get("axiomCheck")
+    tool = receipt.get("toolIdentity")
+    if (
+        set(receipt) != PRODUCT_V3_FIELDS
+        or receipt.get("result") != "Valid"
+        or type(receipt.get("runnerExit")) is not int
+        or receipt["runnerExit"] != 0
+        or receipt.get("formalMethodsOnly") is not True
+        or not isinstance(receipt.get("id"), str)
+        or re.fullmatch(r"[a-z0-9][a-z0-9-]{0,127}", receipt["id"]) is None
+        or not isinstance(receipt.get("cabol"), str)
+        or not receipt["cabol"]
+        or ".." in Path(receipt["cabol"]).parts
+        or not isinstance(receipt.get("cabolHash"), str)
+        or blaster_provenance.HEX_SHA256.fullmatch(receipt["cabolHash"]) is None
+        or (
+            wall_clock is not None
+            and (
+                not isinstance(wall_clock, (int, float))
+                or isinstance(wall_clock, bool)
+                or not math.isfinite(wall_clock)
+                or wall_clock < 0
+            )
+        )
+        or not isinstance(receipt.get("recordedAt"), str)
+        or re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", receipt["recordedAt"])
+        is None
+        or not isinstance(receipt.get("note"), str)
+        or len(receipt["note"].encode("utf-8")) > 4096
+        or not isinstance(sealed_digest, str)
+        or blaster_provenance.HEX_SHA256.fullmatch(sealed_digest) is None
+        or not isinstance(completion_digest, str)
+        or blaster_provenance.HEX_SHA256.fullmatch(completion_digest) is None
+        or not isinstance(log_digest, str)
+        or blaster_provenance.HEX_SHA256.fullmatch(log_digest) is None
+        or receipt.get("digest") != log_digest
+        or receipt.get("theoremRole") != "product-final"
+        or not isinstance(axiom, dict)
+    ):
+        return invalid("missing sealed provenance, tool identity, or axiom check")
+    if (
+        set(axiom) != {"policyVersion", "logPath", "declarationSetDigest", "outcome"}
+        or not isinstance(axiom.get("policyVersion"), str)
+        or axiom.get("policyVersion") != AXIOM_POLICY_VERSION
+        or not isinstance(axiom.get("logPath"), str)
+        or not axiom["logPath"]
+        or Path(axiom["logPath"]).is_absolute()
+        or ".." in Path(axiom["logPath"]).parts
+        or not isinstance(axiom.get("declarationSetDigest"), str)
+        or blaster_provenance.HEX_SHA256.fullmatch(axiom["declarationSetDigest"])
+        is None
+        or not isinstance(axiom.get("outcome"), str)
+    ):
+        return invalid("malformed axiomCheck block")
+    if axiom["outcome"] != "pass":
+        # Freeze §2: anything but a passed live axiom check classifies stale,
+        # never Valid.
+        return stale(f"axiom check outcome is {axiom['outcome']!r}, not pass")
+    try:
+        _validate_tool_identity(tool)
+    except blaster_provenance.ProvenanceError as exc:
+        return invalid(f"malformed toolIdentity: {exc}")
+    if receipt["toolIdentityDigest"] != blaster_provenance.sha256_json(tool):
+        return invalid("toolIdentityDigest mismatch")
+
+    log_path = _receipt_log_path(receipt, repo)
+    if log_path is None:
+        return invalid("missing proof log path")
+    try:
+        if blaster_provenance.sha256_json(receipt["sealedProvenance"]) != sealed_digest:
+            raise blaster_provenance.ProvenanceError("sealed provenance digest mismatch")
+        if blaster_provenance.sha256_json(receipt["sealedCompletion"]) != completion_digest:
+            raise blaster_provenance.ProvenanceError("sealed completion digest mismatch")
+        full_provenance, full_completion = _parse_sealed_log(log_path)
+        if full_provenance != receipt["sealedProvenance"]:
+            raise blaster_provenance.ProvenanceError(
+                "proof log stamp differs from sealed provenance"
+            )
+        if full_completion is None or full_completion != receipt["sealedCompletion"]:
+            raise blaster_provenance.ProvenanceError(
+                "proof log completion differs from sealed completion"
+            )
+        core_provenance, _ = _split_stamp(full_provenance)
+        core_completion = {
+            key: value for key, value in full_completion.items()
+            if key not in COMPLETION_EXTENSION_KEYS
+        }
+        stamp_tool = full_provenance.get("toolIdentity")
+        if stamp_tool is not None and stamp_tool != tool:
+            raise blaster_provenance.ProvenanceError(
+                "stamp toolIdentity differs from the sealed receipt copy"
+            )
+        completion_tool_digest = full_completion.get("toolIdentityDigest")
+        if completion_tool_digest is not None and (
+            completion_tool_digest != receipt["toolIdentityDigest"]
+        ):
+            raise blaster_provenance.ProvenanceError(
+                "completion toolIdentityDigest differs from the sealed receipt copy"
+            )
+        blaster_provenance.verify_live_provenance(core_provenance, repo=repo)
+        blaster_provenance.validate_completion(core_completion)
+        if full_completion["provenanceDigest"] != blaster_provenance.sha256_json(
+            full_provenance
+        ):
+            raise blaster_provenance.ProvenanceError(
+                "completion provenance digest mismatch"
+            )
+        if full_completion["proofToolDigest"] != blaster_provenance.proof_tool_digest(
+            full_provenance["proofTool"]
+        ):
+            raise blaster_provenance.ProvenanceError(
+                "completion proof tool identity mismatch"
+            )
+        _verify_file_record(
+            full_completion["theoremObject"], repo, "completion.theoremObject"
+        )
+        stamped_path = Path(core_provenance["source"]["path"])
+        if not stamped_path.is_absolute():
+            stamped_path = repo / stamped_path
+        if stamped_path.resolve() != Path(cabol_path).resolve():
+            raise blaster_provenance.ProvenanceError(
+                "sealed provenance source path mismatch"
+            )
+        if receipt["cabolHash"] != core_provenance["source"]["sha256"]:
+            raise blaster_provenance.ProvenanceError(
+                "top-level source hash differs from sealed provenance"
+            )
+    except (OSError, blaster_provenance.ProvenanceError) as exc:
+        return stale(str(exc))
+
+    reason = _tool_identity_live_reason(tool, repo)
+    if reason:
+        return stale(reason)
+    reason = _closure_eligibility_reason(tool, repo)
+    if reason:
+        return stale(reason)
+    reason = _axiom_check_live_reason(axiom, full_provenance, full_completion, repo)
+    if reason:
+        return stale(reason)
+    reason = _product_targets_reason(core_provenance, core_completion, repo)
+    if reason:
+        return stale(reason)
+    return ReceiptEvidence("Valid", "sealed-v3", None, digest)
+
+
+class ULReceiptClassification(NamedTuple):
+    """Outcome of live-validating one `<id>-universallift.json` receipt.
+
+    classification: none | legacy-unsealed | eligible | stale | invalid.
+    Only `eligible` (a fully sealed universallift-rebuild-v2 receipt) can
+    support product closure; digest-only receipts never close a row.
+    """
+
+    classification: str
+    eligible: bool
+    reason: str | None
+    receipt: dict | None
+
+
+def _mapped_cabol_path(fixture_id: str, repo: Path) -> Path | None:
+    try:
+        rows = load_mappings()
+    except SystemExit:
+        return None
+    for row in rows:
+        if row["id"] == fixture_id:
+            return Path(repo) / row["cabol"]
+    return None
+
+
+def _ul_completion_shape_reason(completion: object) -> str | None:
+    if not isinstance(completion, dict):
+        return "UL completion is not an object"
+    if set(completion) not in (
+        COMPLETION_CORE_FIELDS,
+        COMPLETION_CORE_FIELDS | {"toolIdentityDigest"},
+    ):
+        return "UL completion field set mismatch"
+    if (
+        completion["schema"] != blaster_provenance.COMPLETION_SCHEMA
+        or completion["phase"] != "terminal-proof"
+        or completion["outcome"] != "Valid"
+        or type(completion["runnerExit"]) is not int
+        or completion["runnerExit"] != 0
+        or completion["evidenceEligible"] is not True
+        or completion["toolMode"] != "nix-flake"
+    ):
+        return "malformed UL completion outcome"
+    for field in ("proofToolDigest", "provenanceDigest"):
+        if (
+            not isinstance(completion[field], str)
+            or blaster_provenance.HEX_SHA256.fullmatch(completion[field]) is None
+        ):
+            return f"malformed UL completion {field}"
+    if completion["targets"] != [UNIVERSAL_LIFT_TARGET]:
+        return "UL completion targets must be exactly [CabolBlaster.UniversalLift]"
+    try:
+        blaster_provenance._validate_file_record(
+            completion["theoremObject"], "completion.theoremObject"
+        )
+    except blaster_provenance.ProvenanceError as exc:
+        return f"malformed UL completion theoremObject: {exc}"
+    return None
+
+
+def _deep_pin_live_reason(deep_pin: object, bank_num: str, repo: Path) -> str | None:
+    """Re-verify the stamp's deepPin closure live (freeze §3.1): every sealed
+    module digest re-hashed against the committed tree, the frozen required
+    set fully covered, and the closureDigest covering exactly that set."""
+    if not isinstance(deep_pin, dict) or set(deep_pin) != {
+        "bank", "moduleDigests", "closureDigest"
+    }:
+        return "stamp deepPin section malformed"
+    if deep_pin["bank"] != bank_num:
+        return (
+            f"stamp deepPin bank {deep_pin['bank']!r} != fixture bank {bank_num!r}"
+        )
+    module_digests = deep_pin["moduleDigests"]
+    if not isinstance(module_digests, dict) or not module_digests:
+        return "stamp deepPin moduleDigests malformed"
+    tree = Path(repo) / f"test/blaster_bank{bank_num}_deep_pin"
+    for name, digest in module_digests.items():
+        if not isinstance(name, str) or re.fullmatch(r"[A-Za-z0-9_]+", name) is None:
+            return "stamp deepPin module name malformed"
+        if (
+            not isinstance(digest, str)
+            or blaster_provenance.HEX_SHA256.fullmatch(digest) is None
+        ):
+            return f"stamp deepPin digest malformed for {name}"
+        path = tree / f"{name}.lean"
+        if not path.is_file():
+            return f"sealed deep-pin module missing from the committed tree: {name}.lean"
+        if blaster_provenance.sha256_file(path) != digest:
+            return f"sealed deep-pin module digest mismatch: {name}.lean"
+    required = DEEP_PIN_REQUIRED_MODULES.get(bank_num)
+    if required is None:
+        return f"no frozen required deep-pin module set for bank {bank_num}"
+    missing = sorted(module for module in required if module not in module_digests)
+    if missing:
+        return (
+            "required deep-pin modules missing from the sealed closure: "
+            + ", ".join(missing)
+        )
+    if deep_pin["closureDigest"] != deep_pin_closure_digest(bank_num, module_digests):
+        return "stamp deepPin closureDigest does not cover the frozen required set"
+    return None
+
+
+def _validate_ul_v2_receipt(
+    receipt: dict, fixture_id: str, bank_num: str, cabol_path: Path | None, repo: Path
+) -> tuple[str | None, str | None]:
+    """Return (classification, reason); (None, None) means eligible."""
+    def invalid(reason: str) -> tuple[str | None, str | None]:
+        return ("invalid", reason)
+
+    def stale(reason: str) -> tuple[str | None, str | None]:
+        return ("stale", reason)
+
+    if set(receipt) != UL_V2_FIELDS:
+        return invalid("UL v2 receipt field set mismatch")
+    if receipt["id"] != fixture_id:
+        return invalid("UL receipt id mismatch")
+    if receipt["theoremRole"] != "universal-lift":
+        return invalid("UL receipt theoremRole must be universal-lift")
+    if receipt["formalMethodsOnly"] is not True:
+        return invalid("UL receipt must be formalMethodsOnly")
+    if receipt["commandTarget"] != UNIVERSAL_LIFT_TARGET:
+        return invalid("UL commandTarget must be CabolBlaster.UniversalLift")
+    if (
+        not isinstance(receipt["recordedAt"], str)
+        or re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", receipt["recordedAt"])
+        is None
+    ):
+        return invalid("UL recordedAt malformed")
+    for field in ("cabolHash", "logDigest", "deepPinClosure"):
+        value = receipt[field]
+        if (
+            not isinstance(value, str)
+            or blaster_provenance.HEX_SHA256.fullmatch(value) is None
+        ):
+            return invalid(f"UL {field} malformed")
+    tool = receipt["toolIdentity"]
+    try:
+        _validate_tool_identity(tool)
+    except blaster_provenance.ProvenanceError as exc:
+        return invalid(f"UL toolIdentity malformed: {exc}")
+    # Freeze §3: the UL receipt binds its toolIdentity through the terminal
+    # completion's toolIdentityDigest (the receipt itself carries no digest
+    # field) and — post-C1 — through verbatim stamp equality below.
+    completion = receipt["completion"]
+    reason = _ul_completion_shape_reason(completion)
+    if reason:
+        return invalid(reason)
+
+    log_path = _receipt_log_path(receipt, repo)
+    if log_path is None:
+        return invalid("UL receipt log path malformed")
+    try:
+        if blaster_provenance.sha256_bounded_file(
+            log_path,
+            max_bytes=blaster_provenance.MAX_LOG_BYTES,
+            purpose="UL proof log",
+        ) != receipt["logDigest"]:
+            return stale("UL proof log digest mismatch")
+        full_provenance, full_completion = _parse_sealed_log(log_path)
+        core_provenance, extensions = _split_stamp(full_provenance)
+        deep_pin = extensions.get("deepPin")
+        if not isinstance(deep_pin, dict):
+            return stale("UL log stamp lacks the sealed deepPin closure section")
+        if receipt["generatedInputs"] != {
+            "manifest": full_provenance["projectManifest"],
+            "leanSources": full_provenance["leanSources"],
+        }:
+            return stale("UL generatedInputs differ from the sealed stamp")
+        if receipt["buildInputs"] != full_provenance["buildInputs"]:
+            return stale("UL buildInputs differ from the sealed stamp")
+        if receipt["dependencies"] != full_provenance["dependencies"]:
+            return stale("UL dependencies differ from the sealed stamp")
+        if receipt["proofTool"] != full_provenance["proofTool"]:
+            return stale("UL proofTool differs from the sealed stamp")
+        stamp_tool = full_provenance.get("toolIdentity")
+        if stamp_tool is not None and stamp_tool != tool:
+            return stale("UL stamp toolIdentity differs from the sealed receipt copy")
+        if receipt["deepPinClosure"] != deep_pin.get("closureDigest"):
+            return stale("UL deepPinClosure differs from the stamp closureDigest")
+        if full_completion != completion:
+            return stale("UL log completion differs from the sealed receipt completion")
+        if completion["provenanceDigest"] != blaster_provenance.sha256_json(
+            full_provenance
+        ):
+            return stale("UL completion provenance digest mismatch")
+        if completion["proofToolDigest"] != blaster_provenance.proof_tool_digest(
+            full_provenance["proofTool"]
+        ):
+            return stale("UL completion proof tool identity mismatch")
+        completion_tool_digest = completion.get("toolIdentityDigest")
+        if completion_tool_digest is not None and (
+            completion_tool_digest != blaster_provenance.sha256_json(tool)
+        ):
+            return stale(
+                "UL completion toolIdentityDigest differs from the receipt "
+                "toolIdentity"
+            )
+        blaster_provenance.verify_live_provenance(core_provenance, repo=repo)
+        if isinstance(cabol_path, Path):
+            if (
+                blaster_provenance.sha256_file(cabol_path) != receipt["cabolHash"]
+            ):
+                return stale("UL cabolHash differs from the live CABOL source")
+        else:
+            return stale("cannot resolve the fixture CABOL source")
+        reason = _ul_theorem_object_reason(receipt, completion, repo)
+        if reason:
+            return stale(reason)
+    except (OSError, blaster_provenance.ProvenanceError) as exc:
+        return stale(str(exc))
+    reason = _deep_pin_live_reason(deep_pin, bank_num, repo)
+    if reason:
+        return stale(reason)
+    reason = _tool_identity_live_reason(tool, repo)
+    if reason:
+        return stale(reason)
+    reason = _closure_eligibility_reason(tool, repo)
+    if reason:
+        return stale(reason)
+    return (None, None)
+
+
+def _ul_theorem_object_reason(
+    receipt: dict, completion: dict, repo: Path
+) -> str | None:
+    recorded = receipt["theoremObject"]
+    if isinstance(recorded, str):
+        if (
+            blaster_provenance.HEX_SHA256.fullmatch(recorded) is None
+            or recorded != completion["theoremObject"]["sha256"]
+        ):
+            return "UL theoremObject digest differs from the completion's fresh object"
+    elif recorded != completion["theoremObject"]:
+        return "UL theoremObject differs from the completion record"
+    _verify_file_record(
+        completion["theoremObject"], repo, "UL completion.theoremObject"
+    )
+    return None
+
+
+def classify_universal_lift_receipt(
+    fixture_id: str,
+    *,
+    cabol_path: Path | None = None,
+    repo: Path = REPO,
+    receipt: dict | None = None,
+) -> ULReceiptClassification:
+    """Live-classify one `<id>-universallift.json` receipt (freeze §3/§3.1).
+
+    Legacy digest-only receipts (including the Bank-09 trusted-digest-only
+    lock) classify ``legacy-unsealed`` and are never eligible; only a fully
+    sealed universallift-rebuild-v2 receipt that passes every live check is.
+    """
+    bank_num = DEEP_PIN_BANK.get(fixture_id)
+    if bank_num is None:
+        return ULReceiptClassification("invalid", False, "unknown UL fixture id", None)
+    if cabol_path is None:
+        cabol_path = _mapped_cabol_path(fixture_id, repo)
+    if receipt is None:
+        path = Path(repo) / "test" / "blaster_evidence" / (
+            f"{fixture_id}-universallift.json"
+        )
+        if not path.is_file():
+            return ULReceiptClassification("none", False, "no UL receipt", None)
+        try:
+            receipt = blaster_provenance.load_bounded_json_file(
+                path, purpose=f"UL receipt {path.name}"
+            )
+        except blaster_provenance.ProvenanceError as exc:
+            return ULReceiptClassification("invalid", False, str(exc), None)
+    if not isinstance(receipt, dict):
+        return ULReceiptClassification(
+            "invalid", False, "UL receipt root is not an object", receipt
+        )
+    if receipt.get("schemaVersion") is None:
+        return ULReceiptClassification(
+            "legacy-unsealed",
+            False,
+            "digest-only UL receipt (never product-closes)",
+            receipt,
+        )
+    if (
+        type(receipt.get("schemaVersion")) is not int
+        or receipt["schemaVersion"] != 2
+        or receipt.get("evidenceFormat") != "universallift-rebuild-v2"
+    ):
+        return ULReceiptClassification(
+            "invalid", False, "unsupported UL receipt schema", receipt
+        )
+    classification, reason = _validate_ul_v2_receipt(
+        receipt, fixture_id, bank_num, cabol_path, Path(repo)
+    )
+    if classification is not None:
+        return ULReceiptClassification(classification, False, reason, receipt)
+    return ULReceiptClassification("eligible", True, None, receipt)
+
+
+def universal_lift_receipt_sealed_eligible(
+    fixture_id: str,
+    *,
+    cabol_path: Path | None = None,
+    repo: Path = REPO,
+    receipt: dict | None = None,
+) -> bool:
+    """True iff the fixture's UL receipt is a fully sealed v2 eligible receipt."""
+    state = classify_universal_lift_receipt(
+        fixture_id, cabol_path=cabol_path, repo=repo, receipt=receipt
+    )
+    return state.eligible
+
+
 def universal_lift_build_receipt_ok(bank_num: str) -> bool:
     """Residual lifts require a recorded successful UniversalLift lake build.
 
@@ -698,8 +1548,26 @@ def universal_lift_build_receipt_ok(bank_num: str) -> bool:
     a logDigest (and oleanSha256 when claimed). No theatrical lift (vacuous /
     model-leaf / unused-pin / pure-blaster) ever produced such a receipt, so
     content-hash trust cannot reopen a closed anti-fake-close hole.
+
+    Freeze §3: only a fully sealed universallift-rebuild-v2 receipt is
+    product-eligible; the legacy digest-only shape keeps its historical
+    content-anchor role for the universalLift flag but can never close a row
+    (classify_row gates residual closure on
+    universal_lift_receipt_sealed_eligible).
     """
     fid = residual_fixture_id_for_bank(bank_num)
+    if fid is None:
+        return True  # non-residual deep pins not gated here
+    state = classify_universal_lift_receipt(fid)
+    if state.classification == "eligible":
+        return True
+    if state.classification == "legacy-unsealed":
+        return _legacy_universal_lift_receipt_ok(fid)
+    return False
+
+
+def _legacy_universal_lift_receipt_ok(fid: str) -> bool:
+    """Content-anchor trust for the legacy digest-only UL receipt shape."""
     if fid is None:
         return True  # non-residual deep pins not gated here
     path = EVIDENCE_DIR / f"{fid}-universallift.json"
@@ -812,9 +1680,11 @@ def classify_receipt_evidence(
     """Classify one receipt without trusting its mutable top-level source hash.
 
     Legacy receipts remain historical digest records. They cannot become current
-    merely because somebody refreshes their top-level ``cabolHash``. Version 2
-    receipts instead derive freshness from the source hash sealed into the one
-    post-generation log stamp.
+    merely because somebody refreshes their top-level ``cabolHash``. Sealed
+    receipts derive freshness from the source hash sealed into the one
+    post-generation log stamp: only proof-run-v3 (freeze §2, with live
+    toolIdentity re-hash, closure eligibility, and axiom check) can classify
+    Valid; v2 classifies unsupported-evidence and never closes.
     """
     result = receipt.get("result", "not-run")
     digest = receipt.get("digest") or receipt.get("logDigest")
@@ -835,113 +1705,26 @@ def classify_receipt_evidence(
             digest,
         )
 
-    if (
-        type(receipt.get("schemaVersion")) is not int
-        or receipt.get("schemaVersion") != 2
-        or receipt.get("evidenceFormat") != "proof-run-v2"
-    ):
+    schema_version = receipt.get("schemaVersion")
+    if type(schema_version) is not int:
         return ReceiptEvidence(
             "invalid-evidence", "unsupported", "unsupported receipt schema", None
         )
-
-    provenance = receipt.get("sealedProvenance")
-    completion = receipt.get("sealedCompletion")
-    sealed_digest = receipt.get("sealedProvenanceDigest")
-    completion_digest = receipt.get("sealedCompletionDigest")
-    log_digest = receipt.get("logDigest")
-    required_fields = {
-        "schemaVersion", "evidenceFormat", "id", "result", "runnerExit",
-        "cabol", "cabolHash", "wallClockSeconds", "logPath", "logDigest",
-        "digest", "sealedProvenanceDigest", "sealedProvenance",
-        "sealedCompletionDigest", "sealedCompletion", "recordedAt", "note",
-        "formalMethodsOnly",
-    }
-    wall_clock = receipt.get("wallClockSeconds")
-    if (
-        set(receipt) != required_fields
-        or receipt.get("result") != "Valid"
-        or type(receipt.get("runnerExit")) is not int
-        or receipt.get("runnerExit") != 0
-        or receipt.get("formalMethodsOnly") is not True
-        or not isinstance(receipt.get("id"), str)
-        or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,127}", receipt["id"])
-        or not isinstance(receipt.get("cabol"), str)
-        or not receipt["cabol"]
-        or ".." in Path(receipt["cabol"]).parts
-        or not isinstance(receipt.get("cabolHash"), str)
-        or blaster_provenance.HEX_SHA256.fullmatch(receipt["cabolHash"]) is None
-        or (
-            wall_clock is not None
-            and (
-                not isinstance(wall_clock, (int, float))
-                or isinstance(wall_clock, bool)
-                or not math.isfinite(wall_clock)
-                or wall_clock < 0
-            )
-        )
-        or not isinstance(receipt.get("recordedAt"), str)
-        or re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", receipt["recordedAt"])
-        is None
-        or not isinstance(receipt.get("note"), str)
-        or len(receipt["note"].encode("utf-8")) > 4096
-        or not isinstance(sealed_digest, str)
-        or blaster_provenance.HEX_SHA256.fullmatch(sealed_digest) is None
-        or not isinstance(completion_digest, str)
-        or blaster_provenance.HEX_SHA256.fullmatch(completion_digest) is None
-        or not isinstance(log_digest, str)
-        or blaster_provenance.HEX_SHA256.fullmatch(log_digest) is None
-        or receipt.get("digest") != log_digest
-    ):
+    if schema_version == 2 and receipt.get("evidenceFormat") == "proof-run-v2":
+        # Freeze §2: v2 receipts are a forward-compatible floor; they never
+        # close (no v2 receipt exists in the tree today).
         return ReceiptEvidence(
-            "invalid-evidence", "sealed-v2", "missing sealed provenance or log digest", None
+            "unsupported-evidence",
+            "proof-run-v2",
+            "v2 proof-run receipts classify unsupported-evidence "
+            "(superseded by proof-run-v3)",
+            None,
         )
-    log_path = _receipt_log_path(receipt, repo)
-    if log_path is None:
-        return ReceiptEvidence(
-            "invalid-evidence", "sealed-v2", "missing proof log path", None
-        )
-    try:
-        if blaster_provenance.provenance_digest(provenance) != sealed_digest:
-            raise blaster_provenance.ProvenanceError("sealed provenance digest mismatch")
-        if blaster_provenance.completion_digest(completion) != completion_digest:
-            raise blaster_provenance.ProvenanceError("sealed completion digest mismatch")
-        blaster_provenance.verify_live_provenance(provenance, repo=repo)
-        blaster_provenance.verify_live_completion(
-            completion, provenance=provenance, repo=repo
-        )
-        stamped_path = Path(provenance["source"]["path"])
-        if not stamped_path.is_absolute():
-            stamped_path = repo / stamped_path
-        if stamped_path.resolve() != cabol_path.resolve():
-            raise blaster_provenance.ProvenanceError(
-                "sealed provenance source path mismatch"
-            )
-        if receipt.get("cabolHash") != provenance["source"]["sha256"]:
-            raise blaster_provenance.ProvenanceError(
-                "top-level source hash differs from sealed provenance"
-            )
-        if not log_path.is_file():
-            raise blaster_provenance.ProvenanceError("sealed proof log is missing")
-        if blaster_provenance.sha256_bounded_file(
-            log_path,
-            max_bytes=blaster_provenance.MAX_LOG_BYTES,
-            purpose="proof log",
-        ) != log_digest:
-            raise blaster_provenance.ProvenanceError("proof log digest mismatch")
-        log_provenance, log_completion = blaster_provenance.parse_proof_log(
-            log_path, require_completion=True
-        )
-        if log_provenance != provenance:
-            raise blaster_provenance.ProvenanceError(
-                "proof log stamp differs from sealed provenance"
-            )
-        if log_completion != completion:
-            raise blaster_provenance.ProvenanceError(
-                "proof log completion differs from sealed completion"
-            )
-    except (OSError, blaster_provenance.ProvenanceError) as exc:
-        return ReceiptEvidence("stale", "sealed-v2", str(exc), None)
-    return ReceiptEvidence("Valid", "sealed-v2", None, digest)
+    if schema_version == 3 and receipt.get("evidenceFormat") == "proof-run-v3":
+        return _classify_product_v3(receipt, cabol_path, repo=repo)
+    return ReceiptEvidence(
+        "invalid-evidence", "unsupported", "unsupported receipt schema", None
+    )
 
 
 def file_hash_if(path: Path) -> str | None:
@@ -969,6 +1752,7 @@ def classify_row(meta: dict) -> dict:
     universal_lift = False
     pin_hash = None
     pin_direction = "none"
+    ul_receipt_state = None
     pure_accept = is_pure_accept_residual(cabol_path)
     # Pure ACCEPT forbids product-close for bank fixtures (anti gutting of residual
     # banks). Historical CTF pure-ACCEPT residuals (ctf-02) are grandfathered
@@ -996,6 +1780,11 @@ def classify_row(meta: dict) -> dict:
         vacuous = detect_model_vacuous(bank_num)
         universal_lift = detect_universal_lift(bank_num)
         pin_direction = pin_spec_direction(bank_num)
+        # Freeze §3: residual product closure additionally requires a fully
+        # sealed universallift-rebuild-v2 receipt; digest-only receipts never
+        # close a row (Bank-09 included).
+        ul_receipt_state = classify_universal_lift_receipt(fid)
+    ul_receipt_sealed = bool(ul_receipt_state and ul_receipt_state.eligible)
 
     # Residual reject count (renamed from procedureRejectCount; same value):
     # CEK residual strength proxy, NOT the subjective writeup grade.
@@ -1059,7 +1848,13 @@ def classify_row(meta: dict) -> dict:
             and result == "Valid"
             and evidence_digest
         ):
-            product_closed = True
+            if ul_receipt_sealed:
+                product_closed = True
+            else:
+                reasons.append(
+                    "universal lift receipt not sealed-eligible "
+                    f"({ul_receipt_state.classification if ul_receipt_state else 'none'})"
+                )
 
     status = "product-closed" if product_closed else (
         "placeholder" if vacuous else (
@@ -1088,6 +1883,9 @@ def classify_row(meta: dict) -> dict:
         "wallClockSeconds": wall,
         "evidenceDigest": evidence_digest,
         "evidenceFormat": evidence_format,
+        "universalLiftReceipt": (
+            ul_receipt_state.classification if ul_receipt_state else None
+        ),
         "openReasons": reasons,
     }
     if fid == "bank-09-twin-bank":
@@ -1332,9 +2130,74 @@ def self_test_theatrical_lift_patterns() -> None:
     print("ok: reject docstring-only lift claim")
 
 
+def self_test_sealed_receipt_fixtures() -> None:
+    """B2.2: sealed-receipt classification on isolated fixtures.
+
+    Valid-receipt classification must never require completed live corpus
+    proofs: the v3 / UL-v2 law is exercised hermetically against the synthetic
+    fixture set under scripts/test_blaster_status_fixtures/, so this self-test
+    accepts an honestly open or stale live corpus registry. The full mutation
+    matrix lives in scripts/test_blaster_status_v3_unit.py.
+    """
+    fixtures_dir = Path(__file__).resolve().parent / "test_blaster_status_fixtures"
+    if str(fixtures_dir) not in sys.path:
+        sys.path.insert(0, str(fixtures_dir))
+    import tempfile
+
+    import synthetic_corpus
+
+    with tempfile.TemporaryDirectory() as td:
+        repo = synthetic_corpus.SyntheticRepo(Path(td))
+        with synthetic_corpus.fake_nix_proof_tools(repo.proof_tools_root):
+            receipt = repo.fresh_product_receipt()
+            verdict = classify_receipt_evidence(receipt, repo.product_source, repo=repo.root)
+            if verdict.result != "Valid":
+                die(f"fixture v3 positive must classify Valid: {verdict.reason}")
+            print("ok: fixture v3 fully-sealed receipt classifies Valid")
+
+            repo.write_ledger(proof_revision=None)
+            open_verdict = classify_receipt_evidence(
+                receipt, repo.product_source, repo=repo.root
+            )
+            if open_verdict.result != "stale":
+                die("null proofRevision must classify stale (nothing closes)")
+            print("ok: fixture null proofRevision never closes (honestly open)")
+
+            repo.write_ledger()
+            receipt = repo.fresh_ul_receipt()
+            state = classify_universal_lift_receipt(
+                repo.fixture_id, cabol_path=repo.ul_source, repo=repo.root,
+                receipt=receipt,
+            )
+            if not state.eligible:
+                die(f"fixture UL-v2 positive must be eligible: {state.reason}")
+            legacy = classify_universal_lift_receipt(
+                repo.fixture_id,
+                cabol_path=repo.ul_source,
+                repo=repo.root,
+                receipt=repo.legacy_ul_receipt(),
+            )
+            if legacy.classification != "legacy-unsealed" or legacy.eligible:
+                die("legacy digest-only UL receipt must never be eligible")
+            print(
+                "ok: fixture UL-v2 eligible; legacy digest-only receipt "
+                "legacy-unsealed and ineligible"
+            )
+
+            receipt = repo.fresh_product_receipt()
+            repo.runner_script.write_text("#!/bin/bash\n# mutated\n", encoding="utf-8")
+            mutated = classify_receipt_evidence(
+                receipt, repo.product_source, repo=repo.root
+            )
+            if mutated.result != "stale":
+                die("mutated runner identity must classify stale")
+            print("ok: fixture runner-identity mutation classifies stale")
+
+
 def self_test() -> int:
     """Unit tests on derivation (no hard-coded full registry pass)."""
     self_test_theatrical_lift_patterns()
+    self_test_sealed_receipt_fixtures()
 
     # bank-10 deep-pin model still audited (pattern artifact; product is direct)
     if detect_model_vacuous("10"):
