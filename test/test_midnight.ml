@@ -44558,6 +44558,286 @@ let test_midnight_disclosed_scalar_ledger_write_abi_matches_golden _ =
 let test_midnight_vector_boundary_abi_matches_golden _ =
   assert_midnight_abi_golden_matches "vector_boundary" "vector_boundary.cabol"
 
+(* Lane R: exec-IR goldens, schema invariants, and ZKIR cross-check. *)
+
+let midnight_exec_families =
+  [
+    "privacy_bulletin_board";
+    "pure_hash_commitment";
+    "scalar_public_return";
+    "field_public_return";
+    "ledger_group_leaf_read";
+    "ledger_read_abi";
+    "disclosed_scalar_ledger_write";
+    "vector_boundary";
+    "r7_dyn_if_defer";
+    "r7_dyn_until";
+    "r7_dyn_varying";
+    "r7_inspect_replacing";
+    "r7_inspect_tally";
+    "map_insert_abi";
+  ]
+
+let midnight_exec_render name =
+  let program = parse_midnight_golden name (name ^ ".cabol") in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.Cabol_midnight.Midnight_ir.diagnostics;
+  (ir, Cabol_midnight.Exec_ir_emit.render ir)
+
+let assert_midnight_exec_golden_matches name =
+  let dir = midnight_golden_dir name in
+  let _ir, actual = midnight_exec_render name in
+  let golden_path =
+    project_file (Filename.concat dir "contract.midnight-exec.json.golden")
+  in
+  (* Bless convention mirrors the ABI goldens: set
+     CABOL_MIDNIGHT_EXEC_GOLDEN_WRITE=1 to refresh. Review diffs. *)
+  if Sys.getenv_opt "CABOL_MIDNIGHT_EXEC_GOLDEN_WRITE" = Some "1" then
+    write_text_file golden_path actual;
+  assert_equal (read_file golden_path) actual
+
+let test_midnight_exec_goldens_match _ =
+  List.iter assert_midnight_exec_golden_matches midnight_exec_families
+
+(* Small JSON walkers for the invariant + cross-check tests. *)
+let exec_json_field name = function
+  | `Assoc fields -> List.assoc_opt name fields
+  | _ -> None
+
+let exec_json_string name json =
+  match exec_json_field name json with
+  | Some (`String value) -> Some value
+  | _ -> None
+
+let exec_json_int name json =
+  match exec_json_field name json with
+  | Some (`Int value) -> Some value
+  | _ -> None
+
+let exec_json_list name json =
+  match exec_json_field name json with
+  | Some (`List values) -> values
+  | _ -> []
+
+let rec exec_json_strings key json =
+  match json with
+  | `Assoc fields ->
+      List.concat_map
+        (fun (name, value) ->
+          (match value with
+          | `String text when name = key -> [ text ]
+          | _ -> [])
+          @ exec_json_strings key value)
+        fields
+  | `List values -> List.concat_map (exec_json_strings key) values
+  | _ -> []
+
+let test_midnight_exec_schema_invariants _ =
+  List.iter
+    (fun family ->
+      let ir, rendered = midnight_exec_render family in
+      let json = Yojson.Safe.from_string rendered in
+      let context = Printf.sprintf "exec invariants %s" family in
+      (* Version pin. *)
+      assert_equal ~msg:(context ^ " version") (Some 1)
+        (exec_json_int "execIrVersion" json);
+      let status = exec_json_string "status" json in
+      assert_bool (context ^ " status ready|partial")
+        (status = Some "ready" || status = Some "partial");
+      (* Partial contracts: every circuit unavailable + a note; nothing else. *)
+      if status = Some "partial" then (
+        List.iter
+          (fun circuit ->
+            assert_equal
+              ~msg:(context ^ " partial circuit unavailable")
+              (Some "unavailable")
+              (exec_json_string "status" circuit);
+            assert_bool
+              (context ^ " partial circuit reason")
+              (exec_json_field "unavailable" circuit <> None
+              && exec_json_field "unavailable" circuit <> Some `Null))
+          (exec_json_list "circuits" json);
+        assert_bool (context ^ " partial has notes")
+          (exec_json_list "notes" json <> []))
+      else (
+        (* Cells match ledger declarations one-for-one, indices contiguous. *)
+      let open Cabol_midnight.Midnight_ir in
+      let ledger_decls =
+        List.filter (fun (decl : declaration) -> decl.storage = Ledger) ir.declarations
+      in
+      let cells = exec_json_list "cells" json in
+      assert_equal ~msg:(context ^ " cell count") (List.length ledger_decls)
+        (List.length cells);
+      List.iteri
+        (fun index cell ->
+          assert_equal ~msg:(context ^ " cell index") (Some index)
+            (exec_json_int "index" cell))
+        cells;
+      (* Circuit IDs match the lowered circuit set. *)
+      let ir_ids =
+        List.map (fun (circuit : circuit) -> circuit.compact_name) ir.circuits
+      in
+      let exec_ids =
+        List.filter_map
+          (exec_json_string "compactName")
+          (exec_json_list "circuits" json)
+      in
+      assert_equal ~msg:(context ^ " circuit ids") ir_ids exec_ids;
+      (* Descriptor refs resolve. *)
+      let table =
+        List.filter_map (exec_json_string "id") (exec_json_list "descriptors" json)
+      in
+      List.iter
+        (fun ref ->
+          assert_bool
+            (Printf.sprintf "%s descriptor ref %s resolves" context ref)
+            (List.mem ref table))
+        (exec_json_strings "descriptor" json);
+      (* Wire refs resolve per circuit. *)
+      List.iter
+        (fun circuit ->
+          let wires =
+            List.filter_map (exec_json_string "id") (exec_json_list "wires" circuit)
+          in
+          let circuit_name =
+            Option.value (exec_json_string "compactName" circuit) ~default:"?"
+          in
+          List.iter
+            (fun ref ->
+              assert_bool
+                (Printf.sprintf "%s %s wire ref %s resolves" context circuit_name
+                   ref)
+                (List.mem ref wires))
+            (exec_json_strings "wire" circuit
+            @ exec_json_strings "into" circuit
+            @ exec_json_strings "valueWire" circuit
+            @ exec_json_strings "targetWire" circuit
+            @ exec_json_strings "conditionWire" circuit);
+          (* Transcript seqs contiguous from 0. *)
+          let seqs =
+            List.filter_map (exec_json_int "seq")
+              (exec_json_list "transcriptOrder" circuit)
+          in
+          assert_equal ~msg:(context ^ " transcript seqs")
+            (List.init (List.length seqs) Fun.id)
+            seqs)
+        (exec_json_list "circuits" json)))
+    midnight_exec_families
+
+(* Circuits whose ZKIR candidate is not ready have nothing to lock against;
+   the skip set is pinned so new skips fail loudly. *)
+let midnight_exec_crosscheck_skipped =
+  [
+    ("r7_dyn_if_defer", "run");
+    ("r7_dyn_until", "run");
+    ("r7_dyn_varying", "run");
+    ("r7_inspect_tally", "run");
+    ("map_insert_abi", "update_balance");
+  ]
+
+let rec exec_count_steps predicate steps =
+  List.fold_left
+    (fun count step ->
+      let here = if predicate step then 1 else 0 in
+      let nested =
+        if exec_json_string "step" step = Some "if" then
+          exec_count_steps predicate (exec_json_list "then" step)
+          + exec_count_steps predicate (exec_json_list "else" step)
+        else 0
+      in
+      count + here + nested)
+    0 steps
+
+let test_midnight_exec_zkir_crosscheck _ =
+  let skipped = ref [] in
+  List.iter
+    (fun family ->
+      let program = parse_midnight_golden family (family ^ ".cabol") in
+      let ir = Cabol_midnight.Midnight_ir.lower_program program in
+      let exec =
+        Yojson.Safe.from_string (Cabol_midnight.Exec_ir_emit.render ir)
+      in
+      let official =
+        Yojson.Safe.from_string
+          (Cabol_midnight.Direct_zkir_emit.render_official_text ir)
+      in
+      let zkir_by_id =
+        List.filter_map
+          (fun circuit ->
+            match exec_json_string "compactName" circuit with
+            | Some name -> (
+                let candidate =
+                  Option.value
+                    (exec_json_field "officialIrSourceJsonCandidate" circuit)
+                    ~default:`Null
+                in
+                let ready =
+                  exec_json_field "officialIrSourceJsonCandidateReady" circuit
+                  = Some (`Bool true)
+                in
+                Some (name, (ready, exec_json_list "instructions" candidate)))
+            | None -> None)
+          (exec_json_list "circuits" official)
+      in
+      List.iter
+        (fun circuit ->
+          let name =
+            Option.value (exec_json_string "compactName" circuit) ~default:"?"
+          in
+          let context = Printf.sprintf "exec/zkir lock %s/%s" family name in
+          let status = exec_json_string "status" circuit in
+          let ready, instructions =
+            match List.assoc_opt name zkir_by_id with
+            | Some pair -> pair
+            | None -> (false, [])
+          in
+          if status <> Some "ready" || not ready then
+            skipped := (family, name) :: !skipped
+          else
+            let steps = exec_json_list "body" circuit in
+            let count_hash =
+              exec_count_steps
+                (fun step ->
+                  match exec_json_field "expr" step with
+                  | Some expr ->
+                      exec_json_string "kind" expr = Some "persistent-hash"
+                  | None -> false)
+                steps
+            in
+            let count_fail =
+              exec_count_steps
+                (fun step -> exec_json_string "step" step = Some "fail")
+                steps
+            in
+            let op_at index =
+              exec_json_string "op" (List.nth instructions index)
+            in
+            let count_op op =
+              List.fold_left
+                (fun count index -> if op_at index = Some op then count + 1 else count)
+                0
+                (List.init (List.length instructions) Fun.id)
+            in
+            assert_equal ~msg:(context ^ " persistent-hash count") count_hash
+              (count_op "persistent_hash");
+            assert_equal ~msg:(context ^ " assert count") count_fail
+              (count_op "assert");
+            (* Hash evidence precedes first output (when both exist). *)
+            let first_index op =
+              List.find_opt
+                (fun index -> op_at index = Some op)
+                (List.init (List.length instructions) Fun.id)
+            in
+            (match (first_index "persistent_hash", first_index "output") with
+            | Some hash_at, Some out_at ->
+                assert_bool (context ^ " hash before outputs") (hash_at < out_at)
+            | _ -> ()))
+        (exec_json_list "circuits" exec))
+    midnight_exec_families;
+  assert_equal ~msg:"exec/zkir skip set"
+    (List.sort compare midnight_exec_crosscheck_skipped)
+    (List.sort compare !skipped)
+
 (* Phase-1 ABI freeze packet: one malformed replay-input fixture per boundary
    family, frozen under test/golden/midnight/<family>/replay.malformed.json.
    Each must be rejected by the official replay-input validator with the
@@ -71202,6 +71482,12 @@ let suite =
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"
          >:: test_midnight_pure_hash_commitment_matches_golden;
+         "exec-IR goldens match"
+         >:: test_midnight_exec_goldens_match;
+         "exec-IR schema invariants"
+         >:: test_midnight_exec_schema_invariants;
+         "exec-IR/ZKIR cross-check"
+         >:: test_midnight_exec_zkir_crosscheck;
          "ledger read ABI matches golden"
          >:: test_midnight_ledger_read_abi_matches_golden;
          "map insert ABI matches golden"

@@ -18,6 +18,7 @@
   direct_zkir_raw_text
   direct_zkir_raw_artifact
   direct_zkir_comparison
+  exec_ir_emit
   backend
   input_adapter
   replay_file

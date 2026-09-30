@@ -245,8 +245,13 @@ twice, reproducible with recorded secret); digest-recorded
 compactc-free `zkir/`+`keys/` layout for bulletin-board + commit
 (`build/midnight-direct/layout/`). Deviation recorded: single distinct
 zkir binary on host (planned second binary absent); compensated by the
-stronger proof-server acceptance. Next: Lane D (compactc-free deploy
-milestone on devnet).
+stronger proof-server acceptance. Lane D (2026-09-30, dossier
+`midnight-direct-deploy-2026-09-30`, gate G2 GREEN): first compactc-free
+**deployment** — 182-line hand-written Contract-class shim (initialState
++ VK embedding, no executors) + G1 artifacts → devnet block 84,
+contract `be85e3e7…cdcbb`, indexer readback verified, VK bytes
+byte-identical 4/4 on-chain. Next: Lane R (backend exec-IR emitter),
+then E (generic JS executor).
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,

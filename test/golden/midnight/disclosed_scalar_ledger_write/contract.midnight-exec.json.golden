@@ -1,0 +1,118 @@
+{
+  "format": "cabol-midnight-exec-ir",
+  "execIrVersion": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "DISCLOSED-SCALAR-LEDGER-WRITE",
+  "compactContract": "disclosed_scalar_ledger_write",
+  "status": "ready",
+  "descriptors": [
+    {
+      "compactType": "Uint<64>",
+      "kind": "uint",
+      "id": "d0",
+      "bits": 64,
+      "max": "18446744073709551615"
+    },
+    {
+      "compactType": "Uint<8>",
+      "kind": "uint",
+      "id": "dcell",
+      "bits": 8,
+      "max": "255",
+      "note": "cell-index encoding (compactc _descriptor_9)",
+      "synthetic": true
+    }
+  ],
+  "cells": [
+    {
+      "index": 0,
+      "name": "COUNTER",
+      "compactName": "counter",
+      "descriptor": "d0",
+      "initial": { "kind": "uint", "value": "0" }
+    }
+  ],
+  "circuits": [
+    {
+      "sourceName": "SET-COUNTER",
+      "compactName": "set_counter",
+      "returnType": "[]",
+      "returnDescriptor": null,
+      "publicInputs": [
+        {
+          "name": "NEW-VALUE",
+          "compactName": "new_value",
+          "descriptor": "d0",
+          "wire": "wire-0001",
+          "order": 0
+        }
+      ],
+      "wires": [
+        {
+          "id": "wire-0001",
+          "type": "Uint<64>",
+          "role": "public-input",
+          "storage": "linkage",
+          "constant": null,
+          "name": "new_value",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0002",
+          "type": "Uint<64>",
+          "role": "ledger",
+          "storage": "ledger",
+          "constant": null,
+          "name": "counter",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0003",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        }
+      ],
+      "body": [
+        {
+          "step": "eval",
+          "into": "wire-0003",
+          "expr": { "kind": "reference", "wire": "wire-0001" }
+        },
+        {
+          "step": "query-write",
+          "cell": 0,
+          "descriptor": "d0",
+          "valueWire": "wire-0003"
+        },
+        { "step": "return", "wire": null }
+      ],
+      "transcriptOrder": [
+        {
+          "seq": 0,
+          "kind": "input",
+          "wire": "wire-0001",
+          "descriptor": "d0"
+        },
+        {
+          "seq": 1,
+          "kind": "query-write",
+          "cell": 0,
+          "stepIndex": "body[1]"
+        },
+        { "seq": 2, "kind": "return", "stepIndex": "body[2]" }
+      ],
+      "status": "ready",
+      "unavailable": null
+    }
+  ],
+  "costModel": {
+    "runtime": "@midnight-ntwrk/compact-runtime@0.16.0",
+    "model": "onchain-runtime-v3 CostModel.initialCostModel",
+    "accrual": "queryLedgerState-only",
+    "note": "gasCost accrues exclusively inside queryLedgerState; pure evaluation is cost-free. Lane E reproduces gasCost by interpreting body steps in order through the runtime."
+  },
+  "notes": []
+}

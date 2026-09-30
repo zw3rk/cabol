@@ -1,0 +1,79 @@
+{
+  "format": "cabol-midnight-exec-ir",
+  "execIrVersion": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "VECTOR-BOUNDARY",
+  "compactContract": "vector_boundary",
+  "status": "ready",
+  "descriptors": [
+    { "compactType": "Bytes<8>", "kind": "bytes", "id": "d0", "length": 8 }
+  ],
+  "cells": [],
+  "circuits": [
+    {
+      "sourceName": "RUN",
+      "compactName": "run",
+      "returnType": "Bytes<8>",
+      "returnDescriptor": "d0",
+      "publicInputs": [
+        {
+          "name": "PUBLIC-VECTOR",
+          "compactName": "public_vector",
+          "descriptor": "d0",
+          "wire": "wire-0001",
+          "order": 0
+        }
+      ],
+      "wires": [
+        {
+          "id": "wire-0001",
+          "type": "Bytes<8>",
+          "role": "public-input",
+          "storage": "linkage",
+          "constant": null,
+          "name": "public_vector",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0002",
+          "type": "Bytes<8>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        }
+      ],
+      "body": [
+        {
+          "step": "eval",
+          "into": "wire-0002",
+          "expr": { "kind": "reference", "wire": "wire-0001" }
+        },
+        {
+          "step": "return",
+          "wire": "wire-0002",
+          "returnType": "Bytes<8>",
+          "returnDescriptor": "d0"
+        }
+      ],
+      "transcriptOrder": [
+        {
+          "seq": 0,
+          "kind": "input",
+          "wire": "wire-0001",
+          "descriptor": "d0"
+        },
+        { "seq": 1, "kind": "return", "stepIndex": "body[1]" }
+      ],
+      "status": "ready",
+      "unavailable": null
+    }
+  ],
+  "costModel": {
+    "runtime": "@midnight-ntwrk/compact-runtime@0.16.0",
+    "model": "onchain-runtime-v3 CostModel.initialCostModel",
+    "accrual": "queryLedgerState-only",
+    "note": "gasCost accrues exclusively inside queryLedgerState; pure evaluation is cost-free. Lane E reproduces gasCost by interpreting body steps in order through the runtime."
+  },
+  "notes": []
+}

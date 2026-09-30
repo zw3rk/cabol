@@ -15950,6 +15950,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
         `Assoc
           [
             ("midnightIr", artifact "contract.midnight-ir.json");
+            ("midnightExec", artifact "contract.midnight-exec.json");
             ("midnightAbi", artifact midnight_abi_artifact_name);
             ("compact", artifact "contract.compact");
             ("directZkirPlan", artifact "contract.direct-zkir-plan.json");
@@ -16187,6 +16188,9 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
   let compact_source = Compact_gen.render ir in
   let midnight_abi = midnight_abi ~backend_mode ir in
   let ir_file = Filename.concat output_dir "contract.midnight-ir.json" in
+  let midnight_exec_file =
+    Filename.concat output_dir "contract.midnight-exec.json"
+  in
   let midnight_abi_file = Filename.concat output_dir midnight_abi_artifact_name in
   let compact_file = Filename.concat output_dir "contract.compact" in
   let direct_zkir_plan_file =
@@ -16290,6 +16294,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
       ~raw_artifact_json:direct_zkir_raw_artifact_json
   in
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson ir));
+  write_file midnight_exec_file (Exec_ir_emit.render ir);
   write_file midnight_abi_file midnight_abi;
   write_file compact_file compact_source;
   write_file direct_zkir_plan_file direct_zkir_plan;

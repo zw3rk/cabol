@@ -1,0 +1,36 @@
+{
+  "format": "cabol-midnight-exec-ir",
+  "execIrVersion": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "MAP-INSERT-ABI",
+  "compactContract": "map_insert_abi",
+  "status": "partial",
+  "descriptors": [],
+  "cells": [],
+  "circuits": [
+    {
+      "sourceName": "UPDATE-BALANCE",
+      "compactName": "update_balance",
+      "returnType": "[]",
+      "returnDescriptor": null,
+      "publicInputs": [],
+      "wires": [],
+      "body": [],
+      "transcriptOrder": [],
+      "status": "unavailable",
+      "unavailable": {
+        "reason": "exec-ir-cells-unavailable",
+        "detail": "unknown-compact-type: Map<Bytes<32>, Uint<64>>"
+      }
+    }
+  ],
+  "costModel": {
+    "runtime": "@midnight-ntwrk/compact-runtime@0.16.0",
+    "model": "onchain-runtime-v3 CostModel.initialCostModel",
+    "accrual": "queryLedgerState-only",
+    "note": "gasCost accrues exclusively inside queryLedgerState; pure evaluation is cost-free. Lane E reproduces gasCost by interpreting body steps in order through the runtime."
+  },
+  "notes": [
+    { "code": "unknown-compact-type", "detail": "Map<Bytes<32>, Uint<64>>" }
+  ]
+}
