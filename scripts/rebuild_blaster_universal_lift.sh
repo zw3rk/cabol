@@ -208,7 +208,10 @@ if full_completion is None:
     fail("runner log has no terminal completion record")
 core, extensions = blaster_status._split_stamp(full_provenance)
 deep_pin = extensions.get("deepPin")
-tool_identity = extensions.get("toolIdentity")
+# G2 P1-3: toolIdentity is a REQUIRED_STAMP_KEYS member of the full stamp
+# (post C-INT the _split_stamp extensions carry only deepPin), so read it from
+# the full provenance record like the classifier does.
+tool_identity = full_provenance.get("toolIdentity")
 if not isinstance(deep_pin, dict):
     fail("runner log stamp lacks the deepPin closure section (pre-C1 runner?)")
 if not isinstance(tool_identity, dict):
@@ -297,8 +300,17 @@ runner_env() {
   # never set — CabolBlaster.UniversalLift must be runner-allowlisted as the
   # UL-evidence target (post-C1); a runner that does not allowlist it fails
   # here and the bank defers honestly instead of sealing unallowed evidence.
+  #
+  # The runner's mandatory UL-evidence env (G2 P1-2): the deep-pin bank being
+  # rebuilt (arg $1), the resolved pinned Nix proof tools, and the exact cabol
+  # generator executable that produced the staged project. Without these the
+  # runner exits before building and every UL rebuild dies fail-closed.
+  local bank_num=$1
   local arr=()
   arr+=(BLASTER_LAKE_TIMEOUT_SECONDS="$LAKE_TIMEOUT")
+  arr+=(BLASTER_DEEP_PIN_BANK="$bank_num")
+  arr+=(BLASTER_NIX_PROOF_TOOLS="$PROOF_TOOLS")
+  arr+=(BLASTER_GENERATOR="$CABOL")
   if [ "$PREP_CEK_ON" = "1" ]; then
     # CEK fast path: must patch PlutusCore source, so build project-local
     # (REUSE=0 — the runner refuses to patch the shared workspace cache).
@@ -371,7 +383,7 @@ for entry in "${RESIDUAL_BANKS[@]}"; do
   # workspace's .lake/build (captured from the log); in project-local mode it
   # lives under the project's own .lake/build.
   set +e
-  mapfile -d '' -t arr < <(runner_env)
+  mapfile -d '' -t arr < <(runner_env "$num")
   env "${arr[@]}" \
     "$RUNNER" "$project" CabolBlaster.UniversalLift > "$log" 2>&1
   rc=$?

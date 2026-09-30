@@ -21,13 +21,12 @@ built with the real ``blaster_provenance.build_provenance``/``build_completion``
 (the real ``seal_tool_identity`` law included: the synthetic repo is a real git
 repo and ``generatorRevision`` is sealed from its HEAD/porcelain state); the
 product receipts are published by the real ``write_blaster_evidence_receipt.py``
-writer; the UL receipt is assembled exactly per the production
-``rebuild_blaster_universal_lift.sh`` ``write_success_receipt`` recipe (real
-``_parse_sealed_log``/``_split_stamp``/``_deep_pin_live_reason`` helpers), with
-one deviation forced by the post-C-INT stamp shape: ``toolIdentity`` is read
-from the full stamp (a REQUIRED_STAMP_KEYS member, not an extension — the
-production script's extension lookup predates the C-INT union; recorded as a
-C4 finding). Classification runs the real ``blaster_status``
+writer; the UL receipt is published by the REAL production UL receipt writer —
+the embedded ``write_success_receipt`` program of
+``rebuild_blaster_universal_lift.sh``, extracted byte-identically and run over
+the real stamped log (its bash ``cp`` preamble for the stable per-bank
+olean/log copies is replicated in the fixture because the test seam has no
+bash function context). Classification runs the real ``blaster_status``
 ``classify_receipt_evidence`` / ``classify_universal_lift_receipt`` /
 ``classify_row``.
 
@@ -65,13 +64,16 @@ seam was dropped (the nix fake is back to the plain C1/C2
 regression asserting the REAL writer and REAL classifier agree over the
 REAL modules.
 
-Related finding: ``rebuild_blaster_universal_lift.sh`` ``write_success_receipt``
-reads ``toolIdentity`` from the ``_split_stamp`` extensions dict, which post
-C-INT only ever contains ``deepPin`` (``STAMP_EXTENSION_KEYS``), so the
-production UL receipt writer refuses every post-C1 stamp
-("stamp lacks the toolIdentity section"). This suite assembles the UL receipt
-with the same production recipe but reads ``toolIdentity`` from the full stamp
-(post-C-INT ``REQUIRED_STAMP_KEYS`` member).
+Related finding (RESOLVED by the G2 lane A corrective, 2026-09-30):
+``rebuild_blaster_universal_lift.sh`` ``write_success_receipt`` used to read
+``toolIdentity`` from the ``_split_stamp`` extensions dict, which post C-INT
+only ever contains ``deepPin`` (``STAMP_EXTENSION_KEYS``), so the production
+UL receipt writer refused every post-C1 stamp ("stamp lacks the toolIdentity
+section") and this suite had to mirror the recipe with the corrected lookup.
+The G2 fix reads ``toolIdentity`` from the full stamp (the REQUIRED_STAMP_KEYS
+member) exactly like the classifier; this suite now publishes its UL receipt
+through the real production writer program and pins that with a real
+stamp → real receipt positive.
 """
 from __future__ import annotations
 
@@ -80,6 +82,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -88,6 +91,32 @@ from pathlib import Path
 from unittest import mock
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+
+REBUILD_SCRIPT = SCRIPT_DIR / "rebuild_blaster_universal_lift.sh"
+
+
+def extract_production_ul_writer_script() -> str:
+    """Extract the embedded ``write_success_receipt`` Python program from the
+    REAL ``rebuild_blaster_universal_lift.sh`` (the production UL receipt
+    writer, G2 P1-3). Fails loudly if extraction loses a load-bearing token,
+    so a script rewrite cannot silently degrade this seam into a stub."""
+    text = REBUILD_SCRIPT.read_text(encoding="utf-8")
+    anchor = text.index("write_success_receipt()")
+    start = text.index("<<'PY'", anchor) + len("<<'PY'")
+    end = text.index("\nPY\n", start)
+    body = text[start:end]
+    for token in (
+        "universallift-rebuild-v2",
+        'full_provenance.get("toolIdentity")',
+        "_deep_pin_live_reason",
+        "UNIVERSAL_LIFT_TARGET",
+    ):
+        if token not in body:
+            raise RuntimeError(
+                f"production UL writer extraction lost load-bearing token "
+                f"{token!r}"
+            )
+    return body
 
 # Byte-identical copies of the real implementations placed at their production
 # locations inside each synthetic repo, then imported from there.
@@ -102,6 +131,79 @@ COPIED_SCRIPTS = (
 
 OTHER_REVISION = "c" * 40
 UL_TARGET = "CabolBlaster.UniversalLift"
+
+# Prelude run ahead of the extracted production UL writer in the subprocess:
+# applies the suite's standard pinned-Nix seam (the same fake as
+# ``fake_nix_proof_tools`` — only the /nix/store path law and ``nix path-info``
+# are faked; shape validation, live lake/flake hashing, and sealed-vs-recorded
+# root equality stay real) to the fresh interpreter's ``blaster_provenance``
+# module. ``sys.argv[1:9]`` remain the writer's own arguments; ``sys.argv[9]``
+# is the fixture's proof-tools root.
+PRODUCTION_WRITER_PRELUDE = '''\
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(sys.argv[1]) / "scripts"))
+import blaster_provenance
+
+_proof_tools_root = Path(sys.argv[9])
+_fake_store = Path("/nix/store") / (
+    "00000000000000000000000000000000-cabol-blaster-proof-tools"
+)
+
+_original_validate = blaster_provenance.validate_proof_tool
+
+
+def _relaxed_validate(identity):
+    clone = json.loads(json.dumps(identity))
+    clone["proofToolsPath"] = str(_fake_store)
+    clone["lakePath"] = str(_fake_store / "bin/lake")
+    clone["lakeResolvedPath"] = str(_fake_store / "bin/lake")
+    return _original_validate(clone)
+
+
+def _fake_current(repo):
+    return _proof_tools_root
+
+
+def _relaxed_verify(identity, *, repo=None):
+    _relaxed_validate(identity)
+    root = Path(identity["proofToolsPath"])
+    lake = Path(identity["lakePath"])
+    resolved = Path(identity["lakeResolvedPath"])
+    if not root.is_dir() or lake.resolve() != resolved:
+        raise blaster_provenance.ProvenanceError(
+            "sealed pinned Nix proof tool is missing or changed"
+        )
+    if (
+        not resolved.is_file()
+        or resolved.is_symlink()
+        or blaster_provenance.sha256_file(resolved) != identity["lakeSha256"]
+    ):
+        raise blaster_provenance.ProvenanceError(
+            "sealed pinned Lake binary is missing or changed"
+        )
+    verification_root = (
+        repo.resolve(strict=True) if repo is not None else Path.cwd().resolve()
+    )
+    blaster_provenance._verify_file(
+        identity["flakeNix"], verification_root, "proofTool.flakeNix"
+    )
+    blaster_provenance._verify_file(
+        identity["flakeLock"], verification_root, "proofTool.flakeLock"
+    )
+    if _proof_tools_root != root:
+        raise blaster_provenance.ProvenanceError(
+            "sealed proof tool is not the current pinned Nix flake output"
+        )
+    return identity
+
+
+blaster_provenance.validate_proof_tool = _relaxed_validate
+blaster_provenance.current_official_proof_tools = _fake_current
+blaster_provenance.verify_live_proof_tool = _relaxed_verify
+'''
 
 AXIOM_MODULE = "CabolBlaster.Theorems"
 AXIOM_NAME = "check_theorem"
@@ -692,13 +794,20 @@ class SealedFixtureRepo:
         return self.read_receipt(fixture_id)
 
     def publish_ul_receipt(self) -> dict:
-        """Assemble the UL receipt per the production write_success_receipt recipe.
+        """Seal one UL run with the real stamp code, then publish the receipt
+        with the REAL production writer (G2 P1-3 positive seam).
 
-        Mirrors rebuild_blaster_universal_lift.sh: parse the sealed runner log
-        with the real helpers, live-check the deepPin closure, require exactly
-        the UL target, and bind the fresh olean digest. toolIdentity is read
-        from the full stamp (post-C-INT REQUIRED_STAMP_KEYS member; the
-        production script's extensions lookup predates the union — C4 finding).
+        The runner is emulated up to the sealed log (build_provenance /
+        build_completion / format_* — the same seam the product side uses);
+        everything after the log is the production ``write_success_receipt``
+        program extracted byte-identically from the real
+        ``rebuild_blaster_universal_lift.sh`` and executed over the real
+        stamp. Since the G2 fix that program reads ``toolIdentity`` from the
+        full stamp exactly like the classifier, so no fixture-side
+        reconciliation remains. The bash ``cp`` preamble (stable per-bank
+        olean/log copies under ``<workdir>/oleans/``) is replicated here
+        because the test seam has no bash function context; the receipt binds
+        the stable copies exactly as production does.
         """
         bp, bs = self.bp, self.bs
         with fake_nix_proof_tools(bp, self.proof_tools_root):
@@ -739,7 +848,6 @@ class SealedFixtureRepo:
         deep_pin = extensions.get("deepPin")
         if not isinstance(deep_pin, dict):
             raise RuntimeError("UL stamp lacks the deepPin extension")
-        tool_identity = full_provenance["toolIdentity"]
         # Fixture premise guard: since WO-C-INT2 the writer seals the
         # closureDigest with the classifier's own frozen formula, so a healthy
         # stack live-verifies the freshly sealed closure (reason None) with no
@@ -752,38 +860,47 @@ class SealedFixtureRepo:
         )
         if full_completion["targets"] != [bs.UNIVERSAL_LIFT_TARGET]:
             raise RuntimeError("UL completion targets must be exactly [UL]")
-        olean_sha = sha256_file(self.ul_olean)
-        if olean_sha != full_completion["theoremObject"]["sha256"]:
+        if sha256_file(self.ul_olean) != full_completion["theoremObject"]["sha256"]:
             raise RuntimeError("fresh olean differs from the sealed theorem object")
-        receipt = {
-            "schemaVersion": 2,
-            "evidenceFormat": "universallift-rebuild-v2",
-            "theoremRole": "universal-lift",
-            "id": self.UL_FID,
-            "cabolHash": sha256_file(self.ul_source),
-            "generatedInputs": {
-                "manifest": full_provenance["projectManifest"],
-                "leanSources": full_provenance["leanSources"],
-            },
-            "deepPinClosure": deep_pin["closureDigest"],
-            "buildInputs": full_provenance["buildInputs"],
-            "dependencies": full_provenance["dependencies"],
-            "proofTool": full_provenance["proofTool"],
-            "toolIdentity": tool_identity,
-            "commandTarget": bs.UNIVERSAL_LIFT_TARGET,
-            "logPath": self.ul_log.relative_to(self.root).as_posix(),
-            "logDigest": sha256_file(self.ul_log),
-            "completion": full_completion,
-            "theoremObject": olean_sha,
-            "recordedAt": "2026-09-30T00:00:00Z",
-            "formalMethodsOnly": True,
-        }
-        out = self.evidence / f"{self.UL_FID}-universallift.json"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(
-            json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+
+        # Publish via the real production writer (see docstring). The subprocess
+        # prelude applies this suite's standard nix seam (fake_nix_proof_tools
+        # is an in-process patch; the writer's _split_stamp core-validates the
+        # stamp, which re-validates the proof-tool identity in a fresh
+        # interpreter) ahead of the byte-identical writer program.
+        stable_dir = self.root / "ul-writer-stable" / "oleans"
+        stable_dir.mkdir(parents=True, exist_ok=True)
+        stable_olean = stable_dir / f"{self.UL_FID}.UniversalLift.olean"
+        stable_log = stable_dir / f"{self.UL_FID}-universallift.log"
+        shutil.copyfile(self.ul_olean, stable_olean)
+        shutil.copyfile(self.ul_log, stable_log)
+        prelude = PRODUCTION_WRITER_PRELUDE
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                prelude + extract_production_ul_writer_script(),
+                str(self.root),
+                str(self.evidence / f"{self.UL_FID}-universallift.json"),
+                self.UL_FID,
+                self.BANK,
+                Path(self.UL_REL).name,
+                str(stable_olean),
+                str(stable_log),
+                "c4 production-writer UL positive (real stamp, real writer)",
+                str(self.proof_tools_root),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
         )
-        return receipt
+        if proc.returncode != 0:
+            raise RuntimeError(
+                "production UL writer refused the real stamp: "
+                f"{(proc.stdout.strip() or proc.stderr.strip())}"
+            )
+        return self.read_ul_receipt()
 
     # -- snapshot / restore ------------------------------------------------------
 
@@ -982,6 +1099,30 @@ class EvidenceMutationTests(unittest.TestCase):
         self.assertEqual("Valid", row["result"])
         self.assertEqual("product-closed", row["status"])
 
+    def test_ul_receipt_published_by_production_writer(self) -> None:
+        """G2 P1-3: the canonical UL receipt is published by the REAL
+        production ``write_success_receipt`` program over the real stamp —
+        real stamp → real receipt, no fixture-side assembly — and carries the
+        production shape (absolute bound stable-log path; toolIdentity sealed
+        verbatim from the full stamp, the P1-3 fixed lookup)."""
+        receipt = self.fx.read_ul_receipt()
+        bound = Path(receipt["logPath"])
+        self.assertTrue(
+            bound.is_absolute(), "production writer binds an absolute log path"
+        )
+        self.assertEqual(
+            self.fx.root / "ul-writer-stable" / "oleans", bound.parent
+        )
+        self.assertTrue(bound.is_file())
+        self.assertEqual(
+            receipt["logDigest"], sha256_file(bound), "bound log digest is live"
+        )
+        self.assertEqual(
+            self.fx.git_head,
+            receipt["toolIdentity"]["generatorRevision"]["gitRevision"],
+        )
+        self.assertFalse(receipt["toolIdentity"]["generatorRevision"]["dirty"])
+
     def test_finding_deep_pin_closure_digest_formula_divergence(self) -> None:
         """WO-C-INT2 regression (2026-09-30): unified deepPin closureDigest formula.
 
@@ -1163,9 +1304,29 @@ class EvidenceMutationTests(unittest.TestCase):
         verdict = self.assert_product_demoted(expect="stale")
         self.assertIn("disagrees", verdict.reason or "")
 
-    # -- product path: extra-target completion (freeze §2) ---------------------------
+    # -- product path: extra-target completion (freeze §2, G2 amendment) --------------
 
     def test_product_extra_target_completion_stale(self) -> None:
+        """G2 P1-1 amended freeze: the negative is an UNDECLARED extra target
+        (zero undeclared extras). A manifest-declared extra is honest — pinned
+        by the multi-target declared positive below."""
+        self.fx.restore()
+        self.fx.publish_product_receipt(
+            self.fx.PRODUCT_FID,
+            self.fx.product_source,
+            self.fx.project_ctf,
+            self.fx.patches["ctf04"],
+            self.fx.product_log_ctf,
+            self.fx.axiom_log_ctf,
+            targets=["CabolBlaster.Theorems", "CabolBlaster.NotManifestDeclared"],
+        )
+        verdict = self.assert_product_demoted(expect="stale")
+        self.assertIn("manifest-declared", verdict.reason or "")
+
+    def test_product_multi_target_declared_completion_valid_and_row_closes(self) -> None:
+        """G2 P1-1 positive: a manifest-declared multi-target completion is the
+        pipeline's honest strict-default shape (≥1 *.Theorems, all declared)
+        and must classify Valid AND close the row at both seams."""
         self.fx.restore()
         self.fx.publish_product_receipt(
             self.fx.PRODUCT_FID,
@@ -1176,8 +1337,24 @@ class EvidenceMutationTests(unittest.TestCase):
             self.fx.axiom_log_ctf,
             targets=["CabolBlaster.Theorems", "CabolBlaster.Spec"],
         )
+        receipt = self.fx.read_receipt(self.fx.PRODUCT_FID)
+        verdict = self.classify_product(receipt, self.fx.product_source)
+        self.assertEqual("Valid", verdict.result, verdict.reason)
+        self.assertIsNone(verdict.reason)
+        row = self.product_row()
+        self.assertTrue(row["productClosed"])
+        self.assertEqual("Valid", row["result"])
+        self.assertEqual("product-closed", row["status"])
+
+    def test_product_log_append_only_tamper_stale(self) -> None:
+        """G2 P3-1: the sealed logDigest is re-verified live (mirror of the UL
+        path) — appending lines to the bound proof log demotes even though the
+        stamp and completion records still parse (records-only trust hole)."""
+        self.fx.restore()
+        with open(self.fx.product_log_ctf, "a", encoding="utf-8") as fh:
+            fh.write("appended tamper line (records intact)\n")
         verdict = self.assert_product_demoted(expect="stale")
-        self.assertIn("zero extras", verdict.reason or "")
+        self.assertIn("log digest", verdict.reason or "")
 
     def test_product_undeclared_theorems_target_stale(self) -> None:
         self.fx.restore()
@@ -1270,7 +1447,11 @@ class EvidenceMutationTests(unittest.TestCase):
                 fx.scripts / "blaster_provenance.py"
             ).write_text("# mutated provenance implementation\n", encoding="utf-8"),
             "generator binary": lambda: fx.generator.write_bytes(b"mutated generator\n"),
-            "proof log": lambda: fx.ul_log.write_text("tampered\n", encoding="utf-8"),
+            # The production writer binds the receipt to the stable per-bank
+            # log copy (receipt["logPath"]); mutate THAT bound log.
+            "proof log": lambda: Path(
+                fx.read_ul_receipt()["logPath"]
+            ).write_text("tampered\n", encoding="utf-8"),
             "theorem object": lambda: fx.ul_olean.write_bytes(b"tampered olean\n"),
             "deep-pin source": lambda: (fx.deep_pin / "Lift.lean").write_text(
                 "-- mutated deep-pin module\n", encoding="utf-8"
@@ -1399,14 +1580,17 @@ class EvidenceMutationTests(unittest.TestCase):
     def test_ul_stamp_missing_deep_pin_section_stale(self) -> None:
         self.fx.restore()
         receipt = self.fx.read_ul_receipt()
-        lines = self.fx.ul_log.read_text(encoding="utf-8").splitlines()
+        # The production writer binds the receipt to the stable per-bank log
+        # copy; rewrite the stamp in THAT bound log.
+        bound_log = Path(receipt["logPath"])
+        lines = bound_log.read_text(encoding="utf-8").splitlines()
         for index, line in enumerate(lines):
             if line.startswith(self.bp.STAMP_PREFIX):
                 record = json.loads(line[len(self.bp.STAMP_PREFIX):])
                 record.pop("deepPin", None)
                 lines[index] = self.bp.STAMP_PREFIX + self.bp.canonical_json(record)
-        self.fx.ul_log.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        receipt["logDigest"] = sha256_file(self.fx.ul_log)
+        bound_log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        receipt["logDigest"] = sha256_file(bound_log)
         state = self.assert_ul_demoted(receipt)
         self.assertIn("deepPin", state.reason or "")
 
