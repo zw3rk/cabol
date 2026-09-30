@@ -44,10 +44,11 @@
         "scripts/test_blaster_ctf_strict.sh",
         "scripts/test_blaster_ctf_strict_driver.sh"
       ],
-      "status": "running",
-      "resultCommit": null,
-      "verdict": null,
-      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6"
+      "status": "integrated",
+      "resultCommit": "8f04507e2ef1fd6b4147539f1c238a18901ccf0c",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "cc7080f7d"
     },
     "B-ENV": {
       "wo": "WO-B-ENV.md",
@@ -60,10 +61,11 @@
         "scripts/test_blaster_ctf_prep_cek_matrix_unit.sh",
         "test/blaster_prep_cek/fake_ctf_driver.sh"
       ],
-      "status": "running",
-      "resultCommit": null,
-      "verdict": null,
-      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6"
+      "status": "integrated",
+      "resultCommit": "3718563c61f1f7912ef7e12d3f79a8eea0617cee",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "566c0566e"
     },
     "B-HB": {
       "wo": "WO-B-HB.md",
@@ -75,10 +77,11 @@
         "scripts/test_blaster_product_integrity_structural.sh",
         "flake.nix"
       ],
-      "status": "running",
-      "resultCommit": null,
-      "verdict": null,
-      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6"
+      "status": "integrated",
+      "resultCommit": "8db00a7d5353f94ecf81a60fb72202a0eca3fcf6",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "6e6e8e254"
     },
     "B-CAP": {
       "wo": "WO-B-CAP.md",
@@ -90,10 +93,11 @@
         "scripts/test_blaster_direct_matrix.sh",
         "scripts/test_blaster_direct_matrix_caps.sh"
       ],
-      "status": "running",
-      "resultCommit": null,
-      "verdict": null,
-      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6"
+      "status": "integrated",
+      "resultCommit": "068357d54",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "fac90154b"
     },
     "B-ID": {
       "wo": null,
