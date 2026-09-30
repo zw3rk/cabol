@@ -53,11 +53,6 @@ function inAcl(path: string, acl: string[]): boolean {
   return acl.some((a) => (a.endsWith("/") ? path.startsWith(a) : path === a));
 }
 
-const D_GATE = (exe: string) => (wt: string) => [
-  "-c",
-  `cd ${wt} && timeout 600 nix develop -c dune build -j 1 test/${exe}.exe && timeout 300 nix develop -c dune exec -j 1 -- test/${exe}.exe && timeout 1500 nix develop -c dune exec -j 1 -- test/test_blaster_theorem.exe -runner sequential`,
-];
-
 const LANES: LaneSpec[] = [
   {
     lane: "D-INT",
@@ -325,7 +320,7 @@ return {
     return `${o.lane}: ACL+trailer+porcelain held; bash ${spec === undefined ? "" : spec.gateArgs(spec.worktree).join(" ")} → exit 0`;
   }),
   notCovered: [
-    "the ctf-08 theorem-domain hypothesis awaits supervisor + Muse G3 review before the campaign proof revision freezes",
+    "the revised ctf-08 hypothesis pins (changed by P2-2) await supervisor review at integration",
     "no Lean proof runs (structural/behavioral tests only)",
   ],
 };
