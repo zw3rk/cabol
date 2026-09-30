@@ -3010,9 +3010,9 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"compact-managed-zkir"|} experimental_manifest;
   assert_contains "experimental manifest records supported direct handoff mode"
     {|"experimental-direct-handoff"|} experimental_manifest;
-  assert_contains "experimental manifest records unavailable modes"
-    {|"unavailableModes": [|} experimental_manifest;
-  assert_contains "experimental manifest records unavailable official mode"
+  assert_contains "experimental manifest records empty unavailable modes"
+    {|"unavailableModes": []|} experimental_manifest;
+  assert_contains "experimental manifest records supported official mode"
     {|"official-direct-zkir"|} experimental_manifest;
   assert_contains "experimental manifest does not claim official zkir"
     {|"officialZkir": false|} experimental_manifest;
@@ -3044,18 +3044,20 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   in
   assert_bool "official direct backend should fail closed"
     (Cabol_midnight.Backend.has_errors official);
-  assert_has_diagnostic "MIDNIGHT-BACKEND-MODE-UNAVAILABLE"
+  assert_has_diagnostic "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED"
+    official.diagnostics;
+  assert_has_diagnostic "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY"
     official.diagnostics;
   let official_manifest =
     read_file (Filename.concat official_dir "contract.midnight-artifacts.json")
   in
   assert_contains "official manifest records requested mode"
     {|"backendMode": "official-direct-zkir"|} official_manifest;
-  assert_contains "official manifest records unavailable status"
-    {|"backendModeStatus": "unavailable"|} official_manifest;
-  assert_contains "official manifest records no effective mode"
-    {|"effectiveBackendMode": null|} official_manifest;
-  assert_contains "official manifest records official direct unavailable"
+  assert_contains "official manifest records selected status"
+    {|"backendModeStatus": "selected"|} official_manifest;
+  assert_contains "official manifest records effective mode"
+    {|"effectiveBackendMode": "official-direct-zkir"|} official_manifest;
+  assert_contains "official manifest records official direct not trusted"
     {|"officialDirectAvailable": false|} official_manifest;
   assert_contains "official manifest records official readiness"
     {|"officialDirectBackendReadiness": {|} official_manifest;
@@ -3157,13 +3159,13 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     official_manifest;
   assert_contains "official readiness records unpinned grammar"
     {|"officialGrammarPinned": false|} official_manifest;
-  assert_contains "official readiness records serializer unavailable"
-    {|"officialSerializerImplemented": false|} official_manifest;
+  assert_contains "official readiness records serializer implemented"
+    {|"officialSerializerImplemented": true|} official_manifest;
   assert_contains "official readiness records AST count"
     {|"officialTextAstBuiltCount": 1|} official_manifest;
   assert_contains "official readiness records AST circuit"
     {|"officialTextAstCircuits": [ "commit" ]|} official_manifest;
-  assert_contains "official readiness records serializer blocker"
+  assert_not_contains "official readiness drops implemented serializer blocker"
     {|"official-zkir-serializer-unimplemented"|} official_manifest;
   assert_contains "official readiness records binary key blocker"
     {|"binary-zkir-key-lifecycle-unimplemented"|} official_manifest;
@@ -3273,8 +3275,14 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   let diagnostics =
     read_file (Filename.concat official_dir "diagnostics.json")
   in
-  assert_contains "official diagnostics persist unavailable code"
-    {|"code": "MIDNIGHT-BACKEND-MODE-UNAVAILABLE"|} diagnostics
+  assert_contains "official diagnostics persist gate-failure code"
+    {|"code": "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED"|} diagnostics;
+  assert_contains "official diagnostics persist availability code"
+    {|"code": "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY"|} diagnostics;
+  assert_contains "official gate failure lands in configuration phase"
+    {|"phase": "configuration"|} diagnostics;
+  assert_contains "official availability names the supported subset"
+    {|Supported subset: transcript-path circuits|} diagnostics
 
 let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
   let program = parse_pure_hash_commitment () in
@@ -3474,7 +3482,7 @@ let test_midnight_official_direct_proof_tool_contract_metadata _ =
     {|"requiredOutputs": [|} manifest;
   assert_contains "configured proof tool records binary output"
     {|"binary-zkir"|} manifest;
-  assert_contains "configured proof tool keeps serializer blocker"
+  assert_not_contains "configured proof tool drops implemented serializer blocker"
     {|"official-zkir-serializer-unimplemented"|} manifest;
   assert_contains "configured proof tool keeps official zkir false"
     {|"officialZkir": false|} manifest;
@@ -4628,6 +4636,8 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   let program = parse_pure_hash_commitment () in
   let pin = verified_official_serializer_pin () in
   let serializer_script = Midnight_test_support.serializer_script in
+  (* Lane X item 2: $2 is the serializer-owned .bzkir; the fake tool
+     writes keys only. *)
   let success_proof_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -4635,12 +4645,10 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
      \  exit 0\n\
      fi\n\
      if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
-     \  bzkir=\"${2%.zkir}.bzkir\"\n\
-     \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
-     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$bzkir\"\n\
+     \  mkdir -p \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
      \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
      \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
-     \  printf 'generated %s %s %s\\n' \"$bzkir\" \"$3\" \"$4\"\n\
+     \  printf 'generated %s %s\\n' \"$3\" \"$4\"\n\
      \  exit 0\n\
      fi\n\
      printf 'unexpected proof arguments: %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" >&2\n\
@@ -9854,10 +9862,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         ~binary_tool_name:"zkir"
         ~version_probe_command:"zkir --version"
         ~compile_command:
-          "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
+          "zkir compile <official-zkir-binary> <prover-key-output> <verifier-key-output>"
         ~supported_cli_subcommands:[ "compile" ]
-        ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
-        ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+        ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json"; ".bzkir" ]
+        ~generated_output_extensions:[ ".prover"; ".verifier" ]
         ~verified_official:true ()
     in
     let compile_with_scripts ?program_override ?ir_override ?proof_runner_script
@@ -10813,7 +10821,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     assert_contains "unpinned proof index records untrusted generated rows"
       {|"generationStatus": "generated-current-untrusted"|}
       unpinned_tool_proof_index;
-    assert_bool "unpinned proof tool still writes generated binary zkir"
+    assert_bool "unpinned proof tool run keeps serializer-written binary zkir"
       (Sys.file_exists
          (Filename.concat unpinned_tool_dir
             "direct-zkir/official/commit.bzkir"));
@@ -10851,11 +10859,20 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       {|"officialZkir": false|} invalid_tool_manifest;
     assert_contains "invalid proof index keeps official false"
       {|"officialZkir": false|} invalid_tool_proof_index;
-    assert_bool "invalid proof tool pin does not write binary zkir"
+    assert_bool "invalid proof tool pin keeps serializer-written binary zkir"
+      (Sys.file_exists
+         (Filename.concat invalid_tool_dir
+            "direct-zkir/official/commit.bzkir"));
+    assert_bool "invalid proof tool pin does not write prover key"
       (not
          (Sys.file_exists
             (Filename.concat invalid_tool_dir
-               "direct-zkir/official/commit.bzkir")));
+               "direct-zkir/official/commit.prover")));
+    assert_bool "invalid proof tool pin does not write verifier key"
+      (not
+         (Sys.file_exists
+            (Filename.concat invalid_tool_dir
+               "direct-zkir/official/commit.verifier")));
     let invalid_proof_tool_command_pin =
       Cabol_midnight.Backend.make_official_proof_tool_pin
         ~pin_kind:"official-proof-tool-command-contract"
@@ -10913,11 +10930,21 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       {|"officialZkir": false|} invalid_tool_command_manifest;
     assert_contains "invalid proof tool command proof index keeps official false"
       {|"officialZkir": false|} invalid_tool_command_proof_index;
-    assert_bool "invalid proof tool command pin does not write binary zkir"
+    assert_bool
+      "invalid proof tool command pin keeps serializer-written binary zkir"
+      (Sys.file_exists
+         (Filename.concat invalid_tool_command_dir
+            "direct-zkir/official/commit.bzkir"));
+    assert_bool "invalid proof tool command pin does not write prover key"
       (not
          (Sys.file_exists
             (Filename.concat invalid_tool_command_dir
-               "direct-zkir/official/commit.bzkir")));
+               "direct-zkir/official/commit.prover")));
+    assert_bool "invalid proof tool command pin does not write verifier key"
+      (not
+         (Sys.file_exists
+            (Filename.concat invalid_tool_command_dir
+               "direct-zkir/official/commit.verifier")));
     assert_bool "invalid proof tool command pin does not run configured tool"
       (not (Sys.file_exists invalid_tool_command_marker));
     let assert_mismatched_proof_tool_contract_pin case_id ~contract_name
@@ -10989,10 +11016,17 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         {|"officialZkir": false|} manifest;
       assert_contains (case_id ^ " proof index keeps official false")
         {|"officialZkir": false|} proof_index;
-      assert_bool (case_id ^ " does not write binary zkir")
+      assert_bool (case_id ^ " keeps serializer-written binary zkir")
+        (Sys.file_exists
+           (Filename.concat dir "direct-zkir/official/commit.bzkir"));
+      assert_bool (case_id ^ " does not write prover key")
         (not
            (Sys.file_exists
-              (Filename.concat dir "direct-zkir/official/commit.bzkir")));
+              (Filename.concat dir "direct-zkir/official/commit.prover")));
+      assert_bool (case_id ^ " does not write verifier key")
+        (not
+           (Sys.file_exists
+              (Filename.concat dir "direct-zkir/official/commit.verifier")));
       assert_bool (case_id ^ " does not run configured tool")
         (not (Sys.file_exists marker))
     in
@@ -13256,8 +13290,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_not_contains "verified replay clears unverified success blocker"
     "official-success-disabled-unverified-proof-runner-contract"
     verified_replay_manifest;
-  assert_not_contains "verified replay clears unavailable diagnostic"
-    "MIDNIGHT-BACKEND-MODE-UNAVAILABLE" verified_replay_manifest;
+  assert_not_contains "verified replay clears gate-failure diagnostic"
+    "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED" verified_replay_manifest;
+  assert_not_contains "verified replay clears availability diagnostic"
+    "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY" verified_replay_manifest;
   assert_contains "verified proof index records trusted success"
     {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
     verified_replay_proof_index;
@@ -20867,10 +20903,20 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} version_manifest;
   assert_contains "external proof version failure keeps raw zkir false"
     {|"rawZkirEmitted": false|} version_manifest;
-  assert_bool "external proof version failure does not write bzkir"
+  assert_bool "external proof version failure keeps serializer-written bzkir"
+    (Sys.file_exists
+       (Filename.concat version_dir "direct-zkir/official/commit.bzkir"));
+  assert_bool "external proof version failure does not write prover key"
     (not
        (Sys.file_exists
-          (Filename.concat version_dir "direct-zkir/official/commit.bzkir")));
+          (Filename.concat version_dir "direct-zkir/official/commit.prover")));
+  assert_bool "external proof version failure does not write verifier key"
+    (not
+       (Sys.file_exists
+          (Filename.concat version_dir
+             "direct-zkir/official/commit.verifier")));
+  (* Lane X item 2: the tool owns keys only — this scenario now omits the
+     verifier key (the bzkir is serializer-owned and pre-exists). *)
   let missing_output_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -20880,7 +20926,6 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
      \  mkdir -p \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
      \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
-     \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
      \  exit 0\n\
      fi\n\
      exit 31\n"
@@ -20897,8 +20942,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "external proof missing output records validation failure"
     {|"externalProofToolArtifactValidationStatus": "external-artifact-validation-failed"|}
     missing_manifest;
-  assert_contains "external proof missing output records missing bzkir"
-    {|"official-proof-tool-missing-output:direct-zkir/official/commit.bzkir"|}
+  assert_contains "external proof missing output records missing verifier"
+    {|"official-proof-tool-missing-output:direct-zkir/official/commit.verifier"|}
     missing_manifest;
   assert_contains "external proof missing output records check failure"
     {|"checkStatus": "missing-output"|} missing_manifest;
@@ -22248,8 +22293,8 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"candidateIsOfficialZkir": false|} official_text;
   assert_contains "official text candidate records unpinned grammar"
     {|"officialGrammarPinned": false|} official_text;
-  assert_contains "official text candidate records serializer unavailable"
-    {|"officialSerializerImplemented": false|} official_text;
+  assert_contains "official text candidate records serializer implemented"
+    {|"officialSerializerImplemented": true|} official_text;
   assert_contains "official text candidate records serializer blockers"
     {|"officialSerializerBlockers": [|} official_text;
   assert_contains "official text candidate records grammar blocker"
@@ -22423,7 +22468,7 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"serializerPinProvided": false|} manifest;
   assert_contains "manifest summary records candidate is not official"
     {|"candidateIsOfficialZkir": false|} manifest;
-  assert_contains "manifest summary records serializer blocker"
+  assert_not_contains "manifest summary drops implemented serializer blocker"
     {|"official-zkir-serializer-unimplemented"|} manifest;
   assert_contains "manifest records official text candidate file status"
     {|"directZkirOfficialTextCandidateFileStatus": [|} manifest;
@@ -22495,7 +22540,7 @@ let test_midnight_official_serializer_pin_validation _ =
     "compile-many"
   ],
   "acceptedInputExtensions": [ ".zkir", ".zkir.map.json", ".json" ],
-  "generatedOutputExtensions": [ ".zkir", ".zkir.map.json" ],
+  "generatedOutputExtensions": [ ".zkir", ".zkir.map.json", ".bzkir" ],
   "verifiedOfficial": true
 }
 |}
@@ -22620,7 +22665,7 @@ let test_midnight_official_serializer_pin_validation _ =
       ?(validation_command = "zkir mock-compile <candidate>")
       ?(supported_cli_subcommands = [ "mock-compile" ])
       ?(accepted_input_extensions = [ ".zkir"; ".zkir.map.json"; ".json" ])
-      ?(generated_output_extensions = [ ".zkir"; ".zkir.map.json" ])
+      ?(generated_output_extensions = [ ".zkir"; ".zkir.map.json"; ".bzkir" ])
       () =
     Printf.sprintf
       {|
@@ -22772,6 +22817,11 @@ let test_midnight_official_serializer_pin_validation _ =
     "generated-output-extensions-missing-zkir-map-json"
     (selected_serializer_command_pin_json
        ~generated_output_extensions:[ ".zkir" ] ());
+  assert_pin_validation_failure
+    "serializer command pin requires bzkir output suffix"
+    "generated-output-extensions-missing-bzkir"
+    (selected_serializer_command_pin_json
+       ~generated_output_extensions:[ ".zkir"; ".zkir.map.json" ] ());
   assert_pin_validation_failure
     "verified serializer command pin must match selected source URI"
     "verified-pin-source-uri-not-selected-external-contract"
@@ -23315,9 +23365,9 @@ let test_midnight_official_serializer_pin_validation _ =
     verified_serializer_manifest;
   assert_contains "verified serializer pin finalizes format contract"
     {|"officialFormatFinalized": true|} verified_serializer_manifest;
-  assert_contains "verified serializer pin does not implement serializer"
-    {|"officialSerializerImplemented": false|} verified_serializer_manifest;
-  assert_contains "readiness still blocks missing serializer implementation"
+  assert_contains "verified serializer pin records implemented serializer"
+    {|"officialSerializerImplemented": true|} verified_serializer_manifest;
+  assert_not_contains "readiness drops implemented serializer blocker"
     {|"official-zkir-serializer-unimplemented"|}
     verified_serializer_manifest;
   assert_contains "verified serializer pin keeps official zkir false"
@@ -23406,10 +23456,10 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "sourceRepositoryRef": "ledger-8:b3551952593f44e82308ca4802bfb849453ea199",
   "binaryToolName": "zkir",
   "versionProbeCommand": "zkir --version",
-  "compileCommand": "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>",
+  "compileCommand": "zkir compile <official-zkir-binary> <prover-key-output> <verifier-key-output>",
   "supportedCliSubcommands": [ "compile" ],
-  "acceptedInputExtensions": [ ".zkir", ".zkir.map.json", ".json" ],
-  "generatedOutputExtensions": [ ".bzkir", ".prover", ".verifier" ],
+  "acceptedInputExtensions": [ ".zkir", ".zkir.map.json", ".json", ".bzkir" ],
+  "generatedOutputExtensions": [ ".prover", ".verifier" ],
   "verifiedOfficial": true
 }
 |}
@@ -23516,10 +23566,11 @@ let test_midnight_official_proof_tool_pin_validation _ =
       ?(binary_tool_name = "zkir")
       ?(version_probe_command = "zkir --version")
       ?(compile_command =
-        "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>")
+        "zkir compile <official-zkir-binary> <prover-key-output> <verifier-key-output>")
       ?(supported_cli_subcommands = [ "compile" ])
-      ?(accepted_input_extensions = [ ".zkir"; ".zkir.map.json"; ".json" ])
-      ?(generated_output_extensions = [ ".bzkir"; ".prover"; ".verifier" ])
+      ?(accepted_input_extensions =
+        [ ".zkir"; ".zkir.map.json"; ".json"; ".bzkir" ])
+      ?(generated_output_extensions = [ ".prover"; ".verifier" ])
       () =
     Printf.sprintf
       {|
@@ -23703,6 +23754,33 @@ let test_midnight_official_proof_tool_pin_validation _ =
     "compile-command-missing-verifier-key-output-placeholder"
     (selected_proof_tool_command_pin_json
        ~compile_command:"zkir compile <official-zkir-text> <prover-key-output>" ());
+  assert_pin_validation_failure
+    "proof tool command pin requires an IR input placeholder"
+    "compile-command-missing-ir-input-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir compile <prover-key-output> <verifier-key-output>" ());
+  assert_pin_validation_failure
+    "proof tool command pin rejects ambiguous IR input placeholders"
+    "compile-command-ambiguous-ir-input-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir compile <official-zkir-binary> <official-zkir-text> \
+          <prover-key-output> <verifier-key-output>"
+       ());
+  assert_pin_validation_failure
+    "proof tool command pin requires bzkir input suffix"
+    "accepted-input-extensions-missing-bzkir"
+    (selected_proof_tool_command_pin_json
+       ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ] ());
+  assert_pin_validation_success
+    "proof tool command pin accepts legacy text input placeholder"
+    "official-proof-tool-command-contract"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir compile <official-zkir-text> <prover-key-output> \
+          <verifier-key-output>"
+       ());
   assert_pin_validation_failure
     "proof tool command pin requires declared compile subcommand"
     "supported-cli-subcommands-missing-compile"
@@ -63984,6 +64062,7 @@ let test_defect_e13_compile_template_glued_placeholder_substituted _ =
          <verifier-key-output>"
       ~tool_command:"/opt/zkir"
       ~text_zkir:"/out/contract.zkir"
+      ~binary_zkir:"/out/contract.bzkir"
       ~prover_key:"/out/prover.key"
       ~verifier_key:"/out/verifier.key"
   in
@@ -63995,6 +64074,30 @@ let test_defect_e13_compile_template_glued_placeholder_substituted _ =
     (Printf.sprintf "E-13 no angle-bracket placeholder survives; command was:\n%s"
        command)
     (count_sub "<official-zkir-text>" command = 0)
+
+(* Lane X item 2: the binary input placeholder substitutes to the
+   serializer-owned bzkir path. *)
+let test_defect_e13_compile_template_binary_placeholder_substituted _ =
+  let command =
+    Cabol_midnight.Backend.official_proof_tool_compile_command
+      ~template:
+        "zkir compile <official-zkir-binary> <prover-key-output> \
+         <verifier-key-output>"
+      ~tool_command:"/opt/zkir"
+      ~text_zkir:"/out/contract.zkir"
+      ~binary_zkir:"/out/contract.bzkir"
+      ~prover_key:"/out/prover.key"
+      ~verifier_key:"/out/verifier.key"
+  in
+  assert_bool
+    (Printf.sprintf
+       "binary placeholder substitutes to the bzkir path; command was:\n%s"
+       command)
+    (count_sub "'/out/contract.bzkir'" command > 0);
+  assert_bool
+    (Printf.sprintf "no angle-bracket placeholder survives; command was:\n%s"
+       command)
+    (count_sub "<official-zkir-binary>" command = 0)
 
 (* DEF-E-14: the "invalid-json" verdict must come only from the JSON parse
    itself. Pre-fix, the whole validation body shared one `with exn ->`/`with _`
@@ -64188,6 +64291,8 @@ let defect_remediation_e1_tests =
     >:: test_defect_e12_proof_runner_pin_template_is_executed;
     "E-13 compile template glued placeholder substituted"
     >:: test_defect_e13_compile_template_glued_placeholder_substituted;
+    "compile template binary placeholder substituted"
+    >:: test_defect_e13_compile_template_binary_placeholder_substituted;
   ]
 
 (* DEF-E-15: a promotion that fails part-way must roll back the circuits it
@@ -69443,6 +69548,8 @@ let mzk_n_proof_probe_ok =
    printf 'unexpected: %s\\n' \"$1\" >&2\n\
    exit 31\n"
 
+(* Lane X item 2: $2 is the serializer-owned .bzkir; the fake tool
+   writes keys only. *)
 let mzk_n_proof_compile_ok =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -69450,9 +69557,7 @@ let mzk_n_proof_compile_ok =
   \  exit 0\n\
    fi\n\
    if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
-  \  bzkir=\"${2%.zkir}.bzkir\"\n\
-  \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
-  \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$bzkir\"\n\
+  \  mkdir -p \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
   \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
   \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
   \  exit 0\n\
@@ -69595,7 +69700,10 @@ let test_midnight_mzk_n_proof_tool_probe_invoke _ =
   let promotion =
     mzk_n_succeeded_promotion
       ~paths:
-        [ Cabol_midnight.Backend.official_direct_artifact_path "commit" "zkir" ]
+        [
+          Cabol_midnight.Backend.official_direct_artifact_path "commit" "zkir";
+          Cabol_midnight.Backend.official_direct_artifact_path "commit" "bzkir";
+        ]
       ()
   in
   let with_input label f =
@@ -69604,6 +69712,10 @@ let test_midnight_mzk_n_proof_tool_probe_invoke _ =
       Cabol_midnight.Backend.official_direct_artifact_path "commit" "zkir"
     in
     let zkir_full = Filename.concat dir zkir_rel in
+    let bzkir_rel =
+      Cabol_midnight.Backend.official_direct_artifact_path "commit" "bzkir"
+    in
+    let bzkir_full = Filename.concat dir bzkir_rel in
     let rec mkdir_p path =
       if not (Sys.file_exists path) then (
         mkdir_p (Filename.dirname path);
@@ -69611,6 +69723,8 @@ let test_midnight_mzk_n_proof_tool_probe_invoke _ =
     in
     mkdir_p (Filename.dirname zkir_full);
     write_text_file zkir_full "candidate-zkir\n";
+    (* Lane X item 2: the lifecycle consumes the serializer-owned bzkir. *)
+    write_text_file bzkir_full "serializer-bzkir\n";
     let script = mzk_n_write_tool_script dir in
     f dir script
   in
@@ -69690,9 +69804,7 @@ let test_midnight_mzk_n_proof_tool_probe_invoke _ =
           \  exit 0\n\
            fi\n\
            if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
-          \  bzkir=\"${2%.zkir}.bzkir\"\n\
-          \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
-          \  : > \"$bzkir\"\n\
+          \  mkdir -p \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
           \  : > \"$3\"\n\
           \  : > \"$4\"\n\
           \  exit 0\n\
@@ -69732,7 +69844,8 @@ let test_midnight_mzk_n_proof_tool_probe_invoke _ =
             "zkir compile <official-zkir-text> <prover-key-output> \
              <verifier-key-output>"
           ~supported_cli_subcommands:[ "compile" ]
-          ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+          ~accepted_input_extensions:
+            [ ".zkir"; ".zkir.map.json"; ".json"; ".bzkir" ]
           ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
           ~verified_official:false ()
       in
@@ -70530,6 +70643,11 @@ let test_midnight_mzk_n_proof_tool_strategies _ =
   in
   mkdir_p (Filename.dirname zkir_full);
   write_text_file zkir_full "candidate-zkir\n";
+  let bzkir_rel =
+    Cabol_midnight.Backend.official_direct_artifact_path "commit" "bzkir"
+  in
+  let bzkir_full = Filename.concat out_dir bzkir_rel in
+  write_text_file bzkir_full "serializer-bzkir\n";
   let empty_tool =
     mzk_n_write_tool_script out_dir "tool-empty-output"
       "#!/bin/sh\n\
@@ -70538,16 +70656,16 @@ let test_midnight_mzk_n_proof_tool_strategies _ =
       \  exit 0\n\
        fi\n\
        if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
-      \  bzkir=\"${2%.zkir}.bzkir\"\n\
-      \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
-      \  : > \"$bzkir\"\n\
+      \  mkdir -p \"$(dirname \"$3\")\" \"$(dirname \"$4\")\"\n\
       \  : > \"$3\"\n\
       \  : > \"$4\"\n\
       \  exit 0\n\
        fi\n\
        exit 31\n"
   in
-  let out_promotion = mzk_n_succeeded_promotion ~paths:[ zkir_rel ] () in
+  let out_promotion =
+    mzk_n_succeeded_promotion ~paths:[ zkir_rel; bzkir_rel ] ()
+  in
   let out_config =
     mzk_n_proof_tool_config ~command:empty_tool ~version_arg:"--fake-version" ()
   in
@@ -71201,6 +71319,501 @@ let midnight_map_blocked_state_tests =
     "MZK-K undeclared map base rejected"
     >:: test_midnight_undeclared_map_base_rejected;
   ]
+
+(* Lane X item 1: OCaml JSON→bzkir serializer byte-equality.
+
+   Minor:0 goldens are the deployed-line JS reference bytes
+   (@midnight-ntwrk/zkir-v2@2.1.1 jsonIrToBinary over the live
+   official-text candidates); equality here is the byte-equality bar.
+   Minor:1 goldens are implementation-pinned (the deployed line rejects
+   IR 2.1, so no JS reference exists); V1 correctness rests on the
+   pinned-tree spec plus the R12 real-tool audit digest match
+   (commit: text d7f8d21a… → bzkir 915bab14…) and the independent
+   minor1/ implementation agreement — see the Lane X dossier. *)
+
+let midnight_bzkir_expected_circuits =
+  [
+    ("privacy_bulletin_board", [ "clear_message"; "post_message" ]);
+    ("pure_hash_commitment", [ "commit" ]);
+    ("scalar_public_return", [ "identity" ]);
+    ("field_public_return", [ "run" ]);
+    ("ledger_group_leaf_read", [ "read_balance" ]);
+    ("ledger_read_abi", [ "read_status" ]);
+    ("disclosed_scalar_ledger_write", [ "set_counter" ]);
+    ("vector_boundary", [ "run" ]);
+    ("r7_inspect_replacing", [ "run" ]);
+    ("map_insert_abi", [ "update_balance" ]);
+  ]
+
+(* (family, circuit, minor:0 sha256, minor:1 sha256). *)
+let midnight_bzkir_pinned_digests =
+  [
+    ( "privacy_bulletin_board",
+      "post_message",
+      "403d464881a9f18a5a09f2c6c78e546883eb2d765e0520648fc56b389a58a03b",
+      "cd928bf6ad2cf8b936453c4e6400398def45f70a1b288cf1cc26f1b504411c5a"
+    );
+    ( "privacy_bulletin_board",
+      "clear_message",
+      "88097b3f91b74e78e25d86a6e0c6dba8773870e9f32a018cecc283be0c50b832",
+      "2a09f6d3bde7911c8c99ea15ae777e5b3589b3e6b65682086b8cd6ee356ae8f0"
+    );
+    ( "pure_hash_commitment",
+      "commit",
+      "984cb8059c0b032041ec83ab3c7c457be2a9678f125c28fb9260d7bac64a2023",
+      "915bab14373d456f43ea6196618bf3a6d5220b7df76133b72569fe5b78e3ab66"
+    );
+    ( "scalar_public_return",
+      "identity",
+      "7f46cdd735d627cfe4049faaba8fa869da3dc45a783891ab3474914eaf40086e",
+      "b560aaf84e77d4a09031466907ca82007f4cee66d7c285eb97f9112f3bc40c7c"
+    );
+    ( "field_public_return",
+      "run",
+      "bc5a0ef2c3fe4f074e1b5dedda73c5fb9ac9e2b872f998f278737c90f1439b91",
+      "d6133e120e6a7bf5f9ba8d19a68ece9a9e521d0932ca02ed5fb812d69083ad29"
+    );
+    ( "ledger_group_leaf_read",
+      "read_balance",
+      "14357a4822fde91583abf96b32b19bf6fb57da7f0029ad0abb734d8eb2e6d15b",
+      "fc95ac04f25172e42c74db422a68e7020289c1d9b43e5844267a75a10d99a3a2"
+    );
+    ( "ledger_read_abi",
+      "read_status",
+      "f24477d93eeb928c2129950bb1095548ff41c474e0bcbaeec7688d5a74237cbb",
+      "9a1f7e869349ad504cc10a5e3db63836b8299f28862ff143846a56bb272da60e"
+    );
+    ( "disclosed_scalar_ledger_write",
+      "set_counter",
+      "b6f175e5ba2d7880bc4ad451e2bfc6f2ca968a699b019144777a1899b10484b3",
+      "b160e32f4f38795cafcbb4ed9904e3db4b66111af13b466f93d54bb235e210ea"
+    );
+    ( "vector_boundary",
+      "run",
+      "7f46cdd735d627cfe4049faaba8fa869da3dc45a783891ab3474914eaf40086e",
+      "b560aaf84e77d4a09031466907ca82007f4cee66d7c285eb97f9112f3bc40c7c"
+    );
+    ( "r7_inspect_replacing",
+      "run",
+      "249e69b83a9039d4d580b4ebbe86bc08280db8df5467edcfce476f264616c9e5",
+      "4d673c6ef62a2109dbf1d193ab233a6ce4d9209ceb881acaf137ef1985d968ad"
+    );
+    ( "map_insert_abi",
+      "update_balance",
+      "2a44191f30d1b63b00f41c3efba5beb189ff3307e69fc8f4475284503d1673f4",
+      "17c666988cf9ff05089f61e68a90a47f7b07f86c1c14bb4359bb21d50393ac6b"
+    );
+  ]
+
+let midnight_bzkir_vector_digests =
+  [
+    ( "vec-arith",
+      "8dcb5eafbd99bce40df0d5817044b56d329331491d8cda54c432877602fc9d8d"
+    );
+    ( "vec-ec",
+      "c406452b0e15ce23a5a263635d2660afa4dc27dd9b0d13d3e884cbbe27461ec5"
+    );
+    ( "vec-align",
+      "2a5128fafd32a216980be8cc8925fbdd5fa3c7f811cc65c5b47a68295b53651a"
+    );
+  ]
+
+let midnight_bzkir_ir_minor () =
+  match Sys.getenv_opt "CABOL_MIDNIGHT_IR_MINOR" with
+  | Some value when String.trim value = "0" -> 0
+  | _ -> 1
+
+let midnight_bzkir_candidate_rows family =
+  let program = parse_midnight_golden family (family ^ ".cabol") in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  match Cabol_midnight.Direct_zkir_emit.official_text_json ir with
+  | `Assoc fields -> (
+      match List.assoc_opt "circuits" fields with
+      | Some (`List rows) -> rows
+      | _ ->
+          assert_failure (family ^ ": official text has no circuits rows"))
+  | _ -> assert_failure (family ^ ": official text is not an object")
+
+let midnight_bzkir_row_string name row =
+  match row with
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with
+      | Some (`String value) -> Some value
+      | _ -> None)
+  | _ -> None
+
+let midnight_bzkir_row_ready row =
+  match row with
+  | `Assoc fields -> (
+      match List.assoc_opt "officialIrSourceJsonCandidateReady" fields with
+      | Some (`Bool value) -> value
+      | _ -> false)
+  | _ -> false
+
+(* Lane X item 3: midnight-js consumable package emission.
+
+   The backend emits contract/index.js (bundled Lane E executor +
+   exec-IR), zkir//keys/ (serializer/lifecycle artifacts when the
+   official pipeline produced them), and compiler/contract-info.json
+   (honest CABOL identity + per-circuit availability) on every compile. *)
+
+let midnight_package_executor_pins =
+  [
+    ( "descriptors.mjs",
+      "d58e1d21718d24d931c00a4dbd7137a0b741448418aceeaaa1acf3ae420ec4e1" );
+    ( "runner.mjs",
+      "7cd38de2d3ade0cbb8d8c5265b8c426f6a22f1c36e07c214952fc87a831c315a" );
+    ( "contract.mjs",
+      "1c0ca41c65b9e4d5888dd0fa60e90c088f9b9f5230e27484b6831d7b263bd9e2" );
+  ]
+
+let test_midnight_lane_x_digest_probe _ =
+  match Cabol_midnight.Replay_file.ledger_map_lookup_artifacts () with
+  | Error errors ->
+      assert_failure ("artifacts failed: " ^ String.concat "," errors)
+  | Ok (midnight_abi, official_text) ->
+      let abi_digest =
+        Cabol_midnight.Replay_file.json_sha256_status_json
+          ~name:"ledger-map-lookup.midnight-abi.json" midnight_abi
+        |> Yojson.Safe.to_string
+      in
+      let evidence_digest =
+        Cabol_midnight.Replay_file.sha256_status_json
+          ~name:"ledger-map-lookup.official-direct-map-evidence.json"
+          official_text
+        |> Yojson.Safe.to_string
+      in
+      Printf.printf "DIGEST abi=%s\n%!" abi_digest;
+      Printf.printf "DIGEST evidence=%s\n%!" evidence_digest;
+      write_text_file "/tmp/lane-x-ledger-map-lookup-official-text.json"
+        official_text
+
+let test_midnight_js_package_emitted _ =
+  (* Embedded executor sources are byte-exact Lane E files. *)
+  List.iter
+    (fun (name, content) ->
+      let expected = List.assoc name midnight_package_executor_pins in
+      assert_equal ~msg:("embedded executor " ^ name ^ " sha256") expected
+        (Cabol_common.Sha256.hex_string content))
+    Cabol_midnight.Midnight_js_package.executor_sources;
+  assert_equal ~msg:"module executor pins match test pins"
+    midnight_package_executor_pins
+    Cabol_midnight.Midnight_js_package.executor_source_digests;
+  let minor =
+    match Sys.getenv_opt "CABOL_MIDNIGHT_IR_MINOR" with
+    | Some value when String.trim value = "0" -> 0
+    | _ -> 1
+  in
+  let info_suffix =
+    if minor = 0 then ".minor0.json.golden" else ".minor1.json.golden"
+  in
+  List.iter
+    (fun family ->
+      let program = parse_midnight_golden family (family ^ ".cabol") in
+      let output_dir = make_temp_dir ("cabol_midnight_package_" ^ family) in
+      let _result =
+        Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+          ~output_dir program
+      in
+      let index_js =
+        read_file (Filename.concat output_dir "contract/index.js")
+      in
+      let info =
+        read_file (Filename.concat output_dir "compiler/contract-info.json")
+      in
+      assert_equal ~msg:(family ^ ": contract/index.js bytes")
+        (read_file
+           (project_file
+              (Filename.concat (midnight_golden_dir family)
+                 "package.index.js.golden")))
+        index_js;
+      assert_equal ~msg:(family ^ ": contract-info.json bytes")
+        (read_file
+           (project_file
+              (Filename.concat (midnight_golden_dir family)
+                 ("package.contract-info" ^ info_suffix))))
+        info;
+      (* No tools configured: entrypoint + metadata exist, the proof
+         bundle is honestly absent. *)
+      assert_bool (family ^ ": zkir dir exists")
+        (Sys.file_exists (Filename.concat output_dir "zkir"));
+      assert_bool (family ^ ": keys dir exists")
+        (Sys.file_exists (Filename.concat output_dir "keys"));
+      assert_contains (family ^ ": compiler name is CABOL")
+        {|"name": "CABOL"|} info;
+      assert_contains (family ^ ": compiler version is CABOL's")
+        {|"version": "cabol-0.1.0"|} info;
+      assert_not_contains (family ^ ": no compactc identity") "compactc"
+        (String.lowercase_ascii info);
+      assert_contains (family ^ ": witnesses are dapp-provided")
+        {|"witnesses": "not-included-dapp-provided"|} info;
+      assert_contains (family ^ ": proof bundle unavailable")
+        {|"proofBundleAvailable": false|} info)
+    [ "privacy_bulletin_board"; "pure_hash_commitment" ]
+
+let test_midnight_js_package_official_populates_proof_bundle _ =
+  (* Official-direct with fake tools: the serializer writes real bzkir
+     (byte-equal to the serializer goldens) and the tool writes keys;
+     the package bundles both as trusted. *)
+  let minor =
+    match Sys.getenv_opt "CABOL_MIDNIGHT_IR_MINOR" with
+    | Some value when String.trim value = "0" -> 0
+    | _ -> 1
+  in
+  let bzkir_suffix = if minor = 0 then ".bzkir.golden" else ".minor1.bzkir.golden" in
+  let family = "privacy_bulletin_board" in
+  let program = parse_midnight_golden family (family ^ ".cabol") in
+  let output_dir = make_temp_dir "cabol_midnight_package_official" in
+  let serializer = Filename.concat output_dir "fake-midnight-zkir-serializer" in
+  let proof_tool = Filename.concat output_dir "fake-midnight-proof-tool" in
+  write_executable serializer Midnight_test_support.serializer_script;
+  write_executable proof_tool Midnight_test_support.proof_tool_script;
+  let serializer_config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:serializer ~version_arg:"--fake-version" ()
+  in
+  let proof_config =
+    Cabol_midnight.Backend.make_official_proof_tool_config
+      ~command:proof_tool ~version_arg:"--fake-version"
+      ~contract_pin:
+        (Midnight_test_support.verified_official_proof_tool_pin ())
+      ()
+  in
+  let _result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:(verified_official_serializer_pin ())
+      ~official_serializer_tool_config:serializer_config
+      ~official_proof_tool_config:proof_config ~output_dir program
+  in
+  List.iter
+    (fun circuit ->
+      let packaged =
+        read_file
+          (Filename.concat output_dir ("zkir/" ^ circuit ^ ".bzkir"))
+      in
+      assert_equal ~msg:(circuit ^ ": packaged bzkir matches serializer golden")
+        (read_file
+           (project_file
+              (Filename.concat (midnight_golden_dir family)
+                 ("zkir." ^ circuit ^ bzkir_suffix))))
+        packaged;
+      let prover =
+        read_file
+          (Filename.concat output_dir ("keys/" ^ circuit ^ ".prover"))
+      in
+      assert_bool (circuit ^ ": packaged prover key is tool output")
+        (String.starts_with ~prefix:"fake-prover:" prover);
+      let verifier =
+        read_file
+          (Filename.concat output_dir ("keys/" ^ circuit ^ ".verifier"))
+      in
+      assert_bool (circuit ^ ": packaged verifier key is tool output")
+        (String.starts_with ~prefix:"fake-verifier:" verifier))
+    [ "post_message"; "clear_message" ];
+  let info =
+    read_file (Filename.concat output_dir "compiler/contract-info.json")
+  in
+  assert_contains "official package proof bundle available"
+    {|"proofBundleAvailable": true|} info;
+  assert_contains "official package circuits trusted"
+    {|"trustedForCurrentCompile": true|} info
+
+
+let test_midnight_zkir_binary_serializer_matches_golden _ =
+  let minor = midnight_bzkir_ir_minor () in
+  let golden_suffix =
+    if minor = 0 then ".bzkir.golden" else ".minor1.bzkir.golden"
+  in
+  List.iter
+    (fun (family, expected_circuits) ->
+      let rows = midnight_bzkir_candidate_rows family in
+      let ready =
+        rows
+        |> List.filter_map (fun row ->
+               if midnight_bzkir_row_ready row then
+                 midnight_bzkir_row_string "compactName" row
+               else None)
+        |> List.sort String.compare
+      in
+      assert_equal
+        ~msg:(family ^ ": ready candidate set changed")
+        (List.sort String.compare expected_circuits)
+        ready;
+      List.iter
+        (fun circuit ->
+          let row =
+            rows
+            |> List.find_opt (fun row ->
+                   midnight_bzkir_row_string "compactName" row
+                   = Some circuit)
+            |> Option.get
+          in
+          let candidate =
+            match
+              midnight_bzkir_row_string
+                "officialIrSourceJsonCandidateText" row
+            with
+            | Some text -> text
+            | None ->
+                assert_failure
+                  (family ^ "/" ^ circuit ^ ": ready candidate has no text")
+          in
+          let bytes =
+            match
+              Cabol_midnight.Zkir_binary_emit.serialize_json_text candidate
+            with
+            | Ok bytes -> bytes
+            | Error err ->
+                assert_failure
+                  (family ^ "/" ^ circuit ^ ": serializer failed: "
+                  ^ Cabol_midnight.Zkir_binary_emit.error_to_string err)
+          in
+          let golden_path =
+            project_file
+              (Filename.concat
+                 (midnight_golden_dir family)
+                 ("zkir." ^ circuit ^ golden_suffix))
+          in
+          assert_equal ~msg:(family ^ "/" ^ circuit ^ ": bzkir bytes")
+            (read_file golden_path) bytes;
+          let expected_digest =
+            midnight_bzkir_pinned_digests
+            |> List.find_opt (fun (fam, circ, _, _) ->
+                   String.equal fam family && String.equal circ circuit)
+            |> Option.map (fun (_, _, minor0, minor1) ->
+                   if minor = 0 then minor0 else minor1)
+            |> Option.get
+          in
+          assert_equal
+            ~msg:(family ^ "/" ^ circuit ^ ": bzkir sha256")
+            expected_digest
+            (Cabol_common.Sha256.hex_string bytes))
+        expected_circuits)
+    midnight_bzkir_expected_circuits;
+  (* Synthetic vectors cover the 13 ops no golden family emits, every
+     SCALE-compact arm, every alignment shape, and field-immediate edges
+     (zero, modulus-1, negative). Reference bytes are node jsonIrToBinary
+     output, pinned as goldens. *)
+  List.iter
+    (fun (name, expected_digest) ->
+      let dir = midnight_golden_dir "zkir_serializer_vectors" in
+      let input =
+        read_file (project_file (Filename.concat dir (name ^ ".zkir.json")))
+      in
+      let bytes =
+        match Cabol_midnight.Zkir_binary_emit.serialize_json_text input with
+        | Ok bytes -> bytes
+        | Error err ->
+            assert_failure
+              (name ^ ": serializer failed: "
+              ^ Cabol_midnight.Zkir_binary_emit.error_to_string err)
+      in
+      assert_equal ~msg:(name ^ ": bzkir bytes")
+        (read_file
+           (project_file (Filename.concat dir (name ^ ".bzkir.golden"))))
+        bytes;
+      assert_equal ~msg:(name ^ ": bzkir sha256") expected_digest
+        (Cabol_common.Sha256.hex_string bytes))
+    midnight_bzkir_vector_digests
+
+let test_midnight_zkir_binary_serializer_fails_closed _ =
+  let check name input expected_code =
+    match Cabol_midnight.Zkir_binary_emit.serialize_json_text input with
+    | Ok _ -> assert_failure (name ^ ": expected failure, got bytes")
+    | Error err ->
+        assert_equal ~msg:(name ^ ": failure code") expected_code err.code
+  in
+  let circuit instructions =
+    Printf.sprintf
+      {|{"version": {"major": 2, "minor": 0}, "do_communications_commitment": true, "num_inputs": 1, "instructions": [%s]}|}
+      (String.concat "," instructions)
+  in
+  check "not-json" "{oops" "json-parse-error";
+  check "top-level-array" "[]" "json-shape-invalid";
+  check "version-missing"
+    {|{"num_inputs": 1, "do_communications_commitment": true, "instructions": []}|}
+    "json-field-missing";
+  check "version-major"
+    {|{"version": {"major": 1, "minor": 0}, "do_communications_commitment": true, "num_inputs": 1, "instructions": []}|}
+    "unhandled-version";
+  check "version-minor"
+    {|{"version": {"major": 2, "minor": 2}, "do_communications_commitment": true, "num_inputs": 1, "instructions": []}|}
+    "unhandled-version";
+  check "unknown-op" (circuit [ {|{"op": "teleport", "var": 0}|} ]) "unknown-op";
+  check "missing-operand"
+    (circuit [ {|{"op": "copy"}|} ])
+    "json-field-missing";
+  check "operand-type"
+    (circuit [ {|{"op": "copy", "var": "0"}|} ])
+    "operand-invalid";
+  check "operand-range"
+    (circuit [ {|{"op": "copy", "var": 4294967296}|} ])
+    "operand-out-of-range";
+  check "operand-negative"
+    (circuit [ {|{"op": "copy", "var": -1}|} ])
+    "operand-out-of-range";
+  check "imm-odd-hex"
+    (circuit [ {|{"op": "load_imm", "imm": "abc"}|} ])
+    "imm-invalid";
+  check "imm-non-hex"
+    (circuit [ {|{"op": "load_imm", "imm": "zz"}|} ])
+    "imm-invalid";
+  check "imm-too-long"
+    (circuit
+       [ Printf.sprintf {|{"op": "load_imm", "imm": "%s"}|} (String.make 66 '0')
+       ])
+    "imm-invalid";
+  check "imm-modulus"
+    (circuit
+       [ Printf.sprintf {|{"op": "load_imm", "imm": "%s"}|} (String.make 64 'f')
+       ])
+    "imm-invalid";
+  check "guard-type"
+    (circuit [ {|{"op": "public_input", "guard": "x"}|} ])
+    "operand-invalid";
+  check "alignment-tag"
+    (circuit
+       [ {|{"op": "persistent_hash", "alignment": [{"tag": "blob", "value": {}}], "inputs": []}|}
+       ])
+    "alignment-invalid";
+  check "alignment-atom-tag"
+    (circuit
+       [ {|{"op": "persistent_hash", "alignment": [{"tag": "atom", "value": {"tag": "blob"}}], "inputs": []}|}
+       ])
+    "alignment-invalid";
+  check "alignment-length-range"
+    (circuit
+       [ {|{"op": "persistent_hash", "alignment": [{"tag": "atom", "value": {"tag": "bytes", "length": 524288}}], "inputs": []}|}
+       ])
+    "alignment-length-out-of-range";
+  (* Unknown object fields are ignored (serde default), not rejected. *)
+  (match
+     Cabol_midnight.Zkir_binary_emit.serialize_json_text
+       (circuit
+          [
+            {|{"op": "copy", "var": 0, "cabolNote": "ignored", "sourceRef": {"a": 1}}|};
+          ])
+   with
+  | Ok _ -> ()
+  | Error err ->
+      assert_failure
+        ("extra-fields: expected success, got "
+        ^ Cabol_midnight.Zkir_binary_emit.error_to_string err));
+  (* Negative immediates negate mod the field modulus (upstream
+     field_deser semantics): -1 is r-1, 33 bytes on the wire: 23 tag + 1
+     num_inputs + 1 do_cc + 1 veclen + 1 op + 33 imm = 60. *)
+  (match
+     Cabol_midnight.Zkir_binary_emit.serialize_json_text
+       (circuit [ {|{"op": "load_imm", "imm": "-01"}|} ])
+   with
+  | Ok bytes ->
+      assert_equal ~msg:"negative imm wire length" 60 (String.length bytes)
+  | Error err ->
+      assert_failure
+        ("negative-imm: expected success, got "
+        ^ Cabol_midnight.Zkir_binary_emit.error_to_string err))
+
 
 let suite =
   "Midnight backend"
@@ -72505,6 +73118,14 @@ let suite =
          >:: test_midnight_exit_perform_outside_loop_is_diagnostic;
          "irsource worklist lowering (MZK-O R9)"
          >::: midnight_mzk_o_r9_tests;
+         "ocaml bzkir serializer matches golden"
+         >:: test_midnight_zkir_binary_serializer_matches_golden;
+         "ocaml bzkir serializer fails closed"
+         >:: test_midnight_zkir_binary_serializer_fails_closed;
+         "lane x digest probe" >:: test_midnight_lane_x_digest_probe;
+         "midnight-js package emitted" >:: test_midnight_js_package_emitted;
+         "midnight-js package official populates proof bundle"
+         >:: test_midnight_js_package_official_populates_proof_bundle;
        ]
 
 let () = run_test_tt_main suite

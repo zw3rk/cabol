@@ -101,8 +101,9 @@ let selected_serializer_evidence_json =
        );
        ( "acceptedInputExtensions",
          string_list_json [ ".zkir"; ".zkir.map.json"; ".json" ] );
+       (* Lane X: the OCaml serializer emits .bzkir under this pin. *)
        ( "generatedOutputExtensions",
-         string_list_json [ ".zkir"; ".zkir.map.json" ] );
+         string_list_json [ ".zkir"; ".zkir.map.json"; ".bzkir" ] );
        ("validationCommandTemplate", `String "zkir mock-compile <candidate>");
        ( "trustBoundary",
          `String "pin-plus-audited-tool-execution-2026-09-29" );
@@ -129,14 +130,16 @@ let selected_proof_tool_evidence_json =
        ("contractVersion", `String selected_proof_contract_version);
        ("binaryToolName", `String selected_proof_tool_binary_tool_name);
        ("requiredPinSubcommands", string_list_json [ "compile" ]);
+       (* Lane X item 2: the tool consumes the serializer-owned bzkir and
+          generates keys only. *)
        ( "acceptedInputExtensions",
-         string_list_json [ ".zkir"; ".zkir.map.json"; ".json" ] );
+         string_list_json [ ".zkir"; ".zkir.map.json"; ".json"; ".bzkir" ] );
        ( "generatedOutputExtensions",
-         string_list_json [ ".bzkir"; ".prover"; ".verifier" ] );
+         string_list_json [ ".prover"; ".verifier" ] );
        ("versionProbeTemplate", `String "zkir --version");
        ( "compileCommandTemplate",
          `String
-           "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
+           "zkir compile <official-zkir-binary> <prover-key-output> <verifier-key-output>"
        );
        ( "trustBoundary",
          `String "pin-plus-audited-tool-execution-2026-09-29" );

@@ -64,6 +64,9 @@ let serializer_script =
    printf 'unexpected serializer arguments: %s %s\\n' \"$1\" \"$2\" >&2\n\
    exit 23\n"
 
+(* Lane X item 2: the fake tool mirrors the honest contract — $2 is the
+   serializer-owned .bzkir (required non-empty); the tool writes keys
+   only and stages the consumable zkir/ + keys/ layout from them. *)
 let proof_tool_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -71,12 +74,11 @@ let proof_tool_script =
    \  exit 0\n\
    fi\n\
    if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ]; then\n\
-   \  bzkir=\"${2%.zkir}.bzkir\"\n\
+   \  bzkir=\"$2\"\n\
    \  official_dir=$(dirname \"$2\")\n\
    \  root_dir=$(dirname \"$(dirname \"$official_dir\")\")\n\
-   \  circuit=$(basename \"$2\" .zkir)\n\
+   \  circuit=$(basename \"$2\" .bzkir)\n\
    \  mkdir -p \"$(dirname \"$bzkir\")\" \"$(dirname \"$3\")\" \"$(dirname \"$4\")\" \"$root_dir/zkir\" \"$root_dir/keys\"\n\
-   \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$bzkir\"\n\
    \  printf 'fake-prover:%s\\n' \"$2\" > \"$3\"\n\
    \  printf 'fake-verifier:%s\\n' \"$2\" > \"$4\"\n\
    \  raw_ref=\"$root_dir/direct-zkir/raw-artifact/$circuit.zkir.experimental\"\n\
@@ -112,7 +114,7 @@ let verified_official_serializer_pin () =
     ~supported_cli_subcommands:
       [ "mock-compile"; "mock-compile-many"; "compile"; "compile-many" ]
     ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
-    ~generated_output_extensions:[ ".zkir"; ".zkir.map.json" ]
+    ~generated_output_extensions:[ ".zkir"; ".zkir.map.json"; ".bzkir" ]
     ~verified_official:true ()
 
 let verified_official_proof_tool_pin () =
@@ -131,10 +133,10 @@ let verified_official_proof_tool_pin () =
     ~binary_tool_name:"zkir"
     ~version_probe_command:"zkir --version"
     ~compile_command:
-      "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
+      "zkir compile <official-zkir-binary> <prover-key-output> <verifier-key-output>"
     ~supported_cli_subcommands:[ "compile" ]
-    ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
-    ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+    ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json"; ".bzkir" ]
+    ~generated_output_extensions:[ ".prover"; ".verifier" ]
     ~verified_official:true ()
 
 let verified_official_proof_runner_pin () =

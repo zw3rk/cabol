@@ -292,8 +292,20 @@ unchanged (check 1→1, prove 5→5, no tx submitted), CLEAR with real
 proof (block 83, sha `ee86ac26…4a3fb3ac`); indexer readbacks verified
 at every step; VK bytes byte-identical to layout-v2 from both
 deploy-side and indexer-side. Controller hard-verified proof bytes,
-run-log rows, digests, and docker cleanup. Next: Lane X
-(packaging/policy) and Lane V (parity) → G5 Preprod.
+run-log rows, digests, and docker cleanup. Lane X (2026-10-01, dossier
+`midnight-direct-packaging-2026-10-01/`): OCaml bzkir serializer
+byte-equal to `jsonIrToBinary`; honest serializer/tool output split;
+backend emits the midnight-js-consumable package (generated
+`contract/index.js` + `zkir/` + `keys/` + CABOL-valued
+`compiler/contract-info.json`), smoke-loaded through real compact-js
+machinery GREEN A–D against the package's own real keys; and
+`official-direct-zkir` promoted to selectable (controller-approved;
+default stays `compact-managed-zkir`; fail-closed per-compile gate
+unchanged; supported subset = transcript-path circuits proven through
+proof-server 8.0.3, legacy carve-outs per CURRENT-LIMITATIONS §7, MZK-K
++ R7 loops open). Suite 718/718 OK under both default (1472 s) and
+`CABOL_MIDNIGHT_IR_MINOR=0` (1628 s), test-31 green in-run. Next:
+Lane V (parity) → G5 Preprod.
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
@@ -323,7 +335,11 @@ run-log rows, digests, and docker cleanup. Next: Lane X
   `contract.direct-zkir-raw-encoder.json`,
   `contract.direct-zkir-raw-text.json`,
   `contract.direct-zkir-comparison.json`, `contract.proof-artifacts.json`,
-  `contract.midnight-artifacts.json`.
+  `contract.midnight-artifacts.json`. Lane X package emission adds
+  `contract/index.js`, `compiler/contract-info.json`,
+  `zkir/<circuit>.bzkir`, `keys/<circuit>.{prover,verifier}` (emitted per
+  compile by the Lane X packager; key/zkir rows honestly absent when the
+  lifecycle did not produce them).
 - **Tool versions:** `@midnight-ntwrk/ledger-v8@8.0.3` (ref
   `ledger-8:b3551952593f44e82308ca4802bfb849453ea199`);
   `midnight-zkir@2.1.0`; serializer contract `midnight-zkir-ir-json-v2`

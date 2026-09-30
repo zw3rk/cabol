@@ -1,0 +1,45 @@
+{
+  "format": "cabol-midnight-contract-info",
+  "version": 1,
+  "contractName": "PRIVACY-BULLETIN-BOARD",
+  "compiler": {
+    "name": "CABOL",
+    "version": "cabol-0.1.0",
+    "midnightBackendMode": "compact-managed-zkir",
+    "irMinorVersion": 0
+  },
+  "entrypoint": "contract/index.js",
+  "entrypointDigestSha256": "a851706a29bfaa1464f25d47a60d252d3ebfab51ae0ae930294a2a8b42e92930",
+  "execIrDigestSha256": "f745ea5564c5c6f3714c7328a4b44bd11448dbd92bceb7e07f6aefbabfafe98f",
+  "executor": {
+    "name": "cabol-compact-executor",
+    "version": "0.1.0",
+    "digestSha256": "720174891f9e41c8f76fd75fdd44c52ab791f1c97a109f63b746ef6b5ebbc58d"
+  },
+  "circuits": [
+    {
+      "compactName": "post_message",
+      "zkir": { "available": false, "path": null, "digestSha256": null },
+      "proverKey": { "available": false, "path": null, "digestSha256": null },
+      "verifierKey": {
+        "available": false,
+        "path": null,
+        "digestSha256": null
+      },
+      "trustedForCurrentCompile": false
+    },
+    {
+      "compactName": "clear_message",
+      "zkir": { "available": false, "path": null, "digestSha256": null },
+      "proverKey": { "available": false, "path": null, "digestSha256": null },
+      "verifierKey": {
+        "available": false,
+        "path": null,
+        "digestSha256": null
+      },
+      "trustedForCurrentCompile": false
+    }
+  ],
+  "proofBundleAvailable": false,
+  "witnesses": "not-included-dapp-provided"
+}

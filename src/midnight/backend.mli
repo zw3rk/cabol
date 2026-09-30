@@ -1017,7 +1017,12 @@ val official_serializer_promote_validated_ir_source :
   requested_official:bool ->
   output_dir:string ->
   external_validation:[> `Assoc of (string * Yojson.Safe.t) list ] ->
-  [> `Assoc of (string * [> `List of [> `String of string ] list ]) list ] ->
+  [> `Assoc of
+       (string *
+        [> `Assoc of (string * [> `Bool of bool | `Null ]) list
+         | `List of [> `String of string ] list
+         | `Null ])
+       list ] ->
   official_serializer_promotion_result
 val official_serializer_tool_contract_json :
   ?official_proof_tool_lifecycle:official_proof_tool_lifecycle_result ->
@@ -1070,7 +1075,11 @@ val official_proof_tool_default_compile_command : string
 val official_proof_tool_compile_command :
   template:string ->
   tool_command:string ->
-  text_zkir:string -> prover_key:string -> verifier_key:string -> string
+  text_zkir:string ->
+  binary_zkir:string ->
+  prover_key:string ->
+  verifier_key:string ->
+  string
 val json_append : 'a list -> ([> `Assoc of 'a list ] as 'b) -> 'b
 val official_external_artifact_check_json :
   output_dir:string ->
@@ -3757,8 +3766,11 @@ val skipped_for_ir_errors : Midnight_ir.diagnostic
 val skipped_for_ir_errors_report : toolchain_report
 val not_requested_report : toolchain_report
 val experimental_handoff_toolchain_report : toolchain_report
-val official_direct_unavailable_message : string
-val official_direct_unavailable_diagnostic :
+val official_direct_availability_message : string
+val official_direct_availability_diagnostic :
+  Midnight_ir.diagnostic
+val official_direct_gate_failure_message : string
+val official_direct_gate_failure_diagnostic :
   Midnight_ir.diagnostic
 val official_direct_toolchain_report : toolchain_report
 val official_direct_success_message : string

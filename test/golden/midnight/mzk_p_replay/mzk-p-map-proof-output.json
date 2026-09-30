@@ -79,9 +79,9 @@
     },
     "midnightAbi": {
       "name": "map-proof-output.midnight-abi.json",
-      "byteLength": 90178,
+      "byteLength": 90193,
       "nonEmpty": true,
-      "contentDigest": "75afd5f710cdbd9da660a3a6465e8ce84275092939867c95c2353aa428528899",
+      "contentDigest": "62c31500412cd025f3ccef8bcb21e7c316d2c0945524f5af3be0da5c0aea7f5d",
       "digestAlgorithm": "sha256"
     },
     "proofRunnerOutputContract": {

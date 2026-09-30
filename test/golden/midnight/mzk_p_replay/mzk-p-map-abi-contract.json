@@ -76,16 +76,16 @@
     },
     "midnightAbi": {
       "name": "ledger-map-lookup.midnight-abi.json",
-      "byteLength": 25811,
+      "byteLength": 25826,
       "nonEmpty": true,
-      "contentDigest": "8409c1b6a1dd89e4fac83ad74c0f3a59d4d6871c7fb4e3518f54aa5ae60b9fb7",
+      "contentDigest": "21dbfa52145082ed98f157d7f5ef8ecc1b9fd31f944be5674d76766935ef8dde",
       "digestAlgorithm": "sha256"
     },
     "officialDirectMapLookupEvidence": {
       "name": "ledger-map-lookup.official-direct-map-evidence.json",
-      "byteLength": 52011,
+      "byteLength": 51971,
       "nonEmpty": true,
-      "contentDigest": "aeaf9fad48e7bb3720ede4a5241e62dc2f9ee58a107b8efcadebdb79c9c0265a",
+      "contentDigest": "af9a80ee4af3070c12dd8fb0446bbe66505479be37e8486bb0406e38ce511620",
       "digestAlgorithm": "sha256"
     }
   }

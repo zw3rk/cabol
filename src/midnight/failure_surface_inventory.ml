@@ -81,23 +81,28 @@ let entries =
     {
       id = "compile-backend-mode";
       surface = Compile;
-      failure = "official-direct-zkir backend requested but unavailable";
+      failure =
+        "official-direct-zkir backend requested but gate chain fails \
+         (Lane X item 4: mode is selectable; fail-closed is per-compile)";
       codes =
         [
-          "MIDNIGHT-BACKEND-MODE-UNAVAILABLE";
+          "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED";
+          "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY";
           "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-ZKIR";
         ];
       json_path =
         "diagnostics.json machineDiagnostics[] (phase=configuration) + \
          manifest backendModeStatus";
       status = Covered;
-      pin = Some "backend-mode unavailable pins (pre-existing)";
+      pin = Some "backend-mode promotion pins (Lane X item 4)";
       gap_owner = None;
       evidence =
-        "MIDNIGHT-BACKEND-MODE-UNAVAILABLE pinned 3x; \
-         MIDNIGHT-BACKEND-OFFICIAL-DIRECT-ZKIR is the Info success \
-         diagnostic (not a failure; excluded from machine rows by \
-         severity filter).";
+        "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED pinned (Error, \
+         machine-row phase=configuration); \
+         MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY and \
+         MIDNIGHT-BACKEND-OFFICIAL-DIRECT-ZKIR are Info diagnostics \
+         (not failures; excluded from machine rows by severity filter). \
+         Retired: MIDNIGHT-BACKEND-MODE-UNAVAILABLE.";
     };
     {
       id = "compile-target-001";

@@ -2,9 +2,9 @@
 
    Drives Backend.compile_to_directory in official-direct-zkir mode against
    configured external tools (default: the pinned upstream `zkir` CLI). The
-   CLI entry point refuses this mode outright (MIDNIGHT-BACKEND-MODE-UNAVAILABLE)
-   because availability must be proven per compile; this driver exists so the
-   audit can exercise the real gate chain outside the test suite.
+   mode is selectable since Lane X (2026-10-01); availability is still proven
+   per compile through the gate chain, and this driver exists so the audit
+   can exercise the real gate chain outside the test suite.
 
    Fail-closed posture is unchanged: without every gate green (serializer
    validation, proof-tool lifecycle, proof-runner prove-and-verify) the

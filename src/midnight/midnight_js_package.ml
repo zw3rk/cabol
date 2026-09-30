@@ -1,0 +1,934 @@
+(* Midnight-js consumable package emission (Lane X item 3).
+
+   Assembles, per compile, the package a midnight-js dapp consumes:
+   - contract/index.js — the Lane E executor
+     (cabol-compact-executor 0.1.0, embedded below) bundled with this
+     compile's exec-IR, exposing the { Contract, ledger, pureCircuits,
+     contractReferenceLocations } surface compactc's per-contract
+     index.js exposes.
+   - zkir/<circuit>.bzkir — serializer-owned binary ZKIR copies.
+   - keys/<circuit>.prover / .verifier — lifecycle key copies.
+   - compiler/contract-info.json — honest CABOL-valued metadata:
+     real CABOL compiler identity (never compactc's), the circuit list,
+     and the zkir/key availability each circuit actually has.
+
+   The embedded executor sources are byte-exact copies of the
+   G3-accepted Lane E interpreter; {!executor_source_digests} pins
+   their sha256 so any drift fails the suite. Witnesses are NOT part
+   of the package (dapp-provided, as with compactc output).
+*)
+
+let executor_name = "cabol-compact-executor"
+
+let executor_version = "0.1.0"
+
+(* Byte-exact Lane E sources. Pinned digests (sha256):
+   - descriptors.mjs: d58e1d21718d24d931c00a4dbd7137a0b741448418aceeaaa1acf3ae420ec4e1
+   - runner.mjs:      7cd38de2d3ade0cbb8d8c5265b8c426f6a22f1c36e07c214952fc87a831c315a
+   - contract.mjs:    1c0ca41c65b9e4d5888dd0fa60e90c088f9b9f5230e27484b6831d7b263bd9e2
+*)
+let executor_descriptors_source = {|// cabol-compact-executor: descriptor construction (SCHEMA §1).
+// uint -> CompactTypeUnsignedInteger(BigInt(max), bits/8); bytes ->
+// CompactTypeBytes(length); boolean; field. Alignment and toValue/fromValue
+// then come from the runtime, identical to compactc's descriptors.
+import * as RT from '@midnight-ntwrk/compact-runtime';
+
+export function buildDescriptor(def) {
+  switch (def.kind) {
+    case 'uint':
+      return new RT.CompactTypeUnsignedInteger(BigInt(def.max), def.bits / 8);
+    case 'bytes':
+      return new RT.CompactTypeBytes(def.length);
+    case 'boolean':
+      return RT.CompactTypeBoolean;
+    case 'field':
+      return RT.CompactTypeField;
+    default:
+      throw new RT.CompactError(`cabol-compact-executor: unknown descriptor kind '${def.kind}' (id ${def.id})`);
+  }
+}
+
+export function buildDescriptorMap(descriptors) {
+  const map = new Map();
+  for (const def of descriptors ?? []) {
+    if (map.has(def.id)) {
+      throw new RT.CompactError(`cabol-compact-executor: duplicate descriptor id '${def.id}'`);
+    }
+    map.set(def.id, { def, rt: buildDescriptor(def) });
+  }
+  return map;
+}
+
+export const lookupDescriptor = (map, id, where) => {
+  const d = map.get(id);
+  if (!d) throw new RT.CompactError(`cabol-compact-executor: ${where}: unknown descriptor '${id}'`);
+  return d;
+};
+
+// Zero value per descriptor kind (compactc initialState structure phase).
+export function zeroValue(entry) {
+  switch (entry.def.kind) {
+    case 'uint':
+      return 0n;
+    case 'bytes':
+      return new Uint8Array(entry.def.length);
+    case 'boolean':
+      return false;
+    case 'field':
+      return 0n;
+    default:
+      throw new RT.CompactError(`cabol-compact-executor: no zero value for descriptor kind '${entry.def.kind}'`);
+  }
+}
+
+// Typed constant resolution (SCHEMA §2/§3: cells + constant wires).
+export function constantValue(c, where) {
+  switch (c.kind) {
+    case 'uint':
+      return BigInt(c.value);
+    case 'bytes':
+      return new Uint8Array(Buffer.from(c.hex, 'hex'));
+    case 'boolean':
+      return !!c.value;
+    case 'field':
+      return BigInt(c.value);
+    default:
+      throw new RT.CompactError(`cabol-compact-executor: ${where}: unknown constant kind '${c.kind}'`);
+  }
+}
+
+const isByteView = (v) =>
+  v != null && v.buffer instanceof ArrayBuffer && v.BYTES_PER_ELEMENT === 1;
+
+// Argument/witness-result validation, mirroring compactc's emitted checks
+// (same RT.typeError entry point; location names the exec-IR circuit since
+// CABOL sources have no contract.compact line numbers).
+export function checkValue(entry, value, who, what, where) {
+  const { def } = entry;
+  let ok = false;
+  if (def.kind === 'bytes') {
+    ok = isByteView(value) && value.length === def.length;
+  } else if (def.kind === 'uint') {
+    ok = typeof value === 'bigint' && value >= 0n && value <= BigInt(def.max);
+  } else if (def.kind === 'boolean') {
+    ok = typeof value === 'boolean';
+  } else if (def.kind === 'field') {
+    ok = typeof value === 'bigint';
+  }
+  if (!ok) RT.typeError(who, what, where, def.compactType ?? def.kind, value);
+  return value;
+}
+|}
+
+let executor_runner_source = {|// cabol-compact-executor: circuit runner (SCHEMA §3.1, §4).
+// Interprets body steps in order through the same runtime entry points
+// compactc's generated executors use, so transcripts AND gasCost match.
+import * as RT from '@midnight-ntwrk/compact-runtime';
+import { checkValue, constantValue, lookupDescriptor } from './descriptors.mjs';
+
+const envGet = (env, wire, what) => {
+  if (!(wire in env)) {
+    throw new RT.CompactError(`cabol-compact-executor: ${what}: unbound wire '${wire}'`);
+  }
+  return env[wire];
+};
+
+const isBytes = (v) => v != null && v.buffer instanceof ArrayBuffer && v.BYTES_PER_ELEMENT === 1;
+
+// compactc emits one _equal_N helper per compared type (strict === for
+// scalars, elementwise for bytes). The generic form dispatches on value
+// shape; anything else fails closed.
+function compactEqual(l, r) {
+  if (isBytes(l) && isBytes(r)) {
+    return l.length === r.length && l.every((x, i) => r[i] === x);
+  }
+  if (isBytes(l) || isBytes(r)) return false;
+  return l === r;
+}
+
+export function evalExpr(expr, env, dx, where) {
+  const w = (ref, role) => envGet(env, ref.wire, `${where}: ${role ?? 'operand'} wire`);
+  switch (expr.kind) {
+    case 'reference':
+      return w(expr, 'reference');
+    case 'uint-literal':
+      return BigInt(expr.value);
+    case 'boolean-literal':
+      return !!expr.value;
+    case 'bytes-literal':
+      return new Uint8Array(Buffer.from(expr.hex, 'hex'));
+    case 'pad-bytes': {
+      const v = new Uint8Array(w(expr.value, 'pad-bytes value'));
+      if (v.length === expr.width) return v;
+      if (v.length > expr.width) {
+        throw new RT.CompactError(
+          `cabol-compact-executor: ${where}: pad-bytes width ${expr.width} < value length ${v.length}`
+        );
+      }
+      const out = new Uint8Array(expr.width); // zero right-pad (SCHEMA §2 convention)
+      out.set(v, 0);
+      return out;
+    }
+    case 'bytes-concat': {
+      const parts = expr.parts.map((p) => new Uint8Array(w(p, 'bytes-concat part')));
+      const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      let off = 0;
+      for (const p of parts) {
+        out.set(p, off);
+        off += p.length;
+      }
+      return out;
+    }
+    case 'slice': {
+      const src = new Uint8Array(w(expr.source, 'slice source'));
+      if (expr.offset < 0 || expr.width < 0 || expr.offset + expr.width > src.length) {
+        throw new RT.CompactError(
+          `cabol-compact-executor: ${where}: slice [${expr.offset},${expr.offset + expr.width}) out of range (len ${src.length})`
+        );
+      }
+      return src.slice(expr.offset, expr.offset + expr.width);
+    }
+    case 'binary-op': {
+      const l = w(expr.left, 'binary-op left');
+      const r = w(expr.right, 'binary-op right');
+      switch (expr.operatorKind ?? expr.operator) {
+        case 'equal':
+        case '==':
+          return compactEqual(l, r);
+        case 'not-equal':
+        case '!=':
+          return !compactEqual(l, r);
+        case 'greater-than':
+        case '>':
+          return l > r;
+        case 'and':
+        case '&&':
+          return l && r;
+        case 'add':
+        case '+':
+          return l + r;
+        default:
+          throw new RT.CompactError(`cabol-compact-executor: ${where}: unknown binary operator '${expr.operator}' (${expr.operatorKind})`);
+      }
+    }
+    case 'unary-op': {
+      const v = w(expr.operand, 'unary-op operand');
+      if (expr.operator === '!') return !v;
+      throw new RT.CompactError(`cabol-compact-executor: ${where}: unknown unary operator '${expr.operator}'`);
+    }
+    case 'conditional':
+      // Operands are wires (pre-evaluated), so the JS-ternary choice below
+      // is observationally identical to lazy compactc semantics.
+      return w(expr.condition, 'conditional condition') ? w(expr.then, 'conditional then') : w(expr.else, 'conditional else');
+    case 'persistent-hash': {
+      // Composite tuple semantics per SCHEMA §1: ordered toValue concat,
+      // exactly as compactc's _tuple_N.toValue.
+      const parts = expr.inputs.map((inp) => ({
+        rt: lookupDescriptor(dx.descriptors, inp.descriptor, where).rt,
+        value: w(inp, 'persistent-hash input'),
+      }));
+      const tuple = {
+        alignment: () => parts.flatMap((p) => p.rt.alignment()),
+        toValue: (vals) => vals.flatMap((v, i) => parts[i].rt.toValue(v)),
+        fromValue: (vals) => parts.map((p) => p.rt.fromValue(vals)),
+      };
+      return RT.persistentHash(tuple, parts.map((p) => p.value));
+    }
+    default:
+      throw new RT.CompactError(`cabol-compact-executor: ${where}: unknown expr kind '${expr.kind}'`);
+  }
+}
+
+// Exact compactc query programs (dup/idx/popeq resp. push/push/ins).
+export function readProgram(cell, dcell) {
+  if (!dcell) {
+    throw new RT.CompactError('cabol-compact-executor: query-read needs the dcell descriptor (absent from exec-IR)');
+  }
+  return [
+    { dup: { n: 0 } },
+    {
+      idx: {
+        cached: false,
+        pushPath: false,
+        path: [
+          { tag: 'value', value: { value: dcell.rt.toValue(BigInt(cell)), alignment: dcell.rt.alignment() } },
+        ],
+      },
+    },
+    { popeq: { cached: false, result: undefined } },
+  ];
+}
+
+export function writeProgram(cell, value, desc, dcell) {
+  if (!dcell) {
+    throw new RT.CompactError('cabol-compact-executor: query-write needs the dcell descriptor (absent from exec-IR)');
+  }
+  return [
+    {
+      push: {
+        storage: false,
+        value: RT.StateValue.newCell({ value: dcell.rt.toValue(BigInt(cell)), alignment: dcell.rt.alignment() }).encode(),
+      },
+    },
+    {
+      push: {
+        storage: true,
+        value: RT.StateValue.newCell({ value: desc.rt.toValue(value), alignment: desc.rt.alignment() }).encode(),
+      },
+    },
+    { ins: { cached: false, n: 1 } },
+  ];
+}
+
+// Execute a step list. Returns { returned, value } — a `return` step stops
+// the sequence (returns may sit in `if` arms; read_status proves it).
+export function runSteps(steps, cx) {
+  const { descs, dcell, circuitName } = cx;
+  for (const s of steps ?? []) {
+    const where = `circuit ${circuitName}`;
+    switch (s.step) {
+      case 'eval':
+        cx.env[s.into] = evalExpr(s.expr, cx.env, cx, where);
+        break;
+      case 'query-read': {
+        const desc = lookupDescriptor(descs, s.descriptor, where);
+        const res = RT.queryLedgerState(cx.context, cx.partialProofData, readProgram(s.cell, dcell));
+        cx.env[s.into] = desc.rt.fromValue(res.value);
+        break;
+      }
+      case 'query-write': {
+        const desc = lookupDescriptor(descs, s.descriptor, where);
+        RT.queryLedgerState(cx.context, cx.partialProofData, writeProgram(s.cell, envGet(cx.env, s.valueWire, `${where}: query-write value`), desc, dcell));
+        break;
+      }
+      case 'fail':
+        RT.assert(false, `${s.code}: ${s.reason}`);
+        break;
+      case 'witness': {
+        const desc = lookupDescriptor(descs, s.returnDescriptor, where);
+        const fn = cx.witnesses[s.compactTarget];
+        if (typeof fn !== 'function') {
+          throw new RT.CompactError(`cabol-compact-executor: ${where}: missing witness function '${s.compactTarget}'`);
+        }
+        const witnessContext = RT.createWitnessContext(
+          cx.ledgerFn(cx.context.currentQueryContext.state),
+          cx.context.currentPrivateState,
+          cx.context.currentQueryContext.address
+        );
+        const argVals = (s.args ?? []).map((a) => envGet(cx.env, a.wire, `${where}: witness arg`));
+        const [nextPrivateState, result] = fn(witnessContext, ...argVals);
+        cx.context.currentPrivateState = nextPrivateState;
+        checkValue(desc, result, s.compactTarget, 'return value', `exec-ir circuit ${circuitName}`, );
+        cx.partialProofData.privateTranscriptOutputs.push({
+          value: desc.rt.toValue(result),
+          alignment: desc.rt.alignment(),
+        });
+        cx.env[s.into] = result;
+        break;
+      }
+      case 'if':
+        if (envGet(cx.env, s.conditionWire, `${where}: if condition`)) {
+          const r = runSteps(s.then, cx);
+          if (r.returned) return r;
+        } else {
+          const r = runSteps(s.else, cx);
+          if (r.returned) return r;
+        }
+        break;
+      case 'assign':
+        // disclosure:true is exec-neutral (SCHEMA §3.1): the bind still happens.
+        cx.env[s.targetWire] = envGet(cx.env, s.valueWire, `${where}: assign value`);
+        break;
+      case 'return': {
+        if (s.wire == null) {
+          cx.partialProofData.output = { value: [], alignment: [] };
+          return { returned: true, value: [] };
+        }
+        const v = envGet(cx.env, s.wire, `${where}: return value`);
+        const descId = s.descriptor ?? cx.wireDescs.get(s.wire);
+        const desc = lookupDescriptor(descs, descId, `${where}: return descriptor`);
+        cx.partialProofData.output = { value: desc.rt.toValue(v), alignment: desc.rt.alignment() };
+        return { returned: true, value: v };
+      }
+      default:
+        throw new RT.CompactError(`cabol-compact-executor: ${where}: unknown step '${s.step}'`);
+    }
+  }
+  return { returned: false, value: undefined };
+}
+
+// Full circuit body run: env init (public inputs + non-ledger constants)
+// then steps. Ledger-role wires stay unbound by design: any direct eval
+// reference to one is a schema gap and must fail closed, never read stale.
+export function runCircuitBody(circuit, args, cx) {
+  const env = {};
+  const pis = [...(circuit.publicInputs ?? [])].sort((a, b) => a.order - b.order);
+  if (args.length !== pis.length) {
+    throw new RT.CompactError(
+      `cabol-compact-executor: circuit ${circuit.compactName}: expected ${pis.length} args, received ${args.length}`
+    );
+  }
+  pis.forEach((pi, i) => {
+    env[pi.wire] = args[i];
+  });
+  for (const wire of circuit.wires ?? []) {
+    if (wire.constant != null && wire.role !== 'ledger') {
+      env[wire.id] = constantValue(wire.constant, `circuit ${circuit.compactName} wire ${wire.id}`);
+    }
+  }
+  const stepCx = { ...cx, env, circuitName: circuit.compactName };
+  const end = runSteps(circuit.body, stepCx);
+  if (!end.returned) {
+    throw new RT.CompactError(`cabol-compact-executor: circuit ${circuit.compactName}: body fell off the end without a return step`);
+  }
+  return end.value;
+}
+|}
+
+let executor_contract_source = {|// cabol-compact-executor: generic Contract module factory (SCHEMA §1-§5).
+// loadExecIr(ir) builds the { Contract, ledger, pureCircuits,
+// contractReferenceLocations } surface compactc's per-contract index.js
+// exposes — one interpreter, all contracts.
+import * as RT from '@midnight-ntwrk/compact-runtime';
+import { buildDescriptorMap, checkValue, constantValue, lookupDescriptor, zeroValue } from './descriptors.mjs';
+import { readProgram, runCircuitBody, writeProgram } from './runner.mjs';
+
+const freshProofData = () => ({
+  input: { value: [], alignment: [] },
+  output: undefined,
+  publicTranscript: [],
+  privateTranscriptOutputs: [],
+});
+
+function collectWitnessTargets(steps, out) {
+  for (const s of steps ?? []) {
+    if (s.step === 'witness') out.add(s.compactTarget);
+    if (s.step === 'if') {
+      collectWitnessTargets(s.then, out);
+      collectWitnessTargets(s.else, out);
+    }
+  }
+  return out;
+}
+
+export function loadExecIr(ir) {
+  if (ir?.format !== 'cabol-midnight-exec-ir' || ir?.execIrVersion !== 1) {
+    throw new RT.CompactError(
+      `cabol-compact-executor: unsupported exec-IR (format=${ir?.format} version=${ir?.execIrVersion})`
+    );
+  }
+  const runtimeStr = ir.costModel?.runtime ?? '';
+  const vm = /@(\d+\.\d+\.\d+)$/.exec(runtimeStr);
+  if (!vm) {
+    throw new RT.CompactError(`cabol-compact-executor: costModel.runtime '${runtimeStr}' carries no version`);
+  }
+  // Same baked-version contract compactc's modules present.
+  RT.checkRuntimeVersion(vm[1]);
+
+  const descs = buildDescriptorMap(ir.descriptors);
+  // Cell-less families (pure/R7) carry no dcell; it is required only when a
+  // query program is actually built (readProgram/writeProgram fail closed).
+  const dcell = descs.get('dcell') ?? null;
+  const cells = [...(ir.cells ?? [])].sort((a, b) => a.index - b.index);
+  const circuits = ir.circuits ?? [];
+  const requiredWitnesses = new Set();
+  for (const c of circuits) {
+    if (c.status === 'ready') collectWitnessTargets(c.body, requiredWitnesses);
+  }
+
+  function ledger(stateOrChargedState) {
+    const state = stateOrChargedState instanceof RT.StateValue ? stateOrChargedState : stateOrChargedState.state;
+    const chargedState =
+      stateOrChargedState instanceof RT.StateValue ? new RT.ChargedState(stateOrChargedState) : stateOrChargedState;
+    const context = {
+      currentQueryContext: new RT.QueryContext(chargedState, RT.dummyContractAddress()),
+      costModel: RT.CostModel.initialCostModel(),
+    };
+    const partialProofData = freshProofData();
+    const getters = {};
+    for (const cell of cells) {
+      const desc = lookupDescriptor(descs, cell.descriptor, `ledger cell ${cell.index}`);
+      Object.defineProperty(getters, cell.compactName, {
+        enumerable: true,
+        get: () =>
+          desc.rt.fromValue(
+            RT.queryLedgerState(context, partialProofData, readProgram(cell.index, dcell)).value
+          ),
+      });
+    }
+    return getters;
+  }
+
+  function makeCircuit(circuit, witnesses) {
+    const name = circuit.compactName;
+    const where = `exec-ir circuit ${name}`;
+    if (circuit.status !== 'ready') {
+      const reason = circuit.unavailable ? `${circuit.unavailable.reason}: ${circuit.unavailable.detail}` : circuit.status;
+      return (..._args) => {
+        throw new RT.CompactError(`cabol-compact-executor: circuit ${name} unavailable (${reason})`);
+      };
+    }
+    const pis = [...(circuit.publicInputs ?? [])].sort((a, b) => a.order - b.order);
+    const wireDescs = new Map((circuit.wires ?? []).map((w) => [w.id, w.descriptor]));
+    return (...args) => {
+      const want = 1 + pis.length;
+      if (args.length !== want) {
+        throw new RT.CompactError(
+          `${name}: expected ${want} argument${want === 1 ? '' : 's'} (as invoked from Typescript), received ${args.length}`
+        );
+      }
+      const contextOrig = args[0];
+      if (!(typeof contextOrig === 'object' && contextOrig.currentQueryContext != undefined)) {
+        RT.typeError(name, 'argument 1 (as invoked from Typescript)', where, 'CircuitContext', contextOrig);
+      }
+      const argVals = pis.map((pi, i) =>
+        checkValue(
+          lookupDescriptor(descs, pi.descriptor, where),
+          args[1 + i],
+          name,
+          `argument ${i + 1} (argument ${i + 2} as invoked from Typescript)`,
+          where
+        )
+      );
+      const context = { ...contextOrig, gasCost: RT.emptyRunningCost() };
+      const partialProofData = freshProofData();
+      // Input leg: unit for argless circuits, the single descriptor leg for
+      // one arg, ordered concat for multi-arg (multi-arg concat is an
+      // inference — no compactc oracle above one arg; out of the G3 gate).
+      if (argVals.length === 1) {
+        const d = lookupDescriptor(descs, pis[0].descriptor, where);
+        partialProofData.input = { value: d.rt.toValue(argVals[0]), alignment: d.rt.alignment() };
+      } else if (argVals.length > 1) {
+        const legs = pis.map((pi, i) => {
+          const d = lookupDescriptor(descs, pi.descriptor, where);
+          return { value: d.rt.toValue(argVals[i]), alignment: d.rt.alignment() };
+        });
+        partialProofData.input = {
+          value: legs.flatMap((l) => l.value),
+          alignment: legs.flatMap((l) => l.alignment),
+        };
+      }
+      const result = runCircuitBody(circuit, argVals, {
+        descs,
+        descriptors: descs,
+        dcell,
+        context,
+        partialProofData,
+        witnesses,
+        wireDescs,
+        ledgerFn: ledger,
+      });
+      return { result, context, proofData: partialProofData, gasCost: context.gasCost };
+    };
+  }
+
+  class Contract {
+    constructor(...args) {
+      if (args.length !== 1) {
+        throw new RT.CompactError(
+          `Contract constructor: expected 1 argument, received ${args.length}`
+        );
+      }
+      const witnesses = args[0];
+      if (typeof witnesses !== 'object') {
+        throw new RT.CompactError('first (witnesses) argument to Contract constructor is not an object');
+      }
+      for (const target of requiredWitnesses) {
+        if (typeof witnesses[target] !== 'function') {
+          throw new RT.CompactError(
+            `first (witnesses) argument to Contract constructor does not contain a function-valued field named ${target}`
+          );
+        }
+      }
+      this.witnesses = witnesses;
+      const fns = {};
+      for (const c of circuits) fns[c.compactName] = makeCircuit(c, this.witnesses);
+      this.circuits = { ...fns };
+      this.impureCircuits = { ...fns };
+      this.provableCircuits = { ...fns };
+    }
+
+    initialState(...args) {
+      if (args.length !== 1) {
+        throw new RT.CompactError(
+          `Contract state constructor: expected 1 argument (as invoked from Typescript), received ${args.length}`
+        );
+      }
+      const ctor = args[0];
+      if (typeof ctor !== 'object') {
+        throw new RT.CompactError(
+          `Contract state constructor: expected 'constructorContext' in argument 1 (as invoked from Typescript) to be an object`
+        );
+      }
+      if (!('initialPrivateState' in ctor)) {
+        throw new RT.CompactError(
+          `Contract state constructor: expected 'initialPrivateState' in argument 1 (as invoked from Typescript)`
+        );
+      }
+      if (!('initialZswapLocalState' in ctor)) {
+        throw new RT.CompactError(
+          `Contract state constructor: expected 'initialZswapLocalState' in argument 1 (as invoked from Typescript)`
+        );
+      }
+      if (typeof ctor.initialZswapLocalState !== 'object') {
+        throw new RT.CompactError(
+          `Contract state constructor: expected 'initialZswapLocalState' in argument 1 (as invoked from Typescript) to be an object`
+        );
+      }
+      const state = new RT.ContractState();
+      let stateValue = RT.StateValue.newArray();
+      for (const _cell of cells) stateValue = stateValue.arrayPush(RT.StateValue.newNull());
+      state.data = new RT.ChargedState(stateValue);
+      for (const c of circuits) state.setOperation(c.compactName, new RT.ContractOperation());
+      const context = RT.createCircuitContext(
+        RT.dummyContractAddress(),
+        ctor.initialZswapLocalState.coinPublicKey,
+        state.data,
+        ctor.initialPrivateState
+      );
+      const partialProofData = freshProofData();
+      // Structure phase (type zeros), then init phase (cell initials) —
+      // compactc's exact two-pass shape.
+      for (const cell of cells) {
+        const desc = lookupDescriptor(descs, cell.descriptor, `initialState cell ${cell.index}`);
+        RT.queryLedgerState(context, partialProofData, writeProgram(cell.index, zeroValue(desc), desc, dcell));
+      }
+      for (const cell of cells) {
+        const desc = lookupDescriptor(descs, cell.descriptor, `initialState cell ${cell.index}`);
+        RT.queryLedgerState(
+          context,
+          partialProofData,
+          writeProgram(cell.index, constantValue(cell.initial, `initialState cell ${cell.index}`), desc, dcell)
+        );
+      }
+      state.data = new RT.ChargedState(context.currentQueryContext.state.state);
+      return {
+        currentContractState: state,
+        currentPrivateState: context.currentPrivateState,
+        currentZswapLocalState: context.currentZswapLocalState,
+      };
+    }
+  }
+
+  return {
+    Contract,
+    ledger,
+    // No exec-IR purity signal exists; bboard (the G3 gate) has no pure
+    // circuits, so this matches compactc's `{}` there exactly.
+    pureCircuits: {},
+    contractReferenceLocations: { tag: 'publicLedgerArray', indices: {} },
+  };
+}
+|}
+
+let executor_source_digests =
+  [
+    ( "descriptors.mjs",
+      "d58e1d21718d24d931c00a4dbd7137a0b741448418aceeaaa1acf3ae420ec4e1" );
+    ( "runner.mjs",
+      "7cd38de2d3ade0cbb8d8c5265b8c426f6a22f1c36e07c214952fc87a831c315a" );
+    ( "contract.mjs",
+      "1c0ca41c65b9e4d5888dd0fa60e90c088f9b9f5230e27484b6831d7b263bd9e2" );
+  ]
+
+let executor_sources =
+  [
+    ("descriptors.mjs", executor_descriptors_source);
+    ("runner.mjs", executor_runner_source);
+    ("contract.mjs", executor_contract_source);
+  ]
+
+(* ------------------------------------------------------------------ *)
+(* Single-file bundling transform. Each embedded module loses its       *)
+(* import lines and its `export ` prefixes; the bundle re-exports the  *)
+(* assembled surface at the end. Anything outside the known module     *)
+(* shapes fails the emission loudly (fail-fast: the embedded           *)
+(* constants are compile-time data, so an unknown shape means a bad    *)
+(* edit, caught here and by the package goldens).                       *)
+(* ------------------------------------------------------------------ *)
+
+let starts_with ~prefix value =
+  String.length value >= String.length prefix
+  && String.sub value 0 (String.length prefix) = prefix
+
+let strip_module_syntax filename source =
+  let lines = String.split_on_char '\n' source in
+  let map_line line =
+    let trimmed =
+      let length = String.length line in
+      let start = ref 0 in
+      while !start < length && (line.[!start] = ' ' || line.[!start] = '\t') do
+        incr start
+      done;
+      String.sub line !start (length - !start)
+    in
+    if starts_with ~prefix:"import " trimmed then None
+    else if starts_with ~prefix:"export function " trimmed then
+      Some (String.sub trimmed 7 (String.length trimmed - 7))
+    else if starts_with ~prefix:"export const " trimmed then
+      Some (String.sub trimmed 7 (String.length trimmed - 7))
+    else if starts_with ~prefix:"export class " trimmed then
+      Some (String.sub trimmed 7 (String.length trimmed - 7))
+    else if
+      starts_with ~prefix:"export default " trimmed
+      || starts_with ~prefix:"export {" trimmed
+      || starts_with ~prefix:"export *" trimmed
+      || trimmed = "export"
+    then
+      failwith
+        (Printf.sprintf
+           "midnight-js package bundler: unsupported export shape in %s: %s"
+           filename trimmed)
+    else Some line
+  in
+  String.concat "\n" (List.filter_map map_line lines)
+
+let escape_exec_ir_for_js text =
+  (* JSON is a valid JS expression except for U+2028/U+2029 in strings;
+     escape their UTF-8 byte sequences (E2 80 A8 / E2 80 A9). *)
+  let buffer = Buffer.create (String.length text) in
+  let length = String.length text in
+  let index = ref 0 in
+  while !index < length do
+    if
+      !index + 2 < length
+      && Char.code text.[!index] = 0xE2
+      && Char.code text.[!index + 1] = 0x80
+      && (Char.code text.[!index + 2] = 0xA8
+         || Char.code text.[!index + 2] = 0xA9)
+    then (
+      Buffer.add_string buffer
+        (if Char.code text.[!index + 2] = 0xA8 then "\\u2028" else "\\u2029");
+      index := !index + 3)
+    else (
+      Buffer.add_char buffer text.[!index];
+      incr index)
+  done;
+  Buffer.contents buffer
+
+let assemble_index_js ~contract_name ~exec_ir_json ~exec_ir_digest =
+  let descriptors =
+    strip_module_syntax "descriptors.mjs" executor_descriptors_source
+  in
+  let runner = strip_module_syntax "runner.mjs" executor_runner_source in
+  let contract = strip_module_syntax "contract.mjs" executor_contract_source in
+  let executor_digest =
+    Cabol_common.Sha256.hex_string
+      (executor_descriptors_source ^ executor_runner_source
+     ^ executor_contract_source)
+  in
+  Printf.sprintf
+    {|// GENERATED by CABOL — do not hand-edit.
+// Contract: %s
+// Executor: %s %s (sha256 %s)
+// Exec-IR: sha256 %s
+// Exposes the { Contract, ledger, pureCircuits,
+// contractReferenceLocations } surface over the bundled exec-IR.
+// Witnesses are dapp-provided (see contract-info.json).
+import * as RT from '@midnight-ntwrk/compact-runtime';
+
+// ---- bundled executor: descriptors.mjs ----
+%s
+
+// ---- bundled executor: runner.mjs ----
+%s
+
+// ---- bundled executor: contract.mjs ----
+%s
+
+// ---- bundled exec-IR ----
+const EXEC_IR = %s;
+const __cabolPackage = loadExecIr(EXEC_IR);
+export const Contract = __cabolPackage.Contract;
+export const ledger = __cabolPackage.ledger;
+export const pureCircuits = __cabolPackage.pureCircuits;
+export const contractReferenceLocations =
+  __cabolPackage.contractReferenceLocations;
+export const contractName = %S;
+export const execIrDigestSha256 = %S;
+export const executorDigestSha256 = %S;
+|}
+    contract_name executor_name executor_version executor_digest
+    exec_ir_digest descriptors runner contract
+    (escape_exec_ir_for_js exec_ir_json)
+    contract_name exec_ir_digest executor_digest
+
+(* ------------------------------------------------------------------ *)
+(* Emission.                                                            *)
+(* ------------------------------------------------------------------ *)
+
+type circuit_files = {
+  circuit : string;
+  bzkir_source : string option;
+  prover_source : string option;
+  verifier_source : string option;
+  trusted : bool;
+}
+
+let ensure_dir path =
+  let rec loop path =
+    if path = "" || path = Filename.dirname path then ()
+    else if Sys.file_exists path then ()
+    else (
+      loop (Filename.dirname path);
+      Unix.mkdir path 0o755)
+  in
+  loop path
+
+let read_file_opt path =
+  if not (Sys.file_exists path) then None
+  else
+    let ic = open_in_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () -> Some (really_input_string ic (in_channel_length ic)))
+
+let write_file path content =
+  let oc = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc content)
+
+let copy_if_present ~source_dir ~source_rel ~destination =
+  match source_rel with
+  | None -> (false, None, None)
+  | Some rel -> (
+      match read_file_opt (Filename.concat source_dir rel) with
+      | None -> (false, None, None)
+      | Some content ->
+          ensure_dir (Filename.dirname destination);
+          write_file destination content;
+          (true, Some content, Some (Cabol_common.Sha256.hex_string content)))
+
+let file_json ~path ~available ~digest =
+  `Assoc
+    [
+      ("available", `Bool available);
+      ( "path",
+        match path with
+        | Some rel -> `String rel
+        | None -> `Null );
+      ( "digestSha256",
+        match digest with
+        | Some hex -> `String hex
+        | None -> `Null );
+    ]
+
+let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor
+    ~exec_ir_text ~circuits =
+  let contract_dir = Filename.concat output_dir "contract" in
+  let zkir_dir = Filename.concat output_dir "zkir" in
+  let keys_dir = Filename.concat output_dir "keys" in
+  let compiler_dir = Filename.concat output_dir "compiler" in
+  List.iter ensure_dir [ contract_dir; zkir_dir; keys_dir; compiler_dir ];
+  let exec_ir_digest = Cabol_common.Sha256.hex_string exec_ir_text in
+  let index_js =
+    assemble_index_js ~contract_name ~exec_ir_json:exec_ir_text
+      ~exec_ir_digest
+  in
+  let index_rel = "contract/index.js" in
+  write_file (Filename.concat output_dir index_rel) index_js;
+  let index_digest = Cabol_common.Sha256.hex_string index_js in
+  let executor_digest =
+    Cabol_common.Sha256.hex_string
+      (executor_descriptors_source ^ executor_runner_source
+     ^ executor_contract_source)
+  in
+  let circuit_rows =
+    circuits
+    |> List.map (fun files ->
+           let zkir_rel = "zkir/" ^ files.circuit ^ ".bzkir" in
+           let prover_rel = "keys/" ^ files.circuit ^ ".prover" in
+           let verifier_rel = "keys/" ^ files.circuit ^ ".verifier" in
+           let zkir_available, _, zkir_digest =
+             copy_if_present ~source_dir:output_dir
+               ~source_rel:files.bzkir_source
+               ~destination:(Filename.concat output_dir zkir_rel)
+           in
+           let prover_available, _, prover_digest =
+             copy_if_present ~source_dir:output_dir
+               ~source_rel:files.prover_source
+               ~destination:(Filename.concat output_dir prover_rel)
+           in
+           let verifier_available, _, verifier_digest =
+             copy_if_present ~source_dir:output_dir
+               ~source_rel:files.verifier_source
+               ~destination:(Filename.concat output_dir verifier_rel)
+           in
+           `Assoc
+             [
+               ("compactName", `String files.circuit);
+               ( "zkir",
+                 file_json
+                   ~path:(if zkir_available then Some zkir_rel else None)
+                   ~available:zkir_available ~digest:zkir_digest );
+               ( "proverKey",
+                 file_json
+                   ~path:(if prover_available then Some prover_rel else None)
+                   ~available:prover_available ~digest:prover_digest );
+               ( "verifierKey",
+                 file_json
+                   ~path:
+                     (if verifier_available then Some verifier_rel else None)
+                   ~available:verifier_available ~digest:verifier_digest );
+               ( "trustedForCurrentCompile",
+                 `Bool
+                   (files.trusted && zkir_available && prover_available
+                  && verifier_available) );
+             ])
+  in
+  let proof_bundle_available =
+    circuits <> []
+    &&
+    let all_available row =
+      let available field =
+        match row with
+        | `Assoc fields -> (
+            match List.assoc_opt field fields with
+            | Some (`Assoc entry) -> (
+                match List.assoc_opt "available" entry with
+                | Some (`Bool value) -> value
+                | _ -> false)
+            | _ -> false)
+        | _ -> false
+      in
+      available "zkir" && available "proverKey" && available "verifierKey"
+    in
+    List.for_all all_available circuit_rows
+  in
+  let info =
+    `Assoc
+      [
+        ("format", `String "cabol-midnight-contract-info");
+        ("version", `Int 1);
+        ("contractName", `String contract_name);
+        ( "compiler",
+          `Assoc
+            [
+              ("name", `String Cabol_common.Cip171.default_compiler);
+              ( "version",
+                `String Cabol_common.Cip171.default_compiler_version );
+              ("midnightBackendMode", `String backend_mode);
+              ("irMinorVersion", `Int ir_minor);
+            ] );
+        ("entrypoint", `String index_rel);
+        ("entrypointDigestSha256", `String index_digest);
+        ("execIrDigestSha256", `String exec_ir_digest);
+        ( "executor",
+          `Assoc
+            [
+              ("name", `String executor_name);
+              ("version", `String executor_version);
+              ("digestSha256", `String executor_digest);
+            ] );
+        ("circuits", `List circuit_rows);
+        ("proofBundleAvailable", `Bool proof_bundle_available);
+        (* Witnesses are dapp-provided, exactly as with compactc output:
+           the package carries the interpreter + IR + proving artifacts,
+           never witness implementations. *)
+        ("witnesses", `String "not-included-dapp-provided");
+      ]
+  in
+  write_file
+    (Filename.concat compiler_dir "contract-info.json")
+    (Yojson.Safe.pretty_to_string info ^ "\n")

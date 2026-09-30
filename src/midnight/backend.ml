@@ -86,36 +86,37 @@ let direct_backend_mode_name = "experimental-direct-handoff"
 
 let default_backend_mode = Compact_managed_zkir
 
+(* Lane X item 4: official-direct-zkir is promoted to a selectable backend
+   mode (controller decision APPROVED, WO 2026-10-01). The default stays
+   Compact_managed_zkir; per-compile trust in official artifacts is still
+   gated by official_direct_success (serializer promotion + proof-tool
+   lifecycle + verified proof-runner replay + digest binding). *)
 let supported_backend_modes =
-  [ Compact_managed_zkir; Experimental_direct_handoff ]
+  [ Compact_managed_zkir; Experimental_direct_handoff; Official_direct_zkir ]
 
-let unavailable_backend_modes = [ Official_direct_zkir ]
+let unavailable_backend_modes = []
 
 let backend_mode_status = function
-  | Compact_managed_zkir | Experimental_direct_handoff -> "selected"
-  | Official_direct_zkir -> "unavailable"
+  | Compact_managed_zkir | Experimental_direct_handoff | Official_direct_zkir
+    ->
+      "selected"
 
 let effective_backend_mode = function
   | Compact_managed_zkir -> Some Compact_managed_zkir
   | Experimental_direct_handoff -> Some Experimental_direct_handoff
-  | Official_direct_zkir -> None
+  | Official_direct_zkir -> Some Official_direct_zkir
 
-let backend_mode_status_for_compile ~official_direct_success = function
-  | Official_direct_zkir when official_direct_success -> "selected"
-  | backend_mode -> backend_mode_status backend_mode
+let backend_mode_status_for_compile ~official_direct_success:_ backend_mode =
+  backend_mode_status backend_mode
 
-let effective_backend_mode_for_compile ~official_direct_success = function
-  | Official_direct_zkir when official_direct_success ->
-      Some Official_direct_zkir
-  | backend_mode -> effective_backend_mode backend_mode
+let effective_backend_mode_for_compile ~official_direct_success:_ backend_mode =
+  effective_backend_mode backend_mode
 
-let supported_backend_modes_for_compile ~official_direct_success =
-  if official_direct_success then
-    supported_backend_modes @ [ Official_direct_zkir ]
-  else supported_backend_modes
+let supported_backend_modes_for_compile ~official_direct_success:_ =
+  supported_backend_modes
 
-let unavailable_backend_modes_for_compile ~official_direct_success =
-  if official_direct_success then [] else unavailable_backend_modes
+let unavailable_backend_modes_for_compile ~official_direct_success:_ =
+  unavailable_backend_modes
 
 let official_direct_available_for_compile ~backend_mode
     ~official_direct_success =
@@ -320,8 +321,12 @@ let official_direct_generation_decision_json =
             "midnight-abi";
             "proof-plan";
           ] );
+      (* Lane X item 2: the tool owns keys only; bzkir is a
+         serializer-owned input to the tool invocation. *)
       ( "requiredOutputs",
-        string_list_json [ "binary-zkir"; "prover-key"; "verifier-key" ] );
+        string_list_json [ "prover-key"; "verifier-key" ] );
+      ( "serializerOwnedOutputs",
+        string_list_json [ "binary-zkir" ] );
       ( "artifactSuffixes",
         `Assoc
           [
@@ -408,7 +413,7 @@ let backend_mode_policy_json ?(official_direct_success = false) requested_mode =
               if official_direct_success then
                 "official-direct-zkir is selected for this compile because official text/source-map, binary ZKIR, keys, replay input validation, proof generation, and verifier acceptance all passed under verified contracts."
               else
-                "official-direct-zkir is declared as a future backend mode but is unavailable until CABOL owns official ZKIR emission, binary/key generation, and ABI validation end to end.") );
+                "official-direct-zkir is selected for this compile but official artifacts were not trusted because the serializer/key/proof-runner gate chain did not fully pass. Supported subset: transcript-path circuits proven through proof-server 8.0.3 (Lane S/G4 evidence); legacy-path carve-outs for map inserts and index-access-over-transcript; map membership (MZK-K, upstream-blocked) and R7 unrolled loops (CURRENT-LIMITATIONS §6) stay open.") );
     ]
 
 let bytes_length_of_compact_type compact_type =
@@ -2450,9 +2455,24 @@ let official_proof_tool_pin_failures pin =
             pin.proof_tool_binary_tool_name;
           require_command_token command
             "compile-command-must-name-subcommand" " compile ";
-          require_command_token command
-            "compile-command-missing-official-zkir-text-placeholder"
-            "<official-zkir-text>";
+          (* Lane X item 2: the tool consumes exactly one IR input — the
+             serializer-owned bzkir by default, or (legacy allowance) the
+             promoted text, which the real CLI accepts and re-serializes
+             to byte-identical bzkir beside it. *)
+          let has_binary_input =
+            string_contains ~needle:"<official-zkir-binary>" command
+          in
+          let has_text_input =
+            string_contains ~needle:"<official-zkir-text>" command
+          in
+          (match (has_binary_input, has_text_input) with
+          | false, false ->
+              failures :=
+                "compile-command-missing-ir-input-placeholder" :: !failures
+          | true, true ->
+              failures :=
+                "compile-command-ambiguous-ir-input-placeholder" :: !failures
+          | _ -> ());
           List.iter
             (fun retired_placeholder ->
               if string_contains ~needle:retired_placeholder command then
@@ -2470,8 +2490,10 @@ let official_proof_tool_pin_failures pin =
             "compile-command-missing-verifier-key-output-placeholder"
             "<verifier-key-output>"
         (* The pinned upstream zkir 2.1.0 CLI takes exactly
-           `compile <IR_FILE> <PROVER_KEY> <VERIFIER_KEY>`; the binary ZKIR
-           is emitted beside the IR file by the tool itself. Source-map and
+           `compile <IR_FILE> <PROVER_KEY> <VERIFIER_KEY>`. CABOL feeds it
+           the serializer-owned .bzkir, so the tool writes keys only; fed
+           the .zkir text instead it rewrites byte-identical .bzkir beside
+           the text (verified against the bundled binary). Source-map and
            ABI artifacts are CABOL-owned context, not CLI inputs. *));
       require_list_value "supported-cli-subcommands-missing-compile"
         "compile" pin.proof_tool_supported_cli_subcommands;
@@ -2481,8 +2503,11 @@ let official_proof_tool_pin_failures pin =
         ".zkir.map.json" pin.proof_tool_accepted_input_extensions;
       require_list_value "accepted-input-extensions-missing-json" ".json"
         pin.proof_tool_accepted_input_extensions;
-      require_list_value "generated-output-extensions-missing-bzkir" ".bzkir"
-        pin.proof_tool_generated_output_extensions;
+      (* Lane X item 2: the tool consumes the serializer-owned bzkir. *)
+      require_list_value "accepted-input-extensions-missing-bzkir" ".bzkir"
+        pin.proof_tool_accepted_input_extensions;
+      (* Lane X item 2: bzkir is serializer-owned, not a tool output —
+         the tool generates keys only. *)
       require_list_value "generated-output-extensions-missing-prover"
         ".prover" pin.proof_tool_generated_output_extensions;
       require_list_value "generated-output-extensions-missing-verifier"
@@ -4388,6 +4413,28 @@ let official_serializer_promote_validated_ir_source ~requested_official
     let planned_circuits =
       string_list_field "officialIrSourceJsonCandidateCircuits" official_text
     in
+    (* Lane X item 1: the OCaml JSON→bzkir serializer runs behind the
+       serializer tool (CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL, proven
+       available by the successful external validation above) plus a
+       verified serializer-contract pin. *)
+    let serializer_gate_open =
+      let tool_commanded =
+        match field_or_null "toolCommand" external_validation with
+        | `String command when String.trim command <> "" -> true
+        | _ -> false
+      in
+      let tool_available =
+        match field_or_null "toolAvailable" external_validation with
+        | `Bool false -> false
+        | _ -> true
+      in
+      let serializer_contract_pinned =
+        bool_field_or_default "officialSerializerToolContractPinned"
+          ~default:false
+          (field_or_null "officialSerializerContract" official_text)
+      in
+      tool_commanded && tool_available && serializer_contract_pinned
+    in
     let promotion_plan =
       planned_circuits
       |> List.map (fun circuit ->
@@ -4397,21 +4444,29 @@ let official_serializer_promote_validated_ir_source ~requested_official
              let source_map_output =
                official_direct_artifact_path circuit "zkir.map.json"
              in
+             let binary_zkir =
+               official_direct_artifact_path circuit "bzkir"
+             in
              let full_source = Filename.concat output_dir source_candidate in
              let full_source_map = Filename.concat output_dir source_map in
              let full_text_zkir = Filename.concat output_dir text_zkir in
              let full_source_map_output =
                Filename.concat output_dir source_map_output
              in
+             let full_binary_zkir =
+               Filename.concat output_dir binary_zkir
+             in
              ( circuit,
                source_candidate,
                source_map,
                text_zkir,
                source_map_output,
+               binary_zkir,
                full_source,
                full_source_map,
                full_text_zkir,
-               full_source_map_output ))
+               full_source_map_output,
+               full_binary_zkir ))
     in
     let preflight_failures =
       promotion_plan
@@ -4422,10 +4477,12 @@ let official_serializer_promote_validated_ir_source ~requested_official
                _source_map,
                _text_zkir,
                _source_map_output,
+               _binary_zkir,
                full_source,
                full_source_map,
                full_text_zkir,
-               full_source_map_output )
+               full_source_map_output,
+               full_binary_zkir )
            ->
              (if Sys.file_exists full_source then []
               else
@@ -4452,7 +4509,42 @@ let official_serializer_promote_validated_ir_source ~requested_official
                   "official-irsource-promotion-destination-exists:"
                   ^ circuit ^ ":source-map";
                 ]
+              else [])
+             @
+             (if serializer_gate_open && Sys.file_exists full_binary_zkir then
+                [
+                  "official-irsource-promotion-destination-exists:"
+                  ^ circuit ^ ":bzkir";
+                ]
               else []))
+    in
+    (* Lane X item 1: serialize every candidate before writing anything,
+       so a serializer failure fails closed with no partial promotion. *)
+    let serializer_failures, serializer_bytes =
+      if not serializer_gate_open then ([], [])
+      else
+        promotion_plan
+        |> List.map (fun (circuit, _, _, _, _, _, full_source, _, _, _, _) ->
+               if not (Sys.file_exists full_source) then
+                 ( Some
+                     ("official-irsource-promotion-missing-candidate:"
+                     ^ circuit),
+                   None )
+               else
+                 match
+                   Zkir_binary_emit.serialize_json_text
+                     (read_file_if_exists full_source)
+                 with
+                 | Ok bytes -> (None, Some (circuit, bytes))
+                 | Error err ->
+                     ( Some
+                         ("official-irsource-serializer-failed:" ^ circuit
+                        ^ ":" ^ err.Zkir_binary_emit.code),
+                       None ))
+        |> List.split
+        |> fun (failures, byte_options) ->
+        ( List.filter_map Fun.id failures,
+          List.filter_map Fun.id byte_options )
     in
     if planned_circuits = [] then
       no_promotion "promotion-failed"
@@ -4461,6 +4553,9 @@ let official_serializer_promote_validated_ir_source ~requested_official
     else if preflight_failures <> [] then
       no_promotion "promotion-failed" preflight_failures
         "CABOL could not promote official IrSource artifacts because promotion preflight failed."
+    else if serializer_failures <> [] then
+      no_promotion "promotion-failed" serializer_failures
+        "CABOL could not promote official IrSource artifacts because the official serializer rejected a candidate."
     else
       (* DEF-E-15: track every official artifact this promotion writes. The
          per-circuit rollback in promote_one covers only the failing circuit;
@@ -4474,10 +4569,12 @@ let official_serializer_promote_validated_ir_source ~requested_official
             source_map,
             text_zkir,
             source_map_output,
+            binary_zkir,
             full_source,
             full_source_map,
             full_text_zkir,
-            full_source_map_output ) =
+            full_source_map_output,
+            full_binary_zkir ) =
         let text_content =
           copy_file_atomically ~source:full_source ~destination:full_text_zkir
         in
@@ -4489,40 +4586,75 @@ let official_serializer_promote_validated_ir_source ~requested_official
             remove_file_if_exists full_text_zkir;
             raise exn
         in
+        (* Lane X item 1: serializer-owned bzkir beside the promoted
+           text (bytes were produced in preflight, so this cannot fail
+           closed on content — only on IO, which rolls back below). *)
+        let binary_fields =
+          match List.assoc_opt circuit serializer_bytes with
+          | None -> []
+          | Some binary_content -> (
+              try
+                write_file_atomically full_binary_zkir binary_content;
+                promoted_paths_ref := full_binary_zkir :: !promoted_paths_ref;
+                [
+                  ("binaryZkir", `String binary_zkir);
+                  ( "binaryZkirByteLength",
+                    `Int (String.length binary_content) );
+                  ("binaryZkirDigest", `String (sha256_hex binary_content));
+                  ("binaryZkirDigestAlgorithm", `String "sha256");
+                  ( "binaryZkirProducer",
+                    `String "cabol-ocaml-zkir-binary-emit" );
+                ]
+              with exn ->
+                remove_file_if_exists full_text_zkir;
+                remove_file_if_exists full_source_map_output;
+                remove_file_if_exists full_binary_zkir;
+                raise exn)
+        in
         promoted_paths_ref :=
           full_text_zkir :: full_source_map_output :: !promoted_paths_ref;
         let text_digest = Digest.string text_content |> Digest.to_hex in
         let map_digest = Digest.string map_content |> Digest.to_hex in
         `Assoc
-          [
-            ("circuit", `String circuit);
-            ("status", `String "promoted");
-            ("sourceCandidate", `String source_candidate);
-            ("sourceCandidateMap", `String source_map);
-            ("textZkir", `String text_zkir);
-            ("sourceMap", `String source_map_output);
-            ("textZkirByteLength", `Int (String.length text_content));
-            ("sourceMapByteLength", `Int (String.length map_content));
-            ("textZkirDigest", `String text_digest);
-            ("sourceMapDigest", `String map_digest);
-            ("digestAlgorithm", `String "md5");
-            ("trustedForCurrentCompile", `Bool true);
-          ]
+          ([
+             ("circuit", `String circuit);
+             ("status", `String "promoted");
+             ("sourceCandidate", `String source_candidate);
+             ("sourceCandidateMap", `String source_map);
+             ("textZkir", `String text_zkir);
+             ("sourceMap", `String source_map_output);
+             ("textZkirByteLength", `Int (String.length text_content));
+             ("sourceMapByteLength", `Int (String.length map_content));
+             ("textZkirDigest", `String text_digest);
+             ("sourceMapDigest", `String map_digest);
+             ("digestAlgorithm", `String "md5");
+             ("trustedForCurrentCompile", `Bool true);
+           ]
+          @ binary_fields)
       in
       try
         let promotion_rows = List.map promote_one promotion_plan in
         let promoted_text_files =
           List.map
-            (fun (_, _, _, text_zkir, _, _, _, _, _) -> text_zkir)
+            (fun (_, _, _, text_zkir, _, _, _, _, _, _, _) -> text_zkir)
             promotion_plan
         in
         let promoted_map_files =
           List.map
-            (fun (_, _, _, _, source_map_output, _, _, _, _) ->
+            (fun (_, _, _, _, source_map_output, _, _, _, _, _, _) ->
               source_map_output)
             promotion_plan
         in
-        let promoted_paths = promoted_text_files @ promoted_map_files in
+        let promoted_binary_files =
+          if not serializer_gate_open then []
+          else
+            List.map
+              (fun (_, _, _, _, _, binary_zkir, _, _, _, _, _) -> binary_zkir)
+              promotion_plan
+        in
+        let promoted_paths =
+          promoted_text_files @ promoted_map_files @ promoted_binary_files
+        in
         let json =
           `Assoc
             [
@@ -4545,12 +4677,18 @@ let official_serializer_promote_validated_ir_source ~requested_official
               ("promotedOfficialArtifacts", string_list_json promoted_paths);
               ("promotedTextZkirFiles", string_list_json promoted_text_files);
               ("promotedSourceMapFiles", string_list_json promoted_map_files);
+              ( "promotedBinaryZkirFiles",
+                string_list_json promoted_binary_files );
               ("promotionRows", `List promotion_rows);
               ("readyForBinaryKeyLifecycle", `Bool true);
               ("failures", `List []);
               ( "message",
                 `String
-                  "Externally validated IrSource candidates were promoted to official text/source-map artifact paths for this compile, but binary ZKIR and key generation are still blocked." );
+                  (if serializer_gate_open then
+                     "Externally validated IrSource candidates were promoted to official text/source-map artifact paths for this compile, and the CABOL serializer emitted binary ZKIR beside them; key generation is still delegated to the proof tool."
+                   else
+                     "Externally validated IrSource candidates were promoted to official text/source-map artifact paths for this compile, but binary ZKIR and key generation are still blocked.")
+              );
             ]
         in
         {
@@ -5052,7 +5190,7 @@ let official_serializer_tool_contract_json ?official_proof_tool_lifecycle
            else if tool_available = Some false then
              "The configured official serializer command was not found or is not executable. CABOL has not invoked it."
            else if promotion_succeeded && binary_key_lifecycle_succeeded then
-             "Generated IrSource candidates passed external validation, official text/source-map artifacts were promoted, and the delegated binary ZKIR/key lifecycle generated current proof artifacts. CABOL still keeps official-direct-zkir fail-closed until proof-runner replay is implemented."
+             "Generated IrSource candidates passed external validation, official text/source-map artifacts were promoted, and the delegated binary ZKIR/key lifecycle generated current proof artifacts. CABOL still keeps official-direct-zkir fail-closed until verified proof-runner replay passes."
            else if promotion_succeeded then
              "Generated IrSource candidates passed external validation and were promoted to official text/source-map artifact paths, but binary ZKIR and key generation are still blocked."
            else if promotion_invoked then
@@ -5277,9 +5415,12 @@ let official_direct_proof_tool_contract_json ?official_proof_tool_lifecycle
               "midnight-abi";
               "proof-plan";
             ] );
+        (* Lane X item 2: the tool owns keys only; bzkir is a
+           serializer-owned input to the tool invocation. *)
         ( "requiredOutputs",
-          string_list_json [ "binary-zkir"; "prover-key"; "verifier-key" ]
-        );
+          string_list_json [ "prover-key"; "verifier-key" ] );
+        ( "serializerOwnedOutputs",
+          string_list_json [ "binary-zkir" ] );
         ( "artifactSuffixes",
           `Assoc
             [
@@ -5306,7 +5447,7 @@ let official_direct_proof_tool_contract_json ?official_proof_tool_lifecycle
              else if not official_serializer_ready then
                "The configured official proof tool was discovered but not invoked because official .zkir serialization is still blocked."
              else if invoked && blockers = [] then
-               "The configured official proof tool passed its version probe and generated current binary ZKIR/prover/verifier artifacts."
+               "The configured official proof tool passed its version probe and generated current prover/verifier key artifacts over the serializer-owned binary ZKIR."
              else if invoked then
                "The configured official proof tool was invoked, but proof artifact generation or validation failed."
              else
@@ -5394,6 +5535,15 @@ let official_delegated_artifact_specs circuit =
   [
     ( "official-binary-zkir",
       official_direct_artifact_path circuit "bzkir" );
+    ("official-prover-key", official_direct_artifact_path circuit "prover");
+    ("official-verifier-key", official_direct_artifact_path circuit "verifier");
+  ]
+
+(* Lane X item 2: the proof tool owns keys only; the bzkir is
+   serializer-owned (promotion emits it before the tool runs) and is
+   validated as a lifecycle input, not a tool output. *)
+let official_tool_owned_artifact_specs circuit =
+  [
     ("official-prover-key", official_direct_artifact_path circuit "prover");
     ("official-verifier-key", official_direct_artifact_path circuit "verifier");
   ]
@@ -5601,8 +5751,10 @@ let official_fake_tool_lifecycle_disabled_json =
       ("failures", `List []);
     ]
 
+(* Lane X item 2: the default tool input is the serializer-owned bzkir;
+   the tool writes keys only. *)
 let official_proof_tool_default_compile_command =
-  "zkir compile <official-zkir-text> <prover-key-output> <verifier-key-output>"
+  "zkir compile <official-zkir-binary> <prover-key-output> <verifier-key-output>"
 
 (* DEF-E-13: template validation is substring-based (it accepts templates
    like `--text=<official-zkir-text>`), so substitution must also replace
@@ -5633,7 +5785,7 @@ let replace_global ~needle ~replacement text =
    per-circuit paths. The first token of the template names the tool binary;
    execution always uses the configured command path. *)
 let official_proof_tool_compile_command ~template ~tool_command
-    ~text_zkir ~prover_key ~verifier_key =
+    ~text_zkir ~binary_zkir ~prover_key ~verifier_key =
   let template =
     if String.trim template <> "" then template
     else official_proof_tool_default_compile_command
@@ -5641,10 +5793,14 @@ let official_proof_tool_compile_command ~template ~tool_command
   match String.split_on_char ' ' template |> List.filter (fun t -> t <> "") with
   | [] ->
       Printf.sprintf "%s compile %s %s %s" (Filename.quote tool_command)
-        (Filename.quote text_zkir) (Filename.quote prover_key)
+        (Filename.quote binary_zkir) (Filename.quote prover_key)
         (Filename.quote verifier_key)
   | _first :: rest ->
       let body = String.concat " " rest in
+      let body =
+        replace_global ~needle:"<official-zkir-binary>"
+          ~replacement:(Filename.quote binary_zkir) body
+      in
       let body =
         replace_global ~needle:"<official-zkir-text>"
           ~replacement:(Filename.quote text_zkir) body
@@ -5850,7 +6006,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
           `String official_serializer_promotion.promotion_status );
         ("serializerReady", `Bool official_serializer_ready);
         ( "requiredInputs",
-          string_list_json [ "official-zkir-text" ] );
+          string_list_json [ "official-zkir-text"; "binary-zkir" ] );
         ( "commandContract",
           `Assoc
             [
@@ -5860,17 +6016,18 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                   [
                     "<tool>";
                     "compile";
-                    "<official-zkir-text>";
+                    "<official-zkir-binary>";
                     "<prover-key-output>";
                     "<verifier-key-output>";
                   ] );
               ( "binaryZkirOutputPolicy",
                 `String
-                  "tool-writes-<circuit>.bzkir-beside-the-official-text" );
+                  "serializer-writes-<circuit>.bzkir-before-tool-invocation;tool-reads-bzkir-writes-keys-only" );
             ] );
         ( "requiredOutputs",
-          string_list_json [ "binary-zkir"; "prover-key"; "verifier-key" ]
-        );
+          string_list_json [ "prover-key"; "verifier-key" ] );
+        ( "serializerOwnedOutputs",
+          string_list_json [ "binary-zkir" ] );
         ("plannedCircuitCount", `Int (List.length circuits));
         ("plannedCircuits", string_list_json circuits);
         ("preExistingStaleArtifacts", string_list_json stale_artifacts);
@@ -5983,16 +6140,32 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
           ~message:
             "Official text/source-map artifacts were promoted, but the configured official proof tool command is missing."
     | Some command, _ ->
+        (* Lane X item 2: the tool consumes the promoted text (provenance)
+           and the serializer-owned bzkir (compile input); both must be
+           present and non-empty before invocation. *)
         let circuit_input_failures =
           circuits
           |> List.concat_map (fun circuit ->
                  let text_zkir = official_direct_artifact_path circuit "zkir" in
+                 let binary_zkir =
+                   official_direct_artifact_path circuit "bzkir"
+                 in
                  let full_text_zkir = Filename.concat output_dir text_zkir in
+                 let full_binary_zkir =
+                   Filename.concat output_dir binary_zkir
+                 in
                  (if Sys.file_exists full_text_zkir then []
                   else [ "official-proof-tool-missing-input:" ^ text_zkir ])
                  @
                  (if artifact_is_nonempty ~output_dir text_zkir then []
-                  else [ "official-proof-tool-empty-input:" ^ text_zkir ]))
+                  else [ "official-proof-tool-empty-input:" ^ text_zkir ])
+                 @
+                 (if Sys.file_exists full_binary_zkir then []
+                  else
+                    [ "official-proof-tool-missing-input:" ^ binary_zkir ])
+                 @
+                 (if artifact_is_nonempty ~output_dir binary_zkir then []
+                  else [ "official-proof-tool-empty-input:" ^ binary_zkir ]))
         in
         let input_failures = circuit_input_failures in
         if input_failures <> [] then
@@ -6005,7 +6178,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
             ~artifact_validation_status:"not-run-input-preflight-failed"
             ~failures:input_failures
             ~message:
-              "External official proof artifact generation was skipped because promoted text/source-map or ABI inputs were not present and non-empty."
+              "External official proof artifact generation was skipped because promoted text, serializer-owned binary ZKIR, or ABI inputs were not present and non-empty."
         else
           let version_command =
             Printf.sprintf "%s %s" (Filename.quote command)
@@ -6063,6 +6236,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                        official_direct_artifact_path circuit "verifier"
                      in
                      let text_zkir = Filename.concat output_dir rel_text in
+                     let binary_zkir = Filename.concat output_dir rel_bzkir in
                      let prover_key = Filename.concat output_dir rel_prover in
                      let verifier_key =
                        Filename.concat output_dir rel_verifier
@@ -6079,7 +6253,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                      let command_text =
                        official_proof_tool_compile_command
                          ~template:pin_template ~tool_command:command
-                         ~text_zkir ~prover_key ~verifier_key
+                         ~text_zkir ~binary_zkir ~prover_key ~verifier_key
                      in
                      let result = run_captured_shell_command command_text in
                      let ok = result.captured_exit_code = 0 in
@@ -6121,13 +6295,16 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                 ~message:
                   "The configured official proof tool was invoked, but at least one circuit generation command failed."
             else
-              let output_specs =
+              (* Lane X item 2: post-invocation validation covers the
+                 tool-owned keys only; the serializer-owned bzkir was
+                 validated in preflight. *)
+              let tool_output_specs =
                 circuits
                 |> List.concat_map (fun circuit ->
-                       official_delegated_artifact_specs circuit)
+                       official_tool_owned_artifact_specs circuit)
               in
               let output_failures =
-                output_specs
+                tool_output_specs
                 |> List.concat_map (fun (_artifact_kind, path) ->
                        if not (Sys.file_exists (Filename.concat output_dir path))
                        then
@@ -6137,8 +6314,14 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                        else [])
               in
               let validation_ok = output_failures = [] in
+              let lifecycle_artifact_specs =
+                circuits
+                |> List.concat_map (fun circuit ->
+                       official_delegated_artifact_specs circuit)
+              in
               let generated_output_paths =
-                if validation_ok then List.map snd output_specs else []
+                if validation_ok then List.map snd lifecycle_artifact_specs
+                else []
               in
               let trusted_outputs =
                 validation_ok && tool_pin_verified_official
@@ -6147,7 +6330,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                 if trusted_outputs then generated_output_paths else []
               in
               let artifact_checks =
-                output_specs
+                lifecycle_artifact_specs
                 |> List.map (fun (artifact_kind, path) ->
                        let trusted =
                          List.exists
@@ -6174,7 +6357,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                   ~contract_status:
                     "configured-proof-artifact-lifecycle-succeeded"
                   ~generation_strategy:
-                    "delegated-official-proof-tool-generated-binary-and-keys"
+                    "delegated-official-proof-tool-generated-keys-over-serializer-bzkir"
                   ~version_probe_status:"version-probe-succeeded"
                   ~version_probe:(captured_command_json version_probe)
                   ~tool_version:(Some version_stdout) ~invoked:true
@@ -6186,7 +6369,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                   ~trusted_paths ~succeeded:true
                   ~failures:[]
                   ~message:
-                    "The configured official proof tool generated current binary ZKIR, prover-key, and verifier-key artifacts for every promoted circuit."
+                    "The configured official proof tool generated current prover-key and verifier-key artifacts for every promoted circuit over the serializer-owned binary ZKIR."
               else if validation_ok then
                 let trust_failures =
                   unique_strings
@@ -6206,7 +6389,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                   ~contract_status:
                     "configured-proof-artifact-lifecycle-succeeded-untrusted"
                   ~generation_strategy:
-                    "delegated-official-proof-tool-generated-untrusted-binary-and-keys"
+                    "delegated-official-proof-tool-generated-untrusted-keys-over-serializer-bzkir"
                   ~version_probe_status:"version-probe-succeeded"
                   ~version_probe:(captured_command_json version_probe)
                   ~tool_version:(Some version_stdout) ~invoked:true
@@ -6218,7 +6401,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                   ~trusted_paths:[] ~succeeded:false
                   ~failures:trust_failures
                   ~message:
-                    "The configured proof tool generated non-empty binary ZKIR, prover-key, and verifier-key artifacts, but CABOL did not trust them because the proof-tool contract pin is not verified official."
+                    "The configured proof tool generated non-empty prover-key and verifier-key artifacts over the serializer-owned binary ZKIR, but CABOL did not trust them because the proof-tool contract pin is not verified official."
               else
                   make_result ~status:"external-proof-tool-lifecycle-failed"
                   ~contract_status:
@@ -6236,7 +6419,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                     ~succeeded:false
                   ~failures:output_failures
                   ~message:
-                    "The configured official proof tool exited successfully, but one or more delegated proof artifacts were missing or empty."
+                    "The configured official proof tool exited successfully, but one or more tool-owned key artifacts were missing or empty."
 
 let official_external_proof_tool_lifecycle_disabled_json =
   `Assoc
@@ -6527,7 +6710,7 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
           "Official text/source-map, binary ZKIR, prover-key, verifier-key, and trusted selected-circuit proof-runner replay artifacts were generated for this compile, but proof-circuit replay coverage is incomplete. CABOL keeps official-direct-zkir fail-closed until every proof-required circuit has verified replay evidence."
       | None when external_lifecycle_succeeded && proof_runner_verified_success
         ->
-          "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile. CABOL still keeps official-direct-zkir fail-closed until backend availability is explicitly promoted."
+          "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile, but not every official-success conjunct passed (serializer promotion and proof-runner digest binding must also complete). CABOL keeps official-direct-zkir fail-closed."
       | None when external_lifecycle_succeeded ->
           "Official text/source-map, binary ZKIR, prover-key, and verifier-key artifacts were generated for this compile, but proof-runner replay was not invoked."
       | None when external_lifecycle_generated_untrusted ->
@@ -6538,7 +6721,7 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       | None when promotion_succeeded ->
           "Official text and source-map artifacts were promoted for this compile, but binary ZKIR and proof keys are not generated yet."
       | None when requested_official ->
-          "Official direct proof artifacts are not generated because official .zkir serialization and binary/key lifecycle are not implemented."
+          "Official direct proof artifacts are not generated because serializer promotion and the binary/key lifecycle did not produce trusted artifacts for this compile."
       | None ->
           "Official direct proof artifact generation was not requested for this backend mode."
   in
@@ -15283,8 +15466,9 @@ let run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
 let diagnostic_machine_phase (diagnostic : Midnight_ir.diagnostic) =
   if string_has_prefix ~prefix:"MIDNIGHT-TOOLCHAIN" diagnostic.code then
     "external-tool"
-  else if String.equal diagnostic.code "MIDNIGHT-BACKEND-MODE-UNAVAILABLE" then
-    "configuration"
+  else if
+    String.equal diagnostic.code "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED"
+  then "configuration"
   else "compile"
 
 let diagnostic_machine_rows ~contract_name ~backend_mode diagnostics =
@@ -15352,16 +15536,29 @@ let experimental_handoff_toolchain_report =
   toolchain_report ~status:"not-requested-backend-mode"
     "Compact toolchain invocation was not requested because backendMode is experimental-direct-handoff."
 
-let official_direct_unavailable_message =
-  "The official-direct-zkir backend is not available yet; CABOL currently supports compact-managed-zkir and experimental-direct-handoff for MIDNIGHT-ZKIR-V1."
+(* Lane X item 4: the retired MIDNIGHT-BACKEND-MODE-UNAVAILABLE error is
+   replaced by an Info availability diagnostic (mode scope, always emitted
+   when official-direct-zkir is requested) plus an outcome-dependent Error
+   (gate chain failed, appended at diagnostics assembly). *)
+let official_direct_availability_message =
+  "official-direct-zkir is selected. Supported subset: transcript-path circuits proven through proof-server 8.0.3 (Lane S/G4 evidence); legacy-path carve-outs for map inserts and index-access-over-transcript; map membership (MZK-K, upstream-blocked) and R7 unrolled loops (CURRENT-LIMITATIONS §6) stay open."
 
-let official_direct_unavailable_diagnostic =
+let official_direct_availability_diagnostic =
+  Midnight_ir.diagnostic Midnight_ir.Info dummy_loc
+    "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY"
+    official_direct_availability_message
+
+let official_direct_gate_failure_message =
+  "official-direct-zkir was requested but the serializer/key/proof-runner gate chain did not fully pass; CABOL produced no trusted official ZKIR artifacts for this compile."
+
+let official_direct_gate_failure_diagnostic =
   Midnight_ir.diagnostic Midnight_ir.Error dummy_loc
-    "MIDNIGHT-BACKEND-MODE-UNAVAILABLE" official_direct_unavailable_message
+    "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED"
+    official_direct_gate_failure_message
 
 let official_direct_toolchain_report =
   toolchain_report ~status:"skipped-backend-mode"
-    "Skipped Compact toolchain because official-direct-zkir was requested but is unavailable."
+    "Skipped Compact toolchain because backendMode is official-direct-zkir; ZKIR/key artifacts come from the official serializer and proof-tool gate chain."
 
 let official_direct_success_message =
   "Generated official direct Midnight ZKIR artifacts and verified local proof replay for the supported official-direct subset."
@@ -15377,7 +15574,7 @@ let official_direct_success_toolchain_report =
 
 let backend_mode_diagnostics = function
   | Compact_managed_zkir | Experimental_direct_handoff -> []
-  | Official_direct_zkir -> [ official_direct_unavailable_diagnostic ]
+  | Official_direct_zkir -> [ official_direct_availability_diagnostic ]
 
 let diagnostic_of_validation_error (err : Frontend_validator.validation_error) =
   let severity =
@@ -15447,7 +15644,7 @@ let backend_mode_to_yojson ?(official_direct_success = false) = function
               (if official_direct_success then
                  "CABOL selected official-direct-zkir for this compile after official artifacts and verified proof-runner replay passed."
                else
-                 "CABOL does not yet support the official-direct-zkir backend. This mode fails closed and emits no official ZKIR artifacts.") );
+                 "CABOL selected official-direct-zkir for this compile but the gate chain did not fully pass, so this mode fails closed and emits no trusted official ZKIR artifacts. Supported subset: transcript-path circuits proven through proof-server 8.0.3 (Lane S/G4 evidence); legacy-path carve-outs for map inserts and index-access-over-transcript; map membership (MZK-K, upstream-blocked) and R7 unrolled loops (CURRENT-LIMITATIONS §6) stay open.") );
         ]
 
 let backend_mode_consistency_json ~official_direct_success ~backend_mode
@@ -15473,30 +15670,21 @@ let backend_mode_consistency_json ~official_direct_success ~backend_mode
   let add_if condition code acc = if condition then code :: acc else acc in
   let contradictions =
     []
+    (* Lane X item 4: official-direct-zkir is selectable, so requesting it
+       always yields an effective backend and "selected" status. Per-compile
+       trust is tracked separately by officialDirectAvailable. *)
     |> add_if
          (backend_mode = Official_direct_zkir
-         && (not official_direct_success)
-         && Option.is_some effective_backend_mode)
-         "official-mode-has-effective-backend"
-    |> add_if
-         (backend_mode = Official_direct_zkir
-         && official_direct_success
          && Option.is_none effective_backend_mode)
-         "official-success-has-no-effective-backend"
+         "official-mode-has-no-effective-backend"
     |> add_if
          (backend_mode <> Official_direct_zkir
          && Option.is_none effective_backend_mode)
          "selected-mode-has-no-effective-backend"
     |> add_if
          (backend_mode = Official_direct_zkir
-         && (not official_direct_success)
-         && not (String.equal backend_mode_status "unavailable"))
-         "official-mode-not-marked-unavailable"
-    |> add_if
-         (backend_mode = Official_direct_zkir
-         && official_direct_success
          && not (String.equal backend_mode_status "selected"))
-         "official-success-not-marked-selected"
+         "official-mode-not-marked-selected"
     |> add_if
          (backend_mode <> Official_direct_zkir
          && not (String.equal backend_mode_status "selected"))
@@ -15738,11 +15926,11 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
              if official_direct_success then
                "official-direct-zkir is selected for this compile. CABOL has current official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts."
              else if proof_runner_verified_success then
-               "official-direct-zkir is still fail-closed. CABOL has current official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts; official success still requires a separate backend-availability promotion gate."
+               "official-direct-zkir is still fail-closed. CABOL has current official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts; official success still requires the remaining success conjuncts (serializer promotion, proof-runner digest binding) to pass."
              else if binary_key_lifecycle_succeeded then
                "official-direct-zkir is still fail-closed. CABOL has current official text/source-map, binary ZKIR, prover-key, and verifier-key artifacts; proof-runner replay must succeed under a verified official runner contract before official success can be claimed."
              else
-               "official-direct-zkir is still fail-closed. CABOL records the AST-backed official-text candidate readiness, but official .zkir serialization plus .bzkir/prover/verifier key lifecycle are not implemented."
+               "official-direct-zkir is still fail-closed. CABOL records the AST-backed official-text candidate readiness, but the serializer and the .bzkir/prover/verifier key lifecycle did not produce trusted artifacts for this compile."
            else
              "official-direct-zkir was not requested for this compile.") );
     ]
@@ -16547,8 +16735,16 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
     if official_direct_success then official_direct_success_toolchain_report
     else toolchain
   in
+  (* Lane X item 4: keep official-direct-zkir fail-closed. The mode itself is
+     selectable now, so a requested-but-untrusted compile must still report
+     an error; the availability diagnostic above is Info-only. *)
+  let gate_failure_diagnostics =
+    if backend_mode = Official_direct_zkir && not official_direct_success then
+      [ official_direct_gate_failure_diagnostic ]
+    else []
+  in
   let diagnostics =
-    final_ir.diagnostics
+    final_ir.diagnostics @ gate_failure_diagnostics
     @
     match final_toolchain.diagnostic with
     | None -> []
@@ -16603,6 +16799,57 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
   in
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;
+  (* Lane X item 3: midnight-js consumable package (contract/index.js +
+     zkir/ + keys/ + compiler/contract-info.json). Availability reflects
+     what this compile actually produced; missing sources yield
+     available:false rows, never a crash. *)
+  (let promoted_set = official_serializer_promotion.promotion_promoted_paths in
+   let generated_set, trusted_set =
+     match official_proof_tool_lifecycle with
+     | None -> ([], [])
+     | Some lifecycle ->
+         ( lifecycle.proof_lifecycle_generated_paths,
+           lifecycle.proof_lifecycle_trusted_paths )
+   in
+   (* Same circuit universe the promotion/lifecycle stages operate on:
+      promoted candidates plus ledger proof circuits. *)
+   let package_circuit_names =
+     official_direct_artifact_circuits ~proof_circuits
+       official_text_for_validation
+   in
+   let package_circuits =
+     package_circuit_names
+     |> List.map (fun circuit ->
+            let bzkir_rel = official_direct_artifact_path circuit "bzkir" in
+            let prover_rel = official_direct_artifact_path circuit "prover" in
+            let verifier_rel =
+              official_direct_artifact_path circuit "verifier"
+            in
+            let member path set =
+              List.exists (fun entry -> String.equal entry path) set
+            in
+            {
+              Midnight_js_package.circuit = circuit;
+              bzkir_source =
+                (if member bzkir_rel promoted_set then Some bzkir_rel
+                 else None);
+              prover_source =
+                (if member prover_rel generated_set then Some prover_rel
+                 else None);
+              verifier_source =
+                (if member verifier_rel generated_set then Some verifier_rel
+                 else None);
+              trusted =
+                member bzkir_rel trusted_set
+                && member prover_rel trusted_set
+                && member verifier_rel trusted_set;
+            })
+   in
+   Midnight_js_package.emit_package ~output_dir
+     ~contract_name:final_ir.Midnight_ir.contract_name
+     ~backend_mode:(backend_mode_name backend_mode)
+     ~ir_minor:(Direct_zkir_emit.ir_minor_version_from_env ())
+     ~exec_ir_text:(Exec_ir_emit.render ir) ~circuits:package_circuits);
   { ir = final_ir; compact_source; diagnostics; artifact_manifest; output_dir }
 
 let compile_to_directory ?(invoke_toolchain = true)

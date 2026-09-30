@@ -42,11 +42,14 @@ wallet sync (genesis replay OOMs an 8GB heap), a spike-local dust
 preserved), polkadot-js direct submission to work around SDK error
 opacity, and a human faucet step (Cloudflare Turnstile; 5000 tNIGHT
 per address per day). Mainnet remains untested. The direct-ZKIR route
-(bypassing compactc) still has no submission path: midnight-js consumes
-compactc-produced JS executors, so direct-ZKIR submission would require
-hand-assembled ledger-v8 transaction envelopes — that is now planned:
-`lode/MIDNIGHT-DIRECT-DEPLOY-PLAN.md` (lanes K/D/R/E/P/X/V, gates
-G0–G5).
+(bypassing compactc) HAS a demonstrated submission path as of
+2026-10-01: gate G4 GREEN (`3c6f8ea71`, dossier
+`lode/critical-review/midnight-direct-fullcycle-2026-10-01/`) ran the
+full devnet cycle — deploy + POST + negative + CLEAR with real
+proof-server 8.0.3 proofs verified on-chain against direct-produced
+VKs — per `lode/MIDNIGHT-DIRECT-DEPLOY-PLAN.md` (lanes K/D/R/E/P/S/X/V,
+gates G0–G5). Remaining on this line: Lane V parity record and G5
+Preprod full cycle for the direct route.
 
 ---
 
@@ -119,9 +122,17 @@ digest-recorded `zkir/`+`keys/` layout produced compactc-free
 planned b355195-built second zkir binary does not exist on this host
 (the compactc 0.30.0/0.31.1 bundled zkir are byte-identical), so
 cross-binary agreement was substituted by the strictly stronger
-proof-server acceptance evidence. Remaining backend gap for Lane D/X:
-no OCaml bzkir serializer + `binaryZkirOutputPolicy` expects the keygen
-tool to write `.bzkir` while the real CLI writes keys only.
+proof-server acceptance evidence. Former backend gap for Lane D/X (no
+OCaml bzkir serializer + `binaryZkirOutputPolicy` expecting the keygen
+tool to write `.bzkir` while the real CLI writes keys only): **CLOSED
+2026-10-01 by Lane X** (dossier
+`lode/critical-review/midnight-direct-packaging-2026-10-01/`) — OCaml
+JSON→bzkir serializer shipped byte-equal to the deployed-line JS
+`jsonIrToBinary` (11 golden circuits + synthetic vectors, both IR
+minors, fail-closed outside the covered subset); policy now honest —
+the serializer writes `<circuit>.bzkir` before tool invocation, `zkir
+compile` reads the binary and writes keys only (`requiredOutputs`
+`[prover-key, verifier-key]`, `serializerOwnedOutputs` `[binary-zkir]`).
 
 ## 3. ledger-v9 / ZKIR 2.2 retarget — POLICY FROZEN
 

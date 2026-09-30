@@ -567,7 +567,12 @@ let official_serializer_pin_failures pin =
       require_list_value "generated-output-extensions-missing-zkir" ".zkir"
         pin.generated_output_extensions;
       require_list_value "generated-output-extensions-missing-zkir-map-json"
-        ".zkir.map.json" pin.generated_output_extensions
+        ".zkir.map.json" pin.generated_output_extensions;
+      (* Lane X: the OCaml JSON→bzkir serializer emits binary ZKIR under
+         this pin's authority, so the pin must declare the .bzkir
+         output. *)
+      require_list_value "generated-output-extensions-missing-bzkir" ".bzkir"
+        pin.generated_output_extensions
   | "official-zkir-linter-validation-contract" ->
       if Option.is_none pin.validation_command then
         failures := "validation-command-required" :: !failures
@@ -13087,7 +13092,10 @@ let official_serializer_contract_json ?official_serializer_pin rows =
       ("rawZkirEmitted", `Bool false);
       ("officialFormatFinalized", `Bool official_format_finalized);
       ("officialGrammarPinned", `Bool official_grammar_pinned);
-      ("officialSerializerImplemented", `Bool false);
+      (* Lane X: the OCaml JSON→bzkir serializer (Zkir_binary_emit,
+         byte-equal to zkir-v2 jsonIrToBinary) is implemented; promotion
+         invokes it behind the serializer tool + verified pin gate. *)
+      ("officialSerializerImplemented", `Bool true);
       ("officialTextEmissionImplemented", `Bool false);
       ("officialIrSourceJsonWriterImplemented", `Bool true);
       ( "officialIrSourceJsonExternalValidationImplemented",
@@ -13112,7 +13120,9 @@ let official_serializer_contract_json ?official_serializer_pin rows =
         string_list_json
           ([
              "official-zkir-format-unimplemented";
-             "official-zkir-serializer-unimplemented";
+             (* Lane X: the OCaml serializer is implemented
+                (Zkir_binary_emit); the serializer entry no longer
+                blocks. *)
              "official-zkir-output-validation-unimplemented";
            ]
           @ pin_blockers) );
