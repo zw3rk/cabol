@@ -281,7 +281,11 @@ let ordinary_artifacts () =
 let pinned_ordinary_digests =
   [ ("lean_source", "67663f3d5afcde4221184657b79a450c");
     ("manifest", "f30c5f08e8deb460c84a240f06194d42");
-    ("spec", "fd12343f383f638382bb3e9e6ec4d9bc");
+    ("spec", "360f6a4bf66773420ac14433955451d9");
+    (* spec pin updated after WO-D2b: the Spec prelude's audited partial ops
+       are Option-totalled (no silent defaults), so any Spec embedding the
+       prelude changes bytes; reviewed reason = D2b's census-scoped,
+       supervisor-ACCEPTed semantic fix. All other pins unchanged. *)
     ("obligations", "03e0a1b979a91575336af0574986c6a1");
     ("prepared", "ecd8130c8330e772c3751f645fdaf80c");
     ("diagnostics", "b42a447338132bfeac5fbab15758bbd5");
