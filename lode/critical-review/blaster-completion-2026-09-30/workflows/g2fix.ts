@@ -73,7 +73,7 @@ const LANES: LaneSpec[] = [
       "Python + shell edits only: no Lake, no nix commands of any kind, no dune build.",
     addendum:
       "Your lane section is 'Lane A — C-INT4' in the WO; Muse G2 findings with file:line are in muse/g2/final-review.md inside the worktree. Re-pin old-rule tests to the AMENDED freeze (undeclared-extras law) at equal or higher strength and add the missing multi-target declared positive.",
-    gateTimeoutMs: 2_100_000,
+    gateTimeoutMs: 2_700_000,
     gateArgs: (wt) => ["-c", `cd ${wt} && timeout 600 python3 scripts/test_blaster_evidence_mutation.py && timeout 400 python3 scripts/test_blaster_provenance_v2_unit.py && timeout 400 python3 scripts/test_blaster_status_v3_unit.py && timeout 400 python3 scripts/blaster_status.py --self-test && PYTHONDONTWRITEBYTECODE=1 timeout 60 python3 scripts/blaster_status.py --check-drift && PYTHONDONTWRITEBYTECODE=1 timeout 60 python3 scripts/blaster_status.py --check-vacuity && timeout 300 bash scripts/test_blaster_axiom_policy_unit.sh && timeout 120 python3 scripts/check_blaster_axiom_allowlist.py --self-test && timeout 120 python3 scripts/check_blaster_axiom_allowlist.py`],
   },
   {
@@ -315,7 +315,7 @@ const blocked = outcomes.filter((o) => o.report.verdict === "blocked");
 const failed = outcomes.filter((o) => !passed.includes(o) && !blocked.includes(o));
 
 await artifact.markdown(
-  "wave-3-report",
+  "g2fix-report",
   [
     `# G2FIX — C-INT4 + F-INT + C-FRESH`,
     ``,
@@ -356,8 +356,7 @@ return {
     return `${o.lane}: ACL+trailer+porcelain held; bash ${spec === undefined ? "" : spec.gateArgs(spec.worktree).join(" ")} → exit 0`;
   }),
   notCovered: [
-    "full WO verification command sets beyond the primary gate (e.g. F's py_compile; supervisor re-runs them at integration)",
-    "the evidence-freshness make target (scripts/test_blaster_evidence_freshness.py) remains controller-deferred (nix contention)",
+    "the nix-identity freshness script (scripts/test_blaster_evidence_freshness_nix.py) is compile- and parse-checked only; the controller runs it at integration (nix contention)",
     "B-FAST full aggregate run incl. OCaml suite (controller runs it at integration once nix recovers)",
     "Wave D lanes deferred until the nix daemon frees up (they need nix develop -c dune)",
   ],
