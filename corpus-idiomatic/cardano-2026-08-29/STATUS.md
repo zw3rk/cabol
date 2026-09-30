@@ -285,7 +285,24 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 - Next: W6 r1 senior reviews on GLM-5.3 (65 cells), then revise loop / r2 / T-22-style gate,
   then gap sweep T-25..T-28 and closure T-29..T-33.
 
-## Stage 7 — W6 wave (T-21 reviews r1 + L-5 revise) — IN PROGRESS 2026-09-30
+## Stage 7 — W6 wave (T-19..T-22) — COMPLETE 2026-09-30
+
+- Reviews: r1 52 ACCEPT / 13 REVISE / 0 REJECT; revise r1 13/13 lanes applied every correction;
+  r2 FINAL **16/16 ACCEPT, 0 REVISE, 0 REJECT** over 16 targets (13 revised + 3 post-acceptance
+  controller-fix confirmations, CU-130-karda precedent) — corrections verified applied exactly,
+  fresh six-class re-score. Second wave in a row to reach r2 with zero second-round findings.
+  One mid-round provider stop (GLM-5.3 5h usage cap, code 1308) — the user reset the cap and the
+  run auto-recovered with zero lost work; a scheduled fallback resume was deleted unused.
+- The r2 reviewers left only non-blocking notes, all adjudicated: stale post-revise diagnostic
+  line numbers in unit VERIFICATION.md (controller refreshed all 13 re-gated cells from the
+  live parse sweep) and one controller-written reconciliation sentence in CU-183 LIMITATIONS
+  that misstated sibling review history (corrected: CU-169 r1 was REVISE→r2 ACCEPT, CU-175 r1
+  ACCEPT).
+- T-22-style wave gate PASSED (2026-09-30): 65/65 rows — digests match current bytes, parse
+  exits reproduce (52 accepted-pending-route + 13 accepted), reconciliation clean, lane census
+  w6-*/wave-cu-* 65/65, 13 units × 5 languages complete.
+- **Campaign after W6: 635/635 artifacts accepted or accepted-pending-route across 127 units**
+  (pilot + W1–W6). Next per the plan ladder: gap sweep T-25..T-28, then closure T-29..T-33.
 
 - Reviews r1: **52 ACCEPT / 13 REVISE / 0 REJECT** (65 dossiers, GLM-5.3 fourth substitution,
   reviews/w6-r1/; verdicts independently re-read from the dossiers before ledger integration).
@@ -302,6 +319,17 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
   six-vs-seven .jrl count).
 - Revise r1: 13 fresh L-5 lanes dispatched (dwfrun-d821fcb1, session model; script gate
   APPROVE) — lanes edit only the artifact and return LIMITATIONS sections for the controller.
+- Revise r1 COMPLETE (2026-09-30, commit a7cf7f6bd): 13/13 lanes applied every correction
+  (10 artifacts changed, 12 LIMITATIONS sections controller-applied, 7 reviewer-sanctioned
+  non-applied — all "no change required" rulings or non-preferred options). Re-gate: 13/13
+  A1 pass; digests + diagnostics refreshed in coverage.
+- **Post-acceptance controller fix (CU-130-karda W4 precedent):** a family-wide grep found
+  the same Marlowe role-payout `rewarding` mislabel in THREE r1-ACCEPTed adabasic cells —
+  CU-171, CU-175 and CU-182 (the CU-176 reviewer's reconciliation note listed only CU-171/
+  175; the family grep added CU-182). All three corrected with the same reviewer-prescribed
+  wording (pinned Scripts.hs payoutValidator is a second SPENDING validator), LIMITATIONS
+  bullets updated, controller_fix recorded per coverage row; r2 focused confirmations queued.
+  Marlowe-family `rewarding` residue after fixes: zero.
 
 ## In flight
 

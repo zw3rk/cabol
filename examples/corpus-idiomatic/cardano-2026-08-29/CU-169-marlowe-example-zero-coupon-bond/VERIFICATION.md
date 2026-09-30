@@ -17,15 +17,15 @@
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
 - exit: 0
-- mechanical state: parsed-clean
+- mechanical state: parsed-clean (controller re-gate 2026-09-30 post-revise)
 - diagnostic: name: MarloweExampleZeroCouponBond
 
 ## adabasic
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
 - exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.abas:97:1: [ABAS-E2101] TARGET require
+- mechanical state: parse-rejected-route-prelock (controller re-gate 2026-09-30 post-revise)
+- diagnostic: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.abas:100:1: [ABAS-E2101] TARGET requir
 
 ## karda
 

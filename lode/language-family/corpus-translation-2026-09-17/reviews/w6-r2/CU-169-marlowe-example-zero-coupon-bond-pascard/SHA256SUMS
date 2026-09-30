@@ -1,0 +1,5 @@
+d51123323ae843cf2e4c6a69670cc563a4284f024405effcab51f412f79d1ed6  examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.pascard
+9fdbe251c06ddb8b7f7c54a5fdd61e1e3f79ff1731d66cca4cd209707520d985  examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/SOURCE.md
+a39234a4245d33c082d730287e8414878adb0871daab76c561e160eaaa736c4b  examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/LIMITATIONS.md
+6ad6f1be4529b445a6174c323105916ae3e03bc98cf11f16aa3e412b1fbd4b79  examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/VERIFICATION.md
+f805644888afc632519762767d1f8db6135593b85ca4f26decb4e95132fa7d6a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml

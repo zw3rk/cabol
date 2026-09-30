@@ -1,0 +1,6 @@
+0a1128feb1d5ba23e40f881986b8eb681a3dbabc07f475ba26dd0d5165f55950  examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.abas
+b75b1b3bd754b658a28e2366960bebf2286bbb49dcb4d0ec7c19d9c370bbb83f  examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/SOURCE.md
+97b36c0f67c03206ce5c5889b910a8187c952f60523c03666cf0058fa393c344  examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/LIMITATIONS.md
+5ef6f39026fd525152bfef0926a39a92e7dccc615eb4e807cd6fc31892d0ea4a  examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/VERIFICATION.md
+b9d709ddef4d11ed03f0fed5e66951ec918f167cc66d2a321eb7d295776ce956  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe-cli/test/inline/role-based/cli/contract-for-differences-with-oracle.yaml
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas

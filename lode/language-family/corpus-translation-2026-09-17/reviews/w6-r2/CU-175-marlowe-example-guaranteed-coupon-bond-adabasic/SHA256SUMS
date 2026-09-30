@@ -1,0 +1,5 @@
+43f3eeb16fb71c2c5aa047bfc045dda84dc96a64fc67850312881f5de83db51b  CU-175-marlowe-example-guaranteed-coupon-bond.abas
+95efc7eedcaa1e0292e90d65783efc2fb06909f56d2649af1a823aea5f3706a1  SOURCE.md
+349b64c7d4862d9a61b6f05fd3e86258e5edbc2c736a6be6f40d207b4834ce9f  LIMITATIONS.md
+bacc50a4d958783b506136e167a30c81fe0dcc6983443569848fe142830b6ad5  VERIFICATION.md
+4ee19fab42b15681e85e2164d5d3d13c66bb9f9891ec1732403edc86eb3b05d7  coupon-bond-guaranteed.yaml (corpus source of record, repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe-cli/test/inline/role-based/cli/)
