@@ -226,6 +226,148 @@ else
 fi
 assert_contains "$invalid_output" "BLASTER_CTF_OPTIMIZATION_LEVEL must be 0, 1, 2, or 3"
 
+# BLASTER_CTF_CASES must be validated strictly: an invalid selection
+# aborts before any fixture work and names every bad identifier.
+
+assert_selection_abort() {
+  local description=$1
+  local needle=$2
+  local workdir=$3
+  local cases=$4
+  local output status
+
+  if output=$(
+    CABOL="$fake_cabol" \
+      BLASTER_RUN_DRY_RUN=1 \
+      BLASTER_CTF_CASES="$cases" \
+      BLASTER_CTF_TARGETS=CabolBlaster.Spec \
+      BLASTER_CTF_PREP_FUEL=77 \
+      BLASTER_CTF_SOLVER_TIMEOUT=5 \
+      BLASTER_CTF_WORKDIR="$workdir" \
+      "$DRIVER" 2>&1
+  ); then
+    fail "CTF driver accepted $description"
+  else
+    status=$?
+    [ "$status" -eq 1 ] ||
+      fail "expected abort status 1 for $description, got $status"
+  fi
+
+  assert_contains "$output" "$needle"
+  if [ -e "$workdir" ]; then
+    fail "CTF driver created workdir $workdir despite $description"
+  fi
+  if [[ "$output" == *"Proving CTF defect"* ]]; then
+    fail "CTF driver started fixture work despite $description"
+  fi
+}
+
+assert_selection_abort \
+  "an unknown case alongside a valid one" \
+  "unknown case label: 'totally-unknown-case'" \
+  "$tmpdir/ctf-mix-work" \
+  "ctf-01-sell-nft,totally-unknown-case"
+
+assert_selection_abort \
+  "a duplicated case label" \
+  "duplicate case label: 'ctf-01-sell-nft'" \
+  "$tmpdir/ctf-duplicate-work" \
+  "ctf-01-sell-nft,ctf-01-sell-nft"
+
+assert_selection_abort \
+  "an empty case identifier" \
+  "empty case identifier at position 2" \
+  "$tmpdir/ctf-empty-identifier-work" \
+  "ctf-01-sell-nft,,bank-13-almost-there"
+
+assert_selection_abort \
+  "malformed separators" \
+  "empty case identifier at position 1" \
+  "$tmpdir/ctf-malformed-separator-work" \
+  ",,"
+
+assert_selection_abort \
+  "a whitespace-only case identifier" \
+  "whitespace-only case identifier at position 2" \
+  "$tmpdir/ctf-whitespace-identifier-work" \
+  "ctf-01-sell-nft, ,bank-13-almost-there"
+
+assert_selection_abort \
+  "a whitespace-only selection" \
+  "whitespace-only case identifier at position 1" \
+  "$tmpdir/ctf-whitespace-selection-work" \
+  "   "
+
+# A valid multi-case selection still runs exactly the requested cases.
+multi_workdir="$tmpdir/ctf-multi-work"
+multi_output=$(
+  CABOL="$fake_cabol" \
+  BLASTER_RUN_DRY_RUN=1 \
+  BLASTER_CTF_CASES=ctf-01-sell-nft,bank-13-almost-there \
+  BLASTER_CTF_TARGETS=CabolBlaster.Spec \
+  BLASTER_CTF_PREP_FUEL=77 \
+  BLASTER_CTF_SOLVER_TIMEOUT=5 \
+  BLASTER_CTF_WORKDIR="$multi_workdir" \
+  "$DRIVER" 2>&1
+)
+assert_contains "$multi_output" "Proving CTF defect with Blaster: ctf-01-sell-nft"
+assert_contains "$multi_output" "Proving CTF defect with Blaster: bank-13-almost-there"
+assert_contains "$multi_output" "strict Cardano CTF Blaster Lake targets complete:"
+assert_file "$multi_workdir/ctf-01-sell-nft.blaster/manifest.json"
+assert_file "$multi_workdir/bank-13-almost-there.blaster/manifest.json"
+
+# Whitespace is a valid separator alongside commas.
+ws_workdir="$tmpdir/ctf-whitespace-separator-work"
+ws_output=$(
+  CABOL="$fake_cabol" \
+  BLASTER_RUN_DRY_RUN=1 \
+  BLASTER_CTF_CASES="ctf-01-sell-nft bank-13-almost-there" \
+  BLASTER_CTF_TARGETS=CabolBlaster.Spec \
+  BLASTER_CTF_PREP_FUEL=77 \
+  BLASTER_CTF_SOLVER_TIMEOUT=5 \
+  BLASTER_CTF_WORKDIR="$ws_workdir" \
+  "$DRIVER" 2>&1
+)
+assert_contains "$ws_output" "Proving CTF defect with Blaster: ctf-01-sell-nft"
+assert_contains "$ws_output" "Proving CTF defect with Blaster: bank-13-almost-there"
+assert_contains "$ws_output" "strict Cardano CTF Blaster Lake targets complete:"
+
+# Unset and empty BLASTER_CTF_CASES keep the all-cases semantics.
+all_workdir="$tmpdir/ctf-all-work"
+all_output=$(
+  env -u BLASTER_CTF_CASES \
+    CABOL="$fake_cabol" \
+    BLASTER_RUN_DRY_RUN=1 \
+    BLASTER_CTF_TARGETS=CabolBlaster.Spec \
+    BLASTER_CTF_PREP_FUEL=77 \
+    BLASTER_CTF_SOLVER_TIMEOUT=5 \
+    BLASTER_CTF_WORKDIR="$all_workdir" \
+    "$DRIVER" 2>&1
+)
+all_count=$(printf '%s\n' "$all_output" | grep -c "Proving CTF defect with Blaster:")
+[ "$all_count" -eq 24 ] ||
+  fail "expected 24 cases for unset BLASTER_CTF_CASES, got $all_count"
+assert_contains "$all_output" "strict Cardano CTF Blaster Lake targets complete:"
+
+empty_selection_workdir="$tmpdir/ctf-empty-selection-work"
+empty_selection_output=$(
+  CABOL="$fake_cabol" \
+  BLASTER_CTF_CASES= \
+  BLASTER_RUN_DRY_RUN=1 \
+  BLASTER_CTF_TARGETS=CabolBlaster.Spec \
+  BLASTER_CTF_PREP_FUEL=77 \
+  BLASTER_CTF_SOLVER_TIMEOUT=5 \
+  BLASTER_CTF_WORKDIR="$empty_selection_workdir" \
+  "$DRIVER" 2>&1
+)
+empty_selection_count=$(
+  printf '%s\n' "$empty_selection_output" |
+    grep -c "Proving CTF defect with Blaster:"
+)
+[ "$empty_selection_count" -eq 24 ] ||
+  fail "expected 24 cases for empty BLASTER_CTF_CASES, got $empty_selection_count"
+assert_contains "$empty_selection_output" "strict Cardano CTF Blaster Lake targets complete:"
+
 fake_runner="$tmpdir/failing-runner"
 cat > "$fake_runner" <<'SH'
 #!/usr/bin/env bash
