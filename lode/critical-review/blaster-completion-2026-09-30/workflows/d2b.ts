@@ -77,8 +77,8 @@ const LANES: LaneSpec[] = [
       "OCaml + dune: builds ONLY via `nix develop -c dune ... -j 1` for the named executables; no Lake, no nix build, no proof runs.",
     addendum:
       "The WO carries the controller-widened ACL (escalation dwfq-4c60222e-2) — but note the REGION limits inside test/test_blaster_theorem.ml (defaulting pins only) and src/blaster_theorem_internal.ml (hypothesis-splice region only); the integrity check enforces file-level ACL, the WO's region limits bind you, and the supervisor's diff review enforces both. The theorem-domain hypothesis for ctf-08 MUST be flagged in your report with exact text.",
-    gateTimeoutMs: 2_700_000,
-    gateArgs: D_GATE("blaster_theorem_partial"),
+    gateTimeoutMs: 3_000_000,
+    gateArgs: (wt) => ["-c", `cd ${wt} && timeout 600 nix develop -c dune build -j 1 test/blaster_theorem_partial.exe && timeout 300 nix develop -c dune exec -j 1 -- test/blaster_theorem_partial.exe && timeout 1500 nix develop -c dune exec -j 1 -- test/test_blaster_theorem.exe -runner sequential && timeout 300 nix develop -c dune exec -j 1 -- test/blaster_theorem_occurs.exe`],
   },
 ];
 
