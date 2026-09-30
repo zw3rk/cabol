@@ -279,8 +279,21 @@ against real proof-server 8.0.3 (/check 200 with all-null pi_skip
 vectors + /prove 200 4508-B versioned proofs, verbatim bytes on disk).
 Fresh `layout-v2/` key material delivered (SHA256SUMS 9/9). Suite
 712/712 (test-31 WO-excepted timeout, solo-green); Lane R cross-check
-green. Next: G4 full compactc-free devnet cycle with real proofs, then
-Lane X (packaging/policy) and Lane V (parity) → G5 Preprod.
+green. **Gate G4 GREEN** (2026-10-01, dossier
+`midnight-direct-fullcycle-2026-10-01`): the first on-chain acceptance
+test of direct-produced keys/proofs — a contract produced entirely by
+the CABOL direct backend (exec-IR + Lane E executor + layout-v2 keys,
+zero compactc anywhere; producer chain CABOL exec-IR → executor +
+layout-v2 → zkir CLI keys) deployed to fresh docker devnet (contract
+`e3861e61…0ca0`, block 75) and exercised end-to-end in 107s: POST
+`HELLO G4` with real 4508-B proof (block 79, sha `6deebe6c…5b62238`),
+BB-POST-001 negative short-circuiting client-side with server counters
+unchanged (check 1→1, prove 5→5, no tx submitted), CLEAR with real
+proof (block 83, sha `ee86ac26…4a3fb3ac`); indexer readbacks verified
+at every step; VK bytes byte-identical to layout-v2 from both
+deploy-side and indexer-side. Controller hard-verified proof bytes,
+run-log rows, digests, and docker cleanup. Next: Lane X
+(packaging/policy) and Lane V (parity) → G5 Preprod.
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
