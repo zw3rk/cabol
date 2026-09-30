@@ -281,11 +281,15 @@ let ordinary_artifacts () =
 let pinned_ordinary_digests =
   [ ("lean_source", "67663f3d5afcde4221184657b79a450c");
     ("manifest", "f30c5f08e8deb460c84a240f06194d42");
-    ("spec", "360f6a4bf66773420ac14433955451d9");
-    (* spec pin updated after WO-D2b: the Spec prelude's audited partial ops
-       are Option-totalled (no silent defaults), so any Spec embedding the
-       prelude changes bytes; reviewed reason = D2b's census-scoped,
-       supervisor-ACCEPTed semantic fix. All other pins unchanged. *)
+    ("spec", "c7e16826d6fe8452998eadf3fa4e79d7");
+    (* spec pin updated after WO-D2b and again after WO-D-INT: the Spec
+       prelude's audited partial ops are Option-totalled (no silent
+       defaults; WO-D2b, commit 516aab5aa, pin repaired by 877bac80a), and
+       WO-D-INT's Muse-G3 P2-1 fix makes cabolDataListTail's empty-list arm
+       fail like the CEK `tailList []` failure (`Data.List (_ :: tail)`),
+       so any Spec embedding the prelude changes bytes; reviewed reasons =
+       D2b's census-scoped, supervisor-ACCEPTed semantic fix and P2-1's
+       CEK-matching tail failure fix. All other pins unchanged. *)
     ("obligations", "03e0a1b979a91575336af0574986c6a1");
     ("prepared", "ecd8130c8330e772c3751f645fdaf80c");
     ("diagnostics", "b42a447338132bfeac5fbab15758bbd5");

@@ -940,7 +940,7 @@ def cabolDataListHead : Data -> Option Data
   | _ => none
 
 def cabolDataListTail : Data -> Option Data
-  | Data.List tail => some (Data.List tail)
+  | Data.List (_ :: tail) => some (Data.List tail)
   | _ => none
 
 def cabolDataListNull : Data -> Bool

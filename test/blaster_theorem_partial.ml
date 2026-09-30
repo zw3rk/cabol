@@ -454,7 +454,8 @@ let test_model_out_of_range_field_preserves_failure _ =
     "def cabolInteger_function_data_constr_field_int_vesting_redeemer__9_ (ctx : ScriptContext) : Integer :=\n  (match cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 9 with\n   | some value => value\n   | none => 0)"
 
 (* head/tail of empty / non-list: op returns none (no Constr 0 [] /
-   empty-list defaults); empty-list tail stays valid (some). *)
+   empty-list defaults; Muse G3 P2-1: empty-list tail fails like the CEK
+   `tailList []`). *)
 let test_model_head_tail_preserves_failure _ =
   let spec =
     spec_of_theorem
@@ -463,7 +464,7 @@ let test_model_head_tail_preserves_failure _ =
   assert_contains spec
     "def cabolDataListHead : Data -> Option Data\n  | Data.List (head :: _) => some head\n  | _ => none";
   assert_contains spec
-    "def cabolDataListTail : Data -> Option Data\n  | Data.List tail => some (Data.List tail)\n  | _ => none";
+    "def cabolDataListTail : Data -> Option Data\n  | Data.List (_ :: tail) => some (Data.List tail)\n  | _ => none";
   assert_contains spec
     "def cabolData_function_head_list_vesting_redeemer_ (ctx : ScriptContext) : Data :=\n  (match cabolDataListHead (cabolData_vesting_redeemer ctx) with\n   | some value => value\n   | none => Data.Constr 0 [])"
 
@@ -502,9 +503,9 @@ let test_ctf08_validated_precondition_hypothesis_present _ =
   in
   let _, lean = generated_for_program program in
   assert_contains lean
-    "(match cabolDataConstrFieldData (cabolData_first_borrower_address_of_lending_redeemer ctx) 0 with\n   | some (Data.Constr 0 _) => True\n   | _ => False)";
+    "(match cabolDataConstrFieldData (cabolData_first_borrower_address_of_lending_redeemer ctx) 0 with\n   | some (Data.Constr _ _) => True\n   | _ => False)";
   assert_contains lean
-    "(match cabolDataConstrFieldData (cabolData_skipped_borrower_address_of_lending_redeemer ctx) 0 with\n   | some (Data.Constr 0 _) => True\n   | _ => False)"
+    "(match cabolDataConstrFieldData (cabolData_skipped_borrower_address_of_lending_redeemer ctx) 0 with\n   | some (Data.Constr _ _) => True\n   | _ => False)"
 
 (* ------------------------------------------------------------------ *)
 (* 3. Well-formed neighbors stay eligible (no vacuous guard)            *)

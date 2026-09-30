@@ -1734,10 +1734,11 @@ let lean_data_function_expr program name args =
   else if is_tail_list_function_name name then
     match args with
     | [arg] ->
-        (* WO-D2b: cabolDataListTail is Option-totalled on non-List data
-           only (tail of an empty list stays valid); the typed Data
-           position carries an explicit some/none channel with the
-           historical typed guard arm. *)
+        (* WO-D2b (Muse G3 P2-1): cabolDataListTail is Option-totalled on
+           non-empty lists only — tail of an empty list is none, matching
+           the CEK `tailList []` failure; the typed Data position carries
+           an explicit some/none channel with the historical typed guard
+           arm. *)
         Printf.sprintf
           "(match cabolDataListTail (%s) with\n   | some value => value\n   | none => Data.Constr 0 [])"
           (lean_data_operand arg)

@@ -289,7 +289,11 @@ let theorem_linkage_root_guard_exprs program =
    DATA-CONSTR-TAG over DATA-CONSTR-FIELD-DATA chain (ctf-08's borrower
    and skipped-borrower address reads), add the explicit
    validated-precondition hypothesis: the datum field read via the
-   defaulting op has the expected Constr-0 shape. This makes the typed
+   defaulting op has Constr shape (Muse G3 P2-2: the guard asserts
+   Constr-shape only — `Data.Constr _ _` — never a tag value; the tag
+   VALUE comes from the theorem's own predicates, which already pin it,
+   so no CEK-success context is excluded beyond the CEK-failure ones).
+   This makes the typed
    guard arms unreachable in that theorem — the CEK fails on those
    contexts instead, so the model matches the reference. THEOREM-DOMAIN
    CHANGE: flagged in the WO-D2b worker report for supervisor + Muse G3
@@ -329,7 +333,7 @@ let theorem_partial_op_precondition_guards ~program:_ theorem =
          | _ -> [])
   |> List.map (fun (field_arg, index) ->
          Printf.sprintf
-           "(match cabolDataConstrFieldData (%s) %d with\n   | some (Data.Constr 0 _) => True\n   | _ => False)"
+           "(match cabolDataConstrFieldData (%s) %d with\n   | some (Data.Constr _ _) => True\n   | _ => False)"
            (lean_data_operand field_arg)
            index)
   |> List.sort_uniq String.compare

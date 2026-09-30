@@ -17794,7 +17794,7 @@ let test_generator_lowers_list_accessor_function_theorem_operands _ =
   assert_contains spec
     "def cabolDataListHead : Data -> Option Data\n  | Data.List (head :: _) => some head\n  | _ => none";
   assert_contains spec
-    "def cabolDataListTail : Data -> Option Data\n  | Data.List tail => some (Data.List tail)\n  | _ => none";
+    "def cabolDataListTail : Data -> Option Data\n  | Data.List (_ :: tail) => some (Data.List tail)\n  | _ => none";
   assert_contains spec
     "def cabolDataListNull : Data -> Bool\n  | Data.List [] => true\n  | Data.List (_ :: _) => false\n  | _ => true";
   assert_contains spec
