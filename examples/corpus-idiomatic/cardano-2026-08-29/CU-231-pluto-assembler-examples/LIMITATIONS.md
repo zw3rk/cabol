@@ -1,0 +1,62 @@
+# LIMITATIONS — CU-231-pluto-assembler-examples
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Datum-encoding delta (fail-closed): source datum is a bare key-hash bytestring (toBuiltinData beneficiary, Offchain.hs:47); the locked OPTIONAL spells the present arm Just = Constr 0 [payload] (PHASE8 LD-C3), so deployments must wrap the key; a bare-bytestring datum the source accepts rejects at the boundary decode here — boundary fail-closed, not a policy branch.
+- Signature-failure literal not attachable: the source's "beneficiary's sig missing" trace cannot ride VALIDATE SIGNATURE (no ON-failure phrase on the locked surface; AUTH forbids borrowing ON INVALID); the literal is preserved in the artifact banner and the failure is carried by VALIDATE SIGNATURE itself (LOCK:48 / CU-148:79-80 posture).
+- Debug traces dropped as observational: Head/Tail and "hasElem: empty"/"hasElem: eq" traces (validator.pluto:14-15, 31-33) have no acceptance effect; no trace surface was sought on the locked surface.
+- Era note: the source reads V1 TxInfo position 7 for signatories; the locked LINKAGE declares the sixteen-field V3 layout (LOCK:10-29), the accepted CU-148:37-56 precedent for reading a V1-era signer check through it.
+- Source plumbing quirks vanish: the Y-combinator fix, atIndex's out-of-bounds () return (validator.pluto:20-21), and manual UnConstrData projection are subsumed by the tagged positional LINKAGE; malformed contexts reject at the boundary decode (LD-C3: missing/extra fields reject).
+- Net acceptance relation (CBL-28): neither weaker nor stronger as a policy relation — accept iff a datum is present and the beneficiary key it carries is among the transaction signatories; an absent datum fails closed in both (source: hasElem empty arm → traceIfFalse → Error, :30-31,58-61; artifact: IS NOT OMITTED guard), with the encoding wrap as the single disclosed boundary delta.
+- Parameter relocation (CBL-30(3)): the beneficiary key is a script parameter with no locked parameterization construct; relocated to the decoded spending datum (parameter selection moves to output-datum configuration) — CU-148 shape, pilot-t17 REVIEW.md:373 precedent, disclosed in banner.
+- Parse/compile not run by lane law (ask forbids builds/parsers/compilers; controller verifies): locked-surface forms expected rejected by the pre-lock route (style-guide A6) — accepted-pending-route posture pending senior review and the wave integration gate.
+
+Lane uncertainties for the reviewer: Parse not run (lane interlock): locked-surface forms are expected to hit the style-guide A6 pre-lock rejection (LOCK itself reproduces it) — accepted-pending-route posture for the controller to verify. Datum wrap: the artifact requires Just = Constr 0 [key] while the source spends a bare B pkh datum; no leaf-OPTIONAL spelling is attested on the locked surface, so the CU-148 accepted shape was used and the wrap disclosed as fail-closed — a reviewer preferring a different spelling should say which attested form. The pluto file's own header comment contradicts its binder order; I followed binder order plus both drivers (Haskell.hs:22-29, Offchain.hs:47,61). V1→V3 signatory position mapping follows the LOCK/CU-148 convention. No W6 sibling lane output was read (L-1).
+
+## pascard
+
+- No trace form on this surface (PAS-07): the source's five trace labels (Head :14, Tail :15, hasElem: empty :31, hasElem: eq :33, beneficiary's sig missing :58) are dropped; a failed require aborts silently.
+- No reject statement (PAS-15(4)): the source's Error () fail path (:60) renders as the failed-require abort — same fail-closed direction, not a silence.
+- Datum ABI deviation: source locks bare PubKeyHash Data (toBuiltinData, Offchain.hs:47); artifact uses the campaign stand-in one-field record encoding — not a wire-identical datum.
+- Signatory position: source reads V1-TxInfo field 7 (:55, its era's layout per GUIDE.md:910); the V3 target layout carries signatories at field 8 (Phase 8 FC01 profile) — the era-correct decode lives inside SignedBy.
+- Dead source let-bindings (compose :3, traceIfTrue :7, cons :12, nil :13, fst :39, snd :40) are library machinery never referenced by the validator body (grep-verified) — untranslated.
+- Off-chain driver (give/grab endpoints, tx build/submit/await, Offchain.hs:42-72) and the Haskell twin wrapper are client-side machinery — untranslated (no I/O, PAS-15(14)).
+- Parse gate `dune exec pascard -- parse` not run by this lane (ask forbids parsers/compilers); controller verifies per A5/A6.
+
+Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids running parsers/compilers; controller verifies (shell-3 route-register forms are the class the style guide expects to parse). Three judgment calls a reviewer may relabel freely: (1) names PlutoAssemblerExamples / BeneficiaryDatum / field beneficiary derive from the unit slug and the source's own 'beneficiary' vocabulary (trace :58, twin Haskell.hs:27); (2) lane id w6-cu-231-pascard follows the W6 sibling CU-169's `w6-cu-<n>-pascard` form rather than PAS-21(2)'s longer `wave-<unit-slug>-pascard` spelling; (3) purpose `spending` is fixed via the twin's mkValidatorScript plus the mustSpendScriptOutput driver flow (Haskell.hs:32, Offchain.hs:61), since the .pluto file itself names no purpose. The datum carrier is the campaign stand-in record ABI, not the source's bare key-hash Data bytes — recorded in the header with the net-acceptance sentence.
+
+## adabasic
+
+- Source datum is the bare beneficiary PubKeyHash (Offchain.hs:47); artifact requires the one-field BeneficiaryDatum record — bare-pkh-datum spends reject at the DIM (carrier deviation, policy unchanged; net relation stated in the artifact header).
+- Trace plumbing (traceIfFalse "beneficiary's sig missing", validator.pluto:58) untranslated: debug annotation, not policy (CU-204 disposition); failure surfaces as the failed REQUIRE.
+- Hand-rolled low-level plumbing (Y combinator, list/pair/product utilities, atIndex/hasElem) has no locked-surface counterpart; replaced by sanctioned Ctx.Signers + IN (ABA-15, LD-A3), not by invented syntax.
+- No redeemer CASE: the source redeemer is ignored unit (Haskell.hs:25; Offchain.hs:61) — CU-148 precedent that a unit redeemer needs no CASE.
+- Off-chain give/grab endpoints (Offchain.hs:42-90) are wallet/PAB client code with no on-chain locked-surface counterpart — not translated.
+- Parse gate not run by this lane (barred by the ask); controller verifies accepted-pending-route.
+
+Lane uncertainties for the reviewer: Parse route NOT run — the ask forbids parsers/builds; locked-surface conformance was checked only by fixture/authority cross-reference (ABA sweep: no pre-lock forms, no tabs), so the artifact stands accepted-pending-route (A5/A6) pending the controller's `dune exec adabasic -- parse`. BeneficiaryDatumV1 is a named stand-in, not a repo schema product (fixture VestingDatumV1 status). Name choices (FamilyPlutoSignerCheck / Spend / SpendDatum / field Beneficiary) are ABA-17 judgment calls a reviewer may relabel. The datum-vs-parameter reading of argument 1 is grounded on the repo's own Haskell twin (Haskell.hs:22-29) and offchain driver (Offchain.hs:47,61), which place it in the datum slot — stronger evidence than the .pluto file alone. Source hash re-verified this session with shasum -a 256.
+
+## karda
+
+- No syntax check run: the ask forbids parsers/compilers; controller verifies per A5/A6 — the base-commit route rejects locked forms (karda.md:239-252), so the artifact stands accepted-pending-route.
+- Only the .karda artifact written (lane law); unit LIMITATIONS.md/SOURCE.md/VERIFICATION.md are controller-assembled and not written by this lane.
+- Off-chain halves (contract clients, QuickCheck ContractModel tests, README.md:279-284) untranslated — no on-chain locked-surface counterpart (CU-148 posture).
+- Dropped as non-semantic: the source's debug traces and its dead library bindings (compose, cons, nil, fst, snd).
+- No CU-231 sibling-language artifacts exist yet; this lane is first into the unit directory, so cross-language reconciliation awaits the other four lanes.
+
+Lane uncertainties for the reviewer: 1) ABI reading: the pluto file's own comment (validator.pluto:49) is informal; the datum/redeemer role split rests on the same-commit Haskell twin (first arg decoded as pkh). If a reviewer instead reads pkh as the redeemer, the datum would still be the only carrier on this surface (no redeemer inspection, KRD-15(6)) — but the disclosure should then be re-worded. 2) Datum-encoding wrapper (bare key-hash datum → tag-0 single-field record) changes which literal Data encodings are accepted; the header states the relation as neither-weaker-nor-stronger modulo datum re-encoding. 3) BeneficiaryDatumV1 is named, not a repo file — same status as the fixture's VestingDatumV1 (LD-K3 implementation contract). 4) Introduced names: module BeneficiaryDatumV1, type BeneficiaryDatum, field beneficiary (source datum is anonymous raw Data).
+
+## cardalog
+
+- No trace spelling on the locked surface: the traceIfFalse message "beneficiary's sig missing" (source :58) is dropped, recorded not silenced; sweep found zero trace tokens in code lines tree-wide.
+- Z-combinator general recursion (source :2) is a gapped CLG-15 construct; no hand walk is written because the imported tx_signer/2 relation carries the enumeration.
+- Datum wire-shape wrap: the source's bare Data datum becomes the one-field product gift_datum(Beneficiary); on the source's bare encoding the artifact is strictly stronger (head rejection where the source accepts) - net acceptance relation stated in header per CLG-17.
+- Dead let-bindings compose, traceIfTrue, cons, nil, fst, snd are not translated (occurrence-counted: each appears only at its definition; no policy content).
+- Accepted-pending-route per A6: no parser, compiler, or check route run by this lane (forbidden); the controller owns route verification.
+- One artifact file written per lane law (L-7): LIMITATIONS.md/SOURCE.md/VERIFICATION.md companions are controller-owned integration.
+
+Lane uncertainties for the reviewer: The bare-bytestring datum reading rests on the pinned driver's toBuiltinData round trip plus the CU-141 newtype-over-BuiltinByteString precedent; the pin's own PubKeyHash ToData derivation (plutus ae5f8b3, stack.yaml:176-185) is not locally checked out, so the instance line is unverifiable here - if it were Constr-wrapped, the one-field wrap would be wire-exact and the net relation tightens to neither-weaker-nor-stronger on the real ABI (disclosed in header for review). No cardalog route run by this lane (ask/L-4 forbid parsers/builds); accepted-pending-route, controller verifies. Datum modules are not resolvable products at the base commit (A6). The tree sweeps cite live counts (125 .clog files at final sweep) while concurrent sibling lanes were still landing; all four CU-231 siblings (pascard/adabasic/cabol/karda) were read post-landing and agree on ABI, subject, and net-relation shape - disclosed in a sibling note for controller reconciliation.

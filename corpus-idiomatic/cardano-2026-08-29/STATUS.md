@@ -261,6 +261,30 @@ Updated: 2026-09-23 (**pilot complete — all 50 artifacts accepted through revi
 - This was the Stage 1 blocker: the I-RS paid integer measurement confirming
   optimization-level invariance. With 16/16 pass-control, **Stage 1 is UNBLOCKED**.
 
+## Stage 7 — W6 wave (T-19 authoring + controller r1 gate) — AUTHORED 2026-09-30
+
+- W6 selection: 13 units (10 Marlowe examples + 3 formal/compiler artifact collections;
+  waves/W6-selection.md, committed 3afb44f13 — every remaining W6-tagged row, no slides).
+  65 lanes via the w6-authoring workflow (dwfrun-a9ec749a, GLM-5.3-Flash): **65/65 authored,
+  0 stopped, 65/65 provenance verification**. Marlowe rows are labelled model-translation
+  tracks — the source is the Marlowe contract definition (yaml Initialize block), not raw
+  Plutus; lanes mapped the When/Case/timeout trees to locked-surface validators with the
+  pinned V1 semantics (Semantics.hs) read at the row pin.
+- Controller r1 mechanical gate (fresh binary snapshot, dune build -j 1): A1 lint **65/65
+  pass**; header pins verified against units.jsonl; parse sweep: **52 parse-rejected-route-prelock**
+  (expected A6 evidence) + **13 parsed-clean** (all pascard route-register shells) = 65/65.
+  3 controller header-layout fixes (CU-174/175/176 cabol: wrapped source-path/source-sha256
+  values joined onto the token lines — joined values verified equal to units.jsonl of record,
+  digests re-taken post-fix, recorded per coverage controller_fix + VERIFICATION.md).
+- Unit docs assembled for all 13 units; coverage now **635 rows** (570 + 65, state
+  authored-pending-review). Notable lane-flagged items for the reviewers: sibling divergence
+  on payout-delivery rungs (CU-169 keyed fail-closed vs CU-174 expressed address-sum legs vs
+  CU-170/172 fusions — the CU-174 banner itself asks the unit to reconcile); role→signer
+  relocation taken by pascard lanes, rejected by karda lanes as a policy change (KRD-19(3));
+  lane-id convention divergence on CU-175 cabol (wave-<unit-slug> vs w6-cu-0NNN).
+- Next: W6 r1 senior reviews on GLM-5.3 (65 cells), then revise loop / r2 / T-22-style gate,
+  then gap sweep T-25..T-28 and closure T-29..T-33.
+
 ## In flight
 
 - T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five

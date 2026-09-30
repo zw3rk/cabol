@@ -1,0 +1,62 @@
+# LIMITATIONS — CU-171-marlowe-example-contract-for-difference
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- No parser/build/compiler run - the ask forbids it; acceptance-pending-route checks are the controller's (A6).
+- The redeemer tag numbering is the model's, not the wire's: the real Marlowe Input adds the NormalInput wrapper (Types.hs:1120) and numbers IDeposit/IChoice/INotify 0/1/2 - flattened one level like CU-169, disclosed in the banner.
+- Marlowe's multi-input transactions are collapsed to one redeemer input per transaction (disclosed; does not weaken the net relation since every advancing arm rejects on its keyed leg).
+- The scenario layer (wallets, role-token Mint, Prepare/AutoRun/Withdraw/CheckBalance, min-ADA accounting) is off-chain machinery and not translated; the role-payout validator is a second script outside this one-file artifact.
+- Value-delivery legs (settlement payment, funded-close refunds) and the continuation state tag are keyed fail-closed: with deployment constants substituted the artifact accepts nothing the source conditionally accepts; only the S0 close is decision-exact.
+
+Lane uncertainties for the reviewer: The parser/compiler was NOT run (the ask forbids builds/parsers/compilers; the controller verifies) - grammar-level acceptance of COMPUTE with +, nested EVALUATE MATCHING on REDEEMER and USAGE-DATA bind targets, and the nominal PIC X(14)/X(15)/X(21)/X(22) unwrap widths is argued from precedent (CU-169/CU-027/FC05, verified in-session) and flagged for review in the banner. The CU-169 cabol sibling cell appeared mid-task and is itself reviewer-queued, so its conventions (model tag numbering, NormalInput wrapper flattening, role-token authorization mapping) are followed but not yet review-blessed. State-tag, payout-pin and refund-pin gaps are classified CBL-28(b) on CU-169's ruling; a reviewer could plausibly demand a different rung for the S2/S3 continuation-tag gap (its forgery leads to a stranded state rather than extraction).
+
+## pascard
+
+- Deposit exact-amount legs (Semantics.hs:685) unexpressible: no value-received-by-script accessor (PAS-12 bars output scans) - both deposit arms fail-open on amount.
+- Four upper-bound timeout fences (1929587625000 :181-182, 1961123625000 :179-180, 2024195625000 :177-178, 2087267625000 :175-176) unexpressible: only lower-bound validity views evidenced - every arm fail-open past its fence; fences not carried as dead datum fields.
+- Choice values (bounds 0..1000000000) uncarried: no redeemer payload channel (PAS-13), no value-of-choice accessor - constructors fix the event, not the price.
+- Settlement unexpressible end to end: price comparison needs if/then/else (PAS-15(5)), let-bound differences need arithmetic (PAS-15(11)); min-capped loser-to-winner role-account pays have no payment form; margins (20000000 :45, 30000000 :56) left uncarried rather than dead consts.
+- No state threading (PAS-15(3)): arms fireable in any order, without prior margins, price reports in either order.
+- Marlowe payout-validator withdrawals (yaml:312-326) untranslated: no second program (PAS-01), no script-address payment form.
+- Driver operations and balance assertions (yaml:3-32, :184-334) are harness effects (PAS-15(14)); scenario prices 10000000/25000000 (:270, :294) not instantiated.
+- Authorization is a datum-named key signature here vs role-token presentation in the source - incommensurable trust-model change (PAS-21(3)); net acceptance relation: weaker, with that one incommensurable axis (PAS-19 statement in header).
+
+Lane uncertainties for the reviewer: 1) Lane id spelled wave-cu-0171-pascard per PAS-21(2) and sibling CU-170; sibling CU-169 used w6-cu-169-pascard - controller may normalize. 2) The window-gate time legs are new vs CU-169/170 (whose fences were all upper bounds); I grounded the inclusive reading in Semantics.hs:627 by reading the sibling file myself (same-repo, outside the row-pinned hash; disclosed in header) - the senior reviewer should confirm that reading. 3) LIMITATIONS.md/SOURCE.md were not written: the ask bounds this lane to one artifact file; the full gap record lives in the artifact header per the W6 sibling convention. 4) Parse gate NOT run - controller-owned per ask/L-4; the artifact is shell-2 route-register (no era clause), expected to parse per the style-guide parse-gate note, but that is expectation, not a run result.
+
+## adabasic
+
+- Reject-all posture: the artifact accepts nothing; strictly stronger than the source (net acceptance relation stated in the provenance notes) — must not be deployed in the source's place.
+- No USES/DIM: the Marlowe state plus continuation contract is unrepresentable on the locked surface (ABA-20).
+- Role-token authorization inexpressible (no role construct); no Ctx.Signers gate rendered (FAM-2/ABA-16; CU-146 rule).
+- Six timeout fences unrenderable: full validity interval has no locked spelling (ABA-20) and no sanctioned constant-literal spelling exists (ABA-16/FAM-2 open decision).
+- Settlement algebra (choice observations, price difference, min-caps, capped pays) needs state/value/output access the surface does not expose (ABA-08/ABA-20).
+- Role-payout withdrawals (rewarding purpose) and role-token mint (minting purpose) lie outside the spending stand-in (ABA-20 purpose gaps).
+- Redeemer payload binding beyond bare constructor selection is unattested (LD-A4), so the two margin deposits and two price reports are not discriminated.
+- Parse route not run per work-order prohibition; structural greps run instead (no banned tokens, no tabs, CU-170 indentation, fixture sha256 re-verified).
+
+Lane uncertainties for the reviewer: Parse route not run — prohibited by the work order (no parsers/builds; controller verifies); verification was checklist-based with structural greps (all clean). Per the style guide the campaign-base route rejects the locked fixture anyway, so the artifact stands accepted-pending-route pending the controller's run. The CASE INotify arm documents a class the source itself always rejects (the contract defines no Notify action), so verdicts coincide there — stated in the arm. Unit-level VERIFICATION.md/LIMITATIONS.md/SOURCE.md were not written: the work order restricts this lane to the one artifact file, and the in-flight W6 siblings (CU-169/CU-170) show the same single-file shell while W1-W4 units carry controller-owned unit files — integration should add them as in prior waves.
+
+## karda
+
+- No redeemer/action dispatch on the locked surface (KRD-15(4)) - one body serves all arms, redeemer-blind soundness rule applied
+- No upper-bound validity view; only the effective lower bound is documented (KRD-15(5)/(6)) - all six timeout fences inexpressible and datum-carried
+- No minting combinator (KRD-15(2)) - role-token mint disclosed, no entry registered for it (CU-084/CU-201 posture)
+- No identity-literal spelling (KRD-12/KRD-15(1)) - roles-currency MarloweParams parameter recorded as gap, not relocated, not fabricated (KRD-19(3))
+- Datum field types beyond PubKeyHash/POSIXTime have no attested locked spelling; MarloweDataV1 field types are the product datum library's implementation contract
+- Route verification not executed per ask; artifact is accepted-pending-route and re-verifies at the integration gate (HARNESS.md A6)
+
+Lane uncertainties for the reviewer: All Semantics.hs/Types.hs/Safety-Transaction.hs/yaml line citations were re-verified in this session against the pinned repo copy (hash-verified d0df1d14...f2e1b); four initially drafted cites were corrected off-by-one. The karda route check was NOT run: the ask forbids parsers/compilers, and HARNESS.md documents the base-commit route rejects locked-surface forms anyway, so the artifact ships accepted-pending-route (A6) for re-verification at the wave integration gate. CU-169's karda sibling (same wave, review queued) imports the same MarloweDataV1 module; module resolution follows the fixture convention and is asserted, not compiled here.
+
+## cardalog
+
+- Settlement, deposit custody, role-token authorization, chosen price numbers, and multi-input applies are inexpressible on the locked surface; recorded as gaps in the % header, never silenced (CLG-15).
+- No LIMITATIONS.md file was written — the ask confines this lane to one artifact file; the gap census, net acceptance relation, and A6 notes live in the header per the CU-169/CU-170 cardalog convention.
+- Datum module cfd_state_v1 is lane-declared pending resolvable schema products (A6, CLG-15).
+- No traversal_bound/2 declared: the source defines no signature requirement, and an unused bound is a located error (LD-D2).
+- Checks run this ask: shasum -a 256 source verification (matches d0df1d14...), forbidden-construct grep (none), percent-comment sweep (clean), textual paren balance 101/101 and 4 entry clauses. NOT run: the cardalog check/parse route, builds, or any compiler — prohibited by the work order; artifact is accepted-pending-route per A6, controller verifies.
+
+Lane uncertainties for the reviewer: Same-wave cardalog siblings CU-169/CU-170 are themselves unreviewed (reviewer queued); their header conventions were followed and cross-checked against accepted prior-wave artifacts for the contested spellings — `<` via CU-204 (W1 ACCEPT), `>=` via the locked fixture, `>` via CLG-16/CU-166 — with acceptance states verified in coverage.jsonl. The spelled fences test the validity lower bound where the source tests interval end (cases) and interval start (waits); the residual edge/ambiguity class (AmbiguousTimeIntervalReductionError, :630) is disclosed in the header, not silently resolved. The .abas/.pascard siblings pre-existed; cross-language claims were read from them this session (one initial misstatement about the adabasic posture was corrected after reading it).

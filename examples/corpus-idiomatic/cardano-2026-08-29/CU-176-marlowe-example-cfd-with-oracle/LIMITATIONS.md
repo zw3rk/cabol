@@ -1,0 +1,65 @@
+# LIMITATIONS — CU-176-marlowe-example-cfd-with-oracle
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Continuation state tag unreadable (no whole-datum probe): every advancing arm rejects fail-closed after its expressible prefix (CBL-28(b)).
+- Refund/settlement delivery to role-payout validator unreadable: second-price arm and S1/S2/S3 closes reject fail-closed; the S0 close is decision-exact (accounts empty).
+- Deployment placeholders WS-ROLE-CURRENCY and WS-OWN-HASH (CBL-30(3), VALUE SPACES): as shipped the advancing arms and funded closes reject fail-closed; substituting deployment values recovers the strictly-stronger-than-source relation stated in the banner.
+- Model datum omits boundValues (three outer Lets are contract constants, folded to WS- constants) and pins accounts via script-value probes - disclosed model encodings.
+- Multi-input Marlowe transactions collapsed to one redeemer per transaction - disclosed; does not weaken the acceptance relation.
+- Conservation probes read lovelace only (ADA-only gap class); the source moves Token "" "" only.
+- Net acceptance relation: S0 close neither weaker nor stronger (decision-exact); all other arms strictly stronger (expressible prefix exact, then keyed reject); as shipped, fail-closed.
+
+Lane uncertainties for the reviewer: Reviewer should confirm: (1) line-width - 22 code lines exceed col 72 (max 76), byte-matching CU-171's shipped convention (its same-category lines are 73-76); flag if strict 72 is wanted. (2) The settlement arithmetic (scaled product/min) is described in banner/paragraph comments but not COMPUTEd - same posture as accepted sibling CU-171 (its CHECK-SECOND-PRICE also never computes the difference); the whole settlement suffix is covered by the SETTLEMENT REFUND DELIVERY keyed leg. (3) The convention anchor CU-171 is a same-wave untracked sibling (possibly not yet senior-reviewed); cross-references to CU-142/CU-169 carried. (4) No unit LIMITATIONS.md written - the W6 sibling units record gaps in the artifact banner (keyed fail-closed legs + net acceptance relation sections); the controller may reconcile if it assembles per-unit LIMITATIONS files. Parser/compiler NOT run per the ask (controller verifies; locked forms are expected rejected by today's pre-lock route, A6).
+
+## pascard
+
+- Four upper-bound arm fences (1929587625000 :190-191, 1961123625000 :188-189, 2024195625000 :186-187, 2087267625000 :184-185) unexpressible: only effective-lower-bound validity views are evidenced (StartsAfter/StartsAtOrAfter); every arm is fail-open in the upper time direction (Semantics.hs:623).
+- Settlement unexpressible end to end: revaluation let (:100-116) needs value-of-choice + arithmetic (PAS-15(11)); three-way direction branch (:118-122/:151-155/:183) needs if/then/else (PAS-15(5)); min caps and loser-to-winner role-account pays (:131-149, :164-182) have no carrying form; the let-bound notional/margins (:41-48) stay uncarried, not dead consts.
+- Deposit arms fail-open on amount: EQUAL-deposit match (Semantics.hs:685) into the depositor's own role account has no surface form (no value-received accessor; PAS-12 bars output scans).
+- No state threading (PAS-15(3)): arms fireable in any order, without a prior margin, price reports in either order.
+- Close-payout distribution via the Marlowe payout validator and the driver's Withdraw ops (:323-335) untranslated: no second program (PAS-01), no script-address payment form.
+- Driver operations and balance expectations (:3-32, :193-343), incl. scenario quotes 1200000/:281 and 700000/:305, are harness effects (PAS-15(14)) and not instantiated.
+- Trust-model change disclosed: role-token possession replaced by datum-named key signatures — incommensurable, neither subsumes the other (PAS-19/PAS-21(3)).
+
+Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids builds/parsers/compiles (controller verifies; `dune exec pascard -- parse` not executed). Shell 2 carries no era clause, same as the CU-019/CU-029/CU-041/CU-112 DOs in PAS-17(2). The direct sibling CU-171 (same repo/commit, translated 2026-09-30) is same-wave with reviewer queued — I follow its conventions as the row family's established shapes, backed by the PAS-17(2) accepted DOs, not by an acceptance verdict of CU-171 itself. No program name was pinned by the ask; `MarloweExampleCfdWithOracle` is derived from the unit slug per PAS-14 on the CU-171 pattern. Fence-grouping wording is tightened vs CU-171's header (each fence cited with the when-block it closes).
+
+## adabasic
+
+- All four redeemer arms fail closed — the artifact accepts nothing; net acceptance relation (strictly stronger, rejects strictly more) recorded in the artifact.
+- Role-token authorization and stage discrimination: no role construct on the surface, stage state rides the unobservable Marlowe datum; signer-leg substitution refused (CU-146 rule, FAM-2/ABA-16).
+- Redeemer payload binding (choice name/number, deposit account/amount/token) beyond LD-A4 bare-REDEEMER selection: recorded gap.
+- Settlement algebra (Lets, scaled multiply/divide by 1e12, choice observations, gt/lt, min-capped pays): needs state/value/output access the surface does not expose (ABA-08/ABA-20).
+- Six POSIX-ms timeout fences: only Ctx.ValidityStart exposed, full validity interval unspelled, no sanctioned constant-literal spelling — recorded gaps, not rendered dead guards (CU-169 rule).
+- Role-payout redemptions (rewarding) and role-token mint (minting) are non-spending purposes — recorded gaps (ABA-20), disclosed in the purpose header.
+- Parser route not run per lane law; verification is the controller's (no build/parser/compiler by lanes for this ask).
+
+Lane uncertainties for the reviewer: Posture and shape mirror the in-flight same-repo sibling CU-171 (deposits+choices contract => IDeposit/IChoice/INotify arms); the controller reconciles the unit's five languages. Reject-message texts reuse CU-171's leg-level texts — shared message texts across same-family units are CU-169/CU-175 precedent. W6 cells carry no per-cell VERIFICATION.md/LIMITATIONS.md (only the five language files, controller-owned records); gap disclosure lives in the provenance comments per sibling convention. Parse route not run (lane law forbids it): accepted-pending-route posture, all forms fixture/authority-sanctioned and byte-matching CU-171's code block.
+
+## karda
+
+- Fail-closed posture (KRD-17(b)): the policy admits nothing; net acceptance relation is strictly stronger than the source — it rejects every transaction.
+- No redeemer carrier (KRD-15(4)): one body serves all Marlowe IDeposit/IChoice/INotify input arms.
+- Contradicting time fences (upper-bound choosability vs inclusive lower-bound timeouts) enforceable only as an unsound mix; unspelled.
+- Choice bounds, ChoiceId equality, let/value_of_choice/division settlement, Pay and re-lock machinery are interpreter-internal, outside the locked surface.
+- Role-token authorization reads tx value/mint — unsanctioned traversal (KRD-15(5),(6)); source has no signature leg.
+- Role-token mint driver op has no artifact: no minting combinator (KRD-15(2), CU-084/CU-201 posture).
+- Driver operations (wallets, balance checks, Prepare/AutoRun, Withdraw via the role-payout validator) are off-chain and untranslated by design.
+- MarloweData field types and the roles-currency validator parameter have no locked spelling — recorded gaps (KRD-12, KRD-19(3)), datum module itself supplied by the installed MarloweDataV1 stand-in.
+
+Lane uncertainties for the reviewer: Reviewer field is `queued` per KRD-19(1) — only the controller fills it after ACCEPT; this artifact is not self-accepted. Syntax route NOT run: the ask forbids parsers/compilers, and per the style guide's verification note the base-commit route rejects locked forms anyway; the artifact follows accepted-pending-route (A6) like all prior-wave karda artifacts, awaiting the wave integration gate. Sibling artifacts cited slightly divergent Semantics.hs spans (CU-170 vs CU-171); I re-verified every citation directly against the pinned copy this ask (fences 623/627-628/630, applyAction 684-705, refundOne 527-539/594-598, Types.hs Party 122-125, Value 202-204/207-208, Obs 225-226, inBounds 494-495, ToData 1118; Safety/Transaction.hs 147-156/167-171/241-247) and used my own verified numbers.
+
+## cardalog
+
+- No token-custody relation: Marlowe role-token input authorization unverifiable; tx_signer relocation to datum declined as a trust-model change (CU-169/170/171 reasoning)
+- No redeemer payload channel, no value-of-choice accessor, no arithmetic: reported prices and the 'Value in second window' derivation uncarried; settlement unexpressible end to end, min-cap and partial-pay semantics uncheckable
+- No input-value read: EQUAL-matched deposit amounts (20000000/30000000) not verified; multi-input applies have no tag in the flat alphabet
+- No own-output relation: stage relocks and timeout-close releases uncarried; no close tag invented
+- Datum module cfd_oracle_state_v1 is lane-declared; schema modules are not resolvable products at the base commit (A6 accepted-pending-route)
+- Single artifact file only per lane law: no SOURCE.md/LIMITATIONS.md written; all disclosures carried in the % header per W6 sibling convention
+
+Lane uncertainties for the reviewer: This appears to be the unit's first artifact: no CU-176 sibling-language files existed to cross-check per-unit consistency (git status and examples/ listing show only CU-169..175); the controller reconciles the unit across its five lanes. Route status is accepted-pending-route per A6 (locked surface rejected by today's dune check route, HARNESS 2026-09-22 baseline); per the work order I ran no builds/parsers/compilers - only the ask-named shasum -a 256 check (passed, matches b9d709dd...ce956) plus static text checks. The source yaml pins no validity-interval edge semantics; the residual start-vs-end fence-edge class is disclosed in the header, not silently resolved. Sibling CU-171 cites Semantics.hs:601-603 for the non-positive-pay arm; my own grep at the pinned commit pins the guard at :601 and ReduceNonPositivePay at :603 - same reading, my citations are grep-verified.

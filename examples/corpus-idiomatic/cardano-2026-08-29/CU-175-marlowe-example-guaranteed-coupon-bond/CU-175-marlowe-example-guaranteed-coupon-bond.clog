@@ -1,0 +1,558 @@
+% unit-id: CU-175-marlowe-example-guaranteed-coupon-bond
+% corpus-row: CC-0175
+% source-repo: marlowe-lang/marlowe-cardano
+% source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+% source-path: marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml
+% source-sha256: 4ee19fab42b15681e85e2164d5d3d13c66bb9f9891ec1732403edc86eb3b05d7
+%   (recomputed with shasum -a 256 this session; matches the work order)
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w6-cu-175-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Marlowe example Coupon Bond Guaranteed (source
+% coupon-bond-guaranteed.yaml, testName line 1): a marlowe-cli inline
+% test whose operation list is the test driver and whose Initialize
+% source block (op 26-177, the embedded contract 30-177) is the
+% on-chain policy. Three parties and three let-bound constants: the
+% driver creates the Lender (70000000, 5-7), the Borrower (40000000,
+% 9-11) and the Guarantor (90000000, 13-15) wallets and mints one
+% role token each under a runtime-minted RoleTokenCurrency (Mint op
+% 17-24, distribution 21-24, bound at Initialize roleCurrency 28); the
+% contract binds Principal = 50000000 (31-32) and Interest = 4000000
+% (34-35). A five-stage nested when tree over the guarantor's
+% collateral of Principal + 3 x Interest = 62000000 lovelace of the
+% ada token pair "" "" (41-47, 48-50), every stage's deposits and pays
+% riding the same ada pair (58-62, 68-70, 81-85, 91-93, 104-108,
+% 114-116, 127-134, 143-145, 160-169). Stage 1 (the outer when, 37)
+% waits for the GuarantorRoleToken to deposit the 62000000 collateral
+% into the LENDER role's account (38-52). Stage 2 (the inner when, 54)
+% waits for the LenderRoleToken's 50000000 principal into the BORROWER
+% role's account (55-64); its continuation pays the 50000000 from the
+% borrower account to the borrower PARTY (66-75) - the borrower
+% receives the loan - and opens stage 3 (76-77). Its timeout
+% continuation is the explicit refund: the intact 62000000 is paid
+% from the lender account to the guarantor PARTY (158-174) and the
+% contract closes (175) - the loan never opened. Stage 3 (the when,
+% 77) waits for the BorrowerRoleToken's 4000000 first coupon into the
+% lender account (78-87); its continuation pays the 4000000 from the
+% lender account to the guarantor PARTY (88-98) - coupon one
+% reimbursed from the apply's own deposit - and opens stage 4 (99-100),
+% timeout close (156-157). Stage 4 (the when, 100) waits for the
+% second 4000000 coupon (101-110); its continuation pays it to the
+% guarantor PARTY (111-121) and opens stage 5 (122-123), timeout close
+% (154-155). Stage 5 (the when, 123) waits for the final
+% Principal + Interest = 54000000 payment (124-136); its continuation
+% pays it to the guarantor PARTY (137-150) and closes (151), timeout
+% close (152-153). The outer timeout closes (176-177). Custody ledger
+% (Semantics.hs of the pinned commit, read this session): a deposit is
+% credited into its named account (addMoneyToAccount, :691) and a pay
+% draws min(balance, amount) from that account (:606-616), so each
+% coupon's own deposit services the same apply's payout and the
+% guarantor's 62000000 collateral survives untouched to the stage-5
+% close, where refundOne releases the remaining account balances to
+% their role owners as payouts (:594-598): the 62000000 goes to the
+% LenderRoleToken holder - the lender keeps the collateral if the
+% borrower ever misses a coupon, which is the guarantee. The driver's
+% own checkpoints corroborate the ledger exactly: the guarantor runs
+% 84 -> 22 across the collateral apply (193-197 -> 216-220 = -62 ada,
+% the Prepare amount 203) and 24 -> 86 across Withdraw Guarantor
+% (322-326 -> 336-342 = +62 ada = 4 + 4 + 54, the three reimbursements
+% 89-98/112-121/138-150); the lender runs 72 -> 22 across the
+% principal apply (239-243 = -50 ada, 226) and 22 -> 84 across
+% Withdraw Lender (328, 330-334 = +62 ada, the collateral released at
+% the close 151); the borrower runs 42 -> 92 across Withdraw Borrower
+% (245, 247-251 = +50 ada, the principal payout 66-75) and
+% 92 -> 88 -> 84 -> 30 across the three deposit applies (270-274,
+% 293-297, 316-320 = -4, -4, -54 ada; 257, 280, 303).
+%
+% Subject selection (CLG-18): the on-chain policy this row contains is
+% the embedded Marlowe contract; the remaining ops are the marlowe-cli
+% driver's off-chain choreography - wallet creation (5-15), the role
+% mint (17-24), the Initialize submission (26-29), the five
+% Prepare/AutoRun applies (199-212/214, 222-235/237, 253-266/268,
+% 276-289/291, 299-312/314), the three payout withdrawals (245, 328,
+% 336) and the CheckBalance narrations (181-197, 216-220, 239-243,
+% 247-251, 270-274, 293-297, 316-320, 322-326, 330-334, 338-342) -
+% with no on-chain locked-surface counterpart (the off-chain-scope
+% convention, as applied at the CU-169/CU-170/CU-171/CU-172/CU-174
+% cardalog). The Mint op delegates role-token minting to the CLI's
+% one-time mint: the yaml defines no minting-policy logic, so no
+% minting leg is translated and purpose stays spending (A9). The
+% three payout withdrawals run on the Marlowe protocol's separate
+% payout script, whose checks this yaml does not define; they are not
+% policy content of this row.
+%
+% purpose is spending and is not swapped: the embedded contract is
+% applied by spending the Marlowe contract UTxO (the five
+% Prepare+AutoRun applies, 199-212/214 through 299-312/314). Any other
+% script purpose is ordinary clause failure of the spending_script
+% head (LD-D1, CLG-03).
+%
+% Model-translation track (the wave's own registry note:
+% W6-selection.md "Marlowe contracts are labelled model-translation
+% tracks ... the source is the Marlowe contract definition, not raw
+% Plutus", row 175 listed at its table, both read this session): the
+% Marlowe protocol stores the contract definition and evolving state
+% in the contract UTxO's datum; the model datum carries the
+% policy-relevant stage. The imported datum module gcb_state_v1
+% declares the five reachable pre-close stages in evaluation order:
+% gcb_state_awaiting_collateral = Constr 0 (the outer when, 37-177),
+% gcb_state_awaiting_loan = Constr 1 (the stage-2 when, 54-175),
+% gcb_state_awaiting_coupon_one = Constr 2 (the stage-3 when, 77-157),
+% gcb_state_awaiting_coupon_two = Constr 3 (the stage-4 when, 100-155)
+% and gcb_state_awaiting_final_payment = Constr 4 (the stage-5 when,
+% 123-153). No close constructor is invented (the CU-169
+% no-close-constructor convention, as applied at the CU-170/CU-171/
+% CU-172/CU-174 cardalog): close is the continuation of the stage-5
+% leg's final pay chain (151) and of all five timeouts (153, 155, 157,
+% 175, 177) - the contract ends there and the state datum ceases to
+% exist. The source's Marlowe account ledger (which role account holds
+% which principal between the deposits, narrated above from
+% Semantics.hs) has no rendered counterpart beyond the stage itself;
+% the per-leg records below name the custody movements the stage
+% transitions imply. The five timeout constants are embedded contract
+% data in the source (152, 154, 156, 158, 176); they are modeled as
+% the source's own fixed constants in the fences below, not as datum
+% fields or deployment relations - the contract carries no validator
+% parameters (no pkh exists anywhere in the yaml: the parties are role
+% tokens, 17-24/28; nothing fabricated, CLG-19.3).
+%
+% Redeemer model encoding: a Marlowe apply transaction carries the
+% input list as its redeemer; this driver's five Prepare ops each
+% carry exactly one input (the guarantor collateral 201-208, the
+% lender principal 224-231, coupon one 255-262, coupon two 278-285 and
+% the final payment 301-308). The model encodes the contract's
+% five-input alphabet as constructor tags in source-appearance order -
+% the same order the driver applies its five exercised inputs:
+% guarantor collateral deposit = Constr 0, lender principal deposit =
+% Constr 1, coupon-one deposit = Constr 2, coupon-two deposit = Constr
+% 3, final-payment deposit = Constr 4 - dispatched through the
+% FC05/FC06 pre-lock idiom over tx_redeemer_constr/1 (CLG-08, CLG-09;
+% pending-route, CLG-15). Every deposit amount is the contract's own
+% constant (41-47, 58-59, 81-82, 104-105, 127-131; the resolved sums
+% 62000000 and 54000000 confirmed by the driver's Prepare amounts
+% 203 and 303), so the tag alone determines which modeled input is
+% meant; no payload channel exists to carry or verify the actual
+% account/party/token/amount of a real redeemer (no redeemer-payload
+% relation is attested; the payload-unreachable record as carried by
+% the CU-145/CU-170/CU-174 headers), and a multi-input apply (several
+% inputs in one tx) has no tag in this flat alphabet - both are ABI
+% deviations disclosed here and carried by the no-clause input
+% carriers, never silenced (CLG-15). The interpreter matches a deposit
+% only on EQUAL account, party, token and amount (applyAction,
+% Semantics.hs:683-694 of the pinned commit, read this session), but
+% no input-value read is attested on this surface, so the tags do not
+% carry the amounts either: they ride the deposit carriers below. The
+% contract declares no notify arm - all five of its cases are Deposits
+% (38, 55, 78, 101, 124) - so no notify input exists to protect. No
+% close tag is invented: the yaml pins no redeemer form for a timeout
+% close (no op exercises one - the driver's five applies are the five
+% deposits above) and none of its cases is a timeout continuation;
+% the close paths are covered by the fail-closed posture and the
+% fences below.
+%
+% Role authorization gap: Marlowe authorizes each input by custody of
+% the owning role token (the deposits' input_from_party, exercised by
+% the driver's five Prepare ops 201-202, 224-225, 255-256, 278-279 and
+% 301-302), and this surface has no token-custody relation; the
+% parties are roles, not key hashes, so tx_signer/2 has no faithful
+% target and inventing a signature requirement the source lacks is a
+% trust-model change (the yaml defines no signer fields anywhere; the
+% wallets are created at test time, 5-15; the CU-174 record). Each
+% leg's *_honoured/1 carrier carries the role-custody authorization
+% and the unexpressible payload checks of its input.
+%
+% The When gate and the fences (CLG-16 by-source rule: no
+% vodka/opshin time-fence helper is involved, so the source's own
+% applicability direction decides): a when's cases stay applicable
+% only while the evaluation interval ends strictly before the stage's
+% timeout - endTime < timeout (Semantics.hs:620-624 of the pinned
+% commit, read this session); once timeout <= startTime the
+% continuation replaces the cases (:627-628), and a timeout strictly
+% inside the interval is an AmbiguousTimeIntervalReductionError
+% (:630). The five stage fences are therefore strict
+% before-the-timeout requirements, the source's own direction (the
+% source-own-strict precedent as applied at the CU-169/CU-170/CU-171/
+% CU-172/CU-174 cardalog), spelled From < Timeout over the attested
+% lower-bound view tx_validity_start/2: From < 1929587625000 for the
+% collateral leg (stage-1 timeout 176), From < 1961123625000 for the
+% principal leg (stage-2 timeout 158), From < 1992659625000 for the
+% coupon-one leg (stage-3 timeout 156), From < 2024195625000 for the
+% coupon-two leg (stage-4 timeout 154) and From < 2055731625000 for
+% the final-payment leg (stage-5 timeout 152). Fence edge disclosure:
+% tx_validity_start/2 yields the effective validity lower bound
+% (LD-D1); the cases' applicability test is made against the interval
+% end and the continuation's takeover test against the interval start
+% (:623, :627), whose edges this test yaml does not pin - it fixes
+% only the timeout constants (152-176) and the driver's prepare
+% offsets (209-212, 232-235, 263-266, 286-289, 309-312). A tx whose
+% start is before a stage's timeout but whose window reaches past it
+% passes the spelled fence where the source's end-side gate would
+% reduce the continuation or raise the ambiguity error; the residual
+% one-tick/edge class is disclosed here rather than silently resolved
+% (the fence-edge disclosure as applied at the CU-169/CU-170/CU-171/
+% CU-172/CU-174 cardalog; the CU-112/CU-204 one-tick class). The
+% timeout policy the fences carry is the source's own: a deposit at or
+% after its stage's timeout no longer selects the case.
+%
+% Per-leg postures, all CLG-17(b) fail-closed with the expressible
+% fence spelled (the CU-145 reject-all standard, as applied at the
+% CU-169/CU-170/CU-171/CU-172/CU-174 cardalog). The no-clause
+% carriers stand for the gapped checks, none silenced (CLG-15):
+%
+% Collateral leg (source 38-52, stage gcb_state_awaiting_collateral,
+% fence 176): (1) role authorization - input_from_party
+% GuarantorRoleToken (39-40, driver 201-202): gapped, no token-custody
+% relation (above); (2) deposit custody - 62000000 lovelace of the ada
+% token pair (41-47, 48-50) must enter the contract and be credited to
+% the lender role's own account (51-52), matched EQUAL by the
+% interpreter (Semantics.hs:683-694): needs input/own-output value
+% reads, none attested (the deposit-custody gap census as recorded at
+% the CU-170/CU-172/CU-174 deposit legs); (3) relock - the
+% continuation advances to the stage-2 when (53-54) at the script's
+% own address: no own-output relation (the same census's relock item).
+% guarantor_collateral_honoured/1 carries (1)+(2) and
+% loan_stage_relocked/1 carries (3): declared, no defining clauses.
+%
+% Principal leg (source 55-75, stage gcb_state_awaiting_loan, fence
+% 158): (1) role authorization - input_from_party LenderRoleToken
+% (56-57, driver 224-225): gapped (above); (2) deposit custody -
+% 50000000 lovelace ada (58-62) into the borrower role's account
+% (63-64), matched EQUAL (Semantics.hs:683-694): the same
+% input/own-output gap; (3) principal payout - the continuation pays
+% the 50000000 from the borrower account to the borrower PARTY (66-75):
+% a role payout, while the attested tx_output/2 is keyed by a pkh
+% beneficiary (FC05) and the role has no pkh; an amount-only partial
+% match is declined (the declined-partial precedent as applied at the
+% CU-169/CU-170/CU-172/CU-174 role-payout legs); (4) relock - the
+% continuation advances to the stage-3 when (76-77): no own-output
+% relation. lender_principal_honoured/1 carries (1)+(2) and
+% loan_paid_to_borrower/1 carries (3)+(4): declared, no defining
+% clauses.
+%
+% Coupon-one leg (source 78-98, stage gcb_state_awaiting_coupon_one,
+% fence 156): (1) role authorization - input_from_party
+% BorrowerRoleToken (79-80, driver 255-256): gapped (above);
+% (2) deposit custody - 4000000 lovelace ada (81-85) into the lender
+% role's account (86-87), matched EQUAL (Semantics.hs:683-694): the
+% same input/own-output gap; (3) coupon payout - the continuation pays
+% the 4000000 from the lender account to the guarantor PARTY (88-98):
+% the role-payout gap again - on the exercised path this payout is
+% serviced by the apply's own deposit (the custody ledger above), so
+% the collateral is not touched; (4) relock - the continuation
+% advances to the stage-4 when (99-100): no own-output relation.
+% borrower_coupon_one_honoured/1 carries (1)+(2) and
+% coupon_one_paid_to_guarantor/1 carries (3)+(4): declared, no
+% defining clauses.
+%
+% Coupon-two leg (source 101-121, stage gcb_state_awaiting_coupon_two,
+% fence 154): (1) role authorization - input_from_party
+% BorrowerRoleToken (102-103, driver 278-279): gapped (above);
+% (2) deposit custody - 4000000 lovelace ada (104-108) into the lender
+% role's account (109-110), matched EQUAL (Semantics.hs:683-694): the
+% same input/own-output gap; (3) coupon payout - the continuation pays
+% the 4000000 from the lender account to the guarantor PARTY (111-121):
+% the role-payout gap again; (4) relock - the continuation advances to
+% the stage-5 when (122-123): no own-output relation.
+% borrower_coupon_two_honoured/1 carries (1)+(2) and
+% coupon_two_paid_to_guarantor/1 carries (3)+(4): declared, no
+% defining clauses.
+%
+% Final-payment leg (source 124-151, stage
+% gcb_state_awaiting_final_payment, fence 152): (1) role authorization
+% - input_from_party BorrowerRoleToken (125-126, driver 301-302):
+% gapped (above); (2) deposit custody - 54000000 lovelace ada
+% (Principal + Interest, 127-131, 132-134) into the lender role's
+% account (135-136), matched EQUAL (Semantics.hs:683-694): the same
+% input/own-output gap; (3) repayment payout - the continuation pays
+% the 54000000 from the lender account to the guarantor PARTY (137-150):
+% the role-payout gap again; (4) close - the contract ends (151), and
+% the close releases the surviving 62000000 collateral as a payout to
+% the lender role's owner (the custody ledger above; Semantics.hs
+% :594-598): no output/value relation attested.
+% borrower_final_payment_honoured/1 carries (1)+(2) and
+% repayment_paid_to_guarantor/1 carries (3)+(4): declared, no defining
+% clauses.
+%
+% Timeout paths: the stage-2 timeout continuation is the explicit
+% refund (158-175) - the intact 62000000 collateral is paid from the
+% lender account to the guarantor PARTY (160-174) and the contract
+% closes (175): a role payout and a close, both gapped (above). The
+% stage-3/4/5 timeouts (156-157, 154-155, 152-153) close the contract:
+% the surviving 62000000 collateral releases to the LenderRoleToken
+% holder - the guarantee's default payoff, the lender keeps the
+% collateral (the custody ledger above) - with no attested
+% output/value relation. The stage-1 timeout (176-177) closes a
+% contract that has taken no deposits - its account set is empty - and
+% ends it. No accepting clause and no close tag is invented (above):
+% the same drain reasoning applies to each. The timeout policy the
+% fences carry is the source's own (above).
+%
+% Why fail-closed (CLG-17 b; the CU-145/CU-169/CU-170/CU-171/CU-172/
+% CU-174 standard): the contract takes custody of up to 114 ada - the
+% 112 ada of collateral and principal (both sit in contract accounts
+% between the principal deposit and the principal payout, the custody
+% ledger above) plus the 2 ada creation deposit (the Initialize
+% minLovelace, 29) - and holds the guarantor's 62000000 collateral
+% through the coupon stages (the driver narrates the custody: the
+% guarantor's 84 ada become 22 after its collateral, 216-220; the
+% lender's 72 become 22 after the principal, 239-243; the borrower's
+% 42 become 92 on withdrawing the principal (245, 247-251) and 30
+% after the three deposits (316-320); the guarantor redeems the 62 ada
+% of reimbursements reaching 86 (336-342) and the lender the 62 ada
+% collateral reaching 84 (330-334)). Accepting any input on
+% head+tag+fence alone would let any transaction spend the contract
+% UTxO at a valid time while performing neither the role-authorized
+% deposit, nor the custody movement, nor the relock/pays - a drain of
+% the escrowed collateral and principal, not a no-op accept.
+%
+% Net acceptance relation against the source (CLG-17): stronger than
+% the source - every clause rides at least one no-clause carrier, so
+% no admissible context yields a solution and the artifact rejects
+% every context, including every context the source accepts (the five
+% driver-exercised applies); nothing is accepted where the source
+% rejects. Fail-closed is the faithful posture here, where this
+% surface can spell the stage fences but neither the role
+% authorization, nor the deposits, nor the role payouts, nor the
+% relock/close (the reasoning above).
+%
+% Skeleton notes (CLG-02): no traversal_bound/2 is declared - the
+% source defines no signature requirement (no signer fields in the
+% contract block or ops; authorization rides the role tokens, 17-24/
+% 28), so no reachable tx_signer/2 goal exists and an unused bound is
+% a located error (LD-D2; the CU-145/CU-169/CU-170/CU-171/CU-172/
+% CU-174 precedent). Tag tests consume a tag: in and semidet; the
+% selectors produce the redeemer's constructor tag: out and semidet
+% (LD-D3). The ten carriers consume the tx info (in) and have no
+% defining clauses, so they yield no solutions (the CU-145/CU-169/
+% CU-170/CU-171/CU-172/CU-174 carrier framing, CLG-17 b). Local helper
+% declarations use the LD-D3 Prolog-shaped directive forms (CLG-12:
+% authority-sanctioned supplemental, not fixture-attested). The datum
+% module shape is lane-declared pending resolvable schema products
+% (A6, CLG-15); its name gcb_state_v1 is deliberately distinct from
+% the sibling datum modules (the CU-169 zcb_state_v1, CU-170
+% escrow_state_v1, CU-171 cfd_state_v1, CU-172 swap_state_v1 and
+% CU-174 escrow_collateral_state_v1 - different sources, different
+% datums) and from the earlier-wave escrow_datum_v1 (CU-017/CU-018),
+% escrow_contributor_datum_v1 (CU-138) and escrow_params_v1 (CU-139).
+% Locked-form artifact: accepted-pending-route per A6 - today's check
+% route still rejects the locked fixture surface (style guide
+% read-first item 1, HARNESS.md baseline 2026-09-22); per the work
+% order this lane ran no builds, parsers, or compilers - the
+% controller verifies.
+
+:- module(cu175_marlowe_example_guaranteed_coupon_bond,
+          [guaranteed_coupon_bond_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(gcb_state_v1).
+
+:- plutus(v3).
+:- export_validator(guaranteed_coupon_bond_spend/1).
+
+% The five-input alphabet in source-appearance order (see header).
+% Tag tests consume a tag: in and semidet; the selectors produce the
+% redeemer's constructor tag: out and semidet (LD-D3). The ten
+% carriers stand for the gapped role-authorization / deposit-custody /
+% role-payout / relock-close checks recorded in the header; they
+% consume the tx info (in) and have no defining clauses, so they yield
+% no solutions (CLG-17 b).
+:- predicate(guarantor_collateral_tag/1).
+:- argument(guarantor_collateral_tag/1, 1, integer, in).
+:- determinism(guarantor_collateral_tag/1, semidet).
+:- predicate(lender_principal_tag/1).
+:- argument(lender_principal_tag/1, 1, integer, in).
+:- determinism(lender_principal_tag/1, semidet).
+:- predicate(coupon_one_tag/1).
+:- argument(coupon_one_tag/1, 1, integer, in).
+:- determinism(coupon_one_tag/1, semidet).
+:- predicate(coupon_two_tag/1).
+:- argument(coupon_two_tag/1, 1, integer, in).
+:- determinism(coupon_two_tag/1, semidet).
+:- predicate(final_payment_tag/1).
+:- argument(final_payment_tag/1, 1, integer, in).
+:- determinism(final_payment_tag/1, semidet).
+:- predicate(selected_guarantor_collateral/1).
+:- argument(selected_guarantor_collateral/1, 1, integer, out).
+:- determinism(selected_guarantor_collateral/1, semidet).
+:- predicate(selected_lender_principal/1).
+:- argument(selected_lender_principal/1, 1, integer, out).
+:- determinism(selected_lender_principal/1, semidet).
+:- predicate(selected_coupon_one/1).
+:- argument(selected_coupon_one/1, 1, integer, out).
+:- determinism(selected_coupon_one/1, semidet).
+:- predicate(selected_coupon_two/1).
+:- argument(selected_coupon_two/1, 1, integer, out).
+:- determinism(selected_coupon_two/1, semidet).
+:- predicate(selected_final_payment/1).
+:- argument(selected_final_payment/1, 1, integer, out).
+:- determinism(selected_final_payment/1, semidet).
+:- predicate(guarantor_collateral_honoured/1).
+:- argument(guarantor_collateral_honoured/1, 1, tx_info, in).
+:- determinism(guarantor_collateral_honoured/1, semidet).
+:- predicate(loan_stage_relocked/1).
+:- argument(loan_stage_relocked/1, 1, tx_info, in).
+:- determinism(loan_stage_relocked/1, semidet).
+:- predicate(lender_principal_honoured/1).
+:- argument(lender_principal_honoured/1, 1, tx_info, in).
+:- determinism(lender_principal_honoured/1, semidet).
+:- predicate(loan_paid_to_borrower/1).
+:- argument(loan_paid_to_borrower/1, 1, tx_info, in).
+:- determinism(loan_paid_to_borrower/1, semidet).
+:- predicate(borrower_coupon_one_honoured/1).
+:- argument(borrower_coupon_one_honoured/1, 1, tx_info, in).
+:- determinism(borrower_coupon_one_honoured/1, semidet).
+:- predicate(coupon_one_paid_to_guarantor/1).
+:- argument(coupon_one_paid_to_guarantor/1, 1, tx_info, in).
+:- determinism(coupon_one_paid_to_guarantor/1, semidet).
+:- predicate(borrower_coupon_two_honoured/1).
+:- argument(borrower_coupon_two_honoured/1, 1, tx_info, in).
+:- determinism(borrower_coupon_two_honoured/1, semidet).
+:- predicate(coupon_two_paid_to_guarantor/1).
+:- argument(coupon_two_paid_to_guarantor/1, 1, tx_info, in).
+:- determinism(coupon_two_paid_to_guarantor/1, semidet).
+:- predicate(borrower_final_payment_honoured/1).
+:- argument(borrower_final_payment_honoured/1, 1, tx_info, in).
+:- determinism(borrower_final_payment_honoured/1, semidet).
+:- predicate(repayment_paid_to_guarantor/1).
+:- argument(repayment_paid_to_guarantor/1, 1, tx_info, in).
+:- determinism(repayment_paid_to_guarantor/1, semidet).
+
+% Guarantor collateral deposit = Constr 0, lender principal deposit =
+% Constr 1, coupon-one deposit = Constr 2, coupon-two deposit = Constr
+% 3, final-payment deposit = Constr 4 (source-appearance order, the
+% same order the driver applies its five exercised inputs - see
+% header). Tag dispatch follows the FC05/FC06 idiom (CLG-08, CLG-09).
+guarantor_collateral_tag(0).
+lender_principal_tag(1).
+coupon_one_tag(2).
+coupon_two_tag(3).
+final_payment_tag(4).
+
+selected_guarantor_collateral(Action) :-
+    tx_redeemer_constr(Action),
+    guarantor_collateral_tag(Action).
+
+selected_lender_principal(Action) :-
+    tx_redeemer_constr(Action),
+    lender_principal_tag(Action).
+
+selected_coupon_one(Action) :-
+    tx_redeemer_constr(Action),
+    coupon_one_tag(Action).
+
+selected_coupon_two(Action) :-
+    tx_redeemer_constr(Action),
+    coupon_two_tag(Action).
+
+selected_final_payment(Action) :-
+    tx_redeemer_constr(Action),
+    final_payment_tag(Action).
+
+% Collateral leg (source 38-52), fail-closed with the expressible
+% fence spelled: the outer when's case is applicable only before its
+% timeout 1929587625000 (176-177; the When gate, see header). The
+% GuarantorRoleToken-authorized deposit of 62000000 ada
+% (50000000 + 3 x 4000000) into the lender role's account (gaps 1-2)
+% and the stage-2 relock (gap 3) ride the no-clause carriers, so this
+% clause yields no solutions and the validator rejects every
+% collateral-apply context (LD-D1; net relation in the header). The
+% head exposes the awaiting_collateral stage (Constr 0); a
+% non-Spending purpose or a malformed datum fails the head match
+% (CLG-03).
+guaranteed_coupon_bond_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(gcb_state_awaiting_collateral)))
+) :-
+    selected_guarantor_collateral(Action),
+    tx_validity_start(TxInfo, From),
+    From < 1929587625000,
+    guarantor_collateral_honoured(TxInfo),
+    loan_stage_relocked(TxInfo).
+
+% Principal leg (source 55-75), fail-closed with the expressible
+% fence spelled: the stage-2 when's case is applicable only before its
+% timeout 1961123625000 (158-159). The LenderRoleToken-authorized
+% deposit of 50000000 ada into the borrower role's account (gaps 1-2),
+% the principal payout to the borrower party (gap 3, 66-75) and the
+% stage-3 relock (gap 4) ride the no-clause carriers, so this clause
+% yields no solutions (see header).
+guaranteed_coupon_bond_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(gcb_state_awaiting_loan)))
+) :-
+    selected_lender_principal(Action),
+    tx_validity_start(TxInfo, From),
+    From < 1961123625000,
+    lender_principal_honoured(TxInfo),
+    loan_paid_to_borrower(TxInfo).
+
+% Coupon-one leg (source 78-98), fail-closed with the expressible
+% fence spelled: the stage-3 when's case is applicable only before its
+% timeout 1992659625000 (156-157). The BorrowerRoleToken-authorized
+% deposit of 4000000 ada into the lender role's account (gaps 1-2),
+% the coupon payout to the guarantor party (gap 3, 88-98) and the
+% stage-4 relock (gap 4) ride the no-clause carriers, so this clause
+% yields no solutions (see header).
+guaranteed_coupon_bond_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(gcb_state_awaiting_coupon_one)))
+) :-
+    selected_coupon_one(Action),
+    tx_validity_start(TxInfo, From),
+    From < 1992659625000,
+    borrower_coupon_one_honoured(TxInfo),
+    coupon_one_paid_to_guarantor(TxInfo).
+
+% Coupon-two leg (source 101-121), fail-closed with the expressible
+% fence spelled: the stage-4 when's case is applicable only before its
+% timeout 2024195625000 (154-155). The BorrowerRoleToken-authorized
+% deposit of 4000000 ada into the lender role's account (gaps 1-2),
+% the coupon payout to the guarantor party (gap 3, 111-121) and the
+% stage-5 relock (gap 4) ride the no-clause carriers, so this clause
+% yields no solutions (see header).
+guaranteed_coupon_bond_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(gcb_state_awaiting_coupon_two)))
+) :-
+    selected_coupon_two(Action),
+    tx_validity_start(TxInfo, From),
+    From < 2024195625000,
+    borrower_coupon_two_honoured(TxInfo),
+    coupon_two_paid_to_guarantor(TxInfo).
+
+% Final-payment leg (source 124-151), fail-closed with the expressible
+% fence spelled: the stage-5 when's case is applicable only before its
+% timeout 2055731625000 (152-153). The BorrowerRoleToken-authorized
+% deposit of 54000000 ada (50000000 + 4000000) into the lender role's
+% account (gaps 1-2), the repayment payout to the guarantor party
+% (gap 3, 137-150) and the closing of the contract (gap 4, 151 - which
+% releases the surviving 62000000 collateral to the lender role's
+% owner) ride the no-clause carriers, so this clause yields no
+% solutions (see header).
+guaranteed_coupon_bond_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(gcb_state_awaiting_final_payment)))
+) :-
+    selected_final_payment(Action),
+    tx_validity_start(TxInfo, From),
+    From < 2055731625000,
+    borrower_final_payment_honoured(TxInfo),
+    repayment_paid_to_guarantor(TxInfo).

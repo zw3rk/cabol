@@ -1,0 +1,194 @@
+      * unit-id: CU-234-hebi-example-contracts
+      * corpus-row: CC-0234
+      * source-repo: OpShin/hebi
+      * source-commit: c598196f2d20b5a053d1a0dedd7e551d74299cac
+      * source-path: examples/smart_contracts/marketplace.py
+      * source-sha256: ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: wave-cu-234-hebi-example-contracts-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-234-HEBI-MARKETPLACE.
+       AUTHOR. "WAVE-CU-234-HEBI-EXAMPLE-CONTRACTS-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the OpShin Hebi marketplace example
+      * (examples/smart_contracts/marketplace.py, the W6-selected
+      * subject of the multi-script CU-234 row): a fixed-price
+      * listing escrow. The spending datum is a typed Listing
+      * record parameter; the redeemer picks Buy (the listing is
+      * purchased) or Unlist (the owner withdraws the listing).
+      *
+      * Datum Listing (Constr 0, three positional fields,
+      * marketplace.py:4-11):
+      *   0 price  lovelace price (Int, marketplace.py:7)
+      *   1 vendor vendor Address; the Buy leg pays it >= price
+      *            (marketplace.py:9)
+      *   2 owner  PubKeyHash allowed to withdraw the listing
+      *            (marketplace.py:11)
+      *
+      * Redeemer ListingAction: Buy = Constr 0 [] (marketplace.py:14-17)
+      * | Unlist = Constr 1 [] (marketplace.py:20-23); union at line 26.
+      *
+      * Source policy (validator, marketplace.py:55-69): the
+      * entrypoint takes typed datum and redeemer parameters
+      * (marketplace.py:55); the purpose must be Spending
+      * (isinstance at line 58, else "Wrong script purpose" at
+      * lines 68-69); resolve_spent_utxo picks the input matching
+      * the spending purpose's TxOutRef (line 59; hebi prelude.py:60-62)
+      * and check_single_utxo_spent requires exactly one spent input
+      * from the contract's own address (line 61 -> 39-48, the
+      * double-spend guard). Buy then requires some output worth at
+      * least price lovelace to the vendor address (check_paid,
+      * line 63 -> 29-36: value map .get(b"", {b"": 0}).get(b"", 0)
+      * >= price plus whole-address equality); Unlist requires the
+      * owner key hash among the signatories (check_owner_signed,
+      * line 65 -> 51-52); any other redeemer asserts "Wrong
+      * redeemer" (lines 66-67).
+      *
+      * Context encoding. The pinned source is authored against
+      * hebi.ledger.api_v2 (prelude.py:2): ScriptContext = Constr 0
+      * [tx_info, purpose] (api_v2.py:470-477); TxInfo carries the
+      * twelve V2 fields with signatories at position 8
+      * (api_v2.py:450-467); Spending = Constr 1 [TxOutRef]
+      * (api_v2.py:422-430). The locked surface below encodes the
+      * campaign's V3 boundary instead (ScriptContext = Constr 0
+      * [TxInfo, Redeemer, ScriptInfo]; SpendingScript = Constr 1
+      * [TxOutRef, Maybe Datum]; sixteen-field TxInfo): the locked
+      * LINKAGE TAG layout has no V2 spelling, and the positions the
+      * policy reads coincide (signatories at position 8 in both
+      * shapes; the spending purpose's TxOutRef decode = SPENDING-INFO
+      * TAG 1 with SPENDING-REF TAG 0). Every V3-only position stays
+      * FILLER. PubKeyHash is a plain bytes alias in the source
+      * (api_v2.py:76); the locked PAYMENT-KEY-HASH pin gives it the
+      * 28-byte ledger representation.
+      *
+      * Surface mapping. The entrypoint's typed datum parameter
+      * (marketplace.py:55) makes the spending datum required and
+      * typed: the LINKAGE OPTIONAL + TAG 0 decode restates it and
+      * IS OMITTED rejects absence. The typed VENDOR field restates
+      * the Address shape (Constr 0 [payment_credential,
+      * staking_credential], api_v2.py:164-171) with both credential
+      * children left opaque, because the source compares whole
+      * addresses and never inspects the credential sort
+      * (marketplace.py:33). The Spending purpose isinstance is the
+      * TAG 1 purpose declaration (Phase 8 LD-C3); its else, "Wrong
+      * script purpose" (marketplace.py:68-69), is the decode reject
+      * of any non-spending purpose. EVALUATE MATCHING with WHEN OTHER
+      * restates the isinstance redeemer chain (marketplace.py:62,64)
+      * and the final "Wrong redeemer" assert (lines 66-67); the
+      * empty CONSTR binds carry Buy/Unlist's nullary field lists
+      * (marketplace.py:14-23).
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: spending datum required, redeemer
+      * dispatch, and the owner-signed Unlist leg.
+      *   - Transaction inputs and outputs (TxInfo fields 0 and 2)
+      *     stay opaque: the locked surface has no spelling for a
+      *     dynamic list of structured input/output records, no
+      *     value-map introspection or lovelace extraction, no
+      *     whole-address structural equality, and no runtime list
+      *     count (CBL-25), so check_paid and
+      *     check_single_utxo_spent cannot be restated.
+      *   - Posture (CBL-28): the Buy leg cannot be expressed and
+      *     accepting it would authorize an unverified sale, so Buy
+      *     fails closed. The single-own-UTxO guard is lost on both
+      *     legs. Net acceptance relation: neither weaker nor
+      *     stronger overall. Every Buy rejects here (strictly
+      *     stronger than the source); Unlist is exact wherever the
+      *     transaction spends at most one own-address UTxO and
+      *     weaker exactly where more than one own-address UTxO is
+      *     spent (the source's count == 1 guard would reject; the
+      *     owner-signature policy still holds). Decode pins (28-byte
+      *     owner, Address TAG 0 shape, nullary redeemer binds) can
+      *     only reject values the source's typed decode or the
+      *     tag/branch chain also rejects or fails to pay for; they
+      *     never admit a transaction the source rejects.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (count guard; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (payment; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * Buy = Constr 0 [] | Unlist = Constr 1 []
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Listing]
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just Listing (Constr 0)
+             03 LISTING-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 PRICE        USAGE INTEGER.
+      * Address = Constr 0 [Credential, Maybe StakingCredential]
+      * (hebi ledger api_v2.py:164-171); shape-checked at decode,
+      * credential and stake alternatives stay opaque
+                04 VENDOR       USAGE DATA TAG 0.
+                   05 VENDOR-CREDENTIAL USAGE DATA.
+                   05 VENDOR-STAKE      USAGE DATA.
+                04 OWNER        PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-MARKETPLACE.
+      *
+      *    A spending datum is required: it carries the Listing
+      *    record (the entrypoint takes it typed,
+      *    marketplace.py:55); decode enforces the Listing and
+      *    Address shapes, the Spending purpose (line 58) and the
+      *    nullary redeemer alternatives (lines 14-23) before the
+      *    body runs.
+      *
+           IF LISTING-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+      *    Buy. Source runs check_paid over tx_info.outputs:
+      *    some output must carry >= price lovelace to the
+      *    vendor address (marketplace.py:29-36, 63). Outputs,
+      *    value introspection and whole-address equality are
+      *    gaps (see banner); accepting this leg unverified
+      *    would authorize an unverified sale, so Buy fails
+      *    closed (CBL-28 rung b).
+                     REJECT BECAUSE
+                        "VENDOR PAYMENT CHECK NOT EXPRESSIBLE"
+                  WHEN CONSTR 1 ()
+      *    Unlist. The owner payment key must have signed
+      *    (check_owner_signed: owner in tx_info.signatories,
+      *    marketplace.py:51-52, 65); VALIDATE SIGNATURE tests
+      *    exactly that list membership (Phase 8 LD-C3).
+                     VALIDATE SIGNATURE OF OWNER OF LISTING-DATUM
+                         USING TX-INFO OF SCRIPT-CONTEXT
+                  WHEN OTHER
+      *    The source asserts "Wrong redeemer" after the
+      *    Buy/Unlist isinstance chain (marketplace.py:66-67).
+                     REJECT BECAUSE "WRONG REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-234-HEBI-MARKETPLACE.

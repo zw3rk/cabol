@@ -1,0 +1,148 @@
+% unit-id: CU-234-hebi-example-contracts
+% corpus-row: CC-0234
+% source-repo: OpShin/hebi
+% source-commit: c598196f2d20b5a053d1a0dedd7e551d74299cac
+% source-path: examples/smart_contracts/marketplace.py
+% source-sha256: ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe
+%   (recomputed with shasum -a 256 this session; matches the work order)
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: wave-cu-234-hebi-example-contracts-cardalog
+% reviewer: queued
+%
+% Hebi marketplace (source marketplace.py): the row's pinned file - the
+% corpus manifest maps this path/sha256 to CC-0234 alone (contract-files
+% manifest row CF-0013323). A spending validator per the
+% isinstance(purpose, Spending) test (source line 58): a listed UTxO
+% carries the Listing datum (Constr 0 - the dataclass pins no
+% CONSTR_ID, so the compiler default 0 applies,
+% hebi/type_inference.py:637,645; price int line 7, vendor Address
+% line 9, owner PubKeyHash line 11) and its redeemer is a payload-free
+% tag, Buy = CONSTR_ID 0 (line 17) or Unlist = CONSTR_ID 1 (line 23),
+% unioned as ListingAction (line 26).
+%
+% isinstance(purpose, Spending) (source line 58) becomes the
+% spending_script head: any other script purpose is ordinary clause
+% failure (CLG-03; the "Wrong script purpose" assert, source lines
+% 68-69). The validator's dataclass-typed parameter datum: Listing
+% (source line 55) requires a present, correctly-shaped datum:
+% just(listing_datum(Price, Vendor, Owner)) in the head, and a Nothing
+% or wrong-shape datum fails the head match (CLG-03, CLG-04). Unlike
+% the opshin sibling (CU-105) this file calls no check_integrity - a
+% grep of the pinned hebi tree finds none - so the dataclass decode
+% itself is the structural gate, exactly the tag/arity/field checks the
+% imported schemas run on the decoded head (LD-D1).
+% resolve_spent_utxo (source line 59; hebi/prelude.py:60-62) selects
+% the input whose out_ref equals the purpose's tx_out_ref; that
+% reference is the named ignore _TxOutRef, checked completely by the
+% schema (CLG-04, CLG-05).
+%
+% check_single_utxo_spent (source lines 39-48, applied to both legs at
+% line 61) counts the inputs spent from the script's own address and
+% demands exactly one ("Only 1 contract utxo allowed", line 48). The
+% locked surface exposes no own-address or input-enumeration relation
+% (the CU-094/CU-105 precedent), so the precondition is a recorded
+% capability gap (CLG-15), not a silent drop.
+%
+% Buy (source lines 62-63) requires check_paid (source lines 29-36):
+% some single output carries at least price lovelace (the
+% value.get(b"", {b"": 0}).get(b"", 0) lovelace component, line 33) to
+% the vendor address (whole-address equality, line 33). Output
+% enumeration, lovelace extraction and address comparison have no
+% attested locked-surface relation or aggregate, so the payment check
+% is a second recorded gap (CLG-15); Price and Vendor feed only that
+% gapped check and stay named ignores (CLG-05). The source performs no
+% payment-key reduction of vendor, so the datum module types it as an
+% address, not a payment key hash; owner's only on-chain use is the
+% signatory comparison (source line 52, reached at line 65), so it is
+% typed as a payment key hash (the CU-041/CU-017/CU-112 precedent).
+% The imported datum module listing_datum_v1 carries Listing in the
+% sibling <datum>_v1 convention (CU-105's listing_datum_v1 for the
+% same Listing datum); datum schema modules are not yet resolvable
+% products at the base commit (accepted-pending-route, A6, CLG-15).
+%
+% Unlist (source lines 64-65) is the expressible leg:
+% check_owner_signed (source lines 51-52, owner in signatories) is the
+% imported tx_signer/2 relation (CLG-06). The final else branches
+% reject: "Wrong redeemer" (source lines 66-67) - only the 0 and 1 tag
+% facts exist, so any other redeemer selects no clause and both
+% clauses fail - ordinary clause failure is the rejection path
+% (LD-D1); the "Wrong script purpose" arm is the head mismatch above.
+%
+% Net acceptance relation (CLG-17): weaker than the source - a strict
+% superset on both legs. Buy accepts any present, well-formed Listing
+% with the Buy tag and none of the source's payment or single-UTxO
+% guarantees; Unlist adds the owner signature but still drops the
+% single-UTxO precondition that the source applies before dispatch
+% (line 61).
+%
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09):
+% tag facts in source CONSTR_ID order over tx_redeemer_constr;
+% pending-route on the locked surface (CLG-15). The head exposes the
+% complete outer V3 path used by this validator; the clauses dispatch
+% on the Buy/Unlist redeemer tag. The host import from hebi.prelude
+% (source line 1) has no cardalog counterpart (CLG-02).
+%
+% Skeleton notes (CLG-02): tag facts are signer-style tests (in and
+% semidet), selectors produce the matched tag (LD-D3 directives
+% below); no other local relations exist - the owner comes from the
+% decoded datum, so the entry needs no helper relations. Locked-form
+% artifact: accepted-pending-route per A6 - today's check route still
+% rejects the locked fixture surface (style guide read-first item 1,
+% HARNESS.md baseline 2026-09-22); per the work order this lane ran no
+% builds, parsers, or compilers - the controller verifies.
+
+:- module(cu234_hebi_example_contracts, [marketplace/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(listing_datum_v1).
+
+:- plutus(v3).
+:- export_validator(marketplace/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag facts and selectors are local relations: tag facts are signer-style
+% tests (in and semidet), selectors produce the matched tag (LD-D3).
+:- predicate(buy_tag/1).
+:- argument(buy_tag/1, 1, integer, in).
+:- determinism(buy_tag/1, semidet).
+:- predicate(unlist_tag/1).
+:- argument(unlist_tag/1, 1, integer, in).
+:- determinism(unlist_tag/1, semidet).
+:- predicate(selected_buy/1).
+:- argument(selected_buy/1, 1, integer, out).
+:- determinism(selected_buy/1, semidet).
+:- predicate(selected_unlist/1).
+:- argument(selected_unlist/1, 1, integer, out).
+:- determinism(selected_unlist/1, semidet).
+
+buy_tag(0).
+unlist_tag(1).
+
+selected_buy(Action) :- tx_redeemer_constr(Action), buy_tag(Action).
+selected_unlist(Action) :- tx_redeemer_constr(Action), unlist_tag(Action).
+
+% Buy (source lines 62-63): the present, well-formed Listing datum and
+% the Buy tag are the whole expressible subset; the vendor payment and
+% the single-contract-UTxO precondition above are recorded gaps, so the
+% clause demands only what the head schema already checks.
+marketplace(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(listing_datum(_Price, _Vendor, _Owner))))
+) :-
+    selected_buy(Action).
+
+% Unlist (source lines 64-65): the owner's payment key signs.
+marketplace(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(listing_datum(_Price, _Vendor, Owner))))
+) :-
+    selected_unlist(Action),
+    tx_signer(TxInfo, Owner).

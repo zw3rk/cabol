@@ -1,0 +1,538 @@
+% unit-id: CU-176-marlowe-example-cfd-with-oracle
+% corpus-row: CC-0176
+% source-repo: marlowe-lang/marlowe-cardano
+% source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+% source-path: marlowe-cli/test/inline/role-based/cli/contract-for-differences-with-oracle.yaml
+% source-sha256: b9d709ddef4d11ed03f0fed5e66951ec918f167cc66d2a321eb7d295776ce956
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w6-cu-176-cardalog
+% reviewer: queued
+%
+% source-sha256 recomputed with `shasum -a 256` on the pinned local copy this
+% session; it matches the work order's b9d709ddef4d11ed03f0fed5e66951ec918f
+% 167cc66d2a321eb7d295776ce956.
+%
+% Marlowe example Contract for Differences with Oracle (source
+% contract-for-differences-with-oracle.yaml): a marlowe-cli inline test whose
+% operation list is the test driver and whose Initialize source block
+% (source lines 40-191) is the on-chain policy - the embedded Marlowe
+% contract, downloaded from Marlowe Playground per the driver's own
+% comment (line 34). A four-stage nested when tree over the ada token
+% pair "" "" (:56-58, :68-70, :141-143, :174-176) with two `when []`
+% time-waits between the stages, anchored by three let-bound constants:
+% "ADA asset" 100000000 lovelace (:41-42), "Party margin" 20000000
+% (:44-45) and "Counterparty margin" 30000000 (:47-48). Stage 1 (the
+% outer when, :50) waits for the party role to deposit the 20000000-
+% lovelace margin into its own role account (:51-60). Stage 2 (the inner
+% when, :62) waits for the counterparty role to deposit the 30000000-
+% lovelace margin into its own role account (:63-72). Stage 3 is a
+% `when []` wait (:74) whose timeout 1645590825000 (:75) opens the first
+% price window: stage 4 (:77) lets the oracle role choose "ADA/USD" in
+% [0, 100000000000] (:78-85). Stage 5 is a `when []` wait (:87) whose
+% timeout 1645590885000 (:88) opens the second price window: stage 6
+% (:90) lets the oracle role choose "USD/ADA" in [0, 100000000000]
+% (:91-98). The settlement (:100-183) first derives "Value in second
+% window" = the ADA asset constant times both reported choices divided
+% by 1000000000000 (:100-116): if ADA asset exceeds it (gt, :118-122)
+% the let-bound "Decrease in price" (ADA asset - Value in second window,
+% :124-129) is paid capped at the counterparty's 30000000 margin
+% (:131-140) from the counterparty role account to the party role
+% account (:141-149); if ADA asset is below it (lt, :151-155) the
+% let-bound "Increase in price" (Value in second window - ADA asset,
+% :157-162) is paid capped at the party's 20000000 margin (:164-173)
+% from the party role account to the counterparty role account
+% (:174-182); equal values close (:183). Every stage's timeout
+% continuation is close: 2087267625000 (:184-185, the second-price
+% stage), 2024195625000 (:186-187, the first-price stage), 1961123625000
+% (:188-189, stage 2), 1929587625000 (:190-191, stage 1). Every party
+% and account in the contract is a role token; the driver mints one
+% PartyRoleToken, CounterpartyRoleToken and OracleRoleToken under a
+% runtime-minted RoleTokenCurrency (Mint op, :25-32) and binds it at
+% Initialize (roleCurrency, :38).
+%
+% Subject selection (CLG-18): the on-chain policy this row contains is
+% the embedded Marlowe contract; the remaining ops are the marlowe-cli
+% driver's off-chain choreography - wallet creation (:5-21), the role
+% mint (:25-32), the Initialize submission (:36-39), the four
+% Prepare/AutoRun applies (:221-234/:236, :248-261/:263, :275-285/:287,
+% :299-309/:311), the payout withdrawals (:323 "the party redeems from
+% the payout script their 36 ADA, margin plus profit", :335 "their
+% remaining 14 ADA margin") and the CheckBalance narrations (:195-201,
+% :203-215, :238-244, :265-271, :289-295, :313-319, :325-331, :337-343)
+% - with no on-chain locked-surface counterpart (the CU-145
+% off-chain-scope convention; the same subject the unit's W6 Marlowe
+% siblings select, the CU-170/CU-171 cardalog headers, read this
+% session). The Mint op delegates role-token minting to the CLI's
+% one-time mint: the yaml defines no minting-policy logic, so no minting
+% leg is translated and purpose stays spending (A9). The payout
+% redemptions run on the Marlowe protocol's separate payout script,
+% whose checks this yaml does not define; they are not policy content of
+% this row.
+%
+% purpose is spending and is not swapped: the embedded contract is
+% applied by spending the Marlowe contract UTxO (the four
+% Prepare+AutoRun applies, :221-234/:236 through :299-309/:311). Any
+% other script purpose is ordinary clause failure of the
+% spending_script head (LD-D1, CLG-03).
+%
+% Model-translation track (the unit's own registry reason "W6
+% model-translation track", units.jsonl row 176 read this session;
+% W6-selection.md "Marlowe contracts are labelled model-translation
+% tracks ... the source is the Marlowe contract definition, not raw
+% Plutus", read this session): the Marlowe protocol stores the contract
+% definition and evolving state in the contract UTxO's datum; the model
+% datum carries the policy-relevant stage. The imported datum module
+% cfd_oracle_state_v1 declares the four input-reachable pre-close stages
+% in evaluation order: cfd_oracle_state_awaiting_party_margin = Constr 0
+% (the outer when, :50-191), cfd_oracle_state_awaiting_counterparty_margin
+% = Constr 1 (the inner when, :62-189),
+% cfd_oracle_state_awaiting_first_price = Constr 2 (the first-price
+% when, :77-187, reached through the stage-3 wait) and
+% cfd_oracle_state_awaiting_second_price = Constr 3 (the second-price
+% when, :90-185, reached through the stage-5 wait). The two `when []`
+% waits (:74-75, :87-88) are time transitions, not input-reachable
+% states: an input applied there has no case to match and the
+% interpreter raises ApplyNoMatchError (applyCases over the empty case
+% list, Semantics.hs:733 of the pinned commit, read this session; a
+% non-when contract likewise, :737-738), so they render as the
+% window-open gates below, not as constructors. The settlement
+% (:100-183) and close are continuations of stages 6 and 4's
+% continuations, not states. No close constructor is invented (the
+% CU-169 no-close-constructor convention, as applied at the CU-170/
+% CU-171 cardalog): close ends the contract and the state datum ceases
+% to exist. The source's Marlowe account ledger (which role account
+% holds which margin at each stage) and the let-bound values ("ADA
+% asset", the two margins, "Value in second window", "Decrease in
+% price", "Increase in price") have no rendered counterpart beyond the
+% stage itself; the per-leg records below name the custody movements the
+% stage transitions imply. The six timeout constants are embedded
+% contract data in the source (:75, :88, :184, :186, :188, :190); they
+% are modeled as the source's own fixed constants in the gates and
+% fences below, not as datum fields or deployment relations - the
+% contract carries no validator parameters (no pkh exists anywhere in
+% the yaml: the parties are role tokens, :25-32/:38; nothing fabricated,
+% CLG-19.3).
+%
+% Redeemer model encoding: a Marlowe apply transaction carries the
+% input list as its redeemer (each input is applied against the current
+% when's cases, Semantics.hs:737-738 of the pinned commit, read this
+% session); this driver's four Prepare ops each carry exactly one input
+% (the party margin :222-230, the counterparty margin :249-257, the
+% ADA/USD choice :276-281, the USD/ADA choice :300-305). The model
+% encodes the contract's four-input alphabet as constructor tags in
+% source-appearance order - the same enumeration discipline the unit's
+% W6 Marlowe siblings pin (the CU-170/CU-171 cardalog headers): party
+% margin deposit = Constr 0, counterparty margin deposit = Constr 1,
+% first price report (ADA/USD) = Constr 2, second price report (USD/ADA)
+% = Constr 3 - dispatched through the FC05/FC06 pre-lock idiom over
+% tx_redeemer_constr/1 (CLG-08, CLG-09; pending-route, CLG-15). The
+% contract declares no other input kind: its cases are Deposit and
+% Choice cases only (:51-60, :63-72, :78-85, :91-98), so no INotify arm
+% exists to protect. Like the CU-171 sibling, every choose_between is
+% the wide range [0, 100000000000] (:80-81, :93-94), so a constructor
+% fixes only the EVENT, never the chosen number: the value has no
+% redeemer payload channel on this surface (no redeemer-payload relation
+% is attested, the CU-145 payload-unreachable record) and no
+% value-of-choice accessor exists, so the reported prices are uncarried
+% entirely - the scenario prices 1200000 and 700000 (:281, :305) are the
+% driver's test inputs, not contract constants, and are not instantiated
+% here. The two deposit amounts ARE the contract's own constants (party
+% 20000000, :44-45; counterparty 30000000, :47-48) and the interpreter
+% matches a deposit only on EQUAL account, party, token and amount
+% (Semantics.hs:684-685, read this session), but no input-value read is
+% attested on this surface, so the tag does not carry them either: the
+% amounts ride the deposit carriers below. A multi-input apply (several
+% inputs in one tx) has no tag in this flat alphabet - an ABI deviation
+% disclosed here and carried by the no-clause input carriers, never
+% silenced (CLG-15). No close tag is invented: the yaml pins no redeemer
+% form for a timeout close or for the settlement's closes (:149, :182,
+% :183; no op exercises one - the driver's four applies are the two
+% margins and the two price reports); the close paths are covered by the
+% fail-closed posture and the fences below.
+%
+% Role authorization gap: Marlowe authorizes each input by custody of
+% the owning role token (the deposits' input_from_party
+% PartyRoleToken/CounterpartyRoleToken, :52-53/:64-65 and driver
+% :223-224/:250-251; the choices' choice_owner OracleRoleToken, :84-85/
+% :97-98 and driver :279-280/:303-304), and this surface has no
+% token-custody relation; the parties are roles, not key hashes, so
+% tx_signer/2 has no faithful target and inventing a signature
+% requirement the source lacks is a trust-model change (the yaml defines
+% no signer fields anywhere; the wallets are created at test time,
+% :5-21). This differs from the sibling-unit pascard surfaces, which
+% relocate the roles to datum key-hash fields - a disclosed trust-model
+% change on those surfaces; this lane declines the relocation on the
+% CU-169/CU-170/CU-171 cardalog reasoning. Each leg's
+% *_deposited/*_reported/1 carrier carries the role-custody
+% authorization and the uncarried amount/payload checks of its input.
+%
+% The When gate, the window gates and the fences (CLG-16 by-source
+% rule): a when's cases stay applicable only while the evaluation
+% interval ends strictly before the stage's timeout - endTime <
+% timeout (Semantics.hs:623 of the pinned commit, read this session);
+% once timeout <= startTime the continuation replaces the cases
+% (:627), and a timeout strictly inside the interval is an
+% AmbiguousTimeIntervalReductionError (:630). The four arm fences are
+% therefore strict before-the-timeout requirements, the source's own
+% direction (the CU-204/CU-169/CU-170/CU-171 source-own-strict
+% precedent), spelled From < Timeout over the attested lower-bound view
+% tx_validity_start/2: From < 1929587625000 for the party-margin leg
+% (stage-1 timeout :190), From < 1961123625000 for the
+% counterparty-margin leg (:188), From < 2024195625000 for the
+% first-price leg (:186) and From < 2087267625000 for the second-price
+% leg (:184). The two `when []` waits are the mirror image: a wait's
+% continuation takes over once timeout <= interval start
+% (Semantics.hs:627) - an INCLUSIVE lower bound - so each price-report
+% leg spells its window-open gate From >= WindowOpens over
+% tx_validity_start/2 (the fixture-attested `>=` form,
+% family_vesting_claim.clog:20): From >= 1645590825000 for the
+% first-price leg (:75) and From >= 1645590885000 for the second-price
+% leg (:88), which subsumes the first window on that leg's path
+% (1645590825000 < 1645590885000, and the source requires both waits
+% before the second choice; the CU-171 sibling spells the same
+% subsumption). Fence-edge disclosure: tx_validity_start/2 yields the
+% effective validity lower bound (LD-D1); the cases' applicability
+% test is made against the interval end and the wait's takeover test
+% against the interval start (:623, :627), whose edges this test yaml
+% does not pin - it fixes only the timeout constants and the driver's
+% prepare offsets (:231-234, :258-261, :282-285, :306-309). A tx whose
+% start is before a stage's timeout but whose window reaches past it
+% passes the spelled upper fence where the source's end-side gate
+% would reduce the continuation or raise the ambiguity error (:630); a
+% start exactly at a window-open time passes the inclusive lower gate
+% exactly as the source does. The residual edge/ambiguity class is
+% disclosed here rather than silently resolved (the CU-169/CU-170/
+% CU-171 fence-edge disclosure; the CU-112/CU-204 one-tick class). The
+% timeout policy the gates and fences carry is the source's own: an
+% input at or after its stage's timeout no longer selects the case,
+% and a choice before its window has no case to select.
+%
+% Per-leg postures, all CLG-17(b) fail-closed with the expressible
+% fences and gates spelled (the CU-145 reject-all standard, as applied
+% at the CU-169/CU-170/CU-171 cardalog). The no-clause carriers stand
+% for the gapped checks, none silenced (CLG-15):
+%
+% Party-margin leg (source :51-60, stage awaiting_party_margin, fence
+% :190): (1) role authorization - input_from_party PartyRoleToken
+% (:52-53, driver :223-224): gapped, no token-custody relation (above);
+% (2) deposit custody - 20000000 lovelace ada (:44-45, :54-58) must
+% enter the contract and be credited to the party role's own account
+% (:59-60), matched EQUAL by the interpreter (Semantics.hs:684-685):
+% needs input/own-output value reads, none attested (the CU-212 gap
+% census items 2-3; CU-145 items 1-3); (3) relock - the continuation
+% advances to the stage-2 when (:61-62) at the script's own address: no
+% own-output relation (the CU-212 record). party_margin_deposited/1
+% carries (1)+(2) and counterparty_margin_stage_relocked/1 carries
+% (3): declared, no defining clauses.
+%
+% Counterparty-margin leg (source :63-72, stage
+% awaiting_counterparty_margin, fence :188): the same gaps for the
+% CounterpartyRoleToken deposit of 30000000 lovelace into its own role
+% account (:64-72, driver :250-251). counterparty_margin_deposited/1
+% carries (1)+(2) and first_price_stage_relocked/1 carries (3), the
+% relock into the stage-3 wait and the stage-4 when (:73-77): itself
+% gapped, no own-output relation. Declared, no defining clauses.
+%
+% First-price leg (source :78-85, stage awaiting_first_price, window
+% gate :75, fence :186): (1) role authorization - choice owner
+% OracleRoleToken (:84-85, driver :279-280): gapped (above); (2)
+% choice match - the choice id "ADA/USD" and inBounds over
+% [0, 100000000000] (:80-83; Semantics.hs:695-696, read this session):
+% the id and bounds are contract data, but the chosen number has no
+% redeemer channel (above), so the match is unverifiable; (3) relock -
+% the continuation is the stage-5 wait and the stage-6 when (:86-90):
+% no own-output relation. first_price_reported/1 carries (1)+(2) and
+% second_price_stage_relocked/1 carries (3): declared, no defining
+% clauses.
+%
+% Second-price leg (source :91-98, stage awaiting_second_price, window
+% gate :88, fence :184): (1)+(2) the same for the choice id "USD/ADA"
+% (:95-98, driver :303-304); (3) relock - the continuation is the
+% settlement tree and its closes (:99-183): no own-output relation, and
+% the settlement itself is gapped end to end (below).
+% second_price_reported/1 carries (1)+(2) and
+% settlement_paid_and_closed/1 carries (3): declared, no defining
+% clauses.
+%
+% The settlement is unexpressible end to end - it is the contract's
+% purpose (:100-183) and rides no clause: derive "Value in second
+% window" from the two reported prices (ADA asset times ADA/USD times
+% USD/ADA divided by 1000000000000, :100-116); compare it against ADA
+% asset (gt :118-122, lt :151-155); let-bind the difference ("Decrease
+% in price" = ADA asset - Value in second window, :124-129; "Increase
+% in price" = Value in second window - ADA asset, :157-162); cap the
+% pay at the loser's margin - min(decrease, 30000000) (:131-140) from
+% the counterparty role account to the party role account (:141-149),
+% min(increase, 20000000) (:164-173) from the party role account to the
+% counterparty role account (:174-182); equal values close (:183); the
+% interpreter pays min(balance, amountToPay) of any pay, warning
+% ReducePartialPay when capped (Semantics.hs:599-616 of the pinned
+% commit: the Pay arm :599, amountToPay :600, the min against the
+% account balance :607, ReducePartialPay :612; non-positive pays are
+% no-ops with ReduceNonPositivePay :603, guard :601, read this
+% session). (1) Without the
+% reported prices (no value channel, above) the derived "Value in
+% second window" has no ground operands - and the derivation itself is
+% multiply/divide arithmetic over choice values with no attested
+% locked-surface form (CLG-15), so this row is one derivation deeper
+% than the CU-171 sibling's direct price comparison; (2) the
+% comparisons, the let-bound differences and the min caps ride on those
+% operands; (3) even with amounts, the settlement pays are role-account
+% custody moves (:144-148, :177-181) - internal Marlowe ledger moves
+% with no tx output at apply time, visible only through the state
+% datum's accounts, which the model does not render; their close
+% releases (:149, :182) are role payouts, while the attested tx_output/2
+% is keyed by a pkh beneficiary (FC05) and the roles have no pkh; an
+% amount-only partial match is declined (the CU-123/CU-135/CU-145
+% declined-partial precedent; the CU-169 gap 3); (4) the interpreter's
+% own partial-pay and non-positive-pay behaviour (Semantics.hs:602-615)
+% has no checkable counterpart. No settlement demand is spelled, and
+% the three let constants (ADA asset 100000000, :41-42; Party margin
+% 20000000, :44-45; Counterparty margin 30000000, :47-48) are left
+% uncarried rather than declared as dead facts (the CU-171 dead-const
+% discipline; the CU-142 precedent).
+%
+% Scenario settlement trace (the driver's own narration, arithmetic
+% recomputed this session): the oracle reports ADA/USD = 1200000 (:281)
+% and USD/ADA = 700000 (:305); Value in second window = 100000000 x
+% 1200000 x 700000 / 1000000000000 = 84000000 lovelace; ADA asset
+% 100000000 > 84000000 selects the decrease branch; the decrease
+% 16000000 is below the counterparty's 30000000 margin, so 16000000
+% lovelace (16 ADA) moves from the counterparty role account to the
+% party role account - the driver then narrates the party redeeming
+% "36 ADA, margin plus profit" (:321-331: 20 margin + 16 profit) and
+% the counterparty "their remaining 14 ADA margin" (:333-343: 30 - 16).
+% The trace confirms the reading of the settlement arms above; no part
+% of it is a modeled check.
+%
+% Timeout-close path (:184-191): all four stage timeouts' continuation
+% is close - the contract releases its custody and ends. No accepting
+% clause and no close tag is invented (above): the release outputs to
+% the role holders have no attested output/value relation, and the same
+% drain reasoning applies. The timeout policy the fences carry is the
+% source's own (above).
+%
+% Why fail-closed (CLG-17 b; the CU-145/CU-169/CU-170/CU-171 standard):
+% the contract takes custody of both margins and holds them through the
+% price windows and the settlement (the driver narrates the custody:
+% the party's 82 ADA become 62 after the margin, :203-209 and :238-244;
+% the counterparty's 62 become 32, :211-215 and :265-271; after
+% settlement the party redeems 36 ADA and the counterparty 14 ADA from
+% the payout script, :321-331, :333-343). Accepting any input on
+% head+tag+gates+fences alone would let any transaction spend the
+% contract UTxO at a valid time while performing neither the
+% role-authorized input action, nor the custody movement, nor the stage
+% relock - a drain of the margins, not a no-op accept.
+%
+% Net acceptance relation against the source (CLG-17): stronger than
+% the source - every clause rides at least one no-clause carrier, so
+% no admissible context yields a solution and the artifact rejects
+% every context, including every context the source accepts (the four
+% driver-exercised applies and each unexercised input alike); nothing
+% is accepted where the source rejects. Fail-closed is the faithful
+% posture here, where this surface can spell the gates and fences but
+% neither the role authorization, nor the deposits, nor the reported
+% prices and their derived settlement value, nor the settlement pays
+% (the reasoning above).
+%
+% Skeleton notes (CLG-02): no traversal_bound/2 is declared - the
+% source defines no signature requirement (no signer fields in the
+% contract block or ops; authorization rides the role tokens, :25-32/
+% :38), so no reachable tx_signer/2 goal exists and an unused bound is
+% a located error (LD-D2; the CU-145/CU-169/CU-170/CU-171 precedent).
+% Tag tests consume a tag: in and semidet; the selectors produce the
+% redeemer's constructor tag: out and semidet (LD-D3). The eight
+% carriers consume the tx info (in) and have no defining clauses, so
+% they yield no solutions (the CU-145/CU-169/CU-170/CU-171 carrier
+% framing, CLG-17 b). Local helper declarations use the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested). The datum module shape is
+% lane-declared pending resolvable schema products (A6, CLG-15); its
+% name cfd_oracle_state_v1 is deliberately distinct from the sibling
+% datum modules (the CU-169 zcb_state_v1, the CU-170 escrow_state_v1
+% and the CU-171 cfd_state_v1 - different sources, different datums).
+% Locked-form artifact: accepted-pending-route per A6 - today's check
+% route still rejects the locked fixture surface (style guide
+% read-first item 1, HARNESS.md baseline 2026-09-22); per the work
+% order this lane ran no builds, parsers, or compilers - the controller
+% verifies.
+
+:- module(cu176_marlowe_example_cfd_with_oracle, [cfd_oracle_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(cfd_oracle_state_v1).
+
+:- plutus(v3).
+:- export_validator(cfd_oracle_spend/1).
+
+% Tag tests consume a tag: in and semidet; the selectors produce the
+% redeemer's constructor tag: out and semidet (LD-D3). The carriers
+% stand for the gapped role-authorization / custody / relock /
+% settlement checks recorded in the header; they consume the tx info
+% (in) and have no defining clauses, so they yield no solutions
+% (CLG-17 b).
+:- predicate(party_margin_tag/1).
+:- argument(party_margin_tag/1, 1, integer, in).
+:- determinism(party_margin_tag/1, semidet).
+:- predicate(counterparty_margin_tag/1).
+:- argument(counterparty_margin_tag/1, 1, integer, in).
+:- determinism(counterparty_margin_tag/1, semidet).
+:- predicate(first_price_tag/1).
+:- argument(first_price_tag/1, 1, integer, in).
+:- determinism(first_price_tag/1, semidet).
+:- predicate(second_price_tag/1).
+:- argument(second_price_tag/1, 1, integer, in).
+:- determinism(second_price_tag/1, semidet).
+:- predicate(selected_party_margin/1).
+:- argument(selected_party_margin/1, 1, integer, out).
+:- determinism(selected_party_margin/1, semidet).
+:- predicate(selected_counterparty_margin/1).
+:- argument(selected_counterparty_margin/1, 1, integer, out).
+:- determinism(selected_counterparty_margin/1, semidet).
+:- predicate(selected_first_price/1).
+:- argument(selected_first_price/1, 1, integer, out).
+:- determinism(selected_first_price/1, semidet).
+:- predicate(selected_second_price/1).
+:- argument(selected_second_price/1, 1, integer, out).
+:- determinism(selected_second_price/1, semidet).
+:- predicate(party_margin_deposited/1).
+:- argument(party_margin_deposited/1, 1, tx_info, in).
+:- determinism(party_margin_deposited/1, semidet).
+:- predicate(counterparty_margin_stage_relocked/1).
+:- argument(counterparty_margin_stage_relocked/1, 1, tx_info, in).
+:- determinism(counterparty_margin_stage_relocked/1, semidet).
+:- predicate(counterparty_margin_deposited/1).
+:- argument(counterparty_margin_deposited/1, 1, tx_info, in).
+:- determinism(counterparty_margin_deposited/1, semidet).
+:- predicate(first_price_stage_relocked/1).
+:- argument(first_price_stage_relocked/1, 1, tx_info, in).
+:- determinism(first_price_stage_relocked/1, semidet).
+:- predicate(first_price_reported/1).
+:- argument(first_price_reported/1, 1, tx_info, in).
+:- determinism(first_price_reported/1, semidet).
+:- predicate(second_price_stage_relocked/1).
+:- argument(second_price_stage_relocked/1, 1, tx_info, in).
+:- determinism(second_price_stage_relocked/1, semidet).
+:- predicate(second_price_reported/1).
+:- argument(second_price_reported/1, 1, tx_info, in).
+:- determinism(second_price_reported/1, semidet).
+:- predicate(settlement_paid_and_closed/1).
+:- argument(settlement_paid_and_closed/1, 1, tx_info, in).
+:- determinism(settlement_paid_and_closed/1, semidet).
+
+% Party margin deposit = Constr 0, counterparty margin deposit =
+% Constr 1, first price report (choice id "ADA/USD") = Constr 2, second
+% price report (choice id "USD/ADA") = Constr 3 (source-appearance
+% order; see header). Tag dispatch follows the FC05/FC06 idiom
+% (CLG-08, CLG-09).
+party_margin_tag(0).
+counterparty_margin_tag(1).
+first_price_tag(2).
+second_price_tag(3).
+
+selected_party_margin(Action) :-
+    tx_redeemer_constr(Action),
+    party_margin_tag(Action).
+
+selected_counterparty_margin(Action) :-
+    tx_redeemer_constr(Action),
+    counterparty_margin_tag(Action).
+
+selected_first_price(Action) :-
+    tx_redeemer_constr(Action),
+    first_price_tag(Action).
+
+selected_second_price(Action) :-
+    tx_redeemer_constr(Action),
+    second_price_tag(Action).
+
+% Party-margin leg (source :51-60), fail-closed with the expressible
+% fence spelled: the outer when's case is applicable only before its
+% timeout 1929587625000 (:190-191; the When gate, see header). The
+% PartyRoleToken-authorized deposit of 20000000 ada into the party's
+% own role account (gaps 1-2) and the stage-2 relock (gap 3) ride the
+% no-clause carriers, so this clause yields no solutions and the
+% validator rejects every party-margin context (LD-D1; net relation
+% in the header). The head exposes the awaiting_party_margin stage
+% (Constr 0); a non-Spending purpose or a malformed datum fails the
+% head match (CLG-03).
+cfd_oracle_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(cfd_oracle_state_awaiting_party_margin)))
+) :-
+    selected_party_margin(Action),
+    tx_validity_start(TxInfo, From),
+    From < 1929587625000,
+    party_margin_deposited(TxInfo),
+    counterparty_margin_stage_relocked(TxInfo).
+
+% Counterparty-margin leg (source :63-72), fail-closed with the
+% expressible fence spelled: the inner when's case is applicable only
+% before its timeout 1961123625000 (:188-189). The
+% CounterpartyRoleToken-authorized deposit of 30000000 ada into the
+% counterparty's own role account (gaps 1-2) and the relock into the
+% stage-3 wait and stage-4 when (gap 3) ride the no-clause carriers,
+% so this clause yields no solutions (see header).
+cfd_oracle_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(cfd_oracle_state_awaiting_counterparty_margin)))
+) :-
+    selected_counterparty_margin(Action),
+    tx_validity_start(TxInfo, From),
+    From < 1961123625000,
+    counterparty_margin_deposited(TxInfo),
+    first_price_stage_relocked(TxInfo).
+
+% First-price leg (source :78-85), fail-closed with the expressible
+% window gate and fence spelled: the stage-3 wait's continuation takes
+% over once 1645590825000 <= interval start (Semantics.hs:627), so
+% the first-price case exists only from that time (inclusive gate
+% :75), and the case is applicable only before the stage-4 timeout
+% 2024195625000 (:186-187). The OracleRoleToken-authorized choice of
+% "ADA/USD" with its unverifiable chosen number (gaps 1-2) and the
+% relock into the stage-5 wait and stage-6 when (gap 3) ride the
+% no-clause carriers, so this clause yields no solutions (see header).
+cfd_oracle_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(cfd_oracle_state_awaiting_first_price)))
+) :-
+    selected_first_price(Action),
+    tx_validity_start(TxInfo, From),
+    From >= 1645590825000,
+    From < 2024195625000,
+    first_price_reported(TxInfo),
+    second_price_stage_relocked(TxInfo).
+
+% Second-price leg (source :91-98), fail-closed with the expressible
+% window gate and fence spelled: the stage-5 wait's continuation takes
+% over once 1645590885000 <= interval start (gate :88; it subsumes
+% the first window on this leg's path, see header), and the case is
+% applicable only before the stage-6 timeout 2087267625000
+% (:184-185). The OracleRoleToken-authorized choice of "USD/ADA" with
+% its unverifiable chosen number (gaps 1-2) and the settlement with
+% its closes (gap 3, unexpressible end to end) ride the no-clause
+% carriers, so this clause yields no solutions (see header).
+cfd_oracle_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(cfd_oracle_state_awaiting_second_price)))
+) :-
+    selected_second_price(Action),
+    tx_validity_start(TxInfo, From),
+    From >= 1645590885000,
+    From < 2087267625000,
+    second_price_reported(TxInfo),
+    settlement_paid_and_closed(TxInfo).

@@ -1,0 +1,68 @@
+# LIMITATIONS — CU-172-marlowe-example-atomic-swap
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Swap-arm payout attribution: the per-payee datum (rolesCurrency, role) at the role-payout validator is unreadable (no probe reads a non-own script output's datum, the CU-142/CU-169 output-probe gap) — arm keys fail-closed after its expressible prefix (CBL-28(b))
+- Stage-2 timeout refund attribution: same gap class — keyed fail-closed ("REFUND DELIVERY NOT EXPRESSIBLE")
+- Locked-value and payout-sum probes are one-directional (>=): coin-selection/ensureMinUtxo top-ups (Run.hs:1059, 1100-1112); over-locking continuations are caught only by the stage+minTime restatement legs
+- One Marlowe input per transaction: batched multi-input executions reject at the arm censuses (disclosed, does not weaken the relation)
+- Initial stage is output-datum configuration (CBL-30(3) relocation): a creation tx writing stage 2 skips the T1 fence; every later leg still applies
+- Probes read the lovelace component (CU-040 ADA-only gap class); this contract moves Token "" "" only, so no fidelity loss here
+- No per-language LIMITATIONS.md written: lane law confines me to one artifact file; gaps are disclosed in the artifact banner per the W6 sibling convention
+- Not run: parser/compiler gates (forbidden for this lane) — reported as not run, controller verifies
+
+Lane uncertainties for the reviewer: Sibling divergence resolved by fusion: CU-170 wrote payout-address value legs, CU-169/CU-171 keyed fail-closed; I grounded the value legs in Run.hs:1056-1059/Export.hs:676-680 and keyed on the unreadable per-payee datum. The datum encoding is a third disclosed variant (stage+minTime) that closes CU-169's continuation-tag gap but adds an initial-stage configuration trust note. == vs >= on locked value: chose >= after grounding Run.hs:1030-1044 (output = accounts total) and coin-selection balancing :1100-1112; CU-171 used == on margin arms — reviewer may reconcile. W6 sibling cells are themselves unreviewed (queued), so conventions may shift. Per the ask I ran no builds/parsers — the controller verifies; locked forms are expected to be rejected by the pre-lock route (style-guide A6).
+
+## pascard
+
+- Both upper-bound timeout fences (1929587625000 outer :88-89, 1961123625000 inner :86-87, timeout_continuation close) dropped: arms fail-open in time - only lower-bound Validity predicates are evidenced (PAS-16/CU-138); close consequences unenforceable.
+- AdaProviderDeposit is fail-open on the exact 30000000 amount and into-account leg (no value-received-by-script accessor; PAS-12 bars output scans).
+- No state threading: arms fireable in any order; OtherProviderDeposit without the outer deposit or held funds is accepted here and rejected by the source (PAS-15(3)/CU-142 precedent).
+- Payout via the Marlowe payout validator and driver Withdraw ops (:165-185) untranslated - no second program (PAS-01), no script-address payment form; swap-arm payments demanded in the input-applying tx (disclosed payout-timing deviation).
+- Authorization incommensurable: datum key signature vs role-token presentation (PAS-21(3)); role-token Mint driver op (:21-27) untranslated (PAS-15(14)).
+- Net relation vs source (PAS-19, in header): neither weaker nor stronger in general - weaker in time and state, stronger on the swap arm's tx shape, incommensurable on authorization.
+
+Lane uncertainties for the reviewer: Parse gate NOT run: lane law forbids running parsers; the body is PAS-17 shell 2 (route-register shape, expected to parse) but the controller must verify. The three W6 Marlowe siblings (CU-169/170/171) are in-flight (reviewer: queued), so I anchored every choice to accepted precedent where siblings diverge: amounts as typed consts (CU-170/CU-205 accepted) not CU-169's datum fields; timeouts NOT carried as dead datum fields (CU-142, cited by CU-170/171) not CU-169's carried fields; citations use the correct repo-relative paths (marlowe/src/...) not the siblings' abbreviated src/. Lane id wave-cu-0172-pascard follows the CU-170/171 zero-padded pattern; no coverage.jsonl exists in the campaign dir to confirm. Marlowe semantics lines (Semantics.hs:607-612,623,627,684-685; Transaction.hs:147-156,167-171) were read and pinned in-session.
+
+## adabasic
+
+- Accepts nothing; strictly stronger than the source (fail-closed, ABA-22 rung b); must not be deployed in the source's place.
+- Role-token authorization has no surface construct; no signer gate rendered (CU-146 rule; FAM-2/ABA-16 forbid inventing a key).
+- Deposit exact-match, stage continuation advance, and both cross-payments unverifiable (no value/output access, ABA-08/ABA-20).
+- Timeout fences documented, not rendered as dead REQUIREs (CU-169 rule; constant literals open, ABA-16/FAM-2).
+- Redeemer payload binding (account/party/token/amount) beyond bare REDEEMER unattested (ABA-20/LD-A4).
+- No USES/DIM: Marlowe state plus continuation contract not carriable by any schema (CU-142 precedent).
+- Role-token mint (non-spending) and role-payout redemption (rewarding) are purpose gaps (ABA-20).
+- VERIFICATION.md/LIMITATIONS.md not written: ask restricts this lane to the single artifact file; limitations live here and in the provenance block.
+
+Lane uncertainties for the reviewer: CASE-label scheme: same-wave Marlowe siblings diverge (CU-170/CU-171 use constructor names IDeposit/IChoice/INotify; CU-169 uses deposit-class names for a deposit-only contract). I followed CU-169 as the closest shape; both schemes are precedented in-wave, controller reconciles. CU-169/170/171 are same-wave (reviewer queued), used as direct templates for the shared Marlowe shell after confirming their cited precedents (CU-142 no-USES/no-DIM, CU-146 no-invented-signer-gate) in the accepted W4 artifacts. Parse route not run per ask (controller verifies); artifact expects accepted-pending-route per the style guide's verification protocol. Artifact sha256 7edc3a410be578d9e5940712aab55d1fe48eb1253639096cbc66cdce1ae56060.
+
+## karda
+
+- No redeemer carrier on the locked surface (KRD-15(4)): IDeposit/IChoice/INotify dispatch (Types.hs:337-340, tags 1118) untranslatable; one redeemer-blind body serves all arms.
+- Contradicting time fences unstatable: deposit arms need upper-bound fences (endTime < timeout, Semantics.hs:623), close arms inclusive lower bounds (Semantics.hs:627); only the effective lower bound tx[`validity;`from] is a documented view (KRD-15(5),(6)).
+- Role-token authorization reads tx value/mint (Safety/Transaction.hs:167-170, 241-246) — unsanctioned traversal.
+- Deposit exact-match, account updates, cross-account pays, role payouts, re-lock, and state threading across the two whens are interpreter machinery — unsanctioned.
+- Source has no signature (parties are role tokens, Types.hs:122-126): no signer leg stated; relocation into signature-bearing datum fields rejected as a policy change.
+- Role-token mint is a minting purpose; no minting combinator exists (KRD-15(2), CU-084/CU-201 posture).
+- Roles-currency validator parameter (MarloweParams, Semantics.hs:430) has no locked identity-literal spelling (KRD-12, KRD-15(1)): recorded gap, not relocated, no placeholder invented.
+- Net acceptance relation: strictly stronger than source — rejects every transaction.
+- Datum module file MarloweDataV1 itself is the product datum library's implementation contract, not part of this single artifact; non-attested field-type spellings recorded.
+- Syntax-route check not run (prohibited by ask); controller verifies at the integration gate.
+
+Lane uncertainties for the reviewer: Reviewer field left 'queued' per KRD-19(1); acceptance is the senior review's, not mine. The three Marlowe siblings CU-169/170/171 are same-wave W6 artifacts still untracked in git — I followed their established (review-pending) conventions, and the authority chain they cite back to accepted W1-W4 cells (CU-135/138/142/145); the controller reconciles per unit. No builds, parsers, or compilers were run per the ask — the artifact is accepted-pending-route per A6 (the campaign-base karda route rejects the locked surface per STYLE-GUIDE.md:39); all line citations were verified by direct reads of the pinned source files, not by a route.
+
+## cardalog
+
+- Role-token-custody authorization of Marlowe inputs is inexpressible (no token-custody relation; tx_signer/2 has no faithful target) — carried by no-clause carriers, not silenced.
+- Deposit custody (EQUAL account/party/token/amount match, Semantics.hs:684-685) is inexpressible (no input/own-output value reads) — carried by carriers.
+- The two cross-pays to role parties and both close paths are inexpressible (tx_output/2 is pkh-keyed; roles have no pkh; partial-match declined) — carried by carriers.
+- A multi-input Marlowe apply has no tag in the flat two-tag alphabet — ABI deviation disclosed in the header.
+- Net acceptance relation: stronger than the source (rejects every context, including all the source accepts) — stated in the header per CLG-17.
+- Datum module swap_state_v1 is lane-declared, pending resolvable schema products; artifact is locked-form accepted-pending-route per A6.
+
+Lane uncertainties for the reviewer: 1) The 27-ADA redemption decomposition (25 proceeds + 2 ADA creation deposit returned at close) is my inference from the driver's narrated balances (16+27=43, :130-134/:169-173); the yaml pins the numbers but not the decomposition — labeled as such in the header. 2) Fence-edge class: the yaml pins timeout constants but not the protocol's interval edge; the spelled fences test the tx start against the stage timeout, disclosed in the header per the sibling convention. 3) CU-172's sibling-language artifacts (pascard/adabasic/etc.) did not exist at write time, so no sibling-posture cross-references could be made — cross-corpus conventions are cited as applied at the CU-169/CU-170/CU-171 cardalog artifacts, which I read directly. 4) `dune exec cardalog -- check` NOT run (work order forbids builds/parsers/compilers; controller verifies) — the artifact is accepted-pending-route per A6, disclosed in the header.

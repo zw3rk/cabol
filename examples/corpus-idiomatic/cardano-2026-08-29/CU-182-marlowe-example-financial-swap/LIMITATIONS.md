@@ -1,0 +1,71 @@
+# LIMITATIONS — CU-182-marlowe-example-financial-swap
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Swap-arm settlement keyed fail-closed: per-payee payout datum (rolesCurrency, role) unreadable — no probe reads an output datum at a non-own address; rejects after the expressible prefix (CBL-28(b)).
+- Stage-2 timeout refund keyed fail-closed: refund role attribution unreadable (same gap class).
+- Locked-value and payout-sum legs are one-directional (>=): over-locking/over-paying transactions pass those legs (coin-selection balancing, ensureMinUtxo).
+- Count/read-output probes are instance-blind; a == 1 output census scopes the advancing arm's continuation reads.
+- One redeemer per transaction: batched multi-input Marlowe transactions reject at the census; disclosed weaker corner — an INotify-input transaction at a passed fence errors in the source (applyInput NoMatch on Close, Semantics.hs 736-741) but can pass the close arms.
+- ADA-only probes: value legs read the lovelace component only (contract moves Token "" "" only).
+- Stage encoding pins the account book by stage; initial stage is output-datum configuration (a creation tx writing stage 2 skips the T1 fence — disclosed; all later legs still apply).
+- Both settlement arms accept strictly less than the source; the artifact never accepts a source-rejected transaction except the disclosed INotify corner.
+
+Lane uncertainties for the reviewer: (1) Twin row: units.jsonl rows 111 (CC-0172) and 115 (CC-0182) both select this identical source path+sha; the catalogue knowingly joins them (row 115 notes the secondary open-swap variant). The pending sibling cell CU-172 renders the same contract; this artifact is an independent authoring under the same disclosed encodings, disclosed in the banner for controller reconciliation. (2) Lane contract restricted me to one artifact file, so SOURCE.md/LIMITATIONS.md were not written; the plan's A2/A10 content (gaps, net acceptance relation) is carried in full in the banner for controller integration. (3) Header uses the template's literal `reviewer: queued`; sibling cells carry an annotated variant. (4) Seven lines exceed col 72 (two pinned header keys, two banner comments, three long reason literals) — the same classes as the pending sibling. (5) Parse/compile gates NOT run (lane law L-4): controller verification pending.
+
+## pascard
+
+- Two upper-bound time fences (1929587625000 :88-89, 1961123625000 :86-87) dropped: only lower-bound validity views are evidenced (PAS-16) and spelling one would invert the fence (Semantics.hs:623); arms fail-open in time, timeout close consequences unenforceable
+- State threading inexpressible (PAS-15(3)): arms fireable in any order; the swap arm fireable without the outer deposit or the 30 ADA held (source pays min(balance, 25000000), Semantics.hs:607-612)
+- Deposit arm's exact-amount and into-account legs fail-open: no value-received-by-script accessor (PAS-12 bars output scans); source matches EQUAL amounts (Semantics.hs:684-685)
+- Payout-timing deviation: both counterparty payments demanded in the input-applying tx; source realizes role payouts later via the payout validator (Transaction.hs:147-156) and driver Withdraws (:165-185); AtLeast kept, a recorded widening
+- Authorization trust-model change: role-token presentation (Transaction.hs:167-171) relocated to datum-named key signatures (PAS-21(3)), incommensurable; no key literals invented
+- Role-token mint and close-payout distribution untranslated: no second program on this surface (PAS-01); driver ops and balance checks are harness effects (PAS-15(14))
+- ADA token identity (currency_symbol ''/token_name '') implicit: no token-identity form on this surface
+- Net acceptance relation (PAS-19): neither weaker nor stronger in general — weaker on time/state/amount legs, stronger on the swap-tx payment shape, incommensurable on authorization
+
+Lane uncertainties for the reviewer: Parse gate not run — the ask forbids parsers/builds; controller verifies. Artifact follows PAS-17 shell 2 whose route-register parse posture is evidenced by accepted shell-2 precedents (CU-019/CU-029/CU-041/CU-112). Twin-row fact: row CC-0182 pins the identical file as CC-0172 (verified via my ask's provenance and the CU-172 artifact header, which pins the same path+sha256); disclosed in the header — controller reconciles per unit. Wave-sibling headers cited as precedent (CU-170/CU-172) are themselves reviewer-queued; a senior review may still amend W6 Marlowe conventions. Marlowe semantics citations re-verified in-session at the pinned repo's real paths (marlowe/src/...), which differ from the sibling headers' 'src/...' shorthand.
+
+## adabasic
+
+- Role-payout redemption boundary (rewarding) inexpressible on locked surface — recorded gap (ABA-20); artifact is a spending stand-in.
+- Role-token mint boundary (minting) inexpressible — recorded gap (ABA-20).
+- Role-token party authorization has no surface construct; signer-membership leg deliberately not rendered — a Ctx.Signers gate would swap role auth for signatures and require an invented identity (FAM-2, ABA-16, CU-146 rule).
+- Exact deposit amounts, token identity, both Pay legs, close refunds, and the continuation advance are unverifiable — no output/value/datum access on the locked surface (ABA-08, ABA-13, ABA-20).
+- Timeout fences have an expressible strictly-before reading (Semantics.hs:620-630) but are documented, not rendered — dead REQUIREs ahead of unconditional reject verify nothing (CU-169 rule).
+- Net acceptance relation: artifact accepts nothing — strictly stronger than the source; not deployable in the source's place.
+- Parse check not run (lane law); controller verifies.
+
+Lane uncertainties for the reviewer: CC-0172 (CU-172, atomic swap) pins the identical fixture — both units.jsonl rows join the same path+sha256 (verified in corpus-idiomatic/cardano-2026-08-29/units.jsonl); disclosed in the artifact's shared-fixture note, posture kept identical across the two units. Differences from the CU-172 twin: unit identity, banner names (FinancialSwap vs AtomicSwap), and the ApplyAllNoMatchError citation corrected to Semantics.hs:793 (CU-169/172 cite :791; I verified :793). All Semantics.hs/Types.hs line citations were re-verified against the pinned snapshot this session, as were all yaml line refs. Parse route NOT run — lane law forbids parsers/builds; controller verifies per checklist A5/A6 (artifact is accepted-pending-route territory, as all locked-surface W6 cells are).
+
+## karda
+
+- No redeemer carrier on the locked surface (KRD-15(4)): the IDeposit/IChoice/INotify dispatch is unexpressible; one redeemer-blind body serves all arms.
+- Contradicting time fences (strict upper-bound deposit fences Semantics.hs:623 vs inclusive lower-bound close fences Semantics.hs:627, ambiguity 629-630) cannot both be enforced; the upper bound has no documented checked view (KRD-15(5)/(6)).
+- Role-token authorization (value/mint traversal; deployed presence rule compiled-only, Language/Marlowe/Scripts.hs:9-10) unexpressible (KRD-15(5)/(6)).
+- Timeouts are datum-carried (yaml:86, 88) with no policy carrier on this surface.
+- No signer leg: parties are role tokens (Semantics/Types.hs:122-127); the source states no signature.
+- Intentional deviation: KRD-17(b) fail-closed reject-all body (0b); net acceptance relation strictly stronger than source, stated in the artifact header.
+- Mint purpose dropped (no minting combinator, KRD-15(2); CU-084/CU-201 posture); wallet/Prepare/AutoRun/CheckBalance/Withdraw driver steps have no on-chain carrier.
+- Datum-mirror field types (CurrencySymbol/TokenName/accounts/contract AST) have no attested locked spelling — product datum library implementation contract; gaps recorded in the artifact header.
+- Validator parameter (rolesCurrency, Semantics.hs:429-430) application has no locked spelling; recorded gap, nothing relocated, no unresolved symbol (KRD-19(3)).
+- Syntax route not run per the ask's no-parser/no-compiler prohibition; artifact targets the locked surface per A6 accepted-pending-route.
+
+Lane uncertainties for the reviewer: Not run: any parser/compiler check — the ask forbids running parsers/compilers; locked-form artifacts verify per A6 accepted-pending-route at the wave integration gate. base-commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f is carried from the W6 wave convention (identical in the CU-169/CU-172 karda headers, read this session); not independently verified — git commands were out of scope for this lane. Provenance note for the controller: the sibling CU-172 unit's karda artifact pins the identical source path+sha256 (read this session), so CC-0172 and CC-0182 currently translate the same pinned file; reconciliation is controller-level and this artifact follows its own ask's provenance. All yaml/Haskell line citations in the artifact were re-verified mechanically against the pinned repo this session (sed prints of every cited line).
+
+## cardalog
+
+- No token-custody relation on this surface: Marlowe's role-token input authorization (Transaction.hs:168) untranslatable; carried by no-clause *_honoured/1 carriers (fail-closed).
+- No input/own-output value reads: exact-amount deposit custody into role accounts (EQUAL match, Semantics.hs:685) untranslatable.
+- No own-output relation: stage-2 relock at the script's own address untranslatable (other_deposit_stage_relocked/1 carrier).
+- tx_output/2 keyed by pkh while parties are roles: both cross-pays (role payouts settle at the payout address, Transaction.hs:147-156) untranslatable (swap_pays_paid_and_closed/1 carrier); payout-script Withdraw ops likewise out of scope.
+- No redeemer form pinned for a timeout close: no close tag invented; timeout-close paths covered by the fail-closed posture.
+- Multi-input applies have no tag in the flat two-tag alphabet - disclosed ABI deviation.
+- Datum module financial_swap_state_v1 is lane-declared pending resolvable schema products; LD-D3 directives are authority-sanctioned supplemental, not fixture-attested.
+- Locked-form artifact is accepted-pending-route (A6): today's check route rejects the locked surface; per the work order this lane ran no builds, parsers, or compilers - the controller verifies.
+
+Lane uncertainties for the reviewer: Shared-fixture twin row: units.jsonl rows 172 and 182 pin the SAME source file (both this lane's shasum and the registry confirm). The same-wave CU-172 cardalog sibling renders an identical policy reading under its own names; this artifact discloses the twin in its header and keeps its own module/entry/datum identities, consistent with the unit's pascard/abas siblings which make the same disclosure - controller reconciles per unit. Fence-edge residual: applicability is tested against the interval END in Semantics.hs:623 while the artifact spells the lower-bound view; the yaml pins no interval edges, so the one-tick/edge class is disclosed, not resolved. Reviewer field left 'queued' per CLG-19.1.
