@@ -58,7 +58,7 @@ function inAcl(path: string, acl: string[]): boolean {
 
 const D_GATE = (exe: string) => (wt: string) => [
   "-c",
-  `cd ${wt} && timeout 120 nix develop -c dune build -j 1 test/${exe}.exe && timeout 300 nix develop -c dune exec -j 1 -- test/${exe}.exe && timeout 1500 nix develop -c dune exec -j 1 -- test/test_blaster_theorem.exe -runner sequential`,
+  `cd ${wt} && timeout 600 nix develop -c dune build -j 1 test/${exe}.exe && timeout 300 nix develop -c dune exec -j 1 -- test/${exe}.exe && timeout 1500 nix develop -c dune exec -j 1 -- test/test_blaster_theorem.exe -runner sequential`,
 ];
 
 const LANES: LaneSpec[] = [
@@ -77,8 +77,8 @@ const LANES: LaneSpec[] = [
     buildPolicy:
       "OCaml + dune: builds ONLY via `nix develop -c dune ... -j 1` for your new executable and the theorem suite; no Lake, no nix build, no proof runs.",
     addendum:
-      "test/dune: add exactly ONE stanza for your new executable — the controller resolves stanza conflicts at integration. test/test_blaster_theorem.ml: ONLY the DUMP2 removal and your new suite registrations. If a red test proves the frozen source cannot be modeled soundly, prefer a source-located eligibility error and keep neighboring valid cases eligible.",
-    gateTimeoutMs: 2_400_000,
+      "test/dune: add exactly ONE stanza for your new executable — the controller resolves stanza conflicts at integration. test/test_blaster_theorem.ml: ONLY the DUMP2 removal and your new suite registrations. If a red test proves the frozen source cannot be modeled soundly, prefer a source-located eligibility error and keep neighboring valid cases eligible. If nix develop stalls >5 minutes, report blocked rather than working around it. D3 edits name-emission sites in src/blaster_theorem_internal.ml; keep your edits to the guard sites named in the WO.",
+    gateTimeoutMs: 2_700_000,
     gateArgs: D_GATE("blaster_theorem_occurs"),
   },
   {
@@ -96,7 +96,7 @@ const LANES: LaneSpec[] = [
       "OCaml + dune: builds ONLY via `nix develop -c dune ... -j 1` for your new executable and the theorem suite; no Lake, no nix build, no proof runs.",
     addendum:
       "test/dune: add exactly ONE stanza (your new executable needs libraries incl. cabol.backend and cabol.kernel per the WO). Theorem-domain changes for ops exercised by the 24 rows MUST be flagged in your report for supervisor + Muse G3 review with exact hypothesis text. The proof-tools nix build may be running concurrently on the host — if `nix develop` stalls >5 minutes, report blocked rather than working around it.",
-    gateTimeoutMs: 2_400_000,
+    gateTimeoutMs: 2_700_000,
     gateArgs: D_GATE("blaster_theorem_partial"),
   },
   {
@@ -113,8 +113,8 @@ const LANES: LaneSpec[] = [
     buildPolicy:
       "OCaml + dune: builds ONLY via `nix develop -c dune ... -j 1` for your new executable and the theorem suite; no Lake, no nix build, no proof runs.",
     addendum:
-      "test/dune: add exactly ONE stanza. Note D1 may also touch src/blaster_theorem_internal.ml — keep your edits confined to the name-emission sites named in your WO; the controller resolves any integration overlap. Ordinary names must emit byte-identically to today (pin one representative fixture source).",
-    gateTimeoutMs: 2_400_000,
+      "test/dune: add exactly ONE stanza. Note D1 may also touch src/blaster_theorem_internal.ml — keep your edits confined to the name-emission sites named in your WO; the controller resolves any integration overlap. Ordinary names must emit byte-identically to today (pin one representative fixture source). If nix develop stalls >5 minutes, report blocked rather than working around it.",
+    gateTimeoutMs: 2_700_000,
     gateArgs: D_GATE("blaster_theorem_keywords"),
   },
 ];
@@ -143,6 +143,7 @@ function askText(spec: LaneSpec): string {
     `Hard constraints:`,
     `- Write ONLY inside the ACL. Never write into ${CONTROLLER_REPO} or any other worktree.`,
     `- ${spec.buildPolicy}`,
+    `- Bound any command that can exceed 120 s with timeout(1).`,
     `- Never weaken or delete an existing correct test. The CABOL surface is frozen.`,
     `- No push. No attribution trailers.`,
     `- If the work order cannot be completed as written, report verdict "blocked" with`,
@@ -342,7 +343,7 @@ await artifact.markdown(
   ].join("\n"),
   {
     title: "Wave D lane reports",
-    description: passed.length > 0 ? "Union verification chain green." : "Corrective lane not yet green.",
+    description: passed.length > 0 ? "Wave D lanes gate-verified." : "Wave D not yet green.",
     primary: true,
   },
 );
