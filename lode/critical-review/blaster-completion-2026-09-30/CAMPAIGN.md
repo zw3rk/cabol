@@ -168,3 +168,14 @@ the script reviewer), so the cap, not file-sharing, is the binding limit.
   driver). Wave D lanes DEFERRED until the nix daemon frees up (they require
   `nix develop -c dune`); evidence-freshness recheck remains deferred for the
   same reason and is a G2 entry criterion.
+
+- Muse G2 (fresh session, max reasoning, worktree at 10b48d366): **REVISE** —
+  "the boundary is sound but the campaign cannot close a row": 4×P1
+  fail-closed integration defects (status rejects honest multi-target
+  completions; UL rebuild misses mandatory runner env; production UL writer
+  reads toolIdentity from the wrong dict; driver deletes sealed workspaces),
+  3×P2 (freshness broken at HEAD; driver trusts writer-Valid over status; UL
+  skip trusts shape), 7×P3. No bad-close path found; frozen syntax untouched.
+  Verbatim review under muse/g2/. Freeze amended (undeclared-extras rule;
+  per-attempt durable sealed inputs) at a8df9b036. G2FIX corrective lanes
+  (C-INT4/F-INT/C-FRESH) dispatched as dwfrun-ea282fa0.

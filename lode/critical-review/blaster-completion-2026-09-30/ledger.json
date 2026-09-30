@@ -18,7 +18,7 @@
       "status": "ACCEPT (r2, muse 1.4.0 max, worktree at b470f4a9a; 6 P3 polish applied post-acceptance)"
     },
     "G2-evidence": {
-      "status": "pending"
+      "status": "REVISE (r1, muse max, worktree at 10b48d366; 4xP1 3xP2 7xP3; freeze amended a8df9b036; corrective lanes dispatched)"
     },
     "G3-theorem-semantics": {
       "status": "pending"
@@ -262,6 +262,36 @@
       "resultCommit": null,
       "verdict": "ACCEPT (union battery green; formula unified writer=classifier)",
       "integratedCommit": "c053b6dec"
+    },
+    "C-INT4": {
+      "wo": "WO-G2FIX.md (Lane A)",
+      "model": "GLM-5.3-Flash",
+      "base": "bf3f860b3",
+      "branch": "blaster/g2fix-a-20260930",
+      "status": "running",
+      "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "F-INT": {
+      "wo": "WO-G2FIX.md (Lane B)",
+      "model": "GLM-5.3-Flash",
+      "base": "bf3f860b3",
+      "branch": "blaster/g2fix-b-20260930",
+      "status": "running",
+      "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "C-FRESH": {
+      "wo": "WO-G2FIX.md (Lane C)",
+      "model": "GLM-5.3-Flash",
+      "base": "bf3f860b3",
+      "branch": "blaster/g2fix-c-20260930",
+      "status": "running",
+      "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
+      "resultCommit": null,
+      "verdict": null
     }
   },
   "rows": [
