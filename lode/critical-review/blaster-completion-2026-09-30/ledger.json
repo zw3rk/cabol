@@ -18,13 +18,13 @@
       "status": "ACCEPT (r2, muse 1.4.0 max, worktree at b470f4a9a; 6 P3 polish applied post-acceptance)"
     },
     "G2-evidence": {
-      "status": "REVISE (r1, muse max, worktree at 10b48d366; 4xP1 3xP2 7xP3; freeze amended a8df9b036; corrective lanes dispatched)"
+      "status": "ACCEPT (r3, after C-INT5; muse max)"
     },
     "G3-theorem-semantics": {
       "status": "pending"
     },
     "G4-driver": {
-      "status": "pending"
+      "status": "REVISE (r1; 2 P2 driver fixes -> F-INT2 running)"
     },
     "G5-identity-repin": {
       "status": "pending"
@@ -188,25 +188,28 @@
       "wo": null,
       "base": null,
       "branch": "blaster/d1-20260930",
-      "status": "pending",
-      "resultCommit": null,
-      "verdict": null
+      "status": "integrated",
+      "resultCommit": "c3bfa01ec + def93d36f",
+      "verdict": "ACCEPT (no lowering change needed; semantics pinned incl. differentials)",
+      "integratedCommit": "via cherry-picks"
     },
     "D2": {
       "wo": null,
       "base": null,
       "branch": "blaster/d2-20260930",
-      "status": "pending",
-      "resultCommit": null,
-      "verdict": null
+      "status": "integrated",
+      "resultCommit": "2846e856d (census+differentials only)",
+      "verdict": "PARTIAL-ACCEPT (step 3 deferred to D2b after escalation/integrity-gate seam)",
+      "integratedCommit": "91daa8fbb"
     },
     "D3": {
       "wo": null,
       "base": null,
       "branch": "blaster/d3-20260930",
-      "status": "pending",
-      "resultCommit": null,
-      "verdict": null
+      "status": "integrated",
+      "resultCommit": "c0ffa43fc",
+      "verdict": "ACCEPT (plan-conforming validation-error fallback after escalation/integrity-gate seam; controller accepted fallback over authorized scaffold edit)",
+      "integratedCommit": "via cherry-picks"
     },
     "E": {
       "wo": null,
@@ -295,6 +298,24 @@
       "resultCommit": "e0b4c33401a78ce683def68340750de2a501d72b",
       "verdict": "ACCEPT (supervisor diff review + gate reproduction + union battery green incl. hermetic freshness + test-blaster-status)",
       "integratedCommit": "d02aef2a9"
+    },
+    "D2b": {
+      "wo": "WO-D2b.md",
+      "model": "GLM-5.3-Flash",
+      "base": "ea54f6dde",
+      "branch": "blaster/d2b-20260930",
+      "worktree": "cabol-blaster-d2b-20260930",
+      "status": "running",
+      "workflowRun": "dwfrun-d4dbf17e-1294-46e3-85a2-c997dba883b8"
+    },
+    "F-INT2": {
+      "wo": "WO-F-INT2.md",
+      "model": "GLM-5.3-Flash",
+      "base": "1aa91d51f",
+      "branch": "blaster/f-int2-20260930",
+      "worktree": "cabol-blaster-f-int2-20260930",
+      "status": "running",
+      "workflowRun": "dwfrun-888c4d4c-9b34-4492-afb0-e5676abbbd4c"
     }
   },
   "rows": [
