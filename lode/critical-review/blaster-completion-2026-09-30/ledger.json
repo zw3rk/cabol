@@ -44,9 +44,10 @@
         "scripts/test_blaster_ctf_strict.sh",
         "scripts/test_blaster_ctf_strict_driver.sh"
       ],
-      "status": "pending",
+      "status": "running",
       "resultCommit": null,
-      "verdict": null
+      "verdict": null,
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6"
     },
     "B-ENV": {
       "wo": "WO-B-ENV.md",
@@ -59,9 +60,10 @@
         "scripts/test_blaster_ctf_prep_cek_matrix_unit.sh",
         "test/blaster_prep_cek/fake_ctf_driver.sh"
       ],
-      "status": "pending",
+      "status": "running",
       "resultCommit": null,
-      "verdict": null
+      "verdict": null,
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6"
     },
     "B-HB": {
       "wo": "WO-B-HB.md",
@@ -73,9 +75,10 @@
         "scripts/test_blaster_product_integrity_structural.sh",
         "flake.nix"
       ],
-      "status": "pending",
+      "status": "running",
       "resultCommit": null,
-      "verdict": null
+      "verdict": null,
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6"
     },
     "B-CAP": {
       "wo": "WO-B-CAP.md",
@@ -87,9 +90,10 @@
         "scripts/test_blaster_direct_matrix.sh",
         "scripts/test_blaster_direct_matrix_caps.sh"
       ],
-      "status": "pending",
+      "status": "running",
       "resultCommit": null,
-      "verdict": null
+      "verdict": null,
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6"
     },
     "B-ID": {
       "wo": null,
