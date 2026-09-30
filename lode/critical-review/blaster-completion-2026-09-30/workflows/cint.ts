@@ -30,7 +30,7 @@ interface LaneSpec {
   gateArgs: (wt: string) => string[];
 }
 
-const BASE = "32d088ce7";
+const BASE = "d88dcaef7";
 const DOSSIER = "lode/critical-review/blaster-completion-2026-09-30";
 const CONTROLLER_REPO = "/Users/angerman/Projects/zw3rk/cabol";
 const FORBIDDEN_TRAILER_RES: RegExp[] = [
