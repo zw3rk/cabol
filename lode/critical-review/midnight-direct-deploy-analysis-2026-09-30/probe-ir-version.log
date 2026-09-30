@@ -1,0 +1,6 @@
+zkir-v2 npm version: 2.1.1
+1. Zkir.deserialize(compactc bzkir): OK  k=13  reserialize-byte-equal=true  bzkir-sha=a8ff5f23cca0ff5d
+2. jsonIrToBinary(IR 2.0 text): OK  byte-equal-to-compactc-bzkir=true  gen-sha=a8ff5f23cca0ff5d
+3. version {2,1}: REJECTED: Unhandled version: 2.1
+3. version {2,2}: REJECTED: Unhandled version: 2.2
+3. version {3,0}: REJECTED: Unhandled version: 3.0

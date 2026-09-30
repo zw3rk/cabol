@@ -71,7 +71,38 @@ staging (boundary metadata, replay, fail-closed rejection, 15 verified
 map surfaces, 5 pinned tests) is already done — the flip round is pure
 lowering + promotion.
 
-## 2. ledger-v9 / ZKIR 2.2 retarget — POLICY FROZEN
+## 2. Direct-backend IR 2.1 vs deployed proof-server line — LATENT MISMATCH
+
+**Limitation:** CABOL's direct-ZKIR emitter hardcodes IR
+`{major:2, minor:1}` (`src/midnight/direct_zkir_emit.ml:11906-11907`)
+because the pinned zkir binary was built from the post-8.1.0/pre-8.2
+master rev `b355195` (whose `IrMinorVersion` defaults to V1). The
+**deployed** server line — proof-server 8.0.3, indexer-bundled
+ledger-8.0.2 — predates `IrMinorVersion` and accepts only IR 2.0
+(`ir-source[v2]`). Evidence: upstream changelog places "proof-server
+support for ZKIR 2.1" under Unreleased after 8.1.0 (8.2 attribution is an
+inference); compactc 0.31.1 emits `minor:0`; and the released npm
+`@midnight-ntwrk/zkir-v2@2.1.1` rejects IR 2.1 outright (`Unhandled
+version: 2.1` — recorded probe:
+`lode/critical-review/midnight-direct-deploy-analysis-2026-09-30/probe-ir-version.log`).
+The audit-side claim "zkir 2.1.0 accepts 2.1" holds only for the pinned
+master-rev-built tools, not the released/deployed ones.
+
+**Impact today:** none on shipped paths — Route A (b355195-built adapter)
+accepts IR 2.1, and the Compact-managed deployment route never presents
+direct-backend IR to anything (compactc emits its own minor:0 IR). The
+mismatch bites exactly when direct-backend artifacts meet the deployed
+proof-server/node — i.e. the direct-deployment programme
+(`lode/MIDNIGHT-DIRECT-DEPLOY-PLAN.md`).
+
+**Unblock condition:** emit `minor:0` (one-line emitter change + key
+regeneration + a V0-semantics verification pass — the VM has
+version-conditional instruction arms, and CABOL's op inventory includes
+the affected `cond_select`/`constrain_bits`), or target the post-8.1.0
+server line when it ships. Lane K of the direct-deploy plan owns the
+verification.
+
+## 3. ledger-v9 / ZKIR 2.2 retarget — POLICY FROZEN
 
 **Limitation:** CABOL pins the stable line only: ledger-v8 /
 `midnight-zkir` 2.1.0 / proof contract `ledger-v8-8.0.3-zkir-2.1.0`.
@@ -90,7 +121,7 @@ when ledger-v9 stabilizes. The R12 recipe (nix build from pinned rev →
 audit → adapter rebuild → digest repin) is documented in
 `lode/SESSION-2026-09-30.md`, so the retarget is bounded mechanical work.
 
-## 3. Compact/direct comparison gate — ADVISORY (controller decision)
+## 4. Compact/direct comparison gate — ADVISORY (controller decision)
 
 **Limitation:** the Compact-managed vs CABOL-direct comparison executes
 for real (compactc 0.31.1 managed reference fixtures committed at
@@ -108,7 +139,7 @@ target ("Compact toolchain 0.30 or later" guidance).
 **Unblock condition:** controller defines the semantic comparison basis
 and orders the flip.
 
-## 4. Maintenance-mode residuals — no blockers
+## 5. Maintenance-mode residuals — no blockers
 
 - **Closed-semantics broadening (design-doc row 2):** open-ended by
   design — one pure operation at a time, only with explicit upstream
