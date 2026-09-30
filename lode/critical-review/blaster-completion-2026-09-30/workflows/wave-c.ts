@@ -349,7 +349,7 @@ const blocked = outcomes.filter((o) => o.report.verdict === "blocked");
 const failed = outcomes.filter((o) => !passed.includes(o) && !blocked.includes(o));
 
 await artifact.markdown(
-  "wave-2-report",
+  "wave-c-report",
   [
     `# Wave C — B-ID + C1 + C2 + C3`,
     ``,
