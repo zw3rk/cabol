@@ -320,6 +320,6 @@ return {
     return `${o.lane}: ACL+trailer+porcelain held; bash ${spec === undefined ? "" : spec.gateArgs(spec.worktree).join(" ")} → exit 0`;
   }),
   notCovered: [
-    "the evidence-freshness make target (scripts/test_blaster_evidence_freshness.py) remains controller-deferred (nix contention)",
+    "G4 P3 findings applied only where cheap (per the controller amendment); unapplied ones remain open for the supervisor",
   ],
 };
