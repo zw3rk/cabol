@@ -1,0 +1,106 @@
+# CABOL — Current Limitations (Midnight/ZKIR)
+
+**As of:** 2026-09-30 (post R12/R13; readiness inventory 12/12 Green,
+suite 709/709 exit 0, first honest `officialZkir:true`)
+**Scope:** what Midnight/ZKIR cannot do at HEAD, the exact blocker for
+each, and the condition that unblocks it. Machine-pinned source of truth:
+`src/midnight/mzkr_readiness_inventory.ml` (`state_data` known-gaps);
+execution history: `lode/MIDNIGHT_NEXT.md`; status matrix:
+`lode/STATE.md`. For Cardano/UPLC limitations see `lode/GAPS.md`.
+
+---
+
+## 1. Map membership proofs (MZK-K) — blocked UPSTREAM
+
+**Limitation:** `LEDGER-MAP-LOOKUP` compiles and runs in non-official
+modes, but official proof promotion of map lookups is fail-closed. The
+zero-knowledge proof that "this key/value pair is in the ledger map"
+cannot be produced: the proof-witness fields (`membershipProof`,
+`selectedValueMembershipBinding`) exist in the schema but are hardcoded
+unbound.
+
+**Exact blocker:** the pinned upstream ZKIR tree has no in-circuit
+membership operation. Audited 2026-09-28 (`midnightntwrk/midnight-ledger`
+@ `b3551952593f44e82308ca4802bfb849453ea199`, 1178 files; evidence bundle
+`implementer/midnight-r4/upstream/`): the 26-variant `Instruction` enum
+(`zkir/src/ir.rs:204-444`) has no map/Merkle/membership/non-membership/
+proof-path/root-binding operation; zero vocabulary hits in `zkir/`,
+`zkir-v3/`, `zkir-precompiles/`, `zkir-wasm/`. Merkle machinery exists
+only outside circuits (offchain transient-crypto; onchain-VM `Member`
+state op) and none of it is an in-circuit IrSource binding.
+
+**Why not hand-roll one:** standing rule
+(`MIDNIGHT_ZKIR_TARGET_DESIGN.md:1472-1479`): CABOL must not invent a
+private map proof contract and call it official.
+
+**Unblock condition:** an `Instruction` variant or proof-witness schema
+binding (map-root, key, value) / non-membership lands in a pinned
+upstream tree. Watch filed in `lode/MIDNIGHT_NEXT.md` S5 §3; rerun
+procedure `implementer/midnight-r4/AUDIT.md` §Rerun. All CABOL-side
+staging (boundary metadata, replay, fail-closed rejection, 15 verified
+map surfaces, 5 pinned tests) is already done — the flip round is pure
+lowering + promotion.
+
+## 2. ledger-v9 / ZKIR 2.2 retarget — POLICY FROZEN
+
+**Limitation:** CABOL pins the stable line only: ledger-v8 /
+`midnight-zkir` 2.1.0 / proof contract `ledger-v8-8.0.3-zkir-2.1.0`.
+The next line (ledger-v9, zkir 2.2.0, observed in `node-2.0.0-alpha.1`)
+is recorded as `observed-not-selected` pre-release evidence.
+
+**Exact blocker:** our own pin
+(`src/midnight/official_external_contract.ml:32-37`):
+`do-not-retarget-to-pre-release-without-explicit-slice`. A retarget
+re-pins every certified digest (serializer, proof tool, runner, SRS
+params, container) and re-runs the whole audit chain — only rational
+once v9 leaves pre-release.
+
+**Unblock condition:** an explicit controller slice decision, presumably
+when ledger-v9 stabilizes. The R12 recipe (nix build from pinned rev →
+audit → adapter rebuild → digest repin) is documented in
+`lode/SESSION-2026-09-30.md`, so the retarget is bounded mechanical work.
+
+## 3. Compact/direct comparison gate — ADVISORY (controller decision)
+
+**Limitation:** the Compact-managed vs CABOL-direct comparison executes
+for real (compactc 0.31.1 managed reference fixtures committed at
+`test/golden/midnight/privacy_bulletin_board/managed-reference-compact-0.31.1-ledger-8.0.2/`)
+and reports `byte-mismatch-present`: managed emits IR format **v2.0**,
+CABOL direct emits **v2.1** — a genuine structural divergence, recorded
+not massaged. The gate does not block official success claims.
+
+**Exact blocker:** flipping advisory → required is a release-policy
+decision (controller-owned), and byte-equality across IR versions is the
+wrong test — a semantic-equivalence basis (same circuit behavior on same
+inputs) must be defined first. Note the managed toolchain is a moving
+target ("Compact toolchain 0.30 or later" guidance).
+
+**Unblock condition:** controller defines the semantic comparison basis
+and orders the flip.
+
+## 4. Maintenance-mode residuals — no blockers
+
+- **Closed-semantics broadening (design-doc row 2):** open-ended by
+  design — one pure operation at a time, only with explicit upstream
+  IrSource semantics, fixtures, and verified replay before promotion.
+  Today's promoted subset: scalars, fixed bytes, vectors
+  (length/membership/indexed reads/returns), conditionals, disclosed
+  ledger writes, map inserts, the pure-hash commitment circuit, and the
+  two-circuit privacy bulletin board.
+- **MZK-P residual:** 6 identity payload families deferred as beyond the
+  minimal contract (enumerated in `lode/MIDNIGHT_NEXT.md` S6). Map
+  read-modify scenarios + shrink integration shipped R11 (`a3af3e423`,
+  `4c0e3dd9a`).
+- **S2 `__dynamic_*_condition_*` subshape:** DEFER-NAMED — parenthesized-
+  atom retry-loop convergence needs topological lowering;
+  controller-owned follow-up.
+- **S6 target-evolution buffer:** out of scope for this line ("needs
+  v3/ledger-8"); folds into the retarget round when policy unfreezes.
+
+---
+
+**Summary:** everything implementable against the pinned, stable,
+existing Midnight toolchain is implemented and gated. The only true
+feature hole is map membership proofs, and that hole is upstream's — the
+instruction does not exist in any pinned ZKIR tree. The rest is
+release-policy decisions, not code.

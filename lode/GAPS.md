@@ -251,7 +251,9 @@ review, and publication. See
 > officialZkir:true) + Compact/direct comparison fixtures (landed
 > R12 Item 3, advisory).
 > MZK-R/S7's full-support release claim stays gated on those. The
-> mirror text below is kept verbatim for provenance.
+> mirror text below is kept verbatim for provenance. Detailed
+> per-limitation blockers + unblock conditions:
+> `lode/CURRENT-LIMITATIONS.md`.
 
 The ZKIR backend state review
 (`lode/critical-review/zkir-backend-state-2026-08-26/REPORT.md`) confirmed

@@ -179,6 +179,9 @@ work (per-commit MZK-* history in git log):
 
 ## Midnight/ZKIR S7 readiness record (transcribed 2026-09-29)
 
+User-facing residual summary with exact blockers + unblock conditions:
+`lode/CURRENT-LIMITATIONS.md`.
+
 Machine-checkable source: `src/midnight/mzkr_readiness_inventory.ml`
 (`state_data`; pinned in-suite, zero unknowns). Readiness matrix at R13
 close: **11 GREEN / 0 BLOCKED / 1 CONTROLLER** (all S2–S6 slices GREEN with
