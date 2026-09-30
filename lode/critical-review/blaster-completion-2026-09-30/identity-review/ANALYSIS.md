@@ -30,13 +30,21 @@
 
 ## Causal account (every delta class mapped to reviewed source changes)
 
-1. **`CabolBlaster/Spec.lean` (24/24)** — WO-D2b (`516aab5aa`): the nine
-   audited partial ops in the Spec prelude are Option-totalled
-   (`cabolDataConstrTag : Option Integer`, `… => none` arms; no silent
-   defaults). Verified: the Spec hunks contain ONLY these prelude changes.
-   G3-reviewed theorem-semantics change.
-2. **`CabolBlaster/Theorems.lean` + `Obligations.lean` (ctf-08 only)** —
-   WO-D2b's `theorem_partial_op_precondition_guards`: the census-identified
+1. **`CabolBlaster/Spec.lean` (24/24)** — WO-D2b (`516aab5aa`) + D-INT
+   (`5ac30416d`): the nine audited partial ops in the Spec prelude are
+   Option-totalled (`cabolDataConstrTag : Option Integer`, `… => none`
+   arms; the ListTail empty arm fails like CEK; no silent defaults).
+   Verified: 23/24 Spec hunk sets are prelude-only (byte-identical across
+   fixtures); **ctf-08 carries 2 further Spec hunks** (Spec.lean
+   `@@ -1552,9 +1551,13` / `@@ -1567,6 +1570,10`) wrapping its 4
+   census-exercised call sites with none-default unwrap arms
+   (`none => Data.Constr 0 []` / `none => 0` at the typed positions),
+   guarded by the item-2 hypotheses — Muse G5 r1 verified the hypotheses
+   cover all 4 unwrap sites. G3-r2-reviewed theorem-semantics changes.
+2. **`CabolBlaster/Theorems.lean` + `Obligations.lean` + the 2 ctf-08
+   Spec use-site hunks (ctf-08 only)** — WO-D2b's
+   `theorem_partial_op_precondition_guards` (D-INT: shape-only
+   `Data.Constr _ fields`): the census-identified
    datum-shape validated-precondition hypotheses for ctf-08's
    DATA-CONSTR-TAG / DATA-CONSTR-FIELD-DATA chains. Intended; supervisor +
    Muse G3 review.
