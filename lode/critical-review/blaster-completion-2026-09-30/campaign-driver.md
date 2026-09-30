@@ -63,6 +63,24 @@ Per row the driver:
    `test/blaster_evidence/attempts/<fid>/`); the driver never hand-writes
    a receipt.
 
+## Prerequisites
+
+The C3 axiom live-check hard-requires the pinned nix proof tools
+(`scripts/print_blaster_product_axioms.sh` refuses to run without them).
+Build them once (plan B5.2) and point the driver at the store path:
+
+```bash
+export BLASTER_NIX_PROOF_TOOLS="$(nix build .#blaster-proof-tools --no-link --print-out-paths)"
+```
+
+`BLASTER_NIX_PROOF_TOOLS` must name a directory with an executable
+`bin/lake`; if `LAKE` is set in the driver's environment it must equal
+`$BLASTER_NIX_PROOF_TOOLS/bin/lake` (the same pinned-tool law the
+live-check script enforces). The driver validates this **before any
+execution** and exits 2 with the build hint otherwise: a clean shell
+refuses in seconds instead of burning hours of proofs and then failing
+every row at the live-check gate.
+
 ## Commands
 
 ```bash

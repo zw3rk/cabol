@@ -196,6 +196,37 @@ class StatusCLIError(Exception):
     """The status classifier CLI failed or emitted an unusable registry."""
 
 
+PROOF_TOOLS_HINT = (
+    "Set BLASTER_NIX_PROOF_TOOLS to: "
+    "nix build .#blaster-proof-tools --no-link --print-out-paths"
+)
+
+
+def proof_tools_error(env: dict) -> str | None:
+    """G4 P2-2: validate the C3 live-check prerequisite up front, mirroring
+    the pinned-tool law of print_blaster_product_axioms.sh (which itself
+    exits 1 — but only AFTER the expensive proof steps): the campaign drive
+    requires BLASTER_NIX_PROOF_TOOLS naming a directory with an executable
+    bin/lake, and LAKE — when set — must equal that pinned lake. Returns
+    the refusal message, or None when the prerequisite holds."""
+    tools = env.get("BLASTER_NIX_PROOF_TOOLS") or ""
+    if not tools:
+        return (
+            "BLASTER_NIX_PROOF_TOOLS is required for the axiom live-check. "
+            + PROOF_TOOLS_HINT
+        )
+    pinned_lake = Path(tools) / "bin" / "lake"
+    if not pinned_lake.is_file() or not os.access(pinned_lake, os.X_OK):
+        return (
+            "BLASTER_NIX_PROOF_TOOLS must name a directory with an "
+            f"executable bin/lake (got {tools!r}). " + PROOF_TOOLS_HINT
+        )
+    lake_env = env.get("LAKE")
+    if lake_env and lake_env != str(pinned_lake):
+        return f"LAKE must be {pinned_lake} (got {lake_env!r}). " + PROOF_TOOLS_HINT
+    return None
+
+
 def fail_usage(message: str) -> None:
     raise UsageError(message)
 
@@ -1121,6 +1152,14 @@ def main(argv: list) -> int:
             + f"; per-row caps come from {TSV_REL} — unset the variable(s) and rerun",
             file=sys.stderr,
         )
+        return 2
+
+    # G4 P2-2: the C3 live-check hard-requires the pinned nix proof tools.
+    # Fail closed here, before any execution, instead of burning hours of
+    # proofs and then failing every row at the live-check gate.
+    tools_error = proof_tools_error(os.environ)
+    if tools_error is not None:
+        print(f"REFUSED: {tools_error}", file=sys.stderr)
         return 2
 
     try:

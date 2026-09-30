@@ -29,7 +29,12 @@ Covered (WO-F required behavior 7):
   - refinement rows require BOTH the UL rebuild receipt and the product
     receipt (plan B5.4),
   - every heavy command routed through scripts/run_lake_timeout.sh with
-    the per-row TSV cap (asserted via the shim + grep-level negatives),
+    the per-row TSV cap — make target, UL rebuild, and the C3 live-check
+    alike (G4 P2-1; asserted via the shim + grep-level negatives),
+  - the fail-closed BLASTER_NIX_PROOF_TOOLS prerequisite (G4 P2-2):
+    unset/empty/invalid-dir/non-executable-lake/LAKE-mismatch exits 2
+    before any execution, and the fake live-check shim enforces the same
+    pinned-tool law as the real print_blaster_product_axioms.sh,
   - G2 corrective guards (WO-G2FIX-B): the generated project / proof
     workspace is created INSIDE the attempt dir and survives the row
     (freeze §5 amendment, P1-4); a writer-Valid receipt is re-classified
@@ -135,6 +140,7 @@ class ScratchRepo:
         self.repo = root / "repo"
         self.records = root / "records"
         self.shim = root / "shim"
+        self.proof_tools = root / "proof-tools"
         for d in (self.repo, self.records, self.shim):
             d.mkdir(parents=True, exist_ok=True)
         self._write_tsv()
@@ -142,6 +148,7 @@ class ScratchRepo:
         self._write_policy()
         self._write_shim_make()
         self._write_fake_rlt()
+        self._write_stub_proof_tools()
         self._write_fake_axioms()
         self._write_fake_writer()
         self._write_fake_status()
@@ -280,12 +287,26 @@ exec "$@"
         )
         path.chmod(0o755)
 
+    def _write_stub_proof_tools(self) -> None:
+        # G4 P2-2: production (and the fake live-check alike) requires
+        # BLASTER_NIX_PROOF_TOOLS naming a directory with an executable
+        # bin/lake. The tests point the driver at this stub the way an
+        # operator points it at the `nix build .#blaster-proof-tools`
+        # output.
+        lake = self.proof_tools / "bin" / "lake"
+        lake.parent.mkdir(parents=True, exist_ok=True)
+        lake.write_text("#!/usr/bin/env sh\nexit 0\n", encoding="utf-8")
+        lake.chmod(0o755)
+
     def _write_fake_axioms(self) -> None:
         path = self.repo / "scripts/print_blaster_product_axioms.sh"
         path.write_text(
             """#!/usr/bin/env bash
 # Fake C3 live-check: records args, writes a complete #print axioms log,
 # prints the declarationSetDigest line the driver parses.
+# Pinned-tool law mirrors the real script (G4 P2-2): the live-check
+# hard-requires BLASTER_NIX_PROOF_TOOLS with an executable bin/lake, and
+# LAKE — when set — must equal the pinned lake.
 set -euo pipefail
 workdir= theorem= role= policy= out=
 while [ $# -gt 0 ]; do
@@ -298,6 +319,16 @@ while [ $# -gt 0 ]; do
     *) echo "fake axioms: unknown arg $1" >&2; exit 2 ;;
   esac
 done
+: "${BLASTER_NIX_PROOF_TOOLS:?BLASTER_NIX_PROOF_TOOLS is required for the live axiom check}"
+[ -x "${BLASTER_NIX_PROOF_TOOLS}/bin/lake" ] || {
+  echo "fake axioms: pinned lake is not executable: ${BLASTER_NIX_PROOF_TOOLS}/bin/lake" >&2
+  exit 1
+}
+lake="${LAKE:-${BLASTER_NIX_PROOF_TOOLS}/bin/lake}"
+[ "$lake" = "${BLASTER_NIX_PROOF_TOOLS}/bin/lake" ] || {
+  echo "fake axioms: LAKE must be ${BLASTER_NIX_PROOF_TOOLS}/bin/lake (got $lake)" >&2
+  exit 1
+}
 printf '%s\\t%s\\t%s\\t%s\\t%s\\n' "$workdir" "$theorem" "$role" "$policy" "$out" \\
   >> "${FAKE_DIR:?}/axioms.tsv"
 if [ -n "${FAKE_AXIOM_RC:-}" ]; then
@@ -585,8 +616,16 @@ class CampaignTests(unittest.TestCase):
         env["CABOL_BLASTER_REPO_ROOT"] = str(self.scratch.repo)
         env["FAKE_DIR"] = str(self.scratch.records)
         env["PATH"] = f"{self.scratch.shim}:{env['PATH']}"
+        # G4 P2-2: satisfy the live-check prerequisite the way an operator
+        # would (a None value in env_extra removes the variable entirely,
+        # for the fail-closed negatives).
+        env["BLASTER_NIX_PROOF_TOOLS"] = str(self.scratch.proof_tools)
         if env_extra:
-            env.update(env_extra)
+            for key, value in env_extra.items():
+                if value is None:
+                    env.pop(key, None)
+                else:
+                    env[key] = value
         return subprocess.run(
             [sys.executable, str(DRIVER), *args],
             env=env,
@@ -733,6 +772,56 @@ class CampaignTests(unittest.TestCase):
                 self.assertIn("ctf-matrix.tsv", proc.stderr)
                 self.assertEqual(self.scratch.record_lines("rlt.tsv"), [], var)
                 self.assertEqual(self.scratch.record_lines("make.tsv"), [], var)
+
+    # -- 3b. fail-closed proof-tools prerequisite (G4 P2-2) ------------------
+
+    def test_missing_proof_tools_fails_closed(self):
+        # G4 P2-2: the C3 live-check hard-requires the pinned nix proof
+        # tools (print_blaster_product_axioms.sh exits 1 without them — but
+        # only AFTER the expensive proof steps ran). The driver must refuse
+        # BEFORE any execution, so a clean shell fails in seconds naming
+        # the variable and the build hint, instead of burning hours of
+        # proofs and then failing every row at the live-check gate.
+        notexec = Path(self._tmp) / "tools-not-executable"
+        (notexec / "bin").mkdir(parents=True, exist_ok=True)
+        (notexec / "bin" / "lake").write_text(
+            "#!/usr/bin/env sh\nexit 0\n", encoding="utf-8"
+        )  # no chmod: bin/lake exists but is not executable
+        cases = {
+            "unset": {"BLASTER_NIX_PROOF_TOOLS": None},
+            "empty": {"BLASTER_NIX_PROOF_TOOLS": ""},
+            "missing-dir": {
+                "BLASTER_NIX_PROOF_TOOLS": str(Path(self._tmp) / "no-such-tools")
+            },
+            "lake-not-executable": {"BLASTER_NIX_PROOF_TOOLS": str(notexec)},
+            "lake-mismatch": {
+                "LAKE": str(Path(self._tmp) / "elsewhere" / "lake")
+            },
+        }
+        for name, env_extra in cases.items():
+            with self.subTest(case=name):
+                fresh = ScratchRepo(Path(self._tmp) / f"tools-{name}")
+                scratch, self.scratch = self.scratch, fresh
+                try:
+                    proc = self.run_driver(
+                        "--rows", "ctf-04-tipjar", env_extra=env_extra
+                    )
+                    self.assert_exit(proc, 2, name)
+                    self.assertIn("BLASTER_NIX_PROOF_TOOLS", proc.stderr, name)
+                    self.assertIn(
+                        "nix build .#blaster-proof-tools --no-link --print-out-paths",
+                        proc.stderr,
+                        name,
+                    )
+                    # The refusal happened before any execution.
+                    self.assertEqual(self.scratch.record_lines("rlt.tsv"), [], name)
+                    self.assertEqual(self.scratch.record_lines("make.tsv"), [], name)
+                    self.assertEqual(self.scratch.record_lines("axioms.tsv"), [], name)
+                    row = self.scratch.row("ctf-04-tipjar")
+                    self.assertEqual(row["status"], "open", name)
+                    self.assertEqual(row["attempts"], [], name)
+                finally:
+                    self.scratch = scratch
 
     # -- 4. direct row success: ledger shape, live-check, retention ----------
 
@@ -977,6 +1066,7 @@ class CampaignTests(unittest.TestCase):
         env["CABOL_BLASTER_REPO_ROOT"] = str(self.scratch.repo)
         env["FAKE_DIR"] = str(self.scratch.records)
         env["PATH"] = f"{self.scratch.shim}:{env['PATH']}"
+        env["BLASTER_NIX_PROOF_TOOLS"] = str(self.scratch.proof_tools)
         env["FAKE_MAKE_SLEEP_TARGETS"] = make_target(second)
         env["FAKE_MAKE_SLEEP_SECONDS"] = "60"
         proc = subprocess.Popen(
