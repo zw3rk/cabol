@@ -102,14 +102,14 @@
     "B-ID": {
       "wo": null,
       "model": "GLM-5.3-Flash",
-      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "base": "fac90154b",
       "branch": "blaster/bid-20260930",
       "worktree": "cabol-blaster-bid-20260930",
       "acl": [
         "scripts/test_blaster_generator_identity.py",
         "scripts/test_blaster_generator_identity_unit.py"
       ],
-      "status": "pending",
+      "status": "dispatch-pending",
       "resultCommit": null,
       "verdict": null
     },
@@ -129,39 +129,39 @@
     },
     "C1": {
       "wo": null,
-      "base": null,
+      "base": "fac90154b",
       "branch": "blaster/c1-20260930",
       "acl": [
         "scripts/blaster_provenance.py",
         "scripts/run_blaster_manifest.sh",
         "scripts/write_blaster_evidence_receipt.py"
       ],
-      "status": "pending",
+      "status": "dispatch-pending",
       "resultCommit": null,
       "verdict": null
     },
     "C2": {
       "wo": null,
-      "base": null,
+      "base": "fac90154b",
       "branch": "blaster/c2-20260930",
       "acl": [
         "scripts/blaster_status.py",
         "scripts/rebuild_blaster_universal_lift.sh"
       ],
-      "status": "pending",
+      "status": "dispatch-pending",
       "resultCommit": null,
       "verdict": null
     },
     "C3": {
       "wo": null,
-      "base": null,
+      "base": "fac90154b",
       "branch": "blaster/c3-20260930",
       "acl": [
         "scripts/check_blaster_axiom_allowlist.py",
         "scripts/blaster_axiom_policy.json",
         "scripts/print_blaster_product_axioms.sh"
       ],
-      "status": "pending",
+      "status": "dispatch-pending",
       "resultCommit": null,
       "verdict": null
     },

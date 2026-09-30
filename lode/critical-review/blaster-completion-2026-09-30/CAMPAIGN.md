@@ -120,3 +120,24 @@ REVISE → corrective WOs + fresh re-review; REJECT → stop dependent stage.
   `workflows/wave-b.ts`: REVISE → 3×P1 fixed (empty second phase; branch-name
   interpolation; B-ENV gate prerequisite) + ACL/trailer controller checks
   added; delta re-review pending.
+
+## Contended-run record (2026-09-30, Wave-B integration)
+
+`make test-blaster-status` failed at integration: `test-blaster-evidence-freshness`
+ERRORed 12/13 tests, each on `nix path-info …#blaster-proof-tools` timing out
+after 30 s — nix-daemon contention from unrelated concurrent user builds
+(codex rust build + darwin system rebuild), not a code regression: none of the
+four integrated lanes touch provenance/status/writer imports, and
+`./scripts/test_blaster_status.sh` (self-test + drift + vacuity +
+anti-fake-close + registry guards) passed exit 0 standalone. Per the resource
+law this run is preserved as **inconclusive due to contention**; the smallest
+affected gate (`test-blaster-evidence-freshness`) is re-run before G2 entry
+and at Wave-G fast-gate rerun. All other Wave-B integration checks green:
+test-blaster-ctf-driver, test-blaster-ctf-prep-cek-matrix-unit,
+test-blaster-product-integrity-structural, direct-matrix caps script, drift,
+vacuity.
+
+Wave-C concurrency decision: B-ID + C1 + C2 + C3 dispatch together (exactly
+the 4-writer cap). The plan's "fewer simultaneous lanes" for Wave C addressed
+shared trust-critical files; the lane ACLs are pairwise disjoint (verified by
+the script reviewer), so the cap, not file-sharing, is the binding limit.
