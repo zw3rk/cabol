@@ -115,18 +115,19 @@
       "integratedCommit": "d85ce9e20"
     },
     "B-FAST": {
-      "wo": null,
+      "wo": "WO-B-FAST.md",
       "model": "GLM-5.3-Flash",
-      "base": null,
+      "base": "63d748531",
       "branch": "blaster/bfast-20260930",
       "worktree": "cabol-blaster-bfast-20260930",
       "acl": [
         "Makefile",
         ".github/workflows/ci.yml"
       ],
-      "status": "pending",
+      "status": "running",
       "resultCommit": null,
-      "verdict": null
+      "verdict": null,
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d"
     },
     "C1": {
       "wo": null,
@@ -170,15 +171,16 @@
       "integratedCommit": "7782cde34 + 774387828"
     },
     "C4": {
-      "wo": null,
-      "base": null,
+      "wo": "WO-C4.md",
+      "base": "63d748531",
       "branch": "blaster/c4-20260930",
       "acl": [
         "scripts/test_blaster_evidence_mutation.py"
       ],
-      "status": "pending",
+      "status": "running",
       "resultCommit": null,
-      "verdict": null
+      "verdict": null,
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d"
     },
     "D1": {
       "wo": null,
@@ -213,12 +215,13 @@
       "verdict": null
     },
     "F": {
-      "wo": null,
-      "base": null,
+      "wo": "WO-F.md",
+      "base": "63d748531",
       "branch": "blaster/f-driver-20260930",
-      "status": "pending",
+      "status": "running",
       "resultCommit": null,
-      "verdict": null
+      "verdict": null,
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d"
     },
     "C-INT": {
       "wo": "WO-C-INT.md",

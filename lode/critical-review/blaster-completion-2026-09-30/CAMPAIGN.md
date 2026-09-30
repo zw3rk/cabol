@@ -141,3 +141,30 @@ Wave-C concurrency decision: B-ID + C1 + C2 + C3 dispatch together (exactly
 the 4-writer cap). The plan's "fewer simultaneous lanes" for Wave C addressed
 shared trust-critical files; the lane ACLs are pairwise disjoint (verified by
 the script reviewer), so the cap, not file-sharing, is the binding limit.
+
+## Status log (cont.)
+
+- Wave C + B-ID (dwfrun-4d4e8056): 4/4 gate-pass. Supervisor review: all
+  four ACCEPT (diffs inspected, full verification reproduced per WO). One
+  in-lane ACL breach (C1 touched test_blaster_evidence_freshness.py) was
+  caught by the controller integrity check and repaired by the worker
+  (revert + history rewrite to a clean single commit). Integrated:
+  C1 0ad7d7d1f, C2 a7c809a84+ac27417d0 (worker-reported full SHAs were
+  wrong beyond prefix — resolved via rev-parse), C3 7782cde34+774387828,
+  B-ID d85ce9e20.
+- Union defect found at integration: C2's fixture/classifier vs C1's
+  integrated seal (missing toolIdentity handling). Controller made two
+  one-line seam repairs (recorded); the substantive classifier defect went
+  to corrective lane C-INT (WO-C-INT, dwfrun-bdcc6828): status was stripping
+  toolIdentity/toolIdentityDigest as "extensions" before core validation —
+  fixed in e5fe02213, integrated 945afa34a. Full union battery green
+  (statusunit/selftest/provunit/drift/vacuity/status.sh all exit 0).
+- C-int: registry regenerated at 63d748531 — still honestly 0/24; residual
+  rows now carry `universalLiftReceipt: legacy-unsealed` (digest-only UL
+  receipts demoted per freeze §3).
+- Wave 3 dispatched (dwfrun-24fdf58c): B-FAST (Makefile+CI aggregate; dry-run
+  gate — full aggregate controller-run once nix recovers) + C4 (evidence
+  mutation tests over the real writer/provenance/status stack) + F (campaign
+  driver). Wave D lanes DEFERRED until the nix daemon frees up (they require
+  `nix develop -c dune`); evidence-freshness recheck remains deferred for the
+  same reason and is a G2 entry criterion.
