@@ -228,6 +228,14 @@ targets (direct path, e.g. the legacy-list chain for ctf-06/07/09) — and
 B-CAP MUST NOT invent a third. Cap-drift (tampered/unknown row, cap change)
 fails closed.
 
+Controller amendment (B-CAP integration review, 2026-09-30): the direct
+driver's profile block is TSV-sourced and therefore authority-driven, not an
+invented mapping — accepted as a cross-check of the Make chain, with the
+per-row profile env pinned by `scripts/test_blaster_direct_matrix_caps.sh`
+(positive ctf-07 `legacy-list=1`; negatives: bank-13/ctf-04 plain must not
+leak legacy env). Divergence between the driver's TSV-derived env and a
+Make target's chain is a drift bug caught by those pins.
+
 ## 7. Fast aggregate shape (B2.2)
 
 `make test-blaster-fast` = hermetic, no-Nix-realization aggregate:

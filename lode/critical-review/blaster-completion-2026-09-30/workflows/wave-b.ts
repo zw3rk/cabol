@@ -286,7 +286,10 @@ const outcomes: LaneOutcome[] = await Promise.all(
       if (integrity.ok) {
         for (let round = 0; round <= 2; round += 1) {
           try {
-            const gate = await world.run(spec.gateCmd, spec.gateArgs(spec.worktree), { timeoutMs: 360_000 });
+            const gate =
+              spec.gateCmd === "make"
+                ? await world.run("make", spec.gateArgs(spec.worktree), { timeoutMs: 360_000 })
+                : await world.run("bash", spec.gateArgs(spec.worktree), { timeoutMs: 360_000 });
             gateExit = gate.exitCode;
             gateStdout = gate.stdout;
             gateStderr = gate.stderr;
