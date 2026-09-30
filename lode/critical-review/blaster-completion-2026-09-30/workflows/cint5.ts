@@ -62,16 +62,15 @@ const LANES: LaneSpec[] = [
     acl: [
       "scripts/rebuild_blaster_universal_lift.sh",
       "scripts/test_blaster_evidence_mutation.py",
-      "scripts/test_blaster_status_v3_unit.py",
     ],
     buildPolicy:
-      "Python only: no Lake, no nix commands of any kind, no dune build; do not run test_blaster_evidence_freshness (controller-deferred).",
+      "Python plus the one shell script in your ACL: no Lake, no nix commands of any kind, no dune build; do not run test_blaster_evidence_freshness (controller-deferred).",
     addendum:
       "One flag plus one regression pin, nothing else — see the WO. Wave D lanes are running concurrently on other files; stay strictly inside your ACL.",
-    gateTimeoutMs: 2_100_000,
+    gateTimeoutMs: 2_700_000,
     gateArgs: (wt) => [
       "-c",
-      `cd ${wt} && timeout 600 python3 scripts/test_blaster_evidence_mutation.py && timeout 400 python3 scripts/test_blaster_provenance_v2_unit.py && timeout 400 python3 scripts/test_blaster_status_v3_unit.py && timeout 400 python3 scripts/blaster_status.py --self-test && PYTHONDONTWRITEBYTECODE=1 timeout 60 python3 scripts/blaster_status.py --check-drift && PYTHONDONTWRITEBYTECODE=1 timeout 60 python3 scripts/blaster_status.py --check-vacuity`,
+      `cd ${wt} && timeout 600 python3 scripts/test_blaster_evidence_mutation.py && timeout 400 python3 scripts/test_blaster_provenance_v2_unit.py && timeout 400 python3 scripts/test_blaster_status_v3_unit.py && timeout 400 python3 scripts/blaster_status.py --self-test && PYTHONDONTWRITEBYTECODE=1 timeout 60 python3 scripts/blaster_status.py --check-drift && PYTHONDONTWRITEBYTECODE=1 timeout 60 python3 scripts/blaster_status.py --check-vacuity && timeout 300 bash scripts/test_blaster_axiom_policy_unit.sh && timeout 120 python3 scripts/check_blaster_axiom_allowlist.py --self-test && timeout 120 python3 scripts/check_blaster_axiom_allowlist.py`,
     ],
   },
 ];
