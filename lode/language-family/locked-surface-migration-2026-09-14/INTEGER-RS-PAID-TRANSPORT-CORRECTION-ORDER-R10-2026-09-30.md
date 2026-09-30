@@ -9,11 +9,11 @@ dossier REVIEW.md SHA-256 `0f754b68720685108581bf67d2f46ee487dbb433ed8704557852e
 ## 1. Defect
 
 The R9 order's Appendix T (frozen at 8446 bytes, SHA-256
-`5a64f0cb82bdca9d2a17e2a26b74daa368385a68c23e34ecf3ffdcce21b9ec28`) contains a
+`5a64f0cb82bdca9d87bef02cbd141b2ec33dc326bbd29166a4b5b1fc5f62eea9`) contains a
 deterministically unsatisfiable namespace-equality check. Its `observed` inventory (built via
 `EXT.rglob('*')`) yields the `inputs/` directory itself as the bare key `inputs`. The line-116
 filter `not k.startswith('inputs/')` excludes the 33 `inputs/<name>` file keys but not the bare
-`inputs` directory key. Lines 114–115 require `inputs/` present with mode 0700. Therefore the
+`inputs` directory key. Line 115 requires `inputs/` present (directory, mode 0700); line 114 is the external-root mode check. Therefore the
 line-116 check `need({k for k in observed if k != '.' and not k.startswith('inputs/')} ==
 set(FILES), 'external namespace')` is **unsatisfiable whenever `inputs/` exists**.
 
@@ -55,11 +55,35 @@ All R9 preservation, static-input, and authorization constraints remain binding 
 ## 4. Transport and launch after review
 
 After this order's independent review ACCEPT is committed (sole parent = this order's commit),
-the controller re-runs the L→T transport exactly as the R9 order prescribes (Appendix L loading
-the corrected Appendix T from **this** order's commit), then supplies the six `execution/` files
-and launches once. The R9 order's execution protocol, process bounds, authorization schema,
-lease requirements, and preservation checks all apply unchanged, substituting this order's
-corrected-T hash for the frozen-T hash in every check that references it.
+the controller runs Appendix L′ (below) from the order worktree via `shlex.join` over the exact
+argv `python3 -B -c L′ R10_COMMIT R10_SHA R9_REVIEW_COMMIT R9_REVIEW_SHA`, from
+`/private/tmp/cabol-stage1-rs-paid-r9-order-20260927`. L′ authenticates **this** R10 order
+document and execv's the corrected Appendix T with the same argv (which T's own checks require
+unchanged — T authenticates the R9 order and review via its argv). The R9 order's exact-L
+requirement is **superseded for this single substitution** by L′; every other R9 constraint
+(authorization schema, lease requirements, preservation checks, execution protocol, process
+bounds) applies unchanged. The `cabol.rs-paid-r9-source-transport.v1` record's `argv` field
+captures the complete L′ invocation (including the L′ source bytes as the `-c` argument), and
+its `files` field maps the three copied relative names exactly as the R9 order prescribes.
+
+## Appendix L′ — corrected small source loader
+
+Use these exact UTF-8 source bytes including the final LF. The delta from the frozen Appendix L
+(87df53f6, 711 bytes) is exactly the document path (R10 instead of R9). Size: **711 bytes**.
+SHA-256: `b0cfe385f8e16d45cff3a27434960848fe153665a9e4b0807085d1274a4b6ea1`.
+
+```python
+import hashlib,os,subprocess,sys
+p='lode/language-family/locked-surface-migration-2026-09-14/INTEGER-RS-PAID-TRANSPORT-CORRECTION-ORDER-R10-2026-09-30.md'
+if len(sys.argv)!=5: raise RuntimeError('four data arguments required')
+r=subprocess.run(['git','-c','core.hooksPath=/dev/null','show',sys.argv[1]+':'+p],capture_output=True,timeout=30,check=True)
+if r.stderr or hashlib.sha256(r.stdout).hexdigest()!=sys.argv[2]: raise RuntimeError('order hash mismatch')
+m=b'\n## Appendix T '
+if r.stdout.count(m)!=1: raise RuntimeError('ambiguous transport fence')
+s=r.stdout.split(m,1)[1].split(b'```python\n',1)[1].split(b'\n```',1)[0]+b'\n'
+os.execv(sys.executable,[sys.executable,'-B','-c',s.decode(),*sys.argv[1:]])
+
+```
 
 ## Appendix T — corrected immutable source transport
 
