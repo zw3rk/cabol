@@ -1,0 +1,166 @@
+# Campaign driver — operator guide (WO-F)
+
+Tool: `scripts/blaster_campaign.py` (Wave F, blaster completion campaign
+2026-09-30). Unit suite: `scripts/test_blaster_campaign.py` (hermetic; no
+Lake, no nix, no dune, no real proof execution). Frozen shapes:
+`interfaces-freeze.md` v1.1 §2/§4/§5/§6.
+
+## What it does
+
+Runs the 24 campaign rows — **17 direct** fixtures via their per-fixture
+Make targets and **7 refinement** fixtures (`bank-01/04/05/07/08/09/10`)
+via the UniversalLift rebuild path plus the product theorem — strictly
+serialized (one row, one attempt at a time; the driver never parallelizes
+heavy rows), under one resumable ledger with immutable per-attempt
+evidence and committed per-row timeout profiles.
+
+Per row the driver:
+
+1. Looks up `(profile, capSeconds)` in `test/blaster_prep_cek/ctf-matrix.tsv`
+   (the single committed authority, freeze §6) after verifying the TSV
+   matches the frozen 24-row matrix exactly.
+2. Direct rows: runs `scripts/run_lake_timeout.sh <cap> -- make
+   <per-fixture -nix target>` (every heavy command is routed through
+   `run_lake_timeout.sh`; the per-row TSV cap and the shared profile env —
+   `plain` / `legacy-list` / `legacy-list-data-only` — are exported exactly
+   like `test/blaster_prep_cek/run_ctf_matrix.sh`).
+   Refinement rows: first `scripts/run_lake_timeout.sh <cap> -- bash
+   scripts/rebuild_blaster_universal_lift.sh <bank>` (the UL rebuild path;
+   skipped only when a structurally sealed `universallift-rebuild-v2`
+   receipt already exists — recorded in the ledger notes), then the product
+   step as above. **Both the UL receipt and the product receipt are
+   required to close a refinement row** (plan B5.4).
+3. On a Valid build: copies the bounded log into the attempt dir, runs the
+   C3 live-check contract `scripts/print_blaster_product_axioms.sh
+   --workdir <generated project> --theorem <module>.<name> --role
+   product-final --policy scripts/blaster_axiom_policy.json --out
+   <attempt>/axiom.log`, parses `declarationSetDigest=` from its output
+   (the theorem id is `sourceTheorems[0].leanTheorem.module + '.' + name`
+   of the generated project's `manifest.json`; ambiguity fails closed),
+   then invokes `scripts/write_blaster_evidence_receipt.py` with
+   `--log <attempt>/bounded.log --axiom-log <attempt>/axiom.log
+   --declaration-set-digest <hex64> --policy-version
+   cabol.blaster.axiom-policy/v2`. **Retention ordering:** the log copy
+   lands in the attempt dir before the writer is invoked, so receipts
+   reference only campaign-root repo-relative paths. Failed attempts are
+   archived by the official writer (content-addressed
+   `test/blaster_evidence/attempts/<fid>/`); the driver never hand-writes
+   a receipt.
+
+## Commands
+
+```bash
+# Full 24-row campaign (17 direct + 7 refinement), serial:
+python3 scripts/blaster_campaign.py
+
+# A subset (validated against the frozen 24-row model; unknown or
+# duplicate labels fail closed before anything runs):
+python3 scripts/blaster_campaign.py --rows ctf-01-sell-nft,bank-01-deposit
+
+# Resume: revalidate retained evidence of closed rows via the status CLI,
+# skip what still validates; interrupted (`running`) or invalidated rows
+# are reopened and re-executed — closure is never inherited:
+python3 scripts/blaster_campaign.py --resume --rows ctf-01-sell-nft
+```
+
+Exit codes: `0` all requested rows closed; `1` some row not closed (see
+ledger notes); `2` validation/usage failure before any execution.
+
+**Refused:** a blanket lake-timeout override. If `BLASTER_LAKE_TIMEOUT_SECONDS`
+or `CABOL_LAKE_TIMEOUT_SECONDS` is set in the driver's environment the
+driver exits 2 before running anything — per-row caps come only from
+`ctf-matrix.tsv` (freeze §6). TSV drift (changed cap/profile, unknown or
+missing row) also fails closed, naming the drifted rows.
+
+Controller scheduling: heavy rows are serialized by the driver itself; run
+it under the campaign controller's scheduling regime (`-j 1` equivalents
+hold inside the proof chain).
+
+## Ledger
+
+`lode/critical-review/blaster-completion-2026-09-30/ledger.json`, top level
+untouched except the `rows` section (frozen §5 shape). Row:
+
+```json
+{
+  "row": "<fixture-id>", "path": "direct|refinement",
+  "status": "pending|running|attempted|closed|open",
+  "baseRevision": "<git rev at first attempt, else null>",
+  "attempts": [{"n": 1, "startedAt": "...", "command": "...",
+                "profile": "plain|legacy-list|legacy-list-data-only",
+                "capSeconds": 1200, "exitCode": 0, "outcome": "Valid",
+                "logPath": "test/blaster_evidence/campaign-2026-09-30/...",
+                "receiptPath": "test/blaster_evidence/<fid>.json"}],
+  "acceptedReceipt": "...", "evidenceDigest": "<receipt logDigest>",
+  "axiomLog": ".../attempt-1/axiom.log", "notes": ["..."]
+}
+```
+
+Fields absent before the first attempt stay `null` (P3-1). Writes are
+atomic (tmp + rename). The ledger is append-only across retries: a failed
+retry appends `attempt-<n+1>` and never rewrites an earlier attempt record.
+
+Statuses: `open` never-attempted/reopened; `running` mid-execution (a stale
+`running` row seen by a later run is reopened with a note — it means an
+interrupted run); `attempted` executed but not closed; `closed` product
+receipt `Valid` (refinement rows: plus a sealed UL receipt). `pending` is
+accepted by the loader and treated like `open`.
+
+## Evidence layout and retention policy
+
+```
+test/blaster_evidence/
+  campaign-2026-09-30/<fixture-id>/attempt-<n>/   # immutable, driver-owned
+    bounded.log      # copy of the attempt's bounded make log (pre-writer)
+    axiom.log        # retained C3 live-check output (Valid attempts)
+    ul-rebuild.log   # refinement rows: UL rebuild log copy
+  <fixture-id>.json                  # canonical product receipt (writer CLI)
+  <fixture-id>-universallift.json    # UL receipt (official UL rebuild path)
+  attempts/<fixture-id>/<sha>.json   # failed-attempt archive (writer CLI)
+```
+
+Attempt directories are created once and never written again; a retry uses
+the next free `attempt-<n>` (numbering also scans existing dirs, so a
+killed run's partial attempt dir is never reused). Canonical receipts bind
+only repo-relative campaign-root paths, so validation survives SCRATCH /
+workspace cleanup. The disposable generated-project workspace lives under
+`$TMPDIR/blaster-campaign-work` (override:
+`CABOL_BLASTER_CAMPAIGN_WORKROOT`) and is removed after each attempt.
+
+## Resume semantics
+
+`--resume` revalidates ALL retained evidence for every already-closed row
+through the status CLI (`scripts/blaster_status.py --print`: live receipt
+validation, `result == Valid`, `productClosed`, refinement rows additionally
+`universalLiftReceipt == eligible`) plus ledger-level byte-identity checks
+(accepted receipt present and `Valid`; the accepted attempt's log copy and
+axiom log exist; the log copy still hashes to the receipt's `logDigest`;
+digest agreement with the registry). Any invalidation downgrades the row to
+`open`, records the reason in `notes`, and re-executes it. Rows already
+closed and still valid are skipped. Without `--resume` every requested row
+re-executes (a closure is re-earned, never inherited); the writer's
+semantics keep the earlier canonical receipt and its artifacts byte-identical
+when a retry fails.
+
+## Tests
+
+```bash
+timeout 600 python3 scripts/test_blaster_campaign.py
+python3 -m py_compile scripts/blaster_campaign.py
+```
+
+The suite (22 tests) drives the driver against PATH-shimmed `make` and
+scratch-repo fakes for `run_lake_timeout.sh`,
+`print_blaster_product_axioms.sh`, `write_blaster_evidence_receipt.py`,
+`blaster_status.py`, and `rebuild_blaster_universal_lift.sh` (B-CAP's
+pattern), covering: row-set validation negatives (unknown/duplicate/missing,
+TSV drift, ledger drift); cap pinning (ctf-07/bank-13 at 3600, plain 1200)
+with exact profile env; blanket-override refusal (env + grep-level
+negatives); the required regression (successful receipt → failed retry →
+receipt and every referenced artifact byte-unchanged, attempts append-only);
+resume after SIGKILL mid-row (closed rows skipped after revalidation,
+interrupted row reopened, partial attempt dir never reused); invalidated
+closure reopen; retention ordering (writer `--log` inside the attempt dir);
+live-check contract invocation with manifest-derived theorem id and outputs
+forwarded to the writer; refinement dual-receipt requirement; frozen §5
+ledger shape.
