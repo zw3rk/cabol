@@ -201,3 +201,4 @@ the script reviewer), so the cap, not file-sharing, is the binding limit.
   twice from clean generation — both exit 0. Identity joined
   test-blaster-fast as a required gate. Gate scoreboard: G1-r2, G2-r3,
   G3-r2, G4-r2, G5-r3 ACCEPT; G6 pending final.
+- run_blaster_prep_cek_gate.sh exits 0 despite 'dune: command not found' (qualification false-green outside devshell; found during Wave G — rerun used nix develop -c; gate must fail-closed on missing tools)
