@@ -1,0 +1,93 @@
+# Blaster completion campaign — 2026-09-30
+
+Goal: `lode/GOAL-BLASTER-COMPLETION-GLM-WORKFLOW-2026-09-30.goal` (user-directed
+2026-09-30). Plan: `lode/BLASTER_NEXT.md` (B0–B7, B8 after closure), accepted by
+`lode/critical-review/blaster-plan-2026-09-29/r3-astra-review.md`.
+
+Authority: GLM-5.3 supervisor/controller; GLM-5.3-Flash implementation workers
+in isolated task-qualified worktrees; fresh Muse (max reasoning) at the six
+trust-critical gates. Never push. Frozen CABOL surface. Honest counts only.
+
+Current product state: **0/24 product-closed** (see `baseline-b0.md`).
+
+## Dependency DAG
+
+```
+A freeze baseline + interfaces (this dossier) ── Muse G1
+├─ B  fast-gate repairs (parallel lanes)         ┐
+├─ C  evidence trust boundary (limited lanes)    ├ after B∪C: G2 (evidence)
+│   └─ C4 mutation tests after C1+C2             │
+├─ D  theorem semantics (limited lanes, after B) ┘ G3 (semantics)
+├─ E  generator identity (after D; tooling from B-ID) ── G5 (repin)
+├─ F  campaign driver (after C1+C2)                   ── G4 (driver)
+└─ G  freeze proof revision (needs B,C,D,E,F all accepted) ── serial
+   └─ H  proof campaign: 17 direct + 7 refinement rows (serial, bounded)
+      └─ I  status regen + doc sync + final claim ── G6 (final)
+```
+
+## Lane table (first waves)
+
+| lane | task | files (write ACL) | branch / worktree | base | model | status |
+|---|---|---|---|---|---|---|
+| B-SEL | strict `BLASTER_CTF_CASES` selector validation + regressions | `scripts/test_blaster_ctf_strict.sh`, `scripts/test_blaster_ctf_strict_driver.sh` | `blaster/bsel-20260930` @ `~/Projects/zw3rk/cabol-blaster-bsel-20260930` | `bbb008a4a` | Flash | pending |
+| B-ENV | prep-CEK matrix proof-tool env handoff (`env -i` whitelist) + paired tests | `test/blaster_prep_cek/run_ctf_matrix.sh`, `scripts/test_blaster_ctf_prep_cek_matrix_unit.sh`, `test/blaster_prep_cek/fake_ctf_driver.sh` | `blaster/benv-20260930` @ `~/Projects/zw3rk/cabol-blaster-benv-20260930` | `bbb008a4a` | Flash | pending |
+| B-HB | heartbeat + flake pin source-path repairs (facade → real sources) | `scripts/test_blaster_product_integrity_structural.sh`, `flake.nix` | `blaster/bhb-20260930` @ `~/Projects/zw3rk/cabol-blaster-bhb-20260930` | `bbb008a4a` | Flash | pending |
+| B-CAP | direct-matrix cap enforcement + per-attempt logs/workspaces | `scripts/test_blaster_direct_matrix.sh`, new `scripts/test_blaster_direct_matrix_caps.sh` | `blaster/bcap-20260930` @ `~/Projects/zw3rk/cabol-blaster-bcap-20260930` | `bbb008a4a` | Flash | pending |
+| B-ID | generator-identity keep/diff/baseline-reconstruct tooling | `scripts/test_blaster_generator_identity.py`, new unit test | `blaster/bid-20260930` | `bbb008a4a` | Flash | pending |
+| B-FAST | `test-blaster-fast` aggregate + hermetic/integration split + CI | `Makefile`, `.github/workflows/ci.yml` (sole owner) | `blaster/bfast-20260930` | post-B-integration HEAD | Flash | pending |
+
+Shared-hotspot ownership: `Makefile`, `flake.nix`, `.github/workflows/ci.yml`
+each have exactly one Wave-B writer (B-FAST owns Makefile+CI after B-SEL/B-ENV/
+B-HB/B-CAP integrate; B-HB owns flake.nix). `scripts/blaster_status.py`,
+`scripts/blaster_provenance.py`, `scripts/run_blaster_manifest.sh`,
+`scripts/write_blaster_evidence_receipt.py` are Wave-C files; no Wave-B lane
+writes them. `test/test_blaster_theorem.ml` is Wave-D only.
+
+Wave C lanes (max 2–3 concurrent, trust-critical): C1 common provenance v2 +
+runner binding (`blaster_provenance.py`, `run_blaster_manifest.sh`,
+`write_blaster_evidence_receipt.py`); C2 UL receipt v2 + status eligibility
+(`blaster_status.py`, `rebuild_blaster_universal_lift.sh`); C3 axiom policy v2
+(`check_blaster_axiom_allowlist.py`, new `scripts/blaster_axiom_policy.json`,
+`print_blaster_product_axioms.sh`); C4 mutation tests (new fixtures/scripts;
+after C1+C2 accepted).
+
+Wave D lanes (after B-FAST; new test files, one dune-stanza edit each,
+integrated serially): D1 `OCCURS` tails ± `ASSUME VALID LEDGER CONTEXT` +
+DUMP2 removal (also `test/test_blaster_theorem.ml` scoped edit); D2 partial
+operations vs CEK; D3 Lean-keyword identifiers.
+
+## Muse gate schedule
+
+| gate | subject | when | status |
+|---|---|---|---|
+| G1 | workflow DAG + frozen interfaces | after Stage A commit, before broad dispatch | pending |
+| G2 | evidence + provenance implementation (C1–C4 accepted+integrated) | after Wave C | pending |
+| G3 | theorem-semantics implementation (D1–D3) | after Wave D | pending |
+| G4 | campaign driver + immutable retention (F) | after Wave F | pending |
+| G5 | generator-identity delta + repin (E) | after Wave E review | pending |
+| G6 | final 24-row evidence + product claim | after Wave H + status regen | pending |
+
+Each gate: candidate committed → clean task-qualified review worktree at that
+commit → bounded prompt file → new `muse exec --json --workspace … --reasoning-effort
+max …` process, `pipefail` + `tee`, producer exit captured → raw output +
+final review preserved verbatim under `muse/g<N>/` → explicit ACCEPT required;
+REVISE → corrective WOs + fresh re-review; REJECT → stop dependent stage.
+
+## Resource schedule
+
+- Worker lanes run only lightweight hermetic checks (bash/python/make script
+  targets, `dune -j 1` only where a lane needs an OCaml test binary); no
+  Lake, no `nix build` of proof tools inside worker lanes.
+- Heavyweight gates (prep-CEK qualification, identity regeneration, proof
+  rows, UL rebuilds) run serially, controller-scheduled, under
+  `scripts/run_lake_timeout.sh` / `BLASTER_LAKE_TIMEOUT_SECONDS`, one at a
+  time, only after confirming host load has headroom; never concurrent with
+  each other; logs via `tee`, never `tail`-only.
+- Max 4 simultaneous writer worktrees initially; raise only with evidence of
+  disjoint ACLs and host headroom.
+
+## Status log
+
+- 2026-09-30 Stage A: baseline recorded (0/24, drift+vacuity green); dossier
+  created; interfaces frozen (`interfaces-freeze.md`); Wave-B WOs authored;
+  G1 queued.
