@@ -218,9 +218,9 @@
       *     (Run.hs:1100-1112) and the payout outputs by
       *     ensureMinUtxo (Run.hs:1059), so an over-locking
       *     continuation or an over-paying delivery also passes
-      *     those legs (the CU-170 disclosure; in this artifact
-      *     over-locking continuations are additionally caught by
-      *     the stage+minTime restatement legs).
+      *     those legs (the CU-170 disclosure; the stage+minTime
+      *     restatement legs pin the continuation datum fields
+      *     only and catch nothing about value).
       *   Recorded narrowing (disclosed, not silent): the
       *     count/read-output probes are instance-blind over
       *     outputs at this script (the CU-142 first-output
@@ -263,10 +263,13 @@
       * never accepts a transaction the source rejects. As shipped
       * (placeholder values) the deposit arms and the stage-2
       * timeout reject fail-closed and the stage-1 close stays
-      * exact. In every configuration the artifact is never weaker
-      * than the source: a present-but-malformed state or
-      * redeemer additionally rejects at the LINKAGE boundary
-      * (LD-C3 atomic decode) where Marlowe's decoder would fail
+      * exact. With the deployment constants substituted the
+      * artifact's single weaker dimension is the one conceded
+      * above (an over-locking continuation the source would
+      * reject); as shipped, no placeholder-dependent leg accepts
+      * anything: a present-but-malformed state or redeemer
+      * additionally rejects at the LINKAGE boundary (LD-C3
+      * atomic decode) where Marlowe's decoder would fail
       * the transaction equivalently.
       *
       * Surface compositions flagged for review: the fused stage +

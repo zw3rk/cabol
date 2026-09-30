@@ -117,9 +117,10 @@
 
    Dropped as capability gaps, never silenced: (1) the four
    upper-bound arm fences - 1929587625000 (:190-191, closing the
-   first wait), 1961123625000 (:188-189, closing the ADA/USD choice
-   stage), 2024195625000 (:186-187, closing the second wait) and
-   2087267625000 (:184-185, closing the USD/ADA choice stage) -
+   party-margin deposit when :50), 1961123625000 (:188-189, closing
+   the counterparty-margin deposit when :62), 2024195625000
+   (:186-187, closing the ADA/USD choice when :77) and
+   2087267625000 (:184-185, closing the USD/ADA choice when :90) -
    require the interval end strictly before the timeout
    (Semantics.hs:623), and only effective-lower-bound views are
    evidenced on this surface (StartsAfter / StartsAtOrAfter), so

@@ -32,7 +32,7 @@ Lane uncertainties for the reviewer: Parse gate not run — the ask forbids pars
 
 ## adabasic
 
-- Role-payout redemption boundary (rewarding) inexpressible on locked surface — recorded gap (ABA-20); artifact is a spending stand-in.
+- Role-payout redemption runs on a second script -- the separate role-payout spending validator (role token required in valueSpent; withdrawn by spending the payout UTxO, Run.hs withdrawFunds) -- whose legs are inexpressible (ABA-08/ABA-20), not a rewarding-purpose boundary; recorded gap (ABA-20); artifact is a spending stand-in. (Post-acceptance controller fix 2026-09-30, mirroring the r1 reviewer-prescribed wording in the revised adabasic siblings; the r1 review of this cell missed the mislabel.)
 - Role-token mint boundary (minting) inexpressible — recorded gap (ABA-20).
 - Role-token party authorization has no surface construct; signer-membership leg deliberately not rendered — a Ctx.Signers gate would swap role auth for signatures and require an invented identity (FAM-2, ABA-16, CU-146 rule).
 - Exact deposit amounts, token identity, both Pay legs, close refunds, and the continuation advance are unverifiable — no output/value/datum access on the locked surface (ABA-08, ABA-13, ABA-20).

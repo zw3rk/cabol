@@ -5,7 +5,7 @@
 ' source-path: marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml
 ' source-sha256: 0c35e640030c169cdbba9276e763bc204a6cda57afdbd72b62f0c274572dec1f
 ' license: Apache-2.0
-' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is rewarding and the role-token mint is minting -- both recorded gaps)
+' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is a second spending validator (the role-payout script) and the role-token mint is minting -- both recorded gaps)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-30
 ' lane: w6-cu-0183-adabasic
@@ -26,7 +26,7 @@
 ' "", :41-43,48-50,64-66,73-75).
 '
 ' Contract shape (:36-87; the same When/Pay/When/Pay/Close tree as the
-' sibling zero-coupon-bond.yaml:36-83, the CU-169 unit of this corpus,
+' sibling zero-coupon-bond.yaml:34-83, the CU-169 unit of this corpus,
 ' and the builder zeroCouponBond
 ' marlowe-contracts/src/Marlowe/Contracts/ZeroCouponBond.hs:28-36): an
 ' outer When pays out on a deposit of 50 ADA by role LenderRoleToken
@@ -59,9 +59,11 @@
 ' the contract's on-chain policy as a locked-surface spending stand-in:
 ' Marlowe applies inputs by spending the contract UTxO, so the artifact
 ' is built spending. The role-payout redemptions (the test's Withdraw
-' operations, :144) run on the rewarding role-payout validator and are a
-' recorded non-spending-purpose gap (ABA-20), as is the role-token mint
-' (:21-27).
+' operations, :144) run on the separate role-payout spending validator
+' (role token required in valueSpent; withdrawn by spending the payout
+' UTxO -- Run.hs withdrawFunds) and are a recorded second-script gap
+' (ABA-20: no value access, no pair-datum schema), as is the role-token
+' mint (:21-27).
 '
 ' No USES and no DIM: the on-chain datum of a Marlowe instance is the
 ' Marlowe state -- accounts, bound values, choices, minTime -- plus the

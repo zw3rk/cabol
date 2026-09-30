@@ -5,7 +5,7 @@
 ' source-path: marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml
 ' source-sha256: 01153ef6a1215633de66b4bc5c4b7d87e4ad8261e759afb805e9d2fb6382095b
 ' license: Apache-2.0
-' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is rewarding and a recorded gap)
+' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is a second spending validator (the role-payout script) and a recorded gap)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-30
 ' lane: w6-cu-0182-adabasic
@@ -48,9 +48,11 @@
 ' the contract's on-chain policy as a locked-surface spending stand-in:
 ' Marlowe applies inputs by spending the contract UTxO, so the artifact
 ' is built spending. The role-payout redemptions (the test's Withdraw
-' operations, :165,:177) run on the rewarding role-payout validator and
-' are a recorded non-spending-purpose gap (ABA-20), as is the role-token
-' mint (:21-27).
+' operations, :165,:177) run on the separate role-payout spending
+' validator (role token required in valueSpent; withdrawn by spending the
+' payout UTxO -- per Run.hs withdrawFunds) and are a recorded second-script
+' gap (ABA-20: no value access, no pair-datum schema), while the role-token
+' mint (:21-27) is the one minting-purpose gap.
 '
 ' No USES and no DIM: the on-chain datum of a Marlowe instance is the
 ' Marlowe state -- accounts, bound values, choices, minTime -- plus the

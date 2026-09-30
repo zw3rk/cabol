@@ -139,8 +139,8 @@
       *
       * Expressibility basis (accepted CU-040 round-1 F-1 ruling,
       * as applied by CU-142/CU-146): the shipped V3 ScriptContext
-      * probe CALL table (src/cps/transform.ml dispatch table at
-      * the base pin, 3609-3640) is the expressible catalogue.
+      * probe CALL table (src/cps/transform.ml dispatch table at the
+      * base pin, probes ~3571-3583, table ends ~3614) is the expressible catalogue.
       * Legs used here, each decision-exact on its own comparison:
       *   role authorization - value-spent-of-asset(policy, role
       *     token) >= 1: the acting party's role token must be
@@ -180,8 +180,8 @@
       *     and sum-output-value-at-address(payout, policy, payee
       *     role token) >= 1 (the 50 ADA reach the role-payout
       *     address locked with the payee's role token); stage 1's
-      *     timeout close has empty accounts, so only the census
-      *     applies there.
+      *     timeout close has empty accounts, so only census legs
+      *     apply there.
       *
       * Recorded surface limits (CBL-26/CBL-28; disclosed, none
       * silent):
@@ -398,14 +398,20 @@
       *
       *    The stage-1 fence passed (yaml 135-136 -> Close): the
       *    reduction requires timeout <= startTime (Semantics.hs
-      *    627); the accounts are empty, so the close pays no
-      *    account balances and the only leg is the no-continuation
-      *    census (the state UTxO's own min-ADA residue is not an
-      *    account balance; banner).
+      *    627) and consumes the single state UTxO; the accounts
+      *    are empty, so the close pays no account balances and
+      *    the legs are the state-UTxO input census and the
+      *    no-continuation census (the state UTxO's own min-ADA
+      *    residue is not an account balance; banner).
       *
            CALL "tx-valid-from" RETURNING WS-VALID-FROM
            IF WS-VALID-FROM IS LESS THAN WS-T1
                REJECT BECAUSE "ESCROW NOT PAST FENCE 1"
+           END-IF
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
            END-IF
            CALL "count-tx-outputs-at-script"
               USING WS-OWN-HASH RETURNING WS-OUT-COUNT

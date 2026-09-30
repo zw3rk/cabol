@@ -53,17 +53,20 @@
       * VALIDATE TIME-RANGE leg is added - that would strengthen
       * the policy beyond the source (A2).
       *
-      * Net acceptance relation (CBL-28): decision-exact, neither
-      * weaker nor stronger. The artifact accepts iff the spending
-      * datum is present, decodes as Constr 0 [28-byte payment-key
-      * hash, POSIX time] and the beneficiary key signed; the
-      * source accepts iff the typed VestingDatum decodes and
-      * signedBy matches datum.beneficiary against the signatories.
-      * The 28-byte typed pin cannot flip a decision (equality
-      * with a 28-byte signatory hash implies equal length; a
-      * malformed beneficiary rejects in both) and the OPTIONAL
-      * envelope matches the typed datum parameter (a missing
-      * spending datum rejects in both).
+      * Net acceptance relation (CBL-28): neither weaker nor
+      * stronger on datums whose fields conform to the intended
+      * types (28-byte beneficiary bytestring, integer deadline);
+      * stronger - rejects at decode - on datums whose unread
+      * deadline field is not integer data. The artifact accepts
+      * iff the spending datum is present, decodes as Constr 0
+      * [28-byte payment-key hash, POSIX time] and the beneficiary
+      * key signed; the source accepts iff the typed VestingDatum
+      * decodes and signedBy matches datum.beneficiary against the
+      * signatories. The 28-byte typed pin cannot flip a decision
+      * (equality with a 28-byte signatory hash implies equal
+      * length; a malformed beneficiary rejects in both) and the
+      * OPTIONAL envelope matches the typed datum parameter (a
+      * missing spending datum rejects in both).
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.

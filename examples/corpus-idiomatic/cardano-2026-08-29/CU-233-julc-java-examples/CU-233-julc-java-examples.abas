@@ -15,7 +15,7 @@
 ' bloxbean's Java-to-UPLC compiler). The row pins this one file --
 ' sha256-verified by this lane against the campaign record; the
 ' examples directory's other resources (MintingPolicy.java,
-' SimpleSpending.java, six .jrl scripts) are outside the pinned path
+' SimpleSpending.java, seven .jrl scripts) are outside the pinned path
 ' and not translated. The class carries @SpendingValidator
 ' (VestingValidator.java:3), so the boundary is a spending validator;
 ' @Entrypoint validate (VestingValidator.java:11-16) takes the three

@@ -53,8 +53,11 @@
 ' on-chain policy as a locked-surface spending stand-in: Marlowe applies
 ' inputs by spending the contract UTxO, so the artifact is built spending.
 ' The role-payout redemptions (the test's Withdraw operations, :312,:325) run
-' on the rewarding role-payout validator and are a recorded
-' non-spending-purpose gap (ABA-20), as is the role-token mint (:25-32).
+' on the separate role-payout spending validator (role token required in
+' valueSpent; withdrawn by spending the payout UTxO -- per Run.hs
+' withdrawFunds) and are a recorded second-script gap (ABA-20: no value
+' access, no pair-datum schema), while the role-token mint (:25-32) is the
+' one minting-purpose gap.
 '
 ' The pinned semantics modules fix the on-chain algebra (the Plutus validator
 ' wrapper itself is outside this snapshot; the row's policy is the contract

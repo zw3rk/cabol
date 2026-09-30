@@ -34,7 +34,7 @@ Lane uncertainties for the reviewer: 1) Lane id spelled wave-cu-0171-pascard per
 - Role-token authorization inexpressible (no role construct); no Ctx.Signers gate rendered (FAM-2/ABA-16; CU-146 rule).
 - Six timeout fences unrenderable: full validity interval has no locked spelling (ABA-20) and no sanctioned constant-literal spelling exists (ABA-16/FAM-2 open decision).
 - Settlement algebra (choice observations, price difference, min-caps, capped pays) needs state/value/output access the surface does not expose (ABA-08/ABA-20).
-- Role-payout withdrawals (rewarding purpose) and role-token mint (minting purpose) lie outside the spending stand-in (ABA-20 purpose gaps).
+- Role-payout withdrawals run on a second script -- the separate role-payout spending validator (role token required in valueSpent; withdrawn by spending the payout UTxO, Run.hs withdrawFunds) -- whose legs are inexpressible (ABA-08/ABA-20), not a rewarding-purpose boundary; the role-token mint is the one minting-purpose gap. Both are recorded gaps. (Post-acceptance controller fix 2026-09-30, mirroring the r1 reviewer-prescribed wording in the four revised adabasic siblings; the r1 review of this cell missed the mislabel.)
 - Redeemer payload binding beyond bare constructor selection is unattested (LD-A4), so the two margin deposits and two price reports are not discriminated.
 - Parse route not run per work-order prohibition; structural greps run instead (no banned tokens, no tabs, CU-170 indentation, fixture sha256 re-verified).
 
@@ -48,6 +48,8 @@ Lane uncertainties for the reviewer: Parse route not run — prohibited by the w
 - No identity-literal spelling (KRD-12/KRD-15(1)) - roles-currency MarloweParams parameter recorded as gap, not relocated, not fabricated (KRD-19(3))
 - Datum field types beyond PubKeyHash/POSIXTime have no attested locked spelling; MarloweDataV1 field types are the product datum library's implementation contract
 - Route verification not executed per ask; artifact is accepted-pending-route and re-verifies at the integration gate (HARNESS.md A6)
+- Posture KRD-17(b) fail-closed: body is `0b`; net acceptance relation strictly stronger — the artifact rejects every transaction, accepting nothing the source accepts and nothing it rejects.
+- Off-chain CLI operations (wallet creation, CheckBalance, Prepare/AutoRun, Withdraw) are host machinery with no on-chain representation here; the role-payout validator is a second script outside this artifact.
 
 Lane uncertainties for the reviewer: All Semantics.hs/Types.hs/Safety-Transaction.hs/yaml line citations were re-verified in this session against the pinned repo copy (hash-verified d0df1d14...f2e1b); four initially drafted cites were corrected off-by-one. The karda route check was NOT run: the ask forbids parsers/compilers, and HARNESS.md documents the base-commit route rejects locked-surface forms anyway, so the artifact ships accepted-pending-route (A6) for re-verification at the wave integration gate. CU-169's karda sibling (same wave, review queued) imports the same MarloweDataV1 module; module resolution follows the fixture convention and is asserted, not compiled here.
 

@@ -5,7 +5,10 @@
 ' source-path: marlowe-cli/test/inline/role-based/cli/contract-for-differences-with-oracle.yaml
 ' source-sha256: b9d709ddef4d11ed03f0fed5e66951ec918f167cc66d2a321eb7d295776ce956
 ' license: Apache-2.0
-' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is rewarding and the role-token mint is minting -- both recorded gaps)
+' purpose: spending (the Marlowe input-application boundary;
+' the test's Withdraw redemptions spend a second PlutusV2
+' role-payout validator and the role-token mint is minting --
+' both outside this stand-in, recorded gaps)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-30
 ' lane: w6-cu-0176-adabasic
@@ -61,9 +64,12 @@
 ' the contract's on-chain policy as a locked-surface spending stand-in:
 ' Marlowe applies inputs by spending the contract UTxO, so the artifact
 ' is built spending. The role-payout redemptions (the test's Withdraw
-' operations, :323,:335) run on the rewarding role-payout validator and
-' are a recorded non-spending-purpose gap (ABA-20), as is the role-token
-' mint (:25-32).
+' operations, :323,:335) spend the role-payout PlutusV2 validator
+' (marlowe/src/Language/Marlowe/Scripts.hs:12-14; typed as a spending
+' validator in marlowe/test/response-to-audit-report.md:2071-2090) --
+' a second spending boundary outside this single-validator stand-in,
+' a recorded gap (ABA-20 capability gap, not a purpose gap). The
+' role-token mint (:25-32) stays a minting-purpose gap.
 '
 ' The pinned semantics modules fix the on-chain algebra (the Plutus
 ' validator wrapper itself is outside this snapshot; the row's policy is
