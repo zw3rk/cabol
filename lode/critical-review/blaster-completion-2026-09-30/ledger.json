@@ -124,10 +124,11 @@
         "Makefile",
         ".github/workflows/ci.yml"
       ],
-      "status": "running",
-      "resultCommit": null,
-      "verdict": null,
-      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d"
+      "status": "integrated",
+      "resultCommit": "c600838e2f0d98686edabb45698cf9a7da83e534",
+      "verdict": "ACCEPT (supervisor diff review + reproduction; union checks green)",
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d",
+      "integratedCommit": "ee3ac433f"
     },
     "C1": {
       "wo": null,
@@ -177,10 +178,11 @@
       "acl": [
         "scripts/test_blaster_evidence_mutation.py"
       ],
-      "status": "running",
-      "resultCommit": null,
-      "verdict": null,
-      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d"
+      "status": "integrated",
+      "resultCommit": "aaa4f74f0cce80be4b0abbb260c14d258b9c8642 + aa19ae9d28830b6c37a9888c85844a7c7d09ebe9",
+      "verdict": "ACCEPT (supervisor diff review + reproduction; union checks green)",
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d",
+      "integratedCommit": "19171d2e6 + 8b0672df1"
     },
     "D1": {
       "wo": null,
@@ -218,10 +220,11 @@
       "wo": "WO-F.md",
       "base": "63d748531",
       "branch": "blaster/f-driver-20260930",
-      "status": "running",
-      "resultCommit": null,
-      "verdict": null,
-      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d"
+      "status": "integrated",
+      "resultCommit": "29425baaad7289058b572ba45b0d1381b0ea43f9 + 249687b3ed447ecc0486d86c9a52ef17d54a6218",
+      "verdict": "ACCEPT (supervisor diff review + reproduction; union checks green)",
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d",
+      "integratedCommit": "bde622baa + 19aa471b9"
     },
     "C-INT": {
       "wo": "WO-C-INT.md",
@@ -239,6 +242,25 @@
       "resultCommit": "e5fe02213b7f39b90a01e26e6a4f41a6fda94524",
       "verdict": "ACCEPT (union battery green post-integration; registry regenerated honestly 0/24)",
       "integratedCommit": "945afa34a"
+    },
+    "C-INT2": {
+      "wo": "WO-C-INT2.md",
+      "model": "GLM-5.3-Flash",
+      "base": "21c31f020",
+      "branch": "blaster/cint2-20260930",
+      "worktree": "cabol-blaster-cint2-20260930",
+      "acl": [
+        "scripts/blaster_provenance.py",
+        "scripts/blaster_status.py",
+        "scripts/test_blaster_evidence_mutation.py",
+        "scripts/test_blaster_provenance_v2_unit.py",
+        "scripts/test_blaster_status_v3_unit.py",
+        "scripts/test_blaster_status_fixtures/"
+      ],
+      "status": "running",
+      "workflowRun": "dwfrun-1a21c583-4e4d-4e5f-94e5-160a30e00f3e",
+      "resultCommit": null,
+      "verdict": null
     }
   },
   "rows": [
