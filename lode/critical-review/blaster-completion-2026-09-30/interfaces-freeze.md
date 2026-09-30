@@ -233,9 +233,12 @@ Roles and per-role transitive-axiom rules (checked live at B5 via
 ## 6. Per-row timeout and profile authority
 
 `test/blaster_prep_cek/ctf-matrix.tsv` is the single committed authority
-(label, profile, cap): 19× `plain 1200`; `ctf-06`/`ctf-09`
-`legacy-list 1200`; `ctf-07` `legacy-list 3600`; `bank-04`
-`legacy-list-data-only 1200`; `bank-13` `plain 3600`. Drivers consume it;
+(label, profile, cap). **Wave-H measured amendment (2026-09-30):** uniform
+`3600` caps on every row (profiles unchanged) — the qualification-era
+`1200` caps were calibrated for prepared-CEK cells, not full Theorems
+proofs: three rows timed out mid-proof at 1200 s in the first campaign pass
+(ctf-02/03/04, attempts preserved), the pre-campaign direct driver ran an
+1800 s blanket, and the Makefile's heaviest rows measure ~3600 s. Drivers consume it;
 no driver may export a blanket `BLASTER_LAKE_TIMEOUT_SECONDS` default ahead
 of it. Cap validation reads `ctf-matrix.tsv` in both drivers (prep-CEK
 matrix: the existing validator; direct matrix: the B-CAP reader asserting

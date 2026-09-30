@@ -378,8 +378,24 @@ def _declaration_axioms(log_text: str) -> dict[str, list[str]]:
     only mixed or conflicting listings are rejected. The declared set — and so
     the ``declarationSetDigest`` — is the sorted set of axiom names.
     """
-    decls: dict[str, list[str]] = {}
+    # Lean wraps long axiom lists across lines (Wave-H smoke finding #7:
+    # '[propext,\n Classical.choice,\n …]' failed as "partial"). Join any
+    # unterminated listing with its continuation lines before parsing — a
+    # listing opened but never closed within the log is still partial.
+    logical: list[tuple[int, str]] = []
     for lineno, line in enumerate(log_text.splitlines(), 1):
+        if logical:
+            prev_no, prev_line = logical[-1]
+            dep = DEPENDS_ON.search(prev_line)
+            rest = dep.group(2) if dep else ""
+            no_ax = NO_AXIOMS.search(prev_line)
+            if dep and not (rest.strip().startswith("[") and rest.strip().endswith("]")):
+                logical[-1] = (prev_no, prev_line + " " + line.strip())
+                continue
+            _ = no_ax
+        logical.append((lineno, line))
+    decls: dict[str, list[str]] = {}
+    for lineno, line in logical:
         no_ax = NO_AXIOMS.search(line)
         if no_ax:
             name = no_ax.group(1)

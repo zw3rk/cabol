@@ -183,7 +183,7 @@ class ScratchRepo:
             )
         elif tamper == "nonint":
             text = text.replace(
-                "ctf-04-tipjar\tplain\t1200", "ctf-04-tipjar\tplain\tsoon"
+                "ctf-04-tipjar\tplain\t3600", "ctf-04-tipjar\tplain\tsoon"
             )
         (self.repo / "test/blaster_prep_cek").mkdir(parents=True, exist_ok=True)
         (self.repo / "test/blaster_prep_cek/ctf-matrix.tsv").write_text(
@@ -740,7 +740,7 @@ class CampaignTests(unittest.TestCase):
         for fid, cap, profile, legacy in (
             ("ctf-07-multisig-treasury-v2", "3600", "legacy-list", "1"),
             ("bank-13-almost-there", "3600", "plain", "unset"),
-            ("ctf-04-tipjar", "1200", "plain", "unset"),
+            ("ctf-04-tipjar", "3600", "plain", "unset"),
         ):
             with self.subTest(row=fid):
                 proc = self.run_driver("--rows", fid)
@@ -886,7 +886,7 @@ class CampaignTests(unittest.TestCase):
             self.assertIn(field, attempt, f"attempt field {field} missing")
         self.assertEqual(attempt["n"], 1)
         self.assertEqual(attempt["profile"], "plain")
-        self.assertEqual(attempt["capSeconds"], 1200)
+        self.assertEqual(attempt["capSeconds"], 3600)
         self.assertEqual(attempt["exitCode"], 0)
         self.assertEqual(attempt["outcome"], "Valid")
         self.assertIn(make_target(fid), attempt["command"])
@@ -1057,7 +1057,7 @@ class CampaignTests(unittest.TestCase):
         )
         caps = [line.split("\t")[0] for line in rlt]
         self.assertEqual(
-            caps, ["1200", "1200", "1200"], "TSV cap on every heavy step"
+            caps, ["3600", "3600", "3600"], "TSV cap on every heavy step"
         )
         self.assertIn(
             "print_blaster_product_axioms.sh", rlt[2], "live-check bounded"
@@ -1331,12 +1331,12 @@ class CampaignTests(unittest.TestCase):
         # live-check alike — is routed through run_lake_timeout.sh with
         # the TSV cap (G4 P2-1).
         self.assertEqual(len(rlt), 2)
-        self.assertEqual(rlt[0].split("\t")[0], "1200")
-        self.assertEqual(rlt[1].split("\t")[0], "1200")
+        self.assertEqual(rlt[0].split("\t")[0], "3600")
+        self.assertEqual(rlt[1].split("\t")[0], "3600")
         self.assertIn("print_blaster_product_axioms.sh", rlt[1])
         make = self.scratch.record_lines("make.tsv")
         self.assertEqual(len(make), 1)
-        self.assertEqual(make[0].split("\t")[1], "1200")
+        self.assertEqual(make[0].split("\t")[1], "3600")
         # The make invocation itself is the rlt-exec'd command.
         self.assertIn(make_target(fid), rlt[0])
 

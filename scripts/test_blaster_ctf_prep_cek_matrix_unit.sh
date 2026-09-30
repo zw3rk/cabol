@@ -44,10 +44,10 @@ cardano_ctf_mappings | cut -d '|' -f1 > "$mapped"
 diff -u "$mapped" "$labels" || fail "matrix labels/order differ from all 24 committed CTF mappings"
 
 [ "$(wc -l < "$MATRIX" | tr -d ' ')" -eq 24 ] || fail "matrix TSV must have exactly 24 rows"
-[ "$(awk -F '\t' '$2 == "plain" && $3 == "1200" { n++ } END { print n+0 }' "$MATRIX")" -eq 19 ] || fail "unexpected plain/1200 row count"
-[ "$(awk -F '\t' '$2 == "legacy-list" && $3 == "1200" { n++ } END { print n+0 }' "$MATRIX")" -eq 2 ] || fail "unexpected legacy-list/1200 row count"
+[ "$(awk -F '\t' '$2 == "plain" && $3 == "3600" { n++ } END { print n+0 }' "$MATRIX")" -eq 20 ] || fail "unexpected plain/3600 row count (19 former-1200 + bank-13; Wave-H measured amendment)"
+[ "$(awk -F '\t' '$2 == "legacy-list" && $3 == "3600" { n++ } END { print n+0 }' "$MATRIX")" -eq 3 ] || fail "unexpected legacy-list/3600 row count (ctf-06/07/09; Wave-H measured amendment)"
 grep -Fqx $'ctf-07-multisig-treasury-v2\tlegacy-list\t3600' "$MATRIX" || fail "CTF-07 profile or cap drifted"
-grep -Fqx $'bank-04-lifecycle\tlegacy-list-data-only\t1200' "$MATRIX" || fail "bank-04 profile or cap drifted"
+grep -Fqx $'bank-04-lifecycle\tlegacy-list-data-only\t3600' "$MATRIX" || fail "bank-04 profile or cap drifted (Wave-H measured amendment)"
 grep -Fqx $'bank-13-almost-there\tplain\t3600' "$MATRIX" || fail "bank-13 profile or cap drifted"
 
 BLASTER_NIX_DEPS=/sealed/nix-deps \
@@ -72,9 +72,9 @@ awk -F '\t' \
   END { exit bad }
 ' "$record" || fail "fake driver observed an unsealed product control"
 
-[ "$(awk -F '\t' '$2 == "plain" && $3 == "1200" && $4 == "unset" && $5 == "unset" { n++ } END { print n+0 }' "$record")" -eq 19 ] || fail "plain profile leaked legacy variables"
+[ "$(awk -F '\t' '$2 == "plain" && $3 == "3600" && $4 == "unset" && $5 == "unset" { n++ } END { print n+0 }' "$record")" -eq 20 ] || fail "plain profile leaked legacy variables (20 plain rows after the Wave-H amendment)"
 grep -Fqx $'ctf-07-multisig-treasury-v2\tlegacy-list\t3600\t1\tunset\t0\t1\t'"$REPO_ROOT/_build/default/src/cabol.exe"$'\t'"$REPO_ROOT/scripts/run_blaster_manifest.sh"$'\t'"$expected_targets"$'\t3\t10000\t10\tunset\t/sealed/proof-tools\t/sealed/proof-tools/bin/lake\tunset\tunset' "$record" || fail "CTF-07 sealed environment drifted"
-grep -Fqx $'bank-04-lifecycle\tlegacy-list-data-only\t1200\t1\t1\t0\t1\t'"$REPO_ROOT/_build/default/src/cabol.exe"$'\t'"$REPO_ROOT/scripts/run_blaster_manifest.sh"$'\t'"$expected_targets"$'\t3\t10000\t10\tunset\t/sealed/proof-tools\t/sealed/proof-tools/bin/lake\tunset\tunset' "$record" || fail "bank-04 sealed environment drifted"
+grep -Fqx $'bank-04-lifecycle\tlegacy-list-data-only\t3600\t1\t1\t0\t1\t'"$REPO_ROOT/_build/default/src/cabol.exe"$'\t'"$REPO_ROOT/scripts/run_blaster_manifest.sh"$'\t'"$expected_targets"$'\t3\t10000\t10\tunset\t/sealed/proof-tools\t/sealed/proof-tools/bin/lake\tunset\tunset' "$record" || fail "bank-04 sealed environment drifted"
 
 # WO-B-ENV positive: the approved Nix proof-tool identity and its matching
 # Lake must cross the sealed boundary byte-identical in every one of the 24

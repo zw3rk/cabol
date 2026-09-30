@@ -134,33 +134,36 @@ BANK_NUM = {
     "bank-10-transfer": "10",
 }
 
-# Frozen per-row authority (interfaces-freeze.md §6): 19x plain 1200,
-# ctf-06/ctf-09 legacy-list 1200, ctf-07 legacy-list 3600, bank-04
-# legacy-list-data-only 1200, bank-13 plain 3600.
+# Frozen per-row authority (interfaces-freeze.md §6, Wave-H measured
+# amendment): uniform 3600s caps — the qualification-era 1200s caps were
+# calibrated for prepared-CEK cells, not full Theorems proofs (three rows
+# timed out mid-proof at 1200s in the first campaign pass; the pre-campaign
+# direct driver ran a 1800s blanket; Makefile's heaviest rows measure
+# ~3600s). Profiles unchanged.
 FROZEN_MATRIX = {
-    "ctf-01-sell-nft": ("plain", 1200),
-    "ctf-02-vesting": ("plain", 1200),
-    "ctf-03-multisig-treasury": ("plain", 1200),
-    "ctf-04-tipjar": ("plain", 1200),
-    "ctf-05-purchase-offer": ("plain", 1200),
-    "ctf-06-tipjar-v2": ("legacy-list", 1200),
+    "ctf-01-sell-nft": ("plain", 3600),
+    "ctf-02-vesting": ("plain", 3600),
+    "ctf-03-multisig-treasury": ("plain", 3600),
+    "ctf-04-tipjar": ("plain", 3600),
+    "ctf-05-purchase-offer": ("plain", 3600),
+    "ctf-06-tipjar-v2": ("legacy-list", 3600),
     "ctf-07-multisig-treasury-v2": ("legacy-list", 3600),
-    "ctf-08-lending": ("plain", 1200),
-    "ctf-09-multisig-treasury-v3": ("legacy-list", 1200),
-    "ctf-10-king-of-cardano": ("plain", 1200),
-    "bank-00-core-invariant": ("plain", 1200),
-    "bank-01-deposit": ("plain", 1200),
-    "bank-02-mutual-exclusion": ("plain", 1200),
-    "bank-03-increase-balance": ("plain", 1200),
-    "bank-04-lifecycle": ("legacy-list-data-only", 1200),
-    "bank-05-misconfiguration": ("plain", 1200),
-    "bank-06-free-mint": ("plain", 1200),
-    "bank-07-no-mint-no-problem": ("plain", 1200),
-    "bank-08-self-collision": ("plain", 1200),
-    "bank-09-twin-bank": ("plain", 1200),
-    "bank-10-transfer": ("plain", 1200),
-    "bank-11-cheques": ("plain", 1200),
-    "bank-12-free-pass": ("plain", 1200),
+    "ctf-08-lending": ("plain", 3600),
+    "ctf-09-multisig-treasury-v3": ("legacy-list", 3600),
+    "ctf-10-king-of-cardano": ("plain", 3600),
+    "bank-00-core-invariant": ("plain", 3600),
+    "bank-01-deposit": ("plain", 3600),
+    "bank-02-mutual-exclusion": ("plain", 3600),
+    "bank-03-increase-balance": ("plain", 3600),
+    "bank-04-lifecycle": ("legacy-list-data-only", 3600),
+    "bank-05-misconfiguration": ("plain", 3600),
+    "bank-06-free-mint": ("plain", 3600),
+    "bank-07-no-mint-no-problem": ("plain", 3600),
+    "bank-08-self-collision": ("plain", 3600),
+    "bank-09-twin-bank": ("plain", 3600),
+    "bank-10-transfer": ("plain", 3600),
+    "bank-11-cheques": ("plain", 3600),
+    "bank-12-free-pass": ("plain", 3600),
     "bank-13-almost-there": ("plain", 3600),
 }
 

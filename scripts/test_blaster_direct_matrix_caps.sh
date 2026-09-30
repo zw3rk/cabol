@@ -153,13 +153,13 @@ invoke "$DRIVER" "$P04" BLASTER_DIRECT_CASES=ctf-04-tipjar \
 rc=$?
 set -e
 [ "$rc" -eq 0 ] || fail "ctf-04 invocation exited $rc; stderr: $(cat "$SCRATCH/caps/p04.stderr")"
-[ "$(record_field_for test-blaster-ctf-04-nix 2)" = "1200" ] ||
-  fail "ctf-04 (plain) recorded BLASTER_LAKE_TIMEOUT_SECONDS '$(record_field_for test-blaster-ctf-04-nix 2)', expected 1200"
+[ "$(record_field_for test-blaster-ctf-04-nix 2)" = "3600" ] ||
+  fail "ctf-04 (plain) recorded BLASTER_LAKE_TIMEOUT_SECONDS '$(record_field_for test-blaster-ctf-04-nix 2)', expected 3600"
 [ "$(record_field_for test-blaster-ctf-04-nix 4)" = "unset" ] ||
   fail "ctf-04 (plain) leaked legacy-list profile env '$(record_field_for test-blaster-ctf-04-nix 4)'"
 grep -q "write_blaster_evidence_receipt.py" "$PHASE_PY" ||
   fail "no receipt-writer invocation recorded for the caps runs"
-ok "plain row ran with BLASTER_LAKE_TIMEOUT_SECONDS=1200 and receipts were requested"
+ok "plain row ran with BLASTER_LAKE_TIMEOUT_SECONDS=3600 and receipts were requested"
 
 # ---------------------------------------------------------------------------
 # 2. Negative (grep-level regression): a blanket default timeout export must
@@ -201,7 +201,7 @@ ok "cap-tampered TSV (ctf-07 3600->1800) fails closed naming ctf-07-multisig-tre
 # (b) unknown-row tamper: append a ghost row
 new_phase "$SCRATCH/tamper/unknown"
 cp "$COMMITTED_TSV" "$TREPO/test/blaster_prep_cek/ctf-matrix.tsv"
-printf 'bank-99-ghost\tplain\t1200\n' >> "$TREPO/test/blaster_prep_cek/ctf-matrix.tsv"
+printf 'bank-99-ghost\tplain\t3600\n' >> "$TREPO/test/blaster_prep_cek/ctf-matrix.tsv"
 TOUT=$SCRATCH/tamper/unknown/out
 set +e
 invoke "$TREPO_DRIVER" "$TOUT" >"$TOUT.stdout" 2>"$TOUT.stderr"
