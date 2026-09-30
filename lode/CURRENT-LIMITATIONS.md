@@ -1,12 +1,42 @@
 # CABOL — Current Limitations (Midnight/ZKIR)
 
-**As of:** 2026-09-30 (post R12/R13; readiness inventory 12/12 Green,
-suite 709/709 exit 0, first honest `officialZkir:true`)
+**As of:** 2026-09-30 (post R12/R13 + devnet deploy spike; readiness
+inventory 12/12 Green, suite 709/709 exit 0, first honest
+`officialZkir:true`, first live devnet deployment)
 **Scope:** what Midnight/ZKIR cannot do at HEAD, the exact blocker for
 each, and the condition that unblocks it. Machine-pinned source of truth:
 `src/midnight/mzkr_readiness_inventory.ml` (`state_data` known-gaps);
 execution history: `lode/MIDNIGHT_NEXT.md`; status matrix:
 `lode/STATE.md`. For Cardano/UPLC limitations see `lode/GAPS.md`.
+
+---
+
+## 0. Resolved 2026-09-30 — network submission leg (deploy + call + readback)
+
+The last open mile — "CABOL compiles to Midnight artifacts but nothing
+assembles/submits transactions" — is closed for the Compact-managed
+route, demonstrated end-to-end on a local devnet:
+`lode/critical-review/midnight-devnet-deploy-2026-09-30/` (WORK-ORDER +
+EVIDENCE + harness). `privacy_bulletin_board.cabol` → CABOL compile with
+the `CABOL_MIDNIGHT_COMPACTC` handoff → compactc 0.31.1 → midnight-js
+4.0.4 + wallet-sdk 3.0.0 against a local docker devnet (node 0.22.3,
+indexer 4.0.1, proof-server 8.0.3): deploy at block 107, POST-MESSAGE
+positive (block 111) and negative (`BB-POST-001`, state unchanged),
+CLEAR-MESSAGE (block 115), with full state readbacks after each step.
+
+Reproduction notes that supersede the April compatibility matrix:
+compactc 0.31.1 output hard-requires **compact-runtime 0.16.0** (0.15.0
+throws `Version mismatch: compiled code expects 0.16.0`); genesis-seed
+wallet derivation needs `wallet-sdk-hd`; the npm line resolves
+transitively to ledger-v8 8.1.2 / onchain-runtime 3.1.1. Full deviation
+record in the dossier EVIDENCE.md §6.
+
+Remaining caveats: demonstrated on the local devnet only —
+Preview/Preprod/Mainnet are endpoint-configuration changes, not new
+code. The direct-ZKIR route (bypassing compactc) still has no
+submission path: midnight-js consumes compactc-produced JS executors,
+so direct-ZKIR submission would require hand-assembled ledger-v8
+transaction envelopes. Not planned.
 
 ---
 
