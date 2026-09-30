@@ -64,6 +64,21 @@ dynamic-workflow `subagent_model` (`moonshot-kimi/k3`); GLM-5.3 remains the
 fallback if Kimi is unavailable; do not silently fall back to the session
 model for a review that names its reviewer model.
 
+## Fourth review-provider substitution — 2026-09-28 (GLM-5.3 for the W3-r1 remainder)
+
+The Kimi allowance was exhausted mid–W3-round-1 (two `auth_failed` stops on
+2026-09-28; a minimal probe confirmed host-wide rejection). The user directed:
+**"Let's try to dispatch them via GLM-5.3 (not flash)!"** — i.e.
+`account:zai-individual-coding-plan/GLM-5.3` (max) for the remaining 91 W3 r1
+cells. The 29 cells already reviewed by Kimi (CU-013/014/016/020/035 ×5 and
+CU-048 ×4) keep their Kimi dossiers; provenance stays mixed and is recorded
+honestly per dossier (Kimi dossiers say moonshot-kimi/k3, GLM dossiers say
+GLM-5.3 — never misstate). Review laws unchanged: fresh context per review,
+reviewer never the author, verdicts ACCEPT | REVISE | REJECT with evidence.
+This also covers the queued defect-remediation per-WO reviews, whose packet
+§2 already names GLM-5.3 as the fallback when Kimi is unavailable. If Kimi's
+allowance resets and the user directs a return, record it here first.
+
 ## Completion-campaign test scheduling — 2026-09-08
 
 The supervisor directed resource control after measured host load reached
