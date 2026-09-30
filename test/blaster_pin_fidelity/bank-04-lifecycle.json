@@ -5,10 +5,12 @@
     "scriptContextRedeemer",
     "scriptContextScriptInfo",
     "scriptContextTxInfo",
+    "txInfoFee",
     "txInfoInputs",
-    "txInfoOutputs"
+    "txInfoOutputs",
+    "txInfoReferenceInputs"
   ],
-  "universalLiftPresent": false,
-  "coverage": "uncovered",
+  "universalLiftPresent": true,
+  "coverage": "lifted",
   "source": "test/blaster_bank04_deep_pin/PinnedConversion.lean"
 }

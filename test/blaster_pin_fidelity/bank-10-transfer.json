@@ -11,7 +11,7 @@
     "txInfoReferenceInputs",
     "txInfoSignatories"
   ],
-  "universalLiftPresent": false,
-  "coverage": "uncovered",
+  "universalLiftPresent": true,
+  "coverage": "lifted",
   "source": "test/blaster_bank10_deep_pin/PinnedConversion.lean"
 }
