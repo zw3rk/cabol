@@ -12,10 +12,10 @@
   "baselineProductClosed": "0/24",
   "proofRevision": null,
   "productClosedNow": "0/24",
-  "interfacesFrozen": "interfaces-freeze.md v1 (2026-09-30)",
+  "interfacesFrozen": "interfaces-freeze.md v1.1 (2026-09-30)",
   "gates": {
     "G1-dag-interfaces": {
-      "status": "pending"
+      "status": "ACCEPT (r2, muse 1.4.0 max, worktree at b470f4a9a; 6 P3 polish applied post-acceptance)"
     },
     "G2-evidence": {
       "status": "pending"

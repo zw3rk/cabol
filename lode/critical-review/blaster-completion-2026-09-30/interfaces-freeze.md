@@ -1,7 +1,7 @@
 # Frozen shared interfaces — Blaster completion campaign 2026-09-30
 
 Status: **FROZEN v1.1** (controller-authored, Stage A; amended after Muse G1
-REVISE — P1-1/P1-2/P1-3, P2-4…P2-10, P3-1/3/6 applied). Workers implement
+REVISE — P1-1/P1-2/P1-3, P2-4…P2-10, P3-1…P3-6 applied). Workers implement
 these shapes exactly; any proposed change is a controller decision followed
 by a dossier amendment, never a worker-side invention. References:
 `lode/BLASTER_NEXT.md` B1/B2/B5, `test/blaster_evidence/README.md`,
@@ -30,9 +30,11 @@ Rules:
   digest is sealed (live re-hash only when the recorded path still exists).
 - `generatorRevision.gitRevision` is the HEAD of the repository containing the
   runner at stamp time; `dirty` is true when `git status --porcelain
-  -- scripts src test flake.nix flake.lock` reports ANY entry, tracked or
-  untracked (an untracked file under a proof-relevant path counts). If git
-  metadata is unavailable, `unknown` + `dirty: true`.
+  -- Makefile scripts src test flake.nix flake.lock` reports ANY entry,
+  tracked or untracked (an untracked file under a proof-relevant path counts;
+  `Makefile` included because §6 locates the direct-path profile→env mapping
+  in per-fixture Make targets). If git metadata is unavailable, `unknown` +
+  `dirty: true`.
 - **Closure eligibility (implemented by C2 in `blaster_status.py`):**
   `toolIdentity.generatorRevision.gitRevision` MUST equal the campaign
   `proofRevision` in `ledger.json` and `dirty` MUST be `false`; `unknown`
@@ -88,25 +90,6 @@ Classification law in `blaster_status.py`:
   zero extras), with a C4 negative. The same refusal applies to UL-evidence
   runs (§3.1).
 
-### 3.1 Runner/provenance/validation split (C1/C2 boundary — Muse G1 P1-1)
-
-Evidence-bearing targets are exactly `*.Theorems` (product) and
-`CabolBlaster.UniversalLift` (UL). C1 extends `provenance_required`,
-prior-object removal (delete prior `UniversalLift.olean`/`.ilean` on
-UL-evidence runs), mandatory `BLASTER_NIX_PROOF_TOOLS` resolution, and
-`build_completion` (accept `CabolBlaster.UniversalLift` as the evidence
-target; `theoremObject` = the fresh UniversalLift `.olean`) to the UL target;
-no other target may emit a stamp or completion, with a C4 negative per case.
-The UL-evidence project is the generated project plus the copied-in committed
-deep-pin modules; C1 extends the stamp with a `deepPin` section
-`{bank, moduleDigests:{name:sha256}, closureDigest}` over the copied modules;
-the receipt's `deepPinClosure` MUST equal the stamp's `closureDigest`, and
-status re-verifies every module digest live against `test/blaster_bankNN_deep_pin/`.
-The runner allowlists exactly `CabolBlaster.UniversalLift` as the UL-evidence
-target (no manifest edit, no generator change) and refuses
-`BLASTER_ALLOW_EXTRA_TARGETS=1` on any evidence-bearing run; status rejects
-sealed completions whose `targets` contain a non-manifest-declared target.
-
 ## 3. UniversalLift receipt v2 (universallift-rebuild-v2)
 
 `test/blaster_evidence/<id>-universallift.json` moves from the trusted-digest
@@ -152,6 +135,25 @@ Research/probe modules (bank-09 ObsCongruenceProbe*) are IN the sealed
 closure (they are committed tree contents) but carry no product obligation;
 the `deepPin.closureDigest` covers exactly the required set above.
 
+### 3.1 Runner/provenance/validation split (C1/C2 boundary — Muse G1 P1-1)
+
+Evidence-bearing targets are exactly `*.Theorems` (product) and
+`CabolBlaster.UniversalLift` (UL). C1 extends `provenance_required`,
+prior-object removal (delete prior `UniversalLift.olean`/`.ilean` on
+UL-evidence runs), mandatory `BLASTER_NIX_PROOF_TOOLS` resolution, and
+`build_completion` (accept `CabolBlaster.UniversalLift` as the evidence
+target; `theoremObject` = the fresh UniversalLift `.olean`) to the UL target;
+no other target may emit a stamp or completion, with a C4 negative per case.
+The UL-evidence project is the generated project plus the copied-in committed
+deep-pin modules; C1 extends the stamp with a `deepPin` section
+`{bank, moduleDigests:{name:sha256}, closureDigest}` over the copied modules;
+the receipt's `deepPinClosure` MUST equal the stamp's `closureDigest`, and
+status re-verifies every module digest live against `test/blaster_bankNN_deep_pin/`.
+The runner allowlists exactly `CabolBlaster.UniversalLift` as the UL-evidence
+target (no manifest edit, no generator change) and refuses
+`BLASTER_ALLOW_EXTRA_TARGETS=1` on any evidence-bearing run; status rejects
+sealed completions whose `targets` contain a non-manifest-declared target.
+
 ## 4. Theorem-role axiom policy v2 (cabol.blaster.axiom-policy/v2)
 
 Roles and per-role transitive-axiom rules (checked live at B5 via
@@ -173,8 +175,11 @@ Roles and per-role transitive-axiom rules (checked live at B5 via
   --theorem <qualified-id> --role <role> --policy
   scripts/blaster_axiom_policy.json --out <log>` under
   `scripts/run_lake_timeout.sh`; the per-row product-final `<qualified-id>` is
-  that fixture's manifest `sourceTheorems[].theorem`; exit 0 plus a complete
-  `depends on` axioms listing matching the role allowlist is required.
+  `leanTheorem.module + '.' + leanTheorem.name` of that fixture's manifest
+  `sourceTheorems` entry (the Lean namespace, not the CABOL
+  `theorem`-label field), failing closed unless the manifest has exactly one
+  such entry; exit 0 plus a complete `depends on` axioms listing matching the
+  role allowlist is required.
 - Every live check requires: complete expected declaration set, process exit
   0, reviewed role allowlist. Missing/partial/unexpected-axiom/failed output
   fails the gate. Each check log is retained and bound (declaration set

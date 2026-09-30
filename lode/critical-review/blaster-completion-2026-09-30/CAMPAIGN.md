@@ -33,7 +33,7 @@ A freeze baseline + interfaces (this dossier) ── Muse G1
 | B-ENV | prep-CEK matrix proof-tool env handoff (`env -i` whitelist) + paired tests | `test/blaster_prep_cek/run_ctf_matrix.sh`, `scripts/test_blaster_ctf_prep_cek_matrix_unit.sh`, `test/blaster_prep_cek/fake_ctf_driver.sh` | `blaster/benv-20260930` @ `~/Projects/zw3rk/cabol-blaster-benv-20260930` | `81e95a325` | Flash | pending |
 | B-HB | heartbeat + flake pin source-path repairs (facade → real sources) | `scripts/test_blaster_product_integrity_structural.sh`, `flake.nix` | `blaster/bhb-20260930` @ `~/Projects/zw3rk/cabol-blaster-bhb-20260930` | `81e95a325` | Flash | pending |
 | B-CAP | direct-matrix cap enforcement + per-attempt logs/workspaces | `scripts/test_blaster_direct_matrix.sh`, new `scripts/test_blaster_direct_matrix_caps.sh` | `blaster/bcap-20260930` @ `~/Projects/zw3rk/cabol-blaster-bcap-20260930` | `81e95a325` | Flash | pending |
-| B-ID | generator-identity keep/diff/baseline-reconstruct tooling | `scripts/test_blaster_generator_identity.py`, new unit test | `blaster/bid-20260930` | `bbb008a4a` | Flash | pending |
+| B-ID | generator-identity keep/diff/baseline-reconstruct tooling | `scripts/test_blaster_generator_identity.py`, new unit test | `blaster/bid-20260930` | `81e95a325` | Flash | pending |
 | B-FAST | `test-blaster-fast` aggregate + hermetic/integration split + CI | `Makefile`, `.github/workflows/ci.yml` (sole owner) | `blaster/bfast-20260930` | post-B-integration HEAD | Flash | pending |
 
 Shared-hotspot ownership: `Makefile`, `flake.nix`, `.github/workflows/ci.yml`
@@ -97,6 +97,13 @@ REVISE → corrective WOs + fresh re-review; REJECT → stop dependent stage.
   disjoint ACLs and host headroom.
 
 ## Status log
+
+- 2026-09-30 Muse G1-r2 (fresh session, max reasoning, worktree at
+  `b470f4a9a`): **ACCEPT** — all round-1 P1/P2 resolved; 6×P3 polish
+  applied post-acceptance (base-string alignment, ledger v1.1 tag,
+  --theorem qualified-id namespace fix, §3.1 placement, applied-list
+  precision, Makefile added to §1 dirty paths). Gate G1 CLOSED.
+  Verbatim review under `muse/g1-r2/`.
 
 - 2026-09-30 Stage A: baseline recorded (0/24, drift+vacuity green); dossier
   created; interfaces frozen (`interfaces-freeze.md`); Wave-B WOs authored;

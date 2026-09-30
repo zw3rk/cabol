@@ -1,8 +1,9 @@
 // Wave B — four parallel fast-gate repair lanes (campaign blaster-completion-2026-09-30)
 // Workers: GLM-5.3-Flash (set via CreateWorkflow subagent_model at submission) in
-// isolated task worktrees. Controller-owned checks verify ACL compliance, commit
-// trailers, and a non-empty diff before the lane's primary gate re-runs each WO's
-// verification command deterministically. Up to two supervised fix rounds per lane.
+// isolated task worktrees. Controller-owned checks verify ACL compliance (committed
+// AND working-tree state), commit trailers, and a non-empty diff before the lane's
+// primary gate re-runs each WO's verification command deterministically. One ACL
+// fix round plus up to two gate fix rounds per lane.
 
 interface WorkerReport {
   /** Full SHAs of the commits made on the task branch (may be empty when blocked). */
@@ -38,7 +39,24 @@ interface LaneSpec {
 const BASE = "81e95a325";
 const DOSSIER = "lode/critical-review/blaster-completion-2026-09-30";
 const CONTROLLER_REPO = "/Users/angerman/Projects/zw3rk/cabol";
-const FORBIDDEN_TRAILERS = ["co-authored-by:", "generated-by:", "assisted-by:"];
+const FORBIDDEN_TRAILER_RES: RegExp[] = [
+  /^\s*co-authored-by:/im,
+  /^\s*generated-by:/im,
+  /^\s*assisted-by:/im,
+];
+
+/** Normalize a worker report so later interpolation can never print undefined. */
+function normalizeReport(r: WorkerReport): WorkerReport {
+  const safe: WorkerReport = {
+    commits: Array.isArray(r?.commits) ? r.commits : [],
+    verdict: r?.verdict === "implemented" || r?.verdict === "blocked" ? r.verdict : "failed",
+    summary: typeof r?.summary === "string" ? r.summary : "",
+    verification: Array.isArray(r?.verification) ? r.verification : [],
+    redGreen: typeof r?.redGreen === "string" ? r.redGreen : "",
+    risks: typeof r?.risks === "string" ? r.risks : "",
+  };
+  return safe;
+}
 
 const LANES: LaneSpec[] = [
   {
@@ -129,7 +147,7 @@ function askText(spec: LaneSpec): string {
     `(git -C ${spec.worktree} diff ${BASE}..HEAD) and confirm every changed file is inside`,
     `your ACL; then make one or more clean semantic commits on the task branch.`,
     ``,
-    `Controller amendment to your work order: ${spec.addendum}`,
+    `Controller amendment to your work order${spec.addendum === "None." ? ": none." : `: ${spec.addendum}`}`,
     ``,
     `Hard constraints:`,
     `- Write ONLY inside your WO's allowed paths. Never write into ${CONTROLLER_REPO} or any other worktree.`,
@@ -149,7 +167,7 @@ function askText(spec: LaneSpec): string {
   ].join("\n");
 }
 
-/** Controller-owned ACL / trailer / non-empty-diff invariants (workers cannot write these). */
+/** Controller-owned ACL / trailer / working-tree invariants (workers cannot write these). */
 interface IntegrityCheck {
   ok: boolean;
   detail: string;
@@ -167,16 +185,35 @@ async function integrityChecks(spec: LaneSpec): Promise<IntegrityCheck> {
   if (diffFiles.length === 0) return { ok: false, detail: "empty diff: no commits or no changed files on the task branch" };
   const outside = diffFiles.filter((f) => !spec.acl.includes(f));
   if (outside.length > 0) return { ok: false, detail: `files outside ACL: ${outside.join(", ")}` };
+  // The gate executes the working tree, so the working tree must be clean of
+  // out-of-ACL tracked modifications too, and fully committed at gate time —
+  // an uncommitted gate subject would let a lane pass on unmergeable work.
+  try {
+    const wtDiff = await world.run("git", ["-C", spec.worktree, "diff", "--name-only", BASE], { timeoutMs: 60_000 });
+    if (wtDiff.exitCode !== 0) return { ok: false, detail: `working-tree diff failed (exit ${wtDiff.exitCode})` };
+    const wtFiles = wtDiff.stdout.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+    const wtOutside = wtFiles.filter((f) => !spec.acl.includes(f));
+    if (wtOutside.length > 0) return { ok: false, detail: `uncommitted tracked files outside ACL: ${wtOutside.join(", ")}` };
+  } catch (err) {
+    return { ok: false, detail: `working-tree diff could not run: ${String(err)}` };
+  }
+  try {
+    const st = await world.run("git", ["-C", spec.worktree, "status", "--porcelain"], { timeoutMs: 60_000 });
+    if (st.exitCode !== 0) return { ok: false, detail: `git status failed (exit ${st.exitCode})` };
+    const dirtyLines = st.stdout.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+    if (dirtyLines.length > 0) return { ok: false, detail: `worktree not fully committed at gate time (${dirtyLines.length} pending entr${dirtyLines.length === 1 ? "y" : "ies"}; commit or clean everything, including new files, before finishing)` };
+  } catch (err) {
+    return { ok: false, detail: `git status could not run: ${String(err)}` };
+  }
   try {
     const log = await world.run("git", ["-C", spec.worktree, "log", `--format=%B`, `${BASE}..HEAD`], { timeoutMs: 60_000 });
     if (log.exitCode !== 0) return { ok: false, detail: `git log failed (exit ${log.exitCode})` };
-    const lower = log.stdout.toLowerCase();
-    const hit = FORBIDDEN_TRAILERS.filter((t) => lower.includes(t));
-    if (hit.length > 0) return { ok: false, detail: `forbidden attribution trailers present: ${hit.join(", ")}` };
+    const hit = FORBIDDEN_TRAILER_RES.filter((re) => re.test(log.stdout));
+    if (hit.length > 0) return { ok: false, detail: `forbidden attribution trailers present: ${hit.map((r) => r.source).join(", ")}` };
   } catch (err) {
     return { ok: false, detail: `git log could not run: ${String(err)}` };
   }
-  return { ok: true, detail: `${diffFiles.length} changed file(s), all inside ACL; no forbidden trailers` };
+  return { ok: true, detail: `${diffFiles.length} changed file(s), all inside ACL; working tree clean outside ACL; no forbidden trailers` };
 }
 
 artifact.board("lanes", {
@@ -211,32 +248,33 @@ const outcomes: LaneOutcome[] = await Promise.all(
       });
       report({ lane: spec.lane, status: "working", commits: "", summary: "lane dispatched" }, "lanes");
 
-      let reportResult = await worker.ask<WorkerReport>(askText(spec));
-      if (reportResult.commits === undefined) reportResult.commits = [];
-      if (reportResult.verification === undefined) reportResult.verification = [];
-      if (reportResult.summary === undefined) reportResult.summary = "";
-      if (reportResult.redGreen === undefined) reportResult.redGreen = "";
-      if (reportResult.risks === undefined) reportResult.risks = "";
+      let reportResult = normalizeReport(await worker.ask<WorkerReport>(askText(spec)));
 
       if (reportResult.verdict === "blocked") {
         report({ lane: spec.lane, status: "blocked", commits: reportResult.commits.join(" "), summary: reportResult.summary }, "lanes");
-        return { lane: spec.lane, report: reportResult, gateExit: null, gateVerified: false, aclHeld: true, integrityDetail: "blocked before gate" };
+        return { lane: spec.lane, report: reportResult, gateExit: null, gateVerified: false, aclHeld: false, integrityDetail: "not checked (worker blocked)" };
       }
 
       // Controller-owned integrity check; one fix round for a mechanical violation.
       let integrity = await integrityChecks(spec);
       if (!integrity.ok) {
         report({ lane: spec.lane, status: "acl-fix", commits: reportResult.commits.join(" "), summary: integrity.detail }, "lanes");
-        reportResult = await worker.ask<WorkerReport>(
-          [
-            `The controller's integrity check found a violation:`,
-            integrity.detail,
-            ``,
-            `Repair it strictly within your work order (revert stray files, remove forbidden`,
-            `trailers by rewriting commits with git commit --amend / rebase, or make real commits`,
-            `if the diff was empty), then return the same JSON shape.`,
-          ].join("\n"),
+        reportResult = normalizeReport(
+          await worker.ask<WorkerReport>(
+            [
+              `The controller's integrity check found a violation:`,
+              integrity.detail,
+              ``,
+              `Repair it strictly within your work order (revert stray files, remove forbidden`,
+              `trailers by rewriting commits with git commit --amend / rebase, commit real work`,
+              `if the diff was empty), then return the same JSON shape.`,
+            ].join("\n"),
+          ),
         );
+        if (reportResult.verdict === "blocked") {
+          report({ lane: spec.lane, status: "blocked", commits: reportResult.commits.join(" "), summary: reportResult.summary }, "lanes");
+          return { lane: spec.lane, report: reportResult, gateExit: null, gateVerified: false, aclHeld: false, integrityDetail: "worker blocked during integrity fix" };
+        }
         integrity = await integrityChecks(spec);
       }
 
@@ -262,18 +300,20 @@ const outcomes: LaneOutcome[] = await Promise.all(
             break;
           }
           if (round < 2) {
-            reportResult = await worker.ask<WorkerReport>(
-              [
-                `The campaign gate re-ran your work order's primary verification command and it failed`,
-                `(exit ${gateExit === null ? "not-run" : gateExit}):`,
-                `--- stdout ---`,
-                gateStdout.slice(-4000),
-                `--- stderr ---`,
-                gateStderr.slice(-4000),
-                ``,
-                `Fix the failure strictly within your work order and ACL, re-run your verification,`,
-                `amend or add commits on the task branch, and return the same JSON shape.`,
-              ].join("\n"),
+            reportResult = normalizeReport(
+              await worker.ask<WorkerReport>(
+                [
+                  `The campaign gate re-ran your work order's primary verification command and it failed`,
+                  `(exit ${gateExit === null ? "not-run" : gateExit}):`,
+                  `--- stdout ---`,
+                  gateStdout.slice(-4000),
+                  `--- stderr ---`,
+                  gateStderr.slice(-4000),
+                  ``,
+                  `Fix the failure strictly within your work order and ACL, re-run your verification,`,
+                  `amend or add commits on the task branch, and return the same JSON shape.`,
+                ].join("\n"),
+              ),
             );
             if (reportResult.verdict === "blocked") break;
           }
@@ -299,6 +339,13 @@ const outcomes: LaneOutcome[] = await Promise.all(
   }),
 );
 
+/** Display label for integrity state: not every unchecked lane is a violation. */
+function integrityLabel(o: LaneOutcome): string {
+  if (o.aclHeld) return "held";
+  if (o.integrityDetail.startsWith("not checked") || o.integrityDetail.startsWith("worker blocked")) return "not checked";
+  return "VIOLATION";
+}
+
 const passed = outcomes.filter((o) => o.gateVerified && o.report.verdict === "implemented" && o.aclHeld);
 const blocked = outcomes.filter((o) => o.report.verdict === "blocked");
 const failed = outcomes.filter((o) => !passed.includes(o) && !blocked.includes(o));
@@ -316,7 +363,7 @@ await artifact.markdown(
       [
         `## ${o.lane} — ${passed.includes(o) ? "gate-pass" : blocked.includes(o) ? "blocked" : "gate-failed"}`,
         `- Commits: ${o.report.commits.join(", ") || "none"}`,
-        `- Integrity: ${o.aclHeld ? "held" : "VIOLATION"} (${o.integrityDetail})`,
+        `- Integrity: ${integrityLabel(o)} (${o.integrityDetail})`,
         `- Gate exit: ${o.gateExit === null ? "not-run" : o.gateExit}`,
         `- Summary: ${o.report.summary}`,
         `- Red→green: ${o.report.redGreen}`,
@@ -343,7 +390,7 @@ return {
   findings: outcomes.map((o) => ({
     where: `${o.lane} (${o.report.commits.join(" ") || "no commits"})`,
     what: o.report.summary || "no summary returned",
-    evidence: `integrity ${o.aclHeld ? "held" : "violated"}: ${o.integrityDetail}; gate exit ${o.gateExit === null ? "not-run" : o.gateExit}`,
+    evidence: `integrity ${integrityLabel(o)}: ${o.integrityDetail}; gate exit ${o.gateExit === null ? "not-run" : o.gateExit}`,
     status: passed.includes(o) ? "verified" : "unconfirmed",
     severity: passed.includes(o) ? "low" : "high",
   })),
