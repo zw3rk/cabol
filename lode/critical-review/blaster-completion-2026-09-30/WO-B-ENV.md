@@ -15,8 +15,10 @@ Incorporates `WORK-ORDER-COMMON.md` (all ten terms).
   `test/blaster_prep_cek/fake_ctf_driver.sh`
 - **Forbidden:** everything else (notably `scripts/run_blaster_manifest.sh`,
   `scripts/run_blaster_prep_cek_gate.sh`, `Makefile`, `flake.nix`).
-- **Prerequisites / dependents:** none / B-FAST; B5 qualification uses the
-  repaired matrix.
+- **Prerequisites / dependents:** controller pre-builds
+  `_build/default/src/cabol.exe` in the worktree before dispatch (done — do
+  not rebuild it, do not run dune; if it is missing, report blocked) /
+  B-FAST; B5 qualification uses the repaired matrix.
 - **Frozen interfaces:** the matrix stays a sealed executor (explicit env,
   no inherited overrides); profile set {plain, legacy-list,
   legacy-list-data-only}; caps {1200, 3600}; exactly 24 rows; per-row

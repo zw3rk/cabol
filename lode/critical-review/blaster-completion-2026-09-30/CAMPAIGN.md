@@ -19,7 +19,7 @@ A freeze baseline + interfaces (this dossier) ── Muse G1
 │   └─ C4 mutation tests after C1+C2             │
 ├─ D  theorem semantics (limited lanes, after B) ┘ G3 (semantics)
 ├─ E  generator identity (after D; tooling from B-ID) ── G5 (repin)
-├─ F  campaign driver (after C1+C2)                   ── G4 (driver)
+├─ F  campaign driver (after C1+C2+C3)              ── G4 (driver)
 └─ G  freeze proof revision (needs B,C,D,E,F all accepted) ── serial
    └─ H  proof campaign: 17 direct + 7 refinement rows (serial, bounded)
       └─ I  status regen + doc sync + final claim ── G6 (final)
@@ -29,10 +29,10 @@ A freeze baseline + interfaces (this dossier) ── Muse G1
 
 | lane | task | files (write ACL) | branch / worktree | base | model | status |
 |---|---|---|---|---|---|---|
-| B-SEL | strict `BLASTER_CTF_CASES` selector validation + regressions | `scripts/test_blaster_ctf_strict.sh`, `scripts/test_blaster_ctf_strict_driver.sh` | `blaster/bsel-20260930` @ `~/Projects/zw3rk/cabol-blaster-bsel-20260930` | `bbb008a4a` | Flash | pending |
-| B-ENV | prep-CEK matrix proof-tool env handoff (`env -i` whitelist) + paired tests | `test/blaster_prep_cek/run_ctf_matrix.sh`, `scripts/test_blaster_ctf_prep_cek_matrix_unit.sh`, `test/blaster_prep_cek/fake_ctf_driver.sh` | `blaster/benv-20260930` @ `~/Projects/zw3rk/cabol-blaster-benv-20260930` | `bbb008a4a` | Flash | pending |
-| B-HB | heartbeat + flake pin source-path repairs (facade → real sources) | `scripts/test_blaster_product_integrity_structural.sh`, `flake.nix` | `blaster/bhb-20260930` @ `~/Projects/zw3rk/cabol-blaster-bhb-20260930` | `bbb008a4a` | Flash | pending |
-| B-CAP | direct-matrix cap enforcement + per-attempt logs/workspaces | `scripts/test_blaster_direct_matrix.sh`, new `scripts/test_blaster_direct_matrix_caps.sh` | `blaster/bcap-20260930` @ `~/Projects/zw3rk/cabol-blaster-bcap-20260930` | `bbb008a4a` | Flash | pending |
+| B-SEL | strict `BLASTER_CTF_CASES` selector validation + regressions | `scripts/test_blaster_ctf_strict.sh`, `scripts/test_blaster_ctf_strict_driver.sh` | `blaster/bsel-20260930` @ `~/Projects/zw3rk/cabol-blaster-bsel-20260930` | `81e95a325` | Flash | pending |
+| B-ENV | prep-CEK matrix proof-tool env handoff (`env -i` whitelist) + paired tests | `test/blaster_prep_cek/run_ctf_matrix.sh`, `scripts/test_blaster_ctf_prep_cek_matrix_unit.sh`, `test/blaster_prep_cek/fake_ctf_driver.sh` | `blaster/benv-20260930` @ `~/Projects/zw3rk/cabol-blaster-benv-20260930` | `81e95a325` | Flash | pending |
+| B-HB | heartbeat + flake pin source-path repairs (facade → real sources) | `scripts/test_blaster_product_integrity_structural.sh`, `flake.nix` | `blaster/bhb-20260930` @ `~/Projects/zw3rk/cabol-blaster-bhb-20260930` | `81e95a325` | Flash | pending |
+| B-CAP | direct-matrix cap enforcement + per-attempt logs/workspaces | `scripts/test_blaster_direct_matrix.sh`, new `scripts/test_blaster_direct_matrix_caps.sh` | `blaster/bcap-20260930` @ `~/Projects/zw3rk/cabol-blaster-bcap-20260930` | `81e95a325` | Flash | pending |
 | B-ID | generator-identity keep/diff/baseline-reconstruct tooling | `scripts/test_blaster_generator_identity.py`, new unit test | `blaster/bid-20260930` | `bbb008a4a` | Flash | pending |
 | B-FAST | `test-blaster-fast` aggregate + hermetic/integration split + CI | `Makefile`, `.github/workflows/ci.yml` (sole owner) | `blaster/bfast-20260930` | post-B-integration HEAD | Flash | pending |
 
@@ -44,17 +44,27 @@ B-HB/B-CAP integrate; B-HB owns flake.nix). `scripts/blaster_status.py`,
 writes them. `test/test_blaster_theorem.ml` is Wave-D only.
 
 Wave C lanes (max 2–3 concurrent, trust-critical): C1 common provenance v2 +
-runner binding (`blaster_provenance.py`, `run_blaster_manifest.sh`,
-`write_blaster_evidence_receipt.py`); C2 UL receipt v2 + status eligibility
-(`blaster_status.py`, `rebuild_blaster_universal_lift.sh`); C3 axiom policy v2
-(`check_blaster_axiom_allowlist.py`, new `scripts/blaster_axiom_policy.json`,
-`print_blaster_product_axioms.sh`); C4 mutation tests (new fixtures/scripts;
-after C1+C2 accepted).
+runner binding incl. the §3.1 UL-evidence extension
+(`blaster_provenance.py`, `run_blaster_manifest.sh`,
+`write_blaster_evidence_receipt.py`); C2 UL receipt v2 + status v3/UL-v2
+eligibility + self-test rework (isolated fixtures, accept honestly-open
+registry) (`blaster_status.py`, `rebuild_blaster_universal_lift.sh`); C3 axiom
+policy v2 + the §4 live-check contract (`check_blaster_axiom_allowlist.py`,
+new `scripts/blaster_axiom_policy.json`,
+`print_blaster_product_axioms.sh`); C4 mutation tests (new
+fixtures/scripts; after C1+C2 accepted). **Integration step C-int:** after C2
+integrates, the supervisor regenerates the honestly-open registry
+(`make blaster-status`) and requires `--check-drift` green as a G2 entry
+criterion.
 
 Wave D lanes (after B-FAST; new test files, one dune-stanza edit each,
 integrated serially): D1 `OCCURS` tails ± `ASSUME VALID LEDGER CONTEXT` +
-DUMP2 removal (also `test/test_blaster_theorem.ml` scoped edit); D2 partial
-operations vs CEK; D3 Lean-keyword identifiers.
+DUMP2 removal (the DUMP2 diagnostic is formally B8 work, bundled into D1
+solely because D1 already owns the scoped `test/test_blaster_theorem.ml` edit
+— shared-hotspot efficiency, not scope creep); D2 partial operations vs CEK;
+D3 Lean-keyword identifiers. D/E/F lane ACLs are published when their WOs are
+authored; the B-ID WO is authored before Wave-C dispatch (E depends on its
+tooling). Three lanes editing one dune file integrate serially.
 
 ## Muse gate schedule
 
@@ -91,3 +101,15 @@ REVISE → corrective WOs + fresh re-review; REJECT → stop dependent stage.
 - 2026-09-30 Stage A: baseline recorded (0/24, drift+vacuity green); dossier
   created; interfaces frozen (`interfaces-freeze.md`); Wave-B WOs authored;
   G1 queued.
+- 2026-09-30 Muse G1 (muse 1.4.0, max reasoning, fresh session, worktree at
+  `81e95a325`): **REVISE** — 3×P1 (UL-evidence C1/C2 split; revision/dirty
+  closure eligibility; axiomCheck immutability), 7×P2, 6×P3. Raw stream +
+  final review under `muse/g1/`. Amendment v1.1 applied to
+  `interfaces-freeze.md`, `CAMPAIGN.md`, `ledger.json`, `baseline-b0.md`,
+  `WO-B-SEL.md`, `WO-B-ENV.md`; dispatch base aligned to `81e95a325` with
+  docs-only-delta proof recorded; controller pre-built `cabol.exe` in the
+  benv worktree (matrix executor prerequisite); fresh G1-r2 review queued.
+- Script-review gate (GLM-5.3 subagent, pre-submission law) on
+  `workflows/wave-b.ts`: REVISE → 3×P1 fixed (empty second phase; branch-name
+  interpolation; B-ENV gate prerequisite) + ACL/trailer controller checks
+  added; delta re-review pending.

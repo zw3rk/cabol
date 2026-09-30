@@ -17,8 +17,10 @@ Incorporates `WORK-ORDER-COMMON.md` (all ten terms).
   `Makefile`, `test/blaster_prep_cek/*`, all `src/`).
 - **Prerequisites / dependents:** none / B-FAST (aggregate includes your
   tests), Wave C+ drivers reuse this strictness.
-- **Frozen interfaces:** selection semantics stay "comma-or-whitespace
-  separated labels from the known 24-fixture table"; no new syntax.
+- **Frozen interfaces:** selection semantics stay "comma-separated labels
+  from the known 24-fixture table" (the current splitter is comma-only;
+  whitespace inside an identifier is itself a malformed-identifier negative);
+  no new syntax.
 - **Known defect:** `case_requested()` (~line 89) loops only requested labels
   for membership; main loop (~230–253) sets `ran_case`; the no-match guard
   (~255–261) fires only when *zero* labels matched, so an unknown label

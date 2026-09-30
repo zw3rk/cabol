@@ -14,54 +14,346 @@
   "productClosedNow": "0/24",
   "interfacesFrozen": "interfaces-freeze.md v1 (2026-09-30)",
   "gates": {
-    "G1-dag-interfaces": {"status": "pending"},
-    "G2-evidence": {"status": "pending"},
-    "G3-theorem-semantics": {"status": "pending"},
-    "G4-driver": {"status": "pending"},
-    "G5-identity-repin": {"status": "pending"},
-    "G6-final-claim": {"status": "pending"}
+    "G1-dag-interfaces": {
+      "status": "pending"
+    },
+    "G2-evidence": {
+      "status": "pending"
+    },
+    "G3-theorem-semantics": {
+      "status": "pending"
+    },
+    "G4-driver": {
+      "status": "pending"
+    },
+    "G5-identity-repin": {
+      "status": "pending"
+    },
+    "G6-final-claim": {
+      "status": "pending"
+    }
   },
   "tasks": {
-    "B-SEL": {"wo": "WO-B-SEL.md", "model": "GLM-5.3-Flash", "base": "bbb008a4a669f4477c9a4f4ab2e53aa45c547d11", "branch": "blaster/bsel-20260930", "worktree": "cabol-blaster-bsel-20260930", "acl": ["scripts/test_blaster_ctf_strict.sh", "scripts/test_blaster_ctf_strict_driver.sh"], "status": "pending", "resultCommit": null, "verdict": null},
-    "B-ENV": {"wo": "WO-B-ENV.md", "model": "GLM-5.3-Flash", "base": "bbb008a4a669f4477c9a4f4ab2e53aa45c547d11", "branch": "blaster/benv-20260930", "worktree": "cabol-blaster-benv-20260930", "acl": ["test/blaster_prep_cek/run_ctf_matrix.sh", "scripts/test_blaster_ctf_prep_cek_matrix_unit.sh", "test/blaster_prep_cek/fake_ctf_driver.sh"], "status": "pending", "resultCommit": null, "verdict": null},
-    "B-HB": {"wo": "WO-B-HB.md", "model": "GLM-5.3-Flash", "base": "bbb008a4a669f4477c9a4f4ab2e53aa45c547d11", "branch": "blaster/bhb-20260930", "worktree": "cabol-blaster-bhb-20260930", "acl": ["scripts/test_blaster_product_integrity_structural.sh", "flake.nix"], "status": "pending", "resultCommit": null, "verdict": null},
-    "B-CAP": {"wo": "WO-B-CAP.md", "model": "GLM-5.3-Flash", "base": "bbb008a4a669f4477c9a4f4ab2e53aa45c547d11", "branch": "blaster/bcap-20260930", "worktree": "cabol-blaster-bcap-20260930", "acl": ["scripts/test_blaster_direct_matrix.sh", "scripts/test_blaster_direct_matrix_caps.sh"], "status": "pending", "resultCommit": null, "verdict": null},
-    "B-ID": {"wo": null, "model": "GLM-5.3-Flash", "base": "bbb008a4a669f4477c9a4f4ab2e53aa45c547d11", "branch": "blaster/bid-20260930", "worktree": "cabol-blaster-bid-20260930", "acl": ["scripts/test_blaster_generator_identity.py", "scripts/test_blaster_generator_identity_unit.py"], "status": "pending", "resultCommit": null, "verdict": null},
-    "B-FAST": {"wo": null, "model": "GLM-5.3-Flash", "base": null, "branch": "blaster/bfast-20260930", "worktree": "cabol-blaster-bfast-20260930", "acl": ["Makefile", ".github/workflows/ci.yml"], "status": "pending", "resultCommit": null, "verdict": null},
-    "C1": {"wo": null, "base": null, "branch": "blaster/c1-20260930", "acl": ["scripts/blaster_provenance.py", "scripts/run_blaster_manifest.sh", "scripts/write_blaster_evidence_receipt.py"], "status": "pending", "resultCommit": null, "verdict": null},
-    "C2": {"wo": null, "base": null, "branch": "blaster/c2-20260930", "acl": ["scripts/blaster_status.py", "scripts/rebuild_blaster_universal_lift.sh"], "status": "pending", "resultCommit": null, "verdict": null},
-    "C3": {"wo": null, "base": null, "branch": "blaster/c3-20260930", "acl": ["scripts/check_blaster_axiom_allowlist.py", "scripts/blaster_axiom_policy.json", "scripts/print_blaster_product_axioms.sh"], "status": "pending", "resultCommit": null, "verdict": null},
-    "C4": {"wo": null, "base": null, "branch": "blaster/c4-20260930", "acl": ["scripts/test_blaster_evidence_mutation.py"], "status": "pending", "resultCommit": null, "verdict": null},
-    "D1": {"wo": null, "base": null, "branch": "blaster/d1-20260930", "status": "pending", "resultCommit": null, "verdict": null},
-    "D2": {"wo": null, "base": null, "branch": "blaster/d2-20260930", "status": "pending", "resultCommit": null, "verdict": null},
-    "D3": {"wo": null, "base": null, "branch": "blaster/d3-20260930", "status": "pending", "resultCommit": null, "verdict": null},
-    "E": {"wo": null, "base": null, "branch": "blaster/e-identity-20260930", "status": "pending", "resultCommit": null, "verdict": null},
-    "F": {"wo": null, "base": null, "branch": "blaster/f-driver-20260930", "status": "pending", "resultCommit": null, "verdict": null}
+    "B-SEL": {
+      "wo": "WO-B-SEL.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/bsel-20260930",
+      "worktree": "cabol-blaster-bsel-20260930",
+      "acl": [
+        "scripts/test_blaster_ctf_strict.sh",
+        "scripts/test_blaster_ctf_strict_driver.sh"
+      ],
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "B-ENV": {
+      "wo": "WO-B-ENV.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/benv-20260930",
+      "worktree": "cabol-blaster-benv-20260930",
+      "acl": [
+        "test/blaster_prep_cek/run_ctf_matrix.sh",
+        "scripts/test_blaster_ctf_prep_cek_matrix_unit.sh",
+        "test/blaster_prep_cek/fake_ctf_driver.sh"
+      ],
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "B-HB": {
+      "wo": "WO-B-HB.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/bhb-20260930",
+      "worktree": "cabol-blaster-bhb-20260930",
+      "acl": [
+        "scripts/test_blaster_product_integrity_structural.sh",
+        "flake.nix"
+      ],
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "B-CAP": {
+      "wo": "WO-B-CAP.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/bcap-20260930",
+      "worktree": "cabol-blaster-bcap-20260930",
+      "acl": [
+        "scripts/test_blaster_direct_matrix.sh",
+        "scripts/test_blaster_direct_matrix_caps.sh"
+      ],
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "B-ID": {
+      "wo": null,
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/bid-20260930",
+      "worktree": "cabol-blaster-bid-20260930",
+      "acl": [
+        "scripts/test_blaster_generator_identity.py",
+        "scripts/test_blaster_generator_identity_unit.py"
+      ],
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "B-FAST": {
+      "wo": null,
+      "model": "GLM-5.3-Flash",
+      "base": null,
+      "branch": "blaster/bfast-20260930",
+      "worktree": "cabol-blaster-bfast-20260930",
+      "acl": [
+        "Makefile",
+        ".github/workflows/ci.yml"
+      ],
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "C1": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/c1-20260930",
+      "acl": [
+        "scripts/blaster_provenance.py",
+        "scripts/run_blaster_manifest.sh",
+        "scripts/write_blaster_evidence_receipt.py"
+      ],
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "C2": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/c2-20260930",
+      "acl": [
+        "scripts/blaster_status.py",
+        "scripts/rebuild_blaster_universal_lift.sh"
+      ],
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "C3": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/c3-20260930",
+      "acl": [
+        "scripts/check_blaster_axiom_allowlist.py",
+        "scripts/blaster_axiom_policy.json",
+        "scripts/print_blaster_product_axioms.sh"
+      ],
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "C4": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/c4-20260930",
+      "acl": [
+        "scripts/test_blaster_evidence_mutation.py"
+      ],
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "D1": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/d1-20260930",
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "D2": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/d2-20260930",
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "D3": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/d3-20260930",
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "E": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/e-identity-20260930",
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "F": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/f-driver-20260930",
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    }
   },
   "rows": [
-    {"row": "ctf-01-sell-nft", "path": "direct", "status": "open", "attempts": []},
-    {"row": "ctf-02-vesting", "path": "direct", "status": "open", "attempts": []},
-    {"row": "ctf-03-multisig-treasury", "path": "direct", "status": "open", "attempts": []},
-    {"row": "ctf-04-tipjar", "path": "direct", "status": "open", "attempts": []},
-    {"row": "ctf-05-purchase-offer", "path": "direct", "status": "open", "attempts": []},
-    {"row": "ctf-06-tipjar-v2", "path": "direct", "status": "open", "attempts": []},
-    {"row": "ctf-07-multisig-treasury-v2", "path": "direct", "status": "open", "attempts": []},
-    {"row": "ctf-08-lending", "path": "direct", "status": "open", "attempts": []},
-    {"row": "ctf-09-multisig-treasury-v3", "path": "direct", "status": "open", "attempts": []},
-    {"row": "ctf-10-king-of-cardano", "path": "direct", "status": "open", "attempts": []},
-    {"row": "bank-00-core-invariant", "path": "direct", "status": "open", "attempts": []},
-    {"row": "bank-02-mutual-exclusion", "path": "direct", "status": "open", "attempts": []},
-    {"row": "bank-03-increase-balance", "path": "direct", "status": "open", "attempts": []},
-    {"row": "bank-06-free-mint", "path": "direct", "status": "open", "attempts": []},
-    {"row": "bank-11-cheques", "path": "direct", "status": "open", "attempts": []},
-    {"row": "bank-12-free-pass", "path": "direct", "status": "open", "attempts": []},
-    {"row": "bank-13-almost-there", "path": "direct", "status": "open", "attempts": []},
-    {"row": "bank-01-deposit", "path": "refinement", "status": "open", "attempts": []},
-    {"row": "bank-04-lifecycle", "path": "refinement", "status": "open", "attempts": []},
-    {"row": "bank-05-misconfiguration", "path": "refinement", "status": "open", "attempts": []},
-    {"row": "bank-07-no-mint-no-problem", "path": "refinement", "status": "open", "attempts": []},
-    {"row": "bank-08-self-collision", "path": "refinement", "status": "open", "attempts": []},
-    {"row": "bank-09-twin-bank", "path": "refinement", "status": "open", "attempts": []},
-    {"row": "bank-10-transfer", "path": "refinement", "status": "open", "attempts": []}
-  ]
+    {
+      "row": "ctf-01-sell-nft",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-02-vesting",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-03-multisig-treasury",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-04-tipjar",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-05-purchase-offer",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-06-tipjar-v2",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-07-multisig-treasury-v2",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-08-lending",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-09-multisig-treasury-v3",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-10-king-of-cardano",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-00-core-invariant",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-02-mutual-exclusion",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-03-increase-balance",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-06-free-mint",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-11-cheques",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-12-free-pass",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-13-almost-there",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-01-deposit",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-04-lifecycle",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-05-misconfiguration",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-07-no-mint-no-problem",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-08-self-collision",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-09-twin-bank",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-10-transfer",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    }
+  ],
+  "dispatchBase": "81e95a325"
 }

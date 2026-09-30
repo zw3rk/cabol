@@ -61,3 +61,33 @@ worker lanes).
 - Independent trust-critical gate reviewer: Muse, max reasoning, fresh session
   per gate, via the local `muse` CLI (1.4.0).
 - Never push. No `Co-authored-by`-style trailers. Frozen CABOL surface.
+
+## Base-commit chain proof (Muse G1 P2-7, added 2026-09-30)
+
+```
+$ git log --oneline bbb008a4a..81e95a325
+81e95a325 docs(blaster): Wave-B work orders base on the dossier commit d1e581825
+d1e581825 docs(blaster): campaign dossier — B0 baseline, frozen interfaces, Wave-B work orders
+d3b5908eb midnight: work order for devnet deploy spike (Compact-managed route)
+
+$ git diff --stat bbb008a4a..81e95a325   (tail)
+ lode/critical-review/blaster-completion-2026-09-30/{CAMPAIGN,WORK-ORDER-COMMON,
+ baseline-b0,interfaces-freeze,ledger.json,WO-B-*}.md   (dossier, new)
+ lode/midnight-devnet-spike-2026-09-30/WORK-ORDER.md    (unrelated campaign, new)
+ 10 files changed, 757 insertions(+)
+```
+
+Every path in the delta is documentation under `lode/`; no code, script,
+Makefile, flake, or test file changed. Dispatch base `81e95a325` is therefore
+code-identical to the plan-verified `bbb008a4a`.
+
+## Muse G1 limitation record
+
+Muse 1.4.0 rejected `--workspace == --worktree-existing`; the working shape is
+`--workspace <main repo> --worktree existing --worktree-existing <review
+worktree>`. Inside the sandboxed review worktree, git history commands were
+unusable (the worktree `.git` pointer targets a path denied to the review
+session), so commit-ancestry claims were verified by the controller instead
+(above). Recorded per the goal's limitation rule; not a silent weakening —
+the re-review worktree carries the amendment commit and the same constraint,
+with this file providing the in-dossier proof.

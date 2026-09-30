@@ -1,8 +1,9 @@
 # Frozen shared interfaces — Blaster completion campaign 2026-09-30
 
-Status: **FROZEN v1** (controller-authored, Stage A). Workers implement these
-shapes exactly; any proposed change is a controller decision followed by a
-dossier amendment, never a worker-side invention. References:
+Status: **FROZEN v1.1** (controller-authored, Stage A; amended after Muse G1
+REVISE — P1-1/P1-2/P1-3, P2-4…P2-10, P3-1/3/6 applied). Workers implement
+these shapes exactly; any proposed change is a controller decision followed
+by a dossier amendment, never a worker-side invention. References:
 `lode/BLASTER_NEXT.md` B1/B2/B5, `test/blaster_evidence/README.md`,
 `scripts/blaster_provenance.py`, `scripts/blaster_status.py`.
 
@@ -28,9 +29,18 @@ Rules:
 - `generator` is the exact executable that produced the generated tree; its
   digest is sealed (live re-hash only when the recorded path still exists).
 - `generatorRevision.gitRevision` is the HEAD of the repository containing the
-  runner at stamp time; `dirty` is true when `git status --porcelain` is
-  non-empty for tracked proof-relevant paths (`scripts/`, `src/`, `flake.nix`,
-  `flake.lock`). If git metadata is unavailable, `unknown` + `dirty: true`.
+  runner at stamp time; `dirty` is true when `git status --porcelain
+  -- scripts src test flake.nix flake.lock` reports ANY entry, tracked or
+  untracked (an untracked file under a proof-relevant path counts). If git
+  metadata is unavailable, `unknown` + `dirty: true`.
+- **Closure eligibility (implemented by C2 in `blaster_status.py`):**
+  `toolIdentity.generatorRevision.gitRevision` MUST equal the campaign
+  `proofRevision` in `ledger.json` and `dirty` MUST be `false`; `unknown`
+  revision, `dirty: true`, or `proofRevision: null` classifies the receipt
+  `stale`, never `Valid` (C4 mutation negative per case). Generator live
+  re-hash: recorded path exists + digest differs ⇒ `stale`; path absent ⇒ the
+  sealed digest is accepted only together with the proofRevision + clean-tree
+  match above (Wave-E regeneration carries the binding).
 - The completion record additionally carries `toolIdentityDigest` (sha256 of
   the canonical `toolIdentity` JSON) so receipt validation can bind all three
   identities plus the revision without re-parsing the stamp.
@@ -48,9 +58,15 @@ Rules:
   - `toolIdentityDigest` — from the completion record;
   - `theoremRole: "product-final"`;
   - `axiomCheck: {"policyVersion": "<see §4>", "logPath": "<repo-rel>",
-    "declarationSetDigest": "<hex64>", "outcome": "pass"}` (filled by the
-    campaign driver at B5; a receipt without a live axiom check cannot
-    product-close once B5 wiring lands — status enforces, not the writer).
+    "declarationSetDigest": "<hex64>", "outcome": "pass"}`. The writer
+    accepts the axiom evidence as sealed inputs (CLI args carrying log path,
+    declaration-set digest, policy version) and publishes the receipt ONCE,
+    complete — the campaign driver *supplies* axiom evidence to the writer;
+    it never post-edits a published receipt (§5). Status requires
+    `axiomCheck.outcome == "pass"`, live log presence + digest match,
+    declaration-set match, and theorem-object agreement with
+    `sealedCompletion.theoremObject`; anything else classifies `stale`, never
+    `Valid`.
 - Failure attempts stay `schemaVersion: 1 / proof-attempt-v1` under
   `attempts/<fixture-id>/`.
 
@@ -63,6 +79,33 @@ Classification law in `blaster_status.py`:
 - v3: full live validation (all v2 checks plus `toolIdentity` re-hash and
   digest match). Only v3 can set `result: Valid` and only v3 counts toward
   `productClosed`.
+- Supersession note: the plan's B5.3/Completion-claim "proof-run-v2" strings
+  are satisfied by `proof-run-v3`, the versioned successor B1.1 requires; v2
+  classifies `unsupported-evidence`.
+- **Extra-target rule (plan B1.1):** evidence-bearing product runs refuse
+  `BLASTER_ALLOW_EXTRA_TARGETS=1` (runner error); status rejects any sealed
+  completion whose `targets` are not all manifest-declared (Theorems present,
+  zero extras), with a C4 negative. The same refusal applies to UL-evidence
+  runs (§3.1).
+
+### 3.1 Runner/provenance/validation split (C1/C2 boundary — Muse G1 P1-1)
+
+Evidence-bearing targets are exactly `*.Theorems` (product) and
+`CabolBlaster.UniversalLift` (UL). C1 extends `provenance_required`,
+prior-object removal (delete prior `UniversalLift.olean`/`.ilean` on
+UL-evidence runs), mandatory `BLASTER_NIX_PROOF_TOOLS` resolution, and
+`build_completion` (accept `CabolBlaster.UniversalLift` as the evidence
+target; `theoremObject` = the fresh UniversalLift `.olean`) to the UL target;
+no other target may emit a stamp or completion, with a C4 negative per case.
+The UL-evidence project is the generated project plus the copied-in committed
+deep-pin modules; C1 extends the stamp with a `deepPin` section
+`{bank, moduleDigests:{name:sha256}, closureDigest}` over the copied modules;
+the receipt's `deepPinClosure` MUST equal the stamp's `closureDigest`, and
+status re-verifies every module digest live against `test/blaster_bankNN_deep_pin/`.
+The runner allowlists exactly `CabolBlaster.UniversalLift` as the UL-evidence
+target (no manifest edit, no generator change) and refuses
+`BLASTER_ALLOW_EXTRA_TARGETS=1` on any evidence-bearing run; status rejects
+sealed completions whose `targets` contain a non-manifest-declared target.
 
 ## 3. UniversalLift receipt v2 (universallift-rebuild-v2)
 
@@ -93,6 +136,22 @@ deep-pin project:
 - UL eligibility mirrors product controls: fresh-object removal before build,
   eligible-tool resolution, provenance stamp, terminal completion, zero exit.
 
+**Per-bank required deep-pin module set (controller-derived from HEAD
+`81e95a325`; a missing required module fails closed — Muse G1 P2-6).**
+Sealed closure = exactly these modules, per bank:
+
+- banks 04/05/07/08/10 (8): PinnedConversion, PreparedDeep, PropSpecDeep,
+  PropSpecDeepNC, TheoremsDeep, PinSpec, Lift, UniversalLift.
+- bank 01 (11): the 8 above plus PreparedComposed, LiftKernel, LiftObs.
+- bank 09 (17): PinnedConversion, PreparedDeep, PreparedComposed,
+  PropSpecDeep, PropSpecDeepNC, TheoremsDeep, PinSpecModel, PinSpecNeg, Lift,
+  LiftKernel, LiftObs, LiftEq, Refinement, UniversalLift, DecisionDagCore,
+  ObsCongruenceProbe, ObsCongruenceProbeBase.
+
+Research/probe modules (bank-09 ObsCongruenceProbe*) are IN the sealed
+closure (they are committed tree contents) but carry no product obligation;
+the `deepPin.closureDigest` covers exactly the required set above.
+
 ## 4. Theorem-role axiom policy v2 (cabol.blaster.axiom-policy/v2)
 
 Roles and per-role transitive-axiom rules (checked live at B5 via
@@ -109,6 +168,13 @@ Roles and per-role transitive-axiom rules (checked live at B5 via
 - Policy file: `scripts/blaster_axiom_policy.json` (version string above; map
   role → target glob/ids → allowlist). `check_blaster_axiom_allowlist.py`
   consumes it; the structural deny-list semantics for `ProductPathDemo*` stay.
+- **Live-check contract (C3 implements, the Wave-F driver consumes — Muse G1
+  P2-4):** `print_blaster_product_axioms.sh --workdir <attempt-workdir>
+  --theorem <qualified-id> --role <role> --policy
+  scripts/blaster_axiom_policy.json --out <log>` under
+  `scripts/run_lake_timeout.sh`; the per-row product-final `<qualified-id>` is
+  that fixture's manifest `sourceTheorems[].theorem`; exit 0 plus a complete
+  `depends on` axioms listing matching the role allowlist is required.
 - Every live check requires: complete expected declaration set, process exit
   0, reviewed role allowlist. Missing/partial/unexpected-axiom/failed output
   fails the gate. Each check log is retained and bound (declaration set
@@ -133,9 +199,14 @@ Roles and per-role transitive-axiom rules (checked live at B5 via
 - Immutable attempts: a new attempt never writes into an existing attempt
   directory; failed retries append new `attempt-<n+1>`; the canonical Valid
   receipt and every referenced artifact remain byte-unchanged.
-- Required regression (red test authored in Wave B, enforced from Wave F):
-  successful receipt → failed retry → previous receipt + all referenced
-  artifacts byte-identical.
+- **Retention ordering:** the driver copies each attempt log into its
+  `attempt-<n>/` dir BEFORE invoking the receipt writer with `--log` pointing
+  at that copy, so canonical receipts reference only campaign-root paths.
+- Required regression (contract seeded red in Wave B by B-CAP for
+  logs/workdirs; the full receipt+artifact byte-identity red test is authored
+  in the Wave-F WO, enforced from Wave F): successful receipt → failed retry
+  → previous receipt + all referenced artifacts byte-identical. Row fields
+  absent before the first attempt are null until then (P3-1).
 
 ## 6. Per-row timeout and profile authority
 
@@ -144,8 +215,13 @@ Roles and per-role transitive-axiom rules (checked live at B5 via
 `legacy-list 1200`; `ctf-07` `legacy-list 3600`; `bank-04`
 `legacy-list-data-only 1200`; `bank-13` `plain 3600`. Drivers consume it;
 no driver may export a blanket `BLASTER_LAKE_TIMEOUT_SECONDS` default ahead
-of it; profile→env mapping and cap validation are shared, not per-driver
-inventions. Cap-drift (tampered/unknown row, cap change) fails closed.
+of it. Cap validation reads `ctf-matrix.tsv` in both drivers (prep-CEK
+matrix: the existing validator; direct matrix: the B-CAP reader asserting
+identical label/cap/profile cells). The profile→env mapping lives in exactly
+two places — `run_ctf_matrix.sh` (prep-CEK path) and the per-fixture Make
+targets (direct path, e.g. the legacy-list chain for ctf-06/07/09) — and
+B-CAP MUST NOT invent a third. Cap-drift (tampered/unknown row, cap change)
+fails closed.
 
 ## 7. Fast aggregate shape (B2.2)
 
