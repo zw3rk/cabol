@@ -74,6 +74,19 @@ The G2 fix reads ``toolIdentity`` from the full stamp (the REQUIRED_STAMP_KEYS
 member) exactly like the classifier; this suite now publishes its UL receipt
 through the real production writer program and pins that with a real
 stamp → real receipt positive.
+
+WO-C-INT5 finding (Muse G2-r2 P1-NEW, 2026-09-30, RESOLVED by C-INT5): the
+UL rebuild's ``runner_env`` used to send the runner to the SHARED Lake
+workspace (``BLASTER_LAKE_REUSE=1``) unless the CEK fast path was on, so UL
+evidence builds sealed absolute paths under
+``$XDG_CACHE_HOME/cabol-blaster/ws-<sha>`` — outside every retained attempt
+tree, wiped and re-seeded by each subsequent bank's build, invalidating all
+earlier rows' UL receipts (freeze v1.1 §5: every sealed absolute path must
+resolve inside the retained attempt tree). The fix pins ``runner_env`` to
+ALWAYS export ``BLASTER_LAKE_REUSE=0`` (project-local build, matching the
+product path); ``RunnerEnvUniversalLiftEvidenceTests`` extracts the REAL
+function byte-identically and asserts the emitted env in both modes (CEK on
+and off) carries ``BLASTER_LAKE_REUSE=0`` plus the mandatory UL-evidence vars.
 """
 from __future__ import annotations
 
@@ -115,6 +128,32 @@ def extract_production_ul_writer_script() -> str:
             raise RuntimeError(
                 f"production UL writer extraction lost load-bearing token "
                 f"{token!r}"
+            )
+    return body
+
+
+def extract_runner_env_function() -> str:
+    """Extract the REAL ``runner_env()`` bash function from
+    ``rebuild_blaster_universal_lift.sh`` byte-identically (the function that
+    builds the env prefix handed to ``run_blaster_manifest.sh`` for every UL
+    evidence run). Fails loudly if extraction loses a load-bearing token, so a
+    script rewrite cannot silently degrade this seam into a stub."""
+    text = REBUILD_SCRIPT.read_text(encoding="utf-8")
+    start = text.index("runner_env() {")
+    end = text.index("\n}", start) + len("\n}")
+    body = text[start:end]
+    for token in (
+        "BLASTER_LAKE_TIMEOUT_SECONDS",
+        "BLASTER_DEEP_PIN_BANK",
+        "BLASTER_NIX_PROOF_TOOLS",
+        "BLASTER_GENERATOR",
+        "BLASTER_LAKE_REUSE=0",
+        "BLASTER_LAKE_PREP_CEK",
+        'printf \'%s\\0\' "${arr[@]}"',
+    ):
+        if token not in body:
+            raise RuntimeError(
+                f"runner_env extraction lost load-bearing token {token!r}"
             )
     return body
 
@@ -962,6 +1001,87 @@ class SealedFixtureRepo:
             "formalMethodsOnly": True,
             "note": "legacy digest-only receipt",
         }
+
+
+class RunnerEnvUniversalLiftEvidenceTests(unittest.TestCase):
+    """WO-C-INT5 regression pin (Muse G2-r2 P1-NEW): every UL evidence run
+    must build PROJECT-LOCAL.
+
+    ``runner_env`` (rebuild_blaster_universal_lift.sh) used to emit
+    ``BLASTER_LAKE_REUSE=1`` whenever the CEK fast path was off, so the runner
+    sealed ``--project-dir $XDG_CACHE_HOME/cabol-blaster/ws-<sha>``: a shared
+    cache outside every retained attempt tree that each subsequent bank's
+    build wipes and re-seeds — after any second UL rebuild, earlier rows' UL
+    receipts classify stale and the campaign can never hold all 7 refinement
+    rows closed simultaneously. Freeze v1.1 §5 requires every sealed absolute
+    path to resolve inside the retained attempt tree; the product path already
+    builds project-local (Makefile ``test-blaster-ctf-prep-cek-nix`` exports
+    ``BLASTER_LAKE_REUSE=0``). The REAL function is extracted byte-identically
+    and executed in a bash subshell with the script's own inputs supplied
+    (lake timeout, pinned Nix proof tools, generator, optional nix deps, CEK
+    switch); the emitted NUL-delimited env must carry ``BLASTER_LAKE_REUSE=0``
+    — exactly once, in BOTH modes — plus the mandatory UL-evidence vars
+    (G2 P1-2): bank, pinned tools, generator, per-command lake timeout.
+    """
+
+    BANK_NUM = "09"
+    LAKE_TIMEOUT = "1500"
+    PROOF_TOOLS = "/nix/store/00000000000000000000000000000000-cabol-blaster-proof-tools"
+    NIX_DEPS = "/nix/store/11111111111111111111111111111111-cabol-blaster-lean-deps"
+    CABOL = "/fake-repo/_build/default/src/cabol.exe"
+
+    def run_runner_env(self, *, prep_cek_on: str) -> list[str]:
+        harness = (
+            f"LAKE_TIMEOUT={self.LAKE_TIMEOUT}\n"
+            f"PROOF_TOOLS={self.PROOF_TOOLS}\n"
+            f"CABOL={self.CABOL}\n"
+            f"NIX_DEPS={self.NIX_DEPS}\n"
+            "PATH=/usr/bin:/bin\n"
+            f"PREP_CEK_ON={prep_cek_on}\n"
+            f"{extract_runner_env_function()}\n"
+            f"runner_env {self.BANK_NUM}\n"
+        )
+        proc = subprocess.run(
+            ["bash", "-c", harness],
+            capture_output=True,
+            timeout=60,
+        )
+        self.assertEqual(
+            0,
+            proc.returncode,
+            f"runner_env subshell failed: {proc.stderr.decode(errors='replace')}",
+        )
+        return [e.decode() for e in proc.stdout.split(b"\0") if e]
+
+    def assert_runner_env_law(self, entries: list[str]) -> None:
+        """The emitted env is exactly the UL-evidence law: mandatory vars
+        present with the supplied values, and exactly one REUSE entry and it
+        is ``BLASTER_LAKE_REUSE=0`` (the G2-r2 P1 pin)."""
+        for expected in (
+            f"BLASTER_LAKE_TIMEOUT_SECONDS={self.LAKE_TIMEOUT}",
+            f"BLASTER_DEEP_PIN_BANK={self.BANK_NUM}",
+            f"BLASTER_NIX_PROOF_TOOLS={self.PROOF_TOOLS}",
+            f"BLASTER_GENERATOR={self.CABOL}",
+        ):
+            self.assertIn(expected, entries)
+        reuse = [e for e in entries if e.startswith("BLASTER_LAKE_REUSE=")]
+        self.assertEqual(
+            ["BLASTER_LAKE_REUSE=0"],
+            reuse,
+            "UL evidence runs must build project-local (BLASTER_LAKE_REUSE=0): "
+            "the shared workspace cache lives outside the retained attempt "
+            "tree (freeze v1.1 §5; Muse G2-r2 P1-NEW)",
+        )
+
+    def test_default_ul_evidence_run_builds_project_local(self) -> None:
+        """Default mode (no CEK): the finding's exact red — REUSE used to be 1."""
+        self.assert_runner_env_law(self.run_runner_env(prep_cek_on="0"))
+
+    def test_prep_cek_ul_evidence_run_builds_project_local(self) -> None:
+        """CEK mode keeps its fast-path flag AND stays project-local."""
+        entries = self.run_runner_env(prep_cek_on="1")
+        self.assertIn("BLASTER_LAKE_PREP_CEK=1", entries)
+        self.assert_runner_env_law(entries)
 
 
 class EvidenceMutationTests(unittest.TestCase):
