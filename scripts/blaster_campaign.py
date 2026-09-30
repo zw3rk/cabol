@@ -189,7 +189,10 @@ FROZEN_ROW_FIELDS = (
 
 
 class UsageError(Exception):
-    """Validation failure before any execution (driver exit 2)."""
+    """Validation/usage failure (driver exit 2). Pre-flight refusals
+    (prerequisites, blanket overrides, TSV/ledger/rows drift) happen before
+    any execution; a status-CLI failure during --resume revalidation raises
+    this mid-campaign."""
 
 
 class StatusCLIError(Exception):
@@ -437,10 +440,22 @@ ERROR_MARKERS = (
 )
 
 
+# The writer's exact derive_failed_log_outcome timeout markers
+# (blaster_provenance.py) so the driver's classification precedence
+# matches the writer's; run_lake_timeout.sh's uppercase "TIMED OUT" is
+# covered on both sides via rc == 124 (G4 P3-7).
+TIMEOUT_MARKERS = (
+    "Blaster Lake build timed out after",
+    "Blaster Lake build CabolBlaster.Theorems timed out after",
+)
+
+
 def classify_make_run(runner_exit: int, log_text: str) -> str:
     """Aligned with the writer's derive_failed_log_outcome precedence:
     timeout > Falsified > error; Valid only with exit 0 + completion."""
-    timeout_seen = runner_exit == 124 or "timed out" in log_text
+    timeout_seen = runner_exit == 124 or any(
+        marker in log_text for marker in TIMEOUT_MARKERS
+    )
     falsified_seen = any(marker in log_text for marker in FALSIFIED_MARKERS)
     if timeout_seen:
         return "timeout"
@@ -472,7 +487,6 @@ def extract_theorem_id(project_dir: Path) -> tuple[str | None, str | None]:
     lean = sources[0].get("leanTheorem") if isinstance(sources[0], dict) else None
     if (
         not isinstance(lean, dict)
-        or not isinstance(lean.get("module"), str)
         or not isinstance(lean.get("module"), str)
         or not isinstance(lean.get("name"), str)
     ):
@@ -526,13 +540,18 @@ class CampaignDriver:
         moments ago must be visible), unlike the resume path below which
         may reuse one registry for revalidating untouched rows.
         """
-        proc = subprocess.run(
-            [sys.executable, str(self.repo / STATUS_REL), "--print"],
-            cwd=str(self.repo),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=300,
-        )
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(self.repo / STATUS_REL), "--print"],
+                cwd=str(self.repo),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=300,
+            )
+        except subprocess.TimeoutExpired:
+            # G4 P3-1: degrade to the existing gate-refusal / resume-exit-2
+            # paths instead of crashing with a traceback.
+            raise StatusCLIError("status CLI timed out after 300s") from None
         if proc.returncode != 0:
             raise StatusCLIError(
                 "status CLI failed: "
@@ -746,10 +765,15 @@ class CampaignDriver:
                 "--policy-version",
                 POLICY_VERSION,
             ]
-        proc = subprocess.run(
-            command, cwd=str(self.repo), stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, timeout=300,
-        )
+        try:
+            proc = subprocess.run(
+                command, cwd=str(self.repo), stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, timeout=300,
+            )
+        except subprocess.TimeoutExpired:
+            # G4 P3-1: callers treat nonzero as writer failure; 124 reads
+            # as the timeout it is.
+            return 124, "receipt writer timed out after 300s"
         return proc.returncode, proc.stdout.decode("utf-8", "replace").strip()
 
     def run_axiom_live_check(self, fid: str, attempt_dir: Path, project: Path) -> tuple:
@@ -813,7 +837,9 @@ class CampaignDriver:
 
     def run_ul_step(self, fid: str, attempt_dir: Path, workspace: Path) -> tuple:
         """The UL rebuild path for refinement rows; both receipts are
-        required (plan B5.4). Returns (ok, ul_receipt_rel, note)."""
+        required (plan B5.4). Returns (ok, ul_receipt_rel, note, rc) — the
+        rebuild's exit code so the attempt record keeps its fidelity
+        (G4 P3-5: a 124 timeout must not be misrecorded as exit 1)."""
         ul_receipt_rel = f"{EVIDENCE_REL}/{fid}-universallift.json"
         ul_receipt = self.repo / ul_receipt_rel
         if ul_receipt.is_file():
@@ -843,6 +869,7 @@ class CampaignDriver:
                         f"UL rebuild skipped: existing sealed receipt "
                         f"{ul_receipt_rel} live-validated by the status "
                         f"classifier",
+                        0,
                     )
                 reason = (
                     status_error
@@ -890,11 +917,13 @@ class CampaignDriver:
                 None,
                 f"UL rebuild failed (rc={rc}, sealed={sealed}); "
                 f"log retained at {ul_log_rel}; product step skipped",
+                rc,
             )
         return (
             True,
             ul_receipt_rel,
             f"UL rebuild rc=0 receipt={ul_receipt_rel} log={ul_log_rel}",
+            0,
         )
 
     # -- row execution --------------------------------------------------------
@@ -928,7 +957,7 @@ class CampaignDriver:
         try:
             ul_note = None
             if ROW_PATH[fid] == "refinement":
-                ul_ok, ul_receipt_rel, ul_note = self.run_ul_step(
+                ul_ok, ul_receipt_rel, ul_note, ul_rc = self.run_ul_step(
                     fid, attempt_dir, workspace
                 )
                 if not ul_ok:
@@ -936,8 +965,10 @@ class CampaignDriver:
                         f"scripts/run_lake_timeout.sh {cap} -- "
                         f"scripts/rebuild_blaster_universal_lift.sh {BANK_NUM[fid]}"
                     )
-                    record["exitCode"] = 1
-                    record["outcome"] = "error"
+                    # G4 P3-5: keep the rebuild's real exit code; a 124 is
+                    # a timeout, everything else nonzero is an error.
+                    record["exitCode"] = ul_rc
+                    record["outcome"] = "timeout" if ul_rc == 124 else "error"
                     record["logPath"] = str(
                         (attempt_dir / "ul-rebuild.log").relative_to(self.repo)
                     )
@@ -968,6 +999,12 @@ class CampaignDriver:
                 )
                 if rc == 0:
                     record["receiptPath"] = None
+                    # G4 P3-6: link the writer's failure archive (B5.1);
+                    # unparseable output is non-fatal, the attempt dir is
+                    # retained regardless.
+                    archived = re.search(r"archived failed attempt (\S+)", output)
+                    if archived:
+                        self.note(fid, f"failure archive: {archived.group(1)}")
                 else:
                     record["receiptPath"] = None
                     self.note(fid, f"receipt writer failed for failure attempt: {output}")
@@ -1168,7 +1205,13 @@ def main(argv: list) -> int:
     except UsageError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 2
-    return driver.run()
+    try:
+        return driver.run()
+    except UsageError as exc:
+        # Mid-campaign validation failure (resume-revalidation status-CLI
+        # refusal): same exit contract, not a traceback (G4 P3-8b).
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

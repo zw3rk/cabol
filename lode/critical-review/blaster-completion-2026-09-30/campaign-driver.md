@@ -98,7 +98,10 @@ python3 scripts/blaster_campaign.py --resume --rows ctf-01-sell-nft
 ```
 
 Exit codes: `0` all requested rows closed; `1` some row not closed (see
-ledger notes); `2` validation/usage failure before any execution.
+ledger notes); `2` validation/usage refusal — the pre-flight checks
+(proof tools, blanket timeout, TSV/ledger/rows drift) run before any
+execution, but a status-CLI failure during `--resume` revalidation also
+exits 2, possibly mid-campaign.
 
 **Refused:** a blanket lake-timeout override. If `BLASTER_LAKE_TIMEOUT_SECONDS`
 or `CABOL_LAKE_TIMEOUT_SECONDS` is set in the driver's environment the
@@ -119,7 +122,7 @@ untouched except the `rows` section (frozen §5 shape). Row:
 {
   "row": "<fixture-id>", "path": "direct|refinement",
   "status": "pending|running|attempted|closed|open",
-  "baseRevision": "<git rev at first attempt, else null>",
+  "baseRevision": "<git rev recorded when the row first closes, else null>",
   "attempts": [{"n": 1, "startedAt": "...", "command": "...",
                 "profile": "plain|legacy-list|legacy-list-data-only",
                 "capSeconds": 1200, "exitCode": 0, "outcome": "Valid",
@@ -133,6 +136,10 @@ untouched except the `rows` section (frozen §5 shape). Row:
 Fields absent before the first attempt stay `null` (P3-1). Writes are
 atomic (tmp + rename). The ledger is append-only across retries: a failed
 retry appends `attempt-<n+1>` and never rewrites an earlier attempt record.
+While the campaign's top-level `proofRevision` is still `null` (pre-B5.2),
+the real status classifier classifies every receipt stale (freeze §1
+closure eligibility), so full-campaign runs close 0/24 by design; each
+closure refusal is recorded on the attempt and in the row notes.
 
 Statuses: `open` never-attempted/reopened; `running` mid-execution (a stale
 `running` row seen by a later run is reopened with a note — it means an
@@ -168,7 +175,10 @@ amendment):** the generated project and proof workspace are created INSIDE
 the attempt dir (`attempt-<n>/workspace/`), so every sealed absolute path
 (manifest, artifacts, Lean sources, toolchain, lock, dependency trees,
 fresh olean) resolves inside the retained attempt tree and live validation
-survives cleanup. The driver never deletes a sealed attempt workspace —
+survives cleanup. That covers the project/workspace paths: nix-store paths
+(pinned toolchain, proof tools) and the tool-identity digests are
+pinned-durable outside the attempt tree by construction. The driver never
+deletes a sealed attempt workspace —
 there is no post-attempt rmtree; cleanup may only remove scratch that no
 receipt references, and the workspace is referenced evidence, not scratch.
 
@@ -196,25 +206,35 @@ timeout 600 python3 scripts/test_blaster_campaign.py
 python3 -m py_compile scripts/blaster_campaign.py
 ```
 
-The suite (26 tests) drives the driver against PATH-shimmed `make` and
+The suite (31 tests) drives the driver against PATH-shimmed `make` and
 scratch-repo fakes for `run_lake_timeout.sh`,
 `print_blaster_product_axioms.sh`, `write_blaster_evidence_receipt.py`,
 `blaster_status.py`, and `rebuild_blaster_universal_lift.sh` (B-CAP's
 pattern), covering: row-set validation negatives (unknown/duplicate/missing,
-TSV drift, ledger drift); cap pinning (ctf-07/bank-13 at 3600, plain 1200)
-with exact profile env; blanket-override refusal (env + grep-level
-negatives); the required regression (successful receipt → failed retry →
-receipt and every referenced artifact byte-unchanged, attempts append-only);
-resume after SIGKILL mid-row (closed rows skipped after revalidation,
-interrupted row reopened, partial attempt dir never reused); invalidated
-closure reopen (including: with the invalidating condition still present the
-re-executed row must NOT re-close — the P2-2 gate); retention ordering
-(writer `--log` inside the attempt dir); live-check contract invocation with
-manifest-derived theorem id and outputs forwarded to the writer; refinement
-dual-receipt requirement; frozen §5 ledger shape; and the G2 corrective
-guards — durable per-attempt workspace surviving the row (P1-4), the
-writer-Valid-but-status-open refusal with recorded verdict (P2-2), and the
-stale-shaped UL receipt forcing a rebuild instead of a skip (P2-3, plus the
-live-validated skip positive). The fake status CLI mirrors the real
-classifier's derive law: `productClosed` is derived (refinement rows
-additionally require a sealed-eligible UL receipt), never hand-set.
+TSV drift incl. duplicate-row and non-integer-cap cells, ledger drift); cap
+pinning (ctf-07/bank-13 at 3600, plain 1200) with exact profile env;
+blanket-override refusal (env + grep-level negatives); the fail-closed
+`BLASTER_NIX_PROOF_TOOLS` prerequisite (unset/empty/invalid/non-executable/
+`LAKE`-mismatch exits 2 before any execution — G4 P2-2); the required
+regression (successful receipt → failed retry → receipt and every
+referenced artifact byte-unchanged, attempts append-only, failure archive
+linked in the notes); resume after SIGKILL mid-row (closed rows skipped
+after revalidation, interrupted row reopened, partial attempt dir never
+reused); invalidated closure reopen (including: with the invalidating
+condition still present the re-executed row must NOT re-close — the P2-2
+gate); retention ordering (writer `--log` inside the attempt dir); every
+heavy command bounded through `run_lake_timeout.sh` at the TSV cap — make
+target, UL rebuild, and the C3 live-check alike (G4 P2-1); live-check
+contract invocation with manifest-derived theorem id and outputs forwarded
+to the writer, plus its failure legs (nonzero exit, missing
+`declarationSetDigest` — P3-2); refinement dual-receipt requirement; frozen
+§5 ledger shape; derived make targets pinned against the real committed
+Makefile (P3-9); and the G2 corrective guards — durable per-attempt
+workspace surviving the row (P1-4), the writer-Valid-but-status-open
+refusal with recorded verdict (P2-2, `stale` and `open` verdicts), and the
+stale-shaped UL receipt forcing a rebuild instead of a skip (P2-3, plus
+the live-validated skip positive). The fake status CLI mirrors the real
+classifier's result/UL-eligibility derivation: `productClosed` is derived
+(refinement rows additionally require a sealed-eligible UL receipt), never
+hand-set; the vacuity/pure-ACCEPT/source-lift legs are untestable seams
+the driver delegates to the real CLI.

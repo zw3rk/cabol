@@ -42,10 +42,12 @@ Covered (WO-F required behavior 7):
     (P2-2); a v2-shaped UL receipt is skipped only after the status
     classifier live-validates it (P2-3).
 
-The fake status CLI mirrors the real blaster_status.py derivation law:
-refinement `productClosed` additionally requires a sealed-eligible UL
-receipt (blaster_status.py derive step), so the driver's closure gate is
-exercised against the real classification contract, not a looser one.
+The fake status CLI mirrors the real blaster_status.py result/UL-
+eligibility derivation law: refinement `productClosed` additionally
+requires a sealed-eligible UL receipt, and `forceProductClosed` models a
+Valid-but-open verdict (P3-3). The real classifier's remaining legs —
+vacuity, the pure-ACCEPT block, the universal-lift source check — are
+untestable seams here; the driver delegates them to the real CLI.
 """
 
 from __future__ import annotations
@@ -170,6 +172,16 @@ class ScratchRepo:
                 line
                 for line in text.splitlines(keepends=True)
                 if not line.startswith("ctf-01-sell-nft\t")
+            )
+        elif tamper == "dup":
+            text += next(
+                line
+                for line in text.splitlines(keepends=True)
+                if line.startswith("ctf-04-tipjar\t")
+            )
+        elif tamper == "nonint":
+            text = text.replace(
+                "ctf-04-tipjar\tplain\t1200", "ctf-04-tipjar\tplain\tsoon"
             )
         (self.repo / "test/blaster_prep_cek").mkdir(parents=True, exist_ok=True)
         (self.repo / "test/blaster_prep_cek/ctf-matrix.tsv").write_text(
@@ -387,6 +399,16 @@ if os.environ.get("FAKE_WRITER_RC"):
     print("fake writer: induced failure", file=sys.stderr)
     sys.exit(int(os.environ["FAKE_WRITER_RC"]))
 
+if opts["--result"] == "Valid":
+    # P3-4: mirror the real writer's derive precedence — no Valid receipt
+    # from a log without the proof completion marker.
+    log_text = ""
+    if isinstance(log, str) and Path(log).is_file():
+        log_text = Path(log).read_text(encoding="utf-8", errors="replace")
+    if "strict Cardano CTF Blaster Lake targets complete" not in log_text:
+        print("fake writer: refusing Valid -- log has no completion marker", file=sys.stderr)
+        sys.exit(1)
+
 now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 common = {
     "id": fid,
@@ -420,7 +442,12 @@ else:
 out.parent.mkdir(parents=True, exist_ok=True)
 if not out.exists():
     out.write_bytes(data if opts["--result"] != "Valid" else (json.dumps(payload, indent=2, sort_keys=True) + "\\n").encode())
-print(f"ok: fake writer wrote {out} result={opts['--result']}")
+if opts["--result"] == "Valid":
+    print(f"ok: fake writer wrote {out} result=Valid")
+else:
+    # Same phrasing the real writer prints (G4 P3-6), so the driver's
+    # failure-archive note extraction is exercised.
+    print(f"ok: archived failed attempt {out}")
 ''',
             encoding="utf-8",
         )
@@ -483,6 +510,12 @@ for fid in ALL:
         )
     else:
         row["productClosed"] = row["result"] == "Valid"
+    if row.get("forceProductClosed") is False:
+        # P3-3 seam: models the real classifier's remaining legs (vacuous,
+        # pure-ACCEPT, source-lift) that this fake does not derive — a
+        # Valid receipt whose row the classifier still refuses to call
+        # product-closed.
+        row["productClosed"] = False
     fixtures.append(row)
 
 print(json.dumps({"fixtures": fixtures}, indent=2))
@@ -731,6 +764,8 @@ class CampaignTests(unittest.TestCase):
             ("cap", "ctf-07-multisig-treasury-v2"),
             ("unknown", "bank-99-ghost"),
             ("missing", "ctf-01-sell-nft"),
+            ("dup", "duplicate row ctf-04-tipjar"),
+            ("nonint", "non-integer cap"),
         ):
             with self.subTest(tamper=tamper):
                 fresh = ScratchRepo(Path(self._tmp) / f"tsv-{tamper}")
@@ -907,6 +942,43 @@ class CampaignTests(unittest.TestCase):
             argv[argv.index("--log") + 1], str(attempt_dir_rel / "bounded.log")
         )
 
+    def test_live_check_failure_refuses_receipt(self):
+        # P3-2: a nonzero live-check exit must yield an error attempt with
+        # no writer invocation and no receipt — never a receipt without
+        # axiom evidence.
+        fid = "bank-02-mutual-exclusion"
+        proc = self.run_driver("--rows", fid, env_extra={"FAKE_AXIOM_RC": "1"})
+        self.assert_exit(proc, 1, fid)
+        row = self.scratch.row(fid)
+        self.assertEqual(row["status"], "attempted")
+        self.assertEqual(len(row["attempts"]), 1)
+        self.assertEqual(row["attempts"][0]["outcome"], "error")
+        self.assertIsNone(row["attempts"][0]["receiptPath"])
+        self.assertEqual(self.scratch.writer_records(), [])
+        self.assertTrue(
+            any("live-check" in n for n in row["notes"]),
+            f"refusal must name the live-check: {row['notes']}",
+        )
+
+    def test_live_check_missing_digest_refuses_receipt(self):
+        # P3-2: exit 0 without a complete 64-hex declarationSetDigest is
+        # the same refusal path (partial live-check output fails the gate).
+        fid = "bank-03-increase-balance"
+        proc = self.run_driver(
+            "--rows", fid, env_extra={"FAKE_AXIOM_DIGEST": "zzz"}
+        )
+        self.assert_exit(proc, 1, fid)
+        row = self.scratch.row(fid)
+        self.assertEqual(row["status"], "attempted")
+        self.assertEqual(len(row["attempts"]), 1)
+        self.assertEqual(row["attempts"][0]["outcome"], "error")
+        self.assertIsNone(row["attempts"][0]["receiptPath"])
+        self.assertEqual(self.scratch.writer_records(), [])
+        self.assertTrue(
+            any("live-check" in n for n in row["notes"]),
+            f"refusal must name the live-check: {row['notes']}",
+        )
+
     def test_retention_ordering_writer_log_inside_attempt_dir(self):
         fid = "ctf-03-multisig-treasury"
         proc = self.run_driver("--rows", fid)
@@ -1043,6 +1115,11 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(log2, str(CAMPAIGN_ROOT_REL / fid / "attempt-2" / "bounded.log"))
         archived = self.scratch.repo / "test/blaster_evidence/attempts" / fid
         self.assertTrue(any(archived.glob("*.json")), "failure attempt archived")
+        # P3-6: the writer's failure-archive path is linked in the notes.
+        self.assertTrue(
+            any("failure archive" in n for n in row["notes"]),
+            f"failure-attempt archive path recorded: {row['notes']}",
+        )
 
     def test_retry_then_success_appends_third_attempt(self):
         fid = "ctf-06-tipjar-v2"
@@ -1267,6 +1344,14 @@ class CampaignTests(unittest.TestCase):
         self.assertIsNone(row["attempts"][0]["receiptPath"])
         self.assertIsNone(row["acceptedReceipt"])
 
+    def test_make_targets_exist_in_real_makefile(self):
+        # P3-9: pin make_target()'s first-two-segments derivation
+        # ("ctf-01-sell-nft" -> "test-blaster-ctf-01-nix") against the real
+        # committed Makefile — read-only, no execution, no make invocation.
+        makefile = (REAL_REPO / "Makefile").read_text(encoding="utf-8")
+        for fid in ALL_ROWS:
+            self.assertIn(f"{make_target(fid)}:", makefile, fid)
+
     # -- 10. G2 corrective guards (WO-G2FIX-B: P1-4 / P2-2 / P2-3) ------------
 
     def test_durable_workspace_lives_inside_attempt_dir_and_survives_row(self):
@@ -1327,6 +1412,26 @@ class CampaignTests(unittest.TestCase):
             )
         )
         self.assertEqual(receipt["result"], "Valid")
+
+    def test_writer_valid_but_product_open_records_open_verdict(self):
+        # P3-3: simulate result=Valid with productClosed=false on a DIRECT
+        # row (forceProductClosed control applied after the derive) — the
+        # driver's "open" verdict branch: closure refused, verdict recorded.
+        fid = "bank-08-self-collision"
+        self.scratch.set_status_control(fid, {"forceProductClosed": False})
+        proc = self.run_driver("--rows", fid)
+        self.assert_exit(proc, 1, fid)
+        row = self.scratch.row(fid)
+        self.assertNotEqual(row["status"], "closed")
+        self.assertIsNone(row["acceptedReceipt"])
+        attempt = row["attempts"][0]
+        self.assertEqual(
+            attempt["outcome"], "open", "open verdict recorded on the attempt"
+        )
+        self.assertEqual(attempt["receiptPath"], f"test/blaster_evidence/{fid}.json")
+        notes = "\n".join(row["notes"])
+        self.assertIn("status gate refused closure", notes)
+        self.assertIn("product-closed", notes)
 
     def test_stale_shaped_ul_receipt_is_rebuilt_not_skipped(self):
         # P2-3: a v2-SHAPED UL receipt earns no skip on shape alone. When the
