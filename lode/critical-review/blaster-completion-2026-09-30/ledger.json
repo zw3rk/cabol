@@ -268,30 +268,33 @@
       "model": "GLM-5.3-Flash",
       "base": "bf3f860b3",
       "branch": "blaster/g2fix-a-20260930",
-      "status": "running",
+      "status": "integrated",
       "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
-      "resultCommit": null,
-      "verdict": null
+      "resultCommit": "72ff7a639a9dccf85e3a6244f0f7913c7e663b82 + 8576721f6b8b2c3961c957a56c12cbc6a9cb5faa",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + union battery green incl. hermetic freshness + test-blaster-status)",
+      "integratedCommit": "939ba9657 + 79b989614"
     },
     "F-INT": {
       "wo": "WO-G2FIX.md (Lane B)",
       "model": "GLM-5.3-Flash",
       "base": "bf3f860b3",
       "branch": "blaster/g2fix-b-20260930",
-      "status": "running",
+      "status": "integrated",
       "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
-      "resultCommit": null,
-      "verdict": null
+      "resultCommit": "b6d8e1f2452bf9b8010fae0d90239e35bf3c6ffe",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + union battery green incl. hermetic freshness + test-blaster-status)",
+      "integratedCommit": "1c3e19c26"
     },
     "C-FRESH": {
       "wo": "WO-G2FIX.md (Lane C)",
       "model": "GLM-5.3-Flash",
       "base": "bf3f860b3",
       "branch": "blaster/g2fix-c-20260930",
-      "status": "running",
+      "status": "integrated",
       "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
-      "resultCommit": null,
-      "verdict": null
+      "resultCommit": "e0b4c33401a78ce683def68340750de2a501d72b",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + union battery green incl. hermetic freshness + test-blaster-status)",
+      "integratedCommit": "d02aef2a9"
     }
   },
   "rows": [
