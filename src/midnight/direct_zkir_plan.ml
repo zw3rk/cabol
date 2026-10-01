@@ -1674,12 +1674,14 @@ let rec expression_type ir expr =
                                         let then_type =
                                           expression_type ir
                                             { source = then_branch;
-                                              compact = then_branch }
+                                              compact = then_branch;
+                                              compact_checked = then_branch }
                                         in
                                         let else_type =
                                           expression_type ir
                                             { source = else_branch;
-                                              compact = else_branch }
+                                              compact = else_branch;
+                                              compact_checked = else_branch }
                                         in
                                         if String.equal then_type else_type then
                                           then_type
@@ -1696,7 +1698,8 @@ let rec expression_type ir expr =
                                                 |> List.map (fun compact ->
                                                        expression_type ir
                                                          { source = compact;
-                                                           compact }
+                                                           compact;
+                                                           compact_checked = compact }
                                                        |> bytes_width_of_type)
                                                 |> List.fold_left
                                                      (fun acc width ->
@@ -1734,7 +1737,8 @@ let rec expression_type ir expr =
                                                     | Some (receiver, _index) ->
                                                         expression_type ir
                                                           { source = receiver;
-                                                            compact = receiver }
+                                                            compact = receiver;
+                                                            compact_checked = receiver }
                                                         |> index_access_result_type_from_receiver
                                                     | None -> (
                                                         match
@@ -1843,7 +1847,7 @@ let source_location_for_expr ctx expr =
 
 let expression_emitter_kind ctx expr =
   let compact = expr.compact in
-  let compact_expr compact = { source = compact; compact } in
+  let compact_expr compact = { source = compact; compact; compact_checked = compact } in
   let compact_type compact = expression_type_with_hints ctx (compact_expr compact) in
   let fallback_basic () =
     match parse_length_property compact with
@@ -1968,7 +1972,7 @@ let expression_emitter_kind ctx expr =
      policy-not-pinned:<op>). *)
 let expression_emit_refusal_reasons ctx expr =
   let compact = expr.compact in
-  let compact_expr c = { source = c; compact = c } in
+  let compact_expr c = { source = c; compact = c; compact_checked = c } in
   let compact_type c = expression_type_with_hints ctx (compact_expr c) in
   match parse_data_constr_call compact with
   | Some (_name, _result_type, _args) ->
@@ -2130,7 +2134,7 @@ let add_type_hint hints expr typ =
   | Some existing when not (String.equal existing typ) -> ()
   | _ -> Hashtbl.replace hints expr.compact typ
 
-let compact_expr compact = { source = compact; compact }
+let compact_expr compact = { source = compact; compact; compact_checked = compact }
 
 let expression_type_from_hints ir hints expr =
   match Hashtbl.find_opt hints expr.compact with
@@ -2347,7 +2351,7 @@ let expression_ref_json ctx expr =
 
 let rec expression_node_json ctx expr =
   let compact = expr.compact in
-  let compact_expr compact = { source = compact; compact } in
+  let compact_expr compact = { source = compact; compact; compact_checked = compact } in
   match parse_persistent_hash compact with
   | Some (type_args, args) ->
       let arg_exprs = List.map compact_expr args in
@@ -2923,7 +2927,7 @@ and expression_json ctx expr =
   let id = expression_id ctx expr in
   let parent_loc = source_location_for_expr ctx expr in
   let child_id compact =
-    let child_expr = { source = compact; compact } in
+    let child_expr = { source = compact; compact; compact_checked = compact } in
     note_expression_loc ctx child_expr parent_loc;
     expression_id ctx child_expr
   in

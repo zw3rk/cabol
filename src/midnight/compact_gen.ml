@@ -53,7 +53,10 @@ let rhs_for_target (ir : t) target source =
   match find_decl_by_compact ir target.compact with
   | Some d -> (
       match bytes_width d.value_type.compact_type with
-      | None -> source.compact
+      (* Non-bytes targets pass the checked rendering through (Uint
+         arithmetic casts live here); Bytes branches below build
+         pad(...) which contains no arithmetic. *)
+      | None -> source.compact_checked
       | Some width -> (
           match (String.uppercase_ascii source.source, source.compact) with
           | source_name, _ when figurative_low_values_identifier source_name ->
@@ -63,8 +66,8 @@ let rhs_for_target (ir : t) target source =
               | Some payload ->
                   Printf.sprintf "pad(%s, \"%s\")" width
                     (compact_string_escaped payload)
-              | None -> source.compact)))
-  | None -> source.compact
+              | None -> source.compact_checked)))
+  | None -> source.compact_checked
 
 let compact_value_for_decl (ir : t) (decl : declaration) =
   match decl.value with
@@ -296,6 +299,17 @@ let rewrite_aliases env compact =
   loop 0;
   Buffer.contents buf
 
+(* R7-FOLLOWUP-2: rewrite aliases in BOTH renderings. The checked
+   rendering carries "as Uint<64>" casts; rewriting is safe because no
+   user compact name can collide ("as" is keyword-escaped to "as_",
+   user names are lowercased so "Uint" is uncollidable). *)
+let rewrite_expr_aliases env expr =
+  {
+    expr with
+    compact = rewrite_aliases env expr.compact;
+    compact_checked = rewrite_aliases env expr.compact_checked;
+  }
+
 let identifiers_in_compact compact =
   let len = String.length compact in
   let is_ident_start = function
@@ -414,7 +428,7 @@ and render_statement ir env depth stmt =
     match stmt with
     | Assign { target; source; disclosure; _ } ->
         let defaults = ensure_default_bindings ir env depth source.compact in
-        let source = { source with compact = rewrite_aliases env source.compact } in
+        let source = rewrite_expr_aliases env source in
         let source_compact = rhs_for_target ir target source in
         let rhs =
           if disclosure || is_ledger_target ir target then
@@ -432,8 +446,8 @@ and render_statement ir env depth stmt =
           ensure_default_bindings ir env depth key.compact
           ^ ensure_default_bindings ir env depth value.compact
         in
-        let key_compact = rewrite_aliases env key.compact in
-        let value_compact = rewrite_aliases env value.compact in
+        let key_compact = rewrite_aliases env key.compact_checked in
+        let value_compact = rewrite_aliases env value.compact_checked in
         let key_rhs = Printf.sprintf "disclose(%s)" key_compact in
         let value_rhs =
           if disclosure then Printf.sprintf "disclose(%s)" value_compact
@@ -447,9 +461,7 @@ and render_statement ir env depth stmt =
         let defaults =
           ensure_default_bindings ir env depth condition.compact
         in
-        let condition =
-          { condition with compact = rewrite_aliases env condition.compact }
-        in
+        let condition = rewrite_expr_aliases env condition in
         let then_text =
           render_statements ir (copy_render_env env) (depth + 1) then_body
         in
@@ -461,7 +473,7 @@ and render_statement ir env depth stmt =
               ^ render_statements ir (copy_render_env env) (depth + 1) body
         in
         defaults
-        ^ line depth (Printf.sprintf "if (%s) {" condition.compact)
+        ^ line depth (Printf.sprintf "if (%s) {" condition.compact_checked)
         ^ then_text ^ else_text ^ line depth "}"
     | Reject { code; reason; _ } ->
         let msg =
@@ -476,7 +488,7 @@ and render_statement ir env depth stmt =
         in
         let args =
           args
-          |> List.map (fun a -> rewrite_aliases env a.compact)
+          |> List.map (fun a -> rewrite_aliases env a.compact_checked)
           |> String.concat ", "
         in
         let call = Printf.sprintf "%s(%s)" compact_target args in
@@ -490,8 +502,8 @@ and render_statement ir env depth stmt =
         line depth (Printf.sprintf "// DISPLAY %s" message.source)
     | Return { value; _ } ->
         let defaults = ensure_default_bindings ir env depth value.compact in
-        let value = { value with compact = rewrite_aliases env value.compact } in
-        defaults ^ line depth (Printf.sprintf "return %s;" value.compact)
+        let value = rewrite_expr_aliases env value in
+        defaults ^ line depth (Printf.sprintf "return %s;" value.compact_checked)
     | ExitCircuit _ -> line depth "return [];"
   in
   render depth stmt

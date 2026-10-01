@@ -14832,7 +14832,7 @@ let unsupported_direct_function_call_ir
       loc;
     }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -14898,7 +14898,7 @@ let unsupported_direct_compact_expression_ir
       loc;
     }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)

@@ -66,9 +66,19 @@ type synthetic_value = {
   synthetic_loc : loc;
 }
 
+(* R7-FOLLOWUP-2: [compact_checked] is the .compact-FILE rendering of the
+   expression, carrying checked Uint casts ("(<l> + <r>) as Uint<64>") that
+   compactc 0.31.1 range inference requires. [compact] is the plan/exec
+   rendering and MUST stay byte-identical: the plan parses [compact] text
+   (binary splitter, expression_type cascade, DEF-E-21 shape policy), so
+   cast syntax there would corrupt lowering. Only Compact_gen's file
+   emission reads [compact_checked]; every other consumer reads [compact].
+   Invariant: [compact_checked] differs from [compact] only by
+   semantics-preserving (exact-or-abort) cast wraps on Uint [+]/[*]. *)
 type expression = {
   source : string;
   compact : string;
+  compact_checked : string;
 }
 
 type map_write_operation = Map_insert | Map_add | Map_subtract
@@ -386,6 +396,11 @@ let pp_json json = Yojson.Safe.pretty_to_string json ^ "\n"
 
 let compact_keywords =
   [
+    (* R7-FOLLOWUP-2: "as" is emitted by checked Uint arithmetic casts
+       ("(<l> + <r>) as Uint<64>"); a user variable compact-named "as"
+       would collide with the cast keyword under alias rewriting, so it
+       must escape to "as_" like every other keyword. *)
+    "as";
     "assert";
     "circuit";
     "const";
@@ -882,7 +897,8 @@ let declaration_is_occurs (decl : declaration) = Option.is_some decl.occurs
 let find_condition conditions name =
   List.find_opt (fun c -> String.equal c.condition_name name) conditions
 
-let expression source compact = { source; compact }
+let expression ?checked source compact =
+  { source; compact; compact_checked = Option.value checked ~default:compact }
 
 (* DEF-E-26: one escaper for Compact string-literal bodies. OCaml's
    String.escaped emits \ddd decimal and other escapes the Compact grammar
@@ -1521,6 +1537,24 @@ let rec kind_of_arithmetic_expr declarations expr =
         (kind_of_arithmetic_expr declarations left)
         (kind_of_arithmetic_expr declarations right)
   | AELengthOf _ -> KindUint
+
+(* R7-FOLLOWUP-2: compactc 0.31.1 range inference widens Uint [+] and [*]
+   past any ascribed Uint type (verified: [+] infers Uint<0..2^65-1>,
+   [*] Uint<0..2^128-1>), while [-] infers narrowly and aborts at
+   runtime on underflow (verified via generated-TS assert), so only
+   [+] and [*] need the checked cast. Field arithmetic never widens
+   and must never be cast to Uint (that would abort on large fields).
+   Returns (plain_compact, checked_compact); the plain rendering feeds
+   plan/exec unchanged, the checked one feeds the .compact file. *)
+let uint_widening_op = function "+" | "*" -> true | _ -> false
+
+(* Wrap a parenthesized "(<l> <op> <r>)" inner rendering with the checked
+   cast when the op widens ([+]/[*]) and the result is Uint. [inner] is
+   built from the parts' checked renderings by the caller. *)
+let maybe_wrap_checked op_c result_kind inner =
+  match (uint_widening_op op_c, result_kind) with
+  | true, KindUint -> Printf.sprintf "(%s as Uint<64>)" inner
+  | _ -> inner
 
 let arithmetic_operand_type_diagnostic loc kind =
   diagnostic Error loc "MIDNIGHT-TYPE-003"
@@ -3253,7 +3287,11 @@ let dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
       mark_dynamic_loop_assignment env decl;
       let target_expr = expression_of_operand declarations target in
       let source =
-        expression rhs.source
+        expression
+          ~checked:
+            (Printf.sprintf "(%s ? %s : %s)" active.compact_checked
+               rhs.compact_checked target_expr.compact_checked)
+          rhs.source
           (Printf.sprintf "(%s ? %s : %s)" active.compact rhs.compact
              target_expr.compact)
       in
@@ -3296,8 +3334,16 @@ let dynamic_loop_temp_assign env loc prefix typ source =
   ([ Assign { target = temp_expr; source; disclosure = false; loc } ], temp_expr)
 
 let dynamic_loop_next_index env loc index_type active current step =
+  let index_kind = kind_of_compact_type index_type in
+  let checked_step =
+    maybe_wrap_checked "+" index_kind
+      (Printf.sprintf "(%s + %s)" current.compact_checked step.compact_checked)
+  in
   let source =
     expression
+      ~checked:
+        (Printf.sprintf "(%s ? %s : %s)" active.compact_checked checked_step
+           current.compact_checked)
       (Printf.sprintf "%s + %s" current.source step.source)
       (Printf.sprintf "(%s ? (%s + %s) : %s)" active.compact
          current.compact step.compact current.compact)
@@ -3794,9 +3840,14 @@ let rec dynamic_loop_guarded_operand_expression env declarations loc active op =
   | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ ->
       dynamic_loop_plain_guarded_operand env declarations op
 
-let combine_dynamic_loop_guarded_operands source compact parts =
+(* R7-FOLLOWUP-2: [?checked] carries the .compact-FILE rendering; call
+   sites composing parts that can nest Uint arithmetic MUST pass the
+   checked twin (composed from parts' [compact_checked]), or nested
+   casts are lost and compactc rejects the file. Sites whose parts are
+   operand leaves may omit it (checked defaults to compact). *)
+let combine_dynamic_loop_guarded_operands source compact ?checked parts =
   {
-    dynamic_operand_expr = expression source compact;
+    dynamic_operand_expr = expression ?checked source compact;
     dynamic_operand_guards =
       List.concat_map
         (fun part -> part.dynamic_operand_guards)
@@ -3822,21 +3873,34 @@ let rec dynamic_loop_guarded_arithmetic_expression env declarations loc active
   match arith.node with
   | AEOperand op ->
       dynamic_loop_guarded_operand_expression env declarations loc active op
-  | AEBinary (left, op, right) ->
+  | AEBinary (left_node, op, right_node) ->
+      let result_kind =
+        arithmetic_result_kind
+          (kind_of_arithmetic_expr declarations left_node)
+          (kind_of_arithmetic_expr declarations right_node)
+      in
       let left_read =
         dynamic_loop_guarded_arithmetic_expression env declarations loc active
-          left
+          left_node
       in
       let right_read =
         dynamic_loop_guarded_arithmetic_expression env declarations loc active
-          right
+          right_node
+      in
+      let op_c = dynamic_loop_arithmetic_op_to_compact op in
+      let compact =
+        Printf.sprintf "(%s %s %s)" left_read.dynamic_operand_expr.compact op_c
+          right_read.dynamic_operand_expr.compact
+      in
+      let checked =
+        maybe_wrap_checked op_c result_kind
+          (Printf.sprintf "(%s %s %s)"
+             left_read.dynamic_operand_expr.compact_checked op_c
+             right_read.dynamic_operand_expr.compact_checked)
       in
       combine_dynamic_loop_guarded_operands
         (Cabol_common.Ast_pp.show_arithmetic_expr arith.node)
-        (Printf.sprintf "(%s %s %s)" left_read.dynamic_operand_expr.compact
-           (dynamic_loop_arithmetic_op_to_compact op)
-           right_read.dynamic_operand_expr.compact)
-        [ left_read; right_read ]
+        compact ~checked [ left_read; right_read ]
   | AELengthOf id ->
       let op = OpIdentifier id in
       {
@@ -3868,6 +3932,11 @@ let dynamic_loop_guarded_condition_expression env declarations conditions active
           (Printf.sprintf "%s %s %s" left_read.dynamic_operand_expr.compact
              (comparison_to_compact op)
              right_read.dynamic_operand_expr.compact)
+          ~checked:
+            (Printf.sprintf "%s %s %s"
+               left_read.dynamic_operand_expr.compact_checked
+               (comparison_to_compact op)
+               right_read.dynamic_operand_expr.compact_checked)
           [ left_read; right_read ]
     | CondContainsOp (list, op) ->
         let op_read =
@@ -3891,6 +3960,7 @@ let dynamic_loop_guarded_condition_expression env declarations conditions active
         let inner = lower c in
         combine_dynamic_loop_guarded_operands condition_source
           (Printf.sprintf "!(%s)" inner.dynamic_operand_expr.compact)
+          ~checked:(Printf.sprintf "!(%s)" inner.dynamic_operand_expr.compact_checked)
           [ inner ]
     | CondAnd (a, b) ->
         let left_read = lower a in
@@ -3898,6 +3968,10 @@ let dynamic_loop_guarded_condition_expression env declarations conditions active
         combine_dynamic_loop_guarded_operands condition_source
           (Printf.sprintf "(%s && %s)" left_read.dynamic_operand_expr.compact
              right_read.dynamic_operand_expr.compact)
+          ~checked:
+            (Printf.sprintf "(%s && %s)"
+               left_read.dynamic_operand_expr.compact_checked
+               right_read.dynamic_operand_expr.compact_checked)
           [ left_read; right_read ]
     | CondOr (a, b) ->
         let left_read = lower a in
@@ -3905,6 +3979,10 @@ let dynamic_loop_guarded_condition_expression env declarations conditions active
         combine_dynamic_loop_guarded_operands condition_source
           (Printf.sprintf "(%s || %s)" left_read.dynamic_operand_expr.compact
              right_read.dynamic_operand_expr.compact)
+          ~checked:
+            (Printf.sprintf "(%s || %s)"
+               left_read.dynamic_operand_expr.compact_checked
+               right_read.dynamic_operand_expr.compact_checked)
           [ left_read; right_read ]
     | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse
       ->
@@ -4006,6 +4084,10 @@ let lower_dynamic_loop_arithmetic_statement loop_diagnostic env declarations loc
   in
   let assignment_source =
     expression
+      ~checked:
+        (maybe_wrap_checked operator result_kind
+           (Printf.sprintf "(%s %s %s)" target_expr.compact_checked operator
+              source_read.dynamic_operand_expr.compact_checked))
       (Printf.sprintf "%s %s %s" target_expr.source operator
          source_read.dynamic_operand_expr.source)
       (Printf.sprintf "(%s %s %s)" target_expr.compact operator
@@ -4195,6 +4277,10 @@ let lower_dynamic_loop_arithmetic_disclosure env declarations loc active operato
   let result_kind = arithmetic_result_kind target_kind source_kind in
   let assignment_source =
     expression
+      ~checked:
+        (maybe_wrap_checked operator result_kind
+           (Printf.sprintf "(%s %s %s)" target_expr.compact_checked operator
+              source_read.dynamic_operand_expr.compact_checked))
       (Printf.sprintf "%s %s %s" target_expr.source operator
          source_read.dynamic_operand_expr.source)
       (Printf.sprintf "(%s %s %s)" target_expr.compact operator
@@ -5042,6 +5128,13 @@ let dynamic_loop_string_select_pointer_target source cases =
       choose cases
 
 let dynamic_loop_string_pointer_next_expression pointer combos =
+  (* R7-FOLLOWUP-2: pointer is kind-validated KindUint before this builder
+     runs; gate the cast on the decl kind anyway for broken-program safety. *)
+  let wrap =
+    match kind_of_compact_type pointer.dynamic_pointer_decl.value_type.compact_type with
+    | KindUint -> maybe_wrap_checked "+" KindUint
+    | _ -> fun inner -> inner
+  in
   let next_for_combo combo =
     let width = dynamic_loop_runtime_string_combo_width combo in
     let next =
@@ -5053,16 +5146,34 @@ let dynamic_loop_string_pointer_next_expression pointer combos =
             Printf.sprintf "(%s + %d)" pointer.dynamic_pointer_expr.compact
               width
     in
-    (dynamic_loop_runtime_string_combo_condition combo, next)
+    let next_checked =
+      match pointer.dynamic_pointer_static_start with
+      | Some start -> string_of_int (start + width)
+      | None ->
+          if width = 0 then pointer.dynamic_pointer_expr.compact_checked
+          else
+            wrap
+              (Printf.sprintf "(%s + %d)"
+                 pointer.dynamic_pointer_expr.compact_checked width)
+    in
+    (dynamic_loop_runtime_string_combo_condition combo, next, next_checked)
+  in
+  let rec choose_checked = function
+    | [] -> pointer.dynamic_pointer_expr.compact_checked
+    | [ (_condition, _next, next_checked) ] -> next_checked
+    | (condition, _next, next_checked) :: rest ->
+        Printf.sprintf "(%s ? %s : %s)" condition next_checked
+          (choose_checked rest)
   in
   let rec choose = function
     | [] -> pointer.dynamic_pointer_expr.compact
-    | [ (_condition, next) ] -> next
-    | (condition, next) :: rest ->
+    | [ (_condition, next, _next_checked) ] -> next
+    | (condition, next, _next_checked) :: rest ->
         Printf.sprintf "(%s ? %s : %s)" condition next (choose rest)
   in
-  let compact = combos |> List.map next_for_combo |> choose in
-  expression
+  let pairs = combos |> List.map next_for_combo in
+  let compact, checked = (choose pairs, choose_checked pairs) in
+  expression ~checked
     (Printf.sprintf "STRING POINTER %s next" pointer.dynamic_pointer_name)
     compact
 
@@ -9150,15 +9261,30 @@ let rec guarded_arithmetic_expression env declarations arith =
   | None -> (
       match arith.node with
       | AEOperand op -> guarded_operand_expression env declarations arith.loc op
-      | AEBinary (left, op, right) ->
-          let left = guarded_arithmetic_expression env declarations left in
-          let right = guarded_arithmetic_expression env declarations right in
+      | AEBinary (left_node, op, right_node) ->
+          let result_kind =
+            arithmetic_result_kind
+              (kind_of_arithmetic_expr declarations left_node)
+              (kind_of_arithmetic_expr declarations right_node)
+          in
+          let left = guarded_arithmetic_expression env declarations left_node in
+          let right =
+            guarded_arithmetic_expression env declarations right_node
+          in
+          let op_c = arithmetic_op_to_compact op in
+          let compact =
+            Printf.sprintf "(%s %s %s)" left.expr.compact op_c
+              right.expr.compact
+          in
+          let checked =
+            maybe_wrap_checked op_c result_kind
+              (Printf.sprintf "(%s %s %s)" left.expr.compact_checked op_c
+                 right.expr.compact_checked)
+          in
           let expr =
-            expression
+            expression ~checked
               (Cabol_common.Ast_pp.show_arithmetic_expr arith.node)
-              (Printf.sprintf "(%s %s %s)" left.expr.compact
-                 (arithmetic_op_to_compact op)
-                 right.expr.compact)
+              compact
           in
           combine_guarded expr [ left; right ]
       | AELengthOf id ->
@@ -9173,11 +9299,14 @@ let rec guarded_condition_expression env declarations conditions
   | CondCompare (left, op, right) ->
       let left = guarded_arithmetic_expression env declarations left in
       let right = guarded_arithmetic_expression env declarations right in
+      let cmp = comparison_to_compact op in
       let expr =
-        expression condition_source
-          (Printf.sprintf "%s %s %s" left.expr.compact
-             (comparison_to_compact op)
-             right.expr.compact)
+        expression
+          ~checked:
+            (Printf.sprintf "%s %s %s" left.expr.compact_checked cmp
+               right.expr.compact_checked)
+          condition_source
+          (Printf.sprintf "%s %s %s" left.expr.compact cmp right.expr.compact)
       in
       combine_guarded expr [ left; right ]
   | CondContainsOp (list, op) ->
@@ -9199,14 +9328,21 @@ let rec guarded_condition_expression env declarations conditions
   | CondNot c ->
       let inner = guarded_condition_expression env declarations conditions c in
       let expr =
-        expression condition_source (Printf.sprintf "!(%s)" inner.expr.compact)
+        expression
+          ~checked:(Printf.sprintf "!(%s)" inner.expr.compact_checked)
+          condition_source
+          (Printf.sprintf "!(%s)" inner.expr.compact)
       in
       combine_guarded expr [ inner ]
   | CondAnd (a, b) ->
       let left = guarded_condition_expression env declarations conditions a in
       let right = guarded_condition_expression env declarations conditions b in
       let expr =
-        expression condition_source
+        expression
+          ~checked:
+            (Printf.sprintf "(%s && %s)" left.expr.compact_checked
+               right.expr.compact_checked)
+          condition_source
           (Printf.sprintf "(%s && %s)" left.expr.compact right.expr.compact)
       in
       combine_guarded expr [ left; right ]
@@ -9214,7 +9350,11 @@ let rec guarded_condition_expression env declarations conditions
       let left = guarded_condition_expression env declarations conditions a in
       let right = guarded_condition_expression env declarations conditions b in
       let expr =
-        expression condition_source
+        expression
+          ~checked:
+            (Printf.sprintf "(%s || %s)" left.expr.compact_checked
+               right.expr.compact_checked)
+          condition_source
           (Printf.sprintf "(%s || %s)" left.expr.compact right.expr.compact)
       in
       combine_guarded expr [ left; right ]
@@ -11948,6 +12088,14 @@ let runtime_string_select_pointer_target source cases =
       choose cases
 
 let runtime_string_pointer_next_expression pointer combos =
+  (* R7-FOLLOWUP-2: same checked-cast threading as the dynamic-loop twin. *)
+  let wrap =
+    match
+      kind_of_compact_type pointer.runtime_pointer_decl.value_type.compact_type
+    with
+    | KindUint -> maybe_wrap_checked "+" KindUint
+    | _ -> fun inner -> inner
+  in
   let next_for_combo combo =
     let width = runtime_string_combo_width combo in
     let next =
@@ -11959,16 +12107,34 @@ let runtime_string_pointer_next_expression pointer combos =
             Printf.sprintf "(%s + %d)"
               pointer.runtime_pointer_expr.compact width
     in
-    (runtime_string_combo_condition combo, next)
+    let next_checked =
+      match pointer.runtime_pointer_static_start with
+      | Some start -> string_of_int (start + width)
+      | None ->
+          if width = 0 then pointer.runtime_pointer_expr.compact_checked
+          else
+            wrap
+              (Printf.sprintf "(%s + %d)"
+                 pointer.runtime_pointer_expr.compact_checked width)
+    in
+    (runtime_string_combo_condition combo, next, next_checked)
+  in
+  let rec choose_checked = function
+    | [] -> pointer.runtime_pointer_expr.compact_checked
+    | [ (_condition, _next, next_checked) ] -> next_checked
+    | (condition, _next, next_checked) :: rest ->
+        Printf.sprintf "(%s ? %s : %s)" condition next_checked
+          (choose_checked rest)
   in
   let rec choose = function
     | [] -> pointer.runtime_pointer_expr.compact
-    | [ (_condition, next) ] -> next
-    | (condition, next) :: rest ->
+    | [ (_condition, next, _next_checked) ] -> next
+    | (condition, next, _next_checked) :: rest ->
         Printf.sprintf "(%s ? %s : %s)" condition next (choose rest)
   in
-  let compact = combos |> List.map next_for_combo |> choose in
-  expression
+  let pairs = combos |> List.map next_for_combo in
+  let compact, checked = (choose pairs, choose_checked pairs) in
+  expression ~checked
     (Printf.sprintf "STRING POINTER %s next"
        pointer.runtime_pointer_name)
     compact
@@ -12225,12 +12391,19 @@ let lower_string_pointer_plan env declarations loc (target_decl : declaration op
                   let pointer_expr =
                     expression_of_operand declarations (OpIdentifier pointer_name)
                   in
+                  let pointer_kind =
+                    kind_of_operand declarations (OpIdentifier pointer_name)
+                  in
                   let max_start = target_width - actual_width + 1 in
                   ( Some
                       {
                         pointer_name;
                         pointer_next =
                           expression
+                            ~checked:
+                              (maybe_wrap_checked "+" pointer_kind
+                                 (Printf.sprintf "(%s + %d)"
+                                    pointer_expr.compact_checked actual_width))
                             (Printf.sprintf "%s + %d" pointer_name actual_width)
                             (Printf.sprintf "(%s + %d)" pointer_expr.compact
                                actual_width);
@@ -12899,6 +13072,10 @@ let lower_arithmetic_update env declarations loc operator
   in
   let assignment_source =
     expression
+      ~checked:
+        (maybe_wrap_checked operator result_kind
+           (Printf.sprintf "(%s %s %s)" target_expr.compact_checked operator
+              source_expr.expr.compact_checked))
       (Printf.sprintf "%s %s %s" target_expr.source operator
          source_expr.expr.source)
       (Printf.sprintf "(%s %s %s)" target_expr.compact operator
@@ -12931,6 +13108,11 @@ let lower_arithmetic_update env declarations loc operator
                 in
                 let assignment_source =
                   expression
+                    ~checked:
+                      (maybe_wrap_checked operator result_kind
+                         (Printf.sprintf "(%s %s %s)"
+                            target_expr.compact_checked operator
+                            source_expr.expr.compact_checked))
                     (Printf.sprintf "%s %s %s" target_expr.source operator
                        source_expr.expr.source)
                     (Printf.sprintf "(%s %s %s)" target_expr.compact operator

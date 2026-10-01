@@ -7089,7 +7089,7 @@ END CONTRACT PURE-BYTE32-BRANCH-OFFICIAL.
         value = None;
         loc }
     in
-    let expr compact = { M.source = compact; compact } in
+    let expr compact = { M.source = compact; compact; compact_checked = compact } in
     let bool_type = value_type "Boolean" in
     let bytes32 =
       value_type ~picture:"X(32)" ~usage:Cabol_common.Ast.OctetVector
@@ -7175,7 +7175,7 @@ END CONTRACT PURE-BYTE32-BRANCH-OFFICIAL.
         value = None;
         loc }
     in
-    let expr compact = { M.source = compact; compact } in
+    let expr compact = { M.source = compact; compact; compact_checked = compact } in
     let bool_type = value_type "Boolean" in
     let field_type =
       value_type ~picture:"9(78)" ~usage:Cabol_common.Ast.ComputationalX
@@ -7260,7 +7260,7 @@ END CONTRACT PURE-BYTE32-BRANCH-OFFICIAL.
         value = None;
         loc }
     in
-    let expr compact = { M.source = compact; compact } in
+    let expr compact = { M.source = compact; compact; compact_checked = compact } in
     { M.contract_name = "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
       compact_name = "pure_constant_arithmetic_official";
       synthetic_values = [];
@@ -24708,7 +24708,7 @@ let test_midnight_official_text_candidate_supports_pure_expression_opcodes _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -24926,7 +24926,7 @@ let test_midnight_official_irsource_lowers_identity_function_call _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes32 = value_type ~picture:"X(32)" "Bytes<32>" in
   let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" bytes32 in
   let digest = decl M.Working "DIGEST" "digest" bytes32 in
@@ -25037,7 +25037,7 @@ let test_midnight_official_irsource_blocks_non_identity_function_call _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes32 = value_type ~picture:"X(32)" "Bytes<32>" in
   let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" bytes32 in
   let digest = decl M.Working "DIGEST" "digest" bytes32 in
@@ -28066,7 +28066,7 @@ let test_midnight_official_irsource_lowers_field_aligned_bytes_slice _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 32) in
   let tail_value = decl M.Working "TAIL-VALUE" "tail_value" (bytes 31) in
   let target_expr = expr "tail_value" in
@@ -28175,7 +28175,7 @@ let test_midnight_official_irsource_lowers_packed_single_byte_slice _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 5) in
   let selected_byte =
     decl M.Working "SELECTED-BYTE" "selected_byte" (bytes 1)
@@ -28289,7 +28289,7 @@ let test_midnight_official_irsource_lowers_packed_multi_byte_slice _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 5) in
   let middle = decl M.Working "MIDDLE-BYTES" "middle_bytes" (bytes 2) in
   let target_expr = expr "middle_bytes" in
@@ -29011,7 +29011,7 @@ let test_midnight_official_irsource_lowers_remaining_comparison_spellings _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let left = decl M.Linkage "LEFT-VALUE" "left_value" in
   let right = decl M.Linkage "RIGHT-VALUE" "right_value" in
   let floor = decl M.Linkage "FLOOR-VALUE" "floor_value" in
@@ -32193,7 +32193,7 @@ let test_midnight_official_irsource_lowers_conditional_expression _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bool_type = value_type "Boolean" in
   let bytes32 = value_type ~picture:"X(32)" "Bytes<32>" in
   let flag = decl M.Linkage "FLAG" "flag" bool_type in
@@ -33006,7 +33006,7 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let map_decl : Cabol_common.Ast.map_decl =
     { key_type = Cabol_common.Ast.MapBytestring;
       value_type = Cabol_common.Ast.MapInteger }
@@ -37277,7 +37277,7 @@ let test_midnight_direct_plan_structures_unspaced_binary_nodes _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let uint = value_type ~picture:"9(18)" "Uint<64>" in
   let bool_type = value_type "Boolean" in
   let bytes32 = value_type ~picture:"X(32)" "Bytes<32>" in
@@ -37443,7 +37443,7 @@ let test_midnight_direct_plan_types_hash_string_literals _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -37598,7 +37598,7 @@ let test_midnight_direct_plan_blocks_malformed_core_intrinsics _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -37792,7 +37792,7 @@ let test_midnight_direct_plan_blocks_malformed_bytes_concat _ =
   let source_decl = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 2) in
   let count_decl = decl M.Linkage "COUNT" "count" uint in
   let joined_decl = decl M.Working "JOINED" "joined" (bytes 2) in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let assign target source =
     M.Assign
       { target = expr target; source = expr source; disclosure = false; loc }
@@ -37920,9 +37920,9 @@ let test_midnight_direct_plan_structures_empty_bytes_concat _ =
       value = None;
       loc }
   in
-  let empty_expr = { M.source = "EMPTY BYTE VECTOR"; compact = "Bytes[]" } in
+  let empty_expr = { M.source = "EMPTY BYTE VECTOR"; compact = "Bytes[]"; compact_checked = "Bytes[]" } in
   let target_expr =
-    { M.source = "EMPTY-BYTES"; compact = "empty_bytes" }
+    { M.source = "EMPTY-BYTES"; compact = "empty_bytes"; compact_checked = "empty_bytes" }
   in
   let ir =
     { M.contract_name = "DIRECT-EMPTY-BYTES-PLAN";
@@ -38019,9 +38019,10 @@ let test_midnight_direct_plan_structures_slice _ =
   in
   let slice_expr =
     { M.source = "slice<2>(SOURCE-VALUE, 1)";
-      compact = "slice<2>(source_value, 1)" }
+      compact = "slice<2>(source_value, 1)";
+      compact_checked = "slice<2>(source_value, 1)" }
   in
-  let target_expr = { M.source = "LEFT-PART"; compact = "left_part" } in
+  let target_expr = { M.source = "LEFT-PART"; compact = "left_part"; compact_checked = "left_part" } in
   let ir =
     { M.contract_name = "DIRECT-SLICE-PLAN";
       compact_name = "direct_slice_plan";
@@ -38118,7 +38119,7 @@ let test_midnight_direct_plan_types_indexed_slice_receiver _ =
   let source_decl = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 5) in
   let index_decl = decl M.Linkage "INPUT-IDX" "input_idx" uint in
   let target_decl = decl M.Working "SELECTED-BYTE" "selected_byte" (bytes 1) in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let source_expr = expr "slice<3>(source_value, 1)[input_idx]" in
   let target_expr = expr "selected_byte" in
   let ir =
@@ -38204,7 +38205,7 @@ let test_midnight_direct_plan_blocks_malformed_slice _ =
   let source_decl = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 5) in
   let count_decl = decl M.Linkage "COUNT" "count" uint in
   let target_decl = decl M.Working "LEFT-PART" "left_part" (bytes 2) in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let assign target source =
     M.Assign
       { target = expr target; source = expr source; disclosure = false; loc }
@@ -38430,9 +38431,10 @@ let test_midnight_direct_plan_structures_conditional_expression _ =
   in
   let conditional_expr =
     { M.source = "(FLAG ? YES-VALUE : NO-VALUE)";
-      compact = "(flag ? yes_value : no_value)" }
+      compact = "(flag ? yes_value : no_value)";
+      compact_checked = "(flag ? yes_value : no_value)" }
   in
-  let target_expr = { M.source = "CHOICE"; compact = "choice" } in
+  let target_expr = { M.source = "CHOICE"; compact = "choice"; compact_checked = "choice" } in
   let ir =
     { M.contract_name = "DIRECT-CONDITIONAL-PLAN";
       compact_name = "direct_conditional_plan";
@@ -38554,9 +38556,9 @@ let test_midnight_direct_plan_structures_unary_not_expression _ =
       value = None;
       loc }
   in
-  let unary_expr = { M.source = "NOT FLAG"; compact = "!(flag)" } in
+  let unary_expr = { M.source = "NOT FLAG"; compact = "!(flag)"; compact_checked = "!(flag)" } in
   let target_expr =
-    { M.source = "NEGATED-FLAG"; compact = "negated_flag" }
+    { M.source = "NEGATED-FLAG"; compact = "negated_flag"; compact_checked = "negated_flag" }
   in
   let ir =
     { M.contract_name = "DIRECT-UNARY-NOT-PLAN";
@@ -38671,11 +38673,12 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
       loc }
   in
   let tag_expr =
-    { M.source = "CALL data-constr-tag"; compact = "data_constr_tag(raw_datum)" }
+    { M.source = "CALL data-constr-tag"; compact = "data_constr_tag(raw_datum)"; compact_checked = "data_constr_tag(raw_datum)" }
   in
   let bytes_expr =
     { M.source = "CALL data-constr-field-bytes";
-      compact = "data_constr_field_bytes(raw_datum, 0)" }
+      compact = "data_constr_field_bytes(raw_datum, 0)";
+      compact_checked = "data_constr_field_bytes(raw_datum, 0)" }
   in
   let ir =
     { M.contract_name = "DIRECT-DATA-CONSTR-PLAN";
@@ -38692,18 +38695,18 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
             body =
               [
                 M.Assign
-                  { target = { M.source = "FIELD-TAG"; compact = "field_tag" };
+                  { target = { M.source = "FIELD-TAG"; compact = "field_tag"; compact_checked = "field_tag" };
                     source = tag_expr;
                     disclosure = false;
                     loc };
                 M.Assign
                   { target =
-                      { M.source = "FIELD-BYTES"; compact = "field_bytes" };
+                      { M.source = "FIELD-BYTES"; compact = "field_bytes"; compact_checked = "field_bytes" };
                     source = bytes_expr;
                     disclosure = false;
                     loc };
                 M.Return
-                  { value = { M.source = "FIELD-TAG"; compact = "field_tag" };
+                  { value = { M.source = "FIELD-TAG"; compact = "field_tag"; compact_checked = "field_tag" };
                     value_type = "Uint<64>";
                     loc };
               ];
@@ -38778,7 +38781,7 @@ let test_midnight_direct_plan_infers_concat_data_constr_byte_width _ =
   in
   let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
   let joined_decl = decl M.Working "JOINED" "joined" "Bytes<3>" in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let source_expr =
     expr {|Bytes[...data_constr_field_bytes(raw_datum, 0), ...pad(1, "!")]|}
   in
@@ -38858,7 +38861,7 @@ let test_midnight_direct_plan_infers_concat_conditional_data_constr_byte_width
   let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
   let flag_decl = decl M.Linkage "USE-RAW" "use_raw" "Boolean" in
   let joined_decl = decl M.Working "JOINED" "joined" "Bytes<3>" in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let source_expr =
     expr
       {|Bytes[...(use_raw ? data_constr_field_bytes(raw_datum, 0) : pad(2, "!!")), ...pad(1, "!")]|}
@@ -38948,7 +38951,7 @@ let test_midnight_direct_plan_infers_conditional_data_constr_byte_width _ =
   let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
   let flag_decl = decl M.Linkage "USE-RAW" "use_raw" "Boolean" in
   let selected_decl = decl M.Working "SELECTED" "selected" "Bytes<2>" in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let source_expr =
     expr {|(use_raw ? data_constr_field_bytes(raw_datum, 0) : pad(2, "!!"))|}
   in
@@ -39028,7 +39031,7 @@ let test_midnight_direct_plan_infers_hash_data_constr_byte_width _ =
   in
   let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
   let digest_decl = decl M.Working "DIGEST" "digest" "Bytes<32>" in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let source_expr =
     expr
       {|persistentHash<Bytes<2>>(data_constr_field_bytes(raw_datum, 0))|}
@@ -39107,7 +39110,7 @@ let test_midnight_direct_plan_infers_equality_data_constr_byte_width _ =
   in
   let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
   let expected_decl = decl M.Linkage "EXPECTED" "expected" "Bytes<2>" in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let condition =
     expr {|data_constr_field_bytes(raw_datum, 0) == expected|}
   in
@@ -39196,7 +39199,7 @@ let test_midnight_direct_plan_infers_nested_guard_data_constr_byte_width _ =
   let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
   let expected_decl = decl M.Linkage "EXPECTED" "expected" "Bytes<2>" in
   let allowed_decl = decl M.Linkage "ALLOWED" "allowed" "Boolean" in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let condition =
     expr {|(!(data_constr_field_bytes(raw_datum, 0) != expected) && allowed)|}
   in
@@ -39295,7 +39298,7 @@ let test_midnight_direct_plan_infers_includes_data_constr_byte_width _ =
     decl M.Linkage "ALLOWED-FRAGMENTS" "allowed_fragments"
       "Vector<Bytes<2>>"
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let condition =
     expr {|allowed_fragments.includes(data_constr_field_bytes(raw_datum, 0))|}
   in
@@ -39392,7 +39395,7 @@ let test_midnight_direct_plan_infers_map_lookup_key_data_constr_byte_width
   in
   let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
   let balance_decl = decl M.Working "BALANCE" "balance" "Uint<64>" in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let lookup_expr =
     expr
       {|balances.lookup(Bytes[...data_constr_field_bytes(raw_datum, 0), ...pad(1, "!")])|}
@@ -39479,7 +39482,7 @@ let test_midnight_direct_plan_blocks_untyped_data_constr_byte_width _ =
       loc }
   in
   let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let length_expr =
     expr {|data_constr_field_bytes(raw_datum, 0).length|}
   in
@@ -39555,7 +39558,7 @@ let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
   let field_bytes_decl =
     decl M.Working "FIELD-BYTES" "field_bytes" "Bytes<32>"
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let assign target source =
     M.Assign { target = expr target; source = expr source; disclosure = false; loc }
   in
@@ -39675,9 +39678,10 @@ let test_midnight_direct_plan_structures_map_lookup_expression _ =
   in
   let lookup_expr =
     { M.source = "BALANCES(ACCOUNT-KEY)";
-      compact = "balances.lookup(account_key)" }
+      compact = "balances.lookup(account_key)";
+      compact_checked = "balances.lookup(account_key)" }
   in
-  let target_expr = { M.source = "BALANCE"; compact = "balance" } in
+  let target_expr = { M.source = "BALANCE"; compact = "balance"; compact_checked = "balance" } in
   let ir =
     { M.contract_name = "DIRECT-MAP-LOOKUP-PLAN";
       compact_name = "direct_map_lookup_plan";
@@ -39785,7 +39789,7 @@ let test_midnight_direct_plan_blocks_malformed_map_lookup_expression _ =
   in
   let count_decl = decl M.Linkage "COUNT" "count" "Uint<64>" in
   let balance_decl = decl M.Working "BALANCE" "balance" "Uint<64>" in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let assign target source =
     M.Assign { target = expr target; source = expr source; disclosure = false; loc }
   in
@@ -40812,7 +40816,7 @@ END CONTRACT SOURCE-PERFORM-VARYING-DIRECT-HANDOFF.
   assert_contains "source PERFORM VARYING direct handoff unrolls first index"
     "const i__1: Uint<64> = 1;" compact;
   assert_contains "source PERFORM VARYING direct handoff unrolls last update"
-    "const total__4: Uint<64> = (total__3 + i__3);" compact;
+    "const total__4: Uint<64> = ((total__3 + i__3) as Uint<64>);" compact;
   let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
   assert_contains "source PERFORM VARYING direct plan records eligible circuit"
     {|"eligibleCircuits": [ "run" ]|} direct_plan;
@@ -40882,9 +40886,9 @@ END CONTRACT SOURCE-PERFORM-UNTIL-DIRECT-HANDOFF.
   assert_contains "source PERFORM UNTIL direct handoff keeps entry assignment"
     "const total__1: Uint<64> = start_value;" compact;
   assert_contains "source PERFORM UNTIL direct handoff unrolls first update"
-    "const total__2: Uint<64> = (total__1 + i);" compact;
+    "const total__2: Uint<64> = ((total__1 + i) as Uint<64>);" compact;
   assert_contains "source PERFORM UNTIL direct handoff unrolls final index"
-    "const i__3: Uint<64> = (i__2 + 1);" compact;
+    "const i__3: Uint<64> = ((i__2 + 1) as Uint<64>);" compact;
   let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
   assert_contains "source PERFORM UNTIL direct plan records eligible circuit"
     {|"eligibleCircuits": [ "run" ]|} direct_plan;
@@ -41128,7 +41132,7 @@ END CONTRACT SOURCE-DYNAMIC-OCCURS-COMPUTE-HANDOFF.
     {|assert(false, "OCCURS-INDEX-RANGE: OCCURS index for NUMS must be between 1 and 3");|}
     compact;
   assert_contains "source dynamic OCCURS COMPUTE uses finite conditional"
-    "const total__1: Uint<64> = ((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)) + 2);"
+    "const total__1: Uint<64> = (((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)) + 2) as Uint<64>);"
     compact;
   let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
   assert_contains "source dynamic OCCURS COMPUTE records eligible circuit"
@@ -41218,7 +41222,7 @@ END CONTRACT SOURCE-DYNAMIC-OCCURS-ADD-HANDOFF.
     {|assert(false, "OCCURS-INDEX-RANGE: OCCURS index for NUMS must be between 1 and 3");|}
     compact;
   assert_contains "source dynamic OCCURS ADD uses finite conditional"
-    "const total__1: Uint<64> = (total + (input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)));"
+    "const total__1: Uint<64> = ((total + (input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13))) as Uint<64>);"
     compact;
   let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
   assert_contains "source dynamic OCCURS ADD records eligible circuit"
@@ -41463,7 +41467,7 @@ let test_midnight_direct_plan_structures_known_crypto_function_call _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -41612,7 +41616,7 @@ let test_midnight_direct_plan_blocks_bad_known_function_call_arity _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -41689,7 +41693,7 @@ let test_midnight_direct_plan_blocks_bad_known_function_call_argument_type _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let count =
     decl M.Linkage "COUNT" "count" (value_type ~picture:"9(18)" "Uint<64>")
   in
@@ -41770,7 +41774,7 @@ let test_midnight_direct_plan_blocks_unknown_function_call _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -41918,7 +41922,7 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       value;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -42323,7 +42327,7 @@ let test_midnight_direct_plan_blocks_malformed_collection_expressions _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -42462,7 +42466,7 @@ let test_midnight_direct_plan_blocks_malformed_operations _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -42591,7 +42595,7 @@ let test_midnight_direct_plan_blocks_malformed_operator_expressions _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let bytes width =
     value_type ~picture:(Printf.sprintf "X(%d)" width)
       (Printf.sprintf "Bytes<%d>" width)
@@ -42717,7 +42721,7 @@ let test_midnight_direct_plan_blocks_negative_uint_literal _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let count =
     decl M.Working "COUNT" "count" (value_type ~picture:"9(18)" "Uint<64>")
   in
@@ -42787,7 +42791,7 @@ let test_midnight_direct_plan_preserves_large_uint_literals _ =
       value = None;
       loc }
   in
-  let expr compact = { M.source = compact; compact } in
+  let expr compact = { M.source = compact; compact; compact_checked = compact } in
   let count =
     decl M.Working "COUNT" "count" (value_type ~picture:"9(20)" "Uint<64>")
   in
@@ -49962,7 +49966,7 @@ END CONTRACT MAP-ADD-DISCLOSURE.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "map add read-modify-write uses disclosure"
-    "balances.insert(disclose(account_key), disclose((balances.lookup(account_key) + 1)));"
+    "balances.insert(disclose(account_key), disclose(((balances.lookup(account_key) + 1) as Uint<64>)));"
     compact;
   let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
   assert_contains "map add plan keeps physical map insert op"
@@ -50690,7 +50694,7 @@ END CONTRACT COMPUTE-THEN-DISCLOSE.
   assert_bool "compute should not produce diagnostics" (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "compute assignment"
-    "const next_count: Uint<64> = (current_count + delta);" compact;
+    "const next_count: Uint<64> = ((current_count + delta) as Uint<64>);" compact;
   assert_contains "computed disclosure"
     "current_count = disclose(next_count);" compact
 
@@ -50734,9 +50738,9 @@ END CONTRACT REPEATED-LOCAL-ASSIGNMENT.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first local binding"
-    "const next_count: Uint<64> = (current_count + delta);" compact;
+    "const next_count: Uint<64> = ((current_count + delta) as Uint<64>);" compact;
   assert_contains "second local binding is SSA renamed"
-    "const next_count__1: Uint<64> = (next_count + 1);" compact;
+    "const next_count__1: Uint<64> = ((next_count + 1) as Uint<64>);" compact;
   assert_contains "disclosure uses latest binding"
     "current_count = disclose(next_count__1);" compact;
   assert_bool "renderer should not emit local reassignment"
@@ -50789,7 +50793,7 @@ END CONTRACT ADD-SUBTRACT-THEN-DISCLOSE.
   assert_contains "initial local binding"
     "const next_count: Uint<64> = 0;" compact;
   assert_contains "add binding"
-    "const next_count__1: Uint<64> = (next_count + delta);" compact;
+    "const next_count__1: Uint<64> = ((next_count + delta) as Uint<64>);" compact;
   assert_contains "subtract binding"
     "const next_count__2: Uint<64> = (next_count__1 - 1);" compact;
   assert_contains "disclosure uses subtract result"
@@ -55336,7 +55340,7 @@ END CONTRACT STRING-POINTER-AFTER-ADD.
     "const joined__1: Bytes<4> = Bytes[...pad(1, \"W\"), ...pad(2, \"AB\"), ...pad(1, \"Z\")];"
     compact;
   assert_contains "static pointer add lowers"
-    "const ptr__1: Uint<64> = (ptr + 1);" compact;
+    "const ptr__1: Uint<64> = ((ptr + 1) as Uint<64>);" compact;
   assert_contains "static added pointer advances"
     "const ptr__2: Uint<64> = 4;" compact
 
@@ -55432,7 +55436,7 @@ END CONTRACT STRING-POINTER-AFTER-RUNTIME-MOVE.
   assert_contains "runtime pointer full write assigns target"
     "const joined: Bytes<2> = pad(2, \"AB\");" compact;
   assert_contains "runtime pointer advances from latest value"
-    "const ptr__2: Uint<64> = (ptr__1 + 2);" compact
+    "const ptr__2: Uint<64> = ((ptr__1 + 2) as Uint<64>);" compact
 
 let test_midnight_string_pointer_after_runtime_add_lowers_full_width _ =
   let source =
@@ -55474,11 +55478,11 @@ END CONTRACT STRING-POINTER-AFTER-RUNTIME-ADD.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "runtime pointer add lowers"
-    "const ptr__1: Uint<64> = (ptr + input_ptr);" compact;
+    "const ptr__1: Uint<64> = ((ptr + input_ptr) as Uint<64>);" compact;
   assert_contains "runtime added pointer is guarded"
     "if (ptr__1 != 1) {" compact;
   assert_contains "runtime added pointer advances from latest value"
-    "const ptr__2: Uint<64> = (ptr__1 + 2);" compact
+    "const ptr__2: Uint<64> = ((ptr__1 + 2) as Uint<64>);" compact
 
 let test_midnight_string_pointer_runtime_partial_lowers _ =
   let source =
@@ -55532,7 +55536,7 @@ END CONTRACT STRING-POINTER-RUNTIME-PARTIAL.
   assert_contains "partial runtime pointer final write"
     "Bytes[...slice<2>(joined, 0), ...pad(2, \"AB\")]" compact;
   assert_contains "partial runtime pointer advances"
-    "const ptr__2: Uint<64> = (ptr__1 + 2);" compact
+    "const ptr__2: Uint<64> = ((ptr__1 + 2) as Uint<64>);" compact
 
 let test_midnight_string_pointer_runtime_partial_default_target_lowers _ =
   let source =
@@ -57245,7 +57249,7 @@ END CONTRACT COMPUTE-FROM-DYNAMIC-ARRAY-ELEMENT-STATIC-VALUES.
   assert_contains "dynamic OCCURS compute has range guard"
     "if ((input_idx < 1 || input_idx > 3)) {" compact;
   assert_contains "dynamic OCCURS compute uses conditional value"
-    "const total: Uint<64> = ((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)) + 2);"
+    "const total: Uint<64> = (((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)) + 2) as Uint<64>);"
     compact;
   assert_contains "dynamic OCCURS compute disclosure uses total"
     "out_value = disclose(total);" compact;
@@ -57300,7 +57304,7 @@ END CONTRACT ARITHMETIC-SOURCE-FROM-DYNAMIC-ARRAY-ELEMENT-STATIC-VALUES.
   assert_contains "dynamic OCCURS arithmetic source has range guard"
     "if ((input_idx < 1 || input_idx > 3)) {" compact;
   assert_contains "dynamic OCCURS arithmetic source uses conditional value"
-    "const total__1: Uint<64> = (total + (input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)));"
+    "const total__1: Uint<64> = ((total + (input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13))) as Uint<64>);"
     compact;
   assert_contains "dynamic OCCURS arithmetic disclosure uses updated total"
     "out_value = disclose(total__1);" compact;
@@ -57727,7 +57731,7 @@ END CONTRACT ARITHMETIC-SOURCE-FROM-STATIC-ARRAY-ELEMENT.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "arithmetic source uses static array value"
-    "const total__1: Uint<64> = (total + 5);" compact;
+    "const total__1: Uint<64> = ((total + 5) as Uint<64>);" compact;
   assert_contains "arithmetic source disclosure uses updated total"
     "out_value = disclose(total__1);" compact;
   assert_not_contains "static OCCURS arithmetic source does not render array access"
@@ -58785,7 +58789,7 @@ END CONTRACT COMPUTE-FROM-DYNAMIC-ARRAY-ELEMENT.
   assert_contains "default dynamic OCCURS compute has range guard"
     "if ((input_idx < 1 || input_idx > 3)) {" compact;
   assert_contains "default dynamic OCCURS compute uses zero"
-    "const total: Uint<64> = ((input_idx == 1 ? 0 : (input_idx == 2 ? 0 : 0)) + 2);"
+    "const total: Uint<64> = (((input_idx == 1 ? 0 : (input_idx == 2 ? 0 : 0)) + 2) as Uint<64>);"
     compact;
   assert_not_contains "default dynamic OCCURS compute avoids array access"
     "nums[" compact
@@ -58826,13 +58830,13 @@ END CONTRACT PERFORM-VARYING-STATIC.
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first loop index" "const i__1: Uint<64> = 1;" compact;
   assert_contains "first total update"
-    "const total__1: Uint<64> = (total + i__1);" compact;
+    "const total__1: Uint<64> = ((total + i__1) as Uint<64>);" compact;
   assert_contains "second loop index" "const i__2: Uint<64> = 2;" compact;
   assert_contains "second total update"
-    "const total__2: Uint<64> = (total__1 + i__2);" compact;
+    "const total__2: Uint<64> = ((total__1 + i__2) as Uint<64>);" compact;
   assert_contains "third loop index" "const i__3: Uint<64> = 3;" compact;
   assert_contains "third total update"
-    "const total__3: Uint<64> = (total__2 + i__3);" compact;
+    "const total__3: Uint<64> = ((total__2 + i__3) as Uint<64>);" compact;
   assert_contains "loop result disclosure"
     "out_value = disclose(total__3);" compact
 
@@ -58975,7 +58979,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-UNTIL.
   assert_contains "dynamic varying first active guard"
     "const __perform_active_1 = (true && !(i__1 > limit));" compact;
   assert_contains "dynamic varying conditionally updates total"
-    "const total__1: Uint<64> = (__perform_active_1 ? (total + i__1) : total);"
+    "const total__1: Uint<64> = (__perform_active_1 ? ((total + i__1) as Uint<64>) : total);"
     compact;
   assert_contains "dynamic varying carries active state"
     "const i__2: Uint<64> = (__perform_active_1 ? 2 : i__1);" compact;
@@ -59039,10 +59043,10 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-BOUNDS.
   assert_contains "runtime varying first active guard uses runtime limit"
     "const __perform_active_3 = (true && !(i__1 > limit));" compact;
   assert_contains "runtime varying conditionally updates body"
-    "const total__1: Uint<64> = (__perform_active_3 ? (total + i__1) : total);"
+    "const total__1: Uint<64> = (__perform_active_3 ? ((total + i__1) as Uint<64>) : total);"
     compact;
   assert_contains "runtime varying carries dynamic index"
-    "const __perform_index_4 = (__perform_active_3 ? (__perform_from_1 + __perform_step_2) : __perform_from_1);"
+    "const __perform_index_4 = (__perform_active_3 ? ((__perform_from_1 + __perform_step_2) as Uint<64>) : __perform_from_1);"
     compact;
   assert_contains "runtime varying result disclosure uses guarded total"
     "out_value = disclose(total__512);" compact
@@ -59794,7 +59798,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-ADD-DISCLOSURE-OCCURS-READ.
   assert_contains "dynamic ADD disclosure OCCURS read uses finite conditional"
     "pos == 2 ? 6" compact;
   assert_contains "dynamic ADD disclosure OCCURS writes disclosed sum"
-    "out_value = disclose((out_value + (pos == 1 ? 4" compact;
+    "out_value = disclose(((out_value + (pos == 1 ? 4" compact;
   assert_not_contains "dynamic ADD disclosure OCCURS avoids raw array access"
     "nums[" compact
 
@@ -61036,16 +61040,16 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-IF-BODY.
     "const __dynamic_if_condition_2 = (__perform_active_1 ? (bonus_flag == 1) : false);"
     compact;
   assert_contains "dynamic IF then branch is guarded"
-    "const total__2: Uint<64> = ((__perform_active_1 && (__dynamic_if_condition_2)) ? (total__1 + 10) : total__1);"
+    "const total__2: Uint<64> = ((__perform_active_1 && (__dynamic_if_condition_2)) ? ((total__1 + 10) as Uint<64>) : total__1);"
     compact;
   assert_contains "dynamic IF else branch is guarded"
-    "const total__3: Uint<64> = ((__perform_active_1 && !(__dynamic_if_condition_2)) ? (total__2 + 2) : total__2);"
+    "const total__3: Uint<64> = ((__perform_active_1 && !(__dynamic_if_condition_2)) ? ((total__2 + 2) as Uint<64>) : total__2);"
     compact;
   assert_contains "dynamic IF merges active state"
     "const __perform_active_3 = (__dynamic_if_condition_2 ? (__perform_active_1 && (__dynamic_if_condition_2)) : (__perform_active_1 && !(__dynamic_if_condition_2)));"
     compact;
   assert_contains "dynamic IF merges before following statement"
-    "const total__4: Uint<64> = (__perform_active_3 ? (total__3 + 1) : total__3);"
+    "const total__4: Uint<64> = (__perform_active_3 ? ((total__3 + 1) as Uint<64>) : total__3);"
     compact
 
 let test_midnight_perform_varying_private_if_disclosure_is_diagnostic _ =
@@ -61173,10 +61177,10 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-STATIC-EXIT.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first dynamic exit varying suffix lowers"
-    "const total__2: Uint<64> = (__perform_active_1 ? (total__1 + 10) : total__1);"
+    "const total__2: Uint<64> = (__perform_active_1 ? ((total__1 + 10) as Uint<64>) : total__1);"
     compact;
   assert_contains "second dynamic exit varying add lowers"
-    "const total__3: Uint<64> = (__perform_active_2 ? (total__2 + i__2) : total__2);"
+    "const total__3: Uint<64> = (__perform_active_2 ? ((total__2 + i__2) as Uint<64>) : total__2);"
     compact;
   assert_contains "dynamic varying static exit disclosure uses exiting total"
     "out_value = disclose(total__3);" compact;
@@ -61237,7 +61241,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-RUNTIME-EXIT.
     "const __perform_active_3 = (__dynamic_if_condition_2 ? false : (__perform_active_1 && !(__dynamic_if_condition_2)));"
     compact;
   assert_contains "runtime EXIT guards following body statements"
-    "const total__2: Uint<64> = (__perform_active_3 ? (total__1 + 10) : total__1);"
+    "const total__2: Uint<64> = (__perform_active_3 ? ((total__1 + 10) as Uint<64>) : total__1);"
     compact;
   assert_contains "runtime EXIT guards later iterations"
     "const i__2: Uint<64> = (__perform_active_3 ? 2 : i__1);" compact;
@@ -61296,13 +61300,13 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-RUNTIME-EVALUATE-EXIT.
     "const __dynamic_evaluate_condition_2 = (__perform_active_1 ? (should_exit == 1) : false);"
     compact;
   assert_contains "runtime EVALUATE other branch is guarded"
-    "const total__2: Uint<64> = ((__perform_active_1 && !(__dynamic_evaluate_condition_2)) ? (total__1 + 10) : total__1);"
+    "const total__2: Uint<64> = ((__perform_active_1 && !(__dynamic_evaluate_condition_2)) ? ((total__1 + 10) as Uint<64>) : total__1);"
     compact;
   assert_contains "runtime EVALUATE EXIT merges active state"
     "const __perform_active_3 = (__dynamic_evaluate_condition_2 ? false : (__perform_active_1 && !(__dynamic_evaluate_condition_2)));"
     compact;
   assert_contains "runtime EVALUATE EXIT guards following body statements"
-    "const total__3: Uint<64> = (__perform_active_3 ? (total__2 + 100) : total__2);"
+    "const total__3: Uint<64> = (__perform_active_3 ? ((total__2 + 100) as Uint<64>) : total__2);"
     compact;
   assert_contains "runtime EVALUATE EXIT guards later iterations"
     "const i__2: Uint<64> = (__perform_active_3 ? 2 : i__1);" compact
@@ -61408,7 +61412,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-MATCHING-EXIT.
     "const field_num__1: Uint<64> = ((__perform_active_1 && (__dynamic_matching_condition_2)) ? data_constr_field_int(raw_datum, 0) : field_num);"
     compact;
   assert_contains "matching branch body sees bound value"
-    "const total__1: Uint<64> = ((__perform_active_1 && (__dynamic_matching_condition_2)) ? (total + field_num__1) : total);"
+    "const total__1: Uint<64> = ((__perform_active_1 && (__dynamic_matching_condition_2)) ? ((total + field_num__1) as Uint<64>) : total);"
     compact;
   assert_contains "matching exit arm condition is snapshotted"
     "const __dynamic_matching_condition_3 = ((__perform_active_1 && !(__dynamic_matching_condition_2)) ? (data_constr_tag(raw_datum) == 1) : false);"
@@ -61417,7 +61421,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-MATCHING-EXIT.
     "const __perform_active_4 = (__dynamic_matching_condition_3 ? false : ((__perform_active_1 && !(__dynamic_matching_condition_2)) && !(__dynamic_matching_condition_3)));"
     compact;
   assert_contains "matching exit guards following body statements"
-    "const total__3: Uint<64> = (__perform_active_5 ? (total__2 + 100) : total__2);"
+    "const total__3: Uint<64> = (__perform_active_5 ? ((total__2 + 100) as Uint<64>) : total__2);"
     compact
 
 let test_midnight_perform_varying_private_matching_exit_is_diagnostic _ =
@@ -61516,7 +61520,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-REJECT.
   assert_contains "dynamic reject renders code and reason"
     "assert(false, \"LOOP-STOP: STOPPED\");" compact;
   assert_contains "dynamic reject preserves later guarded state"
-    "const total__1: Uint<64> = (__perform_active_3 ? (total + i__1) : total);"
+    "const total__1: Uint<64> = (__perform_active_3 ? ((total + i__1) as Uint<64>) : total);"
     compact
 
 let test_midnight_perform_varying_zero_step_is_diagnostic _ =
@@ -61611,16 +61615,16 @@ END CONTRACT PERFORM-UNTIL-STATIC.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first total update"
-    "const total__1: Uint<64> = (total + i);" compact;
-  assert_contains "first index update" "const i__1: Uint<64> = (i + 1);" compact;
+    "const total__1: Uint<64> = ((total + i) as Uint<64>);" compact;
+  assert_contains "first index update" "const i__1: Uint<64> = ((i + 1) as Uint<64>);" compact;
   assert_contains "second total update"
-    "const total__2: Uint<64> = (total__1 + i__1);" compact;
+    "const total__2: Uint<64> = ((total__1 + i__1) as Uint<64>);" compact;
   assert_contains "second index update"
-    "const i__2: Uint<64> = (i__1 + 1);" compact;
+    "const i__2: Uint<64> = ((i__1 + 1) as Uint<64>);" compact;
   assert_contains "third total update"
-    "const total__3: Uint<64> = (total__2 + i__2);" compact;
+    "const total__3: Uint<64> = ((total__2 + i__2) as Uint<64>);" compact;
   assert_contains "third index update"
-    "const i__3: Uint<64> = (i__2 + 1);" compact;
+    "const i__3: Uint<64> = ((i__2 + 1) as Uint<64>);" compact;
   assert_contains "perform until result disclosure"
     "out_value = disclose(total__3);" compact
 
@@ -61667,17 +61671,17 @@ END CONTRACT PERFORM-UNTIL-STATIC-EVALUATE.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first evaluate branch uses index"
-    "const total__1: Uint<64> = (total + i);" compact;
-  assert_contains "first index update" "const i__1: Uint<64> = (i + 1);"
+    "const total__1: Uint<64> = ((total + i) as Uint<64>);" compact;
+  assert_contains "first index update" "const i__1: Uint<64> = ((i + 1) as Uint<64>);"
     compact;
   assert_contains "second evaluate branch uses WHEN condition"
-    "const total__2: Uint<64> = (total__1 + 10);" compact;
+    "const total__2: Uint<64> = ((total__1 + 10) as Uint<64>);" compact;
   assert_contains "second index update"
-    "const i__2: Uint<64> = (i__1 + 1);" compact;
+    "const i__2: Uint<64> = ((i__1 + 1) as Uint<64>);" compact;
   assert_contains "third evaluate branch uses updated index"
-    "const total__3: Uint<64> = (total__2 + i__2);" compact;
+    "const total__3: Uint<64> = ((total__2 + i__2) as Uint<64>);" compact;
   assert_contains "third index update"
-    "const i__3: Uint<64> = (i__2 + 1);" compact;
+    "const i__3: Uint<64> = ((i__2 + 1) as Uint<64>);" compact;
   assert_contains "perform until evaluate result disclosure"
     "out_value = disclose(total__3);" compact;
   assert_not_contains "static EVALUATE should not lower a runtime branch"
@@ -61721,16 +61725,16 @@ END CONTRACT PERFORM-UNTIL-STATIC-DISCLOSURE.
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first disclosure uses initial index"
     "out_value = disclose(i);" compact;
-  assert_contains "first index update" "const i__1: Uint<64> = (i + 1);"
+  assert_contains "first index update" "const i__1: Uint<64> = ((i + 1) as Uint<64>);"
     compact;
   assert_contains "second disclosure uses updated index"
     "out_value = disclose(i__1);" compact;
   assert_contains "second index update"
-    "const i__2: Uint<64> = (i__1 + 1);" compact;
+    "const i__2: Uint<64> = ((i__1 + 1) as Uint<64>);" compact;
   assert_contains "third disclosure uses updated index"
     "out_value = disclose(i__2);" compact;
   assert_contains "third index update"
-    "const i__3: Uint<64> = (i__2 + 1);" compact
+    "const i__3: Uint<64> = ((i__2 + 1) as Uint<64>);" compact
 
 let test_midnight_perform_until_uses_prior_static_assignments _ =
   let source =
@@ -61775,9 +61779,9 @@ END CONTRACT PERFORM-UNTIL-PRIOR-STATIC.
   assert_contains "prior static initial index" "const i__1: Uint<64> = 1;"
     compact;
   assert_contains "first until total update"
-    "const total__1: Uint<64> = (total + i__1);" compact;
+    "const total__1: Uint<64> = ((total + i__1) as Uint<64>);" compact;
   assert_contains "third until total update"
-    "const total__3: Uint<64> = (total__2 + i__3);" compact;
+    "const total__3: Uint<64> = ((total__2 + i__3) as Uint<64>);" compact;
   assert_contains "until loop result disclosure"
     "out_value = disclose(total__3);" compact
 
@@ -61867,10 +61871,10 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-CONDITION.
   assert_contains "dynamic until first active guard"
     "const __perform_active_1 = (true && !(i > limit));" compact;
   assert_contains "dynamic until conditionally updates total"
-    "const total__1: Uint<64> = (__perform_active_1 ? (total + i) : total);"
+    "const total__1: Uint<64> = (__perform_active_1 ? ((total + i) as Uint<64>) : total);"
     compact;
   assert_contains "dynamic until conditionally updates index"
-    "const i__1: Uint<64> = (__perform_active_1 ? (i + 1) : i);"
+    "const i__1: Uint<64> = (__perform_active_1 ? ((i + 1) as Uint<64>) : i);"
     compact;
   assert_contains "dynamic until carries active state"
     "const __perform_active_2 = (__perform_active_1 && !(i__1 > limit));"
@@ -61984,10 +61988,10 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-IF-BODY.
     "const __dynamic_if_condition_2 = (__perform_active_1 ? (step_two == 1) : false);"
     compact;
   assert_contains "dynamic UNTIL IF then branch is guarded"
-    "const i__1: Uint<64> = ((__perform_active_1 && (__dynamic_if_condition_2)) ? (i + 2) : i);"
+    "const i__1: Uint<64> = ((__perform_active_1 && (__dynamic_if_condition_2)) ? ((i + 2) as Uint<64>) : i);"
     compact;
   assert_contains "dynamic UNTIL IF else branch is guarded"
-    "const i__2: Uint<64> = ((__perform_active_1 && !(__dynamic_if_condition_2)) ? (i__1 + 1) : i__1);"
+    "const i__2: Uint<64> = ((__perform_active_1 && !(__dynamic_if_condition_2)) ? ((i__1 + 1) as Uint<64>) : i__1);"
     compact;
   assert_contains "dynamic UNTIL IF merges active state"
     "const __perform_active_3 = (__dynamic_if_condition_2 ? (__perform_active_1 && (__dynamic_if_condition_2)) : (__perform_active_1 && !(__dynamic_if_condition_2)));"
@@ -62043,7 +62047,7 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-DISCLOSURE.
   assert_contains "dynamic until guarded disclosure"
     "out_value = disclose(i);" compact;
   assert_contains "dynamic until keeps guarded index update"
-    "const i__1: Uint<64> = (__perform_active_1 ? (i + 1) : i);"
+    "const i__1: Uint<64> = (__perform_active_1 ? ((i + 1) as Uint<64>) : i);"
     compact;
   assert_contains "dynamic until disclosure preserves unroll guard"
     "PERFORM-UNTIL-UNROLL-LIMIT: PERFORM UNTIL did not reach its UNTIL condition within 512 unrolled iterations"
@@ -62245,10 +62249,10 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-STATIC-EXIT.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first dynamic until increment lowers"
-    "const i__1: Uint<64> = (__perform_active_1 ? (i + 1) : i);"
+    "const i__1: Uint<64> = (__perform_active_1 ? ((i + 1) as Uint<64>) : i);"
     compact;
   assert_contains "second dynamic until add exits"
-    "const total__2: Uint<64> = (__perform_active_2 ? (total__1 + i__1) : total__1);"
+    "const total__2: Uint<64> = (__perform_active_2 ? ((total__1 + i__1) as Uint<64>) : total__1);"
     compact;
   assert_contains "dynamic until static exit disclosure uses exiting total"
     "out_value = disclose(total__2);" compact;
@@ -62309,7 +62313,7 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-RUNTIME-EXIT.
     "const __perform_active_3 = (__dynamic_if_condition_2 ? false : (__perform_active_1 && !(__dynamic_if_condition_2)));"
     compact;
   assert_contains "dynamic UNTIL runtime EXIT guards following body statements"
-    "const total__1: Uint<64> = (__perform_active_3 ? (total + 10) : total);"
+    "const total__1: Uint<64> = (__perform_active_3 ? ((total + 10) as Uint<64>) : total);"
     compact;
   assert_contains "dynamic UNTIL runtime EXIT guards later condition"
     "const __perform_active_4 = (__perform_active_3 && !(i__1 > limit));"
@@ -62369,13 +62373,13 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-RUNTIME-EVALUATE-EXIT.
     "const __dynamic_evaluate_condition_2 = (__perform_active_1 ? (should_exit == 1) : false);"
     compact;
   assert_contains "dynamic UNTIL runtime EVALUATE other branch is guarded"
-    "const total__1: Uint<64> = ((__perform_active_1 && !(__dynamic_evaluate_condition_2)) ? (total + 10) : total);"
+    "const total__1: Uint<64> = ((__perform_active_1 && !(__dynamic_evaluate_condition_2)) ? ((total + 10) as Uint<64>) : total);"
     compact;
   assert_contains "dynamic UNTIL runtime EVALUATE EXIT merges active state"
     "const __perform_active_3 = (__dynamic_evaluate_condition_2 ? false : (__perform_active_1 && !(__dynamic_evaluate_condition_2)));"
     compact;
   assert_contains "dynamic UNTIL runtime EVALUATE guards following body statements"
-    "const total__2: Uint<64> = (__perform_active_3 ? (total__1 + 100) : total__1);"
+    "const total__2: Uint<64> = (__perform_active_3 ? ((total__1 + 100) as Uint<64>) : total__1);"
     compact;
   assert_contains "dynamic UNTIL runtime EVALUATE guards later condition"
     "const __perform_active_4 = (__perform_active_3 && !(i__1 > limit));"
@@ -62439,7 +62443,7 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-MATCHING-EXIT.
     "const field_num__1: Uint<64> = ((__perform_active_1 && (__dynamic_matching_condition_2)) ? data_constr_field_int(raw_datum, 0) : field_num);"
     compact;
   assert_contains "dynamic UNTIL matching branch body sees bound value"
-    "const total__1: Uint<64> = ((__perform_active_1 && (__dynamic_matching_condition_2)) ? (total + field_num__1) : total);"
+    "const total__1: Uint<64> = ((__perform_active_1 && (__dynamic_matching_condition_2)) ? ((total + field_num__1) as Uint<64>) : total);"
     compact;
   assert_contains "dynamic UNTIL matching exit arm deactivates"
     "const __perform_active_4 = (__dynamic_matching_condition_3 ? false : ((__perform_active_1 && !(__dynamic_matching_condition_2)) && !(__dynamic_matching_condition_3)));"
@@ -62502,7 +62506,7 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-REJECT.
   assert_contains "dynamic UNTIL reject renders code and reason"
     "assert(false, \"UNTIL-STOP: STOPPED\");" compact;
   assert_contains "dynamic UNTIL reject preserves later guarded state"
-    "const total__1: Uint<64> = (__perform_active_3 ? (total + i__1) : total);"
+    "const total__1: Uint<64> = (__perform_active_3 ? ((total + i__1) as Uint<64>) : total);"
     compact
 
 let test_midnight_perform_until_dynamic_display_lowers _ =
@@ -63076,7 +63080,7 @@ END CONTRACT EXIT-PERFORM-VARYING.
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first loop index" "const i__1: Uint<64> = 1;" compact;
   assert_contains "first total update"
-    "const total__1: Uint<64> = (total + i__1);" compact;
+    "const total__1: Uint<64> = ((total + i__1) as Uint<64>);" compact;
   assert_contains "exit perform stops after first iteration"
     "out_value = disclose(total__1);" compact;
   assert_bool "statements after EXIT PERFORM should not lower"
@@ -63124,7 +63128,7 @@ END CONTRACT EXIT-PERFORM-UNTIL.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first total update"
-    "const total__1: Uint<64> = (total + i);" compact;
+    "const total__1: Uint<64> = ((total + i) as Uint<64>);" compact;
   assert_contains "exit perform stops until loop"
     "out_value = disclose(total__1);" compact;
   assert_bool "statements after EXIT PERFORM should not lower"
@@ -63243,12 +63247,12 @@ END CONTRACT NESTED-EXIT-PERFORM-VARYING.
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first loop index" "const i__1: Uint<64> = 1;" compact;
   assert_contains "first add uses varying value"
-    "const total__1: Uint<64> = (total + i__1);" compact;
+    "const total__1: Uint<64> = ((total + i__1) as Uint<64>);" compact;
   assert_contains "first non-exiting suffix lowers"
-    "const total__2: Uint<64> = (total__1 + 10);" compact;
+    "const total__2: Uint<64> = ((total__1 + 10) as Uint<64>);" compact;
   assert_contains "second loop index" "const i__2: Uint<64> = 2;" compact;
   assert_contains "second iteration exits after guarded add"
-    "const total__3: Uint<64> = (total__2 + i__2);" compact;
+    "const total__3: Uint<64> = ((total__2 + i__2) as Uint<64>);" compact;
   assert_contains "disclosure uses exiting iteration total"
     "out_value = disclose(total__3);" compact;
   assert_not_contains "no third iteration after nested exit"
@@ -63300,12 +63304,12 @@ END CONTRACT NESTED-EXIT-PERFORM-EVALUATE.
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first loop index" "const i__1: Uint<64> = 1;" compact;
   assert_contains "first add uses varying value"
-    "const total__1: Uint<64> = (total + i__1);" compact;
+    "const total__1: Uint<64> = ((total + i__1) as Uint<64>);" compact;
   assert_contains "first non-exiting EVALUATE branch lowers"
-    "const total__2: Uint<64> = (total__1 + 10);" compact;
+    "const total__2: Uint<64> = ((total__1 + 10) as Uint<64>);" compact;
   assert_contains "second loop index" "const i__2: Uint<64> = 2;" compact;
   assert_contains "second iteration exits after guarded add"
-    "const total__3: Uint<64> = (total__2 + i__2);" compact;
+    "const total__3: Uint<64> = ((total__2 + i__2) as Uint<64>);" compact;
   assert_contains "disclosure uses exiting iteration total"
     "out_value = disclose(total__3);" compact;
   assert_not_contains "no third iteration after EVALUATE exit"
@@ -63399,11 +63403,11 @@ END CONTRACT NESTED-EXIT-PERFORM-UNTIL.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "first total update"
-    "const total__1: Uint<64> = (total + i);" compact;
+    "const total__1: Uint<64> = ((total + i) as Uint<64>);" compact;
   assert_contains "first increment still lowers"
-    "const i__1: Uint<64> = (i + 1);" compact;
+    "const i__1: Uint<64> = ((i + 1) as Uint<64>);" compact;
   assert_contains "second total update exits"
-    "const total__2: Uint<64> = (total__1 + i__1);" compact;
+    "const total__2: Uint<64> = ((total__1 + i__1) as Uint<64>);" compact;
   assert_contains "disclosure uses exiting total"
     "out_value = disclose(total__2);" compact;
   assert_not_contains "no increment after nested exit"
@@ -69198,6 +69202,200 @@ let midnight_mzk_o_r7_tests =
     "R7 exec convergence (Lane E)" >:: test_midnight_r7_exec_convergence;
   ]
 
+(* R7-FOLLOWUP-2: checked Uint casts in .compact rendering. compactc
+   0.31.1 range inference widens Uint [+] and [*] past any ascribed
+   type, so the emitter wraps them as "((<l> <op> <r>) as Uint<64>)"
+   (checked cast: exact value or circuit abort, never silent wrap).
+   [-] infers narrowly (runtime-asserted by compactc) and Field never
+   widens, so neither is wrapped. *)
+
+let midnight_compact_render name =
+  let program = parse_midnight_golden name (name ^ ".cabol") in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:(name ^ " lowers without diagnostics") []
+    ir.Cabol_midnight.Midnight_ir.diagnostics;
+  Cabol_midnight.Compact_gen.render ir
+
+let fu2_compact_of_source ~filename source =
+  let program = parse_source ~filename source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"FU2 source lowers without diagnostics" []
+    ir.Cabol_midnight.Midnight_ir.diagnostics;
+  Cabol_midnight.Compact_gen.render ir
+
+let fu2_line_contains needle line =
+  try
+    ignore (Str.search_forward (Str.regexp_string needle) line 0);
+    true
+  with Not_found -> false
+
+let fu2_add_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FU2-ADD-CAST.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 B PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 A PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING A.
+    ADD A TO B.
+    GOBACK RETURNING B.
+END CONTRACT FU2-ADD-CAST.
+|}
+
+let test_fu2_uint_add_wrapped _ =
+  let compact = fu2_compact_of_source ~filename:"fu2_add_cast.cabol" fu2_add_source in
+  assert_contains "ADD renders checked Uint cast" "((b + a) as Uint<64>)"
+    compact
+
+let fu2_subtract_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FU2-SUBTRACT-NOCAST.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 B PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 A PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING A.
+    SUBTRACT A FROM B.
+    GOBACK RETURNING B.
+END CONTRACT FU2-SUBTRACT-NOCAST.
+|}
+
+let test_fu2_subtract_unwrapped _ =
+  let compact =
+    fu2_compact_of_source ~filename:"fu2_subtract_nocast.cabol"
+      fu2_subtract_source
+  in
+  assert_contains "SUBTRACT renders bare minus" "(b - a)" compact;
+  assert_not_contains "SUBTRACT takes no checked cast" "as Uint<64>" compact
+
+let fu2_field_add_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FU2-FIELD-ADD-NOCAST.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 F2 PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 F1 PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING F1.
+    ADD F1 TO F2.
+    GOBACK RETURNING F2.
+END CONTRACT FU2-FIELD-ADD-NOCAST.
+|}
+
+let test_fu2_field_add_unwrapped _ =
+  let compact =
+    fu2_compact_of_source ~filename:"fu2_field_add_nocast.cabol"
+      fu2_field_add_source
+  in
+  assert_contains "Field ADD renders bare plus" "(f2 + f1)" compact;
+  assert_not_contains "Field ADD takes no Uint cast" "as Uint<64>" compact
+
+let fu2_multiply_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FU2-MULTIPLY-CAST.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 C PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 A PIC 9.
+   05 B PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING A B.
+        COMPUTE C = A * B.
+    GOBACK RETURNING C.
+END CONTRACT FU2-MULTIPLY-CAST.
+|}
+(* NOTE: the COMPUTE above is indented past column 20 because the CABOL
+   lexer treats any "*" before column 20 as a comment start
+   (lexer.mll) -- a pre-existing shared-substrate quirk, out of scope
+   for this work order. *)
+
+let test_fu2_multiply_wrapped _ =
+  let compact =
+    fu2_compact_of_source ~filename:"fu2_multiply_cast.cabol"
+      fu2_multiply_source
+  in
+  assert_contains "COMPUTE multiply renders checked cast"
+    "((a * b) as Uint<64>)" compact
+
+(* Every dynamic [+] in the three R7 loop families' .compact is wrapped;
+   counts pin full coverage (512 unrolled iterations each). *)
+let test_fu2_r7_cast_coverage _ =
+  let check name expected_casts =
+    let compact = midnight_compact_render name in
+    let lines = String.split_on_char '\n' compact in
+    List.iter
+      (fun line ->
+        if fu2_line_contains " + " line then
+          assert_bool
+            (Printf.sprintf "%s: unwrapped + in: %s" name line)
+            (fu2_line_contains "as Uint<64>" line))
+      lines;
+    assert_equal ~msg:(name ^ " cast count") expected_casts
+      (count_occurrences "as Uint<64>" compact)
+  in
+  check "r7_dyn_varying" 1024;
+  check "r7_dyn_until" 512;
+  check "r7_dyn_if_defer" 1024
+
+let fu2_as_keyword_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FU2-AS-KEYWORD.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 AS PIC 9 VALUE 1.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING AS.
+END CONTRACT FU2-AS-KEYWORD.
+|}
+
+let test_fu2_as_keyword_escaped _ =
+  let compact =
+    fu2_compact_of_source ~filename:"fu2_as_keyword.cabol" fu2_as_keyword_source
+  in
+  assert_contains "AS escapes to as_" "as_" compact;
+  assert_not_contains "no raw as binding" "const as:" compact
+
+let midnight_fu2_compact_typing_tests =
+  [
+    "FU2 Uint ADD wrapped" >:: test_fu2_uint_add_wrapped;
+    "FU2 SUBTRACT unwrapped" >:: test_fu2_subtract_unwrapped;
+    "FU2 Field ADD unwrapped" >:: test_fu2_field_add_unwrapped;
+    "FU2 COMPUTE multiply wrapped" >:: test_fu2_multiply_wrapped;
+    "FU2 R7 cast coverage" >:: test_fu2_r7_cast_coverage;
+    "FU2 AS keyword escaped" >:: test_fu2_as_keyword_escaped;
+  ]
+
 (* MZK-O R9: synthetic IrSource circuits driving
    lower_ir_source_instructions directly (dependency-driven worklist +
    cycle diagnosis). *)
@@ -72306,6 +72504,7 @@ let suite =
          "S7 readiness inventory (MZK-R)"
          >::: midnight_mzk_r_readiness_tests;
          "loop temp wiring (MZK-O R7)" >::: midnight_mzk_o_r7_tests;
+         "checked Uint casts (FU2)" >::: midnight_fu2_compact_typing_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"

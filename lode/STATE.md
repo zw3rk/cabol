@@ -329,8 +329,31 @@ equivalents, trap cases); fix also cured a second miscompile in
 (direct-path value wires collapse for reassigned names — blocks
 R7-on-direct) and R7-FOLLOWUP-2 (compact emitter `Uint<64>`
 over-ascription — blocks ZKIR-side convergence evidence and ZKIR-side
-closure of flip gate a). Next: G5 Preprod full cycle for the direct
-route (awaiting user faucet confirmation); second-family parity
+closure of flip gate a). Lane FU2 (2026-10-01, dossier
+`midnight-r7-followup2-compact-typing-2026-10-01/`): R7-FOLLOWUP-2
+RESOLVED — parallel `compact_checked` rendering carries upstream-cited
+checked `as Uint<64>` casts on Uint `+`/`*` (exact-or-abort, matched to
+UPLC exactness and MIDNIGHT-ARITH-001/TYPE-007); plan/exec/ABI/bzkir
+byte-identical by construction (zero golden churn); 10/10 non-loop
+corpus families now compactc-accept (previously exit 255 on any Uint
+arithmetic). Honest negative: pinned compactc 0.31.1 hits an
+exponential depth wall on 512-deep unrolled const chains (N=10 → 0.3 s,
+N=20 → timeout; cast-free control spins identically — controller
+re-confirmed), so R7 ZKIR-side evidence is blocked symmetrically on
+BOTH routes — not a differential parity risk for the flip; M4 ladder
+doubly inapplicable (no layouts + `proof:false` for stateless
+circuits). Suite 731/731 both configs (mus) + controller re-ran full
+suite 731/731 (2489 s) and targeted FU2/R7 groups 25/25; controller
+integration fix: `test/property/test_generated_properties.ml` record
+literals (WO boundary hid it from mus's per-exe runs). Controller
+control run proved the `generated-model-positive-renderers` property
+failure pre-existing at HEAD (recorded in GAPS.md, root cause
+unassigned). Also recorded: lexer `*`-before-column-20 comment quirk
+(GAPS.md, shared substrate), emitter `Divide → /` unparseable in
+Compact 0.23 (CURRENT-LIMITATIONS §8). Next: G5 Preprod full cycle for
+the direct route (awaiting user faucet confirmation); R7-FOLLOWUP
+value-wire SSA versioning dispatched (dossier
+`midnight-r7-followup-value-wires-2026-10-01/`); second-family parity
 (flip gate b).
 
 - **Supported source shapes** (golden families):

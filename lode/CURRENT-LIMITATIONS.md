@@ -258,15 +258,13 @@ material as part of the G4 full-cycle gate. Review-process lesson
 recorded in Lane P: gate acceptance is per-circuit, no
 green-by-assumption.
 
-## 8. R7 follow-ups (both OPEN, 2026-10-01)
+## 8. R7 follow-ups (2026-10-01: FU2 RESOLVED with upstream residual; FU1 + depth wall OPEN)
 
 The §6 fix made the exec-IR for unrolled PERFORM loops correct, with
-both defects midnight-local. Two follow-ups remain open before the R7
-loop families can ride the direct (compactc-free) ZKIR path and before
-the Lane V flip gate (a) can close ZKIR-side:
+both defects midnight-local. Two follow-ups were filed; their state now:
 
 - **R7-FOLLOWUP — direct-ZKIR value wires still collapse for
-  reassigned names.** `role_for_value` (`src/midnight/direct_zkir_plan.ml:3483`)
+  reassigned names (OPEN).** `role_for_value` (`src/midnight/direct_zkir_plan.ml:3483`)
   still labels reassigned Working decls "constant", and
   `build_wire_data` (`src/midnight/direct_zkir_draft.ml:203`) keeps one
   wire per source name, so per-iteration values of a reassigned temp
@@ -275,12 +273,47 @@ the Lane V flip gate (a) can close ZKIR-side:
   (`official-irsource-source-perform-varying-dynamic-unroll-not-lowered`)
   and the exec path (correct per §6) is what runs. **Blocks:** flipping
   the R7 loop families to the direct ZKIR path.
-- **R7-FOLLOWUP-2 — compact emitter over-ascribes `Uint<64>` to SSA
-  consts bound to `+` results; compactc 0.31.1 rejects on range
-  inference.** Pre-existing and orthogonal to the §6 fix (`.compact`
-  bytes are byte-identical pre/post). **Blocks:** ZKIR-side convergence
-  evidence for the loop families, and therefore ZKIR-side closure of
-  the Lane V flip gate (a) — the R7 closure today is exec-side only.
+- **R7-FOLLOWUP-2 — compact emitter Uint arithmetic typing (RESOLVED
+  2026-10-01, dossier
+  `lode/critical-review/midnight-r7-followup2-compact-typing-2026-10-01/`).**
+  The emitter gained a parallel `compact_checked` rendering carrying the
+  upstream-cited `as Uint<64>` checked-cast idiom (vendored
+  `dust.compact:130,155`, `micro-dao.compact:167`) on Uint `+`/`*`
+  results — exact-or-abort overflow semantics, matched to the UPLC
+  line's exact arithmetic (`src/cps/transform.ml:1956`) and Midnight's
+  existing no-silent-wrap loudness (MIDNIGHT-ARITH-001,
+  MIDNIGHT-TYPE-007). Plan/exec/ABI/bzkir bytes are byte-identical by
+  construction (only `compact_gen`'s file emission reads the checked
+  form); 10/10 non-loop corpus families now compactc-accept (previously
+  exit 255 on any Uint arithmetic). **Residual blocker — compactc depth
+  wall (UPSTREAM, route-symmetric):** pinned compactc 0.31.1 spins
+  exponentially on deep unrolled const chains (N=10 → 0.3 s, N=20 →
+  timeout; cast-free type-correct control spins identically), so the
+  512-unrolled R7 families cannot be compiled by the pinned toolchain
+  on EITHER route — no emitter-side typing strategy can change this,
+  and reducing the 512 guard would be a product semantic change.
+  Controller independently re-confirmed all load-bearing claims:
+  chain-10 exit 0 (1.2 s), chain-20 timeout (45 s, no output),
+  bulletin-board golden exit 0, `r7_inspect_tally` exit 0, R7-until-512
+  timeout (90 s), cast-free control timeout (60 s). **Flip-gate
+  consequence:** ZKIR-side R7 evidence is blocked symmetrically for
+  both routes (the managed route compiles the same emitted `.compact`),
+  so it is not a differential parity risk for the flip decision; gate
+  (a)'s residual is upstream, not ours. M4's proof-server ladder is
+  doubly inapplicable: the depth wall yields no layouts, and the pinned
+  toolchain assigns `proof:false` to stateless circuits (no keys even
+  with a compile). `build/midnight-direct/r7/ladder/r7-rehearse.mjs`
+  stands ready for a toolchain that clears the wall.
+- **Incidental latent findings (recorded by FU2, both untouched,
+  controller-owned):** (i) `src/parser/lexer.mll:121-131` treats any
+  `*` beginning before column 20 as a comment start (a deliberate CABOL
+  leniency beyond COBOL's column-7 indicator area — see the DEF-C-10
+  comment), silently turning `COMPUTE C = A * B` at early columns into
+  `COMPUTE C = A` — SHARED substrate, the Plutus line is equally
+  exposed (tracked in `lode/GAPS.md`); (ii) the emitter renders
+  `Divide` as `/`, but Compact 0.23 has no `/` operator — any DIVIDE
+  emits unparseable Compact today (no corpus witness); needs an
+  upstream idiom or a loud refusal at lowering.
 
 ---
 

@@ -59,7 +59,11 @@ type synthetic_value = {
   synthetic_kind : synthetic_value_kind;
   synthetic_loc : Cabol_common.Ast.loc;
 }
-type expression = { source : string; compact : string; }
+type expression = {
+  source : string;
+  compact : string;
+  compact_checked : string;
+}
 type map_write_operation = Map_insert | Map_add | Map_subtract
 val map_write_operation_to_string : map_write_operation -> string
 val map_write_source_operation_to_string : map_write_operation -> string
@@ -274,7 +278,7 @@ val vector_element_type : string -> string option
 val declaration_is_occurs : declaration -> bool
 val find_condition :
   condition_binding list -> String.t -> condition_binding option
-val expression : string -> string -> expression
+val expression : ?checked:string -> string -> string -> expression
 (* DEF-E-26: escape a body for a Compact double-quoted string literal
    (backslash, quote, control and non-ASCII bytes as hex). *)
 val compact_string_escaped : string -> string
@@ -899,7 +903,10 @@ val dynamic_loop_guarded_operand_expression :
   expression -> Cabol_common.Ast.operand -> dynamic_loop_guarded_operand
 val combine_dynamic_loop_guarded_operands :
   string ->
-  string -> dynamic_loop_guarded_operand list -> dynamic_loop_guarded_operand
+  string ->
+  ?checked:string ->
+  dynamic_loop_guarded_operand list ->
+  dynamic_loop_guarded_operand
 val dynamic_loop_arithmetic_op_to_compact :
   Cabol_common.Ast.arithmetic_op -> string
 val dynamic_loop_guarded_arithmetic_expression :

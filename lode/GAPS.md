@@ -1,3 +1,50 @@
+## 2026-10-01 property harness — generated-model-positive-renderers midnight LENGTH OF expectation fails at default seed — OPEN
+
+- **MEDIUM (test tooling, correctness-suspect):**
+  `test_generated_properties.exe` fails at
+  `generated-model-positive-renderers` (seed 51888, iteration 0,
+  phase=source-only): scenario "midnight fixed-byte LENGTH OF renderer
+  length official immediate" expects rendered source to contain
+  `"op": "load_imm", "imm": "0000000000000020"`. Reproduced
+  **identically at HEAD** (controller control run with the FU2 changes
+  stash-isolated, 2026-10-01), so it is pre-existing and unrelated to
+  R7-FOLLOWUP-2. The midnight OUnit gate is green (731/731 including
+  official-emitter golden pins), which points toward harness-side
+  expectation staleness (renderer text drift in an earlier lane — the
+  Lane X official-emitter work is a candidate source) rather than a
+  renderer regression — but root cause is NOT assigned; either is
+  possible until investigated. Same shape as the R11 harness entry
+  below (stale prediction vs producer).
+- **Unblock condition:** a harness-round investigation assigning root
+  cause (stale expectation vs renderer drift), then re-pin or fix
+  accordingly, with a regression pin at default seed/count.
+
+## 2026-10-01 lexer `*` before column 20 silently eaten as comment — OPEN
+
+- **HIGH (shared substrate, silent miscompile hazard):**
+  `src/parser/lexer.mll:121-131` treats any `*` *beginning* before
+  column 20 as a comment start — a deliberate CABOL leniency beyond
+  COBOL's column-7 indicator area (see the DEF-C-10 comment there).
+  Effect: `COMPUTE C = A * B` written at early columns silently
+  becomes `COMPUTE C = A` (the `* B` is eaten as a comment), with no
+  diagnostic. Found by mus during R7-FOLLOWUP-2 test authoring
+  (dossier
+  `lode/critical-review/midnight-r7-followup2-compact-typing-2026-10-01/`
+  §8.4): an embedded-source test had to indent COMPUTE past column 20
+  to survive; the same file at column 4 pretty-prints `COMPUTE C = A`.
+  Both the Plutus/UPLC line and the Midnight line consume this lexer —
+  exposure is symmetric. Not touched by FU2 (out of WO scope).
+- **Why not fixed on sight:** the leniency is documented and may be
+  load-bearing for existing corpus sources written in fixed-format
+  style; narrowing it (e.g. comment only at column ≤ 7, or only when
+  `*` is the first non-whitespace character of the line) is a breaking
+  surface change needing a corpus audit + user sign-off per the
+  breaking-change rule.
+- **Unblock condition:** controller-run corpus audit of inline `*`
+  usage before column 20, a decision on the intended format rule
+  (fixed vs free), then either the lexer narrowing or a loud
+  diagnostic for `*` in the ambiguous zone.
+
 ## 2026-09-29 property harness — replay-schema digestBinding.missingDigestFields at higher iteration counts — RESOLVED (2026-09-29, R11)
 
 - **RESOLVED by R11 commit `892b9b899`.** Root cause (mus's
