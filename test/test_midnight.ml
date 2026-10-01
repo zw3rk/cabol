@@ -53964,8 +53964,15 @@ END CONTRACT INSPECT-REPLACING-DIRECT-HANDOFF.
   in
   assert_contains "source inspect replacing irsource candidate is ready"
     {|"officialIrSourceJsonCandidateReady": true|} official_text;
-  assert_contains "source inspect replacing irsource records scalarized inputs"
-    {|"officialIrSourceJsonCandidateNumInputs": 7|} official_text;
+  (* R7 unroller fix: generation-keyed plan identity splits the shared
+     text_data row (used pre-INSPECT by slices and post-INSPECT by the
+     return) into per-generation rows. The byte-split-only check now sees
+     the whole-array return use and allocates whole-array inputs (3)
+     instead of scalarized bytes (7). Both forms compile clean through the
+     official zkir CLI (v2.0: H k=9 rows=269, P k=8 rows=224); see the R7
+     dossier §7b. *)
+  assert_contains "source inspect replacing irsource records whole-array inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
   assert_contains "source inspect replacing irsource records split bytes"
     {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|} official_text;
   assert_not_contains "source inspect replacing avoids duplicate output blocker"
@@ -68714,6 +68721,448 @@ let test_midnight_r7_dynloop_twin_wires (name, source, temp_prefix) _ =
          String.starts_with ~prefix:temp_prefix value.synthetic_compact_name)
        temps)
 
+(* R7 unroller convergence (CURRENT-LIMITATIONS §6): unrolled PERFORM
+   loops must re-test per iteration. The structural guards below are
+   hermetic; the behavioral leg shells to the Lane E executor harness and
+   skips when the harness is absent (build/ is git-ignored). *)
+
+let r7_unroller_trap_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE-REASSIGN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 W PIC 9 VALUE 0.
+01 FLAG-B PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 N-VALUE PIC 9.
+   05 M1-VALUE PIC 9.
+   05 M2-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING N-VALUE M1-VALUE M2-VALUE.
+    MOVE M1-VALUE TO W.
+    IF W = N-VALUE
+        MOVE 1 TO FLAG-B
+    END-IF.
+    MOVE M2-VALUE TO W.
+    IF W = N-VALUE
+        MOVE 2 TO FLAG-B
+    END-IF.
+    GOBACK RETURNING FLAG-B.
+
+END CONTRACT PROBE-REASSIGN.
+|}
+
+(* No expression mentioning a reassigned name is shared across operation
+   generations: every such shared child must resolve to the operations of
+   a single generation (same-expansion diamonds, e.g. conditional arms
+   reading one value, are sound and stay shared). *)
+let assert_r7_no_cross_generation_sharing name _ =
+  let _ir, plan_string = r7_plan_of_golden name in
+  let plan = Yojson.Safe.from_string plan_string in
+  let circuits =
+    match r7_json_field "circuits" plan with
+    | Some (`List circuits) -> circuits
+    | _ -> []
+  in
+  assert_bool (name ^ " plan has circuits") (circuits <> []);
+  let jstr field json =
+    match r7_json_field field json with Some (`String s) -> s | _ -> ""
+  in
+  let jstrs field json =
+    match r7_json_field field json with
+    | Some value -> r7_json_string_list value
+    | None -> []
+  in
+  List.iter
+    (fun circuit ->
+      let exprs =
+        match r7_json_field "expressions" circuit with
+        | Some (`List exprs) -> exprs
+        | _ -> []
+      in
+      let ops =
+        match r7_json_field "operationTable" circuit with
+        | Some (`List ops) -> ops
+        | _ -> []
+      in
+      let writes = Hashtbl.create 32 in
+      List.iter
+        (fun op ->
+          List.iter
+            (fun w ->
+              Hashtbl.replace writes w
+                (1 + (Hashtbl.find_opt writes w |> Option.value ~default:0)))
+            (jstrs "valueWrites" op))
+        ops;
+      let multi = Hashtbl.create 8 in
+      Hashtbl.iter
+        (fun w count -> if count > 1 then Hashtbl.add multi w ())
+        writes;
+      assert_bool (name ^ " has reassigned names") (Hashtbl.length multi > 0);
+      let root_ops = Hashtbl.create 1024 in
+      List.iter
+        (fun op ->
+          let op_id = jstr "id" op in
+          List.iter
+            (fun r ->
+              let prev =
+                Hashtbl.find_opt root_ops r |> Option.value ~default:[]
+              in
+              Hashtbl.replace root_ops r (op_id :: prev))
+            (jstrs "expressionReads" op))
+        ops;
+      let parents = Hashtbl.create 4096 in
+      let compacts = Hashtbl.create 4096 in
+      List.iter
+        (fun e ->
+          let id = jstr "id" e in
+          Hashtbl.add compacts id (jstr "compact" e);
+          List.iter
+            (fun ch ->
+              let prev =
+                Hashtbl.find_opt parents ch |> Option.value ~default:[]
+              in
+              Hashtbl.replace parents ch (id :: prev))
+            (jstrs "childExpressionIds" e))
+        exprs;
+      let violations = ref [] in
+      Hashtbl.iter
+        (fun child plist ->
+          if List.length plist > 1 then
+            let compact =
+              Hashtbl.find_opt compacts child |> Option.value ~default:""
+            in
+            let mentions =
+              List.exists (Hashtbl.mem multi)
+                (Cabol_midnight.Compact_gen.identifiers_in_compact compact)
+            in
+            if mentions then (
+              let seen = Hashtbl.create 32 in
+              let queue = Queue.create () in
+              List.iter
+                (fun p -> Queue.add p queue; Hashtbl.add seen p ())
+                plist;
+              let reaching_ops = ref [] in
+              while not (Queue.is_empty queue) do
+                let node = Queue.take queue in
+                (match Hashtbl.find_opt root_ops node with
+                | Some ops -> reaching_ops := ops @ !reaching_ops
+                | None -> ());
+                (match Hashtbl.find_opt parents node with
+                | Some ps ->
+                    List.iter
+                      (fun p ->
+                        if not (Hashtbl.mem seen p) then (
+                          Hashtbl.add seen p (); Queue.add p queue))
+                      ps
+                | None -> ())
+              done;
+              let ops = List.sort_uniq String.compare !reaching_ops in
+              if List.length ops > 1 then
+                violations := (child, compact, ops) :: !violations))
+        parents;
+      assert_equal ~msg:(name ^ " no cross-generation sharing") [] !violations)
+    circuits
+
+let test_midnight_r7_varying_no_cross_generation_sharing =
+  assert_r7_no_cross_generation_sharing "r7_dyn_varying"
+
+let test_midnight_r7_until_no_cross_generation_sharing =
+  assert_r7_no_cross_generation_sharing "r7_dyn_until"
+
+let test_midnight_r7_if_defer_no_cross_generation_sharing =
+  assert_r7_no_cross_generation_sharing "r7_dyn_if_defer"
+
+(* Minimal reassignment shape (no loop): the two textually identical tests
+   must lower to distinct condition wires. *)
+let test_midnight_r7_trap_tests_split _ =
+  let program = parse_source ~filename:"r7_unroller_trap.cabol" r7_unroller_trap_source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"trap lowers without diagnostics" [] ir.diagnostics;
+  let exec = Cabol_midnight.Exec_ir_emit.render ir in
+  let json = Yojson.Safe.from_string exec in
+  let rec condition_wires acc = function
+    | `Assoc fields ->
+        let acc =
+          match
+            (List.assoc_opt "step" fields, List.assoc_opt "conditionWire" fields)
+          with
+          | Some (`String "if"), Some (`String wire) -> wire :: acc
+          | _ -> acc
+        in
+        let acc =
+          match List.assoc_opt "then" fields with
+          | Some (`List then_) -> List.fold_left condition_wires acc then_
+          | _ -> acc
+        in
+        (match List.assoc_opt "else" fields with
+        | Some (`List else_) -> List.fold_left condition_wires acc else_
+        | _ -> acc)
+    | `List steps -> List.fold_left condition_wires acc steps
+    | _ -> acc
+  in
+  let wires =
+    match r7_json_field "circuits" json with
+    | Some (`List circuits) ->
+        List.concat_map
+          (fun circuit ->
+            match r7_json_field "body" circuit with
+            | Some body -> condition_wires [] body
+            | None -> [])
+          circuits
+    | _ -> []
+  in
+  assert_equal ~msg:"trap has two ifs" 2 (List.length wires);
+  assert_equal ~msg:"trap tests use distinct wires" 2
+    (List.length (List.sort_uniq String.compare wires))
+
+(* Stale reads across an assignment re-emit into fresh wires: the
+   inspect-replacing return must read the post-assign value. *)
+let test_midnight_exec_stale_dup_fires _ =
+  let _ir, exec = midnight_exec_render "r7_inspect_replacing" in
+  let json = Yojson.Safe.from_string exec in
+  let returns =
+    match r7_json_field "circuits" json with
+    | Some (`List circuits) ->
+        List.filter_map
+          (fun circuit ->
+            match r7_json_field "body" circuit with
+            | Some (`List steps) ->
+                List.find_opt
+                  (fun step ->
+                    match r7_json_field "step" step with
+                    | Some (`String "return") -> true
+                    | _ -> false)
+                  (List.rev steps)
+            | _ -> None)
+          circuits
+    | _ -> []
+  in
+  assert_bool "replacing has a return" (returns <> []);
+  List.iter
+    (fun ret ->
+      match r7_json_field "wire" ret with
+      | Some (`String wire) ->
+          assert_bool
+            ("replacing return reads a fresh wire, got " ^ wire)
+            (String.contains wire '#')
+      | _ -> assert_failure "replacing return lacks a wire")
+    returns
+
+(* Fresh-wire dups fire only where staleness demands: no family gains dup
+   wires beyond what its golden pins (ledger dups predate this fix). *)
+let test_midnight_exec_stable_sharing_unsplit _ =
+  List.iter
+    (fun name ->
+      let _ir, rendered = midnight_exec_render name in
+      let dir = midnight_golden_dir name in
+      let golden_path =
+        project_file (Filename.concat dir "contract.midnight-exec.json.golden")
+      in
+      let golden = read_file golden_path in
+      assert_equal ~msg:("no new dup wires in " ^ name)
+        (count_occurrences "#" golden)
+        (count_occurrences "#" rendered))
+    midnight_exec_families
+
+let r7_convergence_driver_source =
+  {|// R7 convergence leg: run exec-IR cases through the Lane E interpreter.
+// argv: cases.json executorDir out.json. Exit 3 when harness modules are
+// missing (caller skips); per-case failures are recorded, not fatal.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const [casesPath, execDir, outPath] = process.argv.slice(2);
+let RT, loadExecIr, buildDescriptorMap, zeroValue, lookupDescriptor;
+try {
+  const require = createRequire(execDir + '/cabol-compact-executor/src/index.mjs');
+  RT = require('@midnight-ntwrk/compact-runtime');
+  ({ loadExecIr } = await import(
+    pathToFileURL(execDir + '/cabol-compact-executor/src/index.mjs').href));
+  ({ buildDescriptorMap, zeroValue, lookupDescriptor } = await import(
+    pathToFileURL(execDir + '/cabol-compact-executor/src/descriptors.mjs').href));
+} catch (e) {
+  console.error(`harness unavailable: ${e.message}`);
+  process.exit(3);
+}
+const cases = JSON.parse(readFileSync(casesPath, 'utf8'));
+const COIN = new Uint8Array(32).fill(7);
+const results = [];
+for (const c of cases) {
+  const ir = JSON.parse(readFileSync(c.exec, 'utf8'));
+  try {
+    const E = loadExecIr(ir);
+    const descs = buildDescriptorMap(ir.descriptors);
+    const circuit = ir.circuits.find((x) => x.compactName === c.circuit);
+    if (!circuit) throw new Error(`no circuit ${c.circuit}`);
+    const targets = new Map();
+    const scan = (steps) => {
+      for (const s of steps ?? []) {
+        if (s.step === 'witness' && !targets.has(s.compactTarget))
+          targets.set(s.compactTarget, s.returnDescriptor);
+        if (s.step === 'if') { scan(s.then); scan(s.else); }
+      }
+    };
+    scan(circuit.body ?? []);
+    const witnesses = {};
+    for (const [t, rd] of targets) {
+      const z = zeroValue(lookupDescriptor(descs, rd, 'r7-conv'));
+      witnesses[t] = () => [{ secretKey: 'r7-conv' }, z];
+    }
+    const inst = new E.Contract(witnesses);
+    const initOut = inst.initialState({
+      initialPrivateState: { secretKey: 'r7-conv' },
+      initialZswapLocalState: { coinPublicKey: COIN },
+    });
+    const pis = [...(circuit.publicInputs ?? [])].sort((a, b) => a.order - b.order);
+    const args = pis.map((pi, i) =>
+      i < c.args.length ? BigInt(c.args[i])
+      : zeroValue(lookupDescriptor(descs, pi.descriptor, 'r7-conv')));
+    const ctx = RT.createCircuitContext(
+      RT.dummyContractAddress(), COIN, initOut.currentContractState.data,
+      { secretKey: 'r7-conv' });
+    const r = inst.circuits[circuit.compactName](ctx, ...args);
+    const norm = (v) =>
+      typeof v === 'bigint' ? v.toString()
+      : (v != null && v.buffer instanceof ArrayBuffer && v.BYTES_PER_ELEMENT === 1)
+        ? Buffer.from(v).toString('hex') : v;
+    results.push({ name: c.name, ok: true,
+      result: JSON.stringify(r.result, (k, v) => norm(v)) });
+  } catch (e) {
+    results.push({ name: c.name, ok: false,
+      error: `${e.name}: ${String(e.message).slice(0, 300)}` });
+  }
+}
+writeFileSync(outPath, JSON.stringify(results, null, 2) + '\n');
+|}
+
+(* Behavioral convergence for all three dynamic families: zero/minimal,
+   normal, and limit-guard cases through the Lane E interpreter. *)
+let test_midnight_r7_exec_convergence _ =
+  skip_if
+    (Sys.command "command -v node >/dev/null 2>&1" <> 0)
+    "node is not available";
+  let executor_dir =
+    project_file "build/midnight-direct/executor/cabol-compact-executor/src/index.mjs"
+  in
+  skip_if (not (Sys.file_exists executor_dir)) "Lane E executor harness is not available";
+  let executor_root = project_file "build/midnight-direct/executor" in
+  let executor_root =
+    if Filename.is_relative executor_root then
+      Filename.concat (Sys.getcwd ()) executor_root
+    else executor_root
+  in
+  let dir = make_temp_dir "r7_convergence" in
+  let cases =
+    [
+      ("r7_dyn_varying", [ "9"; "1"; "5" ], `Value "0");
+      ("r7_dyn_varying", [ "1"; "1"; "5" ], `Value "15");
+      ("r7_dyn_varying", [ "1"; "1"; "99999" ], `Throws "UNROLL-LIMIT");
+      ("r7_dyn_until", [ "0" ], `Value "1");
+      ("r7_dyn_until", [ "5" ], `Value "6");
+      ("r7_dyn_until", [ "99999" ], `Throws "UNROLL-LIMIT");
+      ("r7_dyn_if_defer", [ "0" ], `Value "0");
+      ("r7_dyn_if_defer", [ "5" ], `Value "5");
+      ("r7_dyn_if_defer", [ "99999" ], `Throws "UNROLL-LIMIT");
+    ]
+  in
+  let exec_paths = Hashtbl.create 4 in
+  let exec_path_of family =
+    match Hashtbl.find_opt exec_paths family with
+    | Some path -> path
+    | None ->
+        let _ir, exec = midnight_exec_render family in
+        let path = Filename.concat dir (family ^ ".exec.json") in
+        write_text_file path exec;
+        Hashtbl.add exec_paths family path;
+        path
+  in
+  let case_jsons =
+    List.map
+      (fun (family, args, _expected) ->
+        `Assoc
+          [
+            ("name", `String (Printf.sprintf "%s[%s]" family (String.concat "," args)));
+            ("exec", `String (exec_path_of family));
+            ("circuit", `String "run");
+            ("args", `List (List.map (fun a -> `String a) args));
+          ])
+      cases
+  in
+  let cases_path = Filename.concat dir "cases.json" in
+  let out_path = Filename.concat dir "results.json" in
+  let driver_path = Filename.concat dir "r7_convergence_driver.mjs" in
+  write_text_file cases_path (Yojson.Safe.to_string (`List case_jsons));
+  write_text_file driver_path r7_convergence_driver_source;
+  let command =
+    Printf.sprintf "%s %s %s %s %s" "node" (Filename.quote driver_path)
+      (Filename.quote cases_path) (Filename.quote executor_root)
+      (Filename.quote out_path)
+  in
+  let code, stdout_path, stderr_path =
+    Cabol_midnight.Backend.run_shell_command_bounded ~timeout_seconds:300 command
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter
+        (fun p -> try Sys.remove p with _ -> ())
+        [ stdout_path; stderr_path ];
+      (try
+         Array.iter
+           (fun entry ->
+             if entry <> "." && entry <> ".." then
+               Sys.remove (Filename.concat dir entry))
+           (Sys.readdir dir);
+         Unix.rmdir dir
+       with _ -> ()))
+    (fun () ->
+      skip_if (code = 3) "compact-runtime modules are not installed";
+      assert_equal ~msg:"convergence driver exits 0" 0 code;
+      let results =
+        match Yojson.Safe.from_string (read_file out_path) with
+        | `List results -> results
+        | _ -> assert_failure "convergence driver returned no list"
+      in
+      assert_equal ~msg:"convergence driver returns all cases"
+        (List.length cases) (List.length results);
+      List.iter2
+        (fun (_family, args, expected) result ->
+          let label =
+            Printf.sprintf "%s[%s]"
+              (match r7_json_field "name" result with
+              | Some (`String n) -> n
+              | _ -> "?")
+              (String.concat "," args)
+          in
+          let ok =
+            match r7_json_field "ok" result with
+            | Some (`Bool ok) -> ok
+            | _ -> false
+          in
+          (match expected with
+          | `Value want ->
+              assert_bool (label ^ " converges") ok;
+              (match r7_json_field "result" result with
+              | Some (`String got) ->
+                  assert_equal ~msg:(label ^ " returns " ^ want)
+                    (Printf.sprintf "%S" want) got
+              | _ -> assert_failure (label ^ " has no result"))
+          | `Throws needle ->
+              assert_bool (label ^ " throws") (not ok);
+              (match r7_json_field "error" result with
+              | Some (`String err) -> assert_contains label needle err
+              | _ -> assert_failure (label ^ " has no error"))))
+        cases results)
+
 let midnight_mzk_o_r7_tests =
   [
     "R7 until plan projection" >:: test_midnight_r7_dyn_until_projection;
@@ -68737,6 +69186,16 @@ let midnight_mzk_o_r7_tests =
           ( "r7_dynloop_replacing",
             r7_dynloop_replacing_source,
             "__inspect_repl_" );
+    "R7 varying no cross-generation sharing"
+    >:: test_midnight_r7_varying_no_cross_generation_sharing;
+    "R7 until no cross-generation sharing"
+    >:: test_midnight_r7_until_no_cross_generation_sharing;
+    "R7 dyn-if no cross-generation sharing"
+    >:: test_midnight_r7_if_defer_no_cross_generation_sharing;
+    "R7 reassign trap tests split" >:: test_midnight_r7_trap_tests_split;
+    "exec-IR stale dup fires" >:: test_midnight_exec_stale_dup_fires;
+    "exec-IR stable sharing unsplit" >:: test_midnight_exec_stable_sharing_unsplit;
+    "R7 exec convergence (Lane E)" >:: test_midnight_r7_exec_convergence;
   ]
 
 (* MZK-O R9: synthetic IrSource circuits driving

@@ -458,6 +458,9 @@ type circuit_ctx = {
   expr_by_instr : (string, expr_row) Hashtbl.t;
   eval_index : (string, int) Hashtbl.t;
   emitted_exprs : (string, unit) Hashtbl.t;
+  emitted_at : (string, int) Hashtbl.t;
+  assign_points : (string, int list) Hashtbl.t;
+  mutable cur_op : int;
   cells_by_name : (string, cell) Hashtbl.t;
   descs : desc_table;
   circuit_name : string;
@@ -486,8 +489,14 @@ let descriptor_for_type ctx typ what =
       | Ok desc -> Ok desc
       | Result.Error (code, detail) -> error (code, detail))
 
-(* Emit one expression row as an eval (or query-read) step. *)
-let emit_eval_row ctx row =
+let subst_wire subst wire =
+  Option.value (Hashtbl.find_opt subst wire) ~default:wire
+
+(* Emit one expression row as an eval (or query-read) step.
+   Dynamically resolved child wires (conditional arms) are rewritten
+   through [stale_subst] only: staleness dups propagate, ledger dups keep
+   their prior behavior exactly. *)
+let emit_eval_row ctx ~stale_subst row =
   let into_result = single_wire row.output_wires row.instr_id in
   match into_result with
   | Result.Error problem -> Result.Error problem
@@ -706,7 +715,10 @@ let emit_eval_row ctx row =
       | Some "conditional" -> (
           let wire_of_child expr_id =
             match Hashtbl.find_opt ctx.expr_by_id expr_id with
-            | Some child -> single_wire child.output_wires expr_id
+            | Some child -> (
+                match single_wire child.output_wires expr_id with
+                | Ok wire -> Ok (subst_wire stale_subst wire)
+                | Result.Error _ as error -> error)
             | None -> error ("exec-ir-unknown-expr", expr_id)
           in
           match (row.cond_id, row.then_id, row.else_id) with
@@ -866,9 +878,62 @@ let check_closure_uses ctx roots instr_ids =
           else Ok ())
     uses (Ok ())
 
+(* Duplicate an already-emitted row into a fresh output wire, rewriting
+   downstream references within this closure. [stale] marks reassignment
+   staleness dups (R7) so consumers re-emit too; ledger dups keep the
+   prior behavior exactly (recorded in [subst] only). *)
+let dup_emitted_row ctx ~stale subst subst_stale dup_counter steps result
+    instr_id expr_row =
+  match single_wire expr_row.output_wires instr_id with
+  | Result.Error problem -> result := Result.Error problem
+  | Ok orig -> (
+      let count =
+        Option.value (Hashtbl.find_opt dup_counter instr_id) ~default:0 + 1
+      in
+      Hashtbl.replace dup_counter instr_id count;
+      let fresh = Printf.sprintf "%s#%d" orig count in
+      Hashtbl.add subst orig fresh;
+      if stale then Hashtbl.add subst_stale orig fresh;
+      (match Hashtbl.find_opt ctx.wires orig with
+      | Some template ->
+          Hashtbl.add ctx.wires fresh { template with id = fresh };
+          (match template.typ with
+          | Some compact -> (
+              match intern_descriptor ctx.descs compact with
+              | Ok _ -> ()
+              | Result.Error _ -> ())
+          | None -> ())
+      | None -> ());
+      let dup_row = { expr_row with output_wires = [ fresh ] } in
+      (match emit_eval_row ctx ~stale_subst:subst_stale dup_row with
+      | Result.Error problem -> result := Result.Error problem
+      | Ok step -> steps := !steps @ [ step ]))
+
+(* A re-encountered row is stale when an assign to any of its direct input
+   wires falls in [emission_op, current_op): the value changed since the
+   row was emitted. Rows consuming a stale-duplicated wire in this closure
+   re-emit as well (freshness propagates to consumers). *)
+let row_is_stale ctx subst_stale orig_inputs instr_id =
+  if List.exists (Hashtbl.mem subst_stale) orig_inputs then true
+  else
+    match Hashtbl.find_opt ctx.emitted_at instr_id with
+    | None -> false
+    | Some emitted ->
+        List.exists
+          (fun wire ->
+            match Hashtbl.find_opt ctx.assign_points wire with
+            | None -> false
+            | Some points ->
+                List.exists
+                  (fun point -> emitted <= point && point < ctx.cur_op)
+                  points)
+          orig_inputs
+
 (* Emit eval steps for not-yet-emitted closure rows. Pure rows emit once
    globally; ledger reads emit fresh per closure encounter (compactc
-   re-queries per use site), with substitution for downstream refs. *)
+   re-queries per use site), with substitution for downstream refs.
+   Re-encountered rows that are stale across a reassignment re-emit into
+   fresh wires (R7); stable sharing still emits once. *)
 let emit_eval_closure ctx roots =
   let instr_ids = eval_closure ctx roots in
   let steps = ref [] in
@@ -879,6 +944,9 @@ let emit_eval_closure ctx roots =
   (* Substitution of original output wires to duplication-fresh wires,
      threaded through this closure only. *)
   let subst = Hashtbl.create 8 in
+  (* Staleness-driven dups only (ledger dups excluded): consumers of these
+     wires re-emit in this closure. *)
+  let subst_stale = Hashtbl.create 8 in
   let rewrite wires =
     List.map
       (fun wire -> Option.value (Hashtbl.find_opt subst wire) ~default:wire)
@@ -890,57 +958,40 @@ let emit_eval_closure ctx roots =
       if !result = Ok () then
         match Hashtbl.find_opt ctx.expr_by_instr instr_id with
         | None -> result := error ("exec-ir-unknown-expr-instr", instr_id)
-        | Some expr_row ->
-            let expr_row = { expr_row with input_wires = rewrite expr_row.input_wires } in
+        | Some row ->
+            let orig_inputs = row.input_wires in
+            let expr_row = { row with input_wires = rewrite row.input_wires } in
             if Hashtbl.mem ctx.emitted_exprs instr_id then
               if is_ledger_ref_row ctx expr_row then
                 (* Re-encountered ledger read: duplicate into a fresh wire. *)
-                match single_wire expr_row.output_wires instr_id with
-                | Result.Error problem -> result := Result.Error problem
-                | Ok orig -> (
-                    let count =
-                      Option.value (Hashtbl.find_opt dup_counter instr_id) ~default:0
-                      + 1
-                    in
-                    Hashtbl.replace dup_counter instr_id count;
-                    let fresh = Printf.sprintf "%s#%d" orig count in
-                    Hashtbl.add subst orig fresh;
-                    (match Hashtbl.find_opt ctx.wires orig with
-                    | Some template ->
-                        Hashtbl.add ctx.wires fresh { template with id = fresh };
-                        (match template.typ with
-                        | Some compact -> (
-                            match intern_descriptor ctx.descs compact with
-                            | Ok _ -> ()
-                            | Result.Error _ -> ())
-                        | None -> ())
-                    | None -> ());
-                    let dup_row = { expr_row with output_wires = [ fresh ] } in
-                    (match emit_eval_row ctx dup_row with
-                    | Result.Error problem -> result := Result.Error problem
-                    | Ok step -> steps := !steps @ [ step ]))
+                dup_emitted_row ctx ~stale:false subst subst_stale dup_counter
+                  steps result instr_id expr_row
+              else if row_is_stale ctx subst_stale orig_inputs instr_id then
+                (* Re-encountered across a reassignment: re-emit fresh. *)
+                dup_emitted_row ctx ~stale:true subst subst_stale dup_counter
+                  steps result instr_id expr_row
               else if skipped_row_is_pure ctx expr_row then ()
               else result := error ("exec-ir-shared-impure-row", instr_id)
             else
-              (match emit_eval_row ctx expr_row with
+              (match emit_eval_row ctx ~stale_subst:subst_stale expr_row with
               | Result.Error problem -> result := Result.Error problem
               | Ok step ->
                   Hashtbl.add ctx.emitted_exprs instr_id ();
+                  Hashtbl.add ctx.emitted_at instr_id ctx.cur_op;
                   steps := !steps @ [ step ]))
     instr_ids;
   match !result with
   | Result.Error problem -> Result.Error problem
   | Ok () -> Ok (!steps, subst)
 
-let subst_wire subst wire =
-  Option.value (Hashtbl.find_opt subst wire) ~default:wire
-
 (* ---------- statement lockstep (ir statements × wire op rows) ---------- *)
 
-let expect_row rows what =
+let expect_row ctx rows what =
   match rows with
   | [] -> error ("exec-ir-rows-exhausted", what)
-  | row :: rest -> Ok (row, rest)
+  | row :: rest ->
+      ctx.cur_op <- ctx.cur_op + 1;
+      Ok (row, rest)
 
 let expect_kind row expected what =
   if row.op_kind = Some expected then Ok ()
@@ -1088,7 +1139,7 @@ let rec emit_stmts ctx ir_return_type stmts rows =
   | stmt :: rest -> (
       match stmt with
       | Assign { target; _ } -> (
-          let* row, rows = expect_row rows "assign" in
+          let* row, rows = expect_row ctx rows "assign" in
           let* () = expect_kind row "assign" "assign" in
           (match (row.assign_target, target.compact) with
           | Some expected, actual when expected = actual -> Ok ()
@@ -1103,7 +1154,7 @@ let rec emit_stmts ctx ir_return_type stmts rows =
           let* more, rows = emit_stmts ctx ir_return_type rest rows in
           Ok (steps @ more, rows))
       | If { then_body; else_body; _ } -> (
-          let* row, rows = expect_row rows "if" in
+          let* row, rows = expect_row ctx rows "if" in
           let* () = expect_kind row "if" "if" in
           let* closure, subst = emit_eval_closure ctx row.expr_roots in
           (* The condition value is expressionReadIds' root output wire. *)
@@ -1132,7 +1183,7 @@ let rec emit_stmts ctx ir_return_type stmts rows =
           let* more, rows = emit_stmts ctx ir_return_type rest rows in
           Ok (closure @ [ if_step ] @ more, rows))
       | Reject { code; _ } -> (
-          let* row, rows = expect_row rows "reject" in
+          let* row, rows = expect_row ctx rows "reject" in
           let* () = expect_kind row "reject" "reject" in
           (match row.reject_code with
           | Some actual when actual = code -> Ok ()
@@ -1147,7 +1198,7 @@ let rec emit_stmts ctx ir_return_type stmts rows =
           let* more, rows = emit_stmts ctx ir_return_type rest rows in
           Ok (steps @ more, rows))
       | HostCall { compact_target; _ } -> (
-          let* row, rows = expect_row rows "host-call" in
+          let* row, rows = expect_row ctx rows "host-call" in
           let* () = expect_kind row "host-call" "host-call" in
           (match row.host_compact_target with
           | Some actual when actual = compact_target -> Ok ()
@@ -1162,7 +1213,7 @@ let rec emit_stmts ctx ir_return_type stmts rows =
           let* more, rows = emit_stmts ctx ir_return_type rest rows in
           Ok (steps @ more, rows))
       | Return { value_type; _ } -> (
-          let* row, rows = expect_row rows "return" in
+          let* row, rows = expect_row ctx rows "return" in
           (match row.op_kind with
           | Some "return" -> (
               (match row.return_type with
@@ -1183,7 +1234,7 @@ let rec emit_stmts ctx ir_return_type stmts rows =
               Ok (steps @ more, rows)
           | _ -> error ("exec-ir-return-kind", row.op_instr_id)))
       | ExitCircuit _ -> (
-          let* row, rows = expect_row rows "exit-circuit" in
+          let* row, rows = expect_row ctx rows "exit-circuit" in
           let* () = expect_kind row "return-unit" "exit-circuit" in
           let* steps = emit_op_step ctx row in
           let* more, rows = emit_stmts ctx ir_return_type rest rows in
@@ -1348,6 +1399,23 @@ let emit_circuit ctx (ir_circuit : circuit) wire_circuit_json =
       (fun instr_id -> List.assoc_opt instr_id op_rows_by_id)
       op_order
   in
+  (* Assign points per written wire (1-based row positions, matching the
+     cur_op clock advanced by expect_row in consumption order). *)
+  List.iteri
+    (fun index (row : op_row) ->
+      let point = index + 1 in
+      let note = function
+        | None -> ()
+        | Some wire ->
+            let prev =
+              Hashtbl.find_opt ctx.assign_points wire
+              |> Option.value ~default:[]
+            in
+            Hashtbl.replace ctx.assign_points wire (prev @ [ point ])
+      in
+      note row.assign_target_wire;
+      note row.host_return_wire)
+    op_rows;
   (* Public inputs in declaration order with wires resolved. *)
   let public_inputs_result =
     List.fold_left
@@ -1568,6 +1636,9 @@ let to_yojson_from_wire_program ?source_wire_program wire_json (ir : t) =
                     expr_by_instr = Hashtbl.create 64;
                     eval_index = Hashtbl.create 64;
                     emitted_exprs = Hashtbl.create 64;
+                    emitted_at = Hashtbl.create 64;
+                    assign_points = Hashtbl.create 16;
+                    cur_op = 0;
                     cells_by_name;
                     descs;
                     circuit_name = ir_circuit.compact_name;

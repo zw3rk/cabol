@@ -244,6 +244,10 @@ type expression_context = {
   mutable rows : (string * Midnight_ir.expression) list;
   mutable next_id : int;
   mutable next_op_id : int;
+  mutable gen_clock : int;
+  multi_names : (string, unit) Hashtbl.t;
+  row_gen : (string, int) Hashtbl.t;
+  mutable gen_override : int option;
 }
 val expression_type_with_hints :
   expression_context -> Midnight_ir.expression -> String.t
@@ -446,7 +450,7 @@ val expression_rows :
 val expression_order_json :
   ('a * 'b) list -> [> `List of [> `String of 'a ] list ]
 val expression_table_json :
-  ('a * Midnight_ir.expression) list ->
+  (string * Midnight_ir.expression) list ->
   expression_context ->
   [> `Assoc of
        (string *

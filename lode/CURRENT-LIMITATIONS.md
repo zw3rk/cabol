@@ -190,28 +190,34 @@ and orders the flip.
 - **S6 target-evolution buffer:** out of scope for this line ("needs
   v3/ledger-8"); folds into the retarget round when policy unfreezes.
 
-## 6. R7 unrolled PERFORM loops never converge — OPEN BUG (found by Lane E smoke, 2026-09-30)
+## 6. R7 unrolled PERFORM loops never converge — RESOLVED exec-side 2026-10-01 (ZKIR-side evidence blocked by §8)
 
-**Limitation:** the unrolled `PERFORM VARYING`/`UNTIL` exec-IR (and, if
-the wire program shares the shape, the ZKIR circuits equally) never
-converges for ANY inputs. Mechanism (traced to values by Lane E,
-`midnight-direct-executor-2026-09-30` EVIDENCE §5): the UNTIL test
-samples `idx` before the `FROM start` assign in program order, so the
-test folds to a loop-invariant; all 512 unrolled iterations evaluate
-against the stale sample and the `PERFORM-UNROLL-LIMIT` guard always
-fires. Minimal repro: `r7_dyn_varying` with `[9,1,5]` (COBOL
-TEST-BEFORE would run zero iterations). Affects `r7_dyn_varying`,
-`r7_dyn_until`, `r7_dyn_if_defer` (same shape). Golden tests pass
-because they pin artifacts, not runtime behavior.
+**Was:** the unrolled `PERFORM VARYING`/`UNTIL` exec-IR never converged
+for ANY inputs — the UNTIL test sampled `idx` before the `FROM start`
+assign, folding to a loop-invariant; all 512 iterations gated on the
+stale sample and `PERFORM-UNROLL-LIMIT` always fired (Lane E trace).
 
-**Open question (controller-owned):** backend unroller shape (ZKIR side
-affected equally — verify via zkir VM run) vs Lane R interleave order
-(`>` row's closure emitted before the idx-init assign). Not blocking
-the direct-deploy programme (bulletin board has no loops); loop-family
-promotion to any on-chain use is blocked until resolved.
-
-**Unblock condition:** fix the stale-sample ordering (whichever layer
-owns it) + a zkir-VM/exec-IR convergence test for the three families.
+**Resolution (dossier
+`lode/critical-review/midnight-r7-unroller-2026-10-01/`):** TWO defects,
+both midnight-local (the unroller and the shared CPS/wire substrate are
+structurally exonerated — Midnight_ir op order and `.compact` shape both
+correct): **D1** `src/midnight/direct_zkir_plan.ml` — expression identity
+was type + compact text, so all 512 unrolled per-iteration tests shared
+one plan node; fixed with per-generation identity keyed on a
+program-point clock (circuits without reassignment keep byte-identical
+keys). **D2** `src/midnight/exec_ir_emit.ml` — `emitted_exprs` reused
+rows on purity, but a pure reference to a reassigned wire is not
+value-stable; fixed with stability-based reuse (assignment-point
+tracking; stale re-encounters re-emit into fresh wires) plus a
+conditional-arm rewrite. Fix green 9/9: zero-iteration `[9,1,5]→0`
+(TEST-BEFORE preserved), normal `[1,1,5]→15`, guard-as-guard
+(99999 throws PERFORM-UNROLL-LIMIT), across all three families; the fix
+also cured a second miscompile in `r7_inspect_replacing`. Only 4 exec
+goldens changed; every other artifact byte-identical. Suite 725/725 both
+configs; controller independently re-ran the R7 group 19/19 including
+the Lane E convergence test. One NumInputs assert repinned 7→3 with
+bisection evidence (dossier §7b — the new shape is *more* correct: the
+merged wire was hiding a whole-array use).
 
 ## 7. Direct-backend ledger-circuit shape is not provable by deployed proof-server — RESOLVED (Lane S, 2026-10-01)
 
@@ -252,10 +258,37 @@ material as part of the G4 full-cycle gate. Review-process lesson
 recorded in Lane P: gate acceptance is per-circuit, no
 green-by-assumption.
 
+## 8. R7 follow-ups (both OPEN, 2026-10-01)
+
+The §6 fix made the exec-IR for unrolled PERFORM loops correct, with
+both defects midnight-local. Two follow-ups remain open before the R7
+loop families can ride the direct (compactc-free) ZKIR path and before
+the Lane V flip gate (a) can close ZKIR-side:
+
+- **R7-FOLLOWUP — direct-ZKIR value wires still collapse for
+  reassigned names.** `role_for_value` (`src/midnight/direct_zkir_plan.ml:3483`)
+  still labels reassigned Working decls "constant", and
+  `build_wire_data` (`src/midnight/direct_zkir_draft.ml:203`) keeps one
+  wire per source name, so per-iteration values of a reassigned temp
+  collapse onto a single candidate wire. Runtime impact today: none —
+  the official emitter refuses the candidate fail-closed
+  (`official-irsource-source-perform-varying-dynamic-unroll-not-lowered`)
+  and the exec path (correct per §6) is what runs. **Blocks:** flipping
+  the R7 loop families to the direct ZKIR path.
+- **R7-FOLLOWUP-2 — compact emitter over-ascribes `Uint<64>` to SSA
+  consts bound to `+` results; compactc 0.31.1 rejects on range
+  inference.** Pre-existing and orthogonal to the §6 fix (`.compact`
+  bytes are byte-identical pre/post). **Blocks:** ZKIR-side convergence
+  evidence for the loop families, and therefore ZKIR-side closure of
+  the Lane V flip gate (a) — the R7 closure today is exec-side only.
+
 ---
 
 **Summary:** everything implementable against the pinned, stable,
 existing Midnight toolchain is implemented and gated. The only true
 feature hole is map membership proofs, and that hole is upstream's — the
-instruction does not exist in any pinned ZKIR tree. The rest is
-release-policy decisions, not code.
+instruction does not exist in any pinned ZKIR tree. Two R7 follow-up
+defects remain open (§8): one blocks the R7 loop families on the direct
+ZKIR path, the other blocks ZKIR-side convergence evidence for them;
+neither affects the exec-side closure (§6). The rest is release-policy
+decisions, not code.

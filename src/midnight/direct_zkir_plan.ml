@@ -1803,6 +1803,10 @@ type expression_context = {
   mutable rows : (string * expression) list;
   mutable next_id : int;
   mutable next_op_id : int;
+  mutable gen_clock : int;
+  multi_names : (string, unit) Hashtbl.t;
+  row_gen : (string, int) Hashtbl.t;
+  mutable gen_override : int option;
 }
 
 let expression_type_with_hints ctx expr =
@@ -1810,8 +1814,24 @@ let expression_type_with_hints ctx expr =
   | Some typ -> typ
   | None -> expression_type ctx.ir expr
 
+let effective_gen ctx =
+  match ctx.gen_override with Some gen -> gen | None -> ctx.gen_clock
+
+(* Generation suffix (R7 unroller fix): an expression whose text mentions a
+   reassigned name is keyed per program-point generation, so the 512
+   unrolled tests each get a distinct plan node. Circuits without
+   reassignment keep byte-identical keys: the suffix is always empty. *)
+let generation_suffix ctx expr =
+  let mentions_multi =
+    List.exists
+      (Hashtbl.mem ctx.multi_names)
+      (expression_identifier_candidates expr)
+  in
+  if mentions_multi then "\031g" ^ string_of_int (effective_gen ctx) else ""
+
 let expression_key ctx expr =
   expression_type_with_hints ctx expr ^ "\031" ^ expr.compact
+  ^ generation_suffix ctx expr
 
 let note_expression_loc ctx expr loc =
   Hashtbl.replace ctx.locs (expression_key ctx expr) loc
@@ -2060,7 +2080,37 @@ let expression_context ir ~circuit_name ~circuit_source_name
     rows = [];
     next_id = 1;
     next_op_id = 1;
+    gen_clock = 0;
+    multi_names = Hashtbl.create 16;
+    row_gen = Hashtbl.create 32;
+    gen_override = None;
   }
+
+(* Names written more than once in a circuit body (R7: unrolled loop state).
+   Write inventory mirrors the valueWrites conventions of operation_json:
+   Assign targets, MapInsert map names, HostCall returning names. *)
+let multi_assigned_names body =
+  let counts = Hashtbl.create 16 in
+  let bump name =
+    Hashtbl.replace counts name
+      (1 + (Hashtbl.find_opt counts name |> Option.value ~default:0))
+  in
+  let rec walk = function
+    | Assign { target; _ } -> bump target.compact
+    | MapInsert { map_name; _ } -> bump map_name
+    | HostCall { returning = Some expr; _ } -> bump expr.compact
+    | HostCall { returning = None; _ } -> ()
+    | If { then_body; else_body; _ } ->
+        List.iter walk then_body;
+        List.iter walk else_body
+    | Display _ | Return _ | Reject _ | ExitCircuit _ -> ()
+  in
+  List.iter walk body;
+  let multi = Hashtbl.create 16 in
+  Hashtbl.iter
+    (fun name count -> if count > 1 then Hashtbl.add multi name ())
+    counts;
+  multi
 
 let target_typed_data_constr_bytes expr =
   match parse_data_constr_call expr.compact with
@@ -2282,6 +2332,7 @@ let expression_id ctx expr =
       let id = Printf.sprintf "expr-%04d" ctx.next_id in
       ctx.next_id <- ctx.next_id + 1;
       Hashtbl.add ctx.ids key id;
+      Hashtbl.add ctx.row_gen id (effective_gen ctx);
       ctx.rows <- (id, expr) :: ctx.rows;
       id
 
@@ -2941,18 +2992,46 @@ and expression_json ctx expr =
       ("node", expression_node_json ctx expr);
     ]
 
+(* Expand a row's node under its captured generation, so children register
+   with the program-point clock of their registering operation rather than
+   the post-walk clock. Fails closed if the captured key does not reproduce
+   the row's own id (generation threading bug, never silent sharing). *)
+let with_row_generation ctx id expr f =
+  let saved = ctx.gen_override in
+  (match Hashtbl.find_opt ctx.row_gen id with
+  | Some gen -> ctx.gen_override <- Some gen
+  | None -> ());
+  (match Hashtbl.find_opt ctx.ids (expression_key ctx expr) with
+  | Some found when found = id -> ()
+  | _ ->
+      ctx.gen_override <- saved;
+      failwith
+        ("direct-zkir-plan: generation mismatch expanding " ^ id));
+  let result = f () in
+  ctx.gen_override <- saved;
+  result
+
 let rec expression_rows ctx =
   let before = List.length ctx.rows in
   let rows = List.rev ctx.rows in
-  rows |> List.iter (fun (_id, expr) -> ignore (expression_json ctx expr));
+  rows
+  |> List.iter (fun (id, expr) ->
+         ignore (with_row_generation ctx id expr (fun () -> expression_json ctx expr)));
   if List.length ctx.rows = before then rows else expression_rows ctx
 
 let expression_order_json rows =
   rows |> List.map fst |> string_list_json
 
 let expression_table_json rows ctx =
-  rows
-  |> List.map (fun (_id, expr) -> expression_json ctx expr)
+  let before = ctx.next_id in
+  let table =
+    rows
+    |> List.map (fun (id, expr) ->
+           with_row_generation ctx id expr (fun () -> expression_json ctx expr))
+  in
+  if ctx.next_id <> before then
+    failwith "direct-zkir-plan: expression table did not converge";
+  table
 
 let operation_id ctx =
   let id = Printf.sprintf "op-%04d" ctx.next_op_id in
@@ -3167,7 +3246,7 @@ let map_insert_unsupported_reasons ir ~map_name ~key_type ~value_type
       (if disclosure then [ "disclosure-boundary" ] else [])
       @ [ "unsupported-map-insert-receiver" ]
 
-let rec operation_json ctx = function
+let rec operation_json_inner ctx = function
   | Assign { target; source; disclosure; loc } ->
       note_expression_loc ctx source loc;
       let source_id = expression_id ctx source in
@@ -3359,6 +3438,12 @@ let rec operation_json ctx = function
               operation_emitter_support_json ctx ~source_location:loc "reject"
                 [] );
           ])
+
+(* Each planned operation advances the generation clock, so expressions
+   mentioning reassigned names key distinctly per program point (R7). *)
+and operation_json ctx op =
+  ctx.gen_clock <- ctx.gen_clock + 1;
+  operation_json_inner ctx op
 
 let working_constant_json ir (decl : declaration) =
   match Compact_gen.compact_value_for_decl ir decl with
@@ -3651,6 +3736,9 @@ let circuit_plan_json ir (circuit : circuit) =
       ~circuit_source_name:circuit.source_name
       ~circuit_return_type:circuit.return_type ~type_hints known_names
   in
+  Hashtbl.iter
+    (fun name () -> Hashtbl.add ctx.multi_names name ())
+    (multi_assigned_names circuit.body);
   let operations = List.map (operation_json ctx) circuit.body in
   let expression_rows = expression_rows ctx in
   let expressions = expression_table_json expression_rows ctx in

@@ -314,8 +314,24 @@ derived author key, proofs accepted on-chain both routes, fees exact-
 match on deploy+post with a 0.012% clear delta analyzed and dwarfed by
 demonstrated same-route noise (3.3%). Advisory-gate flip proposal:
 DO NOT flip the default yet — gated on the R7 loop fix and a second
-parity-proven family (decision: controller + user). Next: G5 Preprod
-full cycle for the direct route; R7 unroller investigation (§6).
+parity-proven family (decision: controller + user). Lane R7 (2026-10-01,
+dossier `midnight-r7-unroller-2026-10-01/`): RESOLVED exec-side — two
+midnight-local defects (D1 `direct_zkir_plan.ml` expression identity now
+per-generation via a program-point clock for expressions mentioning
+multi-assigned names; D2 `exec_ir_emit.ml` `emitted_exprs` reuse now
+gated on assignment-point staleness), unroller and shared CPS/wire
+substrate exonerated. Convergence matrix 9/9 across all three loop
+families (zero-iteration, normal, guard-as-guard, UNTIL/IF-defer
+equivalents, trap cases); fix also cured a second miscompile in
+`r7_inspect_replacing`. Only the 4 `r7_*` exec goldens changed; suite
+725/725 both configs; controller independently re-ran the R7 group
+19/19. Follow-ups OPEN (CURRENT-LIMITATIONS §8): R7-FOLLOWUP
+(direct-path value wires collapse for reassigned names — blocks
+R7-on-direct) and R7-FOLLOWUP-2 (compact emitter `Uint<64>`
+over-ascription — blocks ZKIR-side convergence evidence and ZKIR-side
+closure of flip gate a). Next: G5 Preprod full cycle for the direct
+route (awaiting user faucet confirmation); second-family parity
+(flip gate b).
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,

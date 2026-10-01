@@ -288,6 +288,14 @@
           "descriptor": "d11"
         },
         {
+          "id": "wire-0028#1",
+          "type": "Bytes<12>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d11"
+        },
+        {
           "id": "wire-0029",
           "type": "Bytes<1>",
           "role": null,
@@ -1506,8 +1514,13 @@
           "disclosure": false
         },
         {
+          "step": "eval",
+          "into": "wire-0028#1",
+          "expr": { "kind": "reference", "wire": "wire-0002" }
+        },
+        {
           "step": "return",
-          "wire": "wire-0028",
+          "wire": "wire-0028#1",
           "returnType": "Bytes<12>",
           "returnDescriptor": "d11"
         }
@@ -1519,7 +1532,7 @@
           "wire": "wire-0001",
           "descriptor": "d0"
         },
-        { "seq": 1, "kind": "return", "stepIndex": "body[88]" }
+        { "seq": 1, "kind": "return", "stepIndex": "body[89]" }
       ],
       "status": "ready",
       "unavailable": null
