@@ -350,11 +350,25 @@ control run proved the `generated-model-positive-renderers` property
 failure pre-existing at HEAD (recorded in GAPS.md, root cause
 unassigned). Also recorded: lexer `*`-before-column-20 comment quirk
 (GAPS.md, shared substrate), emitter `Divide → /` unparseable in
-Compact 0.23 (CURRENT-LIMITATIONS §8). Next: G5 Preprod full cycle for
-the direct route (awaiting user faucet confirmation); R7-FOLLOWUP
-value-wire SSA versioning dispatched (dossier
-`midnight-r7-followup-value-wires-2026-10-01/`); second-family parity
-(flip gate b).
+Compact 0.23 (CURRENT-LIMITATIONS §8). Lane FU1 (2026-10-01, dossier
+`midnight-r7-followup-value-wires-2026-10-01/`): R7-FOLLOWUP RESOLVED —
+direct-ZKIR candidate value wires are SSA-versioned for reassigned
+Working names (`<name>@v<N>`, v0 seed; straight-line writes only;
+branch/public/map-handle/non-working/undeclared fail-closed with
+explicit reasons; single-assignment invariant stated + tested;
+non-reassigning circuits byte-identical at plan/draft/wire/exec).
+M3 decision: refusal KEPT for all three R7 loop families — wires no
+longer among the reasons; refusal rests on exactly {guard-trap has no
+IrSource lowering, Uint-add range policy unpinned}. Side-effect catch:
+a pre-fix silent miscompile (observed-pointer returned constant 6 for
+every input, Ready=true, zero blockers — controller re-confirmed via
+stash-isolated control compile) now refuses loudly. Suite 745/745 both
+configs (mus, load-gated); controller re-ran FU1 14/14 + R7 19/19 and
+audited the re-blessed until golden structurally (+512 wires exact,
+5130 steps identical). Next: G5 Preprod full cycle for the direct
+route (awaiting user faucet confirmation); second-family parity
+(flip gate b); optionally a guard-trap IrSource lowering + Uint range
+policy WO to unblock R7-on-direct.
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,

@@ -3026,16 +3026,74 @@ let rec expression_rows ctx =
 let expression_order_json rows =
   rows |> List.map fst |> string_list_json
 
+let insert_after_id fields field =
+  let rec loop acc = function
+    | [] -> List.rev acc @ [ field ]
+    | (("id", _) as id_field) :: rest ->
+        List.rev_append acc (id_field :: field :: rest)
+    | other :: rest -> loop (other :: acc) rest
+  in
+  loop [] fields
+
+(* R7-FOLLOWUP: stamp each expression row with its program-point
+   generation (row_gen, set at registration), so the draft can thread
+   SSA value versions without re-deriving the clock. Gated on
+   multi-assigned names: circuits without reassignment keep
+   byte-identical rows. A row missing its generation keeps no stamp;
+   the draft falls back to collapsed wires when stamps are absent. *)
 let expression_table_json rows ctx =
   let before = ctx.next_id in
+  let stamp = Hashtbl.length ctx.multi_names > 0 in
   let table =
     rows
     |> List.map (fun (id, expr) ->
-           with_row_generation ctx id expr (fun () -> expression_json ctx expr))
+           let row =
+             with_row_generation ctx id expr (fun () ->
+                 expression_json ctx expr)
+           in
+           match row with
+           | `Assoc fields when stamp -> (
+               match Hashtbl.find_opt ctx.row_gen id with
+               | Some gen ->
+                   `Assoc (insert_after_id fields ("generation", `Int gen))
+               | None -> row)
+           | _ -> row)
   in
   if ctx.next_id <> before then
     failwith "direct-zkir-plan: expression table did not converge";
   table
+
+(* R7-FOLLOWUP: stamp each planned operation with its program-point
+   generation. The clock advances exactly once per operation_json call
+   (gen_clock starts at 0), and the call order is the nested pre-order
+   (if, then arms, else arms), so a pre-order walk reproduces gens
+   1..N exactly — cross-checked against the clock. Gated by the
+   caller on multi-assigned names (byte-identity otherwise). *)
+let stamp_operation_generations ctx operations =
+  let counter = ref 0 in
+  let rec stamp = function
+    | `Assoc fields ->
+        incr counter;
+        let gen_field = ("generation", `Int !counter) in
+        let stamp_list = function
+          | `List rows -> `List (List.map stamp rows)
+          | other -> other
+        in
+        `Assoc
+          (insert_after_id fields gen_field
+          |> List.map (fun (name, value) ->
+                 if String.equal name "then" || String.equal name "else" then
+                   (name, stamp_list value)
+                 else (name, value)))
+    | other -> other
+  in
+  let stamped = List.map stamp operations in
+  if !counter <> ctx.gen_clock then
+    failwith
+      (Printf.sprintf
+         "direct-zkir-plan: generation stamp count %d <> clock %d" !counter
+         ctx.gen_clock);
+  stamped
 
 let operation_id ctx =
   let id = Printf.sprintf "op-%04d" ctx.next_op_id in
@@ -3484,14 +3542,27 @@ let public_arg_names (circuit : circuit) =
          Hashtbl.replace names decl.compact_name ());
   names
 
-let role_for_value public_names constant_value (decl : declaration) =
+(* R7-FOLLOWUP: a Working name carrying an initial value is "constant"
+   only while never reassigned. Multi-assigned names (the D1 inventory:
+   two or more writes under valueWrites conventions) are "working" —
+   the initial value seeds version 0, it is not the value. Public args
+   keep "public-input" (checked first; the exec line matches them
+   singleton by name+role). Single-assigned names keep "constant":
+   one producer plus the initial seed is sound, and it keeps circuits
+   without reassignment byte-identical. *)
+let role_for_value public_names multi_names constant_value
+    (decl : declaration) =
   if Hashtbl.mem public_names decl.compact_name then "public-input"
   else
     match decl.storage with
-    | Working -> (match constant_value with Some _ -> "constant" | None -> "working")
+    | Working -> (
+        match constant_value with
+        | Some _ when not (Hashtbl.mem multi_names decl.compact_name) ->
+            "constant"
+        | _ -> "working")
     | Ledger | Witness | Linkage -> storage_to_string decl.storage
 
-let value_json ir public_names (decl : declaration) =
+let value_json ir public_names multi_names (decl : declaration) =
   let constant_value = Compact_gen.compact_value_for_decl ir decl in
   let vector_element_type =
     vector_element_type decl.value_type.compact_type
@@ -3514,7 +3585,9 @@ let value_json ir public_names (decl : declaration) =
         | Some typ -> `String typ
         | None -> `Null );
       ("storage", `String (storage_to_string decl.storage));
-      ("role", `String (role_for_value public_names constant_value decl));
+      ( "role",
+        `String (role_for_value public_names multi_names constant_value decl)
+      );
       ( "constantValue",
         match constant_value with None -> `Null | Some value -> `String value
       );
@@ -3535,6 +3608,7 @@ let synthetic_value_entry_json entry =
 
 let value_table_json ir (circuit : circuit) =
   let public_names = public_arg_names circuit in
+  let multi_names = multi_assigned_names circuit.body in
   let declarations =
     unique_declarations_by_compact (circuit.public_args @ ir.declarations)
   in
@@ -3562,7 +3636,8 @@ let value_table_json ir (circuit : circuit) =
              true))
     |> List.map synthetic_value_entry_json
   in
-  List.map (value_json ir public_names) declarations @ synthetic_values
+  List.map (value_json ir public_names multi_names) declarations
+  @ synthetic_values
 
 let build_value_lookup values =
   let lookup = Hashtbl.create 32 in
@@ -3744,6 +3819,11 @@ let circuit_plan_json ir (circuit : circuit) =
     (fun name () -> Hashtbl.add ctx.multi_names name ())
     (multi_assigned_names circuit.body);
   let operations = List.map (operation_json ctx) circuit.body in
+  let operations =
+    if Hashtbl.length ctx.multi_names > 0 then
+      stamp_operation_generations ctx operations
+    else operations
+  in
   let expression_rows = expression_rows ctx in
   let expressions = expression_table_json expression_rows ctx in
   let values = value_table_json ir circuit in

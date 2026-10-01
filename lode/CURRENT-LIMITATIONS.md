@@ -258,21 +258,34 @@ material as part of the G4 full-cycle gate. Review-process lesson
 recorded in Lane P: gate acceptance is per-circuit, no
 green-by-assumption.
 
-## 8. R7 follow-ups (2026-10-01: FU2 RESOLVED with upstream residual; FU1 + depth wall OPEN)
+## 8. R7 follow-ups (2026-10-01: FU1 + FU2 RESOLVED; depth wall + guard-trap lowering OPEN)
 
 The §6 fix made the exec-IR for unrolled PERFORM loops correct, with
 both defects midnight-local. Two follow-ups were filed; their state now:
 
-- **R7-FOLLOWUP — direct-ZKIR value wires still collapse for
-  reassigned names (OPEN).** `role_for_value` (`src/midnight/direct_zkir_plan.ml:3483`)
-  still labels reassigned Working decls "constant", and
-  `build_wire_data` (`src/midnight/direct_zkir_draft.ml:203`) keeps one
-  wire per source name, so per-iteration values of a reassigned temp
-  collapse onto a single candidate wire. Runtime impact today: none —
-  the official emitter refuses the candidate fail-closed
-  (`official-irsource-source-perform-varying-dynamic-unroll-not-lowered`)
-  and the exec path (correct per §6) is what runs. **Blocks:** flipping
-  the R7 loop families to the direct ZKIR path.
+- **R7-FOLLOWUP — direct-ZKIR value wires SSA-versioned (RESOLVED
+  2026-10-01, dossier
+  `lode/critical-review/midnight-r7-followup-value-wires-2026-10-01/`).**
+  Reassigned Working names now get one wire per assignment generation
+  (`<name>@v<N>`; v0 = declaration seed, never instruction-assigned);
+  the single-assignment invariant is stated and tested across all three
+  R7 candidates. Versioning applies to straight-line writes only —
+  branch-nested writes, public inputs, map handles, non-Working
+  storage, and undeclared names stay collapsed with explicit blocked
+  reasons (fail-closed); circuits without reassignment are
+  byte-identical at plan/draft/wire/exec layers. **M3 decision: refusal
+  KEPT for all three R7 loop families** — the wire shape is no longer
+  among the reasons; the refusal now rests on exactly {unroll-guard
+  trap has no IrSource lowering (a branch-arm `Reject` is skipped —
+  lifting would silently drop the overflow trap), Uint-add range policy
+  unpinned}. Side-effect catch (§9): a pre-fix silent miscompile —
+  twice-assigned `PTR` folded to its initial value, returning constant
+  6 for every input with `Ready=true` and zero blockers — now refuses
+  loudly; controller independently re-confirmed the pre-fix acceptance
+  via a stash-isolated control compile. **Remaining blocker for
+  flipping R7 families to the direct path:** a guard-trap IrSource
+  lowering + a pinned Uint-add range policy (recorded here; no WO
+  dispatched yet).
 - **R7-FOLLOWUP-2 — compact emitter Uint arithmetic typing (RESOLVED
   2026-10-01, dossier
   `lode/critical-review/midnight-r7-followup2-compact-typing-2026-10-01/`).**
@@ -320,8 +333,10 @@ both defects midnight-local. Two follow-ups were filed; their state now:
 **Summary:** everything implementable against the pinned, stable,
 existing Midnight toolchain is implemented and gated. The only true
 feature hole is map membership proofs, and that hole is upstream's — the
-instruction does not exist in any pinned ZKIR tree. Two R7 follow-up
-defects remain open (§8): one blocks the R7 loop families on the direct
-ZKIR path, the other blocks ZKIR-side convergence evidence for them;
-neither affects the exec-side closure (§6). The rest is release-policy
-decisions, not code.
+instruction does not exist in any pinned ZKIR tree. Both R7 follow-up
+defects are now resolved (§8: value wires SSA-versioned; Uint arithmetic
+typed with checked casts); what remains open for the R7 loop families on
+the direct path is upstream/toolchain-shaped — the compactc depth wall
+(both routes), the missing guard-trap IrSource lowering, and the
+unpinned Uint-add range policy — none of which affects the exec-side
+closure (§6). The rest is release-policy decisions, not code.

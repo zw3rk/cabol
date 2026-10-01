@@ -473,6 +473,7 @@ val expression_table_json :
                | `Null
                | `String of Cabol_common.Ast.identifier ])
              list
+         | `Int of int
          | `List of [> `String of string ] list
          | `String of String.t ])
        list ]
@@ -623,10 +624,12 @@ val public_arg_names :
   Midnight_ir.circuit -> (string, unit) Hashtbl.t
 val role_for_value :
   (string, 'a) Hashtbl.t ->
-  'b option -> Midnight_ir.declaration -> string
+  (string, 'b) Hashtbl.t ->
+  'c option -> Midnight_ir.declaration -> string
 val value_json :
   Midnight_ir.t ->
   (string, 'a) Hashtbl.t ->
+  (string, 'b) Hashtbl.t ->
   Midnight_ir.declaration ->
   [> `Assoc of
        (string *

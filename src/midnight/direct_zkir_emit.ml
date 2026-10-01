@@ -13387,6 +13387,19 @@ let official_ir_source_source_shape_blockers_for_circuit
     || has "perform-until-dynamic"
   in
   let add condition blocker acc = if condition then blocker :: acc else acc in
+  (* R7-FOLLOWUP (M3 decision, kept refusal): the unroll-limit guard trap
+     (If (active && !until) [Reject], midnight_ir.ml
+     dynamic_loop_overflow_check) has no IrSource lowering — a branch-arm
+     Reject is skipped (lower_ir_source_instruction, Wire_reject case)
+     and guard-shaped branches are refused
+     (official-irsource-branch-arm-shape-unsupported) — so lifting
+     these two blockers would silently drop the overflow trap. The
+     R7 value wires themselves are SSA-sound since FU1 (draft
+     value-versioning; exec convergence green); the remaining gaps
+     are this guard plus the unpinned Uint-add range policy
+     (official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned).
+     Revisit only with a guard lowering + range policy, never by
+     deleting these lines. *)
   []
   |> add (has "perform-varying-dynamic")
        "official-irsource-source-perform-varying-dynamic-unroll-not-lowered"

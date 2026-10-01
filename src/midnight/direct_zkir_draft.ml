@@ -169,6 +169,275 @@ let opcode_for_expression_kind = function
      expressionKind field and the plan reasons in emitterSupport. *)
   | _ -> "draft.expr.unlowered"
 
+(* R7-FOLLOWUP: SSA value-versioning for reassigned Working names.
+   A reassigned name's per-generation values each get their own wire:
+   the base row keeps version 0 (declaration seed: initial value or
+   input, never assigned), and each top-level write mints version
+   v1..vK named "<name>@v<N>". Single-assignment invariant: every
+   value wire is defined exactly once — v0 wires by declaration (they
+   never appear in any instruction's valueOutputWireIds), v>=1 wires
+   by exactly one instruction. Versioning applies to straight-line
+   writes only; branch-nested writes, public inputs, map handles,
+   non-Working storage, and undeclared names stay collapsed with an
+   explicit blocked reason (fail-closed, never silent φ). Circuits
+   without multi-assigned names take none of this path: no version
+   rows, no rewritten refs, no marker field — byte-identical. *)
+let versioned_value_name base version =
+  base ^ "@v" ^ string_of_int version
+
+let version_row_json base_row base version =
+  match base_row with
+  | `Assoc fields ->
+      let replaced =
+        List.map
+          (fun (name, value) ->
+            if String.equal name "compactName" then
+              (name, `String (versioned_value_name base version))
+            else if String.equal name "constantValue" then (name, `Null)
+            else (name, value))
+          fields
+      in
+      let with_constant =
+        if List.mem_assoc "constantValue" replaced then replaced
+        else replaced @ [ ("constantValue", `Null) ]
+      in
+      `Assoc
+        (with_constant
+        @ [ ("versionOf", `String base); ("ssaVersion", `Int version) ])
+  | other -> other
+
+type version_inventory = {
+  versionable : (string, int) Hashtbl.t;
+  blocked : (string * string) list;
+  active : bool;
+}
+
+let bump_count table name =
+  Hashtbl.replace table name
+    (1 + (Hashtbl.find_opt table name |> Option.value ~default:0))
+
+(* Walk the nested operations tree, counting top-level (depth 0) writes
+   per name, branch-nested writes, and map-handle writes (map-insert
+   targets are handles, never SSA values). *)
+let collect_write_inventory operations =
+  let top_writes = Hashtbl.create 32 in
+  let nested_writes = Hashtbl.create 16 in
+  let map_handles = Hashtbl.create 16 in
+  let rec walk depth op =
+    let kind = Option.value (assoc_string "op" op) ~default:"" in
+    let writes = assoc_string_list "valueWrites" op in
+    if String.equal kind "map-insert" then
+      List.iter (bump_count map_handles) writes
+    else
+      List.iter
+        (fun w ->
+          if depth = 0 then bump_count top_writes w
+          else bump_count nested_writes w)
+        writes;
+    let kids name = assoc_list name op in
+    List.iter (walk (depth + 1)) (kids "then" @ kids "else")
+  in
+  List.iter (walk 0) operations;
+  (top_writes, nested_writes, map_handles)
+
+let storage_of_value_row value =
+  Option.value (assoc_string "storage" value) ~default:""
+
+let version_inventory_of_circuit circuit values =
+  let operations = assoc_list "operations" circuit in
+  let top_writes, nested_writes, map_handles =
+    collect_write_inventory operations
+  in
+  let public_names = Hashtbl.create 16 in
+  assoc_list "publicInputs" circuit
+  |> List.iter (fun arg ->
+         match assoc_string "compactName" arg with
+         | Some name -> Hashtbl.replace public_names name ()
+         | None -> ());
+  let base_rows = Hashtbl.create 32 in
+  List.iter
+    (fun value ->
+      match assoc_string "compactName" value with
+      | Some name -> Hashtbl.replace base_rows name value
+      | None -> ())
+    values;
+  let versionable = Hashtbl.create 16 in
+  let blocked = ref [] in
+  let block name reason = blocked := (name, reason) :: !blocked in
+  let written_names = Hashtbl.create 32 in
+  Hashtbl.iter (fun name _ -> Hashtbl.replace written_names name ()) top_writes;
+  Hashtbl.iter
+    (fun name _ -> Hashtbl.replace written_names name ())
+    nested_writes;
+  Hashtbl.iter
+    (fun name _ -> Hashtbl.replace written_names name ())
+    map_handles;
+  Hashtbl.iter
+    (fun name () ->
+      let top = Hashtbl.find_opt top_writes name |> Option.value ~default:0 in
+      let nested =
+        Hashtbl.find_opt nested_writes name |> Option.value ~default:0
+      in
+      let map_count =
+        Hashtbl.find_opt map_handles name |> Option.value ~default:0
+      in
+      if top + nested + map_count >= 2 then
+        if map_count > 0 then block name "map-handle"
+        else if Hashtbl.mem public_names name then block name "public-input"
+        else if nested > 0 then block name "branch-write"
+        else
+          match Hashtbl.find_opt base_rows name with
+          | None -> block name "undeclared-value"
+          | Some base_row ->
+              if storage_of_value_row base_row = "working" then
+                Hashtbl.replace versionable name top
+              else block name "non-working-storage")
+    written_names;
+  let blocked_sorted =
+    List.sort (fun (a, _) (b, _) -> String.compare a b) !blocked
+  in
+  { versionable; blocked = blocked_sorted; active = false }
+
+let version_marker_json inventory =
+  `Assoc
+    [
+      ( "versioned",
+        `List
+          (Hashtbl.fold
+             (fun name versions acc -> (name, versions) :: acc)
+             inventory.versionable []
+          |> List.sort (fun (a, _) (b, _) -> String.compare a b)
+          |> List.map (fun (name, versions) ->
+                 `Assoc
+                   [ ("name", `String name); ("versions", `Int versions) ])) );
+      ( "blocked",
+        `List
+          (List.map
+             (fun (name, reason) ->
+               `Assoc [ ("name", `String name); ("reason", `String reason) ])
+             inventory.blocked) );
+    ]
+
+type version_thread = {
+  inventory : version_inventory;
+  op_reads : (string, string list) Hashtbl.t;
+  op_writes : (string, string list) Hashtbl.t;
+  snapshots : (int, (string, int) Hashtbl.t) Hashtbl.t;
+}
+
+(* Thread versions over the flat operation order: each op's reads
+   resolve to current versions (base name at version 0) and each
+   write to a versionable name mints the next version.
+   snapshots[gen] holds the version map AFTER the op at gen, so an
+   expression at gen g resolves its reads against snapshots[g-1]
+   (gen 0 is all-base). Requires every op and expression to carry a
+   generation stamp; otherwise the circuit deactivates loudly with a
+   blocked reason per versionable name (fail-closed, never partial
+   threading). *)
+let thread_versions inventory ordered_ops expressions =
+  let versionable_empty = Hashtbl.length inventory.versionable = 0 in
+  let ops_stamped =
+    List.for_all (fun op -> assoc_int "generation" op <> None) ordered_ops
+  in
+  let exprs_stamped =
+    List.for_all
+      (fun expr -> assoc_int "generation" expr <> None)
+      expressions
+  in
+  if versionable_empty || not ops_stamped || not exprs_stamped then
+    let inventory =
+      if versionable_empty || (ops_stamped && exprs_stamped) then
+        { inventory with active = false }
+      else
+        let blocked =
+          Hashtbl.fold
+            (fun name _ acc -> (name, "generation-stamps-missing") :: acc)
+            inventory.versionable inventory.blocked
+          |> List.sort (fun (a, _) (b, _) -> String.compare a b)
+        in
+        { versionable = Hashtbl.create 0; blocked; active = false }
+    in
+    {
+      inventory;
+      op_reads = Hashtbl.create 0;
+      op_writes = Hashtbl.create 0;
+      snapshots = Hashtbl.create 0;
+    }
+  else
+    let current = Hashtbl.create 16 in
+    let op_reads = Hashtbl.create 64 in
+    let op_writes = Hashtbl.create 64 in
+    let snapshots = Hashtbl.create 64 in
+    let resolve_read name =
+      if Hashtbl.mem inventory.versionable name then
+        match Hashtbl.find_opt current name with
+        | Some v when v > 0 -> versioned_value_name name v
+        | _ -> name
+      else name
+    in
+    List.iter
+      (fun op ->
+        let gen = Option.value (assoc_int "generation" op) ~default:0 in
+        let reads = List.map resolve_read (assoc_string_list "valueReads" op) in
+        let writes =
+          List.map
+            (fun w ->
+              if Hashtbl.mem inventory.versionable w then (
+                let next =
+                  1 + (Hashtbl.find_opt current w |> Option.value ~default:0)
+                in
+                Hashtbl.replace current w next;
+                versioned_value_name w next)
+              else w)
+            (assoc_string_list "valueWrites" op)
+        in
+        (match assoc_string "id" op with
+        | Some id ->
+            Hashtbl.replace op_reads id reads;
+            Hashtbl.replace op_writes id writes
+        | None -> ());
+        if gen > 0 then Hashtbl.replace snapshots gen (Hashtbl.copy current))
+      ordered_ops;
+    {
+      inventory = { inventory with active = true };
+      op_reads;
+      op_writes;
+      snapshots;
+    }
+
+let resolve_expression_reads thread expr deps =
+  if not thread.inventory.active then deps
+  else
+    match assoc_int "generation" expr with
+    | None -> deps
+    | Some gen ->
+        let snapshot =
+          if gen <= 1 then None
+          else Hashtbl.find_opt thread.snapshots (gen - 1)
+        in
+        List.map
+          (fun dep ->
+            if Hashtbl.mem thread.inventory.versionable dep then
+              match snapshot with
+              | Some table -> (
+                  match Hashtbl.find_opt table dep with
+                  | Some v when v > 0 -> versioned_value_name dep v
+                  | _ -> dep)
+              | None -> dep
+            else dep)
+          deps
+
+(* Resolve one written base name through this op's positional
+   raw->resolved write correspondence (for assign targets). *)
+let resolve_written_name raw_writes resolved_writes base =
+  let rec find raw res =
+    match (raw, res) with
+    | r :: rs, w :: ws ->
+        if String.equal r base then w else find rs ws
+    | _ -> base
+  in
+  find raw_writes resolved_writes
+
 let value_wire_json idx value =
   let id = wire_id idx in
   ( id,
@@ -186,7 +455,9 @@ let value_wire_json idx value =
           (assoc_string "vectorElementType" value)
       @ opt_string_field "storage" (assoc_string "storage" value)
       @ opt_string_field "role" (assoc_string "role" value)
-      @ opt_json_field "constantValue" (assoc "constantValue" value)) )
+      @ opt_json_field "constantValue" (assoc "constantValue" value)
+      @ opt_string_field "versionOf" (assoc_string "versionOf" value)
+      @ opt_int_field "ssaVersion" (assoc_int "ssaVersion" value)) )
 
 let expression_wire_json idx expr =
   let id = wire_id idx in
@@ -232,11 +503,11 @@ let wire_id_or_unknown lookup name =
 let wire_ids lookup names =
   List.map (wire_id_or_unknown lookup) names
 
-let expression_instruction_json value_lookup wire_lookup idx expr =
+let expression_instruction_json value_lookup wire_lookup ~value_reads idx expr =
   let expr_id = Option.value (assoc_string "id" expr) ~default:"<unknown>" in
   let kind = expression_kind expr in
   let child_expression_ids = assoc_string_list "childExpressionIds" expr in
-  let value_dependencies = assoc_string_list "dependencies" expr in
+  let value_dependencies = value_reads in
   let child_expression_input_wires =
     wire_ids wire_lookup.expression_wires child_expression_ids
   in
@@ -420,14 +691,13 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
   in
   `Assoc (base @ specific)
 
-let instruction_json value_lookup wire_lookup idx op =
+let instruction_json value_lookup wire_lookup ~value_reads ~value_writes
+    ~resolve_write idx op =
   let operation_id = Option.value (assoc_string "id" op) ~default:"<unknown>" in
   let op_kind =
     Option.value (assoc_string "op" op) ~default:"unsupported-in-eligible-plan"
   in
   let expression_reads = assoc_string_list "expressionReads" op in
-  let value_reads = assoc_string_list "valueReads" op in
-  let value_writes = assoc_string_list "valueWrites" op in
   let expression_input_wires =
     wire_ids wire_lookup.expression_wires expression_reads
   in
@@ -463,7 +733,10 @@ let instruction_json value_lookup wire_lookup idx op =
     | "assign" ->
         opt_string_field "target" (assoc_string "target" op)
         @ opt_json_field "targetValue"
-            (Option.map (value_ref_json value_lookup) (assoc_string "target" op))
+            (Option.map
+               (fun target ->
+                 value_ref_json value_lookup (resolve_write target))
+               (assoc_string "target" op))
         @ opt_string_field "targetType" (assoc_string "targetType" op)
         @ opt_string_field "expressionId" (first_string expression_reads)
         @ opt_string_field "sourceExpressionInputWireId" first_expression_wire
@@ -549,9 +822,38 @@ let circuit_draft_json circuit =
   let ordered_expression_rows =
     ordered_expressions expressions expression_order
   in
+  let operations = ordered_operations circuit in
+  (* R7-FOLLOWUP: version inventory + threading. With no multi-assigned
+     names the inventory is empty, the thread is inactive, every
+     resolution below is the identity, and no marker is emitted. *)
+  let inventory = version_inventory_of_circuit circuit values in
+  let thread = thread_versions inventory operations expressions in
+  let inventory = thread.inventory in
+  let version_rows =
+    values
+    |> List.concat_map (fun value ->
+           match assoc_string "compactName" value with
+           | Some name -> (
+               match Hashtbl.find_opt inventory.versionable name with
+               | Some count ->
+                   List.init count (fun i ->
+                       version_row_json value name (i + 1))
+               | None -> [])
+           | None -> [])
+  in
+  let values = values @ version_rows in
   let value_lookup = build_value_lookup values in
   let wire_lookup, wire_table = build_wire_data values expressions in
-  let operations = ordered_operations circuit in
+  let op_resolved table op raw =
+    if not thread.inventory.active then raw
+    else
+      match assoc_string "id" op with
+      | Some id -> (
+          match Hashtbl.find_opt table id with
+          | Some resolved -> resolved
+          | None -> raw)
+      | None -> raw
+  in
   let readiness = assoc "emitterReadiness" circuit in
   let draft_ready =
     match readiness with
@@ -560,43 +862,60 @@ let circuit_draft_json circuit =
         && bool_field_or_false "allExpressionsSupported" value
     | None -> false
   in
+  let version_marker =
+    if Hashtbl.length inventory.versionable = 0 && inventory.blocked = [] then
+      []
+    else [ ("valueVersioning", version_marker_json inventory) ]
+  in
   `Assoc
-    [
-      ("sourceName", Option.value (assoc "sourceName" circuit) ~default:`Null);
-      ("compactName", Option.value (assoc "compactName" circuit) ~default:`Null);
-      ("returnType", Option.value (assoc "returnType" circuit) ~default:`Null);
-      ("draftReady", `Bool draft_ready);
-      ("values", `List values);
-      ("expressionOrder", `List (assoc_list "expressionOrder" circuit));
-      ( "expressionEvaluationOrder",
-        ordered_expression_rows
-        |> List.filter_map (assoc_string "id")
-        |> string_list_json );
-      ( "expressions",
-        `List (List.map expression_draft_json expressions) );
-      ( "expressionInstructionOrder",
-        ordered_expression_rows
-        |> List.mapi (fun idx _expr -> expression_instruction_id (idx + 1))
-        |> string_list_json );
-      ( "expressionInstructions",
-        `List
-          (ordered_expression_rows
-          |> List.mapi (fun idx expr ->
-                 expression_instruction_json value_lookup wire_lookup (idx + 1)
-                   expr)) );
-      ("operationOrder", `List (assoc_list "operationOrder" circuit));
-      ("wireTable", `List wire_table);
-      ( "instructionOrder",
-        operations
-        |> List.mapi (fun idx _op -> instruction_id (idx + 1))
-        |> string_list_json );
-      ( "instructions",
-        `List
-          (operations
-          |> List.mapi (fun idx op ->
-                 instruction_json value_lookup wire_lookup (idx + 1) op)) );
-      ("emitterReadiness", Option.value readiness ~default:`Null);
-    ]
+    ([
+       ("sourceName", Option.value (assoc "sourceName" circuit) ~default:`Null);
+       ("compactName", Option.value (assoc "compactName" circuit) ~default:`Null);
+       ("returnType", Option.value (assoc "returnType" circuit) ~default:`Null);
+       ("draftReady", `Bool draft_ready);
+       ("values", `List values);
+       ("expressionOrder", `List (assoc_list "expressionOrder" circuit));
+       ( "expressionEvaluationOrder",
+         ordered_expression_rows
+         |> List.filter_map (assoc_string "id")
+         |> string_list_json );
+       ("expressions", `List (List.map expression_draft_json expressions));
+       ( "expressionInstructionOrder",
+         ordered_expression_rows
+         |> List.mapi (fun idx _expr -> expression_instruction_id (idx + 1))
+         |> string_list_json );
+       ( "expressionInstructions",
+         `List
+           (ordered_expression_rows
+           |> List.mapi (fun idx expr ->
+                  let deps =
+                    resolve_expression_reads thread expr
+                      (assoc_string_list "dependencies" expr)
+                  in
+                  expression_instruction_json value_lookup wire_lookup
+                    ~value_reads:deps (idx + 1) expr)) );
+       ("operationOrder", `List (assoc_list "operationOrder" circuit));
+       ("wireTable", `List wire_table);
+       ( "instructionOrder",
+         operations
+         |> List.mapi (fun idx _op -> instruction_id (idx + 1))
+         |> string_list_json );
+       ( "instructions",
+         `List
+           (operations
+           |> List.mapi (fun idx op ->
+                  let raw_reads = assoc_string_list "valueReads" op in
+                  let raw_writes = assoc_string_list "valueWrites" op in
+                  let reads = op_resolved thread.op_reads op raw_reads in
+                  let writes = op_resolved thread.op_writes op raw_writes in
+                  let resolve_write =
+                    resolve_written_name raw_writes writes
+                  in
+                  instruction_json value_lookup wire_lookup ~value_reads:reads
+                    ~value_writes:writes ~resolve_write (idx + 1) op)) );
+       ("emitterReadiness", Option.value readiness ~default:`Null);
+     ]
+    @ version_marker)
 
 let skipped_circuit_draft_json skipped =
   let blocked_plan = assoc "blockedPlan" skipped in

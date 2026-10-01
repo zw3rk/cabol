@@ -113,6 +113,7 @@ val expression_instruction_json :
    as 'a)
   Hashtbl.t ->
   wire_lookup ->
+  value_reads:string list ->
   int ->
   [> `Assoc of (string * 'a) list ] -> [> `Assoc of (string * 'a) list ]
 val instruction_json :
@@ -123,6 +124,9 @@ val instruction_json :
    as 'a)
   Hashtbl.t ->
   wire_lookup ->
+  value_reads:string list ->
+  value_writes:string list ->
+  resolve_write:(string -> string) ->
   int ->
   [> `Assoc of (string * 'a) list ] -> [> `Assoc of (string * 'a) list ]
 val expression_draft_json :
@@ -138,7 +142,15 @@ val expression_draft_json :
 val circuit_draft_json :
   [> `Assoc of
        (string *
-        ([> `Assoc of (string * [> `Bool of bool ]) list
+        ([> `Assoc of
+              (string *
+               [> `Bool of bool
+                | `List of
+                    [> `Assoc of
+                         (string * [> `Int of int | `String of string ])
+                         list ]
+                    list ])
+              list
           | `Bool of bool
           | `List of
               ([> `Assoc of (string * 'b) list
@@ -159,7 +171,15 @@ val skipped_circuit_draft_json :
        (string *
         ([> `Assoc of
               (string *
-               [> `Assoc of (string * [> `Bool of bool ]) list
+               [> `Assoc of
+                     (string *
+                      [> `Bool of bool
+                       | `List of
+                           [> `Assoc of
+                                (string * [> `Int of int | `String of string ])
+                                list ]
+                           list ])
+                     list
                 | `Bool of bool
                 | `List of
                     ([> `Assoc of (string * 'b) list
@@ -202,6 +222,7 @@ val to_yojson :
                                                 [> `Int of int
                                                  | `String of string ])
                                                list
+                                           | `Int of int
                                            | `List of
                                                [> `Assoc of
                                                     (string *

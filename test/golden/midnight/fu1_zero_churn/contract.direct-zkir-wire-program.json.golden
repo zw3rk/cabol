@@ -1,0 +1,666 @@
+{
+  "format": "cabol-direct-zkir-wire-program",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "status": "wire-program-ready",
+  "artifactKind": "cabol-internal-wire-program",
+  "emitterScope": "deterministic-boundary-circuit",
+  "readyForEncoder": true,
+  "wireValidation": {
+    "readyForEncoder": true,
+    "validationStatus": "wire-validation-ready",
+    "validationFailureCodes": [],
+    "validatedCircuitCount": 1,
+    "blockedCircuitCount": 0,
+    "unsupportedWireOpcodeCount": 0,
+    "unknownWireReferenceCount": 0
+  },
+  "officialZkir": false,
+  "rawZkirEmitted": false,
+  "sourcePlan": "contract.direct-zkir-plan.json",
+  "sourceDraft": "contract.direct-zkir-draft.json",
+  "contract": "FU1-ZERO-CHURN",
+  "eligibleCircuits": [ "run" ],
+  "wireProgramCircuits": [ "run" ],
+  "skippedCircuits": [],
+  "circuits": [
+    {
+      "sourceName": "RUN",
+      "compactName": "run",
+      "returnType": "Uint<64>",
+      "wireProgramReady": true,
+      "sourceDraftReady": true,
+      "readyForEncoder": true,
+      "wireValidation": {
+        "readyForEncoder": true,
+        "validationStatus": "wire-validation-ready",
+        "validationFailureCodes": [],
+        "supportedWireOpcodes": true,
+        "resolvedWireReferences": true,
+        "instructionCount": 7,
+        "expressionInstructionCount": 4,
+        "operationInstructionCount": 3,
+        "unsupportedWireOpcodeCount": 0,
+        "unknownWireReferenceCount": 0,
+        "unsupportedWireOpcodes": [],
+        "unknownWireReferences": []
+      },
+      "officialZkir": false,
+      "rawZkirEmitted": false,
+      "wireTable": [
+        {
+          "wireId": "wire-0001",
+          "sourceKind": "value",
+          "valueName": "in_x",
+          "sourceName": "IN-X",
+          "type": "Uint<64>",
+          "storage": "linkage",
+          "role": "public-input",
+          "constantValue": null
+        },
+        {
+          "wireId": "wire-0002",
+          "sourceKind": "value",
+          "valueName": "foo",
+          "sourceName": "FOO",
+          "type": "Uint<64>",
+          "storage": "working",
+          "role": "constant",
+          "constantValue": "1"
+        },
+        {
+          "wireId": "wire-0003",
+          "sourceKind": "value",
+          "valueName": "bar",
+          "sourceName": "BAR",
+          "type": "Uint<64>",
+          "storage": "working",
+          "role": "constant",
+          "constantValue": "2"
+        },
+        {
+          "wireId": "wire-0004",
+          "sourceKind": "expression",
+          "expressionId": "expr-0001",
+          "type": "Uint<64>",
+          "emitterKind": "binary-op"
+        },
+        {
+          "wireId": "wire-0005",
+          "sourceKind": "expression",
+          "expressionId": "expr-0002",
+          "type": "Uint<64>",
+          "emitterKind": "reference"
+        },
+        {
+          "wireId": "wire-0006",
+          "sourceKind": "expression",
+          "expressionId": "expr-0003",
+          "type": "Uint<64>",
+          "emitterKind": "reference"
+        },
+        {
+          "wireId": "wire-0007",
+          "sourceKind": "expression",
+          "expressionId": "expr-0004",
+          "type": "Uint<64>",
+          "emitterKind": "reference"
+        }
+      ],
+      "publicInputWires": [
+        {
+          "wireId": "wire-0001",
+          "sourceKind": "value",
+          "valueName": "in_x",
+          "sourceName": "IN-X",
+          "type": "Uint<64>",
+          "storage": "linkage",
+          "role": "public-input",
+          "constantValue": null
+        }
+      ],
+      "ledgerReadWires": [],
+      "ledgerWriteWires": [],
+      "witnessCallbackArgumentWireIds": [],
+      "witnessCallbackArgumentWires": [],
+      "witnessCallbackReturnWireIds": [],
+      "witnessCallbackReturnWires": [],
+      "witnessStorageWires": [],
+      "constantWires": [
+        {
+          "wireId": "wire-0002",
+          "sourceKind": "value",
+          "valueName": "foo",
+          "sourceName": "FOO",
+          "type": "Uint<64>",
+          "storage": "working",
+          "role": "constant",
+          "constantValue": "1"
+        },
+        {
+          "wireId": "wire-0003",
+          "sourceKind": "value",
+          "valueName": "bar",
+          "sourceName": "BAR",
+          "type": "Uint<64>",
+          "storage": "working",
+          "role": "constant",
+          "constantValue": "2"
+        }
+      ],
+      "workingWires": [],
+      "returnWireIds": [ "wire-0006" ],
+      "assignmentOutputWireIds": [ "wire-0002", "wire-0003" ],
+      "expressionInstructionOrder": [
+        "expr-instr-0001", "expr-instr-0002", "expr-instr-0003",
+        "expr-instr-0004"
+      ],
+      "operationInstructionOrder": [
+        "instr-0001", "instr-0002", "instr-0003"
+      ],
+      "wireInstructionOrder": [
+        "expr-instr-0001", "expr-instr-0002", "expr-instr-0003",
+        "expr-instr-0004", "instr-0001", "instr-0002", "instr-0003"
+      ],
+      "expressionProgram": [
+        {
+          "phase": "expression",
+          "sourceInstructionId": "expr-instr-0001",
+          "wireOpcode": "wire.expr.reference",
+          "draftOpcode": "draft.expr.reference",
+          "inputWireIds": [ "wire-0002" ],
+          "outputWireIds": [ "wire-0005" ],
+          "sourceInstructionRef": {
+            "sourceArtifact": "contract.direct-zkir-wire-program.json",
+            "sourceInstructionId": "expr-instr-0001",
+            "sourceInstructionDigest": "29c9cad7836e2cf4d161bf870ecfa028",
+            "sourceInstructionDigestAlgorithm": "md5",
+            "draftOpcode": "draft.expr.reference",
+            "wireOpcode": "wire.expr.reference"
+          },
+          "sourceInstruction": {
+            "instructionId": "expr-instr-0001",
+            "expressionId": "expr-0002",
+            "opcode": "draft.expr.reference",
+            "expressionKind": "reference",
+            "expressionType": "Uint<64>",
+            "childExpressionIds": [],
+            "childExpressionInputWireIds": [],
+            "valueReads": [
+              {
+                "sourceName": "FOO",
+                "compactName": "foo",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "working",
+                "role": "constant",
+                "constantValue": "1"
+              }
+            ],
+            "valueDependencyWireIds": [ "wire-0002" ],
+            "inputWireIds": [ "wire-0002" ],
+            "outputWireIds": [ "wire-0005" ],
+            "outputExpressionWireId": "wire-0005",
+            "emitterSupport": {
+              "supported": true,
+              "emitterKind": "reference",
+              "unsupportedReasons": [],
+              "failurePhase": null,
+              "diagnosticCodes": [],
+              "diagnostics": []
+            },
+            "sourceValue": {
+              "sourceName": "FOO",
+              "compactName": "foo",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "working",
+              "role": "constant",
+              "constantValue": "1"
+            },
+            "sourceValueWireId": "wire-0002"
+          },
+          "expressionId": "expr-0002",
+          "expressionKind": "reference"
+        },
+        {
+          "phase": "expression",
+          "sourceInstructionId": "expr-instr-0002",
+          "wireOpcode": "wire.expr.reference",
+          "draftOpcode": "draft.expr.reference",
+          "inputWireIds": [ "wire-0001" ],
+          "outputWireIds": [ "wire-0007" ],
+          "sourceInstructionRef": {
+            "sourceArtifact": "contract.direct-zkir-wire-program.json",
+            "sourceInstructionId": "expr-instr-0002",
+            "sourceInstructionDigest": "e295217ef865b6eae7608777a4cd30f3",
+            "sourceInstructionDigestAlgorithm": "md5",
+            "draftOpcode": "draft.expr.reference",
+            "wireOpcode": "wire.expr.reference"
+          },
+          "sourceInstruction": {
+            "instructionId": "expr-instr-0002",
+            "expressionId": "expr-0004",
+            "opcode": "draft.expr.reference",
+            "expressionKind": "reference",
+            "expressionType": "Uint<64>",
+            "childExpressionIds": [],
+            "childExpressionInputWireIds": [],
+            "valueReads": [
+              {
+                "sourceName": "IN-X",
+                "compactName": "in_x",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "linkage",
+                "role": "public-input",
+                "constantValue": null
+              }
+            ],
+            "valueDependencyWireIds": [ "wire-0001" ],
+            "inputWireIds": [ "wire-0001" ],
+            "outputWireIds": [ "wire-0007" ],
+            "outputExpressionWireId": "wire-0007",
+            "emitterSupport": {
+              "supported": true,
+              "emitterKind": "reference",
+              "unsupportedReasons": [],
+              "failurePhase": null,
+              "diagnosticCodes": [],
+              "diagnostics": []
+            },
+            "sourceValue": {
+              "sourceName": "IN-X",
+              "compactName": "in_x",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "linkage",
+              "role": "public-input",
+              "constantValue": null
+            },
+            "sourceValueWireId": "wire-0001"
+          },
+          "expressionId": "expr-0004",
+          "expressionKind": "reference"
+        },
+        {
+          "phase": "expression",
+          "sourceInstructionId": "expr-instr-0003",
+          "wireOpcode": "wire.expr.binary-op",
+          "draftOpcode": "draft.expr.binary-op",
+          "inputWireIds": [ "wire-0005", "wire-0007" ],
+          "outputWireIds": [ "wire-0004" ],
+          "sourceInstructionRef": {
+            "sourceArtifact": "contract.direct-zkir-wire-program.json",
+            "sourceInstructionId": "expr-instr-0003",
+            "sourceInstructionDigest": "ab7ad535023a6f83754b6d0cc5a7909a",
+            "sourceInstructionDigestAlgorithm": "md5",
+            "draftOpcode": "draft.expr.binary-op",
+            "wireOpcode": "wire.expr.binary-op"
+          },
+          "sourceInstruction": {
+            "instructionId": "expr-instr-0003",
+            "expressionId": "expr-0001",
+            "opcode": "draft.expr.binary-op",
+            "expressionKind": "binary-op",
+            "expressionType": "Uint<64>",
+            "childExpressionIds": [ "expr-0002", "expr-0004" ],
+            "childExpressionInputWireIds": [ "wire-0005", "wire-0007" ],
+            "valueReads": [
+              {
+                "sourceName": "FOO",
+                "compactName": "foo",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "working",
+                "role": "constant",
+                "constantValue": "1"
+              },
+              {
+                "sourceName": "IN-X",
+                "compactName": "in_x",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "linkage",
+                "role": "public-input",
+                "constantValue": null
+              }
+            ],
+            "valueDependencyWireIds": [ "wire-0002", "wire-0001" ],
+            "inputWireIds": [ "wire-0005", "wire-0007" ],
+            "outputWireIds": [ "wire-0004" ],
+            "outputExpressionWireId": "wire-0004",
+            "emitterSupport": {
+              "supported": true,
+              "emitterKind": "binary-op",
+              "unsupportedReasons": [],
+              "failurePhase": null,
+              "diagnosticCodes": [],
+              "diagnostics": []
+            },
+            "operator": "+",
+            "operatorKind": "add",
+            "leftExpressionId": "expr-0002",
+            "leftType": "Uint<64>",
+            "leftInputWireId": "wire-0005",
+            "rightExpressionId": "expr-0004",
+            "rightType": "Uint<64>",
+            "rightInputWireId": "wire-0007"
+          },
+          "expressionId": "expr-0001",
+          "expressionKind": "binary-op"
+        },
+        {
+          "phase": "expression",
+          "sourceInstructionId": "expr-instr-0004",
+          "wireOpcode": "wire.expr.reference",
+          "draftOpcode": "draft.expr.reference",
+          "inputWireIds": [ "wire-0003" ],
+          "outputWireIds": [ "wire-0006" ],
+          "sourceInstructionRef": {
+            "sourceArtifact": "contract.direct-zkir-wire-program.json",
+            "sourceInstructionId": "expr-instr-0004",
+            "sourceInstructionDigest": "333ac9543e1c679903ebbdb7281c3d2b",
+            "sourceInstructionDigestAlgorithm": "md5",
+            "draftOpcode": "draft.expr.reference",
+            "wireOpcode": "wire.expr.reference"
+          },
+          "sourceInstruction": {
+            "instructionId": "expr-instr-0004",
+            "expressionId": "expr-0003",
+            "opcode": "draft.expr.reference",
+            "expressionKind": "reference",
+            "expressionType": "Uint<64>",
+            "childExpressionIds": [],
+            "childExpressionInputWireIds": [],
+            "valueReads": [
+              {
+                "sourceName": "BAR",
+                "compactName": "bar",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "working",
+                "role": "constant",
+                "constantValue": "2"
+              }
+            ],
+            "valueDependencyWireIds": [ "wire-0003" ],
+            "inputWireIds": [ "wire-0003" ],
+            "outputWireIds": [ "wire-0006" ],
+            "outputExpressionWireId": "wire-0006",
+            "emitterSupport": {
+              "supported": true,
+              "emitterKind": "reference",
+              "unsupportedReasons": [],
+              "failurePhase": null,
+              "diagnosticCodes": [],
+              "diagnostics": []
+            },
+            "sourceValue": {
+              "sourceName": "BAR",
+              "compactName": "bar",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "working",
+              "role": "constant",
+              "constantValue": "2"
+            },
+            "sourceValueWireId": "wire-0003"
+          },
+          "expressionId": "expr-0003",
+          "expressionKind": "reference"
+        }
+      ],
+      "operationProgram": [
+        {
+          "phase": "operation",
+          "sourceInstructionId": "instr-0001",
+          "wireOpcode": "wire.assign",
+          "draftOpcode": "draft.assign-expression",
+          "inputWireIds": [ "wire-0004", "wire-0002", "wire-0001" ],
+          "outputWireIds": [ "wire-0002" ],
+          "sourceInstructionRef": {
+            "sourceArtifact": "contract.direct-zkir-wire-program.json",
+            "sourceInstructionId": "instr-0001",
+            "sourceInstructionDigest": "1c17445091a96072053119f78824a4a2",
+            "sourceInstructionDigestAlgorithm": "md5",
+            "draftOpcode": "draft.assign-expression",
+            "wireOpcode": "wire.assign"
+          },
+          "sourceInstruction": {
+            "instructionId": "instr-0001",
+            "operationId": "op-0001",
+            "opcode": "draft.assign-expression",
+            "operationKind": "assign",
+            "expressionReadIds": [ "expr-0001" ],
+            "expressionInputWireIds": [ "wire-0004" ],
+            "valueReads": [
+              {
+                "sourceName": "FOO",
+                "compactName": "foo",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "working",
+                "role": "constant",
+                "constantValue": "1"
+              },
+              {
+                "sourceName": "IN-X",
+                "compactName": "in_x",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "linkage",
+                "role": "public-input",
+                "constantValue": null
+              }
+            ],
+            "valueInputWireIds": [ "wire-0002", "wire-0001" ],
+            "valueWrites": [
+              {
+                "sourceName": "FOO",
+                "compactName": "foo",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "working",
+                "role": "constant",
+                "constantValue": "1"
+              }
+            ],
+            "valueOutputWireIds": [ "wire-0002" ],
+            "inputWireIds": [ "wire-0004", "wire-0002", "wire-0001" ],
+            "outputWireIds": [ "wire-0002" ],
+            "emitterSupport": {
+              "supported": true,
+              "emitterKind": "assign",
+              "unsupportedReasons": [],
+              "failurePhase": null,
+              "diagnosticCodes": [],
+              "diagnostics": []
+            },
+            "target": "foo",
+            "targetValue": {
+              "sourceName": "FOO",
+              "compactName": "foo",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "working",
+              "role": "constant",
+              "constantValue": "1"
+            },
+            "targetType": "Uint<64>",
+            "expressionId": "expr-0001",
+            "sourceExpressionInputWireId": "wire-0004",
+            "targetValueOutputWireId": "wire-0002",
+            "disclosure": false
+          },
+          "expressionId": "expr-0001",
+          "operationId": "op-0001",
+          "operationKind": "assign"
+        },
+        {
+          "phase": "operation",
+          "sourceInstructionId": "instr-0002",
+          "wireOpcode": "wire.assign",
+          "draftOpcode": "draft.assign-expression",
+          "inputWireIds": [ "wire-0005", "wire-0002" ],
+          "outputWireIds": [ "wire-0003" ],
+          "sourceInstructionRef": {
+            "sourceArtifact": "contract.direct-zkir-wire-program.json",
+            "sourceInstructionId": "instr-0002",
+            "sourceInstructionDigest": "80917189d3243b5d87fa8ce629e4c283",
+            "sourceInstructionDigestAlgorithm": "md5",
+            "draftOpcode": "draft.assign-expression",
+            "wireOpcode": "wire.assign"
+          },
+          "sourceInstruction": {
+            "instructionId": "instr-0002",
+            "operationId": "op-0002",
+            "opcode": "draft.assign-expression",
+            "operationKind": "assign",
+            "expressionReadIds": [ "expr-0002" ],
+            "expressionInputWireIds": [ "wire-0005" ],
+            "valueReads": [
+              {
+                "sourceName": "FOO",
+                "compactName": "foo",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "working",
+                "role": "constant",
+                "constantValue": "1"
+              }
+            ],
+            "valueInputWireIds": [ "wire-0002" ],
+            "valueWrites": [
+              {
+                "sourceName": "BAR",
+                "compactName": "bar",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "working",
+                "role": "constant",
+                "constantValue": "2"
+              }
+            ],
+            "valueOutputWireIds": [ "wire-0003" ],
+            "inputWireIds": [ "wire-0005", "wire-0002" ],
+            "outputWireIds": [ "wire-0003" ],
+            "emitterSupport": {
+              "supported": true,
+              "emitterKind": "assign",
+              "unsupportedReasons": [],
+              "failurePhase": null,
+              "diagnosticCodes": [],
+              "diagnostics": []
+            },
+            "target": "bar",
+            "targetValue": {
+              "sourceName": "BAR",
+              "compactName": "bar",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "working",
+              "role": "constant",
+              "constantValue": "2"
+            },
+            "targetType": "Uint<64>",
+            "expressionId": "expr-0002",
+            "sourceExpressionInputWireId": "wire-0005",
+            "targetValueOutputWireId": "wire-0003",
+            "disclosure": false
+          },
+          "expressionId": "expr-0002",
+          "operationId": "op-0002",
+          "operationKind": "assign"
+        },
+        {
+          "phase": "operation",
+          "sourceInstructionId": "instr-0003",
+          "wireOpcode": "wire.return",
+          "draftOpcode": "draft.return-expression",
+          "inputWireIds": [ "wire-0006", "wire-0003" ],
+          "outputWireIds": [],
+          "sourceInstructionRef": {
+            "sourceArtifact": "contract.direct-zkir-wire-program.json",
+            "sourceInstructionId": "instr-0003",
+            "sourceInstructionDigest": "99f15672128e9b775a2d8866d3c7bd9e",
+            "sourceInstructionDigestAlgorithm": "md5",
+            "draftOpcode": "draft.return-expression",
+            "wireOpcode": "wire.return"
+          },
+          "sourceInstruction": {
+            "instructionId": "instr-0003",
+            "operationId": "op-0003",
+            "opcode": "draft.return-expression",
+            "operationKind": "return",
+            "expressionReadIds": [ "expr-0003" ],
+            "expressionInputWireIds": [ "wire-0006" ],
+            "valueReads": [
+              {
+                "sourceName": "BAR",
+                "compactName": "bar",
+                "type": "Uint<64>",
+                "usage": null,
+                "occursCount": null,
+                "vectorElementType": null,
+                "storage": "working",
+                "role": "constant",
+                "constantValue": "2"
+              }
+            ],
+            "valueInputWireIds": [ "wire-0003" ],
+            "valueWrites": [],
+            "valueOutputWireIds": [],
+            "inputWireIds": [ "wire-0006", "wire-0003" ],
+            "outputWireIds": [],
+            "emitterSupport": {
+              "supported": true,
+              "emitterKind": "return",
+              "unsupportedReasons": [],
+              "failurePhase": null,
+              "diagnosticCodes": [],
+              "diagnostics": []
+            },
+            "expressionId": "expr-0003",
+            "returnExpressionInputWireId": "wire-0006",
+            "returnType": "Uint<64>"
+          },
+          "expressionId": "expr-0003",
+          "operationId": "op-0003",
+          "operationKind": "return"
+        }
+      ]
+    }
+  ],
+  "message": "CABOL emitted an internal wire program for direct-ZKIR research. This is not official Midnight ZKIR and cannot replace Compact-generated .zkir/.bzkir artifacts."
+}

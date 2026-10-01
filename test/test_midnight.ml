@@ -53974,9 +53974,17 @@ END CONTRACT INSPECT-REPLACING-DIRECT-HANDOFF.
      the whole-array return use and allocates whole-array inputs (3)
      instead of scalarized bytes (7). Both forms compile clean through the
      official zkir CLI (v2.0: H k=9 rows=269, P k=8 rows=224); see the R7
-     dossier §7b. *)
-  assert_contains "source inspect replacing irsource records whole-array inputs"
-    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
+     dossier §7b.
+     R7-FOLLOWUP (FU1): SSA value-versioning threads text_data@v1 (MOVE,
+     pre-INSPECT slices) and text_data@v2 (INSPECT rewrite, return) onto
+     distinct wires. The byte-split check now sees per-version receiver
+     sets; the v1 wire serves 5 slices with no whole-array use, so it
+     reports byte-split-only and allocation returns to the scalarized
+     7-input form — the R7-dossier H form, CLI-verified to keys (k=9
+     rows=269 exit 0). Same verified shape, one level finer wires;
+     in-pipeline validity (Ready, no blockers, fieldByteWidths) holds. *)
+  assert_contains "source inspect replacing irsource records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 7|} official_text;
   assert_contains "source inspect replacing irsource records split bytes"
     {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|} official_text;
   assert_not_contains "source inspect replacing avoids duplicate output blocker"
@@ -54581,22 +54589,21 @@ END CONTRACT STRING-POINTER-DIRECT-HANDOFF.
   assert_contains "source runtime STRING POINTER raw artifact keeps return opcode"
     "encode.return" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source runtime STRING POINTER official text is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
-  assert_contains "source runtime STRING POINTER records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
-  assert_contains "source runtime STRING POINTER records delimiter plus pointer inputs"
-    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
-  assert_contains "source runtime STRING POINTER records pointer equality"
-    {|"op": "test_eq"|} official_text;
-  assert_contains "source runtime STRING POINTER records pointer assertion"
-    {|"op": "assert"|} official_text;
-  assert_contains "source runtime STRING POINTER records conditional output"
-    {|"bindingKind": "conditional-output"|} official_text;
-  assert_contains "source runtime STRING POINTER records assignment output"
-    {|"bindingKind": "assignment-output"|} official_text;
-  assert_contains "source runtime STRING POINTER records fixed return width"
-    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|} official_text;
+  (* R7-FOLLOWUP (FU1): newly-correct refusal (dossier §9). Pre-fix,
+     twice-assigned PTR carried role=constant, so the emitter bound it
+     to its initial value 1 (initialize_constants) and folded the
+     pointer advance to constants: the GOBACK RETURNING PTR variant
+     returned constant 6 for every INPUT-PTR (Ready=true, zero
+     blockers — a silent miscompile, proven by backward slice). The
+     versions expose the genuinely dynamic add (input_ptr + K, no
+     range policy), and the pipeline now refuses loudly instead of
+     emitting the stale fold. Acceptance needs a uint range policy;
+     that is out of scope for FU1. *)
+  assert_contains "source runtime STRING POINTER irsource is refused"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source runtime STRING POINTER refusal names uint range policy"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
+    official_text;
   assert_not_contains "source runtime STRING POINTER avoids pointer blocker"
     "official-irsource-source-string-pointer-not-lowered" official_text;
   assert_not_contains "source runtime STRING POINTER avoids dynamic pointer blocker"
@@ -69396,6 +69403,558 @@ let midnight_fu2_compact_typing_tests =
     "FU2 AS keyword escaped" >:: test_fu2_as_keyword_escaped;
   ]
 
+(* R7-FOLLOWUP (FU1): SSA value-versioning for reassigned Working
+   names. The draft threads one wire per assignment generation:
+   <name>@v<N> for versions 1..K, the base row keeping version 0
+   (declaration seed, never assigned). Single-assignment invariant:
+   every value wire is defined exactly once — v0 wires by
+   declaration, v>=1 wires by exactly one instruction which precedes
+   all its consumers. Straight-line writes only; branch-nested
+   writes, public inputs, map handles and non-Working storage stay
+   collapsed with an explicit blocked reason. *)
+
+let fu1_jstr field json =
+  match r7_json_field field json with Some (`String s) -> s | _ -> ""
+
+let fu1_jstrs field json =
+  match r7_json_field field json with
+  | Some value -> r7_json_string_list value
+  | None -> []
+
+let fu1_jlist field json =
+  match r7_json_field field json with Some (`List rows) -> rows | _ -> []
+
+let fu1_jint field json =
+  match r7_json_field field json with
+  | Some (`Int n) -> n
+  | Some (`Intlit s) -> Option.value (int_of_string_opt s) ~default:(-1)
+  | _ -> -1
+
+let fu1_ir_of_golden ?(source_file = None) name =
+  let source_file =
+    match source_file with Some file -> file | None -> name ^ ".cabol"
+  in
+  let program = parse_midnight_golden name source_file in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:(name ^ " lowers without diagnostics") [] ir.diagnostics;
+  ir
+
+(* NOTE: the zero-churn fixture source is circuit.cabol, deliberately
+   NOT fu1_zero_churn.cabol: the MZK-R live-pins census treats
+   <dir>/<dir>.cabol as a product corpus family, and this fixture is a
+   byte-pin, not a family (same precedent as mzk_p_replay/ et al). *)
+let fu1_ir_of_zero_churn () =
+  fu1_ir_of_golden ~source_file:(Some "circuit.cabol") "fu1_zero_churn"
+
+let fu1_single_draft_circuit name draft_string =
+  let draft = Yojson.Safe.from_string draft_string in
+  let circuits = fu1_jlist "circuits" draft in
+  assert_equal ~msg:(name ^ " single draft circuit") 1 (List.length circuits);
+  List.hd circuits
+
+let fu1_version_marker name circuit =
+  match r7_json_field "valueVersioning" circuit with
+  | Some marker -> marker
+  | None -> assert_failure (name ^ " lacks valueVersioning marker")
+
+(* Per-generation wires for one R7 loop family: exact marker, exact
+   wire census, distinct assign outputs, no dangling refs. *)
+let assert_fu1_family_versions name expected_assigns expected_value_wires
+    expected =
+  let ir = fu1_ir_of_golden name in
+  let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
+  let circuit = fu1_single_draft_circuit name draft_string in
+  let marker = fu1_version_marker name circuit in
+  let versioned =
+    fu1_jlist "versioned" marker
+    |> List.map (fun entry ->
+           (fu1_jstr "name" entry, fu1_jint "versions" entry))
+    |> List.sort (fun (a, _) (b, _) -> String.compare a b)
+  in
+  assert_equal ~msg:(name ^ " versioned set")
+    (List.sort (fun (a, _) (b, _) -> String.compare a b) expected)
+    versioned;
+  assert_equal ~msg:(name ^ " blocked set") [] (fu1_jlist "blocked" marker);
+  let wires = fu1_jlist "wireTable" circuit in
+  let value_wires =
+    List.filter (fun wire -> fu1_jstr "sourceKind" wire = "value") wires
+  in
+  assert_equal ~msg:(name ^ " value wire count") expected_value_wires
+    (List.length value_wires);
+  let value_names =
+    List.map (fu1_jstr "valueName") value_wires
+    |> List.sort String.compare
+  in
+  List.iter
+    (fun (base, count) ->
+      assert_bool (name ^ " base wire " ^ base)
+        (List.mem base value_names);
+      for version = 1 to count do
+        assert_bool
+          (Printf.sprintf "%s wire %s@v%d" name base version)
+          (List.mem (Printf.sprintf "%s@v%d" base version) value_names)
+      done;
+      assert_bool
+        (Printf.sprintf "%s no %s@v%d" name base (count + 1))
+        (not
+           (List.mem (Printf.sprintf "%s@v%d" base (count + 1)) value_names)))
+    expected;
+  let instructions = fu1_jlist "instructions" circuit in
+  let assign_outputs =
+    instructions
+    |> List.filter (fun ins ->
+           fu1_jstr "opcode" ins = "draft.assign-expression")
+    |> List.concat_map (fu1_jstrs "valueOutputWireIds")
+  in
+  assert_equal ~msg:(name ^ " assign count") expected_assigns
+    (List.length assign_outputs);
+  assert_equal ~msg:(name ^ " assign outputs distinct")
+    (List.sort_uniq String.compare assign_outputs)
+    (List.sort String.compare assign_outputs);
+  assert_not_contains (name ^ " no dangling wires") "wire-unknown:"
+    draft_string
+
+let test_fu1_varying_versions _ =
+  assert_fu1_family_versions "r7_dyn_varying" 2051 2056
+    [ ("idx", 513); ("total", 512) ]
+
+let test_fu1_until_versions _ =
+  assert_fu1_family_versions "r7_dyn_until" 1024 1026 [ ("counter", 512) ]
+
+let test_fu1_if_defer_versions _ =
+  assert_fu1_family_versions "r7_dyn_if_defer" 2560 2563
+    [ ("accum", 512); ("counter", 512) ]
+
+(* v0 keeps the declaration seed; versions carry none. *)
+let test_fu1_version_seed_split _ =
+  let ir = fu1_ir_of_golden "r7_dyn_varying" in
+  let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
+  let circuit = fu1_single_draft_circuit "r7_dyn_varying" draft_string in
+  let values = fu1_jlist "values" circuit in
+  let find compact =
+    match
+      List.find_opt (fun value -> fu1_jstr "compactName" value = compact) values
+    with
+    | Some value -> value
+    | None -> assert_failure ("missing values row " ^ compact)
+  in
+  let base = find "total" in
+  assert_equal ~msg:"v0 keeps initial value"
+    (Some (`String "0"))
+    (r7_json_field "constantValue" base);
+  assert_bool "v0 has no versionOf"
+    (r7_json_field "versionOf" base = None);
+  let v1 = find "total@v1" in
+  assert_equal ~msg:"v1 constantValue null" (Some `Null)
+    (r7_json_field "constantValue" v1);
+  assert_equal ~msg:"v1 versionOf" "total" (fu1_jstr "versionOf" v1);
+  assert_equal ~msg:"v1 ssaVersion" 1 (fu1_jint "ssaVersion" v1);
+  let v512 = find "total@v512" in
+  assert_equal ~msg:"v512 ssaVersion" 512 (fu1_jint "ssaVersion" v512)
+
+(* The single-assignment invariant, all three families: no value wire
+   has two producers; versioned base wires have none; every producer
+   precedes its op-phase consumers; every value input resolves. *)
+let assert_fu1_ssa_invariant name =
+  let ir = fu1_ir_of_golden name in
+  let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
+  let circuit = fu1_single_draft_circuit name draft_string in
+  let marker = fu1_version_marker name circuit in
+  let versioned_bases =
+    fu1_jlist "versioned" marker |> List.map (fu1_jstr "name")
+  in
+  let wires = fu1_jlist "wireTable" circuit in
+  let value_wire_ids =
+    wires
+    |> List.filter (fun wire -> fu1_jstr "sourceKind" wire = "value")
+    |> List.map (fu1_jstr "wireId")
+  in
+  let wire_known = Hashtbl.create 4096 in
+  List.iter (fun id -> Hashtbl.replace wire_known id ()) value_wire_ids;
+  let expression_ids =
+    wires
+    |> List.filter (fun wire -> fu1_jstr "sourceKind" wire = "expression")
+    |> List.map (fu1_jstr "wireId")
+  in
+  List.iter (fun id -> Hashtbl.replace wire_known id ()) expression_ids;
+  let instructions = fu1_jlist "instructions" circuit in
+  let expr_instructions = fu1_jlist "expressionInstructions" circuit in
+  let producer_counts = Hashtbl.create 4096 in
+  let producer_index = Hashtbl.create 4096 in
+  List.iteri
+    (fun index ins ->
+      List.iter
+        (fun id ->
+          Hashtbl.replace producer_counts id
+            (1
+            + (Hashtbl.find_opt producer_counts id
+              |> Option.value ~default:0));
+          if not (Hashtbl.mem producer_index id) then
+            Hashtbl.add producer_index id index)
+        (fu1_jstrs "outputWireIds" ins))
+    (expr_instructions @ instructions);
+  List.iter
+    (fun id ->
+      let count =
+        Hashtbl.find_opt producer_counts id |> Option.value ~default:0
+      in
+      assert_bool
+        (Printf.sprintf "%s wire %s has %d producers" name id count)
+        (count <= 1))
+    (value_wire_ids @ expression_ids);
+  List.iter
+    (fun wire ->
+      match fu1_jstr "valueName" wire with
+      | "" -> ()
+      | value_name when List.mem value_name versioned_bases ->
+          let id = fu1_jstr "wireId" wire in
+          assert_equal
+            ~msg:(Printf.sprintf "%s base wire %s unassigned" name value_name)
+            0
+            (Hashtbl.find_opt producer_counts id |> Option.value ~default:0)
+      | _ -> ())
+    wires;
+  (* Producer-before-consumer over op-phase instructions only: value
+     wires are produced and consumed there. Expression evaluation is
+     demand-driven per op (exec closure); version-correctness there is
+     covered semantically by R7 exec convergence. *)
+  let producer_op_index = Hashtbl.create 4096 in
+  List.iteri
+    (fun index ins ->
+      List.iter
+        (fun id ->
+          if not (Hashtbl.mem producer_op_index id) then
+            Hashtbl.add producer_op_index id index)
+        (fu1_jstrs "outputWireIds" ins))
+    instructions;
+  List.iteri
+    (fun index ins ->
+      List.iter
+        (fun id ->
+          assert_bool
+            (Printf.sprintf "%s input %s resolves" name id)
+            (Hashtbl.mem wire_known id);
+          (match Hashtbl.find_opt producer_op_index id with
+          | Some produced_at ->
+              assert_bool
+                (Printf.sprintf "%s wire %s produced at %d used at %d" name id
+                   produced_at index)
+                (produced_at < index)
+          | None -> ()))
+        (fu1_jstrs "valueInputWireIds" ins @ fu1_jstrs "inputWireIds" ins))
+    instructions;
+  List.iter
+    (fun ins ->
+      List.iter
+        (fun id ->
+          assert_bool
+            (Printf.sprintf "%s expr input %s resolves" name id)
+            (Hashtbl.mem wire_known id))
+        (fu1_jstrs "valueDependencyWireIds" ins))
+    expr_instructions
+
+let test_fu1_ssa_invariant _ =
+  List.iter assert_fu1_ssa_invariant
+    [ "r7_dyn_varying"; "r7_dyn_until"; "r7_dyn_if_defer" ]
+
+(* Multi-assigned Working names are role=working; single-assigned
+   initial-valued names keep role=constant (sound + byte-stable). *)
+let test_fu1_roles _ =
+  let check_role name compact want =
+    let _ir, plan_string = r7_plan_of_golden name in
+    let plan = Yojson.Safe.from_string plan_string in
+    let circuits = fu1_jlist "circuits" plan in
+    assert_bool (name ^ " has circuits") (circuits <> []);
+    let values = fu1_jlist "values" (List.hd circuits) in
+    (match
+       List.find_opt
+         (fun value -> fu1_jstr "compactName" value = compact)
+         values
+     with
+    | Some value ->
+        assert_equal ~msg:(name ^ " " ^ compact ^ " role") want
+          (fu1_jstr "role" value)
+    | None -> assert_failure (name ^ " lacks value " ^ compact))
+  in
+  check_role "r7_dyn_varying" "idx" "working";
+  check_role "r7_dyn_varying" "total" "working";
+  check_role "r7_dyn_until" "counter" "working";
+  check_role "r7_dyn_if_defer" "counter" "working";
+  check_role "r7_dyn_if_defer" "accum" "working";
+  let zc_ir = fu1_ir_of_zero_churn () in
+  let zc_plan =
+    Yojson.Safe.from_string (Cabol_midnight.Direct_zkir_plan.render zc_ir)
+  in
+  let zc_values = fu1_jlist "values" (List.hd (fu1_jlist "circuits" zc_plan)) in
+  List.iter
+    (fun compact ->
+      match
+        List.find_opt
+          (fun value -> fu1_jstr "compactName" value = compact)
+          zc_values
+      with
+      | Some value ->
+          assert_equal ~msg:("fu1_zero_churn " ^ compact ^ " role") "constant"
+            (fu1_jstr "role" value)
+      | None -> assert_failure ("fu1_zero_churn lacks value " ^ compact))
+    [ "foo"; "bar" ]
+
+(* Circuits without reassignment: no marker, no versions, no stamps. *)
+let test_fu1_zero_churn_structural _ =
+  List.iter
+    (fun name ->
+      let _ir, plan_string = r7_plan_of_golden name in
+      assert_not_contains (name ^ " plan has no generation stamps")
+        "\"generation\":" plan_string;
+      let ir = fu1_ir_of_golden name in
+      let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
+      assert_not_contains (name ^ " draft has no version marker")
+        "valueVersioning" draft_string;
+      assert_not_contains (name ^ " draft has no versioned names") "@v"
+        draft_string)
+    [ "r7_inspect_tally"; "r7_inspect_replacing" ]
+
+let fu1_zero_churn_golden_file = function
+  | "plan" -> "contract.direct-zkir-plan.json.golden"
+  | "draft" -> "contract.direct-zkir-draft.json.golden"
+  | "wire" -> "contract.direct-zkir-wire-program.json.golden"
+  | _ -> assert_failure "fu1 golden kind"
+
+(* Byte-exact pins for a small single-assignment circuit: plan, draft
+   and wire program must not move while reassignment is absent. *)
+let test_fu1_zero_churn_bytes _ =
+  let name = "fu1_zero_churn" in
+  let dir = midnight_golden_dir name in
+  let ir = fu1_ir_of_zero_churn () in
+  let renders =
+    [
+      ("plan", Cabol_midnight.Direct_zkir_plan.render ir);
+      ("draft", Cabol_midnight.Direct_zkir_draft.render ir);
+      ("wire", Cabol_midnight.Direct_zkir_wire_program.render ir);
+    ]
+  in
+  List.iter
+    (fun (kind, actual) ->
+      let golden_path =
+        project_file (Filename.concat dir (fu1_zero_churn_golden_file kind))
+      in
+      if Sys.getenv_opt "CABOL_MIDNIGHT_FU1_GOLDEN_WRITE" = Some "1" then
+        write_text_file golden_path actual;
+      assert_equal ~msg:(name ^ " " ^ kind ^ " matches golden")
+        (read_file golden_path) actual)
+    renders
+
+(* Mixed circuit (PROBE-REASSIGN): straight-line w versions while
+   branch-nested flag_b stays collapsed with an explicit reason. *)
+let test_fu1_branch_write_blocked _ =
+  let program =
+    parse_source ~filename:"probe_reassign.cabol" r7_unroller_trap_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"reassign lowers without diagnostics" [] ir.diagnostics;
+  let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
+  let circuit = fu1_single_draft_circuit "probe_reassign" draft_string in
+  let marker = fu1_version_marker "probe_reassign" circuit in
+  let versioned =
+    fu1_jlist "versioned" marker
+    |> List.map (fun entry ->
+           (fu1_jstr "name" entry, fu1_jint "versions" entry))
+  in
+  assert_equal ~msg:"w versioned" [ ("w", 2) ] versioned;
+  let blocked =
+    fu1_jlist "blocked" marker
+    |> List.map (fun entry ->
+           (fu1_jstr "name" entry, fu1_jstr "reason" entry))
+  in
+  assert_equal ~msg:"flag_b branch-blocked" [ ("flag_b", "branch-write") ]
+    blocked;
+  let wires = fu1_jlist "wireTable" circuit in
+  let value_names =
+    wires
+    |> List.filter (fun wire -> fu1_jstr "sourceKind" wire = "value")
+    |> List.map (fu1_jstr "valueName")
+  in
+  List.iter
+    (fun want ->
+      assert_bool ("has wire " ^ want) (List.mem want value_names))
+    [ "w"; "w@v1"; "w@v2"; "flag_b" ];
+  assert_bool "no flag_b versions"
+    (not (List.exists (String.starts_with ~prefix:"flag_b@v") value_names));
+  assert_not_contains "no dangling wires" "wire-unknown:" draft_string
+
+let fu1_double_insert_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FU1-DOUBLE-INSERT.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+    05  NEW-BALANCE PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY NEW-BALANCE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+END CONTRACT FU1-DOUBLE-INSERT.
+|}
+
+(* Map handles are identities, not SSA values: two inserts to one map
+   block with map-handle and mint no versions. *)
+let test_fu1_map_handle_blocked _ =
+  let program =
+    parse_source ~filename:"fu1_double_insert.cabol" fu1_double_insert_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"double insert lowers without diagnostics" []
+    ir.diagnostics;
+  let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
+  let circuit = fu1_single_draft_circuit "fu1_double_insert" draft_string in
+  let marker = fu1_version_marker "fu1_double_insert" circuit in
+  assert_equal ~msg:"nothing versioned" [] (fu1_jlist "versioned" marker);
+  let blocked =
+    fu1_jlist "blocked" marker
+    |> List.map (fun entry ->
+           (fu1_jstr "name" entry, fu1_jstr "reason" entry))
+  in
+  assert_equal ~msg:"balances map-handle" [ ("balances", "map-handle") ]
+    blocked;
+  assert_not_contains "no versioned names" "@v" draft_string
+
+(* M3 kept refusal, enforced per family: the source-shape layer pins
+   exactly the guard code (nothing else blocks there); the IrSource
+   candidate stays withheld with the guard + uint range policy present;
+   the text candidate stays ready with a clean scope (wire-model sound). *)
+let assert_fu1_refusal name guard_code =
+  let ir = fu1_ir_of_golden name in
+  let shape_blockers =
+    Cabol_midnight.Direct_zkir_emit
+    .official_ir_source_source_shape_blockers_by_circuit ir
+  in
+  assert_equal ~msg:(name ^ " single circuit") 1 (List.length shape_blockers);
+  assert_equal ~msg:(name ^ " source-shape refusal") [ guard_code ]
+    (List.assoc "run" shape_blockers);
+  let official = Cabol_midnight.Direct_zkir_emit.official_text_json ir in
+  let circuits = fu1_jlist "circuits" official in
+  assert_equal ~msg:(name ^ " single official circuit") 1
+    (List.length circuits);
+  let circuit = List.hd circuits in
+  let jbool field json =
+    match r7_json_field field json with Some (`Bool b) -> b | _ -> false
+  in
+  assert_equal ~msg:(name ^ " IrSource not ready") false
+    (jbool "officialIrSourceJsonCandidateReady" circuit);
+  assert_equal ~msg:(name ^ " IrSource path withheld") None
+    (match r7_json_field "officialIrSourceJsonCandidatePath" circuit with
+    | None | Some `Null -> None
+    | Some value -> Some value);
+  let ir_blockers =
+    fu1_jstrs "officialIrSourceJsonCandidateBlockers" circuit
+  in
+  assert_bool (name ^ " guard blocks IrSource")
+    (List.mem guard_code ir_blockers);
+  assert_bool (name ^ " uint range policy blocks IrSource")
+    (List.mem
+       "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
+       ir_blockers);
+  assert_equal ~msg:(name ^ " text candidate ready") true
+    (jbool "officialTextCandidateReady" circuit);
+  (match r7_json_field "officialTextCandidateValidation" circuit with
+  | Some validation ->
+      assert_equal ~msg:(name ^ " scope blockers empty") []
+        (fu1_jstrs "scopeBlockers" validation)
+  | None -> assert_failure (name ^ " lacks text validation"))
+
+let test_fu1_refusal_varying _ =
+  assert_fu1_refusal "r7_dyn_varying"
+    "official-irsource-source-perform-varying-dynamic-unroll-not-lowered"
+
+let test_fu1_refusal_until _ =
+  assert_fu1_refusal "r7_dyn_until"
+    "official-irsource-source-perform-until-dynamic-unroll-not-lowered"
+
+let test_fu1_refusal_if_defer _ =
+  assert_fu1_refusal "r7_dyn_if_defer"
+    "official-irsource-source-perform-until-dynamic-unroll-not-lowered"
+
+let fu1_observed_pointer_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-POINTER-OBSERVED.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 JOINED PIC X(5) VALUE "WXYZQ".
+01 PTR PIC 9 VALUE 1.
+LINKAGE SECTION.
+01 INPUTS.
+   05 DELIM PIC X(1).
+   05 INPUT-PTR PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM INPUT-PTR.
+    MOVE INPUT-PTR TO PTR.
+    STRING SOURCE-VALUE DELIMITED BY DELIM
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    GOBACK RETURNING PTR.
+END CONTRACT STRING-POINTER-OBSERVED.
+|}
+
+(* The pre-fix miscompile witness (dossier §9): twice-assigned PTR
+   whose advance is observed. Pre-fix this returned constant 6 for
+   every INPUT-PTR with Ready=true and zero blockers; post-fix the
+   pipeline refuses loudly on the true gap (dynamic uint add). *)
+let test_fu1_observed_pointer_refused _ =
+  let program =
+    parse_source ~filename:"fu1_observed_pointer.cabol"
+      fu1_observed_pointer_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"observed pointer lowers without diagnostics" []
+    ir.diagnostics;
+  let official = Cabol_midnight.Direct_zkir_emit.official_text_json ir in
+  let circuits = fu1_jlist "circuits" official in
+  assert_equal ~msg:"observed pointer single circuit" 1
+    (List.length circuits);
+  let circuit = List.hd circuits in
+  let ready =
+    match r7_json_field "officialIrSourceJsonCandidateReady" circuit with
+    | Some (`Bool b) -> b
+    | _ -> true
+  in
+  assert_equal ~msg:"observed pointer IrSource refused" false ready;
+  assert_bool "observed pointer refusal names uint range policy"
+    (List.mem
+       "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
+       (fu1_jstrs "officialIrSourceJsonCandidateBlockers" circuit))
+
+let midnight_fu1_value_wires_tests =
+  [
+    "FU1 varying versions" >:: test_fu1_varying_versions;
+    "FU1 until versions" >:: test_fu1_until_versions;
+    "FU1 if-defer versions" >:: test_fu1_if_defer_versions;
+    "FU1 version seed split" >:: test_fu1_version_seed_split;
+    "FU1 single-assignment invariant" >:: test_fu1_ssa_invariant;
+    "FU1 roles" >:: test_fu1_roles;
+    "FU1 zero churn structural" >:: test_fu1_zero_churn_structural;
+    "FU1 zero churn bytes" >:: test_fu1_zero_churn_bytes;
+    "FU1 branch write blocked" >:: test_fu1_branch_write_blocked;
+    "FU1 map handle blocked" >:: test_fu1_map_handle_blocked;
+    "FU1 refusal varying" >:: test_fu1_refusal_varying;
+    "FU1 refusal until" >:: test_fu1_refusal_until;
+    "FU1 refusal if-defer" >:: test_fu1_refusal_if_defer;
+    "FU1 observed pointer refused" >:: test_fu1_observed_pointer_refused;
+  ]
+
 (* MZK-O R9: synthetic IrSource circuits driving
    lower_ir_source_instructions directly (dependency-driven worklist +
    cycle diagnosis). *)
@@ -72505,6 +73064,7 @@ let suite =
          >::: midnight_mzk_r_readiness_tests;
          "loop temp wiring (MZK-O R7)" >::: midnight_mzk_o_r7_tests;
          "checked Uint casts (FU2)" >::: midnight_fu2_compact_typing_tests;
+         "SSA value wires (FU1)" >::: midnight_fu1_value_wires_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
