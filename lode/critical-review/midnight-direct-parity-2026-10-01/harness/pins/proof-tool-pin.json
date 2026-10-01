@@ -1,0 +1,19 @@
+{
+  "format": "cabol-official-proof-tool-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-tool-command-contract",
+  "contractName": "midnight-zkir-proof-artifact-compile-v1",
+  "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
+  "authority": "midnight-official",
+  "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
+  "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
+  "sourceRepositoryRef": "ledger-8:b3551952593f44e82308ca4802bfb849453ea199",
+  "binaryToolName": "zkir",
+  "versionProbeCommand": "zkir --version",
+  "compileCommand": "zkir compile <official-zkir-binary> <prover-key-output> <verifier-key-output>",
+  "supportedCliSubcommands": ["compile"],
+  "acceptedInputExtensions": [".zkir", ".zkir.map.json", ".json", ".bzkir"],
+  "generatedOutputExtensions": [".prover", ".verifier"],
+  "verifiedOfficial": true
+}

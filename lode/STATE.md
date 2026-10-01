@@ -304,8 +304,18 @@ default stays `compact-managed-zkir`; fail-closed per-compile gate
 unchanged; supported subset = transcript-path circuits proven through
 proof-server 8.0.3, legacy carve-outs per CURRENT-LIMITATIONS §7, MZK-K
 + R7 loops open). Suite 718/718 OK under both default (1472 s) and
-`CABOL_MIDNIGHT_IR_MINOR=0` (1628 s), test-31 green in-run. Next:
-Lane V (parity) → G5 Preprod.
+`CABOL_MIDNIGHT_IR_MINOR=0` (1628 s), test-31 green in-run. Lane V
+(2026-10-01, dossier `midnight-direct-parity-2026-10-01/`): PARITY
+HOLDS on every equivalence-basis row — same source through both routes
+on one devnet (direct leg via the backend-emitted Lane X package,
+managed leg via compactc 0.31.1), 6/6 txs SucceedEntirely with
+readbacks, identical state transitions and reject shape, byte-identical
+derived author key, proofs accepted on-chain both routes, fees exact-
+match on deploy+post with a 0.012% clear delta analyzed and dwarfed by
+demonstrated same-route noise (3.3%). Advisory-gate flip proposal:
+DO NOT flip the default yet — gated on the R7 loop fix and a second
+parity-proven family (decision: controller + user). Next: G5 Preprod
+full cycle for the direct route; R7 unroller investigation (§6).
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
