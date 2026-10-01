@@ -365,10 +365,25 @@ every input, Ready=true, zero blockers — controller re-confirmed via
 stash-isolated control compile) now refuses loudly. Suite 745/745 both
 configs (mus, load-gated); controller re-ran FU1 14/14 + R7 19/19 and
 audited the re-blessed until golden structurally (+512 wires exact,
-5130 steps identical). Next: G5 Preprod full cycle for the direct
-route (awaiting user faucet confirmation); second-family parity
-(flip gate b); optionally a guard-trap IrSource lowering + Uint range
-policy WO to unblock R7-on-direct.
+5130 steps identical). Lane G5 (2026-10-02, dossier
+`midnight-g5-preprod-direct-2026-10-02/`): PASS — direct-route
+(`official-direct-zkir`) full cycle on PREPROD, compactc-free:
+funding gate passed (5000 tNIGHT + dust, read-only balance check),
+deploy + post + BB-POST-001 negative (client-side assert, zero
+server contact) + clear all `SucceedEntirely`; controller
+independently verified all three legs on the preprod indexer at
+blocks 2796106 (ContractDeploy), 2796110 (`post_message`), 2796114
+(`clear_message`) for contract `6b7b1b6d…46cf`, VK shas match
+deploy-side/indexer-side/zkconfig, 2× 4508-B real
+`midnight:proof-versioned` proofs persisted, proof-server container
+stopped+removed. Caveats recorded: SDK txId ≠ indexer tx-hash
+representation (explorer links keyed on SDK ids 404 — verify by
+block height + contract address instead); dust accrual makes fee
+deltas upper-bound-only. R7-on-direct lane (guard-trap IrSource
+lowering + Uint exact-or-abort range policy, dossier
+`midnight-r7-irsource-guard-range-2026-10-02/`) dispatched 2026-10-02,
+in progress. Remaining: second-family parity (flip gate b); flip
+decision deferred by user, scheduled after R7-on-direct lands.
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
