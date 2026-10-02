@@ -29261,6 +29261,9 @@ END CONTRACT OFFICIAL-IRSOURCE-GUARDED-UINT-INCREMENT.
   assert_not_contains "guarded uint increment avoids unbound arithmetic"
     "official-irsource-wire-memory-unbound" official_text
 
+(* R7 GUARD-RANGE (was: blocks_wide_...): the wide range defeats the
+   bounded case-split, but exact-or-abort needs no case split — the
+   add emits with constrain_bits on its output. *)
 let test_midnight_official_irsource_blocks_wide_guarded_uint_increment _ =
   let source =
     {|
@@ -29303,15 +29306,19 @@ END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-INCREMENT.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "wide guarded uint increment official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "wide guarded uint increment irsource remains blocked"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "wide guarded uint increment irsource is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
   assert_contains "wide guarded uint increment records one public input"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains "wide guarded uint increment records upper guard"
     {|"operatorKind": "greater-than"|} official_text;
-  assert_contains "wide guarded uint increment keeps add policy blocker"
+  assert_not_contains "wide guarded uint increment pins add range policy"
     "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
     official_text;
+  assert_contains "wide guarded uint increment emits exact add"
+    {|"op": "add"|} official_text;
+  assert_contains "wide guarded uint increment emits range abort"
+    {|"op": "constrain_bits"|} official_text;
   assert_not_contains "wide guarded uint increment does not emit bounded add"
     {|"bindingKind": "binary-op-bounded-uint-increment-output"|}
     official_text;
@@ -29600,19 +29607,56 @@ let test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds _ =
         ir_source_validation)
     cases
 
+(* R7 GUARD-RANGE (M3): Uint +/* are pinned exact-or-abort and emit;
+   subtract/divide stay refused with the honest range-policy reason. *)
 let test_midnight_official_irsource_blocks_uint_arithmetic_policy _ =
-  let cases =
+  let emit_cases =
+    [ ("add", "add"); ("plus", "+"); ("multiply", "multiply"); ("times", "*") ]
+  in
+  let refuse_cases =
     [
-      ("add", "add", "add");
-      ("plus", "+", "add");
       ("subtract", "subtract", "subtract");
       ("minus", "-", "subtract");
-      ("multiply", "multiply", "multiply");
-      ("times", "*", "multiply");
       ("divide", "divide", "divide");
       ("slash", "/", "divide");
     ]
   in
+  List.iter
+    (fun (case_id, operator_kind) ->
+      let encoder_input =
+        binary_op_encoder_input
+          ~contract:("BINARY-UINT-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~circuit:("binary_uint_arithmetic_" ^ case_id)
+          ~source_name:
+            ("BINARY-UINT-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~return_type:"Uint<64>" ~operator:operator_kind
+          ~operator_kind ~expression_type:"Uint<64>"
+          ~output_wire_type:"Uint<64>" ()
+      in
+      let emitter =
+        Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+          encoder_input
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains (case_id ^ " arithmetic row keeps typed model valid")
+        {|"typedModelValid": true|} emitter;
+      let ir_source_validation =
+        ir_source_validation_for_encoder_input encoder_input
+      in
+      (* NOTE: the synthetic emitter JSON carries the typed model, not
+         the instruction stream; add/constrain_bits emission is pinned
+         structurally by the GR family tests over real CABOL. *)
+      assert_contains
+        (case_id ^ " arithmetic lowers official irsource")
+        {|"internalShapeReady": true|} ir_source_validation;
+      assert_not_contains
+        (case_id ^ " arithmetic pins range policy")
+        "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
+        ir_source_validation;
+      assert_not_contains
+        (case_id ^ " arithmetic avoids unbound fallback")
+        "official-irsource-wire-memory-unbound" ir_source_validation)
+    emit_cases;
   List.iter
     (fun (case_id, operator_kind, canonical) ->
       let encoder_input =
@@ -29653,7 +29697,7 @@ let test_midnight_official_irsource_blocks_uint_arithmetic_policy _ =
       assert_not_contains
         (case_id ^ " arithmetic avoids unbound fallback")
         "official-irsource-wire-memory-unbound" ir_source_validation)
-    cases
+    refuse_cases
 
 let test_midnight_official_irsource_lowers_field_scalar_equality _ =
   let cases =
@@ -45106,15 +45150,13 @@ let test_midnight_exec_schema_invariants _ =
     midnight_exec_families
 
 (* Circuits whose ZKIR candidate is not ready have nothing to lock against;
-   the skip set is pinned so new skips fail loudly. *)
+   the skip set is pinned so new skips fail loudly. R7 GUARD-RANGE: the
+   three loop families plus r7_inspect_tally left the skip set — their
+   IrSource is Ready (dynamic Uint adds now lower exact-or-abort) and
+   the per-family locks (persistent-hash counts, exec fail steps vs
+   IrSource asserts) hold. *)
 let midnight_exec_crosscheck_skipped =
-  [
-    ("r7_dyn_if_defer", "run");
-    ("r7_dyn_until", "run");
-    ("r7_dyn_varying", "run");
-    ("r7_inspect_tally", "run");
-    ("map_insert_abi", "update_balance");
-  ]
+  [ ("map_insert_abi", "update_balance") ]
 
 let rec exec_count_steps predicate steps =
   List.fold_left
@@ -54596,14 +54638,18 @@ END CONTRACT STRING-POINTER-DIRECT-HANDOFF.
      returned constant 6 for every INPUT-PTR (Ready=true, zero
      blockers — a silent miscompile, proven by backward slice). The
      versions expose the genuinely dynamic add (input_ptr + K, no
-     range policy), and the pipeline now refuses loudly instead of
-     emitting the stale fold. Acceptance needs a uint range policy;
-     that is out of scope for FU1. *)
-  assert_contains "source runtime STRING POINTER irsource is refused"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source runtime STRING POINTER refusal names uint range policy"
+     range policy), and the pipeline refused loudly instead of
+     emitting the stale fold. R7 GUARD-RANGE pins the range policy, so
+     the genuinely dynamic add now emits under exact-or-abort. *)
+  assert_contains "source runtime STRING POINTER irsource is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_not_contains "source runtime STRING POINTER pins uint range policy"
     "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
     official_text;
+  assert_contains "source runtime STRING POINTER emits dynamic add"
+    {|"op": "add"|} official_text;
+  assert_contains "source runtime STRING POINTER emits range abort"
+    {|"op": "constrain_bits"|} official_text;
   assert_not_contains "source runtime STRING POINTER avoids pointer blocker"
     "official-irsource-source-string-pointer-not-lowered" official_text;
   assert_not_contains "source runtime STRING POINTER avoids dynamic pointer blocker"
@@ -69826,18 +69872,20 @@ let test_fu1_map_handle_blocked _ =
     blocked;
   assert_not_contains "no versioned names" "@v" draft_string
 
-(* M3 kept refusal, enforced per family: the source-shape layer pins
-   exactly the guard code (nothing else blocks there); the IrSource
-   candidate stays withheld with the guard + uint range policy present;
-   the text candidate stays ready with a clean scope (wire-model sound). *)
-let assert_fu1_refusal name guard_code =
+(* R7 GUARD-RANGE (was: FU1 M3 kept refusal): the source-shape layer
+   still pins exactly the guard code (fail-closed default, never
+   deleted); the IrSource candidate now EMITS — the guard lowers to a
+   genuine conditional assert (promotion) and Uint +/* are pinned
+   exact-or-abort. Per family: Ready, zero blockers, path present, text
+   ready with a clean scope. *)
+let assert_fu1_emission name guard_code =
   let ir = fu1_ir_of_golden name in
   let shape_blockers =
     Cabol_midnight.Direct_zkir_emit
     .official_ir_source_source_shape_blockers_by_circuit ir
   in
   assert_equal ~msg:(name ^ " single circuit") 1 (List.length shape_blockers);
-  assert_equal ~msg:(name ^ " source-shape refusal") [ guard_code ]
+  assert_equal ~msg:(name ^ " source-shape guard code kept") [ guard_code ]
     (List.assoc "run" shape_blockers);
   let official = Cabol_midnight.Direct_zkir_emit.official_text_json ir in
   let circuits = fu1_jlist "circuits" official in
@@ -69847,21 +69895,13 @@ let assert_fu1_refusal name guard_code =
   let jbool field json =
     match r7_json_field field json with Some (`Bool b) -> b | _ -> false
   in
-  assert_equal ~msg:(name ^ " IrSource not ready") false
+  assert_equal ~msg:(name ^ " IrSource ready") true
     (jbool "officialIrSourceJsonCandidateReady" circuit);
-  assert_equal ~msg:(name ^ " IrSource path withheld") None
-    (match r7_json_field "officialIrSourceJsonCandidatePath" circuit with
-    | None | Some `Null -> None
-    | Some value -> Some value);
-  let ir_blockers =
-    fu1_jstrs "officialIrSourceJsonCandidateBlockers" circuit
-  in
-  assert_bool (name ^ " guard blocks IrSource")
-    (List.mem guard_code ir_blockers);
-  assert_bool (name ^ " uint range policy blocks IrSource")
-    (List.mem
-       "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
-       ir_blockers);
+  (match r7_json_field "officialIrSourceJsonCandidatePath" circuit with
+  | Some (`String _) -> ()
+  | _ -> assert_failure (name ^ " IrSource path missing"));
+  assert_equal ~msg:(name ^ " IrSource blockers empty") []
+    (fu1_jstrs "officialIrSourceJsonCandidateBlockers" circuit);
   assert_equal ~msg:(name ^ " text candidate ready") true
     (jbool "officialTextCandidateReady" circuit);
   (match r7_json_field "officialTextCandidateValidation" circuit with
@@ -69871,15 +69911,15 @@ let assert_fu1_refusal name guard_code =
   | None -> assert_failure (name ^ " lacks text validation"))
 
 let test_fu1_refusal_varying _ =
-  assert_fu1_refusal "r7_dyn_varying"
+  assert_fu1_emission "r7_dyn_varying"
     "official-irsource-source-perform-varying-dynamic-unroll-not-lowered"
 
 let test_fu1_refusal_until _ =
-  assert_fu1_refusal "r7_dyn_until"
+  assert_fu1_emission "r7_dyn_until"
     "official-irsource-source-perform-until-dynamic-unroll-not-lowered"
 
 let test_fu1_refusal_if_defer _ =
-  assert_fu1_refusal "r7_dyn_if_defer"
+  assert_fu1_emission "r7_dyn_if_defer"
     "official-irsource-source-perform-until-dynamic-unroll-not-lowered"
 
 let fu1_observed_pointer_source =
@@ -69909,10 +69949,13 @@ ENTRY-POINT RUN USING DELIM INPUT-PTR.
 END CONTRACT STRING-POINTER-OBSERVED.
 |}
 
-(* The pre-fix miscompile witness (dossier §9): twice-assigned PTR
-   whose advance is observed. Pre-fix this returned constant 6 for
-   every INPUT-PTR with Ready=true and zero blockers; post-fix the
-   pipeline refuses loudly on the true gap (dynamic uint add). *)
+(* The pre-fix miscompile witness (FU1 dossier §9): twice-assigned PTR
+   whose advance is observed. Pre-FU1 this returned constant 6 for every
+   INPUT-PTR (stale fold, Ready=true — a silent miscompile); FU1 refused
+   loudly on the true gap (dynamic uint add, no range policy). R7
+   GUARD-RANGE pins the policy, so it now emits the genuinely dynamic
+   add under exact-or-abort: Ready with an `add` + `constrain_bits`
+   pair (never the stale constant fold). *)
 let test_fu1_observed_pointer_refused _ =
   let program =
     parse_source ~filename:"fu1_observed_pointer.cabol"
@@ -69929,13 +69972,15 @@ let test_fu1_observed_pointer_refused _ =
   let ready =
     match r7_json_field "officialIrSourceJsonCandidateReady" circuit with
     | Some (`Bool b) -> b
-    | _ -> true
+    | _ -> false
   in
-  assert_equal ~msg:"observed pointer IrSource refused" false ready;
-  assert_bool "observed pointer refusal names uint range policy"
-    (List.mem
-       "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
-       (fu1_jstrs "officialIrSourceJsonCandidateBlockers" circuit))
+  assert_equal ~msg:"observed pointer IrSource ready" true ready;
+  assert_equal ~msg:"observed pointer blockers empty" []
+    (fu1_jstrs "officialIrSourceJsonCandidateBlockers" circuit);
+  let rendered = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "observed pointer emits dynamic add" {|"op": "add"|} rendered;
+  assert_contains "observed pointer emits range abort" {|"op": "constrain_bits"|}
+    rendered
 
 let midnight_fu1_value_wires_tests =
   [
@@ -69949,10 +69994,216 @@ let midnight_fu1_value_wires_tests =
     "FU1 zero churn bytes" >:: test_fu1_zero_churn_bytes;
     "FU1 branch write blocked" >:: test_fu1_branch_write_blocked;
     "FU1 map handle blocked" >:: test_fu1_map_handle_blocked;
-    "FU1 refusal varying" >:: test_fu1_refusal_varying;
-    "FU1 refusal until" >:: test_fu1_refusal_until;
-    "FU1 refusal if-defer" >:: test_fu1_refusal_if_defer;
-    "FU1 observed pointer refused" >:: test_fu1_observed_pointer_refused;
+    "FU1 emission varying" >:: test_fu1_refusal_varying;
+    "FU1 emission until" >:: test_fu1_refusal_until;
+    "FU1 emission if-defer" >:: test_fu1_refusal_if_defer;
+    "FU1 observed pointer emits" >:: test_fu1_observed_pointer_refused;
+  ]
+
+(* R7 GUARD-RANGE: structural pins on the newly Ready loop families —
+   the guard trap is present (assert, inverted condition, guard-branch
+   provenance — never elided), every dynamic Uint add carries its
+   64-bit abort adjacently, and declaration seeds bind. Plus
+   fail-closed pins for shapes the WO deliberately leaves refused. *)
+let gr_jstr field json =
+  match r7_json_field field json with Some (`String s) -> s | _ -> ""
+
+let gr_jint field json =
+  match r7_json_field field json with
+  | Some (`Int n) -> n
+  | Some (`Intlit s) -> Option.value (int_of_string_opt s) ~default:(-1)
+  | _ -> -1
+
+let gr_circuit_of_golden name =
+  let ir = fu1_ir_of_golden name in
+  let official = Cabol_midnight.Direct_zkir_emit.official_text_json ir in
+  let circuits = fu1_jlist "circuits" official in
+  assert_equal ~msg:(name ^ " single official circuit") 1
+    (List.length circuits);
+  List.hd circuits
+
+let gr_instructions circuit =
+  match r7_json_field "officialIrSourceJsonCandidate" circuit with
+  | Some ir -> fu1_jlist "instructions" ir
+  | None -> assert_failure "IrSource candidate missing"
+
+let gr_op_has_output = function
+  | "assert" | "constrain_bits" | "declare_pub_input" | "pi_skip" | "output" ->
+      false
+  | _ -> true
+
+(* Memory-model mirror: inputs occupy 0..num_inputs-1; each
+   output-producing instruction appends exactly one slot. *)
+let gr_output_slot_per_instruction ~num_inputs instructions =
+  let _, slots =
+    List.fold_left
+      (fun (next, acc) instruction ->
+        if gr_op_has_output (gr_jstr "op" instruction) then
+          (next + 1, Some next :: acc)
+        else (next, None :: acc))
+      (num_inputs, []) instructions
+  in
+  List.rev slots
+
+let assert_guard_range_family name ~asserts ~adds ~seeds =
+  let circuit = gr_circuit_of_golden name in
+  let num_inputs = gr_jint "officialIrSourceJsonCandidateNumInputs" circuit in
+  let instructions = gr_instructions circuit in
+  let slots = gr_output_slot_per_instruction ~num_inputs instructions in
+  let slot_op = Hashtbl.create 1024 in
+  List.iter2
+    (fun instruction slot ->
+      match slot with
+      | None -> ()
+      | Some slot -> Hashtbl.replace slot_op slot (gr_jstr "op" instruction))
+    instructions slots;
+  let ops =
+    List.map (fun instruction -> gr_jstr "op" instruction) instructions
+  in
+  let count op =
+    List.length (List.filter (fun candidate -> candidate = op) ops)
+  in
+  assert_equal ~msg:(name ^ " assert count") asserts (count "assert");
+  assert_equal ~msg:(name ^ " add count") adds (count "add");
+  (* Every add is immediately followed by constrain_bits(var=its own
+     output, bits=64): the exact-or-abort pin, mechanically adjacent. *)
+  let indexed = List.combine instructions slots in
+  let adds_seen = ref 0 in
+  let rec walk = function
+    | [] | [ _ ] -> ()
+    | (instruction, slot) :: (((next, _) :: _) as rest) ->
+        (if gr_jstr "op" instruction = "add" then (
+           incr adds_seen;
+           assert_equal ~msg:(name ^ " add followed by constrain_bits")
+             "constrain_bits" (gr_jstr "op" next);
+           assert_equal ~msg:(name ^ " abort targets add output") slot
+             (Some (gr_jint "var" next));
+           assert_equal ~msg:(name ^ " abort width 64") 64
+             (gr_jint "bits" next)));
+        walk rest
+  in
+  walk indexed;
+  assert_equal ~msg:(name ^ " adds audited") adds !adds_seen;
+  (* Every assert guards an inverted guard-branch condition. *)
+  List.iter
+    (fun instruction ->
+      if gr_jstr "op" instruction = "assert" then (
+        let cond = gr_jint "cond" instruction in
+        assert_equal ~msg:(name ^ " assert cond is inverted") (Some "not")
+          (Hashtbl.find_opt slot_op cond)))
+    instructions;
+  (* Map provenance: every assert comes from a wire.branch. *)
+  (match r7_json_field "officialIrSourceJsonCandidateMap" circuit with
+  | None -> assert_failure (name ^ " IrSource map missing")
+  | Some map -> (
+      let mappings = fu1_jlist "instructionMappings" map in
+      let assert_mappings =
+        List.filter
+          (fun mapping -> gr_jstr "op" mapping = "assert")
+          mappings
+      in
+      assert_equal ~msg:(name ^ " mapped asserts") asserts
+        (List.length assert_mappings);
+      List.iter
+        (fun mapping ->
+          assert_equal ~msg:(name ^ " assert from guard branch")
+            "wire.branch" (gr_jstr "wireOpcode" mapping))
+        assert_mappings;
+      (* Declaration seeds bound in the memory layout. *)
+      let layout = fu1_jlist "memoryLayout" map in
+      let bound_wires =
+        List.map (fun row -> gr_jstr "wireId" row) layout
+      in
+      List.iter
+        (fun seed ->
+          assert_bool (name ^ " seed " ^ seed ^ " bound")
+            (List.mem seed bound_wires))
+        seeds))
+
+let test_guard_range_varying _ =
+  assert_guard_range_family "r7_dyn_varying" ~asserts:2 ~adds:1024
+    ~seeds:[ "wire-0004"; "wire-0005" ]
+
+let test_guard_range_until _ =
+  assert_guard_range_family "r7_dyn_until" ~asserts:1 ~adds:511
+    ~seeds:[ "wire-0002" ]
+
+let test_guard_range_if_defer _ =
+  assert_guard_range_family "r7_dyn_if_defer" ~asserts:1 ~adds:1022
+    ~seeds:[ "wire-0002"; "wire-0003" ]
+
+let guard_range_dynamic_subtract_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GUARD-RANGE-DYNAMIC-SUBTRACT.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LEFT-VALUE PIC 9.
+   05 RIGHT-VALUE PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LEFT-VALUE RIGHT-VALUE.
+    COMPUTE RESULT-VALUE = LEFT-VALUE - RIGHT-VALUE.
+    GOBACK RETURNING RESULT-VALUE.
+END CONTRACT GUARD-RANGE-DYNAMIC-SUBTRACT.
+|}
+
+(* Fail-closed: subtract is NOT covered by the M3 pin (add and mul
+   only) — a genuinely dynamic subtract still refuses with the honest
+   range-policy reason, never silently emits field arithmetic. *)
+let test_guard_range_subtract_refused _ =
+  let program =
+    parse_source ~filename:"guard_range_dynamic_subtract.cabol"
+      guard_range_dynamic_subtract_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"subtract lowers without diagnostics" [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "subtract irsource refused"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "subtract refusal names range policy"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
+    official_text;
+  assert_not_contains "subtract emits no field arithmetic" {|"op": "add"|}
+    official_text
+
+(* Fail-closed: mixed-width Uint add (Uint<64> + Uint<32>) refuses with
+   the honest width-mismatch reason — the exact pin covers uniform
+   widths only. Unreachable from CABOL source today (all pictures lower
+   to Uint<64>), so this drives the synthetic encoder-input path. *)
+let test_guard_range_width_mismatch_refused _ =
+  let encoder_input =
+    binary_op_encoder_input ~contract:"BINARY-UINT-ARITHMETIC-MIXED"
+      ~circuit:"binary_uint_arithmetic_mixed"
+      ~source_name:"BINARY-UINT-ARITHMETIC-MIXED" ~return_type:"Uint<64>"
+      ~operator:"add" ~operator_kind:"add" ~left_type:"Uint<64>"
+      ~right_type:"Uint<32>" ~expression_type:"Uint<64>"
+      ~output_wire_type:"Uint<64>" ()
+  in
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "mixed-width add blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "mixed-width add names width mismatch"
+    "official-irsource-binary-op-uint-arithmetic-width-mismatch"
+    ir_source_validation;
+  assert_not_contains "mixed-width add avoids stale policy reason"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
+    ir_source_validation
+
+let midnight_guard_range_tests =
+  [
+    "GR varying structure" >:: test_guard_range_varying;
+    "GR until structure" >:: test_guard_range_until;
+    "GR if-defer structure" >:: test_guard_range_if_defer;
+    "GR subtract refused" >:: test_guard_range_subtract_refused;
+    "GR width mismatch refused" >:: test_guard_range_width_mismatch_refused;
   ]
 
 (* MZK-O R9: synthetic IrSource circuits driving
@@ -73065,6 +73316,7 @@ let suite =
          "loop temp wiring (MZK-O R7)" >::: midnight_mzk_o_r7_tests;
          "checked Uint casts (FU2)" >::: midnight_fu2_compact_typing_tests;
          "SSA value wires (FU1)" >::: midnight_fu1_value_wires_tests;
+         "R7 guard-range" >::: midnight_guard_range_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"

@@ -933,6 +933,7 @@ type ir_source_emit_context = {
   mutable working_branch_selection_lowered : bool;
   mutable working_branch_search_selection_lowered : bool;
   mutable working_branch_unlowered_mutable_selection_seen : bool;
+  mutable reject_guard_assert_lowered : bool;
   mutable blockers : string list;
   wire_epochs : (string, int) Hashtbl.t;
   mutable skipped_epoch : int;

@@ -4150,6 +4150,12 @@ type ir_source_emit_context = {
   mutable working_branch_selection_lowered : bool;
   mutable working_branch_search_selection_lowered : bool;
   mutable working_branch_unlowered_mutable_selection_seen : bool;
+  (* R7 guard-range (M2): set when a reject-arm guard branch lowers to a
+     genuine conditional assert (lower_branch_reject_guard_instruction or
+     lower_branch_return_reject_instruction). Gates promotion of the
+     perform-dynamic source-shape blockers: they lift only when the
+     overflow trap was actually emitted, never by deletion. *)
+  mutable reject_guard_assert_lowered : bool;
   mutable blockers : string list;
   (* MZK-O R9: dependency-driven worklist state. [wire_epochs] bumps on
      every per-wire fact write (indices/uint-range/byte-constant);
@@ -4186,6 +4192,7 @@ let make_ir_source_context ~num_inputs ~search_index_compacts =
     working_branch_selection_lowered = false;
     working_branch_search_selection_lowered = false;
     working_branch_unlowered_mutable_selection_seen = false;
+    reject_guard_assert_lowered = false;
     blockers = [];
     wire_epochs = Hashtbl.create 32;
     skipped_epoch = 0;
@@ -4398,6 +4405,21 @@ let emit_not ?source_instruction ctx ~a =
   let index = reserve_memory_indices ctx 1 |> List.hd in
   add_ir_source_instruction ?source_instruction ctx
     (`Assoc [ ("op", `String "not"); ("a", `Int a) ]);
+  index
+
+(* R7 guard-range (M3): field arithmetic used ONLY under the exact-or-abort
+   pin (lower_exact_uint_arithmetic_instruction): the result wire always
+   gets constrain_bits to the declared Uint width, so overflow aborts. *)
+let emit_add ?source_instruction ctx ~a ~b =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc [ ("op", `String "add"); ("a", `Int a); ("b", `Int b) ]);
+  index
+
+let emit_mul ?source_instruction ctx ~a ~b =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc [ ("op", `String "mul"); ("a", `Int a); ("b", `Int b) ]);
   index
 
 let emit_boolean_and ?source_instruction ctx indices =
@@ -5103,9 +5125,36 @@ let initialize_proof_inputs ctx circuit =
     emit_pi_skip ctx guard (List.length !public_input_indices));
   !next_input_index
 
-let initialize_constant_wire ctx circuit (wire : wire) =
+(* R7 guard-range (M4 seed fix): a working-role wire carrying a VALUE-clause
+   constant with NO producer (the R7 unroller's loop seeds, e.g. IDX VALUE 0)
+   is bound at init exactly like a Constant wire. Both oracles agree this is
+   the wire's value: Lane E initializes working storage from declarations,
+   and the compact route declares the VALUE as the initializer. The
+   producer-less gate is load-bearing: a produced wire's binding belongs to
+   its producer (pre-binding would alias it). Working wires without a
+   constant, or with a producer, are untouched and still fail closed.
+   Seed binding NEVER blocks: if the seed constant is unparseable (e.g. a
+   structured OCCURS default), binding is skipped and the wire stays
+   unbound — exactly the pre-fix behavior (refused only if read). This is
+   sound because every error path below is emission-free (bind_* and
+   set_wire_memory run only under Ok); dropping seed-induced blockers
+   therefore restores the old state precisely. *)
+type constant_wire_mode = Bind_constant | Bind_seed | Bind_skip
+
+let constant_wire_mode circuit (wire : wire) =
   match wire.role with
-  | Some Constant -> (
+  | Some Constant -> Bind_constant
+  | Some Working -> (
+      match wire.constant_value with
+      | None -> Bind_skip
+      | Some _ ->
+          if wire_producers circuit wire.wire_id = [] then Bind_seed
+          else Bind_skip)
+  | _ -> Bind_skip
+
+let initialize_constant_wire ctx circuit (wire : wire) =
+  let bind () =
+    (
       let bind_scalar_bytes width bytes =
         let index = emit_load_imm ctx (hex_of_bytes bytes) in
         set_wire_memory ctx ~binding_kind:"constant" circuit wire.wire_id
@@ -5180,7 +5229,18 @@ let initialize_constant_wire ctx circuit (wire : wire) =
       | None ->
           add_ir_source_blocker ctx
             "official-irsource-constant-type-unsupported")
-  | _ -> ()
+  in
+  match constant_wire_mode circuit wire with
+  | Bind_skip -> ()
+  | Bind_constant -> bind ()
+  | Bind_seed ->
+      let blockers_before = List.length ctx.blockers in
+      bind ();
+      if List.length ctx.blockers > blockers_before then
+        ctx.blockers <-
+          List.filteri
+            (fun index _ -> index < blockers_before)
+            ctx.blockers
 
 let initialize_constants ctx circuit =
   List.iter (initialize_constant_wire ctx circuit) circuit.wires
@@ -7613,10 +7673,69 @@ let lower_constant_uint_arithmetic_instruction ctx circuit instruction payload
                   output_wire_id output_widths [ output_index ]);
           true)
 
+(* R7 guard-range (M3): exact-or-abort pin (FU2 semantics) for Uint +/*.
+   Field Add/Mul are exact iff the true result cannot wrap the ~253-bit
+   scalar field: add needs output bits <= 252, mul needs <= 126. Shapes
+   within bounds lower (lower_exact_uint_arithmetic_instruction); every
+   other arithmetic shape keeps an honest fail-closed blocker. *)
+let uint_arithmetic_exact_field_safe_limit = function
+  | "add" -> 252
+  | "multiply" -> 126
+  | _ -> 0
+
+type uint_arithmetic_exact_shape =
+  | Uint_exact_lowerable of { bits : int }
+  | Uint_exact_over_width
+  | Uint_exact_width_mismatch
+  | Uint_exact_legacy
+
+let uint_arithmetic_exact_shape payload circuit ~op ~left_wire_id
+    ~right_wire_id ~output_wire_id =
+  match uint_arithmetic_operator_canonical op with
+  | Some (("add" | "multiply") as canonical) -> (
+      let left_type =
+        payload_type_or_wire_type payload "leftType" circuit left_wire_id
+      in
+      let right_type =
+        payload_type_or_wire_type payload "rightType" circuit right_wire_id
+      in
+      let output_type =
+        payload_type_or_wire_type payload "expressionType" circuit
+          output_wire_id
+      in
+      match
+        ( uint_bits_of_type left_type,
+          uint_bits_of_type right_type,
+          uint_bits_of_type output_type )
+      with
+      | Some left_bits, Some right_bits, Some output_bits
+        when left_bits = right_bits && right_bits = output_bits ->
+          if output_bits <= uint_arithmetic_exact_field_safe_limit canonical
+          then Uint_exact_lowerable { bits = output_bits }
+          else Uint_exact_over_width
+      | Some _, Some _, Some _ -> Uint_exact_width_mismatch
+      | _ -> Uint_exact_legacy)
+  | _ -> Uint_exact_legacy
+
+let uint_arithmetic_width_mismatch_blocker =
+  "official-irsource-binary-op-uint-arithmetic-width-mismatch"
+
+let uint_arithmetic_width_unsupported_blocker =
+  "official-irsource-binary-op-uint-arithmetic-width-unsupported"
+
 let uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
     ~right_wire_id ~output_wire_id =
   match uint_arithmetic_operator_canonical op with
   | None -> None
+  | Some (("add" | "multiply") as canonical) -> (
+      match
+        uint_arithmetic_exact_shape payload circuit ~op:canonical
+          ~left_wire_id ~right_wire_id ~output_wire_id
+      with
+      | Uint_exact_lowerable _ -> None
+      | Uint_exact_over_width -> Some uint_arithmetic_width_unsupported_blocker
+      | Uint_exact_width_mismatch -> Some uint_arithmetic_width_mismatch_blocker
+      | Uint_exact_legacy -> None)
   | Some canonical ->
       let left_type =
         payload_type_or_wire_type payload "leftType" circuit left_wire_id
@@ -7879,6 +7998,86 @@ let lower_bounded_uint64_subtract_delta_instruction ctx circuit instruction payl
         | _ -> false)
   | _ -> false
 
+(* R7 guard-range (M3): exact-or-abort Uint +/* lowering. Strict type
+   getters (payload/wire disagreement refuses with the mismatch reason);
+   uniform Uint shapes within the field-safe limit emit field Add/Mul +
+   constrain_bits on the result. In-range values compute exactly (no
+   field wrap possible); overflow aborts (upstream preprocess bails on
+   the bit bound; synthesis asserts it). Returns the result index, or
+   None after recording an honest blocker. *)
+let lower_exact_uint_arithmetic_instruction ctx circuit instruction payload
+    ~op ~left_wire_id ~right_wire_id ~output_wire_id ~left_index
+    ~right_index ~output_widths =
+  match uint_arithmetic_operator_canonical op with
+  | Some (("add" | "multiply") as canonical) -> (
+      match
+        ( binary_left_type payload circuit left_wire_id,
+          binary_right_type payload circuit right_wire_id,
+          binary_result_type payload circuit output_wire_id )
+      with
+      | Error reason, _, _ | _, Error reason, _ | _, _, Error reason ->
+          add_ir_source_blocker ctx reason;
+          None
+      | Ok left_type, Ok right_type, Ok output_type -> (
+          match
+            ( uint_bits_of_type left_type,
+              uint_bits_of_type right_type,
+              uint_bits_of_type output_type )
+          with
+          | Some left_bits, Some right_bits, Some output_bits
+            when left_bits = right_bits && right_bits = output_bits ->
+              if
+                output_bits
+                > uint_arithmetic_exact_field_safe_limit canonical
+              then (
+                add_ir_source_blocker ctx
+                  uint_arithmetic_width_unsupported_blocker;
+                None)
+              else if output_widths <> [ output_bits / 8 ] then (
+                add_ir_source_blocker ctx
+                  uint_arithmetic_width_mismatch_blocker;
+                None)
+              else
+                let result_index =
+                  match canonical with
+                  | "add" ->
+                      emit_add ~source_instruction:instruction ctx ~a:left_index
+                        ~b:right_index
+                  | _ ->
+                      emit_mul ~source_instruction:instruction ctx ~a:left_index
+                        ~b:right_index
+                in
+                emit_constrain_bits ctx result_index output_bits;
+                Some result_index
+          | Some _, Some _, Some _ ->
+              add_ir_source_blocker ctx
+                uint_arithmetic_width_mismatch_blocker;
+              None
+          | _ -> (
+              match
+                uint_arithmetic_policy_blocker payload circuit ~op
+                  ~left_wire_id ~right_wire_id ~output_wire_id
+              with
+              | Some blocker ->
+                  add_ir_source_blocker ctx blocker;
+                  None
+              | None ->
+                  add_ir_source_blocker ctx
+                    ("official-irsource-binary-op-unsupported:" ^ op);
+                  None)))
+  | _ -> (
+      match
+        uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
+          ~right_wire_id ~output_wire_id
+      with
+      | Some blocker ->
+          add_ir_source_blocker ctx blocker;
+          None
+      | None ->
+          add_ir_source_blocker ctx
+            ("official-irsource-binary-op-unsupported:" ^ op);
+          None)
+
 let lower_binary_op_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -8037,6 +8236,11 @@ let lower_binary_op_instruction ctx circuit instruction =
                               Some
                                 (emit_not ~source_instruction:instruction ctx
                                    ~a:less_index))
+                      | "add" | "+" | "multiply" | "*" ->
+                          lower_exact_uint_arithmetic_instruction ctx circuit
+                            instruction payload ~op ~left_wire_id
+                            ~right_wire_id ~output_wire_id ~left_index
+                            ~right_index ~output_widths
                       | unsupported ->
                           (match
                              uint_arithmetic_policy_blocker payload circuit
@@ -9507,6 +9711,7 @@ let lower_branch_reject_guard_instruction ctx circuit instruction =
                         ~a:condition_index
                   in
                   emit_assert ~source_instruction:instruction ctx assertion_index;
+                  ctx.reject_guard_assert_lowered <- true;
                   refine_uint_range_from_branch_reject_guard ctx circuit
                     condition_wire_id ~assertion_matches_condition;
                   true)))
@@ -10422,6 +10627,7 @@ let lower_branch_return_reject_instruction ctx circuit instruction =
                       in
                       emit_assert ~source_instruction:instruction ctx
                         assertion_index;
+                      ctx.reject_guard_assert_lowered <- true;
                       (match
                          wire_by_id_tables (dependency_tables circuit)
                            arm.branch_return_reject_return_wire_id
@@ -10701,12 +10907,31 @@ let source_shape_blocker_promoted_by_working_branch_selection ctx blocker =
               ctx.blockers)
   | _ -> false
 
+(* R7 guard-range (M2): the perform-dynamic unroll blockers lift ONLY
+   when a reject-arm guard lowered to a genuine conditional assert during
+   this circuit's lowering (reject_guard_assert_lowered) and no
+   branch-arm-shape refusal was recorded. Readiness still requires the
+   FULL blocker set to be empty, so a guard whose condition never bound
+   (defer/classify path) or any other unlowered shape keeps the circuit
+   refused. This is the revisit the R7-FOLLOWUP M3 comment allowed:
+   guard lowering + range policy present, never deletion. *)
+let source_shape_blocker_promoted_by_reject_guard ctx blocker =
+  match blocker with
+  | "official-irsource-source-perform-varying-dynamic-unroll-not-lowered"
+  | "official-irsource-source-perform-until-dynamic-unroll-not-lowered" ->
+      ctx.reject_guard_assert_lowered
+      && not
+           (string_list_contains "official-irsource-branch-arm-shape-unsupported"
+              ctx.blockers)
+  | _ -> false
+
 let filter_promoted_source_shape_blockers ctx blockers =
   blockers
   |> List.filter (fun blocker ->
          not
            (source_shape_blocker_promoted_by_working_branch_selection ctx
-              blocker))
+              blocker
+           || source_shape_blocker_promoted_by_reject_guard ctx blocker))
 
 let expression_producer_for_wire circuit wire_id =
   wire_producers circuit wire_id
@@ -13387,19 +13612,18 @@ let official_ir_source_source_shape_blockers_for_circuit
     || has "perform-until-dynamic"
   in
   let add condition blocker acc = if condition then blocker :: acc else acc in
-  (* R7-FOLLOWUP (M3 decision, kept refusal): the unroll-limit guard trap
-     (If (active && !until) [Reject], midnight_ir.ml
-     dynamic_loop_overflow_check) has no IrSource lowering — a branch-arm
-     Reject is skipped (lower_ir_source_instruction, Wire_reject case)
-     and guard-shaped branches are refused
-     (official-irsource-branch-arm-shape-unsupported) — so lifting
-     these two blockers would silently drop the overflow trap. The
-     R7 value wires themselves are SSA-sound since FU1 (draft
-     value-versioning; exec convergence green); the remaining gaps
-     are this guard plus the unpinned Uint-add range policy
-     (official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned).
-     Revisit only with a guard lowering + range policy, never by
-     deleting these lines. *)
+  (* R7-FOLLOWUP (M3 decision, kept refusal at the time): the
+     unroll-limit guard trap (If (active && !until) [Reject],
+     midnight_ir.ml dynamic_loop_overflow_check) had no IrSource
+     lowering, so lifting these two blockers would silently drop the
+     overflow trap. R7 GUARD-RANGE (M2+M3) is the allowed revisit: the
+     guard now lowers to a genuine conditional assert
+     (lower_branch_reject_guard_instruction, M1 abort idiom) and Uint
+     +/* are pinned exact-or-abort. The blockers below are KEPT as the
+     fail-closed default; they lift only via
+     source_shape_blocker_promoted_by_reject_guard (assert actually
+     emitted + no branch-arm-shape refusal + otherwise blocker-free).
+     Never delete these lines. *)
   []
   |> add (has "perform-varying-dynamic")
        "official-irsource-source-perform-varying-dynamic-unroll-not-lowered"

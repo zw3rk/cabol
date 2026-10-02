@@ -381,8 +381,24 @@ representation (explorer links keyed on SDK ids 404 — verify by
 block height + contract address instead); dust accrual makes fee
 deltas upper-bound-only. R7-on-direct lane (guard-trap IrSource
 lowering + Uint exact-or-abort range policy, dossier
-`midnight-r7-irsource-guard-range-2026-10-02/`) dispatched 2026-10-02,
-in progress. Remaining: second-family parity (flip gate b); flip
+`midnight-r7-irsource-guard-range-2026-10-02/`) RESOLVED 2026-10-02:
+the guard trap promotes to genuine `Assert(!cond)` (upstream-cited
+idiom, ledger-8 `b355195` / zkir 2.1.0 — no Abort opcode exists) via a
+promotion predicate that keeps the FU1 blockers fail-closed unless the
+assert actually emitted; Uint `+`/`*` pinned exact-or-abort (field
+arith + adjacent `constrain_bits`, add w≤252/mul w≤126;
+subtract/divide/mixed-width stay refused honestly); all three loop
+families now IrSource Ready with zero blockers, guard asserts present
+with inverted conditions + guard-branch map provenance (never elided),
+every add's 64-bit abort mechanically adjacent (1024/511/1022
+controller-audited); declaration seeds bound at init (never-blocking);
+official `jsonIrToBinary` + `zkir compile` accept all three (two
+serializer implementations byte-agree; controller re-ran `zkir
+compile` → byte-identical keys); exec-IR byte-identical ×3 (9/9
+convergence authority stands); `r7_inspect_tally` flipped Ready as a
+bonus; suite 750/750 both configs (mus) + controller re-ran the
+GR/FU1/FU2/R7 groups green and audited probe artifacts independently.
+Remaining: second-family parity (flip gate b); flip
 decision deferred by user, scheduled after R7-on-direct lands.
 
 - **Supported source shapes** (golden families):

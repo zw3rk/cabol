@@ -190,7 +190,7 @@ and orders the flip.
 - **S6 target-evolution buffer:** out of scope for this line ("needs
   v3/ledger-8"); folds into the retarget round when policy unfreezes.
 
-## 6. R7 unrolled PERFORM loops never converge — RESOLVED exec-side 2026-10-01 (ZKIR-side evidence blocked by §8)
+## 6. R7 unrolled PERFORM loops never converge — RESOLVED exec-side 2026-10-01 (direct-path IrSource RESOLVED 2026-10-02 per §8; ZKIR-side comparison evidence still blocked by the upstream compactc depth wall, §8)
 
 **Was:** the unrolled `PERFORM VARYING`/`UNTIL` exec-IR never converged
 for ANY inputs — the UNTIL test sampled `idx` before the `FROM start`
@@ -258,7 +258,7 @@ material as part of the G4 full-cycle gate. Review-process lesson
 recorded in Lane P: gate acceptance is per-circuit, no
 green-by-assumption.
 
-## 8. R7 follow-ups (2026-10-01: FU1 + FU2 RESOLVED; depth wall + guard-trap lowering OPEN)
+## 8. R7 follow-ups (2026-10-02: FU1 + FU2 + guard-range RESOLVED; compactc depth wall OPEN, upstream)
 
 The §6 fix made the exec-IR for unrolled PERFORM loops correct, with
 both defects midnight-local. Two follow-ups were filed; their state now:
@@ -283,9 +283,41 @@ both defects midnight-local. Two follow-ups were filed; their state now:
   6 for every input with `Ready=true` and zero blockers — now refuses
   loudly; controller independently re-confirmed the pre-fix acceptance
   via a stash-isolated control compile. **Remaining blocker for
-  flipping R7 families to the direct path:** a guard-trap IrSource
-  lowering + a pinned Uint-add range policy (recorded here; no WO
-  dispatched yet).
+  flipping R7 families to the direct path:** RESOLVED 2026-10-02 by
+  the guard-range lane (next bullet).
+- **R7-GUARD-RANGE — guard-trap IrSource promotion + Uint range policy
+  pinned (RESOLVED 2026-10-02, dossier
+  `lode/critical-review/midnight-r7-irsource-guard-range-2026-10-02/`).**
+  M1 found the canonical upstream idioms in the pinned trees (ledger-8
+  `b355195`, zkir 2.1.0): there is no Abort opcode — the trap idiom is
+  `Assert { cond }` (`zkir/src/ir.rs:204-211`; violated assert bails in
+  preprocess `ir_vm.rs:323-327` and becomes `assert_non_zero` in
+  synthesis `:606`, failing BOTH `/check` and `/prove`), and the range
+  idiom is `ConstrainBits` (`ir.rs:223-231`, `ir_vm.rs:268-292`,
+  `:630-635`). M2: the emitter already lowered reject-arm guards to
+  `Assert(!cond)`; what refused the R7 families was the FU1
+  source-shape blockers, which now lift ONLY via a promotion predicate
+  requiring an actually-emitted conditional assert in THIS circuit +
+  no branch-arm-shape refusal + otherwise empty blocker set (fail-closed
+  default kept, never deleted). M3: Uint `+`/`*` pinned exact-or-abort
+  (FU2 semantics) — field `Add`/`Mul` + adjacent
+  `constrain_bits(result, w)`; field-safe limits add w≤252, mul w≤126;
+  subtract/divide/non-uniform/over-width keep honest fail-closed
+  blockers. M4: all three loop families now IrSource **Ready, zero
+  blockers** (guard asserts present with inverted conditions and
+  guard-branch map provenance — never elided; every add's abort
+  mechanically adjacent, 1024/511/1022 audited); declaration seeds
+  (producer-less VALUE wires) now bound at init, never-blocking; the
+  FU1 §5 cascade (`wire-memory-unbound`, `dependency-cycle`) cleared
+  as diagnosed; official `jsonIrToBinary` + `zkir compile` keygen
+  accept all three (two serializer implementations byte-agree);
+  exec-IR byte-identical ×3 (9/9 convergence authority stands);
+  `r7_inspect_tally` flipped Ready as a bonus to the same bar; product
+  gate stays `blocked-no-public-official-zkir-contract` (pre-existing).
+  M5: suite 750/750 both configs (controller re-verified: M1 citations
+  exact, guard asserts + adjacency + counts audited independently on
+  probe artifacts, exec-IR `cmp` clean ×3, `zkir compile` re-run
+  byte-identical keys, GR/FU1/FU2/R7 groups re-run green).
 - **R7-FOLLOWUP-2 — compact emitter Uint arithmetic typing (RESOLVED
   2026-10-01, dossier
   `lode/critical-review/midnight-r7-followup2-compact-typing-2026-10-01/`).**
@@ -333,10 +365,12 @@ both defects midnight-local. Two follow-ups were filed; their state now:
 **Summary:** everything implementable against the pinned, stable,
 existing Midnight toolchain is implemented and gated. The only true
 feature hole is map membership proofs, and that hole is upstream's — the
-instruction does not exist in any pinned ZKIR tree. Both R7 follow-up
+instruction does not exist in any pinned ZKIR tree. All R7 follow-up
 defects are now resolved (§8: value wires SSA-versioned; Uint arithmetic
-typed with checked casts); what remains open for the R7 loop families on
-the direct path is upstream/toolchain-shaped — the compactc depth wall
-(both routes), the missing guard-trap IrSource lowering, and the
-unpinned Uint-add range policy — none of which affects the exec-side
-closure (§6). The rest is release-policy decisions, not code.
+typed with checked casts; guard-trap promoted to genuine IrSource
+asserts with the Uint-add range policy pinned exact-or-abort — the R7
+loop families reach IrSource Ready on the direct path); the single
+remaining R7-shaped item is the upstream compactc depth wall, which
+blocks ZKIR-side comparison evidence on BOTH routes symmetrically and
+affects nothing exec-side (§6). The rest is release-policy decisions,
+not code.
