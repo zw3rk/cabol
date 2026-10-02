@@ -625,8 +625,8 @@ let verifier_reject_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"commit\",\"verified\":false}\\n' > \"$6\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"verified\":false}\\n' > \"$6\"\n\
    \  printf 'proved %s rejected %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
    fi\n\
@@ -641,8 +641,8 @@ let contract_reject_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"commit\",\"verified\":false,\"failurePhase\":\"contract-reject\",\"contractRejectCode\":\"COMMIT-REJECT-001\",\"contractRejectReason\":\"COMMIT REJECTED\"}\\n' > \"$6\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"verified\":false,\"failurePhase\":\"contract-reject\",\"contractRejectCode\":\"COMMIT-REJECT-001\",\"contractRejectReason\":\"COMMIT REJECTED\"}\\n' > \"$6\"\n\
    \  printf 'proved %s contract-rejected %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
    fi\n\
@@ -657,8 +657,8 @@ let proof_output_circuit_mismatch_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"wrong_circuit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+   \  printf '{\"circuit\":\"wrong_circuit\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
    fi\n\
@@ -674,7 +674,7 @@ let proof_output_not_object_proof_runner_script =
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
    \  printf '[]\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s proof-output-not-object %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
    fi\n\
@@ -689,7 +689,7 @@ let verification_circuit_mismatch_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"wrong_circuit\",\"verified\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s verifier-schema-mismatch %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
@@ -705,7 +705,7 @@ let verification_output_not_object_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
    \  printf '[]\\n' > \"$6\"\n\
    \  printf 'proved %s verification-output-not-object %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
@@ -721,8 +721,8 @@ let verification_success_conflict_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"commit\",\"verified\":true,\"success\":false}\\n' > \"$6\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"verified\":true,\"success\":false}\\n' > \"$6\"\n\
    \  printf 'proved %s verifier-success-conflict %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
    fi\n\
@@ -737,8 +737,8 @@ let verification_success_not_boolean_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"commit\",\"verified\":\"true\",\"success\":true}\\n' > \"$6\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"set_value\",\"verified\":\"true\",\"success\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s verifier-success-not-boolean %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
    fi\n\
@@ -780,14 +780,16 @@ let invalid_json_replay_input = "{\n"
 
 let top_level_array_replay_input = "[]\n"
 
+(* Lane A: contract/circuit follow the Replay_* switch to the disclosed
+   ledger write; the missing-section defect is unchanged. *)
 let missing_entry_arguments_replay_input =
   "{\n\
   \  \"format\": \"cabol-midnight-replay-input\",\n\
   \  \"version\": 1,\n\
   \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-  \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
+  \  \"contract\": \"DISCLOSED-LEDGER-WRITE-OFFICIAL\",\n\
   \  \"backendMode\": \"official-direct-zkir\",\n\
-  \  \"circuit\": \"commit\",\n\
+  \  \"circuit\": \"set_value\",\n\
   \  \"ledgerSnapshots\": [],\n\
   \  \"witnessReturns\": []\n\
   }\n"
@@ -971,7 +973,78 @@ let scenario_name = function
   | Verified_incomplete_replay_coverage -> "verified-incomplete-replay-coverage"
   | Verified_bulletin_bundle_success -> "verified-bulletin-bundle-success"
 
+(* Lane A: scenarios whose program is platform-unprovable (no ledger
+   wires, hence no transcript ops) fail closed before proof artifacts.
+   Ledger programs (read-only/disclosed/branch/bulletin/map-insert) and
+   the switched runner-stage scenarios (Successful_replay, runner/output
+   defects, Replay_* — now on the disclosed ledger write) are NOT in
+   this set. Scenario indices (scenario_for_iteration) are unchanged. *)
+let scenario_pure_blocked = function
+  | Static_readiness | Verified_success | Overwide_public_input
+  (* NOTE: the witness-hash-disclosure model program discloses to the
+     ledger (ledger wires present), so it is NOT pure-blocked. *)
+  | Verified_field_identity_success | Field_identity_over_modulus
+  | Field_identity_wrong_domain | Verified_boolean_identity_success
+  | Verified_boolean_identity_false_success | Boolean_identity_wrong_domain
+  | Verified_byte_identity_success | Byte_identity_short_input
+  | Verified_byte5_identity_success | Verified_uint64_identity_success
+  | Uint64_identity_negative | Uint64_identity_overflow
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_field_constant_success
+  | Verified_string_fixed_byte_concat_success
+  | Verified_constant_bytes_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
+  | Verified_runtime_string_pointer_success
+  | Verified_runtime_unstring_pointer_success
+  | Verified_fixed_byte_length_success | Verified_vector_length_success
+  | Verified_vector_return_success | Vector_return_count_mismatch
+  | Vector_return_short_element | Vector_return_wrong_domain
+  | Verified_uint_vector_return_success | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain | Verified_field_vector_return_success
+  | Field_vector_return_count_mismatch | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain | Verified_boolean_vector_return_success
+  | Boolean_vector_return_count_mismatch | Boolean_vector_return_wrong_domain
+  | Verified_vector_includes_success | Vector_includes_count_mismatch
+  | Vector_includes_short_element | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short | Vector_includes_needle_wrong_domain
+  | Verified_uint_vector_includes_success
+  | Verified_field_vector_includes_success
+  | Verified_boolean_vector_includes_success
+  | Boolean_vector_includes_count_mismatch
+  | Boolean_vector_includes_element_wrong_domain
+  | Boolean_vector_includes_needle_wrong_domain
+  | Verified_uint_vector_index_success | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
+  | Verified_field_vector_index_success
+  | Verified_boolean_vector_index_success
+  | Boolean_vector_index_count_mismatch
+  | Boolean_vector_index_element_wrong_domain
+  | Boolean_vector_index_index_negative
+  | Boolean_vector_index_index_wrong_domain | Vector_index_count_mismatch
+  | Vector_index_short_element | Vector_index_element_wrong_domain
+  | Vector_index_index_negative | Vector_index_index_wrong_domain
+  | Verified_vector_index_success | Verified_fixed_byte_slice_success
+  | Verified_fixed_byte_index_success | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_uint64_guarded_increment_success
+  | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
+  | Verified_unit_exit_success | Verified_unit_goback_success
+  | Verified_boolean_binary_success | Verified_field_equality_success ->
+      true
+  | _ -> false
+
 let scenario_trusted_success = function
+  | s when scenario_pure_blocked s -> false
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
@@ -1076,6 +1149,7 @@ let scenario_trusted_success = function
       false
 
 let scenario_gate_status = function
+  | s when scenario_pure_blocked s -> "proof-runner-not-successful"
   | Successful_replay -> "blocked-unverified-proof-runner-contract"
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
@@ -1180,6 +1254,7 @@ let scenario_gate_status = function
       "proof-runner-not-successful"
 
 let scenario_promotion_status = function
+  | s when scenario_pure_blocked s -> "proof-runner-not-successful"
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
@@ -1236,6 +1311,7 @@ let scenario_promotion_status = function
   | scenario -> scenario_gate_status scenario
 
 let scenario_official_success = function
+  | s when scenario_pure_blocked s -> false
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
@@ -1471,6 +1547,8 @@ let scenario_trusted_proof_artifact_count = function
   | _ -> 3
 
 let scenario_replay_input_validation_status = function
+  | s when scenario_pure_blocked s -> Some "not-run"
+  | Static_readiness -> Some "not-run"
   | Verified_bulletin_bundle_success -> Some "replay-bundle-inputs-valid"
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
@@ -1582,10 +1660,8 @@ let scenario_replay_input_validation_status = function
   | Overwide_public_input | Replay_top_level_array
   | Replay_missing_entry_arguments_section ->
       Some "replay-input-validation-failed"
-  | Static_readiness ->
-      None
-
 let scenario_replay_input_top_level_shape_status = function
+  | s when scenario_pure_blocked s -> None
   | Static_readiness -> None
   | Replay_invalid_json -> Some "replay-top-level-unparseable"
   | Replay_top_level_array -> Some "replay-top-level-not-object"
@@ -1691,6 +1767,7 @@ let scenario_replay_input_top_level_shape_status = function
       None
 
 let scenario_replay_input_section_shape_status = function
+  | s when scenario_pure_blocked s -> None
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
@@ -1934,21 +2011,29 @@ let scenario_contract = function
       generated_map_insert_case.contract_id
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       "PRIVACY-BULLETIN-BOARD"
-  | Static_readiness | Successful_replay | Verified_success
-  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
-  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
+  | Static_readiness | Verified_success | Overwide_public_input ->
+      "PURE-HASH-COMMITMENT"
+  (* Lane A: switched runner-stage scenarios (see
+     model_program_for_replay_scenario). *)
+  | Successful_replay | Proof_output_circuit_mismatch
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject
+  | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section ->
+      "DISCLOSED-LEDGER-WRITE-OFFICIAL"
+
+let model_program_for_replay_scenario = function
+  | Verified_success | Overwide_public_input ->
+      Some (Generated_model.midnight_pure_hash_program ())
+  (* Lane A: runner-stage scenarios moved to the disclosed ledger write
+     (pure circuits fail closed); the model owns matching
+     successful-replay/verified-success scenarios. *)
+  | Successful_replay | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
-      "PURE-HASH-COMMITMENT"
-
-let model_program_for_replay_scenario = function
-  | Successful_replay | Verified_success | Overwide_public_input
-  | Proof_output_circuit_mismatch | Proof_output_not_object
-  | Verification_circuit_mismatch | Verification_output_not_object
-  | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject | Contract_reject ->
-      Some (Generated_model.midnight_pure_hash_program ())
+      Some (Generated_model.midnight_disclosed_ledger_write_program ())
   | Verified_ledger_success | Ledger_snapshot_overflow ->
       Some (Generated_model.midnight_read_only_ledger_program ())
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
@@ -2146,10 +2231,18 @@ let model_scenario_for_replay scenario =
       |> Option.map (find_model_replay_scenario scenario)
 
 let scenario_expectation = function
+  (* Lane A: pure programs block before proof artifacts; the runner
+     contract is never reached. *)
+  | s when scenario_pure_blocked s ->
+      ( "blocked-before-proof-artifacts",
+        "artifact",
+        "official-proof-runner-proof-artifacts-not-ready",
+        "blocked-before-runner-invocation",
+        false )
   | Static_readiness ->
-      ( "proof-runner-contract-ready-runtime-inputs-required",
-        "input-adapter",
-        "official-proof-runner-replay-inputs-not-supplied",
+      ( "blocked-before-proof-artifacts",
+        "artifact",
+        "official-proof-runner-proof-artifacts-not-ready",
         "blocked-before-runner-invocation",
         false )
   | Successful_replay ->
@@ -2547,15 +2640,31 @@ let scenario_expectation = function
         true )
 
 (* MZK-P R11: Static_readiness supplies no replay input and the flow
-   never writes contract.proof-artifacts.json, so all four digests are
+   never writes contract.proof-artifacts.json, so all five digests are
    null (MZK-J-01 added proofArtifactIndexDigest to the contractual
-   missing set; the 3-field prediction predated it). Order matches the
+   missing set; the 3-field prediction predated it; Lane A added
+   trustedOfficialProofArtifacts since proof artifacts are never
+   generated for the blocked pure program). Order matches the
    producer's missing_fields construction. *)
 let scenario_missing_digest_fields = function
   | Static_readiness ->
+      (* Lane A: proof artifacts are never generated for the blocked
+         pure program, so the trusted bundle digest is missing too.
+         Static_readiness supplies no replay input, hence the fuller
+         missing set; the guard below covers pure scenarios WITH
+         inputs. *)
       [
         "replayInputDigest";
         "proofArtifactIndexDigest";
+        "trustedOfficialProofArtifacts";
+        "proofOutputDigest";
+        "verificationOutputDigest";
+      ]
+  | s when scenario_pure_blocked s ->
+      (* Lane A: input + index digests exist; only the never-generated
+         proof outputs are missing. *)
+      [
+        "trustedOfficialProofArtifacts";
         "proofOutputDigest";
         "verificationOutputDigest";
       ]
@@ -2689,6 +2798,20 @@ let scenario_expected_machine_diagnostics scenario =
     [ machine_diagnostic ?section ?name phase (stable_failure_code code) ]
   in
   match scenario with
+  | s when scenario_pure_blocked s ->
+      (* Lane A: blocked pure programs emit the artifact-phase
+         not-ready pair. *)
+      [
+        machine_diagnostic "artifact"
+          "official-proof-runner-proof-artifacts-not-ready";
+        machine_diagnostic "artifact" "official-proof-artifacts-not-ready";
+      ]
+  | Static_readiness ->
+      [
+        machine_diagnostic "artifact"
+          "official-proof-runner-proof-artifacts-not-ready";
+        machine_diagnostic "artifact" "official-proof-artifacts-not-ready";
+      ]
   | Successful_replay ->
       [
         machine_diagnostic "verification"
@@ -2747,7 +2870,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_field_equality_success
   | Verified_bulletin_bundle_success ->
       []
-  | Static_readiness | Replay_invalid_json | Replay_top_level_array
+  | Replay_invalid_json | Replay_top_level_array
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject ->
@@ -3689,12 +3812,14 @@ let assert_witness_replay_input_row scenario json =
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 1 json
 
 let expected_entry_argument_replay_row = function
-  | Successful_replay | Verified_success | Overwide_public_input
-  | Proof_output_circuit_mismatch | Proof_output_not_object
-  | Verification_circuit_mismatch | Verification_output_not_object
-  | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject | Contract_reject ->
+  | Verified_success | Overwide_public_input ->
       Some ("passing_secret", "bytes", "Bytes<32>", "bytesHex")
+  (* Lane A: switched runner-stage scenarios (row checks skipped for
+     pure-blocked Verified_success/Overwide_public_input). *)
+  | Successful_replay | Proof_output_circuit_mismatch
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject
   | Verified_disclosed_write_success ->
       Some ("passing_value", "uint", "Uint<64>", "integer")
   | Verified_disclosed_bytes_success ->
@@ -7304,7 +7429,9 @@ let assert_midnight_uint64_guarded_arithmetic_ir label ~operator
   assert_contains_text (label ^ " official text candidate ready")
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains_text (label ^ " IrSource candidate ready")
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains_text (label ^ " IrSource candidate purity blocker")
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains_text (label ^ " records public IDX input")
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains_text (label ^ " emits range guard")
@@ -7402,7 +7529,9 @@ let assert_midnight_fixed_byte_length_ir label model_program model_entry
       assert_contains_text (label ^ " length official opcode")
         {|"wireOpcode": "wire.expr.length-property"|} official_text;
       assert_contains_text (label ^ " length official candidate ready")
-        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+        {|"officialIrSourceJsonCandidateReady": false|} official_text;
+      assert_contains_text (label ^ " length official candidate purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" official_text;
       if
         String.equal model_program.Model.program_id
           "model:program:midnight:vector-length"
@@ -7528,7 +7657,9 @@ let assert_midnight_fixed_byte_slice_ir label model_program model_entry
       assert_contains_text (label ^ " slice official width")
         {|"sliceWidth": 31|} official_text;
       assert_contains_text (label ^ " slice official candidate ready")
-        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+        {|"officialIrSourceJsonCandidateReady": false|} official_text;
+      assert_contains_text (label ^ " slice official candidate purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" official_text;
       assert_contains_text (label ^ " slice official scalarized input count")
         {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
       assert_contains_text (label ^ " slice official output binding")
@@ -7614,7 +7745,9 @@ let assert_midnight_fixed_byte_index_ir label model_program model_entry
           {|"receiverVectorLength": 3|} official_text
       | None -> ());
       assert_contains_text (label ^ " indexed-read official ready")
-        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+        {|"officialIrSourceJsonCandidateReady": false|} official_text;
+      assert_contains_text (label ^ " indexed-read official purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" official_text;
       assert_contains_text (label ^ " indexed-read input count")
         (Printf.sprintf {|"officialIrSourceJsonCandidateNumInputs": %d|}
            expected_input_count)
@@ -7706,7 +7839,9 @@ let assert_midnight_string_concat_ir label model_program model_entry model_strin
       assert_contains_text (label ^ " STRING official candidate status")
         {|"status": "official-text-candidate-ready"|} official_text;
       assert_contains_text (label ^ " STRING official candidate ready")
-        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+        {|"officialIrSourceJsonCandidateReady": false|} official_text;
+      assert_contains_text (label ^ " STRING official candidate purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" official_text;
       assert_contains_text (label ^ " STRING official concat output binding")
         {|"bindingKind": "bytes-concat-output"|} official_text;
       (match
@@ -7769,7 +7904,9 @@ let assert_midnight_runtime_string_ir label _model_program model_entry
           assert_string_equal (label ^ " runtime STRING return type")
             "Bytes<2>" circuit.Cabol_midnight.Midnight_ir.return_type;
           assert_contains_text (label ^ " runtime STRING official ready")
-            {|"officialIrSourceJsonCandidateReady": true|} official_text;
+            {|"officialIrSourceJsonCandidateReady": false|} official_text;
+          assert_contains_text (label ^ " runtime STRING official purity blocker")
+            "official-irsource-pure-circuit-platform-unprovable" official_text;
           assert_contains_text (label ^ " runtime STRING one delimiter input")
             {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
           assert_contains_text (label ^ " runtime STRING constant delimiter byte")
@@ -7800,7 +7937,9 @@ let assert_midnight_runtime_string_ir label _model_program model_entry
           assert_string_equal (label ^ " runtime STRING pointer return type")
             "Bytes<5>" circuit.Cabol_midnight.Midnight_ir.return_type;
           assert_contains_text (label ^ " runtime STRING pointer official ready")
-            {|"officialIrSourceJsonCandidateReady": true|} official_text;
+            {|"officialIrSourceJsonCandidateReady": false|} official_text;
+          assert_contains_text (label ^ " runtime STRING pointer official purity blocker")
+            "official-irsource-pure-circuit-platform-unprovable" official_text;
           assert_contains_text
             (label ^ " runtime STRING pointer delimiter plus pointer inputs")
             {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
@@ -7870,7 +8009,9 @@ let assert_midnight_runtime_unstring_ir label _model_program model_entry
           assert_string_equal (label ^ " runtime UNSTRING return type")
             "Bytes<4>" circuit.Cabol_midnight.Midnight_ir.return_type;
           assert_contains_text (label ^ " runtime UNSTRING official ready")
-            {|"officialIrSourceJsonCandidateReady": true|} official_text;
+            {|"officialIrSourceJsonCandidateReady": false|} official_text;
+          assert_contains_text (label ^ " runtime UNSTRING official purity blocker")
+            "official-irsource-pure-circuit-platform-unprovable" official_text;
           assert_contains_text
             (label ^ " runtime UNSTRING source plus delimiter input count")
             {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
@@ -7899,7 +8040,9 @@ let assert_midnight_runtime_unstring_ir label _model_program model_entry
             "Bytes<3>" circuit.Cabol_midnight.Midnight_ir.return_type;
           assert_contains_text
             (label ^ " runtime UNSTRING pointer official ready")
-            {|"officialIrSourceJsonCandidateReady": true|} official_text;
+            {|"officialIrSourceJsonCandidateReady": false|} official_text;
+            assert_contains_text (label ^ " runtime UNSTRING pointer official purity blocker")
+            "official-irsource-pure-circuit-platform-unprovable" official_text;
           assert_contains_text
             (label ^ " runtime UNSTRING pointer input count")
             {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
@@ -7991,7 +8134,9 @@ let assert_midnight_inspect_replacing_ir label model_program model_entry
         Cabol_midnight.Direct_zkir_emit.render_official_text ir
       in
       assert_contains_text (label ^ " INSPECT official ready")
-        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+        {|"officialIrSourceJsonCandidateReady": false|} official_text;
+      assert_contains_text (label ^ " INSPECT official purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" official_text;
       assert_contains_text (label ^ " INSPECT scalarized input count")
         {|"officialIrSourceJsonCandidateNumInputs": 7|} official_text;
       assert_contains_text (label ^ " INSPECT split return/input widths")
@@ -8051,7 +8196,9 @@ let assert_midnight_inspect_tallying_ir label model_program model_entry
         Cabol_midnight.Direct_zkir_emit.render_official_text ir
       in
       assert_contains_text (label ^ " INSPECT TALLYING official ready")
-        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+        {|"officialIrSourceJsonCandidateReady": false|} official_text;
+      assert_contains_text (label ^ " INSPECT TALLYING official purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" official_text;
       assert_contains_text (label ^ " INSPECT TALLYING scalarized input count")
         {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
       assert_contains_text (label ^ " INSPECT TALLYING byte-split input widths")
@@ -8135,7 +8282,9 @@ let assert_midnight_return_lowering_intent label model_program model_entry
             Cabol_midnight.Direct_zkir_emit.render_official_text ir
           in
           assert_contains_text (label ^ " direct public return ready")
-            {|"officialIrSourceJsonCandidateReady": true|} official_text;
+            {|"officialIrSourceJsonCandidateReady": false|} official_text;
+          assert_contains_text (label ^ " direct public return purity blocker")
+            "official-irsource-pure-circuit-platform-unprovable" official_text;
           assert_contains_text (label ^ " direct public return opcode")
             {|"wireOpcode": "wire.return"|} official_text
       | _ -> failwith (label ^ " expected direct public variable return model"))
@@ -18719,7 +18868,8 @@ let generated_proof_output_json_from_abi label scenario abi circuit =
     @ optional_ledger_writes @ optional_map_ledger_writes @ optional_return)
 
 let generated_proof_runner_circuits_for_scenario = function
-  | Successful_replay | Verified_success -> [ "commit" ]
+  | Successful_replay -> [ "set_value" ]
+  | Verified_success -> [ "commit" ]
   | Verified_disclosed_write_success -> [ "set_value" ]
   | Verified_disclosed_bytes_success -> [ "set_key" ]
   | Verified_disclosed_field_success -> [ "set_field" ]
@@ -23493,13 +23643,19 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified privacy bulletin board model"
         (render_positive_or_fail "verified privacy bulletin board model"
            (Model.midnight_privacy_bulletin_board_program ()))
-  | Static_readiness | Successful_replay | Verified_success | Overwide_public_input
-  | Replay_invalid_json | Replay_top_level_array
-  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
+  | Static_readiness | Verified_success | Overwide_public_input ->
+      parse_pure_hash_commitment ()
+  (* Lane A: runner-stage scenarios moved to the disclosed ledger write
+     (pure circuits fail closed). *)
+  | Successful_replay | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
-      parse_pure_hash_commitment ()
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject
+  | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section ->
+      parse_rendered_source "Lane A switched runner-stage model"
+        (render_positive_or_fail "Lane A switched runner-stage model"
+           (Model.midnight_disclosed_ledger_write_program ()))
 
 let abi_generated_replay_input_from_model_scenario harness_scenario abi
     model_scenario =
@@ -24602,12 +24758,17 @@ let assert_replay_artifact scenario json =
       assert_string [ "replayInputSectionShapeStatus" ] status json;
       assert_list_length [ "replayInputSectionShapes" ] 3 json
   | None -> ());
-  (match scenario with
-  | Verified_ledger_success | Verified_ledger_bytes_success
-  | Verified_ledger_vector_success | Verified_ledger_group_leaf_success
-  | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
-  | Ledger_vector_count_mismatch ->
-      assert_ledger_replay_input_row scenario json
+  (* Lane A: blocked pure programs never validate inputs, so the
+     artifact echoes no input rows; row checks run only for programs
+     that reach validation. *)
+  (if scenario_pure_blocked scenario then ()
+   else
+     (match scenario with
+     | Verified_ledger_success | Verified_ledger_bytes_success
+     | Verified_ledger_vector_success | Verified_ledger_group_leaf_success
+     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
+     | Ledger_vector_count_mismatch ->
+         assert_ledger_replay_input_row scenario json
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_byte_identity_success
   | Verified_byte5_identity_success | Verified_uint64_identity_success
@@ -24705,9 +24866,11 @@ let assert_replay_artifact scenario json =
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Boolean_identity_wrong_domain ->
       assert_boolean_identity_replay_input_row scenario json
-  | _ -> ());
-  (match scenario with
-  | Successful_replay | Verified_success | Verified_disclosed_write_success
+  | _ -> ()));
+  (if scenario_pure_blocked scenario then ()
+   else
+     (match scenario with
+     | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
   | Verified_branch_boolean_ledger_write_success
@@ -24768,7 +24931,7 @@ let assert_replay_artifact scenario json =
       in
       assert_proof_output_validation_matches_contract
         ("scenario " ^ scenario_name scenario) json circuit json
-  | _ -> ());
+  | _ -> ()));
   assert_non_null [ "artifactDigests"; "midnightAbi" ] json;
   assert_string [ "sourceArtifactStatuses"; "midnightAbi"; "digestAlgorithm" ]
     "sha256" json;
@@ -24811,27 +24974,58 @@ let assert_replay_artifact scenario json =
     "version-probe" json;
   assert_bool [ "commandSummaries"; "versionProbe"; "present" ] true json;
   assert_bool [ "commandSummaries"; "versionProbe"; "planPresent" ] true json;
-  assert_bool
-    [ "commandSummaries"; "versionProbe"; "executionResultPresent" ]
-    true json;
-  assert_bool [ "commandSummaries"; "versionProbe"; "executed" ] true json;
-  assert_string [ "commandSummaries"; "versionProbe"; "status" ]
-    "succeeded" json;
-  assert_non_null [ "commandSummaries"; "versionProbe"; "exitCode" ] json;
-  assert_bool [ "commandSummaries"; "versionProbe"; "commandPresent" ] true json;
-  assert_non_null [ "commandSummaries"; "versionProbe"; "commandDigest" ] json;
-  assert_string [ "commandSummaries"; "versionProbe"; "commandDigestAlgorithm" ]
-    "md5" json;
-  assert_bool [ "commandSummaries"; "versionProbe"; "stdoutPresent" ] true json;
-  assert_non_null [ "commandSummaries"; "versionProbe"; "stdoutDigest" ] json;
-  assert_string [ "commandSummaries"; "versionProbe"; "stdoutDigestAlgorithm" ]
-    "md5" json;
-  assert_bool [ "commandSummaries"; "versionProbe"; "stderrPresent" ] true
-    json;
-  assert_non_null [ "commandSummaries"; "versionProbe"; "stderrDigest" ]
-    json;
-  assert_string [ "commandSummaries"; "versionProbe"; "stderrDigestAlgorithm" ]
-    "md5" json;
+  (* Lane A: fully-blocked (pure) programs never invoke tools, so the
+     version probe is planned but not executed. *)
+  if String.equal status "blocked-before-proof-artifacts" then (
+    assert_bool
+      [ "commandSummaries"; "versionProbe"; "executionResultPresent" ]
+      false json;
+    assert_bool [ "commandSummaries"; "versionProbe"; "executed" ] false json;
+    assert_string [ "commandSummaries"; "versionProbe"; "status" ] "not-run"
+      json;
+    assert_null [ "commandSummaries"; "versionProbe"; "exitCode" ] json;
+    assert_bool [ "commandSummaries"; "versionProbe"; "commandPresent" ] false
+      json;
+    assert_null [ "commandSummaries"; "versionProbe"; "commandDigest" ] json;
+    assert_null [ "commandSummaries"; "versionProbe"; "commandDigestAlgorithm" ]
+      json;
+    assert_bool [ "commandSummaries"; "versionProbe"; "stdoutPresent" ] false
+      json;
+    assert_null [ "commandSummaries"; "versionProbe"; "stdoutDigest" ] json;
+    assert_null [ "commandSummaries"; "versionProbe"; "stdoutDigestAlgorithm" ]
+      json;
+    assert_bool [ "commandSummaries"; "versionProbe"; "stderrPresent" ] false
+      json;
+    assert_null [ "commandSummaries"; "versionProbe"; "stderrDigest" ] json;
+    assert_null [ "commandSummaries"; "versionProbe"; "stderrDigestAlgorithm" ]
+      json)
+  else (
+    assert_bool
+      [ "commandSummaries"; "versionProbe"; "executionResultPresent" ]
+      true json;
+    assert_bool [ "commandSummaries"; "versionProbe"; "executed" ] true json;
+    assert_string [ "commandSummaries"; "versionProbe"; "status" ]
+      "succeeded" json;
+    assert_non_null [ "commandSummaries"; "versionProbe"; "exitCode" ] json;
+    assert_bool [ "commandSummaries"; "versionProbe"; "commandPresent" ] true
+      json;
+    assert_non_null [ "commandSummaries"; "versionProbe"; "commandDigest" ]
+      json;
+    assert_string
+      [ "commandSummaries"; "versionProbe"; "commandDigestAlgorithm" ]
+      "md5" json;
+    assert_bool [ "commandSummaries"; "versionProbe"; "stdoutPresent" ] true
+      json;
+    assert_non_null [ "commandSummaries"; "versionProbe"; "stdoutDigest" ] json;
+    assert_string
+      [ "commandSummaries"; "versionProbe"; "stdoutDigestAlgorithm" ]
+      "md5" json;
+    assert_bool [ "commandSummaries"; "versionProbe"; "stderrPresent" ] true
+      json;
+    assert_non_null [ "commandSummaries"; "versionProbe"; "stderrDigest" ] json;
+    assert_string
+      [ "commandSummaries"; "versionProbe"; "stderrDigestAlgorithm" ]
+      "md5" json);
   assert_string [ "commandSummaries"; "versionProbe"; "summaryRedaction" ]
     "stdout-stderr-length-and-digest-only-v1" json;
   (match scenario with
@@ -25101,7 +25295,12 @@ let assert_replay_artifact scenario json =
     assert_null [ "commandSummaries"; "proofRunnerInvocation"; "commandDigest" ]
       json;
     assert_bool [ "machineStatus"; "proofRunnerSucceeded" ] false json;
-    assert_string [ "verifierResult"; "status" ] "not-run" json)
+    assert_string [ "verifierResult"; "status" ] "not-run" json;
+    (* Lane A: fully-blocked (pure) programs never produce the trusted
+       proof-artifact bundle. *)
+    if String.equal status "blocked-before-proof-artifacts" then
+      assert_string [ "digestBinding"; "status" ]
+        "blocked-before-trusted-proof-artifacts" json)
 
 let assert_runner_machine_projection scenario replay_json manifest_json
     proof_index_json =

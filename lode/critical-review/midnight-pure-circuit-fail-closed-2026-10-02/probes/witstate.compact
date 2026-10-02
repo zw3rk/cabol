@@ -1,0 +1,5 @@
+pragma language_version >= 0.16;
+
+export circuit get(witness w: Uint<64>): Uint<64> {
+  return w;
+}

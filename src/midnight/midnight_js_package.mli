@@ -13,14 +13,21 @@ val assemble_index_js :
   contract_name:string ->
   exec_ir_json:string ->
   exec_ir_digest:string ->
+  pure_circuits:string list ->
+  provable_circuits:string list ->
   string
 
+(* Lane A (compactc parity): [pure]/[proof] mirror compactc 0.31.1
+   contract-info.json circuit flags: pure = no transcript-producing
+   operations; proof = platform-provable (ledger-touching). *)
 type circuit_files = {
   circuit : string;
   bzkir_source : string option;
   prover_source : string option;
   verifier_source : string option;
   trusted : bool;
+  pure : bool;
+  proof : bool;
 }
 
 (* Emit contract/index.js, zkir/, keys/, and compiler/contract-info.json

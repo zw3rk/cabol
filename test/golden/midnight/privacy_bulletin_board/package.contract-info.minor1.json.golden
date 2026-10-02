@@ -9,16 +9,18 @@
     "irMinorVersion": 1
   },
   "entrypoint": "contract/index.js",
-  "entrypointDigestSha256": "a851706a29bfaa1464f25d47a60d252d3ebfab51ae0ae930294a2a8b42e92930",
+  "entrypointDigestSha256": "be8d80a23c089027380b9c6980aed07d93e8d866f38c85460a6a4883f68ddac8",
   "execIrDigestSha256": "f745ea5564c5c6f3714c7328a4b44bd11448dbd92bceb7e07f6aefbabfafe98f",
   "executor": {
     "name": "cabol-compact-executor",
     "version": "0.1.0",
-    "digestSha256": "720174891f9e41c8f76fd75fdd44c52ab791f1c97a109f63b746ef6b5ebbc58d"
+    "digestSha256": "7faf22d535c619d66ccd113990947ab03a1662efc50a378b81283531a7748769"
   },
   "circuits": [
     {
       "compactName": "post_message",
+      "pure": false,
+      "proof": true,
       "zkir": { "available": false, "path": null, "digestSha256": null },
       "proverKey": { "available": false, "path": null, "digestSha256": null },
       "verifierKey": {
@@ -30,6 +32,8 @@
     },
     {
       "compactName": "clear_message",
+      "pure": false,
+      "proof": true,
       "zkir": { "available": false, "path": null, "digestSha256": null },
       "proverKey": { "available": false, "path": null, "digestSha256": null },
       "verifierKey": {

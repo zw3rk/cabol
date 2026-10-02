@@ -398,6 +398,10 @@ compile` → byte-identical keys); exec-IR byte-identical ×3 (9/9
 convergence authority stands); `r7_inspect_tally` flipped Ready as a
 bonus; suite 750/750 both configs (mus) + controller re-ran the
 GR/FU1/FU2/R7 groups green and audited probe artifacts independently.
+(Superseded the same day by Lane A: the stateless R7 families are
+platform-unprovable, so the backend now reports them
+`ir_source_ready=false` + blocker instead of Ready — the R7 lowering
+work itself stands; only the Ready verdict changed.)
 FLIP (2026-10-02, user-directed "Flip; then verify/confirm!", dossier
 `midnight-flip-default-direct-2026-10-02/`): default Midnight backend
 is now `official-direct-zkir` (`backend.ml:87`); `compact-managed-zkir`
@@ -417,8 +421,11 @@ the 512-unrolled `r7_dyn_until` package SUCCEEDED on preprod (contract
 never prove: stateless circuits are platform-unprovable (zkir public
 inputs require transcript entries that only ledger ops produce;
 compactc 0.31.1 agrees — `"pure": true, "proof": false`, no keys).
-Recorded as a current limitation + a controller-owned backend
-soundness gap (emit proving artifacts only for provable circuits).
+Recorded as a current limitation; the controller-owned backend
+soundness gap (emit proving artifacts only for provable circuits)
+was RESOLVED 2026-10-02 by Lane A (fail-closed at compile time:
+`ir_source_ready=false` + stable blocker, compactc-parity package
+partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,

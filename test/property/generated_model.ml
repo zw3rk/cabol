@@ -5464,7 +5464,88 @@ let midnight_disclosed_ledger_write_program () =
         midnight_passing_value_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [ success_scenario ];
+    scenarios =
+      [
+        success_scenario;
+        (* Lane A: the pure-hash runner-stage scenarios (successful
+           replay, runner/output defects) moved to this ledger program
+           when pure circuits started failing closed; the replay
+           harness addresses them by these scenario names. Same
+           passing_value=7 input shape as the success scenario, with
+           fresh IDs. *)
+        {
+          scenario_id =
+            "model:scenario:midnight:disclosed-ledger-write:successful-replay";
+          scenario_name = "successful-replay";
+          entry_point = "set_value";
+          boundary =
+            Boundary_entry_arguments
+              {
+                abi_fixture_name = "disclosed-ledger-write";
+                entry_name = "SET-VALUE";
+              };
+          inputs =
+            [
+              {
+                input_id =
+                  "model:input:midnight:disclosed-ledger-write:successful-replay";
+                compact_name = "passing_value";
+                value =
+                  Scenario_integer
+                    {
+                      value_id =
+                        "model:value:midnight:disclosed-ledger-write:successful-replay";
+                      value = 7;
+                    };
+                declaration = midnight_passing_value_declaration;
+              };
+            ];
+          expected_outcome =
+            Expect_success
+              {
+                outcome_id =
+                  "model:outcome:midnight:disclosed-ledger-write:successful-replay";
+                return_value = None;
+                ledger_writes = [ "current_value" ];
+              };
+        };
+        {
+          scenario_id =
+            "model:scenario:midnight:disclosed-ledger-write:verified-success";
+          scenario_name = "verified-success";
+          entry_point = "set_value";
+          boundary =
+            Boundary_entry_arguments
+              {
+                abi_fixture_name = "disclosed-ledger-write";
+                entry_name = "SET-VALUE";
+              };
+          inputs =
+            [
+              {
+                input_id =
+                  "model:input:midnight:disclosed-ledger-write:verified-success";
+                compact_name = "passing_value";
+                value =
+                  Scenario_integer
+                    {
+                      value_id =
+                        "model:value:midnight:disclosed-ledger-write:verified-success";
+                      value = 7;
+                    };
+                declaration = midnight_passing_value_declaration;
+              };
+            ];
+          expected_outcome =
+            Expect_success
+              {
+                outcome_id =
+                  "model:outcome:midnight:disclosed-ledger-write:verified-success";
+                return_value = None;
+                ledger_writes = [ "current_value" ];
+              };
+        };
+      ];
     expected_outcome =
       Expect_success
         {

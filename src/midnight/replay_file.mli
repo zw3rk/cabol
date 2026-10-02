@@ -962,8 +962,11 @@ val proof_runner_verified :
 val proof_runner_input_failure :
   ?scenario:string ->
   string -> string -> string -> string -> proof_runner_raw_expectation
+val proof_runner_pure_blocked :
+  ?scenario:string -> string -> proof_runner_raw_expectation
 val proof_runner_output_failure :
-  ?scenario:string -> string -> string -> proof_runner_raw_expectation
+  ?scenario:string ->
+  string -> string -> string -> proof_runner_raw_expectation
 val proof_runner_raw_expectations : proof_runner_raw_expectation list
 val proof_runner_raw_expectation_matches :
   ([> `Assoc of (string * 'a) list

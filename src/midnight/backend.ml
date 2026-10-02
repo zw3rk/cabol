@@ -16827,6 +16827,29 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
      official_direct_artifact_circuits ~proof_circuits
        official_text_for_validation
    in
+   (* Lane A (compactc parity): per-circuit pure/proof flags from the
+      same proof-surface root the manifest uses (boundary rows fall
+      back to this classification). Unknown names fail closed:
+      neither pure nor provable. *)
+   let package_ledger_names =
+     names_for_storage Midnight_ir.Ledger final_ir
+   in
+   let package_circuit_surface circuit_name =
+     match
+       List.find_opt
+         (fun (circuit : Midnight_ir.circuit) ->
+           String.equal circuit.compact_name circuit_name)
+         final_ir.Midnight_ir.circuits
+     with
+     | None -> "impure-witness-runtime"
+     | Some circuit ->
+         let io = proof_io_of_body package_ledger_names circuit.body in
+         let proof_required =
+           List.exists (String.equal circuit_name) proof_circuits
+         in
+         Direct_zkir_boundary.proof_surface ~proof_required
+           ~witness_callbacks:io.witness_callbacks
+   in
    let package_circuits =
      package_circuit_names
      |> List.map (fun circuit ->
@@ -16838,6 +16861,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
             let member path set =
               List.exists (fun entry -> String.equal entry path) set
             in
+            let surface = package_circuit_surface circuit in
             {
               Midnight_js_package.circuit = circuit;
               bzkir_source =
@@ -16853,6 +16877,8 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
                 member bzkir_rel trusted_set
                 && member prover_rel trusted_set
                 && member verifier_rel trusted_set;
+              pure = String.equal surface "pure-runtime";
+              proof = String.equal surface "provable-zkir";
             })
    in
    Midnight_js_package.emit_package ~output_dir

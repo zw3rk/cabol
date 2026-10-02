@@ -412,15 +412,17 @@ is pure crypto) yields artifacts the proof server rejects at `/check`:
 **Consequences.** (a) The R7 loop families are all stateless, so no R7
 on-chain call demo is possible on ANY route; a demo needs a loop
 family WITH ledger effects (none exists in the corpus yet — future
-work). (b) **CABOL backend soundness gap (controller-owned, OPEN,
-tracked in `lode/GAPS.md`):** the backend emits exec-ready
-`provableCircuits={run}`, IrSource Ready status, and keygen-able text
-IR for circuits the platform cannot prove, instead of refusing à la
-compactc's `pure/proof:false`. The fail-closed per-compile gate does
-not cover this — its key link passes and unprovability only manifests
-at `/check` time. Fix shape (not implemented): refuse keys / mark
-non-provable at compile time for circuits with no transcript-producing
-operations.
+work). (b) **CABOL backend soundness gap — RESOLVED 2026-10-02
+(Lane A, dossier
+`lode/critical-review/midnight-pure-circuit-fail-closed-2026-10-02/`,
+tracked in `lode/GAPS.md`):** the backend now fails closed at compile
+time — pure circuits get `ir_source_ready=false` + stable blocker,
+package `pure:true/proof:false` partition, withheld candidate files,
+and no runner invocation — instead of emitting exec-ready
+`provableCircuits`, Ready status, and keygen-able claims à la the old
+behavior. Keygen success still does not imply provability (platform
+truth above is unchanged); the failure now surfaces at compile time
+instead of `/check` time.
 
 ---
 
@@ -430,8 +432,10 @@ feature hole is map membership proofs, and that hole is upstream's — the
 instruction does not exist in any pinned ZKIR tree. A second
 platform-class constraint is now proven (§9): stateless circuits are
 unprovable by design on both routes (compactc agrees), and CABOL's
-backend should refuse them at compile time instead of emitting
-unprovable proving artifacts (open soundness gap, `lode/GAPS.md`).
+backend refuses them at compile time instead of emitting
+unprovable proving artifacts (resolved 2026-10-02, Lane A —
+`lode/GAPS.md`, dossier
+`lode/critical-review/midnight-pure-circuit-fail-closed-2026-10-02/`).
 All R7 follow-up
 defects are now resolved (§8: value wires SSA-versioned; Uint arithmetic
 typed with checked casts; guard-trap promoted to genuine IrSource

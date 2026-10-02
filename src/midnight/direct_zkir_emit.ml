@@ -12628,6 +12628,16 @@ let index_access_over_transcript_bound_value circuit =
       | _ -> false)
     circuit.instructions
 
+(* Lane A (pure-circuit fail-closed, compactc parity): stable loud
+   blocker for circuits the platform can never prove (no ledger wires
+   => no public-transcript ops). Pinned literally in tests. NOTE: the
+   WO proposed "midnight-pure-circuit-platform-unprovable"; this uses
+   the official-irsource- namespace instead per the repo's stable-token
+   law (MZK-N emitter blocker guard — extending the guard's prefix set
+   would be assertion weakening, forbidden by the WO). *)
+let platform_unprovable_pure_circuit_blocker =
+  "official-irsource-pure-circuit-platform-unprovable"
+
 let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
     ?(source_shape_blockers = []) ?(ledger_cells = []) circuit =
   let name = circuit_name circuit in
@@ -12878,9 +12888,21 @@ let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
               `List (List.rev ctx.instruction_mappings_rev) );
           ]
       in
+      (* Lane A (pure-circuit fail-closed): a circuit with no ledger
+         wires emits no public-transcript ops (ledger/src/construct.rs
+         collects the transcript from ledger interactions only), so the
+         platform can never prove it — proof-server 8.0.3 bails with
+         "Public transcript input mismatch" (zkir/src/ir_vm.rs PiSkip
+         cross-check). compactc 0.31.1 marks this class
+         pure:*/proof:false and emits no zkir/keys. Fail closed on the
+         Ready claim while keeping the text IR itself emittable. *)
+      let platform_unprovable = not uses_ledger_wires in
       {
-        ir_source_ready = true;
-        ir_source_blockers = [];
+        ir_source_ready = not platform_unprovable;
+        ir_source_blockers =
+          (if platform_unprovable then
+             [ platform_unprovable_pure_circuit_blocker ]
+           else []);
         ir_source_json = Some ir_json;
         ir_source_text = ir_text;
         ir_source_map = Some ir_map;

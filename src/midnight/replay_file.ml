@@ -4336,48 +4336,64 @@ let proof_runner_input_failure ?scenario contract phase code replay_status =
     "proof-runner-not-successful" "proof-runner-not-successful"
     replay_status
 
-let proof_runner_output_failure ?scenario phase code =
-  proof_runner_expectation ?scenario "PURE-HASH-COMMITMENT"
+(* Lane A: pure (platform-unprovable) programs fail closed before proof
+   artifacts. Contract varies per scenario; the blocked shape is uniform.
+   Scenarios WITH replay inputs (all pure ones except static-readiness)
+   carry the input + index digests. *)
+let proof_runner_pure_blocked ?scenario contract =
+  proof_runner_expectation ?scenario
+    ~missing_digest_fields:
+      [
+        "trustedOfficialProofArtifacts";
+        "proofOutputDigest";
+        "verificationOutputDigest";
+      ]
+    contract "blocked-before-proof-artifacts" "artifact"
+    "official-proof-runner-proof-artifacts-not-ready"
+    "blocked-before-runner-invocation" false false
+    "proof-runner-not-successful" "proof-runner-not-successful" "not-run"
+
+let proof_runner_output_failure ?scenario contract phase code =
+  proof_runner_expectation ?scenario contract
     "proof-runner-output-validation-failed" phase code "runner-failed" false
     false "proof-runner-not-successful" "proof-runner-not-successful"
     "replay-input-valid"
 
 let proof_runner_raw_expectations =
   [
+    (* Lane A: the pure default program blocks before proof artifacts;
+       no replay input is supplied, hence the fuller missing set. *)
     proof_runner_expectation
       ~scenario:"static-readiness"
       ~missing_digest_fields:
         [
           "replayInputDigest";
           "proofArtifactIndexDigest";
+          "trustedOfficialProofArtifacts";
           "proofOutputDigest";
           "verificationOutputDigest";
         ]
-      "PURE-HASH-COMMITMENT"
-      "proof-runner-contract-ready-runtime-inputs-required" "input-adapter"
-      "official-proof-runner-replay-inputs-not-supplied"
+      "PURE-HASH-COMMITMENT" "blocked-before-proof-artifacts" "artifact"
+      "official-proof-runner-proof-artifacts-not-ready"
       "blocked-before-runner-invocation" false false
       "proof-runner-not-successful" "proof-runner-not-successful" "not-run";
     proof_runner_expectation ~scenario:"successful-replay"
-      ~proof_runner_succeeded:true "PURE-HASH-COMMITMENT"
+      ~proof_runner_succeeded:true "DISCLOSED-LEDGER-WRITE-OFFICIAL"
       "proof-runner-prove-and-verify-succeeded-untrusted" "verification"
       "proof-runner-prove-and-verify-succeeded-untrusted"
       "success-untrusted" false false
       "blocked-unverified-proof-runner-contract"
       "blocked-unverified-proof-runner-contract" "replay-input-valid";
-    proof_runner_verified ~scenario:"verified-success" "PURE-HASH-COMMITMENT";
-    proof_runner_verified ~scenario:"verified-byte-constant-success"
-      "PURE-BYTE-CONSTANT-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-field-constant-success"
-      "PURE-FIELD-CONSTANT-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-success" "PURE-HASH-COMMITMENT";
+    proof_runner_pure_blocked ~scenario:"verified-byte-constant-success" "PURE-BYTE-CONSTANT-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-field-constant-success" "PURE-FIELD-CONSTANT-OFFICIAL";
     proof_runner_verified ~scenario:"verified-ledger-success"
       "READ-ONLY-LEDGER-DIRECT";
     proof_runner_verified ~scenario:"verified-ledger-bytes-success"
       "READ-ONLY-LEDGER-BYTES";
     proof_runner_verified ~scenario:"verified-ledger-vector-success"
       "READ-ONLY-LEDGER-VECTOR-GENERATED";
-    proof_runner_verified ~scenario:"verified-field-identity-success"
-      "FIELD-IDENTITY-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-field-identity-success" "FIELD-IDENTITY-OFFICIAL";
     proof_runner_input_failure ~scenario:"ledger-snapshot-overflow"
       "READ-ONLY-LEDGER-DIRECT" "input-adapter"
       "official-proof-runner-replay-integer-out-of-range:input-adapter:ledgerSnapshots:current_value"
@@ -4390,56 +4406,41 @@ let proof_runner_raw_expectations =
       "READ-ONLY-LEDGER-VECTOR-GENERATED" "input-adapter"
       "official-proof-runner-replay-vector-count-mismatch:input-adapter:ledgerSnapshots:ledger_keys"
       "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"field-identity-over-modulus"
-      "FIELD-IDENTITY-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"field-identity-wrong-domain"
-      "FIELD-IDENTITY-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:source_field"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"overwide-public-input"
-      "PURE-HASH-COMMITMENT" "input-adapter"
-      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:passing_secret"
-      "replay-input-validation-failed";
+    proof_runner_pure_blocked ~scenario:"field-identity-over-modulus" "FIELD-IDENTITY-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"field-identity-wrong-domain" "FIELD-IDENTITY-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"overwide-public-input" "PURE-HASH-COMMITMENT";
     proof_runner_input_failure ~scenario:"replay-invalid-json"
-      "PURE-HASH-COMMITMENT" "input-adapter"
+      "DISCLOSED-LEDGER-WRITE-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-input-invalid-json" "invalid-json";
     proof_runner_input_failure ~scenario:"replay-top-level-array"
-      "PURE-HASH-COMMITMENT" "input-adapter"
+      "DISCLOSED-LEDGER-WRITE-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-top-level-not-object"
       "replay-input-validation-failed";
     proof_runner_input_failure ~scenario:"replay-missing-entry-arguments-section"
-      "PURE-HASH-COMMITMENT" "input-adapter"
+      "DISCLOSED-LEDGER-WRITE-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-section-missing:input-adapter:entryArguments"
       "replay-input-validation-failed";
-    proof_runner_expectation ~scenario:"verifier-reject" "PURE-HASH-COMMITMENT"
+    proof_runner_expectation ~scenario:"verifier-reject" "DISCLOSED-LEDGER-WRITE-OFFICIAL"
       "proof-runner-verifier-rejected" "verifier-reject"
       "official-proof-runner-verifier-rejected" "runner-failed" false false
       "proof-runner-not-successful" "proof-runner-not-successful"
       "replay-input-valid";
-    proof_runner_expectation ~scenario:"contract-reject" "PURE-HASH-COMMITMENT"
+    proof_runner_expectation ~scenario:"contract-reject" "DISCLOSED-LEDGER-WRITE-OFFICIAL"
       "proof-runner-contract-rejected" "contract-reject"
       "MIDNIGHT-CONTRACT-REJECT" "runner-failed" false false
       "proof-runner-not-successful" "proof-runner-not-successful"
       "replay-input-valid";
-    proof_runner_output_failure ~scenario:"proof-output-circuit-mismatch"
-      "proof-output"
+    proof_runner_output_failure ~scenario:"proof-output-circuit-mismatch" "DISCLOSED-LEDGER-WRITE-OFFICIAL" "proof-output"
       "official-proof-runner-output-circuit-mismatch:proof-output:circuit";
-    proof_runner_output_failure ~scenario:"proof-output-not-object"
-      "proof-output"
+    proof_runner_output_failure ~scenario:"proof-output-not-object" "DISCLOSED-LEDGER-WRITE-OFFICIAL" "proof-output"
       "official-proof-runner-proof-output-not-object:proof-output:proofOutput";
-    proof_runner_output_failure ~scenario:"verification-circuit-mismatch"
-      "verification"
+    proof_runner_output_failure ~scenario:"verification-circuit-mismatch" "DISCLOSED-LEDGER-WRITE-OFFICIAL" "verification"
       "official-proof-runner-verification-circuit-mismatch";
-    proof_runner_output_failure ~scenario:"verification-output-not-object"
-      "verification"
+    proof_runner_output_failure ~scenario:"verification-output-not-object" "DISCLOSED-LEDGER-WRITE-OFFICIAL" "verification"
       "official-proof-runner-verification-output-not-object";
-    proof_runner_output_failure ~scenario:"verification-success-conflict"
-      "verification"
+    proof_runner_output_failure ~scenario:"verification-success-conflict" "DISCLOSED-LEDGER-WRITE-OFFICIAL" "verification"
       "official-proof-runner-verification-success-flag-conflict";
-    proof_runner_output_failure ~scenario:"verification-success-not-boolean"
-      "verification"
+    proof_runner_output_failure ~scenario:"verification-success-not-boolean" "DISCLOSED-LEDGER-WRITE-OFFICIAL" "verification"
       "official-proof-runner-verification-success-flag-not-boolean";
     proof_runner_verified ~scenario:"verified-disclosed-write-success"
       "DISCLOSED-LEDGER-WRITE-OFFICIAL";
@@ -4471,16 +4472,10 @@ let proof_runner_raw_expectations =
       "success-trusted-incomplete-replay-coverage" false true
       "blocked-incomplete-proof-circuit-replay-coverage"
       "blocked-incomplete-proof-circuit-replay-coverage" "replay-input-valid";
-    proof_runner_verified ~scenario:"verified-boolean-identity-success"
-      "BOOLEAN-IDENTITY-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-boolean-identity-false-success"
-      "BOOLEAN-IDENTITY-OFFICIAL";
-    proof_runner_input_failure ~scenario:"boolean-identity-wrong-domain"
-      "BOOLEAN-IDENTITY-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flag"
-      "replay-input-validation-failed";
-    proof_runner_verified ~scenario:"verified-boolean-value-constant-success"
-      "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-boolean-identity-success" "BOOLEAN-IDENTITY-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-boolean-identity-false-success" "BOOLEAN-IDENTITY-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"boolean-identity-wrong-domain" "BOOLEAN-IDENTITY-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-boolean-value-constant-success" "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL";
     proof_runner_expectation ~scenario:"verified-bulletin-bundle-success"
       ~proof_runner_succeeded:true
       "PRIVACY-BULLETIN-BOARD"
@@ -4490,248 +4485,85 @@ let proof_runner_raw_expectations =
       "promoted-official-direct-zkir" "replay-bundle-inputs-valid";
     proof_runner_verified ~scenario:"verified-ledger-group-leaf-success"
       "READ-ONLY-LEDGER-GROUP-LEAF";
-    proof_runner_verified ~scenario:"verified-uint64-constant-arithmetic-success"
-      "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-unit-exit-success"
-      "PURE-UNIT-EXIT-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-unit-goback-success"
-      "PURE-UNIT-GOBACK-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-byte-identity-success"
-      "PURE-IDENTITY-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-byte5-identity-success"
-      "PURE-IDENTITY-BYTES5-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-uint64-identity-success"
-      "PURE-IDENTITY-UINT-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-string-fixed-byte-concat-success"
-      "STRING-FIXED-BYTE-CONCAT-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-constant-bytes-concat-success"
-      "PURE-CONSTANT-CONCAT-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-fixed-byte-length-success"
-      "PURE-OCTET-LENGTH-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-fixed-byte-slice-success"
-      "PURE-SLICE-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-fixed-byte-index-success"
-      "PURE-FIXED-BYTE-INDEX-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-inspect-replacing-success"
-      "INSPECT-REPLACING-DIRECT-HANDOFF";
-    proof_runner_verified ~scenario:"verified-inspect-replacing-first-success"
-      "INSPECT-REPLACING-FIRST-DIRECT-HANDOFF";
-    proof_runner_verified ~scenario:"verified-inspect-replacing-leading-success"
-      "INSPECT-REPLACING-LEADING-DIRECT-HANDOFF";
-    proof_runner_verified ~scenario:"verified-inspect-tallying-success"
-      "INSPECT-TALLYING-DIRECT-HANDOFF";
-    proof_runner_verified ~scenario:"verified-runtime-string-delimiter-success"
-      "RUNTIME-STRING-DIRECT-HANDOFF";
-    proof_runner_verified ~scenario:"verified-runtime-unstring-delimiter-success"
-      "UNSTRING-DIRECT-HANDOFF";
-    proof_runner_verified ~scenario:"verified-runtime-string-pointer-success"
-      "STRING-POINTER-DIRECT-HANDOFF";
-    proof_runner_verified ~scenario:"verified-runtime-unstring-pointer-success"
-      "UNSTRING-POINTER-DIRECT-HANDOFF";
-    proof_runner_verified ~scenario:"verified-uint64-guarded-increment-success"
-      "PURE-GUARDED-UINT-INCREMENT-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-uint64-guarded-decrement-success"
-      "PURE-GUARDED-UINT-DECREMENT-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-uint64-guarded-add-delta-success"
-      "PURE-GUARDED-UINT-ADD-DELTA-OFFICIAL";
-    proof_runner_verified
-      ~scenario:"verified-uint64-guarded-reversed-add-delta-success"
-      "PURE-GUARDED-UINT-REVERSED-ADD-DELTA-OFFICIAL";
-    proof_runner_verified
-      ~scenario:"verified-uint64-guarded-subtract-delta-success"
-      "PURE-GUARDED-UINT-SUBTRACT-DELTA-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-uint64-constant-arithmetic-success" "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-unit-exit-success" "PURE-UNIT-EXIT-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-unit-goback-success" "PURE-UNIT-GOBACK-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-byte-identity-success" "PURE-IDENTITY-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-byte5-identity-success" "PURE-IDENTITY-BYTES5-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-uint64-identity-success" "PURE-IDENTITY-UINT-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-string-fixed-byte-concat-success" "STRING-FIXED-BYTE-CONCAT-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-constant-bytes-concat-success" "PURE-CONSTANT-CONCAT-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-fixed-byte-length-success" "PURE-OCTET-LENGTH-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-fixed-byte-slice-success" "PURE-SLICE-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-fixed-byte-index-success" "PURE-FIXED-BYTE-INDEX-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-inspect-replacing-success" "INSPECT-REPLACING-DIRECT-HANDOFF";
+    proof_runner_pure_blocked ~scenario:"verified-inspect-replacing-first-success" "INSPECT-REPLACING-FIRST-DIRECT-HANDOFF";
+    proof_runner_pure_blocked ~scenario:"verified-inspect-replacing-leading-success" "INSPECT-REPLACING-LEADING-DIRECT-HANDOFF";
+    proof_runner_pure_blocked ~scenario:"verified-inspect-tallying-success" "INSPECT-TALLYING-DIRECT-HANDOFF";
+    proof_runner_pure_blocked ~scenario:"verified-runtime-string-delimiter-success" "RUNTIME-STRING-DIRECT-HANDOFF";
+    proof_runner_pure_blocked ~scenario:"verified-runtime-unstring-delimiter-success" "UNSTRING-DIRECT-HANDOFF";
+    proof_runner_pure_blocked ~scenario:"verified-runtime-string-pointer-success" "STRING-POINTER-DIRECT-HANDOFF";
+    proof_runner_pure_blocked ~scenario:"verified-runtime-unstring-pointer-success" "UNSTRING-POINTER-DIRECT-HANDOFF";
+    proof_runner_pure_blocked ~scenario:"verified-uint64-guarded-increment-success" "PURE-GUARDED-UINT-INCREMENT-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-uint64-guarded-decrement-success" "PURE-GUARDED-UINT-DECREMENT-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-uint64-guarded-add-delta-success" "PURE-GUARDED-UINT-ADD-DELTA-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-uint64-guarded-reversed-add-delta-success" "PURE-GUARDED-UINT-REVERSED-ADD-DELTA-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-uint64-guarded-subtract-delta-success" "PURE-GUARDED-UINT-SUBTRACT-DELTA-OFFICIAL";
     proof_runner_verified ~scenario:"verified-map-insert-success"
       "MAP-LEDGER-WRITE";
-    proof_runner_verified ~scenario:"verified-boolean-binary-success"
-      "PURE-BOOLEAN-BINARY-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-field-equality-success"
-      "PURE-FIELD-EQUALITY-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-vector-length-success"
-      "PURE-VECTOR-LENGTH-OFFICIAL";
-    proof_runner_verified ~scenario:"verified-vector-return-success"
-      "PURE-VECTOR-RETURN-OFFICIAL";
-    proof_runner_input_failure ~scenario:"vector-return-count-mismatch"
-      "PURE-VECTOR-RETURN-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"vector-return-short-element"
-      "PURE-VECTOR-RETURN-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:allowed_keys.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"vector-return-wrong-domain"
-      "PURE-VECTOR-RETURN-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:allowed_keys.element2"
-      "replay-input-validation-failed";
-    proof_runner_verified ~scenario:"verified-uint-vector-return-success"
-      "PURE-UINT-VECTOR-RETURN-GENERATED";
-    proof_runner_input_failure ~scenario:"uint-vector-return-count-mismatch"
-      "PURE-UINT-VECTOR-RETURN-GENERATED" "input-adapter"
-      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:numbers"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"uint-vector-return-negative"
-      "PURE-UINT-VECTOR-RETURN-GENERATED" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"uint-vector-return-overflow"
-      "PURE-UINT-VECTOR-RETURN-GENERATED" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"uint-vector-return-wrong-domain"
-      "PURE-UINT-VECTOR-RETURN-GENERATED" "input-adapter"
-      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:numbers.element2"
-      "replay-input-validation-failed";
-    proof_runner_verified ~scenario:"verified-field-vector-return-success"
-      "PURE-FIELD-VECTOR-RETURN-GENERATED";
-    proof_runner_input_failure ~scenario:"field-vector-return-count-mismatch"
-      "PURE-FIELD-VECTOR-RETURN-GENERATED" "input-adapter"
-      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:field_values"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"field-vector-return-over-modulus"
-      "PURE-FIELD-VECTOR-RETURN-GENERATED" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:field_values.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"field-vector-return-wrong-domain"
-      "PURE-FIELD-VECTOR-RETURN-GENERATED" "input-adapter"
-      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:field_values.element2"
-      "replay-input-validation-failed";
-    proof_runner_verified ~scenario:"verified-boolean-vector-return-success"
-      "PURE-BOOLEAN-VECTOR-RETURN-GENERATED";
-    proof_runner_input_failure ~scenario:"boolean-vector-return-count-mismatch"
-      "PURE-BOOLEAN-VECTOR-RETURN-GENERATED" "input-adapter"
-      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:flags"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"boolean-vector-return-wrong-domain"
-      "PURE-BOOLEAN-VECTOR-RETURN-GENERATED" "input-adapter"
-      "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flags.element2"
-      "replay-input-validation-failed";
-    proof_runner_verified ~scenario:"verified-vector-includes-success"
-      "PURE-VECTOR-INCLUDES-OFFICIAL";
-    proof_runner_input_failure ~scenario:"vector-includes-count-mismatch"
-      "PURE-VECTOR-INCLUDES-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"vector-includes-short-element"
-      "PURE-VECTOR-INCLUDES-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:allowed_keys.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure
-      ~scenario:"vector-includes-element-wrong-domain"
-      "PURE-VECTOR-INCLUDES-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:allowed_keys.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"vector-includes-needle-short"
-      "PURE-VECTOR-INCLUDES-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:account_key"
-      "replay-input-validation-failed";
-    proof_runner_input_failure
-      ~scenario:"vector-includes-needle-wrong-domain"
-      "PURE-VECTOR-INCLUDES-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:account_key"
-      "replay-input-validation-failed";
-    proof_runner_verified ~scenario:"verified-uint-vector-includes-success"
-      "PURE-UINT-VECTOR-INCLUDES-GENERATED";
-    proof_runner_verified ~scenario:"verified-field-vector-includes-success"
-      "PURE-FIELD-VECTOR-INCLUDES-GENERATED";
-    proof_runner_verified ~scenario:"verified-boolean-vector-includes-success"
-      "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED";
-    proof_runner_input_failure
-      ~scenario:"boolean-vector-includes-count-mismatch"
-      "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED" "input-adapter"
-      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:flags"
-      "replay-input-validation-failed";
-    proof_runner_input_failure
-      ~scenario:"boolean-vector-includes-element-wrong-domain"
-      "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED" "input-adapter"
-      "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flags.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure
-      ~scenario:"boolean-vector-includes-needle-wrong-domain"
-      "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED" "input-adapter"
-      "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:needle"
-      "replay-input-validation-failed";
-    proof_runner_verified ~scenario:"verified-uint-vector-index-success"
-      "PURE-UINT-VECTOR-INDEX-GENERATED";
-    proof_runner_input_failure ~scenario:"uint-vector-index-count-mismatch"
-      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
-      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:numbers"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"uint-vector-index-negative"
-      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"uint-vector-index-overflow"
-      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"uint-vector-index-wrong-domain"
-      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
-      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:numbers.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"uint-vector-index-index-negative"
-      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
-      "replay-input-validation-failed";
-    proof_runner_input_failure
-      ~scenario:"uint-vector-index-index-wrong-domain"
-      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
-      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:input_idx"
-      "replay-input-validation-failed";
-    proof_runner_verified ~scenario:"verified-field-vector-index-success"
-      "PURE-FIELD-VECTOR-INDEX-GENERATED";
-    proof_runner_verified ~scenario:"verified-boolean-vector-index-success"
-      "PURE-BOOLEAN-VECTOR-INDEX-GENERATED";
-    proof_runner_input_failure ~scenario:"boolean-vector-index-count-mismatch"
-      "PURE-BOOLEAN-VECTOR-INDEX-GENERATED" "input-adapter"
-      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:flags"
-      "replay-input-validation-failed";
-    proof_runner_input_failure
-      ~scenario:"boolean-vector-index-element-wrong-domain"
-      "PURE-BOOLEAN-VECTOR-INDEX-GENERATED" "input-adapter"
-      "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flags.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"boolean-vector-index-index-negative"
-      "PURE-BOOLEAN-VECTOR-INDEX-GENERATED" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
-      "replay-input-validation-failed";
-    proof_runner_input_failure
-      ~scenario:"boolean-vector-index-index-wrong-domain"
-      "PURE-BOOLEAN-VECTOR-INDEX-GENERATED" "input-adapter"
-      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:input_idx"
-      "replay-input-validation-failed";
-    proof_runner_verified ~scenario:"verified-vector-index-success"
-      "PURE-VECTOR-INDEX-OFFICIAL";
-    proof_runner_input_failure ~scenario:"vector-index-count-mismatch"
-      "PURE-VECTOR-INDEX-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"vector-index-short-element"
-      "PURE-VECTOR-INDEX-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:allowed_keys.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"vector-index-element-wrong-domain"
-      "PURE-VECTOR-INDEX-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:allowed_keys.element2"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"vector-index-index-negative"
-      "PURE-VECTOR-INDEX-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"vector-index-index-wrong-domain"
-      "PURE-VECTOR-INDEX-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:input_idx"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"byte-identity-short-input"
-      "PURE-IDENTITY-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"uint64-identity-negative"
-      "PURE-IDENTITY-UINT-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value"
-      "replay-input-validation-failed";
-    proof_runner_input_failure ~scenario:"uint64-identity-overflow"
-      "PURE-IDENTITY-UINT-OFFICIAL" "input-adapter"
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value"
-      "replay-input-validation-failed";
+    proof_runner_pure_blocked ~scenario:"verified-boolean-binary-success" "PURE-BOOLEAN-BINARY-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-field-equality-success" "PURE-FIELD-EQUALITY-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-vector-length-success" "PURE-VECTOR-LENGTH-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-vector-return-success" "PURE-VECTOR-RETURN-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-return-count-mismatch" "PURE-VECTOR-RETURN-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-return-short-element" "PURE-VECTOR-RETURN-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-return-wrong-domain" "PURE-VECTOR-RETURN-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-uint-vector-return-success" "PURE-UINT-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"uint-vector-return-count-mismatch" "PURE-UINT-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"uint-vector-return-negative" "PURE-UINT-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"uint-vector-return-overflow" "PURE-UINT-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"uint-vector-return-wrong-domain" "PURE-UINT-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"verified-field-vector-return-success" "PURE-FIELD-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"field-vector-return-count-mismatch" "PURE-FIELD-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"field-vector-return-over-modulus" "PURE-FIELD-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"field-vector-return-wrong-domain" "PURE-FIELD-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"verified-boolean-vector-return-success" "PURE-BOOLEAN-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"boolean-vector-return-count-mismatch" "PURE-BOOLEAN-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"boolean-vector-return-wrong-domain" "PURE-BOOLEAN-VECTOR-RETURN-GENERATED";
+    proof_runner_pure_blocked ~scenario:"verified-vector-includes-success" "PURE-VECTOR-INCLUDES-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-includes-count-mismatch" "PURE-VECTOR-INCLUDES-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-includes-short-element" "PURE-VECTOR-INCLUDES-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-includes-element-wrong-domain" "PURE-VECTOR-INCLUDES-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-includes-needle-short" "PURE-VECTOR-INCLUDES-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-includes-needle-wrong-domain" "PURE-VECTOR-INCLUDES-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"verified-uint-vector-includes-success" "PURE-UINT-VECTOR-INCLUDES-GENERATED";
+    proof_runner_pure_blocked ~scenario:"verified-field-vector-includes-success" "PURE-FIELD-VECTOR-INCLUDES-GENERATED";
+    proof_runner_pure_blocked ~scenario:"verified-boolean-vector-includes-success" "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED";
+    proof_runner_pure_blocked ~scenario:"boolean-vector-includes-count-mismatch" "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED";
+    proof_runner_pure_blocked ~scenario:"boolean-vector-includes-element-wrong-domain" "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED";
+    proof_runner_pure_blocked ~scenario:"boolean-vector-includes-needle-wrong-domain" "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED";
+    proof_runner_pure_blocked ~scenario:"verified-uint-vector-index-success" "PURE-UINT-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"uint-vector-index-count-mismatch" "PURE-UINT-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"uint-vector-index-negative" "PURE-UINT-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"uint-vector-index-overflow" "PURE-UINT-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"uint-vector-index-wrong-domain" "PURE-UINT-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"uint-vector-index-index-negative" "PURE-UINT-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"uint-vector-index-index-wrong-domain" "PURE-UINT-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"verified-field-vector-index-success" "PURE-FIELD-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"verified-boolean-vector-index-success" "PURE-BOOLEAN-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"boolean-vector-index-count-mismatch" "PURE-BOOLEAN-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"boolean-vector-index-element-wrong-domain" "PURE-BOOLEAN-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"boolean-vector-index-index-negative" "PURE-BOOLEAN-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"boolean-vector-index-index-wrong-domain" "PURE-BOOLEAN-VECTOR-INDEX-GENERATED";
+    proof_runner_pure_blocked ~scenario:"verified-vector-index-success" "PURE-VECTOR-INDEX-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-index-count-mismatch" "PURE-VECTOR-INDEX-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-index-short-element" "PURE-VECTOR-INDEX-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-index-element-wrong-domain" "PURE-VECTOR-INDEX-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-index-index-negative" "PURE-VECTOR-INDEX-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"vector-index-index-wrong-domain" "PURE-VECTOR-INDEX-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"byte-identity-short-input" "PURE-IDENTITY-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"uint64-identity-negative" "PURE-IDENTITY-UINT-OFFICIAL";
+    proof_runner_pure_blocked ~scenario:"uint64-identity-overflow" "PURE-IDENTITY-UINT-OFFICIAL";
   ]
 
 let proof_runner_raw_expectation_matches json expected =

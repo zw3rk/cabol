@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "index.js",
+  "sourceRoot": "../../",
+  "sources": ["contract.compact", "compiler/standard-library.compact"],
+  "names": [],
+  "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;EAAA;;;;;;;;;;MAMA,AAAA,MAIC;;OAAA;;;;GACA;EAXD;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;GAWC;ECXD,AAAA,kBAAA;oEAAA;;;EDMA,AAAA,SAIC,CAJ0B,gBAAyB;UAC5C,kBAAmD;UACnD,aAAmG,2BAAlC,kBAAgB;kDAAE,gBAAc;WAChG,aAAW;GACnB;;;;;;;;;;;;;;;;;;;;;;;EAJD,AAAA,MAIC;;;;UAJ0B,gBAAyB;;;;;;;;oCAAzB,gBAAyB;GAInD;;;;"
+}

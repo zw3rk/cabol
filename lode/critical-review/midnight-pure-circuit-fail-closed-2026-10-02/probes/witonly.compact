@@ -1,0 +1,11 @@
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+witness get_secret(): Uint<64>;
+
+export circuit with_witness(a: Uint<64>): Uint<64> {
+  const s: Uint<64> = get_secret();
+  assert(s == s, "tautology");
+  return a;
+}

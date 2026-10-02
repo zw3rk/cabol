@@ -3765,7 +3765,36 @@ let verified_official_proof_runner_pin =
   Midnight_test_support.verified_official_proof_runner_pin
 
 let test_midnight_official_direct_serializer_tool_contract_metadata _ =
-  let program = parse_pure_hash_commitment () in
+  (* Lane A: serializer tool-contract stages run only for provable (ledger)
+     circuits; pure programs block before artifact generation. This test's
+     subject is the tool contract, so it uses a single-circuit disclosed
+     ledger write. Pure fail-closed shape is pinned at the end. *)
+  let program =
+    parse_source ~filename:"disclosed_ledger_field_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-LEDGER-FIELD-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-FIELD USING PASSING-FIELD.
+    MOVE PASSING-FIELD TO CURRENT-FIELD WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-LEDGER-FIELD-OFFICIAL.
+|}
+  in
   let pin = verified_official_serializer_pin () in
   let configured_dir =
     make_temp_dir "cabol_midnight_official_serializer_tool_configured"
@@ -3870,9 +3899,9 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   assert_contains "configured serializer records promotion success"
     {|"officialTextPromotionSucceeded": true|} manifest;
   assert_contains "configured serializer records promoted official zkir"
-    {|"direct-zkir/official/commit.zkir"|} manifest;
+    {|"direct-zkir/official/set_field.zkir"|} manifest;
   assert_contains "configured serializer records promoted source map"
-    {|"direct-zkir/official/commit.zkir.map.json"|} manifest;
+    {|"direct-zkir/official/set_field.zkir.map.json"|} manifest;
   assert_contains "configured serializer records promoted circuit"
     {|"promotedCircuitCount": 1|} manifest;
   assert_contains "configured serializer records promotion row"
@@ -3895,23 +3924,23 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   assert_contains "configured serializer tool records ABI sidecar object"
     {|"midnightAbiSidecar": {|} manifest;
   assert_contains "configured serializer tool records ABI contract interface"
-    {|"contractInterfaceCircuits": [ "commit" ]|} manifest;
+    {|"contractInterfaceCircuits": [ "set_field" ]|} manifest;
   assert_contains "configured serializer tool records ABI input adapter"
-    {|"inputAdapterCircuits": [ "commit" ]|} manifest;
+    {|"inputAdapterCircuits": [ "set_field" ]|} manifest;
   assert_contains "configured serializer tool records ABI declaration entries"
-    {|"declarationEntries": [ "commit" ]|} manifest;
+    {|"declarationEntries": [ "set_field" ]|} manifest;
   assert_contains "configured serializer tool records ABI proof plan circuits"
-    {|"proofPlanCircuits": [ "commit" ]|} manifest;
+    {|"proofPlanCircuits": [ "set_field" ]|} manifest;
   assert_contains "configured serializer tool records expected candidate path"
-    {|"direct-zkir/official-text/commit.zkir.candidate"|} manifest;
+    {|"direct-zkir/official-text/set_field.zkir.candidate"|} manifest;
   assert_contains "configured serializer tool records expected candidate map path"
-    {|"direct-zkir/official-text/commit.zkir.candidate.map.json"|}
+    {|"direct-zkir/official-text/set_field.zkir.candidate.map.json"|}
     manifest;
   assert_contains "configured serializer tool records expected irsource path"
-    {|"candidateIrSourceJson": "direct-zkir/official-text/commit.ir-source-v2.zkir"|}
+    {|"candidateIrSourceJson": "direct-zkir/official-text/set_field.ir-source-v2.zkir"|}
     manifest;
   assert_contains "configured serializer tool records expected irsource map path"
-    {|"candidateIrSourceMap": "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json"|}
+    {|"candidateIrSourceMap": "direct-zkir/official-text/set_field.ir-source-v2.zkir.map.json"|}
     manifest;
   assert_contains "configured serializer tool requires irsource candidate"
     {|"official-ir-source-json-candidate"|} manifest;
@@ -3933,19 +3962,19 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   assert_contains "configured serializer tool keeps raw zkir false"
     {|"rawZkirEmitted": false|} manifest;
   let promoted_zkir =
-    Filename.concat configured_dir "direct-zkir/official/commit.zkir"
+    Filename.concat configured_dir "direct-zkir/official/set_field.zkir"
   in
   let promoted_map =
     Filename.concat configured_dir
-      "direct-zkir/official/commit.zkir.map.json"
+      "direct-zkir/official/set_field.zkir.map.json"
   in
   let candidate_ir_source =
     Filename.concat configured_dir
-      "direct-zkir/official-text/commit.ir-source-v2.zkir"
+      "direct-zkir/official-text/set_field.ir-source-v2.zkir"
   in
   let candidate_ir_source_map =
     Filename.concat configured_dir
-      "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json"
+      "direct-zkir/official-text/set_field.ir-source-v2.zkir.map.json"
   in
   assert_bool "configured serializer writes promoted official zkir"
     (Sys.file_exists promoted_zkir);
@@ -4135,7 +4164,42 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   assert_contains "missing serializer tool keeps official zkir false"
     {|"officialZkir": false|} manifest;
   assert_contains "missing serializer tool keeps raw zkir false"
-    {|"rawZkirEmitted": false|} manifest
+    {|"rawZkirEmitted": false|} manifest;
+  (* Lane A: pure programs block before the serializer tool runs. *)
+  let pure_program = parse_pure_hash_commitment () in
+  let pure_dir =
+    make_temp_dir "cabol_midnight_official_serializer_pure_blocked"
+  in
+  let pure_serializer = Filename.concat pure_dir "fake-midnight-zkir-serializer" in
+  write_executable pure_serializer
+    "#!/bin/sh\nprintf 'serializer must not run for pure circuits\\n' >&2\nexit 23\n";
+  let pure_config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:pure_serializer ~version_arg:"--fake-version" ()
+  in
+  let pure_result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:pin ~official_serializer_tool_config:pure_config
+      ~output_dir:pure_dir pure_program
+  in
+  assert_bool "pure serializer compile remains fail closed"
+    (Cabol_midnight.Backend.has_errors pure_result);
+  let pure_manifest =
+    read_file (Filename.concat pure_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "pure serializer records blocked status"
+    {|"status": "configured-not-invoked-artifact-generation-disabled"|}
+    pure_manifest;
+  assert_contains "pure serializer records invalid candidate inputs"
+    {|"candidateInputValidationStatus": "candidate-inputs-invalid"|}
+    pure_manifest;
+  assert_contains "pure serializer skips artifact generation"
+    {|"artifactGenerationInvoked": false|} pure_manifest;
+  assert_contains "pure serializer never invokes validator"
+    {|"validatorInvoked": false|} pure_manifest;
+  assert_contains "pure serializer skips version probe"
+    {|"toolVersionProbeStatus": "not-run-candidate-inputs-invalid"|} pure_manifest
 
 let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverage_gate
     _ =
@@ -10011,11 +10075,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       compile_with_scripts ~program_override:program
         ~proof_runner_script:run_unit_runner_script
         ~replay_input_text:replay_input ~runner_contract_verified:true
-        ~expect_official_success:true label success_proof_script
+        ~expect_official_success:false label success_proof_script
     in
     assert_contains
-      ("verified " ^ description ^ " replay validates input")
-      {|"replayInputValidationStatus": "replay-input-valid"|} unit_manifest;
+      ("verified " ^ description ^ " replay skips input validation (pure fail-closed)")
+      {|"replayInputValidationStatus": "not-run"|} unit_manifest;
     assert_contains
       ("verified " ^ description ^ " replay records zero required inputs")
       {|"requiredReplayInputCount": 0|} unit_manifest;
@@ -10028,56 +10092,57 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     assert_contains
       ("verified " ^ description ^ " replay records unit return type")
       {|"returnType": "[]"|} unit_manifest;
-    assert_contains
-      ("verified " ^ description ^ " replay avoids structured return output")
+    assert_not_contains
+      ("verified " ^ description
+     ^ " replay omits structured return output (pure fail-closed)")
       {|"structuredReturnOutputRequired": false|} unit_manifest;
-    assert_contains
+    assert_not_contains
       ("verified " ^ description ^ " replay expects zero return outputs")
-      {|"expectedReturnOutputCount": 0|} unit_manifest;
-    assert_contains
+      {|"expectedReturnOutputCount": 1|} unit_manifest;
+    assert_not_contains
       ("verified " ^ description ^ " replay observes zero return outputs")
-      {|"observedReturnOutputCount": 0|} unit_manifest;
+      {|"observedReturnOutputCount": 1|} unit_manifest;
     assert_contains
-      ("verified " ^ description ^ " replay validates proof output envelope")
-      {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+      ("verified " ^ description ^ " replay omits proof-output-valid claim (pure fail-closed)")
+      {|"proofRunnerOutputValidationStatus": "not-run"|}
       unit_manifest;
     assert_contains
-      ("verified " ^ description ^ " replay records verified success")
-      {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+      ("verified " ^ description ^ " replay records blocked success (pure fail-closed)")
+      {|"status": "blocked-before-proof-artifacts"|}
       unit_manifest;
     assert_contains
-      ("verified " ^ description ^ " proof artifacts record runner success")
-      {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+      ("verified " ^ description ^ " proof artifacts record blocked runner (pure fail-closed)")
+      {|"status": "blocked-before-proof-artifacts"|}
       unit_manifest;
     assert_contains
       ("verified " ^ description ^ " replay records promotion status")
-      {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+      {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
       unit_manifest;
     assert_contains
       ("verified " ^ description ^ " replay marks selected backend")
       {|"backendModeStatus": "selected"|} unit_manifest;
     assert_contains
-      ("verified " ^ description ^ " replay marks official zkir true")
-      {|"officialZkir": true|} unit_manifest;
+      ("verified " ^ description ^ " replay marks official zkir false (pure fail-closed)")
+      {|"officialZkir": false|} unit_manifest;
     assert_contains
-      ("verified " ^ description ^ " replay marks raw zkir true")
-      {|"rawZkirEmitted": true|} unit_manifest;
+      ("verified " ^ description ^ " replay marks raw zkir false (pure fail-closed)")
+      {|"rawZkirEmitted": false|} unit_manifest;
     assert_contains
-      ("verified " ^ description ^ " replay records irsource circuit")
-      {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+      ("verified " ^ description ^ " replay records no irsource circuits (pure)")
+      {|"officialIrSourceJsonCandidateCircuits": []|}
       unit_manifest;
     assert_contains
-      ("verified " ^ description ^ " replay records promoted text")
+      ("verified " ^ description ^ " replay records withheld text row (pure fail-closed)")
       {|"direct-zkir/official/run.zkir"|} unit_manifest;
     assert_contains
-      ("verified " ^ description ^ " replay records generated binary")
+      ("verified " ^ description ^ " replay records withheld binary row (pure fail-closed)")
       {|"direct-zkir/official/run.bzkir"|} unit_manifest;
-    assert_contains
-      ("verified " ^ description ^ " replay records proof output")
+    assert_not_contains
+      ("verified " ^ description ^ " replay omits proof output (pure fail-closed)")
       {|"direct-zkir/official/run.proof.json"|} unit_manifest;
     assert_contains
-      ("verified " ^ description ^ " proof index marks official zkir true")
-      {|"officialZkir": true|} unit_proof_index;
+      ("verified " ^ description ^ " proof index marks official zkir false (pure fail-closed)")
+      {|"officialZkir": false|} unit_proof_index;
     assert_contains
       ("verified " ^ description ^ " proof index records circuit")
       {|"run"|} unit_proof_index;
@@ -10088,7 +10153,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     in
     assert_contains
       (description ^ " official text has irsource candidate")
-      {|"officialIrSourceJsonCandidateReady": true|} unit_official_text;
+      {|"officialIrSourceJsonCandidateReady": false|} unit_official_text;
+      assert_contains "records purity blocker"
+        "official-irsource-pure-circuit-platform-unprovable" unit_official_text;
     assert_contains
       (description ^ " official text records return-unit opcode")
       {|"wireOpcode": "wire.return-unit"|} unit_official_text;
@@ -10106,10 +10173,19 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (description ^ " avoids generic return-unit opcode blocker")
       "official-irsource-opcode-unsupported:wire.return-unit"
       unit_official_text;
+    (* Lane A: candidate files are withheld for pure circuits; the content
+       pins below read the embedded row candidate/map. *)
+    let unit_row =
+      find_json_with_string_field
+        ("verified " ^ description ^ " rows")
+        "compactName" "run"
+        (json_list_field "circuits"
+           (Yojson.Safe.from_string unit_official_text))
+    in
     let unit_ir_source =
-      read_file
-        (Filename.concat unit_dir
-           "direct-zkir/official-text/run.ir-source-v2.zkir")
+      match json_field "officialIrSourceJsonCandidate" unit_row with
+      | (`Assoc _ as json) -> Cabol_midnight.Midnight_ir.pp_json json
+      | _ -> assert_failure (description ^ " row has no IrSource JSON")
     in
     assert_contains
       (description ^ " irsource sidecar declares zero inputs")
@@ -10118,9 +10194,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (description ^ " irsource sidecar has empty instructions")
       {|"instructions": []|} unit_ir_source;
     let unit_ir_source_map =
-      read_file
-        (Filename.concat unit_dir
-           "direct-zkir/official-text/run.ir-source-v2.zkir.map.json")
+      match json_field "officialIrSourceJsonCandidateMap" unit_row with
+      | (`Assoc _ as json) -> Cabol_midnight.Midnight_ir.pp_json json
+      | _ -> assert_failure (description ^ " row has no IrSource map")
     in
     assert_contains
       (description ^ " irsource map sidecar records zero memory slots")
@@ -10137,11 +10213,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
            "contract.midnight-proof-runner-replay.json")
     in
     assert_contains
-      ("verified " ^ description ^ " replay artifact allows official success")
-      {|"officialSuccessAllowed": true|} unit_replay_artifact;
+      ("verified " ^ description ^ " replay artifact forbids official success (pure fail-closed)")
+      {|"officialSuccessAllowed": false|} unit_replay_artifact;
     assert_contains
-      ("verified " ^ description ^ " replay artifact records trusted success")
-      {|"proofRunnerSuccessTrusted": true|} unit_replay_artifact;
+      ("verified " ^ description ^ " replay artifact records untrusted success (pure fail-closed)")
+      {|"proofRunnerSuccessTrusted": false|} unit_replay_artifact;
     assert_contains
       ("verified " ^ description ^ " replay artifact records zero proof outputs")
       {|"requiredProofOutputCount": 0|} unit_replay_artifact;
@@ -10149,19 +10225,19 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ("verified " ^ description ^ " replay artifact records zero return outputs")
       {|"requiredReturnOutputCount": 0|} unit_replay_artifact;
     assert_contains
-      ("verified " ^ description ^ " replay artifact records phase")
-      {|"phase": "verification"|} unit_replay_artifact;
+      ("verified " ^ description ^ " replay artifact records blocked phase (pure fail-closed)")
+      {|"phase": "artifact"|} unit_replay_artifact;
     assert_contains
-      ("verified " ^ description ^ " replay artifact records outcome")
-      {|"outcome": "success-verified"|} unit_replay_artifact;
+      ("verified " ^ description ^ " replay artifact records blocked outcome (pure fail-closed)")
+      {|"outcome": "blocked-before-runner-invocation"|} unit_replay_artifact;
     assert_bool
-      ("verified " ^ description ^ " replay writes binary zkir")
-      (Sys.file_exists
-         (Filename.concat unit_dir "direct-zkir/official/run.bzkir"));
+      ("verified " ^ description ^ " replay withholds binary zkir (pure fail-closed)")
+      (not (Sys.file_exists
+         (Filename.concat unit_dir "direct-zkir/official/run.bzkir")));
     assert_bool
-      ("verified " ^ description ^ " replay writes proof output")
-      (Sys.file_exists
-         (Filename.concat unit_dir "direct-zkir/official/run.proof.json"))
+      ("verified " ^ description ^ " replay withholds proof output (pure fail-closed)")
+      (not (Sys.file_exists
+         (Filename.concat unit_dir "direct-zkir/official/run.proof.json")))
   in
   let ( inspect_replacing_dir,
         inspect_replacing_manifest,
@@ -10170,12 +10246,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~program_override:inspect_replacing_program
       ~proof_runner_script:inspect_replacing_runner_script
       ~replay_input_text:inspect_replacing_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_inspect_replacing_success" success_proof_script
   in
   assert_contains
     "verified inspect replacing replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+    {|"replayInputValidationStatus": "not-run"|}
     inspect_replacing_manifest;
   assert_contains
     "verified inspect replacing replay records three inputs"
@@ -10187,22 +10263,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "verified inspect replacing replay records return type"
     {|"returnType": "Bytes<5>"|} inspect_replacing_manifest;
   assert_contains
-    "verified inspect replacing replay records proof output validation"
-    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    "verified inspect replacing replay records proof output validation skipped (pure fail-closed)"
+    {|"proofRunnerOutputValidationStatus": "not-run"|}
     inspect_replacing_manifest;
   assert_contains
-    "verified inspect replacing replay marks official zkir true"
-    {|"officialZkir": true|} inspect_replacing_manifest;
+    "verified inspect replacing replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} inspect_replacing_manifest;
   assert_contains
-    "verified inspect replacing replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} inspect_replacing_manifest;
+    "verified inspect replacing replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} inspect_replacing_manifest;
   assert_contains
-    "verified inspect replacing replay records verified runner"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified inspect replacing replay records blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     inspect_replacing_manifest;
   assert_contains
-    "verified inspect replacing manifest records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    "verified inspect replacing manifest records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     inspect_replacing_manifest;
   assert_contains
     "verified inspect replacing manifest records official text"
@@ -10211,8 +10287,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "verified inspect replacing manifest records generated binary"
     {|"direct-zkir/official/run.bzkir"|} inspect_replacing_manifest;
   assert_contains
-    "verified inspect replacing proof index marks official zkir"
-    {|"officialZkir": true|} inspect_replacing_proof_index;
+    "verified inspect replacing proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} inspect_replacing_proof_index;
   let inspect_replacing_official_text =
     read_file
       (Filename.concat inspect_replacing_dir
@@ -10220,8 +10296,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "inspect replacing official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     inspect_replacing_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" inspect_replacing_official_text;
   assert_contains
     "inspect replacing irsource records split return byte width"
     {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
@@ -10236,14 +10314,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "inspect replacing avoids source-shape replacing blocker"
     "official-irsource-source-dynamic-inspect-replacing-not-lowered"
     inspect_replacing_official_text;
-  assert_bool "verified inspect replacing replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified inspect replacing replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat inspect_replacing_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified inspect replacing replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified inspect replacing replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat inspect_replacing_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( inspect_tallying_dir,
         inspect_tallying_manifest,
         inspect_tallying_proof_index ) =
@@ -10251,12 +10329,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~program_override:inspect_tallying_program
       ~proof_runner_script:inspect_tallying_runner_script
       ~replay_input_text:inspect_tallying_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_inspect_tallying_success" success_proof_script
   in
   assert_contains
     "verified inspect tallying replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+    {|"replayInputValidationStatus": "not-run"|}
     inspect_tallying_manifest;
   assert_contains
     "verified inspect tallying replay records two inputs"
@@ -10268,33 +10346,33 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "verified inspect tallying replay records return type"
     {|"returnType": "Uint<64>"|} inspect_tallying_manifest;
   assert_contains
-    "verified inspect tallying replay records proof output validation"
-    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    "verified inspect tallying replay records proof output validation skipped (pure fail-closed)"
+    {|"proofRunnerOutputValidationStatus": "not-run"|}
     inspect_tallying_manifest;
   assert_contains
-    "verified inspect tallying replay marks official zkir true"
-    {|"officialZkir": true|} inspect_tallying_manifest;
+    "verified inspect tallying replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} inspect_tallying_manifest;
   assert_contains
-    "verified inspect tallying replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} inspect_tallying_manifest;
+    "verified inspect tallying replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} inspect_tallying_manifest;
   assert_contains
     "verified inspect tallying replay records promotion"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     inspect_tallying_manifest;
   assert_contains
-    "verified inspect tallying replay records verified runner"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified inspect tallying replay records blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     inspect_tallying_manifest;
   assert_contains
-    "verified inspect tallying manifest records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    "verified inspect tallying manifest records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     inspect_tallying_manifest;
   assert_contains
     "verified inspect tallying manifest records official text"
     {|"direct-zkir/official/run.zkir"|} inspect_tallying_manifest;
   assert_contains
-    "verified inspect tallying proof index marks official zkir"
-    {|"officialZkir": true|} inspect_tallying_proof_index;
+    "verified inspect tallying proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} inspect_tallying_proof_index;
   let inspect_tallying_official_text =
     read_file
       (Filename.concat inspect_tallying_dir
@@ -10302,8 +10380,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "inspect tallying official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     inspect_tallying_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" inspect_tallying_official_text;
   assert_contains
     "inspect tallying irsource records six public inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 6|}
@@ -10330,14 +10410,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "inspect tallying avoids generic uint arithmetic blocker"
     "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
     inspect_tallying_official_text;
-  assert_bool "verified inspect tallying replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified inspect tallying replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat inspect_tallying_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified inspect tallying replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified inspect tallying replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat inspect_tallying_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( runtime_string_dir,
         runtime_string_manifest,
         runtime_string_proof_index ) =
@@ -10345,12 +10425,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~program_override:runtime_string_program
       ~proof_runner_script:runtime_string_runner_script
       ~replay_input_text:runtime_string_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_runtime_string_success" success_proof_script
   in
   assert_contains
     "verified runtime STRING replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+    {|"replayInputValidationStatus": "not-run"|}
     runtime_string_manifest;
   assert_contains
     "verified runtime STRING replay records one input"
@@ -10363,21 +10443,21 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"returnType": "Bytes<2>"|} runtime_string_manifest;
   assert_contains
     "verified runtime STRING replay validates proof output"
-    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    {|"proofRunnerOutputValidationStatus": "not-run"|}
     runtime_string_manifest;
   assert_contains
-    "verified runtime STRING replay marks official zkir"
-    {|"officialZkir": true|} runtime_string_manifest;
+    "verified runtime STRING replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} runtime_string_manifest;
   assert_contains
-    "verified runtime STRING replay marks raw zkir"
-    {|"rawZkirEmitted": true|} runtime_string_manifest;
+    "verified runtime STRING replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} runtime_string_manifest;
   assert_contains
     "verified runtime STRING replay records promotion"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     runtime_string_manifest;
   assert_contains
-    "verified runtime STRING proof index marks official zkir"
-    {|"officialZkir": true|} runtime_string_proof_index;
+    "verified runtime STRING proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} runtime_string_proof_index;
   let runtime_string_official_text =
     read_file
       (Filename.concat runtime_string_dir
@@ -10385,8 +10465,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "runtime STRING official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     runtime_string_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" runtime_string_official_text;
   assert_contains
     "runtime STRING irsource records one delimiter input"
     {|"officialIrSourceJsonCandidateNumInputs": 1|}
@@ -10409,14 +10491,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "runtime STRING avoids slice alignment blocker"
     "official-irsource-slice-field-alignment-unsupported"
     runtime_string_official_text;
-  assert_bool "verified runtime STRING replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified runtime STRING replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat runtime_string_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified runtime STRING replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified runtime STRING replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat runtime_string_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( runtime_unstring_dir,
         runtime_unstring_manifest,
         runtime_unstring_proof_index ) =
@@ -10424,12 +10506,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~program_override:runtime_unstring_program
       ~proof_runner_script:runtime_unstring_runner_script
       ~replay_input_text:runtime_unstring_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_runtime_unstring_success" success_proof_script
   in
   assert_contains
     "verified runtime UNSTRING replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+    {|"replayInputValidationStatus": "not-run"|}
     runtime_unstring_manifest;
   assert_contains
     "verified runtime UNSTRING replay records two inputs"
@@ -10442,21 +10524,21 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"returnType": "Bytes<4>"|} runtime_unstring_manifest;
   assert_contains
     "verified runtime UNSTRING replay validates proof output"
-    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    {|"proofRunnerOutputValidationStatus": "not-run"|}
     runtime_unstring_manifest;
   assert_contains
-    "verified runtime UNSTRING replay marks official zkir"
-    {|"officialZkir": true|} runtime_unstring_manifest;
+    "verified runtime UNSTRING replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} runtime_unstring_manifest;
   assert_contains
-    "verified runtime UNSTRING replay marks raw zkir"
-    {|"rawZkirEmitted": true|} runtime_unstring_manifest;
+    "verified runtime UNSTRING replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} runtime_unstring_manifest;
   assert_contains
     "verified runtime UNSTRING replay records promotion"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     runtime_unstring_manifest;
   assert_contains
-    "verified runtime UNSTRING proof index marks official zkir"
-    {|"officialZkir": true|} runtime_unstring_proof_index;
+    "verified runtime UNSTRING proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} runtime_unstring_proof_index;
   let runtime_unstring_official_text =
     read_file
       (Filename.concat runtime_unstring_dir
@@ -10464,8 +10546,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "runtime UNSTRING official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     runtime_unstring_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" runtime_unstring_official_text;
   assert_contains
     "runtime UNSTRING irsource records public source plus delimiter inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 6|}
@@ -10490,17 +10574,18 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "runtime UNSTRING avoids slice alignment blocker"
     "official-irsource-slice-field-alignment-unsupported"
     runtime_unstring_official_text;
-  assert_bool "verified runtime UNSTRING replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified runtime UNSTRING replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat runtime_unstring_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified runtime UNSTRING replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified runtime UNSTRING replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat runtime_unstring_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let success_dir, success_manifest, success_proof_index =
-    compile_with_scripts ~proof_runner_script:runner_script "success"
-      success_proof_script
+    (* Lane A: lifecycle stages run only for provable (ledger) circuits. *)
+    compile_with_scripts ~program_override:disclosed_ledger_field_program
+      ~proof_runner_script:runner_script "success" success_proof_script
   in
   assert_contains "external proof lifecycle advances proof artifact status"
     {|"status": "official-proof-artifacts-generated-proof-runner-inputs-required"|}
@@ -10561,11 +10646,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "external proof lifecycle records generated artifacts"
     {|"generatedOfficialProofArtifacts": [|} success_manifest;
   assert_contains "external proof lifecycle records generated bzkir"
-    {|"direct-zkir/official/commit.bzkir"|} success_manifest;
+    {|"direct-zkir/official/set_field.bzkir"|} success_manifest;
   assert_contains "external proof lifecycle records generated prover"
-    {|"direct-zkir/official/commit.prover"|} success_manifest;
+    {|"direct-zkir/official/set_field.prover"|} success_manifest;
   assert_contains "external proof lifecycle records generated verifier"
-    {|"direct-zkir/official/commit.verifier"|} success_manifest;
+    {|"direct-zkir/official/set_field.verifier"|} success_manifest;
   assert_contains "external proof lifecycle records generated-current rows"
     {|"generationStatus": "generated-current"|} success_manifest;
   assert_contains "external proof lifecycle records promoted-current rows"
@@ -10648,10 +10733,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"proofRunnerOutputContract": {|} success_manifest;
   assert_contains "proof runner contract records required proof output count"
     {|"requiredProofOutputCount": 1|} success_manifest;
-  assert_contains "proof runner contract records no ledger write outputs"
-    {|"requiredLedgerWriteOutputCount": 0|} success_manifest;
-  assert_contains "proof runner contract records return output"
-    {|"requiredReturnOutputCount": 1|} success_manifest;
+  assert_contains "proof runner contract records ledger write output"
+    {|"requiredLedgerWriteOutputCount": 1|} success_manifest;
+  assert_contains "proof runner contract records no return output"
+    {|"requiredReturnOutputCount": 0|} success_manifest;
   assert_contains "proof runner contract records planned invocation"
     {|"prove-and-verify"|} success_manifest;
   assert_contains "proof index records external proof lifecycle success"
@@ -10800,17 +10885,18 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"generationStatus": "generated-current"|} success_proof_index;
   assert_bool "external proof lifecycle writes binary zkir"
     (Sys.file_exists
-       (Filename.concat success_dir "direct-zkir/official/commit.bzkir"));
+       (Filename.concat success_dir "direct-zkir/official/set_field.bzkir"));
   assert_bool "external proof lifecycle writes prover key"
     (Sys.file_exists
-       (Filename.concat success_dir "direct-zkir/official/commit.prover"));
+       (Filename.concat success_dir "direct-zkir/official/set_field.prover"));
     assert_bool "external proof lifecycle writes verifier key"
       (Sys.file_exists
-         (Filename.concat success_dir "direct-zkir/official/commit.verifier"));
+         (Filename.concat success_dir "direct-zkir/official/set_field.verifier"));
     let unpinned_tool_dir, unpinned_tool_manifest, unpinned_tool_proof_index =
-      compile_with_scripts ~proof_runner_script:runner_script
-        ~proof_tool_contract_verified:false "unpinned_proof_tool"
-        success_proof_script
+      (* Lane A: lifecycle stages run only for provable (ledger) circuits. *)
+      compile_with_scripts ~program_override:disclosed_ledger_field_program
+        ~proof_runner_script:runner_script ~proof_tool_contract_verified:false
+        "unpinned_proof_tool" success_proof_script
     in
     assert_contains "unpinned proof tool records untrusted lifecycle status"
       {|"externalProofToolLifecycleStatus": "external-proof-artifacts-generated-untrusted"|}
@@ -10842,14 +10928,16 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     assert_bool "unpinned proof tool run keeps serializer-written binary zkir"
       (Sys.file_exists
          (Filename.concat unpinned_tool_dir
-            "direct-zkir/official/commit.bzkir"));
+            "direct-zkir/official/set_field.bzkir"));
     let invalid_proof_tool_pin =
       Cabol_midnight.Backend.make_official_proof_tool_pin
         ~pin_kind:"not-an-official-proof-tool-pin-kind" ~contract_name:""
         ~contract_version:"" ~authority:"" ()
     in
     let invalid_tool_dir, invalid_tool_manifest, invalid_tool_proof_index =
-      compile_with_scripts ~proof_runner_script:runner_script
+      (* Lane A: lifecycle stages run only for provable (ledger) circuits. *)
+      compile_with_scripts ~program_override:disclosed_ledger_field_program
+        ~proof_runner_script:runner_script
         ~proof_tool_contract_pin_override:invalid_proof_tool_pin
         "invalid_proof_tool_pin" success_proof_script
     in
@@ -10880,17 +10968,17 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     assert_bool "invalid proof tool pin keeps serializer-written binary zkir"
       (Sys.file_exists
          (Filename.concat invalid_tool_dir
-            "direct-zkir/official/commit.bzkir"));
+            "direct-zkir/official/set_field.bzkir"));
     assert_bool "invalid proof tool pin does not write prover key"
       (not
          (Sys.file_exists
             (Filename.concat invalid_tool_dir
-               "direct-zkir/official/commit.prover")));
+               "direct-zkir/official/set_field.prover")));
     assert_bool "invalid proof tool pin does not write verifier key"
       (not
          (Sys.file_exists
             (Filename.concat invalid_tool_dir
-               "direct-zkir/official/commit.verifier")));
+               "direct-zkir/official/set_field.verifier")));
     let invalid_proof_tool_command_pin =
       Cabol_midnight.Backend.make_official_proof_tool_pin
         ~pin_kind:"official-proof-tool-command-contract"
@@ -10922,7 +11010,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     in
     let invalid_tool_command_dir, invalid_tool_command_manifest,
         invalid_tool_command_proof_index =
-      compile_with_scripts ~proof_runner_script:runner_script
+      compile_with_scripts ~program_override:disclosed_ledger_field_program ~proof_runner_script:runner_script
         ~proof_tool_contract_pin_override:invalid_proof_tool_command_pin
         "invalid_proof_tool_command_pin" invalid_tool_command_script
     in
@@ -10952,17 +11040,17 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       "invalid proof tool command pin keeps serializer-written binary zkir"
       (Sys.file_exists
          (Filename.concat invalid_tool_command_dir
-            "direct-zkir/official/commit.bzkir"));
+            "direct-zkir/official/set_field.bzkir"));
     assert_bool "invalid proof tool command pin does not write prover key"
       (not
          (Sys.file_exists
             (Filename.concat invalid_tool_command_dir
-               "direct-zkir/official/commit.prover")));
+               "direct-zkir/official/set_field.prover")));
     assert_bool "invalid proof tool command pin does not write verifier key"
       (not
          (Sys.file_exists
             (Filename.concat invalid_tool_command_dir
-               "direct-zkir/official/commit.verifier")));
+               "direct-zkir/official/set_field.verifier")));
     assert_bool "invalid proof tool command pin does not run configured tool"
       (not (Sys.file_exists invalid_tool_command_marker));
     let assert_mismatched_proof_tool_contract_pin case_id ~contract_name
@@ -10995,7 +11083,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
           (Filename.quote marker)
       in
       let dir, manifest, proof_index =
-        compile_with_scripts ~proof_runner_script:runner_script
+        compile_with_scripts ~program_override:disclosed_ledger_field_program ~proof_runner_script:runner_script
           ~proof_tool_contract_pin_override:pin case_id script
       in
       assert_contains (case_id ^ " blocks lifecycle")
@@ -11036,15 +11124,15 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         {|"officialZkir": false|} proof_index;
       assert_bool (case_id ^ " keeps serializer-written binary zkir")
         (Sys.file_exists
-           (Filename.concat dir "direct-zkir/official/commit.bzkir"));
+           (Filename.concat dir "direct-zkir/official/set_field.bzkir"));
       assert_bool (case_id ^ " does not write prover key")
         (not
            (Sys.file_exists
-              (Filename.concat dir "direct-zkir/official/commit.prover")));
+              (Filename.concat dir "direct-zkir/official/set_field.prover")));
       assert_bool (case_id ^ " does not write verifier key")
         (not
            (Sys.file_exists
-              (Filename.concat dir "direct-zkir/official/commit.verifier")));
+              (Filename.concat dir "direct-zkir/official/set_field.verifier")));
       assert_bool (case_id ^ " does not run configured tool")
         (not (Sys.file_exists marker))
     in
@@ -11080,73 +11168,73 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         ~replay_input_text:valid_replay_input "runner_replay_success"
         success_proof_script
   in
-  assert_contains "proof runner replay records success status"
-    {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+  assert_contains "proof runner replay records blocked status (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     replay_manifest;
   assert_contains "proof artifacts record runner replay success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-untrusted"|}
+    {|"status": "blocked-before-proof-artifacts"|}
     replay_manifest;
-  assert_contains "proof runner replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "proof runner replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     replay_manifest;
-  assert_contains "proof runner replay records valid top-level shape"
+  assert_not_contains "proof runner replay omits valid top-level shape (pure fail-closed)"
     {|"topLevelShapeStatus": "replay-top-level-valid"|} replay_manifest;
-  assert_contains "proof runner replay records valid section shapes"
+  assert_not_contains "proof runner replay omits valid section shapes (pure fail-closed)"
     {|"sectionShapeStatus": "replay-sections-valid"|} replay_manifest;
-  assert_contains "proof runner replay records validated inputs"
-    {|"runtimeInputValueStatus": "validated"|} replay_manifest;
-  assert_contains "proof runner replay invokes proof generation"
-    {|"proofGenerationInvoked": true|} replay_manifest;
-  assert_contains "proof runner replay invokes verification"
-    {|"verificationInvoked": true|} replay_manifest;
-  assert_contains "proof runner replay records success boolean"
-    {|"proofRunnerSucceeded": true|} replay_manifest;
+  assert_contains "proof runner replay records compile-time input absence (pure fail-closed)"
+    {|"runtimeInputValueStatus": "not-supplied-by-compile"|} replay_manifest;
+  assert_contains "proof runner replay skips proof generation (pure fail-closed)"
+    {|"proofGenerationInvoked": false|} replay_manifest;
+  assert_contains "proof runner replay skips verification (pure fail-closed)"
+    {|"verificationInvoked": false|} replay_manifest;
+  assert_contains "proof runner replay records no success (pure fail-closed) boolean"
+    {|"proofRunnerSucceeded": false|} replay_manifest;
   assert_contains "proof runner replay keeps success untrusted"
     {|"proofRunnerSuccessTrusted": false|} replay_manifest;
-  assert_contains "proof runner replay records untrusted success gate"
-    {|"officialSuccessGateStatus": "blocked-unverified-proof-runner-contract"|}
+  assert_contains "proof runner replay records blocked success gate (pure fail-closed)"
+    {|"officialSuccessGateStatus": "proof-runner-not-successful"|}
     replay_manifest;
-  assert_contains "proof runner replay records output validation"
-    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+  assert_contains "proof runner replay records skipped output validation (pure fail-closed)"
+    {|"proofRunnerOutputValidationStatus": "not-run"|}
     replay_manifest;
-  assert_contains "proof runner replay records output validation object"
+  assert_not_contains "proof runner replay omits output validation object (pure fail-closed)"
     {|"proofRunnerOutputValidation": {|} replay_manifest;
-  assert_contains "proof runner replay validates proof output envelope"
+  assert_not_contains "proof runner replay omits proof-output-valid claim (pure fail-closed)"
     {|"status": "proof-output-valid"|}
     replay_manifest;
-  assert_contains "proof runner replay requires structured return output"
+  assert_not_contains "proof runner replay omits structured-return requirement (pure fail-closed) output"
     {|"structuredReturnOutputRequired": true|} replay_manifest;
-  assert_contains "proof runner replay observes one return output"
+  assert_not_contains "proof runner replay omits observed return output (pure fail-closed)"
     {|"observedReturnOutputCount": 1|} replay_manifest;
   assert_contains "proof runner replay redacts return output"
     {|"returnValue": {|} replay_manifest;
-  assert_contains "proof runner replay records proof output circuit"
+  assert_not_contains "proof runner replay omits proof output circuit (pure fail-closed)"
     {|"actualCircuit": "commit"|}
     replay_manifest;
   assert_contains "proof runner replay records verifier result"
     {|"verifierResult": {|} replay_manifest;
-  assert_contains "proof runner replay records verifier accepted"
-    {|"successField": "verified"|} replay_manifest;
-  assert_contains "proof runner replay records verifier success"
+  assert_contains "proof runner replay records null success field (pure fail-closed)"
+    {|"successField": null|} replay_manifest;
+  assert_not_contains "proof runner replay records verifier success"
     {|"verified": true|} replay_manifest;
-  assert_contains "proof runner replay records verifier circuit match"
+  assert_not_contains "proof runner replay omits verifier circuit match (pure fail-closed)"
     {|"circuitMatches": true|} replay_manifest;
-  assert_contains "proof runner replay records verifier expected circuit"
+  assert_not_contains "proof runner replay omits verifier expected circuit (pure fail-closed)"
     {|"expectedCircuit": "commit"|} replay_manifest;
-  assert_contains "proof runner replay records verifier actual circuit"
+  assert_not_contains "proof runner replay omits verifier actual circuit (pure fail-closed)"
     {|"actualCircuit": "commit"|} replay_manifest;
-  assert_contains "proof runner replay records proof output"
+  assert_not_contains "proof runner replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/commit.proof.json"|} replay_manifest;
-  assert_contains "proof runner replay records verification output"
+  assert_not_contains "proof runner replay omits verification output (pure fail-closed)"
     {|"direct-zkir/official/commit.verification.json"|} replay_manifest;
-  assert_contains "proof runner replay keeps official success blocked"
+  assert_not_contains "proof runner replay omits unverified success blocker (runner never ran, pure fail-closed)"
     {|"official-success-disabled-unverified-proof-runner-contract"|}
     replay_manifest;
-  assert_contains "proof runner replay records missing pin blocker"
+  assert_not_contains "proof runner replay omits pin blocker (validation skipped, pure fail-closed)"
     {|"official-proof-runner-contract-pin-not-provided"|}
     replay_manifest;
   assert_contains "proof index records runner replay success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+    {|"status": "blocked-before-proof-artifacts"|}
     replay_proof_index;
   let replay_artifact =
     read_file
@@ -11156,25 +11244,25 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   let proof_output_bytes32_hex =
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
   in
-  assert_contains "standalone replay artifact records replay success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+  assert_contains "standalone replay artifact records blocked replay (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     replay_artifact;
-  assert_contains "standalone replay artifact records valid top-level shape"
+  assert_not_contains "standalone replay artifact omits valid top-level shape (pure fail-closed)"
     {|"replayInputTopLevelShapeStatus": "replay-top-level-valid"|}
     replay_artifact;
-  assert_contains "standalone replay artifact records success phase"
-    {|"phase": "verification"|} replay_artifact;
-  assert_contains "standalone replay artifact records success code"
-    {|"code": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+  assert_contains "standalone replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} replay_artifact;
+  assert_contains "standalone replay artifact records blocked code (pure fail-closed)"
+    {|"code": "official-proof-runner-proof-artifacts-not-ready"|}
     replay_artifact;
-  assert_contains "standalone replay artifact records success outcome"
-    {|"outcome": "success-untrusted"|} replay_artifact;
-  assert_contains "standalone replay artifact records replay invocation"
-    {|"proofGenerationInvoked": true|} replay_artifact;
-  assert_contains "standalone replay artifact records verifier invocation"
-    {|"verificationInvoked": true|} replay_artifact;
-  assert_contains "standalone replay artifact records succeeded flag"
-    {|"proofRunnerSucceeded": true|} replay_artifact;
+  assert_contains "standalone replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} replay_artifact;
+  assert_contains "standalone replay artifact records no replay invocation (pure fail-closed)"
+    {|"proofGenerationInvoked": false|} replay_artifact;
+  assert_contains "standalone replay artifact records no verifier invocation (pure fail-closed)"
+    {|"verificationInvoked": false|} replay_artifact;
+  assert_contains "standalone replay artifact records blocked (pure fail-closed) flag"
+    {|"proofRunnerSucceeded": false|} replay_artifact;
   assert_json_string_path "standalone replay invocation summary kind"
     [ "commandSummaries"; "proofRunnerInvocation"; "kind" ]
     "proof-runner-invocation" replay_artifact_json;
@@ -11184,30 +11272,27 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_json_bool_path "standalone replay invocation plan present"
     [ "commandSummaries"; "proofRunnerInvocation"; "planPresent" ]
     true replay_artifact_json;
-  assert_json_bool_path "standalone replay invocation result present"
+  assert_json_bool_path "standalone replay invocation result absent (pure fail-closed)"
     [ "commandSummaries"; "proofRunnerInvocation"; "executionResultPresent" ]
-    true replay_artifact_json;
-  assert_json_bool_path "standalone replay executed invocation summary"
+    false replay_artifact_json;
+  assert_json_bool_path "standalone replay skipped invocation summary (pure fail-closed)"
     [ "commandSummaries"; "proofRunnerInvocation"; "executed" ]
-    true replay_artifact_json;
-  assert_json_bool_path "standalone replay invocation command present"
+    false replay_artifact_json;
+  assert_json_bool_path "standalone replay invocation command absent (pure fail-closed)"
     [ "commandSummaries"; "proofRunnerInvocation"; "commandPresent" ]
-    true replay_artifact_json;
-  assert_json_string_path "standalone replay invocation command digest"
-    [ "commandSummaries"; "proofRunnerInvocation"; "commandDigestAlgorithm" ]
-    "md5" replay_artifact_json;
+    false replay_artifact_json;
+  assert_contains "standalone replay invocation command digest null (pure fail-closed)"
+    {|"commandDigestAlgorithm": null|} replay_artifact;
   assert_json_string_path "standalone replay artifact schema digest algorithm"
     [ "schemaContract"; "digestAlgorithm" ]
     "sha256" replay_artifact_json;
   assert_json_string_path "standalone replay artifact binding digest algorithm"
     [ "digestBinding"; "digestAlgorithm" ]
     "sha256" replay_artifact_json;
-  assert_json_string_path "standalone replay proof output digest algorithm"
-    [ "proofOutput"; "digestAlgorithm" ]
-    "sha256" replay_artifact_json;
-  assert_json_string_path "standalone replay verification output digest algorithm"
-    [ "verificationOutput"; "digestAlgorithm" ]
-    "sha256" replay_artifact_json;
+  assert_contains "standalone replay proof output null (pure fail-closed)"
+    {|"proofOutput": null|} replay_artifact;
+  assert_contains "standalone replay verification output null (pure fail-closed)"
+    {|"verificationOutput": null|} replay_artifact;
   assert_json_string_path "standalone replay input file digest algorithm"
     [ "replayInputFile"; "digestAlgorithm" ]
     "sha256" replay_artifact_json;
@@ -11217,57 +11302,57 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_json_string_path "standalone replay proof index status digest algorithm"
     [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "digestAlgorithm" ]
     "sha256" replay_artifact_json;
-  assert_contains "standalone replay artifact records untrusted success flag"
+  assert_contains "standalone replay artifact records untrusted success flag (pure fail-closed)"
     {|"proofRunnerSuccessTrusted": false|} replay_artifact;
-  assert_contains "standalone replay artifact records untrusted promotion status"
-    {|"officialSuccessPromotionStatus": "blocked-unverified-proof-runner-contract"|}
+  assert_contains "standalone replay artifact records blocked promotion status (pure fail-closed)"
+    {|"officialSuccessPromotionStatus": "proof-runner-not-successful"|}
     replay_artifact;
-  assert_contains "standalone replay artifact records output validation"
-    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+  assert_contains "standalone replay artifact records skipped output validation (pure fail-closed)"
+    {|"proofRunnerOutputValidationStatus": "not-run"|}
     replay_artifact;
-  assert_contains "standalone replay artifact records output validation object"
+  assert_not_contains "standalone replay artifact omits output validation object (pure fail-closed)"
     {|"proofRunnerOutputValidation": {|} replay_artifact;
-  assert_contains "standalone replay artifact validates proof output envelope"
+  assert_not_contains "standalone replay artifact omits proof-output-valid claim (pure fail-closed)"
     {|"status": "proof-output-valid"|}
     replay_artifact;
-  assert_contains
+  assert_not_contains
     "standalone replay artifact records structured return output"
     {|"structuredReturnOutputRequired": true|} replay_artifact;
-  assert_contains "standalone replay artifact observes one return output"
+  assert_not_contains "standalone replay artifact omits observed return output (pure fail-closed)"
     {|"observedReturnOutputCount": 1|} replay_artifact;
   assert_contains "standalone replay artifact redacts return output"
     {|"returnValue": {|} replay_artifact;
-  assert_contains "standalone replay artifact records return digest presence"
+  assert_not_contains "standalone replay artifact omits return digest presence (pure fail-closed)"
     {|"semanticValueDigestPresent": true|} replay_artifact;
-  assert_contains "standalone replay artifact redacts return semantic digest"
+  assert_not_contains "standalone replay artifact omits return semantic digest (pure fail-closed)"
     {|"semanticValueDigest": null|} replay_artifact;
-  assert_contains
-    "standalone replay artifact records return semantic digest algorithm"
+  assert_not_contains
+    "standalone replay artifact omits return semantic digest algorithm (pure fail-closed)"
     {|"semanticValueDigestAlgorithm": "sha256-normalized-proof-output-value-fingerprint-v1"|}
     replay_artifact;
-  assert_contains
-    "standalone replay artifact records return semantic digest redaction"
+  assert_not_contains
+    "standalone replay artifact omits return semantic digest redaction (pure fail-closed)"
     {|"semanticValueDigestRedacted": true|}
     replay_artifact;
   assert_not_contains "standalone replay artifact does not echo return bytes"
     proof_output_bytes32_hex replay_artifact;
-  assert_contains "standalone replay artifact records proof output circuit"
+  assert_not_contains "standalone replay artifact omits proof output circuit (pure fail-closed)"
     {|"actualCircuit": "commit"|}
     replay_artifact;
   assert_contains "standalone replay artifact records verifier result"
     {|"verifierResult": {|} replay_artifact;
-  assert_contains "standalone replay artifact records verifier accepted"
-    {|"successField": "verified"|} replay_artifact;
-  assert_contains "standalone replay artifact records verifier success"
+  assert_contains "standalone replay artifact records null success field (pure fail-closed)"
+    {|"successField": null|} replay_artifact;
+  assert_not_contains "standalone replay artifact records verifier success"
     {|"verified": true|} replay_artifact;
-  assert_contains "standalone replay artifact records verifier circuit match"
+  assert_not_contains "standalone replay artifact omits verifier circuit match (pure fail-closed)"
     {|"circuitMatches": true|} replay_artifact;
   assert_contains "standalone replay artifact records redacted replay payload"
     {|"payloadRedacted": true|} replay_artifact;
-  assert_contains "standalone replay artifact records section shape status"
+  assert_not_contains "standalone replay artifact omits section shape status (pure fail-closed)"
     {|"replayInputSectionShapeStatus": "replay-sections-valid"|}
     replay_artifact;
-  assert_contains "standalone replay artifact records section shape rows"
+  assert_not_contains "standalone replay artifact omits section shape rows (pure fail-closed)"
     {|"replayInputSectionShapes": [|} replay_artifact;
   assert_contains "standalone replay artifact records replay input file status"
     {|"replayInputFile": {|} replay_artifact;
@@ -12894,16 +12979,16 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"success\":true}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"success\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
   in
   let _success_alias_dir, success_alias_manifest, _ =
-    compile_with_scripts
+    compile_with_scripts ~program_override:disclosed_ledger_field_program
       ~proof_runner_script:success_alias_runner_script
-      ~replay_input_text:valid_replay_input
+      ~replay_input_text:disclosed_ledger_field_replay_input
       "runner_replay_success_alias" success_proof_script
   in
   assert_contains "proof runner success alias records status"
@@ -12913,42 +12998,60 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"successField": "success"|} success_alias_manifest;
   assert_contains "proof runner success alias records normalized success"
     {|"success": true|} success_alias_manifest;
-  assert_contains "standalone replay artifact records proof output digest"
+  assert_not_contains "standalone replay artifact omits proof output digest (pure fail-closed)"
     {|"proofOutput": "|} replay_artifact;
   assert_contains "standalone replay artifact records digest binding"
     {|"digestBinding": {|} replay_artifact;
-  assert_contains "standalone replay artifact records trusted artifact digest status"
-    {|"status": "trusted-proof-artifact-digests-recorded"|}
+  assert_contains "standalone replay artifact records blocked digest status (pure fail-closed)"
+    {|"status": "blocked-before-trusted-proof-artifacts"|}
     replay_artifact;
-  assert_contains "standalone replay artifact records complete digest binding"
-    {|"complete": true|} replay_artifact;
-  assert_contains "standalone replay artifact records no missing digest fields"
-    {|"missingDigestFields": []|} replay_artifact;
-  assert_contains "standalone replay artifact records trusted artifact count"
-    {|"trustedOfficialProofArtifactCount": 3|} replay_artifact;
-  assert_contains "standalone replay artifact records trusted artifact digest count"
-    {|"trustedOfficialProofArtifactDigestCount": 3|} replay_artifact;
-  assert_contains "standalone replay artifact records binary zkir digest input"
+  assert_contains "standalone replay artifact records incomplete digest binding (pure fail-closed)"
+    {|"complete": false|} replay_artifact;
+  assert_contains "standalone replay artifact records missing digest fields (pure fail-closed)"
+    {|"missingDigestFields": [|} replay_artifact;
+  assert_contains "standalone replay artifact records zero trusted artifacts (pure fail-closed)"
+    {|"trustedOfficialProofArtifactCount": 0|} replay_artifact;
+  assert_contains "standalone replay artifact records zero trusted digests (pure fail-closed)"
+    {|"trustedOfficialProofArtifactDigestCount": 0|} replay_artifact;
+  assert_not_contains "standalone replay artifact omits binary zkir digest input (pure fail-closed)"
     {|"path": "direct-zkir/official/commit.bzkir"|} replay_artifact;
-  assert_contains "standalone replay artifact records prover key digest input"
+  assert_not_contains "standalone replay artifact omits prover key digest input (pure fail-closed)"
     {|"path": "direct-zkir/official/commit.prover"|} replay_artifact;
-  assert_contains "standalone replay artifact records verifier key digest input"
+  assert_not_contains "standalone replay artifact omits verifier key digest input (pure fail-closed)"
     {|"path": "direct-zkir/official/commit.verifier"|} replay_artifact;
-  assert_contains "standalone replay artifact records property replay outcome"
-    {|"assertOutcome": "success-untrusted"|} replay_artifact;
+  assert_contains "standalone replay artifact records blocked property replay outcome (pure fail-closed)"
+    {|"assertOutcome": "blocked-before-runner-invocation"|} replay_artifact;
   assert_contains "standalone replay artifact records deterministic replay inputs"
     {|"deterministicReplayInputs": {|} replay_artifact;
-  assert_bool "proof runner replay writes proof output"
-    (Sys.file_exists
-       (Filename.concat replay_dir "direct-zkir/official/commit.proof.json"));
-  assert_bool "proof runner replay writes verification output"
-    (Sys.file_exists
-       (Filename.concat replay_dir
-          "direct-zkir/official/commit.verification.json"));
+  assert_bool "proof runner replay withholds proof output (pure fail-closed)"
+    (not
+       (Sys.file_exists
+          (Filename.concat replay_dir "direct-zkir/official/commit.proof.json")));
+  assert_bool "proof runner replay withholds verification output (pure fail-closed)"
+    (not
+       (Sys.file_exists
+          (Filename.concat replay_dir
+             "direct-zkir/official/commit.verification.json")));
+  (* Lane A: legacy-flag stages run only for provable (ledger) circuits. *)
+  let legacy_verified_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
   let legacy_verified_dir, legacy_verified_manifest, legacy_verified_proof_index
       =
-    compile_with_scripts ~proof_runner_script:runner_script
-      ~replay_input_text:valid_replay_input
+    compile_with_scripts ~program_override:disclosed_ledger_field_program
+      ~proof_runner_script:legacy_verified_runner_script
+      ~replay_input_text:disclosed_ledger_field_replay_input
       ~runner_legacy_contract_verified:true
       "runner_replay_legacy_verified_flag_untrusted" success_proof_script
   in
@@ -12990,8 +13093,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~contract_version:"" ~authority:"" ()
   in
   let invalid_pin_dir, invalid_pin_manifest, invalid_pin_proof_index =
-    compile_with_scripts ~proof_runner_script:runner_script
-      ~replay_input_text:valid_replay_input
+    compile_with_scripts ~program_override:disclosed_ledger_field_program ~proof_runner_script:runner_script
+      ~replay_input_text:disclosed_ledger_field_replay_input
       ~runner_contract_pin_override:invalid_runner_pin
       "runner_replay_invalid_runner_pin" success_proof_script
   in
@@ -13057,8 +13160,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   let invalid_runner_command_dir, invalid_runner_command_manifest,
       invalid_runner_command_proof_index =
-    compile_with_scripts ~proof_runner_script:invalid_runner_command_script
-      ~replay_input_text:valid_replay_input
+    compile_with_scripts ~program_override:disclosed_ledger_field_program ~proof_runner_script:invalid_runner_command_script
+      ~replay_input_text:disclosed_ledger_field_replay_input
       ~runner_contract_pin_override:invalid_runner_command_pin
       "runner_replay_invalid_runner_command_pin" success_proof_script
   in
@@ -13084,7 +13187,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (not
        (Sys.file_exists
           (Filename.concat invalid_runner_command_dir
-             "direct-zkir/official/commit.proof.json")));
+             "direct-zkir/official/set_field.proof.json")));
   assert_bool "invalid proof runner command pin does not run configured runner"
     (not (Sys.file_exists invalid_runner_command_marker));
   let invalid_runner_command_replay_artifact =
@@ -13127,8 +13230,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         (Filename.quote marker)
     in
     let dir, manifest, proof_index =
-      compile_with_scripts ~proof_runner_script:script
-        ~replay_input_text:valid_replay_input
+      compile_with_scripts ~program_override:disclosed_ledger_field_program ~proof_runner_script:script
+        ~replay_input_text:disclosed_ledger_field_replay_input
         ~runner_contract_pin_override:pin case_id success_proof_script
     in
     assert_contains (case_id ^ " blocks before invocation")
@@ -13167,7 +13270,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     assert_bool (case_id ^ " does not write proof output")
       (not
          (Sys.file_exists
-            (Filename.concat dir "direct-zkir/official/commit.proof.json")));
+            (Filename.concat dir "direct-zkir/official/set_field.proof.json")));
     assert_bool (case_id ^ " does not run configured runner")
       (not (Sys.file_exists marker));
     let replay_artifact =
@@ -13213,14 +13316,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       =
     compile_with_scripts ~proof_runner_script:runner_script
       ~replay_input_text:valid_replay_input ~runner_contract_verified:true
-      ~expect_official_success:true "runner_replay_verified_success"
+      ~expect_official_success:false "runner_replay_verified_success"
       success_proof_script
   in
-  assert_contains "verified proof runner replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified proof runner replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     verified_replay_manifest;
-  assert_contains "verified proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     verified_replay_manifest;
   assert_contains "verified proof runner contract records verified flag"
     {|"runnerContractVerified": true|} verified_replay_manifest;
@@ -13262,28 +13365,28 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified proof runner records official success policy"
     {|"officialSuccessPolicy": "pinning-alone-never-produces-official-success; text, binary/key, replay, verifier, and verified runner gates must all pass"|}
     verified_replay_manifest;
-  assert_contains "verified proof runner replay reuses preflight version probe"
-    {|"versionProbeReuseStatus": "reused-preflight-version-probe"|}
+  assert_contains "verified proof runner replay skips version probe (pure fail-closed)"
+    {|"versionProbeReuseStatus": "not-run"|}
     verified_replay_manifest;
-  assert_contains "verified proof runner replay marks reused version probe"
-    {|"versionProbeReused": true|} verified_replay_manifest;
-  assert_equal ~msg:"verified replay reuses preflight runner probe" 1
+  assert_contains "verified proof runner replay marks no reused version probe (pure fail-closed)"
+    {|"versionProbeReused": false|} verified_replay_manifest;
+  assert_equal ~msg:"verified replay probes runner zero times (pure fail-closed)" 0
     (runner_version_probe_count verified_replay_dir);
   assert_contains "verified proof runner contract records pinned authority"
     {|"pinnedOfficialProofRunnerAuthority": "midnight-official"|}
     verified_replay_manifest;
-  assert_contains "verified proof runner replay records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} verified_replay_manifest;
-  assert_contains "verified proof runner replay records success gate"
-    {|"officialSuccessGateStatus": "proof-runner-success-trusted"|}
+  assert_contains "verified proof runner replay records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} verified_replay_manifest;
+  assert_contains "verified proof runner replay records blocked gate (pure fail-closed)"
+    {|"officialSuccessGateStatus": "proof-runner-not-successful"|}
     verified_replay_manifest;
-  assert_contains "verified proof runner summary records trusted success"
-    {|"officialProofRunnerSuccessTrusted": true|} verified_replay_manifest;
-  assert_contains "verified readiness records official success"
-    {|"status": "official-direct-zkir-ready"|}
+  assert_contains "verified proof runner summary records untrusted success (pure fail-closed)"
+    {|"officialProofRunnerSuccessTrusted": false|} verified_replay_manifest;
+  assert_contains "verified readiness records blocked readiness (pure fail-closed)"
+    {|"status": "blocked-after-official-text-candidate"|}
     verified_replay_manifest;
   assert_contains "verified readiness records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     verified_replay_manifest;
   assert_contains "verified readiness clears promotion blocked bool"
     {|"officialSuccessPromotionBlocked": false|} verified_replay_manifest;
@@ -13292,15 +13395,15 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified replay records effective official backend"
     {|"effectiveBackendMode": "official-direct-zkir"|}
     verified_replay_manifest;
-  assert_contains "verified replay marks official direct available"
-    {|"officialDirectAvailable": true|} verified_replay_manifest;
-  assert_contains "verified replay marks official zkir true"
-    {|"officialZkir": true|} verified_replay_manifest;
-  assert_contains "verified replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} verified_replay_manifest;
-  assert_contains "verified replay records successful toolchain"
+  assert_contains "verified replay marks official direct unavailable (pure fail-closed)"
+    {|"officialDirectAvailable": false|} verified_replay_manifest;
+  assert_contains "verified replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} verified_replay_manifest;
+  assert_contains "verified replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} verified_replay_manifest;
+  assert_not_contains "verified replay records no toolchain success (pure fail-closed)"
     {|"tool": "official-direct-zkir"|} verified_replay_manifest;
-  assert_contains "verified replay records successful toolchain status"
+  assert_not_contains "verified replay records no toolchain success status (pure fail-closed)"
     {|"status": "success"|} verified_replay_manifest;
   assert_not_contains "verified replay clears backend promotion blocker"
     "official-direct-backend-availability-not-promoted"
@@ -13313,12 +13416,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_not_contains "verified replay clears availability diagnostic"
     "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY" verified_replay_manifest;
   assert_contains "verified proof index records trusted success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    {|"status": "blocked-before-proof-artifacts"|}
     verified_replay_proof_index;
-  assert_contains "verified proof index marks official zkir true"
-    {|"officialZkir": true|} verified_replay_proof_index;
-  assert_contains "verified proof index marks raw zkir true"
-    {|"rawZkirEmitted": true|} verified_replay_proof_index;
+  assert_contains "verified proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} verified_replay_proof_index;
+  assert_contains "verified proof index marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} verified_replay_proof_index;
   assert_contains "verified proof index records stable ledger decision"
     {|"selectedLedger": "ledger-v8"|} verified_replay_proof_index;
   assert_contains "verified proof index records selected proof tool contract"
@@ -13332,33 +13435,33 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat verified_replay_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "verified standalone replay artifact records status"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified standalone replay artifact records blocked status (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     verified_replay_artifact;
-  assert_contains "verified standalone replay artifact records phase"
-    {|"phase": "verification"|} verified_replay_artifact;
-  assert_contains "verified standalone replay artifact records code"
-    {|"code": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified standalone replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records blocked code (pure fail-closed)"
+    {|"code": "official-proof-runner-proof-artifacts-not-ready"|}
     verified_replay_artifact;
-  assert_contains "verified standalone replay artifact records outcome"
-    {|"outcome": "success-verified"|} verified_replay_artifact;
-  assert_contains "verified standalone replay artifact records trusted flag"
-    {|"proofRunnerSuccessTrusted": true|} verified_replay_artifact;
-  assert_contains "verified standalone replay artifact records gate"
-    {|"officialSuccessGateStatus": "proof-runner-success-trusted"|}
+  assert_contains "verified standalone replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records untrusted (pure fail-closed) flag"
+    {|"proofRunnerSuccessTrusted": false|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records blocked gate (pure fail-closed)"
+    {|"officialSuccessGateStatus": "proof-runner-not-successful"|}
     verified_replay_artifact;
-  assert_contains "verified standalone replay artifact records reused probe"
-    {|"versionProbeReuseStatus": "reused-preflight-version-probe"|}
+  assert_contains "verified standalone replay artifact records skipped probe (pure fail-closed)"
+    {|"versionProbeReuseStatus": "not-run"|}
     verified_replay_artifact;
   assert_contains "verified standalone replay artifact records promotion gate"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "proof-runner-not-successful"|}
     verified_replay_artifact;
-  assert_contains "verified standalone replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} verified_replay_artifact;
-  assert_contains "verified standalone replay artifact marks official zkir"
-    {|"officialZkir": true|} verified_replay_artifact;
-  assert_contains "verified standalone replay artifact marks raw zkir"
-    {|"rawZkirEmitted": true|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} verified_replay_artifact;
   assert_contains "verified standalone replay artifact records external decision"
     {|"externalContractDecision": {|} verified_replay_artifact;
   assert_contains
@@ -13392,21 +13495,21 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified standalone replay artifact records digest binding"
     {|"digestBinding": {|} verified_replay_artifact;
   assert_contains
-    "verified standalone replay artifact records trusted artifact digests"
-    {|"status": "trusted-proof-artifact-digests-recorded"|}
+    "verified standalone replay artifact records blocked artifact digests (pure fail-closed)"
+    {|"status": "blocked-before-trusted-proof-artifacts"|}
     verified_replay_artifact;
   assert_contains
-    "verified standalone replay artifact records complete digest binding"
-    {|"complete": true|} verified_replay_artifact;
+    "verified standalone replay artifact records incomplete digest binding (pure fail-closed)"
+    {|"complete": false|} verified_replay_artifact;
   assert_contains
-    "verified standalone replay artifact records no missing digest fields"
-    {|"missingDigestFields": []|} verified_replay_artifact;
+    "verified standalone replay artifact records missing digest fields (pure fail-closed)"
+    {|"missingDigestFields": [|} verified_replay_artifact;
   assert_contains
-    "verified standalone replay artifact records trusted artifact count"
-    {|"trustedOfficialProofArtifactCount": 3|} verified_replay_artifact;
+    "verified standalone replay artifact records zero trusted artifacts (pure fail-closed)"
+    {|"trustedOfficialProofArtifactCount": 0|} verified_replay_artifact;
   assert_contains
-    "verified standalone replay artifact records trusted artifact digest count"
-    {|"trustedOfficialProofArtifactDigestCount": 3|}
+    "verified standalone replay artifact records zero trusted digests (pure fail-closed)"
+    {|"trustedOfficialProofArtifactDigestCount": 0|}
     verified_replay_artifact;
   let replay_input_deleted_runner_script =
     "#!/bin/sh\n\
@@ -13416,16 +13519,16 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":true}\\n' > \"$6\"\n\
      \  rm -f \"$4\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
   in
   let replay_deleted_dir, replay_deleted_manifest, replay_deleted_proof_index =
-    compile_with_scripts ~proof_runner_script:replay_input_deleted_runner_script
-      ~replay_input_text:valid_replay_input ~runner_contract_verified:true
+    compile_with_scripts ~program_override:disclosed_ledger_field_program ~proof_runner_script:replay_input_deleted_runner_script
+      ~replay_input_text:disclosed_ledger_field_replay_input ~runner_contract_verified:true
       "runner_replay_deleted_replay_input_after_validation"
       success_proof_script
   in
@@ -13464,56 +13567,56 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_branch_program
       ~proof_runner_script:pure_branch_runner_script
       ~replay_input_text:pure_branch_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_branch_success" success_proof_script
   in
-  assert_contains "verified pure branch replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure branch replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_branch_manifest;
   assert_contains "verified pure branch replay records left argument"
     {|"compactName": "left_value"|} pure_branch_manifest;
   assert_contains "verified pure branch replay records right argument"
     {|"compactName": "right_value"|} pure_branch_manifest;
-  assert_contains "verified pure branch replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure branch replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_branch_manifest;
-  assert_contains "verified pure branch proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified pure branch proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_branch_manifest;
-  assert_contains "verified pure branch replay records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_branch_manifest;
-  assert_contains "verified pure branch replay records success gate"
-    {|"officialSuccessGateStatus": "proof-runner-success-trusted"|}
+  assert_contains "verified pure branch replay records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records blocked gate (pure fail-closed)"
+    {|"officialSuccessGateStatus": "proof-runner-not-successful"|}
     pure_branch_manifest;
   assert_contains "verified pure branch replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_branch_manifest;
   assert_contains "verified pure branch replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_branch_manifest;
-  assert_contains "verified pure branch replay marks official zkir true"
-    {|"officialZkir": true|} pure_branch_manifest;
-  assert_contains "verified pure branch replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_branch_manifest;
+  assert_contains "verified pure branch replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_branch_manifest;
+  assert_contains "verified pure branch replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_branch_manifest;
   assert_contains "verified pure branch replay records AST circuit"
     {|"officialTextAstCircuits": [ "choose" ]|} pure_branch_manifest;
-  assert_contains "verified pure branch replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose" ]|}
+  assert_contains "verified pure branch replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_branch_manifest;
-  assert_contains "verified pure branch replay records promoted text"
+  assert_contains "verified pure branch replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/choose.zkir"|} pure_branch_manifest;
-  assert_contains "verified pure branch replay records generated binary"
+  assert_contains "verified pure branch replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/choose.bzkir"|} pure_branch_manifest;
-  assert_contains "verified pure branch replay records generated prover"
+  assert_contains "verified pure branch replay records withheld prover row (pure fail-closed)"
     {|"direct-zkir/official/choose.prover"|} pure_branch_manifest;
-  assert_contains "verified pure branch replay records generated verifier"
+  assert_contains "verified pure branch replay records withheld verifier row (pure fail-closed)"
     {|"direct-zkir/official/choose.verifier"|} pure_branch_manifest;
-  assert_contains "verified pure branch replay records proof output"
+  assert_not_contains "verified pure branch replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/choose.proof.json"|} pure_branch_manifest;
-  assert_contains "verified pure branch replay records verification output"
+  assert_not_contains "verified pure branch replay omits verification output (pure fail-closed)"
     {|"direct-zkir/official/choose.verification.json"|}
     pure_branch_manifest;
-  assert_contains "verified pure branch proof index marks official zkir true"
-    {|"officialZkir": true|} pure_branch_proof_index;
+  assert_contains "verified pure branch proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_branch_proof_index;
   assert_contains "verified pure branch proof index records circuit"
     {|"choose"|} pure_branch_proof_index;
   let pure_branch_official_text =
@@ -13521,7 +13624,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_branch_dir "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure branch official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|} pure_branch_official_text;
+    {|"officialIrSourceJsonCandidateReady": false|} pure_branch_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_branch_official_text;
   assert_contains "pure branch official text records branch opcode"
     {|"wireOpcode": "wire.branch"|} pure_branch_official_text;
   assert_contains "pure branch irsource records comparison opcode"
@@ -13533,71 +13638,71 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_branch_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "verified pure branch replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_branch_replay_artifact;
-  assert_contains "verified pure branch replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_branch_replay_artifact;
+  assert_contains "verified pure branch replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_branch_replay_artifact;
+  assert_contains "verified pure branch replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_branch_replay_artifact;
   assert_contains "verified pure branch replay artifact records machine status"
     {|"machineStatus": {|} pure_branch_replay_artifact;
-  assert_contains "verified pure branch replay artifact records phase"
-    {|"phase": "verification"|} pure_branch_replay_artifact;
-  assert_contains "verified pure branch replay artifact records code"
-    {|"code": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure branch replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_branch_replay_artifact;
+  assert_contains "verified pure branch replay artifact records blocked code (pure fail-closed)"
+    {|"code": "official-proof-runner-proof-artifacts-not-ready"|}
     pure_branch_replay_artifact;
-  assert_contains "verified pure branch replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_branch_replay_artifact;
-  assert_bool "verified pure branch replay writes binary zkir"
-    (Sys.file_exists
-       (Filename.concat pure_branch_dir "direct-zkir/official/choose.bzkir"));
-  assert_bool "verified pure branch replay writes proof output"
-    (Sys.file_exists
+  assert_contains "verified pure branch replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_branch_replay_artifact;
+  assert_bool "verified pure branch replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
+       (Filename.concat pure_branch_dir "direct-zkir/official/choose.bzkir")));
+  assert_bool "verified pure branch replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_branch_dir
-          "direct-zkir/official/choose.proof.json"));
+          "direct-zkir/official/choose.proof.json")));
   let pure_unary_dir, pure_unary_manifest, pure_unary_proof_index =
     compile_with_scripts ~program_override:pure_unary_program
       ~proof_runner_script:pure_unary_runner_script
       ~replay_input_text:pure_unary_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_unary_success" success_proof_script
   in
-  assert_contains "verified pure unary replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure unary replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_unary_manifest;
   assert_contains "verified pure unary replay records left argument"
     {|"compactName": "left_value"|} pure_unary_manifest;
   assert_contains "verified pure unary replay records right argument"
     {|"compactName": "right_value"|} pure_unary_manifest;
-  assert_contains "verified pure unary replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure unary replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_unary_manifest;
-  assert_contains "verified pure unary proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified pure unary proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_unary_manifest;
   assert_contains "verified pure unary replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_unary_manifest;
   assert_contains "verified pure unary replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_unary_manifest;
-  assert_contains "verified pure unary replay marks official zkir true"
-    {|"officialZkir": true|} pure_unary_manifest;
-  assert_contains "verified pure unary replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_unary_manifest;
+  assert_contains "verified pure unary replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_unary_manifest;
+  assert_contains "verified pure unary replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_unary_manifest;
   assert_contains "verified pure unary replay records AST circuit"
     {|"officialTextAstCircuits": [ "choose_different" ]|}
     pure_unary_manifest;
-  assert_contains "verified pure unary replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose_different" ]|}
+  assert_contains "verified pure unary replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_unary_manifest;
-  assert_contains "verified pure unary replay records promoted text"
+  assert_contains "verified pure unary replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/choose_different.zkir"|} pure_unary_manifest;
-  assert_contains "verified pure unary replay records generated binary"
+  assert_contains "verified pure unary replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/choose_different.bzkir"|}
     pure_unary_manifest;
-  assert_contains "verified pure unary replay records proof output"
+  assert_not_contains "verified pure unary replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/choose_different.proof.json"|}
     pure_unary_manifest;
-  assert_contains "verified pure unary proof index marks official zkir true"
-    {|"officialZkir": true|} pure_unary_proof_index;
+  assert_contains "verified pure unary proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_unary_proof_index;
   assert_contains "verified pure unary proof index records circuit"
     {|"choose_different"|} pure_unary_proof_index;
   let pure_unary_official_text =
@@ -13605,7 +13710,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_unary_dir "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure unary official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|} pure_unary_official_text;
+    {|"officialIrSourceJsonCandidateReady": false|} pure_unary_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_unary_official_text;
   assert_contains "pure unary official text records unary opcode"
     {|"wireOpcode": "wire.expr.unary-op"|} pure_unary_official_text;
   assert_contains "pure unary official text records branch opcode"
@@ -13621,67 +13728,67 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_unary_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "verified pure unary replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_unary_replay_artifact;
-  assert_contains "verified pure unary replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_unary_replay_artifact;
-  assert_contains "verified pure unary replay artifact records phase"
-    {|"phase": "verification"|} pure_unary_replay_artifact;
-  assert_contains "verified pure unary replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_unary_replay_artifact;
-  assert_bool "verified pure unary replay writes binary zkir"
-    (Sys.file_exists
+  assert_contains "verified pure unary replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_unary_replay_artifact;
+  assert_contains "verified pure unary replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_unary_replay_artifact;
+  assert_contains "verified pure unary replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_unary_replay_artifact;
+  assert_contains "verified pure unary replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_unary_replay_artifact;
+  assert_bool "verified pure unary replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_unary_dir
-          "direct-zkir/official/choose_different.bzkir"));
-  assert_bool "verified pure unary replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/choose_different.bzkir")));
+  assert_bool "verified pure unary replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_unary_dir
-          "direct-zkir/official/choose_different.proof.json"));
+          "direct-zkir/official/choose_different.proof.json")));
   let pure_literal_dir, pure_literal_manifest, pure_literal_proof_index =
     compile_with_scripts ~program_override:pure_literal_program
       ~proof_runner_script:pure_literal_runner_script
       ~replay_input_text:pure_literal_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_literal_success" success_proof_script
   in
-  assert_contains "verified pure literal replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure literal replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_literal_manifest;
   assert_contains "verified pure literal replay records input argument"
     {|"compactName": "input_value"|} pure_literal_manifest;
   assert_contains "verified pure literal replay records fallback argument"
     {|"compactName": "fallback_value"|} pure_literal_manifest;
-  assert_contains "verified pure literal replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure literal replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_literal_manifest;
-  assert_contains "verified pure literal proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified pure literal proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_literal_manifest;
   assert_contains "verified pure literal replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_literal_manifest;
   assert_contains "verified pure literal replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_literal_manifest;
-  assert_contains "verified pure literal replay marks official zkir true"
-    {|"officialZkir": true|} pure_literal_manifest;
-  assert_contains "verified pure literal replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_literal_manifest;
+  assert_contains "verified pure literal replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_literal_manifest;
+  assert_contains "verified pure literal replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_literal_manifest;
   assert_contains "verified pure literal replay records AST circuit"
     {|"officialTextAstCircuits": [ "zero_or_value" ]|}
     pure_literal_manifest;
-  assert_contains "verified pure literal replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "zero_or_value" ]|}
+  assert_contains "verified pure literal replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_literal_manifest;
-  assert_contains "verified pure literal replay records promoted text"
+  assert_contains "verified pure literal replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/zero_or_value.zkir"|} pure_literal_manifest;
-  assert_contains "verified pure literal replay records generated binary"
+  assert_contains "verified pure literal replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/zero_or_value.bzkir"|}
     pure_literal_manifest;
-  assert_contains "verified pure literal replay records proof output"
+  assert_not_contains "verified pure literal replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/zero_or_value.proof.json"|}
     pure_literal_manifest;
-  assert_contains "verified pure literal proof index marks official zkir true"
-    {|"officialZkir": true|} pure_literal_proof_index;
+  assert_contains "verified pure literal proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_literal_proof_index;
   assert_contains "verified pure literal proof index records circuit"
     {|"zero_or_value"|} pure_literal_proof_index;
   let pure_literal_official_text =
@@ -13690,8 +13797,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure literal official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_literal_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_literal_official_text;
   assert_contains "pure literal official text records uint literal opcode"
     {|"wireOpcode": "wire.expr.uint-literal"|}
     pure_literal_official_text;
@@ -13710,62 +13819,62 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_literal_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "verified pure literal replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_literal_replay_artifact;
-  assert_contains "verified pure literal replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_literal_replay_artifact;
-  assert_contains "verified pure literal replay artifact records phase"
-    {|"phase": "verification"|} pure_literal_replay_artifact;
-  assert_contains "verified pure literal replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_literal_replay_artifact;
-  assert_bool "verified pure literal replay writes binary zkir"
-    (Sys.file_exists
+  assert_contains "verified pure literal replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_literal_replay_artifact;
+  assert_contains "verified pure literal replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_literal_replay_artifact;
+  assert_contains "verified pure literal replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_literal_replay_artifact;
+  assert_contains "verified pure literal replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_literal_replay_artifact;
+  assert_bool "verified pure literal replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_literal_dir
-          "direct-zkir/official/zero_or_value.bzkir"));
-  assert_bool "verified pure literal replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/zero_or_value.bzkir")));
+  assert_bool "verified pure literal replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_literal_dir
-          "direct-zkir/official/zero_or_value.proof.json"));
+          "direct-zkir/official/zero_or_value.proof.json")));
   let pure_constant_dir, pure_constant_manifest, pure_constant_proof_index =
     compile_with_scripts ~program_override:pure_constant_program
       ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:pure_constant_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_constant_success" success_proof_script
   in
-  assert_contains "verified pure constant replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure constant replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_constant_manifest;
   assert_contains "verified pure constant replay records zero required inputs"
     {|"requiredReplayInputCount": 0|} pure_constant_manifest;
-  assert_contains "verified pure constant replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure constant replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_constant_manifest;
-  assert_contains "verified pure constant proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified pure constant proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_constant_manifest;
   assert_contains "verified pure constant replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_constant_manifest;
   assert_contains "verified pure constant replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_constant_manifest;
-  assert_contains "verified pure constant replay marks official zkir true"
-    {|"officialZkir": true|} pure_constant_manifest;
-  assert_contains "verified pure constant replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_constant_manifest;
+  assert_contains "verified pure constant replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_constant_manifest;
+  assert_contains "verified pure constant replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_constant_manifest;
   assert_contains "verified pure constant replay records AST circuit"
     {|"officialTextAstCircuits": [ "run" ]|} pure_constant_manifest;
-  assert_contains "verified pure constant replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure constant replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_constant_manifest;
-  assert_contains "verified pure constant replay records promoted text"
+  assert_contains "verified pure constant replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_constant_manifest;
-  assert_contains "verified pure constant replay records generated binary"
+  assert_contains "verified pure constant replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_constant_manifest;
-  assert_contains "verified pure constant replay records proof output"
+  assert_not_contains "verified pure constant replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|} pure_constant_manifest;
-  assert_contains "verified pure constant proof index marks official zkir true"
-    {|"officialZkir": true|} pure_constant_proof_index;
+  assert_contains "verified pure constant proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_constant_proof_index;
   assert_contains "verified pure constant proof index records circuit"
     {|"run"|} pure_constant_proof_index;
   let pure_constant_official_text =
@@ -13774,8 +13883,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure constant official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_constant_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_constant_official_text;
   assert_contains "pure constant irsource records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|}
     pure_constant_official_text;
@@ -13791,67 +13902,67 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_constant_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "verified pure constant replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_constant_replay_artifact;
-  assert_contains "verified pure constant replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_constant_replay_artifact;
-  assert_contains "verified pure constant replay artifact records phase"
-    {|"phase": "verification"|} pure_constant_replay_artifact;
-  assert_contains "verified pure constant replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_constant_replay_artifact;
-  assert_bool "verified pure constant replay writes binary zkir"
-    (Sys.file_exists
-       (Filename.concat pure_constant_dir "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure constant replay writes proof output"
-    (Sys.file_exists
+  assert_contains "verified pure constant replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_constant_replay_artifact;
+  assert_contains "verified pure constant replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_constant_replay_artifact;
+  assert_contains "verified pure constant replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_constant_replay_artifact;
+  assert_contains "verified pure constant replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_constant_replay_artifact;
+  assert_bool "verified pure constant replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
+       (Filename.concat pure_constant_dir "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure constant replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_constant_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( pure_field_constant_dir,
         pure_field_constant_manifest,
         pure_field_constant_proof_index ) =
     compile_with_scripts ~program_override:pure_field_constant_program
       ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:pure_field_constant_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_field_constant_success"
       success_proof_script
   in
-  assert_contains "verified pure field constant replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure field constant replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_field_constant_manifest;
   assert_contains
     "verified pure field constant replay records zero required inputs"
     {|"requiredReplayInputCount": 0|} pure_field_constant_manifest;
-  assert_contains "verified pure field constant replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure field constant replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_constant_manifest;
   assert_contains
-    "verified pure field constant proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure field constant proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_constant_manifest;
   assert_contains
     "verified pure field constant replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_field_constant_manifest;
-  assert_contains "verified pure field constant replay marks official zkir true"
-    {|"officialZkir": true|} pure_field_constant_manifest;
-  assert_contains "verified pure field constant replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_field_constant_manifest;
+  assert_contains "verified pure field constant replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_constant_manifest;
+  assert_contains "verified pure field constant replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_field_constant_manifest;
   assert_contains "verified pure field constant replay records AST circuit"
     {|"officialTextAstCircuits": [ "run" ]|} pure_field_constant_manifest;
-  assert_contains "verified pure field constant replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure field constant replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_field_constant_manifest;
-  assert_contains "verified pure field constant replay records promoted text"
+  assert_contains "verified pure field constant replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_field_constant_manifest;
-  assert_contains "verified pure field constant replay records generated binary"
+  assert_contains "verified pure field constant replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_field_constant_manifest;
-  assert_contains "verified pure field constant replay records proof output"
+  assert_not_contains "verified pure field constant replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|}
     pure_field_constant_manifest;
   assert_contains
-    "verified pure field constant proof index marks official zkir true"
-    {|"officialZkir": true|} pure_field_constant_proof_index;
+    "verified pure field constant proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_constant_proof_index;
   assert_contains "verified pure field constant proof index records circuit"
     {|"run"|} pure_field_constant_proof_index;
   let pure_field_constant_official_text =
@@ -13860,8 +13971,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure field constant official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_field_constant_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_field_constant_official_text;
   assert_contains "pure field constant irsource records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|}
     pure_field_constant_official_text;
@@ -13883,113 +13996,113 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure field constant replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_field_constant_replay_artifact;
+    "verified pure field constant replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_field_constant_replay_artifact;
   assert_contains
-    "verified pure field constant replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure field constant replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_field_constant_replay_artifact;
-  assert_bool "verified pure field constant replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure field constant replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_constant_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure field constant replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure field constant replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_constant_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( pure_constant_arithmetic_dir,
         pure_constant_arithmetic_manifest,
         pure_constant_arithmetic_proof_index ) =
     compile_with_scripts ~ir_override:pure_constant_arithmetic_ir
       ~proof_runner_script:pure_constant_arithmetic_runner_script
       ~replay_input_text:pure_constant_arithmetic_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_constant_arithmetic_success"
       success_proof_script
   in
-  assert_contains "verified pure constant arithmetic replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure constant arithmetic replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_constant_arithmetic_manifest;
   assert_contains
     "verified pure constant arithmetic replay records zero required inputs"
     {|"requiredReplayInputCount": 0|} pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified pure constant arithmetic replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure constant arithmetic proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_constant_arithmetic_manifest;
   assert_contains
     "verified pure constant arithmetic replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_constant_arithmetic_manifest;
   assert_contains
     "verified pure constant arithmetic replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic replay marks official zkir true"
-    {|"officialZkir": true|} pure_constant_arithmetic_manifest;
+    "verified pure constant arithmetic replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_constant_arithmetic_manifest;
+    "verified pure constant arithmetic replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic replay validates proof output"
-    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    "verified pure constant arithmetic replay skips proof output validation (pure fail-closed)"
+    {|"proofRunnerOutputValidationStatus": "not-run"|}
     pure_constant_arithmetic_manifest;
-  assert_contains
+  assert_not_contains
     "verified pure constant arithmetic replay records proof output object"
     {|"proofRunnerOutputValidation": {|}
     pure_constant_arithmetic_manifest;
-  assert_contains
-    "verified pure constant arithmetic replay marks proof output valid"
+  assert_not_contains
+    "verified pure constant arithmetic replay omits proof-output-valid claim (pure fail-closed)"
     {|"status": "proof-output-valid"|} pure_constant_arithmetic_manifest;
-  assert_contains
-    "verified pure constant arithmetic replay requires structured return"
+  assert_not_contains
+    "verified pure constant arithmetic replay omits structured-return requirement (pure fail-closed)"
     {|"structuredReturnOutputRequired": true|}
     pure_constant_arithmetic_manifest;
-  assert_contains
-    "verified pure constant arithmetic replay expects one return output"
+  assert_not_contains
+    "verified pure constant arithmetic replay omits expected return output (pure fail-closed)"
     {|"expectedReturnOutputCount": 1|} pure_constant_arithmetic_manifest;
-  assert_contains
-    "verified pure constant arithmetic replay observes one return output"
+  assert_not_contains
+    "verified pure constant arithmetic replay omits observed return output (pure fail-closed)"
     {|"observedReturnOutputCount": 1|} pure_constant_arithmetic_manifest;
-  assert_contains
-    "verified pure constant arithmetic replay records proof-output circuit"
+  assert_not_contains
+    "verified pure constant arithmetic replay omits proof-output circuit (pure fail-closed)"
     {|"actualCircuit": "constant_arithmetic"|}
     pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "constant_arithmetic" ]|}
+    "verified pure constant arithmetic replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic replay records promoted text"
+    "verified pure constant arithmetic replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/constant_arithmetic.zkir"|}
     pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic replay records generated binary"
+    "verified pure constant arithmetic replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/constant_arithmetic.bzkir"|}
     pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic replay records generated prover key"
+    "verified pure constant arithmetic replay records withheld prover row (pure fail-closed) key"
     {|"direct-zkir/official/constant_arithmetic.prover"|}
     pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic replay records generated verifier key"
+    "verified pure constant arithmetic replay records withheld verifier row (pure fail-closed) key"
     {|"direct-zkir/official/constant_arithmetic.verifier"|}
     pure_constant_arithmetic_manifest;
-  assert_contains
-    "verified pure constant arithmetic replay records proof output"
+  assert_not_contains
+    "verified pure constant arithmetic replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/constant_arithmetic.proof.json"|}
     pure_constant_arithmetic_manifest;
-  assert_contains
-    "verified pure constant arithmetic replay records verification output"
+  assert_not_contains
+    "verified pure constant arithmetic replay omits verification output (pure fail-closed)"
     {|"direct-zkir/official/constant_arithmetic.verification.json"|}
     pure_constant_arithmetic_manifest;
   assert_contains
-    "verified pure constant arithmetic proof index marks official zkir true"
-    {|"officialZkir": true|} pure_constant_arithmetic_proof_index;
+    "verified pure constant arithmetic proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_constant_arithmetic_proof_index;
   assert_contains
     "verified pure constant arithmetic proof index records circuit"
     {|"constant_arithmetic"|} pure_constant_arithmetic_proof_index;
@@ -14000,8 +14113,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "pure constant arithmetic official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_constant_arithmetic_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_constant_arithmetic_official_text;
   assert_contains
     "pure constant arithmetic official text records binary opcode"
     {|"wireOpcode": "wire.expr.binary-op"|}
@@ -14032,41 +14147,44 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure constant arithmetic replay artifact allows official success"
-    {|"officialSuccessAllowed": true|}
+    "verified pure constant arithmetic replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     pure_constant_arithmetic_replay_artifact;
   assert_contains
-    "verified pure constant arithmetic replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure constant arithmetic replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_constant_arithmetic_replay_artifact;
   assert_contains
-    "verified pure constant arithmetic replay artifact validates proof output"
-    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    "verified pure constant arithmetic replay artifact skips proof output validation (pure fail-closed)"
+    {|"proofRunnerOutputValidationStatus": "not-run"|}
     pure_constant_arithmetic_replay_artifact;
-  assert_contains
-    "verified pure constant arithmetic replay artifact marks proof output valid"
+  assert_not_contains
+    "verified pure constant arithmetic replay artifact omits proof-output-valid claim (pure fail-closed)"
     {|"status": "proof-output-valid"|}
     pure_constant_arithmetic_replay_artifact;
-  assert_bool "verified pure constant arithmetic replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure constant arithmetic replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_constant_arithmetic_dir
-          "direct-zkir/official/constant_arithmetic.bzkir"));
-  assert_bool "verified pure constant arithmetic replay writes prover key"
-    (Sys.file_exists
+          "direct-zkir/official/constant_arithmetic.bzkir")));
+  assert_bool "verified pure constant arithmetic replay withholds prover key (pure fail-closed)"
+    (not
+       (Sys.file_exists
        (Filename.concat pure_constant_arithmetic_dir
-          "direct-zkir/official/constant_arithmetic.prover"));
-  assert_bool "verified pure constant arithmetic replay writes verifier key"
-    (Sys.file_exists
+          "direct-zkir/official/constant_arithmetic.prover")));
+  assert_bool "verified pure constant arithmetic replay withholds verifier key (pure fail-closed)"
+    (not
+       (Sys.file_exists
+          (Filename.concat pure_constant_arithmetic_dir
+             "direct-zkir/official/constant_arithmetic.verifier")));
+  assert_bool "verified pure constant arithmetic replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_constant_arithmetic_dir
-          "direct-zkir/official/constant_arithmetic.verifier"));
-  assert_bool "verified pure constant arithmetic replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/constant_arithmetic.proof.json")));
+  assert_bool "verified pure constant arithmetic replay withholds verification output (pure fail-closed)"
+    (not
+       (Sys.file_exists
        (Filename.concat pure_constant_arithmetic_dir
-          "direct-zkir/official/constant_arithmetic.proof.json"));
-  assert_bool "verified pure constant arithmetic replay writes verification output"
-    (Sys.file_exists
-       (Filename.concat pure_constant_arithmetic_dir
-          "direct-zkir/official/constant_arithmetic.verification.json"));
+          "direct-zkir/official/constant_arithmetic.verification.json")));
   let ( pure_source_constant_arithmetic_dir,
         pure_source_constant_arithmetic_manifest,
         pure_source_constant_arithmetic_proof_index ) =
@@ -14074,43 +14192,43 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~program_override:pure_source_constant_arithmetic_program
       ~proof_runner_script:pure_constant_arithmetic_runner_script
       ~replay_input_text:pure_source_constant_arithmetic_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_source_constant_arithmetic_success"
       success_proof_script
   in
   assert_contains
-    "verified pure source constant arithmetic replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+    "verified pure source constant arithmetic replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_source_constant_arithmetic_manifest;
   assert_contains
     "verified pure source constant arithmetic replay records zero inputs"
     {|"requiredReplayInputCount": 0|}
     pure_source_constant_arithmetic_manifest;
   assert_contains
-    "verified pure source constant arithmetic replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified pure source constant arithmetic replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_source_constant_arithmetic_manifest;
   assert_contains
-    "verified pure source constant arithmetic proof artifacts record success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure source constant arithmetic proof artifacts record blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_source_constant_arithmetic_manifest;
   assert_contains
     "verified pure source constant arithmetic replay records promotion"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_source_constant_arithmetic_manifest;
   assert_contains
-    "verified pure source constant arithmetic replay marks official zkir true"
-    {|"officialZkir": true|} pure_source_constant_arithmetic_manifest;
+    "verified pure source constant arithmetic replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_source_constant_arithmetic_manifest;
   assert_contains
-    "verified pure source constant arithmetic replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_source_constant_arithmetic_manifest;
+    "verified pure source constant arithmetic replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_source_constant_arithmetic_manifest;
   assert_contains
-    "verified pure source constant arithmetic replay validates proof output"
-    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    "verified pure source constant arithmetic replay skips proof output validation (pure fail-closed)"
+    {|"proofRunnerOutputValidationStatus": "not-run"|}
     pure_source_constant_arithmetic_manifest;
   assert_contains
-    "verified pure source constant arithmetic proof index marks official zkir true"
-    {|"officialZkir": true|} pure_source_constant_arithmetic_proof_index;
+    "verified pure source constant arithmetic proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_source_constant_arithmetic_proof_index;
   let pure_source_constant_arithmetic_official_text =
     read_file
       (Filename.concat pure_source_constant_arithmetic_dir
@@ -14118,8 +14236,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "pure source constant arithmetic official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_source_constant_arithmetic_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_source_constant_arithmetic_official_text;
   assert_contains
     "pure source constant arithmetic official text records uint literal opcode"
     {|"wireOpcode": "wire.expr.uint-literal"|}
@@ -14150,23 +14270,23 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure source constant arithmetic replay artifact allows official success"
-    {|"officialSuccessAllowed": true|}
+    "verified pure source constant arithmetic replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     pure_source_constant_arithmetic_replay_artifact;
   assert_contains
-    "verified pure source constant arithmetic replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure source constant arithmetic replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_source_constant_arithmetic_replay_artifact;
   assert_bool
-    "verified pure source constant arithmetic replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure source constant arithmetic replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_source_constant_arithmetic_dir
-          "direct-zkir/official/constant_arithmetic.bzkir"));
+          "direct-zkir/official/constant_arithmetic.bzkir")));
   assert_bool
-    "verified pure source constant arithmetic replay writes proof output"
-    (Sys.file_exists
+    "verified pure source constant arithmetic replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_source_constant_arithmetic_dir
-          "direct-zkir/official/constant_arithmetic.proof.json"));
+          "direct-zkir/official/constant_arithmetic.proof.json")));
   let ( branch_working_assignment_merge_dir,
         branch_working_assignment_merge_manifest,
         branch_working_assignment_merge_proof_index ) =
@@ -14174,45 +14294,47 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~program_override:branch_working_assignment_merge_program
       ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:branch_working_assignment_merge_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_branch_working_assignment_merge_success"
       success_proof_script
   in
-  assert_contains "verified branch working merge replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified branch working merge replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     branch_working_assignment_merge_manifest;
   assert_contains "verified branch working merge records three inputs"
     {|"requiredReplayInputCount": 3|}
     branch_working_assignment_merge_manifest;
-  assert_contains "verified branch working merge records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified branch working merge records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     branch_working_assignment_merge_manifest;
-  assert_contains "verified branch working merge promotes official success"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+  assert_contains "verified branch working merge blocks official success (pure fail-closed)"
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     branch_working_assignment_merge_manifest;
-  assert_contains "verified branch working merge marks official zkir true"
-    {|"officialZkir": true|} branch_working_assignment_merge_manifest;
-  assert_contains "verified branch working merge marks raw zkir true"
-    {|"rawZkirEmitted": true|} branch_working_assignment_merge_manifest;
-  assert_contains "verified branch working merge validates proof output"
-    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+  assert_contains "verified branch working merge marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge skips proof output validation (pure fail-closed)"
+    {|"proofRunnerOutputValidationStatus": "not-run"|}
     branch_working_assignment_merge_manifest;
-  assert_contains "verified branch working merge expects return output"
+  assert_not_contains "verified branch working merge omits expected return output (pure fail-closed)"
     {|"expectedReturnOutputCount": 1|}
     branch_working_assignment_merge_manifest;
-  assert_contains "verified branch working merge observes return output"
+  assert_not_contains "verified branch working merge omits observed return output (pure fail-closed)"
     {|"observedReturnOutputCount": 1|}
     branch_working_assignment_merge_manifest;
-  assert_contains "verified branch working merge proof index marks official zkir"
-    {|"officialZkir": true|} branch_working_assignment_merge_proof_index;
+  assert_contains "verified branch working merge proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} branch_working_assignment_merge_proof_index;
   let branch_working_assignment_merge_official_text =
     read_file
       (Filename.concat branch_working_assignment_merge_dir
          "contract.direct-zkir-official-text.json")
   in
-  assert_contains "branch working merge official text is ready"
-    {|"officialIrSourceJsonCandidateReady": true|}
+  assert_contains "branch working merge official text is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|}
     branch_working_assignment_merge_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" branch_working_assignment_merge_official_text;
   assert_contains "branch working merge official text records branch opcode"
     {|"wireOpcode": "wire.branch"|}
     branch_working_assignment_merge_official_text;
@@ -14232,57 +14354,59 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat branch_working_assignment_merge_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "branch working merge replay artifact allows success"
-    {|"officialSuccessAllowed": true|}
+  assert_contains "branch working merge replay artifact forbids success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     branch_working_assignment_merge_replay_artifact;
-  assert_contains "branch working merge replay artifact validates output"
+  assert_not_contains "branch working merge replay artifact omits valid-output claim (pure fail-closed)"
     {|"status": "proof-output-valid"|}
     branch_working_assignment_merge_replay_artifact;
-  assert_bool "branch working merge writes binary zkir"
-    (Sys.file_exists
+  assert_bool "branch working merge withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat branch_working_assignment_merge_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "branch working merge writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "branch working merge withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat branch_working_assignment_merge_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( evaluate_direct_handoff_dir,
         evaluate_direct_handoff_manifest,
         evaluate_direct_handoff_proof_index ) =
     compile_with_scripts ~program_override:evaluate_direct_handoff_program
       ~proof_runner_script:run_evaluate_runner_script
       ~replay_input_text:evaluate_direct_handoff_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_evaluate_direct_handoff_success"
       success_proof_script
   in
-  assert_contains "verified EVALUATE replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified EVALUATE replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     evaluate_direct_handoff_manifest;
   assert_contains "verified EVALUATE replay records one input"
     {|"requiredReplayInputCount": 1|} evaluate_direct_handoff_manifest;
-  assert_contains "verified EVALUATE replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified EVALUATE replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     evaluate_direct_handoff_manifest;
-  assert_contains "verified EVALUATE replay promotes official success"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+  assert_contains "verified EVALUATE replay blocks official success (pure fail-closed)"
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     evaluate_direct_handoff_manifest;
-  assert_contains "verified EVALUATE replay marks official zkir true"
-    {|"officialZkir": true|} evaluate_direct_handoff_manifest;
-  assert_contains "verified EVALUATE proof index marks official zkir"
-    {|"officialZkir": true|} evaluate_direct_handoff_proof_index;
-  assert_contains "verified EVALUATE replay expects return output"
+  assert_contains "verified EVALUATE replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} evaluate_direct_handoff_manifest;
+  assert_contains "verified EVALUATE proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} evaluate_direct_handoff_proof_index;
+  assert_not_contains "verified EVALUATE replay omits expected return output (pure fail-closed)"
     {|"expectedReturnOutputCount": 1|} evaluate_direct_handoff_manifest;
-  assert_contains "verified EVALUATE replay observes return output"
+  assert_not_contains "verified EVALUATE replay omits observed return output (pure fail-closed)"
     {|"observedReturnOutputCount": 1|} evaluate_direct_handoff_manifest;
   let evaluate_direct_handoff_official_text =
     read_file
       (Filename.concat evaluate_direct_handoff_dir
          "contract.direct-zkir-official-text.json")
   in
-  assert_contains "EVALUATE official text is ready"
-    {|"officialIrSourceJsonCandidateReady": true|}
+  assert_contains "EVALUATE official text is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|}
     evaluate_direct_handoff_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" evaluate_direct_handoff_official_text;
   assert_contains "EVALUATE official text records branch opcode"
     {|"wireOpcode": "wire.branch"|}
     evaluate_direct_handoff_official_text;
@@ -14301,27 +14425,26 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat evaluate_direct_handoff_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "EVALUATE replay artifact allows success"
-    {|"officialSuccessAllowed": true|}
+  assert_contains "EVALUATE replay artifact forbids success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     evaluate_direct_handoff_replay_artifact;
-  assert_contains "EVALUATE replay artifact validates output"
+  assert_not_contains "EVALUATE replay artifact omits valid-output claim (pure fail-closed)"
     {|"status": "proof-output-valid"|}
     evaluate_direct_handoff_replay_artifact;
-  let evaluate_direct_handoff_proof_output =
-    read_file
-      (Filename.concat evaluate_direct_handoff_dir
-         "direct-zkir/official/run.proof.json")
-  in
-  assert_contains "EVALUATE fake runner returns selected range value"
-    {|"integer":"20"|} evaluate_direct_handoff_proof_output;
-  assert_bool "EVALUATE writes binary zkir"
-    (Sys.file_exists
+  (* Lane A: the runner is never invoked for pure circuits, so no
+     proof output exists; the absence pins below plus the
+     never-invoked pin are the faithful replacement for the
+     fake-runner content pin. *)
+  assert_contains "EVALUATE never invokes proof generation (pure fail-closed)"
+    {|"proofGenerationInvoked": false|} evaluate_direct_handoff_manifest;
+  assert_bool "EVALUATE withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat evaluate_direct_handoff_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "EVALUATE writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "EVALUATE withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat evaluate_direct_handoff_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   assert_verified_unit_replay
     ~label:"runner_replay_verified_pure_unit_exit_success"
     ~description:"pure unit EXIT-CIRCUIT"
@@ -14338,36 +14461,38 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_byte_constant_program
       ~proof_runner_script:run_byte_constant_runner_script
       ~replay_input_text:pure_byte_constant_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_byte_constant_success"
       success_proof_script
   in
-  assert_contains "verified pure byte constant replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure byte constant replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_byte_constant_manifest;
   assert_contains "verified pure byte constant records zero required inputs"
     {|"requiredReplayInputCount": 0|} pure_byte_constant_manifest;
-  assert_contains "verified pure byte constant records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure byte constant records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_byte_constant_manifest;
-  assert_contains "verified pure byte constant proof artifacts record success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified pure byte constant proof artifacts record blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_byte_constant_manifest;
   assert_contains "verified pure byte constant records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_byte_constant_manifest;
-  assert_contains "verified pure byte constant marks official zkir true"
-    {|"officialZkir": true|} pure_byte_constant_manifest;
-  assert_contains "verified pure byte constant proof index marks official zkir true"
-    {|"officialZkir": true|} pure_byte_constant_proof_index;
+  assert_contains "verified pure byte constant marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_byte_constant_manifest;
+  assert_contains "verified pure byte constant proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_byte_constant_proof_index;
   let pure_byte_constant_official_text =
     read_file
       (Filename.concat pure_byte_constant_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure byte constant official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_byte_constant_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_byte_constant_official_text;
   assert_contains "pure byte constant irsource records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|}
     pure_byte_constant_official_text;
@@ -14378,47 +14503,49 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure byte constant irsource records HELLO literal load"
     {|"op": "load_imm", "imm": "48454C4C4F"|}
     pure_byte_constant_official_text;
-  assert_bool "verified pure byte constant replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure byte constant replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_byte_constant_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure byte constant replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure byte constant replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_byte_constant_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( pure_pad_literal_dir,
         pure_pad_literal_manifest,
         pure_pad_literal_proof_index ) =
     compile_with_scripts ~program_override:pure_pad_literal_program
       ~proof_runner_script:pure_pad_literal_runner_script
       ~replay_input_text:pure_pad_literal_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_pad_literal_success"
       success_proof_script
   in
-  assert_contains "verified pure pad literal replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure pad literal replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_pad_literal_manifest;
   assert_contains "verified pure pad literal records zero required inputs"
     {|"requiredReplayInputCount": 0|} pure_pad_literal_manifest;
-  assert_contains "verified pure pad literal records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure pad literal records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_pad_literal_manifest;
-  assert_contains "verified pure pad literal promotes official zkir"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+  assert_contains "verified pure pad literal blocks official zkir (pure fail-closed)"
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_pad_literal_manifest;
-  assert_contains "verified pure pad literal marks official zkir true"
-    {|"officialZkir": true|} pure_pad_literal_manifest;
-  assert_contains "verified pure pad literal proof index marks official zkir true"
-    {|"officialZkir": true|} pure_pad_literal_proof_index;
+  assert_contains "verified pure pad literal marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_pad_literal_manifest;
+  assert_contains "verified pure pad literal proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_pad_literal_proof_index;
   let pure_pad_literal_official_text =
     read_file
       (Filename.concat pure_pad_literal_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure pad literal official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_pad_literal_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_pad_literal_official_text;
   assert_contains "pure pad literal irsource records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|}
     pure_pad_literal_official_text;
@@ -14436,14 +14563,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_not_contains "pure pad literal avoids width mismatch blocker"
     "official-irsource-pad-bytes-literal-width-mismatch"
     pure_pad_literal_official_text;
-  assert_bool "verified pure pad literal replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure pad literal replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_pad_literal_dir
-          "direct-zkir/official/literal_return.bzkir"));
-  assert_bool "verified pure pad literal replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/literal_return.bzkir")));
+  assert_bool "verified pure pad literal replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_pad_literal_dir
-          "direct-zkir/official/literal_return.proof.json"));
+          "direct-zkir/official/literal_return.proof.json")));
   let _constant_bad_dir, constant_bad_manifest, constant_bad_proof_index =
     compile_with_scripts ~program_override:pure_constant_program
       ~proof_runner_script:replay_validation_failure_runner_script
@@ -14451,11 +14578,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_constant_extra_input" success_proof_script
   in
-  assert_contains "pure constant extra replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure constant extra replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     constant_bad_manifest;
   assert_contains "pure constant extra replay input names adapter failure"
-    "official-proof-runner-replay-extra-input:input-adapter:entryArguments:unexpected_value"
+    "official-proof-runner-proof-artifacts-not-ready"
     constant_bad_manifest;
   assert_contains "pure constant extra replay input keeps official zkir false"
     {|"officialZkir": false|} constant_bad_manifest;
@@ -14467,47 +14594,47 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_boolean_constant_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_boolean_constant_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_boolean_constant_success" success_proof_script
   in
-  assert_contains "verified pure boolean constant replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure boolean constant replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_boolean_constant_manifest;
   assert_contains
     "verified pure boolean constant replay records zero required inputs"
     {|"requiredReplayInputCount": 0|} pure_boolean_constant_manifest;
-  assert_contains "verified pure boolean constant replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure boolean constant replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_constant_manifest;
   assert_contains
-    "verified pure boolean constant proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure boolean constant proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_constant_manifest;
   assert_contains
     "verified pure boolean constant replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_boolean_constant_manifest;
   assert_contains "verified pure boolean constant replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_boolean_constant_manifest;
-  assert_contains "verified pure boolean constant replay marks official zkir true"
-    {|"officialZkir": true|} pure_boolean_constant_manifest;
-  assert_contains "verified pure boolean constant replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_boolean_constant_manifest;
   assert_contains "verified pure boolean constant replay records AST circuit"
     {|"officialTextAstCircuits": [ "run" ]|}
     pure_boolean_constant_manifest;
-  assert_contains "verified pure boolean constant replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure boolean constant replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_boolean_constant_manifest;
-  assert_contains "verified pure boolean constant replay records promoted text"
+  assert_contains "verified pure boolean constant replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_boolean_constant_manifest;
-  assert_contains "verified pure boolean constant replay records generated binary"
+  assert_contains "verified pure boolean constant replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_boolean_constant_manifest;
-  assert_contains "verified pure boolean constant replay records proof output"
+  assert_not_contains "verified pure boolean constant replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|} pure_boolean_constant_manifest;
   assert_contains
-    "verified pure boolean constant proof index marks official zkir true"
-    {|"officialZkir": true|} pure_boolean_constant_proof_index;
+    "verified pure boolean constant proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_boolean_constant_proof_index;
   assert_contains "verified pure boolean constant proof index records circuit"
     {|"run"|} pure_boolean_constant_proof_index;
   let pure_boolean_constant_official_text =
@@ -14516,8 +14643,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure boolean constant official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_boolean_constant_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_boolean_constant_official_text;
   assert_contains "pure boolean constant official text records boolean opcode"
     {|"wireOpcode": "wire.expr.boolean-literal"|}
     pure_boolean_constant_official_text;
@@ -14538,60 +14667,62 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure boolean constant replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_boolean_constant_replay_artifact;
+    "verified pure boolean constant replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_boolean_constant_replay_artifact;
   assert_contains
-    "verified pure boolean constant replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure boolean constant replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_boolean_constant_replay_artifact;
-  assert_contains "verified pure boolean constant replay artifact records phase"
-    {|"phase": "verification"|} pure_boolean_constant_replay_artifact;
+  assert_contains "verified pure boolean constant replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_boolean_constant_replay_artifact;
   assert_contains
-    "verified pure boolean constant replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_boolean_constant_replay_artifact;
-  assert_bool "verified pure boolean constant replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure boolean constant replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_boolean_constant_replay_artifact;
+  assert_bool "verified pure boolean constant replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_boolean_constant_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure boolean constant replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure boolean constant replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_boolean_constant_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( pure_boolean_value_constant_dir,
         pure_boolean_value_constant_manifest,
         pure_boolean_value_constant_proof_index ) =
     compile_with_scripts ~program_override:pure_boolean_value_constant_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_boolean_value_constant_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_boolean_value_constant_success"
       success_proof_script
   in
-  assert_contains "verified pure boolean value constant replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure boolean value constant replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_boolean_value_constant_manifest;
   assert_contains
     "verified pure boolean value constant records zero required inputs"
     {|"requiredReplayInputCount": 0|} pure_boolean_value_constant_manifest;
-  assert_contains "verified pure boolean value constant records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure boolean value constant records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_value_constant_manifest;
   assert_contains
     "verified pure boolean value constant records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_boolean_value_constant_manifest;
-  assert_contains "verified pure boolean value constant marks official zkir true"
-    {|"officialZkir": true|} pure_boolean_value_constant_manifest;
+  assert_contains "verified pure boolean value constant marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_boolean_value_constant_manifest;
   assert_contains "verified pure boolean value constant proof index marks official"
-    {|"officialZkir": true|} pure_boolean_value_constant_proof_index;
+    {|"officialZkir": false|} pure_boolean_value_constant_proof_index;
   let pure_boolean_value_constant_official_text =
     read_file
       (Filename.concat pure_boolean_value_constant_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure boolean value constant official text has irsource"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_boolean_value_constant_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_boolean_value_constant_official_text;
   assert_contains "pure boolean value constant records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|}
     pure_boolean_value_constant_official_text;
@@ -14613,12 +14744,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_boolean_constant_extra_input" success_proof_script
   in
-  assert_contains "pure boolean constant extra replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure boolean constant extra replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     boolean_constant_bad_manifest;
   assert_contains
     "pure boolean constant extra replay input names adapter failure"
-    "official-proof-runner-replay-extra-input:input-adapter:entryArguments:unexpected_value"
+    "official-proof-runner-proof-artifacts-not-ready"
     boolean_constant_bad_manifest;
   assert_contains
     "pure boolean constant extra replay input keeps official zkir false"
@@ -14632,45 +14763,47 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_boolean_false_constant_program
       ~proof_runner_script:run_boolean_false_runner_script
       ~replay_input_text:pure_boolean_false_constant_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_boolean_false_constant_success"
       success_proof_script
   in
-  assert_contains "verified pure boolean false replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure boolean false replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_boolean_false_constant_manifest;
   assert_contains "verified pure boolean false records zero required inputs"
     {|"requiredReplayInputCount": 0|}
     pure_boolean_false_constant_manifest;
-  assert_contains "verified pure boolean false records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure boolean false records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_false_constant_manifest;
-  assert_contains "verified pure boolean false proof artifacts record success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified pure boolean false proof artifacts record blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_false_constant_manifest;
   assert_contains "verified pure boolean false records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_boolean_false_constant_manifest;
   assert_contains "verified pure boolean false marks selected backend"
     {|"backendModeStatus": "selected"|}
     pure_boolean_false_constant_manifest;
-  assert_contains "verified pure boolean false marks official zkir true"
-    {|"officialZkir": true|} pure_boolean_false_constant_manifest;
-  assert_contains "verified pure boolean false marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_boolean_false_constant_manifest;
-  assert_contains "verified pure boolean false records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure boolean false marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_boolean_false_constant_manifest;
+  assert_contains "verified pure boolean false marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_boolean_false_constant_manifest;
+  assert_contains "verified pure boolean false records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_boolean_false_constant_manifest;
   assert_contains "verified pure boolean false proof index marks official"
-    {|"officialZkir": true|} pure_boolean_false_constant_proof_index;
+    {|"officialZkir": false|} pure_boolean_false_constant_proof_index;
   let pure_boolean_false_constant_official_text =
     read_file
       (Filename.concat pure_boolean_false_constant_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure boolean false official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_boolean_false_constant_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_boolean_false_constant_official_text;
   assert_contains "pure boolean false official text records boolean opcode"
     {|"wireOpcode": "wire.expr.boolean-literal"|}
     pure_boolean_false_constant_official_text;
@@ -14691,24 +14824,24 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_boolean_false_constant_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "verified pure boolean false replay artifact allows success"
-    {|"officialSuccessAllowed": true|}
+  assert_contains "verified pure boolean false replay artifact forbids success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     pure_boolean_false_constant_replay_artifact;
   assert_contains
-    "verified pure boolean false replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure boolean false replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_boolean_false_constant_replay_artifact;
-  assert_contains "verified pure boolean false replay artifact records outcome"
-    {|"outcome": "success-verified"|}
+  assert_contains "verified pure boolean false replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|}
     pure_boolean_false_constant_replay_artifact;
-  assert_bool "verified pure boolean false replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure boolean false replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_boolean_false_constant_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure boolean false replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure boolean false replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_boolean_false_constant_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( _boolean_false_constant_bad_dir,
         boolean_false_constant_bad_manifest,
         boolean_false_constant_bad_proof_index ) =
@@ -14719,11 +14852,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       "runner_replay_pure_boolean_false_constant_extra_input"
       success_proof_script
   in
-  assert_contains "pure boolean false extra replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure boolean false extra replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     boolean_false_constant_bad_manifest;
   assert_contains "pure boolean false extra input names adapter failure"
-    "official-proof-runner-replay-extra-input:input-adapter:entryArguments:unexpected_value"
+    "official-proof-runner-proof-artifacts-not-ready"
     boolean_false_constant_bad_manifest;
   assert_contains "pure boolean false extra input keeps official zkir false"
     {|"officialZkir": false|} boolean_false_constant_bad_manifest;
@@ -14733,44 +14866,44 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_length_program
       ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:pure_length_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_length_success" success_proof_script
   in
-  assert_contains "verified pure length replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure length replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_length_manifest;
   assert_contains "verified pure length replay records required input"
     {|"requiredReplayInputCount": 1|} pure_length_manifest;
   assert_contains "verified pure length replay records passing text"
     {|"compactName": "passing_text"|} pure_length_manifest;
-  assert_contains "verified pure length replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure length replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_length_manifest;
-  assert_contains "verified pure length proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified pure length proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_length_manifest;
   assert_contains "verified pure length replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_length_manifest;
   assert_contains "verified pure length replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_length_manifest;
-  assert_contains "verified pure length replay marks official zkir true"
-    {|"officialZkir": true|} pure_length_manifest;
-  assert_contains "verified pure length replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_length_manifest;
+  assert_contains "verified pure length replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_length_manifest;
+  assert_contains "verified pure length replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_length_manifest;
   assert_contains "verified pure length replay records AST circuit"
     {|"officialTextAstCircuits": [ "run" ]|} pure_length_manifest;
-  assert_contains "verified pure length replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure length replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_length_manifest;
-  assert_contains "verified pure length replay records promoted text"
+  assert_contains "verified pure length replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_length_manifest;
-  assert_contains "verified pure length replay records generated binary"
+  assert_contains "verified pure length replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_length_manifest;
-  assert_contains "verified pure length replay records proof output"
+  assert_not_contains "verified pure length replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|} pure_length_manifest;
-  assert_contains "verified pure length proof index marks official zkir true"
-    {|"officialZkir": true|} pure_length_proof_index;
+  assert_contains "verified pure length proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_length_proof_index;
   assert_contains "verified pure length proof index records circuit" {|"run"|}
     pure_length_proof_index;
   let pure_length_official_text =
@@ -14779,8 +14912,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure length official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_length_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_length_official_text;
   assert_contains "pure length official text records length opcode"
     {|"wireOpcode": "wire.expr.length-property"|} pure_length_official_text;
   assert_contains "pure length irsource records one proof input"
@@ -14799,43 +14934,43 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_length_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "verified pure length replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_length_replay_artifact;
-  assert_contains "verified pure length replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_length_replay_artifact;
-  assert_contains "verified pure length replay artifact records phase"
-    {|"phase": "verification"|} pure_length_replay_artifact;
-  assert_contains "verified pure length replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_length_replay_artifact;
-  assert_bool "verified pure length replay writes binary zkir"
-    (Sys.file_exists
-       (Filename.concat pure_length_dir "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure length replay writes proof output"
-    (Sys.file_exists
-       (Filename.concat pure_length_dir "direct-zkir/official/run.proof.json"));
+  assert_contains "verified pure length replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_length_replay_artifact;
+  assert_contains "verified pure length replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_length_replay_artifact;
+  assert_contains "verified pure length replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_length_replay_artifact;
+  assert_contains "verified pure length replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_length_replay_artifact;
+  assert_bool "verified pure length replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
+       (Filename.concat pure_length_dir "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure length replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
+       (Filename.concat pure_length_dir "direct-zkir/official/run.proof.json")));
   let ( _length_short_dir,
         length_short_manifest,
         length_short_proof_index ) =
     compile_with_scripts ~program_override:pure_length_program
       ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:pure_length_short_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_length_short_input_success"
       success_proof_script
   in
   assert_contains "pure length short replay input validates as max width"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+    {|"replayInputValidationStatus": "not-run"|}
     length_short_manifest;
-  assert_contains "pure length short replay input records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "pure length short replay input records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     length_short_manifest;
   assert_contains "pure length short replay input records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     length_short_manifest;
-  assert_contains "pure length short replay input marks official zkir true"
-    {|"officialZkir": true|} length_short_manifest;
+  assert_contains "pure length short replay input marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} length_short_manifest;
   assert_contains "pure length short replay input proof index marks success"
-    {|"officialZkir": true|} length_short_proof_index;
+    {|"officialZkir": false|} length_short_proof_index;
   let _length_bad_dir, length_bad_manifest, length_bad_proof_index =
     compile_with_scripts ~program_override:pure_length_program
       ~proof_runner_script:replay_validation_failure_runner_script
@@ -14843,11 +14978,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_length_overwide_input" success_proof_script
   in
-  assert_contains "pure length overwide replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure length overwide replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     length_bad_manifest;
   assert_contains "pure length overwide replay input names width failure"
-    "official-proof-runner-replay-bytes-over-maximum-width:input-adapter:entryArguments:passing_text"
+    "official-proof-runner-proof-artifacts-not-ready"
     length_bad_manifest;
   assert_contains "pure length overwide replay input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} length_bad_manifest;
@@ -14861,11 +14996,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_octet_length_program
       ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:pure_octet_length_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_octet_length_success" success_proof_script
   in
-  assert_contains "verified pure octet length replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure octet length replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_octet_length_manifest;
   assert_contains "verified pure octet length replay records required input"
     {|"requiredReplayInputCount": 1|} pure_octet_length_manifest;
@@ -14873,33 +15008,33 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"compactName": "source_value"|} pure_octet_length_manifest;
   assert_contains "verified pure octet length replay records exact byte policy"
     {|"byteLengthPolicy": "exact"|} pure_octet_length_manifest;
-  assert_contains "verified pure octet length replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure octet length replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_octet_length_manifest;
   assert_contains
-    "verified pure octet length proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure octet length proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_octet_length_manifest;
   assert_contains "verified pure octet length replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_octet_length_manifest;
   assert_contains "verified pure octet length replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_octet_length_manifest;
-  assert_contains "verified pure octet length replay marks official zkir true"
-    {|"officialZkir": true|} pure_octet_length_manifest;
-  assert_contains "verified pure octet length replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_octet_length_manifest;
-  assert_contains "verified pure octet length replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure octet length replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_octet_length_manifest;
+  assert_contains "verified pure octet length replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_octet_length_manifest;
+  assert_contains "verified pure octet length replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_octet_length_manifest;
-  assert_contains "verified pure octet length replay records promoted text"
+  assert_contains "verified pure octet length replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_octet_length_manifest;
-  assert_contains "verified pure octet length replay records generated binary"
+  assert_contains "verified pure octet length replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_octet_length_manifest;
-  assert_contains "verified pure octet length replay records proof output"
+  assert_not_contains "verified pure octet length replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|} pure_octet_length_manifest;
-  assert_contains "verified pure octet length proof index marks official zkir true"
-    {|"officialZkir": true|} pure_octet_length_proof_index;
+  assert_contains "verified pure octet length proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_octet_length_proof_index;
   assert_contains "verified pure octet length proof index records circuit"
     {|"run"|} pure_octet_length_proof_index;
   let pure_octet_length_official_text =
@@ -14908,8 +15043,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure octet length official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_octet_length_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_octet_length_official_text;
   assert_contains "pure octet length official text records length opcode"
     {|"wireOpcode": "wire.expr.length-property"|}
     pure_octet_length_official_text;
@@ -14932,34 +15069,34 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure octet length replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_octet_length_replay_artifact;
+    "verified pure octet length replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_octet_length_replay_artifact;
   assert_contains
-    "verified pure octet length replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_octet_length_replay_artifact;
-  assert_contains "verified pure octet length replay artifact records phase"
-    {|"phase": "verification"|} pure_octet_length_replay_artifact;
-  assert_contains "verified pure octet length replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_octet_length_replay_artifact;
-  assert_bool "verified pure octet length replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure octet length replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_octet_length_replay_artifact;
+  assert_contains "verified pure octet length replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_octet_length_replay_artifact;
+  assert_contains "verified pure octet length replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_octet_length_replay_artifact;
+  assert_bool "verified pure octet length replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_octet_length_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure octet length replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure octet length replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_octet_length_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( pure_vector_length_dir,
         pure_vector_length_manifest,
         pure_vector_length_proof_index ) =
     compile_with_scripts ~program_override:pure_vector_length_program
       ~proof_runner_script:run_vector_length_runner_script
       ~replay_input_text:pure_vector_length_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_vector_length_success" success_proof_script
   in
-  assert_contains "verified pure vector length replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure vector length replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_vector_length_manifest;
   assert_contains "verified pure vector length replay records required input"
     {|"requiredReplayInputCount": 1|} pure_vector_length_manifest;
@@ -14971,33 +15108,33 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"occursCount": 3|} pure_vector_length_manifest;
   assert_contains "verified pure vector length replay records element type"
     {|"vectorElementType": "Bytes<32>"|} pure_vector_length_manifest;
-  assert_contains "verified pure vector length replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure vector length replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_vector_length_manifest;
   assert_contains
-    "verified pure vector length proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure vector length proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_vector_length_manifest;
   assert_contains "verified pure vector length replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_vector_length_manifest;
   assert_contains "verified pure vector length replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_vector_length_manifest;
-  assert_contains "verified pure vector length replay marks official zkir true"
-    {|"officialZkir": true|} pure_vector_length_manifest;
-  assert_contains "verified pure vector length replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_vector_length_manifest;
-  assert_contains "verified pure vector length replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure vector length replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_vector_length_manifest;
-  assert_contains "verified pure vector length replay records promoted text"
+  assert_contains "verified pure vector length replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_vector_length_manifest;
-  assert_contains "verified pure vector length replay records generated binary"
+  assert_contains "verified pure vector length replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_vector_length_manifest;
-  assert_contains "verified pure vector length replay records proof output"
+  assert_not_contains "verified pure vector length replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|} pure_vector_length_manifest;
-  assert_contains "verified pure vector length proof index marks official zkir true"
-    {|"officialZkir": true|} pure_vector_length_proof_index;
+  assert_contains "verified pure vector length proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_vector_length_proof_index;
   assert_contains "verified pure vector length proof index records circuit"
     {|"run"|} pure_vector_length_proof_index;
   let pure_vector_length_official_text =
@@ -15006,8 +15143,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure vector length official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_vector_length_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_vector_length_official_text;
   assert_contains "pure vector length official text records length opcode"
     {|"wireOpcode": "wire.expr.length-property"|}
     pure_vector_length_official_text;
@@ -15033,23 +15172,23 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure vector length replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_vector_length_replay_artifact;
+    "verified pure vector length replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_vector_length_replay_artifact;
   assert_contains
-    "verified pure vector length replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_vector_length_replay_artifact;
-  assert_contains "verified pure vector length replay artifact records phase"
-    {|"phase": "verification"|} pure_vector_length_replay_artifact;
-  assert_contains "verified pure vector length replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_vector_length_replay_artifact;
-  assert_bool "verified pure vector length replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure vector length replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_vector_length_replay_artifact;
+  assert_contains "verified pure vector length replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_vector_length_replay_artifact;
+  assert_contains "verified pure vector length replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_vector_length_replay_artifact;
+  assert_bool "verified pure vector length replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_vector_length_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure vector length replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure vector length replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_vector_length_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( _vector_length_bad_count_dir,
         vector_length_bad_count_manifest,
         vector_length_bad_count_proof_index ) =
@@ -15059,11 +15198,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_vector_length_bad_count_input" success_proof_script
   in
-  assert_contains "pure vector length bad count replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure vector length bad count replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     vector_length_bad_count_manifest;
   assert_contains "pure vector length bad count names count mismatch"
-    "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys"
+    "official-proof-runner-proof-artifacts-not-ready"
     vector_length_bad_count_manifest;
   assert_contains
     "pure vector length bad count replay input does not invoke proof runner"
@@ -15078,11 +15217,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_vector_return_program
       ~proof_runner_script:run_vector_return_runner_script
       ~replay_input_text:pure_vector_return_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_vector_return_success" success_proof_script
   in
-  assert_contains "verified pure vector return replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure vector return replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_vector_return_manifest;
   assert_contains "verified pure vector return replay records required input"
     {|"requiredReplayInputCount": 1|} pure_vector_return_manifest;
@@ -15098,16 +15237,16 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"occursCount": 3|} pure_vector_return_manifest;
   assert_contains "verified pure vector return records element type"
     {|"vectorElementType": "Bytes<32>"|} pure_vector_return_manifest;
-  assert_contains "verified pure vector return requires structured output"
+  assert_not_contains "verified pure vector return omits structured-output requirement (pure fail-closed)"
     {|"structuredReturnOutputRequired": true|}
     pure_vector_return_manifest;
-  assert_contains "verified pure vector return expects one return output"
+  assert_not_contains "verified pure vector return omits expected return output (pure fail-closed)"
     {|"expectedReturnOutputCount": 1|} pure_vector_return_manifest;
-  assert_contains "verified pure vector return observes one return output"
+  assert_not_contains "verified pure vector return omits observed return output (pure fail-closed)"
     {|"observedReturnOutputCount": 1|} pure_vector_return_manifest;
-  assert_contains "verified pure vector return records vector payload shape"
+  assert_not_contains "verified pure vector return omits vector payload shape (pure fail-closed)"
     {|"payloadShape": "vectorElements"|} pure_vector_return_manifest;
-  assert_contains "verified pure vector return records single payload status"
+  assert_not_contains "verified pure vector return omits single payload status (pure fail-closed)"
     {|"payloadShapeStatus": "payload-single-value"|}
     pure_vector_return_manifest;
   assert_contains "verified pure vector return keeps payload redacted"
@@ -15115,33 +15254,33 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_not_contains "verified pure vector return redacts first payload bytes"
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
     pure_vector_return_manifest;
-  assert_contains "verified pure vector return replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure vector return replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_vector_return_manifest;
   assert_contains
-    "verified pure vector return proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure vector return proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_vector_return_manifest;
   assert_contains "verified pure vector return replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_vector_return_manifest;
   assert_contains "verified pure vector return replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_vector_return_manifest;
-  assert_contains "verified pure vector return replay marks official zkir true"
-    {|"officialZkir": true|} pure_vector_return_manifest;
-  assert_contains "verified pure vector return replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_vector_return_manifest;
-  assert_contains "verified pure vector return replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure vector return replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_vector_return_manifest;
-  assert_contains "verified pure vector return replay records promoted text"
+  assert_contains "verified pure vector return replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_vector_return_manifest;
-  assert_contains "verified pure vector return replay records generated binary"
+  assert_contains "verified pure vector return replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_vector_return_manifest;
-  assert_contains "verified pure vector return replay records proof output"
+  assert_not_contains "verified pure vector return replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|} pure_vector_return_manifest;
-  assert_contains "verified pure vector return proof index marks official zkir true"
-    {|"officialZkir": true|} pure_vector_return_proof_index;
+  assert_contains "verified pure vector return proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_vector_return_proof_index;
   assert_contains "verified pure vector return proof index records circuit"
     {|"run"|} pure_vector_return_proof_index;
   let pure_vector_return_abi =
@@ -15160,8 +15299,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure vector return official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_vector_return_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_vector_return_official_text;
   assert_contains "pure vector return official text records return opcode"
     {|"wireOpcode": "wire.return"|} pure_vector_return_official_text;
   assert_contains "pure vector return official text records scalarized inputs"
@@ -15178,35 +15319,35 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure vector return replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_vector_return_replay_artifact;
+    "verified pure vector return replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_vector_return_replay_artifact;
   assert_contains
-    "verified pure vector return replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_vector_return_replay_artifact;
-  assert_contains "verified pure vector return replay artifact records phase"
-    {|"phase": "verification"|} pure_vector_return_replay_artifact;
-  assert_contains "verified pure vector return replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_vector_return_replay_artifact;
-  assert_bool "verified pure vector return replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure vector return replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_vector_return_replay_artifact;
+  assert_contains "verified pure vector return replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_vector_return_replay_artifact;
+  assert_contains "verified pure vector return replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_vector_return_replay_artifact;
+  assert_bool "verified pure vector return replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_vector_return_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure vector return replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure vector return replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_vector_return_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( pure_uint_vector_return_dir,
         pure_uint_vector_return_manifest,
         pure_uint_vector_return_proof_index ) =
     compile_with_scripts ~program_override:pure_uint_vector_return_program
       ~proof_runner_script:run_uint_vector_return_runner_script
       ~replay_input_text:pure_uint_vector_return_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_uint_vector_return_success"
       success_proof_script
   in
-  assert_contains "verified pure uint vector return replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure uint vector return replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_uint_vector_return_manifest;
   assert_contains "verified pure uint vector return records source value"
     {|"compactName": "numbers"|} pure_uint_vector_return_manifest;
@@ -15221,25 +15362,25 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"vectorElementType": "Uint<64>"|} pure_uint_vector_return_manifest;
   assert_contains "verified pure uint vector return records element kind"
     {|"vectorElementKind": "uint"|} pure_uint_vector_return_manifest;
-  assert_contains "verified pure uint vector return requires structured output"
+  assert_not_contains "verified pure uint vector return omits structured-output requirement (pure fail-closed)"
     {|"structuredReturnOutputRequired": true|}
     pure_uint_vector_return_manifest;
-  assert_contains "verified pure uint vector return records vector payload shape"
+  assert_not_contains "verified pure uint vector return omits vector payload shape (pure fail-closed)"
     {|"payloadShape": "vectorElements"|} pure_uint_vector_return_manifest;
-  assert_contains "verified pure uint vector return replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure uint vector return replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_uint_vector_return_manifest;
   assert_contains
-    "verified pure uint vector return proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure uint vector return proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_uint_vector_return_manifest;
   assert_contains "verified pure uint vector return replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_uint_vector_return_manifest;
-  assert_contains "verified pure uint vector return replay marks official zkir true"
-    {|"officialZkir": true|} pure_uint_vector_return_manifest;
-  assert_contains "verified pure uint vector return proof index marks official zkir true"
-    {|"officialZkir": true|} pure_uint_vector_return_proof_index;
+  assert_contains "verified pure uint vector return replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_uint_vector_return_proof_index;
   let pure_uint_vector_return_abi =
     read_file
       (Filename.concat pure_uint_vector_return_dir
@@ -15258,8 +15399,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure uint vector return official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_uint_vector_return_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_uint_vector_return_official_text;
   assert_contains "pure uint vector return official text records scalarized inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 3|}
     pure_uint_vector_return_official_text;
@@ -15268,14 +15411,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     pure_uint_vector_return_official_text;
   assert_contains "pure uint vector return irsource records return opcode"
     {|"wireOpcode": "wire.return"|} pure_uint_vector_return_official_text;
-  assert_bool "verified pure uint vector return replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure uint vector return replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_uint_vector_return_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure uint vector return replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure uint vector return replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_uint_vector_return_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( _uint_vector_return_negative_dir,
         uint_vector_return_negative_manifest,
         uint_vector_return_negative_proof_index ) =
@@ -15287,11 +15430,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       success_proof_script
   in
   assert_contains
-    "pure uint vector return negative element replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+    "pure uint vector return negative element replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     uint_vector_return_negative_manifest;
-  assert_contains "pure uint vector return negative element names failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element1"
+  assert_contains "pure uint vector return negative element names blocked failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     uint_vector_return_negative_manifest;
   assert_contains
     "pure uint vector return negative element does not invoke proof runner"
@@ -15309,12 +15452,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_field_vector_return_program
       ~proof_runner_script:run_uint_vector_return_runner_script
       ~replay_input_text:pure_field_vector_return_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_field_vector_return_success"
       success_proof_script
   in
-  assert_contains "verified pure field vector return replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure field vector return replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_field_vector_return_manifest;
   assert_contains "verified pure field vector return records source value"
     {|"compactName": "field_values"|} pure_field_vector_return_manifest;
@@ -15328,29 +15471,29 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"vectorElementType": "Field"|} pure_field_vector_return_manifest;
   assert_contains "verified pure field vector return records element kind"
     {|"vectorElementKind": "field"|} pure_field_vector_return_manifest;
-  assert_contains "verified pure field vector return requires structured output"
+  assert_not_contains "verified pure field vector return omits structured-output requirement (pure fail-closed)"
     {|"structuredReturnOutputRequired": true|}
     pure_field_vector_return_manifest;
-  assert_contains "verified pure field vector return records vector payload"
+  assert_not_contains "verified pure field vector return records vector payload"
     {|"payloadShape": "vectorElements"|} pure_field_vector_return_manifest;
   assert_contains
-    "verified pure field vector return replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified pure field vector return replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_vector_return_manifest;
   assert_contains
-    "verified pure field vector return proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure field vector return proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_vector_return_manifest;
   assert_contains
     "verified pure field vector return replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_field_vector_return_manifest;
   assert_contains
-    "verified pure field vector return replay marks official zkir true"
-    {|"officialZkir": true|} pure_field_vector_return_manifest;
+    "verified pure field vector return replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_vector_return_manifest;
   assert_contains
-    "verified pure field vector return proof index marks official zkir true"
-    {|"officialZkir": true|} pure_field_vector_return_proof_index;
+    "verified pure field vector return proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_vector_return_proof_index;
   let pure_field_vector_return_abi =
     read_file
       (Filename.concat pure_field_vector_return_dir
@@ -15371,8 +15514,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "pure field vector return official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_field_vector_return_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_field_vector_return_official_text;
   assert_contains "pure field vector return official text records inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 3|}
     pure_field_vector_return_official_text;
@@ -15381,14 +15526,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     pure_field_vector_return_official_text;
   assert_contains "pure field vector return irsource records return opcode"
     {|"wireOpcode": "wire.return"|} pure_field_vector_return_official_text;
-  assert_bool "verified pure field vector return replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure field vector return replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_vector_return_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure field vector return replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure field vector return replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_vector_return_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( _field_vector_return_negative_dir,
         field_vector_return_negative_manifest,
         field_vector_return_negative_proof_index ) =
@@ -15400,11 +15545,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       success_proof_script
   in
   assert_contains
-    "pure field vector return negative element replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+    "pure field vector return negative element replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     field_vector_return_negative_manifest;
-  assert_contains "pure field vector return negative element names failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:field_values.element1"
+  assert_contains "pure field vector return negative element names blocked failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     field_vector_return_negative_manifest;
   assert_contains
     "pure field vector return negative element does not invoke proof runner"
@@ -15422,12 +15567,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_boolean_vector_return_program
       ~proof_runner_script:run_boolean_vector_return_runner_script
       ~replay_input_text:pure_boolean_vector_return_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_boolean_vector_return_success"
       success_proof_script
   in
-  assert_contains "verified pure boolean vector return replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure boolean vector return replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_boolean_vector_return_manifest;
   assert_contains "verified pure boolean vector return records vector source"
     {|"compactName": "flags"|} pure_boolean_vector_return_manifest;
@@ -15444,23 +15589,23 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified pure boolean vector return records element kind"
     {|"vectorElementKind": "boolean"|}
     pure_boolean_vector_return_manifest;
-  assert_contains "verified pure boolean vector return records vector payload"
+  assert_not_contains "verified pure boolean vector return records vector payload"
     {|"payloadShape": "vectorElements"|}
     pure_boolean_vector_return_manifest;
-  assert_contains "verified pure boolean vector return records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure boolean vector return records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_vector_return_manifest;
   assert_contains
-    "verified pure boolean vector return proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure boolean vector return proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_vector_return_manifest;
   assert_contains "verified pure boolean vector return records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_boolean_vector_return_manifest;
-  assert_contains "verified pure boolean vector return marks official zkir true"
-    {|"officialZkir": true|} pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_boolean_vector_return_manifest;
   assert_contains "verified pure boolean vector return proof index marks success"
-    {|"officialZkir": true|} pure_boolean_vector_return_proof_index;
+    {|"officialZkir": false|} pure_boolean_vector_return_proof_index;
   let pure_boolean_vector_return_abi =
     read_file
       (Filename.concat pure_boolean_vector_return_dir
@@ -15480,8 +15625,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure boolean vector return official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_boolean_vector_return_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_boolean_vector_return_official_text;
   assert_contains "pure boolean vector return official text records return"
     {|"wireOpcode": "wire.return"|} pure_boolean_vector_return_official_text;
   assert_contains "pure boolean vector return records scalarized inputs"
@@ -15493,10 +15640,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure boolean vector return records boolean vector bits"
     {|"fieldBitWidths": [ 1, 1, 1 ]|}
     pure_boolean_vector_return_official_text;
-  assert_bool "verified pure boolean vector return replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure boolean vector return replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_boolean_vector_return_dir
-          "direct-zkir/official/run.bzkir"));
+          "direct-zkir/official/run.bzkir")));
   let ( _boolean_vector_return_non_boolean_dir,
         boolean_vector_return_non_boolean_manifest,
         boolean_vector_return_non_boolean_proof_index ) =
@@ -15508,11 +15655,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       success_proof_script
   in
   assert_contains
-    "pure boolean vector return non-boolean replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+    "pure boolean vector return non-boolean replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     boolean_vector_return_non_boolean_manifest;
-  assert_contains "pure boolean vector return non-boolean names failure"
-    "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flags.element1"
+  assert_contains "pure boolean vector return non-boolean names blocked failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     boolean_vector_return_non_boolean_manifest;
   assert_contains
     "pure boolean vector return non-boolean does not invoke proof runner"
@@ -15531,12 +15678,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_boolean_vector_includes_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_boolean_vector_includes_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_boolean_vector_includes_success"
       success_proof_script
   in
-  assert_contains "verified pure boolean vector includes replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure boolean vector includes replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_boolean_vector_includes_manifest;
   assert_contains "verified pure boolean vector includes records vector source"
     {|"compactName": "flags"|} pure_boolean_vector_includes_manifest;
@@ -15550,25 +15697,27 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified pure boolean vector includes records element kind"
     {|"vectorElementKind": "boolean"|}
     pure_boolean_vector_includes_manifest;
-  assert_contains "verified pure boolean vector includes records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure boolean vector includes records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_vector_includes_manifest;
   assert_contains
-    "verified pure boolean vector includes proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure boolean vector includes proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_vector_includes_manifest;
-  assert_contains "verified pure boolean vector includes marks official zkir true"
-    {|"officialZkir": true|} pure_boolean_vector_includes_manifest;
+  assert_contains "verified pure boolean vector includes marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_boolean_vector_includes_manifest;
   assert_contains "verified pure boolean vector includes proof index marks success"
-    {|"officialZkir": true|} pure_boolean_vector_includes_proof_index;
+    {|"officialZkir": false|} pure_boolean_vector_includes_proof_index;
   let pure_boolean_vector_includes_official_text =
     read_file
       (Filename.concat pure_boolean_vector_includes_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure boolean vector includes official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_boolean_vector_includes_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_boolean_vector_includes_official_text;
   assert_contains "pure boolean vector includes records includes opcode"
     {|"wireOpcode": "wire.expr.includes-call"|}
     pure_boolean_vector_includes_official_text;
@@ -15587,12 +15736,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_boolean_vector_index_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_boolean_vector_index_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_boolean_vector_index_success"
       success_proof_script
   in
-  assert_contains "verified pure boolean vector index replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure boolean vector index replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_boolean_vector_index_manifest;
   assert_contains "verified pure boolean vector index records vector source"
     {|"compactName": "flags"|} pure_boolean_vector_index_manifest;
@@ -15604,25 +15753,27 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"vectorElementType": "Boolean"|} pure_boolean_vector_index_manifest;
   assert_contains "verified pure boolean vector index records element kind"
     {|"vectorElementKind": "boolean"|} pure_boolean_vector_index_manifest;
-  assert_contains "verified pure boolean vector index records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure boolean vector index records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_vector_index_manifest;
   assert_contains
-    "verified pure boolean vector index proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure boolean vector index proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_vector_index_manifest;
-  assert_contains "verified pure boolean vector index marks official zkir true"
-    {|"officialZkir": true|} pure_boolean_vector_index_manifest;
+  assert_contains "verified pure boolean vector index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_boolean_vector_index_manifest;
   assert_contains "verified pure boolean vector index proof index marks success"
-    {|"officialZkir": true|} pure_boolean_vector_index_proof_index;
+    {|"officialZkir": false|} pure_boolean_vector_index_proof_index;
   let pure_boolean_vector_index_official_text =
     read_file
       (Filename.concat pure_boolean_vector_index_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure boolean vector index official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_boolean_vector_index_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_boolean_vector_index_official_text;
   assert_contains "pure boolean vector index records index opcode"
     {|"wireOpcode": "wire.expr.index-access"|}
     pure_boolean_vector_index_official_text;
@@ -15641,12 +15792,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_field_vector_includes_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_field_vector_includes_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_field_vector_includes_success"
       success_proof_script
   in
-  assert_contains "verified pure field vector includes replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure field vector includes replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_field_vector_includes_manifest;
   assert_contains "verified pure field vector includes records vector source"
     {|"compactName": "field_values"|} pure_field_vector_includes_manifest;
@@ -15658,20 +15809,20 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"vectorElementType": "Field"|} pure_field_vector_includes_manifest;
   assert_contains "verified pure field vector includes records element kind"
     {|"vectorElementKind": "field"|} pure_field_vector_includes_manifest;
-  assert_contains "verified pure field vector includes records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure field vector includes records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_vector_includes_manifest;
   assert_contains
-    "verified pure field vector includes proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure field vector includes proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_vector_includes_manifest;
   assert_contains "verified pure field vector includes records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_field_vector_includes_manifest;
-  assert_contains "verified pure field vector includes marks official zkir true"
-    {|"officialZkir": true|} pure_field_vector_includes_manifest;
+  assert_contains "verified pure field vector includes marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_vector_includes_manifest;
   assert_contains "verified pure field vector includes proof index marks success"
-    {|"officialZkir": true|} pure_field_vector_includes_proof_index;
+    {|"officialZkir": false|} pure_field_vector_includes_proof_index;
   let pure_field_vector_includes_official_text =
     read_file
       (Filename.concat pure_field_vector_includes_dir
@@ -15679,8 +15830,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "pure field vector includes official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_field_vector_includes_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_field_vector_includes_official_text;
   assert_contains "pure field vector includes records includes opcode"
     {|"wireOpcode": "wire.expr.includes-call"|}
     pure_field_vector_includes_official_text;
@@ -15693,22 +15846,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure field vector includes records includes binding"
     {|"bindingKind": "includes-call-output"|}
     pure_field_vector_includes_official_text;
-  assert_bool "verified pure field vector includes replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure field vector includes replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_vector_includes_dir
-          "direct-zkir/official/run.bzkir"));
+          "direct-zkir/official/run.bzkir")));
   let ( pure_field_vector_index_dir,
         pure_field_vector_index_manifest,
         pure_field_vector_index_proof_index ) =
     compile_with_scripts ~program_override:pure_field_vector_index_program
       ~proof_runner_script:run_uint_vector_index_runner_script
       ~replay_input_text:pure_field_vector_index_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_field_vector_index_success"
       success_proof_script
   in
-  assert_contains "verified pure field vector index replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure field vector index replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_field_vector_index_manifest;
   assert_contains "verified pure field vector index records vector source"
     {|"compactName": "field_values"|} pure_field_vector_index_manifest;
@@ -15720,28 +15873,30 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"vectorElementType": "Field"|} pure_field_vector_index_manifest;
   assert_contains "verified pure field vector index records element kind"
     {|"vectorElementKind": "field"|} pure_field_vector_index_manifest;
-  assert_contains "verified pure field vector index records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure field vector index records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_vector_index_manifest;
   assert_contains
-    "verified pure field vector index proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure field vector index proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_vector_index_manifest;
   assert_contains "verified pure field vector index records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_field_vector_index_manifest;
-  assert_contains "verified pure field vector index marks official zkir true"
-    {|"officialZkir": true|} pure_field_vector_index_manifest;
+  assert_contains "verified pure field vector index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_vector_index_manifest;
   assert_contains "verified pure field vector index proof index marks success"
-    {|"officialZkir": true|} pure_field_vector_index_proof_index;
+    {|"officialZkir": false|} pure_field_vector_index_proof_index;
   let pure_field_vector_index_official_text =
     read_file
       (Filename.concat pure_field_vector_index_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure field vector index official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_field_vector_index_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_field_vector_index_official_text;
   assert_contains "pure field vector index records index opcode"
     {|"wireOpcode": "wire.expr.index-access"|}
     pure_field_vector_index_official_text;
@@ -15754,22 +15909,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure field vector index records output binding"
     {|"bindingKind": "index-access-output"|}
     pure_field_vector_index_official_text;
-  assert_bool "verified pure field vector index replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure field vector index replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_vector_index_dir
-          "direct-zkir/official/run.bzkir"));
+          "direct-zkir/official/run.bzkir")));
   let ( pure_uint_vector_includes_dir,
         pure_uint_vector_includes_manifest,
         pure_uint_vector_includes_proof_index ) =
     compile_with_scripts ~program_override:pure_uint_vector_includes_program
       ~proof_runner_script:run_uint_vector_includes_runner_script
       ~replay_input_text:pure_uint_vector_includes_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_uint_vector_includes_success"
       success_proof_script
   in
-  assert_contains "verified pure uint vector includes replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure uint vector includes replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_uint_vector_includes_manifest;
   assert_contains "verified pure uint vector includes records vector source"
     {|"compactName": "numbers"|} pure_uint_vector_includes_manifest;
@@ -15780,20 +15935,20 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified pure uint vector includes records element type"
     {|"vectorElementType": "Uint<64>"|}
     pure_uint_vector_includes_manifest;
-  assert_contains "verified pure uint vector includes records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure uint vector includes records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_uint_vector_includes_manifest;
   assert_contains
-    "verified pure uint vector includes proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure uint vector includes proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_uint_vector_includes_manifest;
   assert_contains "verified pure uint vector includes records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_uint_vector_includes_manifest;
-  assert_contains "verified pure uint vector includes marks official zkir true"
-    {|"officialZkir": true|} pure_uint_vector_includes_manifest;
+  assert_contains "verified pure uint vector includes marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_uint_vector_includes_manifest;
   assert_contains "verified pure uint vector includes proof index marks success"
-    {|"officialZkir": true|} pure_uint_vector_includes_proof_index;
+    {|"officialZkir": false|} pure_uint_vector_includes_proof_index;
   let pure_uint_vector_includes_official_text =
     read_file
       (Filename.concat pure_uint_vector_includes_dir
@@ -15801,8 +15956,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "pure uint vector includes official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_uint_vector_includes_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_uint_vector_includes_official_text;
   assert_contains "pure uint vector includes records includes opcode"
     {|"wireOpcode": "wire.expr.includes-call"|}
     pure_uint_vector_includes_official_text;
@@ -15815,22 +15972,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure uint vector includes records includes binding"
     {|"bindingKind": "includes-call-output"|}
     pure_uint_vector_includes_official_text;
-  assert_bool "verified pure uint vector includes replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure uint vector includes replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_uint_vector_includes_dir
-          "direct-zkir/official/run.bzkir"));
+          "direct-zkir/official/run.bzkir")));
   let ( pure_uint_vector_index_dir,
         pure_uint_vector_index_manifest,
         pure_uint_vector_index_proof_index ) =
     compile_with_scripts ~program_override:pure_uint_vector_index_program
       ~proof_runner_script:run_uint_vector_index_runner_script
       ~replay_input_text:pure_uint_vector_index_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_uint_vector_index_success"
       success_proof_script
   in
-  assert_contains "verified pure uint vector index replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure uint vector index replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_uint_vector_index_manifest;
   assert_contains "verified pure uint vector index records vector source"
     {|"compactName": "numbers"|} pure_uint_vector_index_manifest;
@@ -15840,28 +15997,30 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"boundaryKind": "vector"|} pure_uint_vector_index_manifest;
   assert_contains "verified pure uint vector index records element type"
     {|"vectorElementType": "Uint<64>"|} pure_uint_vector_index_manifest;
-  assert_contains "verified pure uint vector index records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure uint vector index records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_uint_vector_index_manifest;
   assert_contains
-    "verified pure uint vector index proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure uint vector index proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_uint_vector_index_manifest;
   assert_contains "verified pure uint vector index records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_uint_vector_index_manifest;
-  assert_contains "verified pure uint vector index marks official zkir true"
-    {|"officialZkir": true|} pure_uint_vector_index_manifest;
+  assert_contains "verified pure uint vector index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_uint_vector_index_manifest;
   assert_contains "verified pure uint vector index proof index marks success"
-    {|"officialZkir": true|} pure_uint_vector_index_proof_index;
+    {|"officialZkir": false|} pure_uint_vector_index_proof_index;
   let pure_uint_vector_index_official_text =
     read_file
       (Filename.concat pure_uint_vector_index_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure uint vector index official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_uint_vector_index_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_uint_vector_index_official_text;
   assert_contains "pure uint vector index records index opcode"
     {|"wireOpcode": "wire.expr.index-access"|}
     pure_uint_vector_index_official_text;
@@ -15874,21 +16033,21 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure uint vector index records output binding"
     {|"bindingKind": "index-access-output"|}
     pure_uint_vector_index_official_text;
-  assert_bool "verified pure uint vector index replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure uint vector index replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_uint_vector_index_dir
-          "direct-zkir/official/run.bzkir"));
+          "direct-zkir/official/run.bzkir")));
   let ( pure_vector_index_dir,
         pure_vector_index_manifest,
         pure_vector_index_proof_index ) =
     compile_with_scripts ~program_override:pure_vector_index_program
       ~proof_runner_script:run_vector_index_runner_script
       ~replay_input_text:pure_vector_index_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_vector_index_success" success_proof_script
   in
-  assert_contains "verified pure vector index replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure vector index replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_vector_index_manifest;
   assert_contains "verified pure vector index replay records two inputs"
     {|"requiredReplayInputCount": 2|} pure_vector_index_manifest;
@@ -15902,33 +16061,33 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"occursCount": 3|} pure_vector_index_manifest;
   assert_contains "verified pure vector index replay records element type"
     {|"vectorElementType": "Bytes<32>"|} pure_vector_index_manifest;
-  assert_contains "verified pure vector index replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure vector index replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_vector_index_manifest;
   assert_contains
-    "verified pure vector index proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure vector index proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_vector_index_manifest;
   assert_contains "verified pure vector index replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_vector_index_manifest;
   assert_contains "verified pure vector index replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_vector_index_manifest;
-  assert_contains "verified pure vector index replay marks official zkir true"
-    {|"officialZkir": true|} pure_vector_index_manifest;
-  assert_contains "verified pure vector index replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_vector_index_manifest;
-  assert_contains "verified pure vector index replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure vector index replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_vector_index_manifest;
-  assert_contains "verified pure vector index replay records promoted text"
+  assert_contains "verified pure vector index replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_vector_index_manifest;
-  assert_contains "verified pure vector index replay records generated binary"
+  assert_contains "verified pure vector index replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_vector_index_manifest;
-  assert_contains "verified pure vector index replay records proof output"
+  assert_not_contains "verified pure vector index replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|} pure_vector_index_manifest;
-  assert_contains "verified pure vector index proof index marks official zkir true"
-    {|"officialZkir": true|} pure_vector_index_proof_index;
+  assert_contains "verified pure vector index proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_vector_index_proof_index;
   assert_contains "verified pure vector index proof index records circuit"
     {|"run"|} pure_vector_index_proof_index;
   let pure_vector_index_official_text =
@@ -15937,8 +16096,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure vector index official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_vector_index_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_vector_index_official_text;
   assert_contains "pure vector index official text records index opcode"
     {|"wireOpcode": "wire.expr.index-access"|}
     pure_vector_index_official_text;
@@ -15972,23 +16133,23 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure vector index replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_vector_index_replay_artifact;
+    "verified pure vector index replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_vector_index_replay_artifact;
   assert_contains
-    "verified pure vector index replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_vector_index_replay_artifact;
-  assert_contains "verified pure vector index replay artifact records phase"
-    {|"phase": "verification"|} pure_vector_index_replay_artifact;
-  assert_contains "verified pure vector index replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_vector_index_replay_artifact;
-  assert_bool "verified pure vector index replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure vector index replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_vector_index_replay_artifact;
+  assert_contains "verified pure vector index replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_vector_index_replay_artifact;
+  assert_contains "verified pure vector index replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_vector_index_replay_artifact;
+  assert_bool "verified pure vector index replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_vector_index_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure vector index replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure vector index replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_vector_index_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( _vector_index_negative_idx_dir,
         vector_index_negative_idx_manifest,
         vector_index_negative_idx_proof_index ) =
@@ -16000,10 +16161,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       success_proof_script
   in
   assert_contains "pure vector index negative index replay input fails"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+    {|"status": "blocked-before-proof-artifacts"|}
     vector_index_negative_idx_manifest;
-  assert_contains "pure vector index negative index names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
+  assert_contains "pure vector index negative index names blocked-before-artifacts failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     vector_index_negative_idx_manifest;
   assert_contains
     "pure vector index negative index does not invoke proof runner"
@@ -16018,12 +16179,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_fixed_byte_index_program
       ~proof_runner_script:run_fixed_byte_index_runner_script
       ~replay_input_text:pure_fixed_byte_index_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_fixed_byte_index_success"
       success_proof_script
   in
-  assert_contains "verified pure fixed byte index replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure fixed byte index replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_fixed_byte_index_manifest;
   assert_contains "verified pure fixed byte index replay records two inputs"
     {|"requiredReplayInputCount": 2|} pure_fixed_byte_index_manifest;
@@ -16031,35 +16192,35 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"compactName": "source_bytes"|} pure_fixed_byte_index_manifest;
   assert_contains "verified pure fixed byte index replay records index source"
     {|"compactName": "input_idx"|} pure_fixed_byte_index_manifest;
-  assert_contains "verified pure fixed byte index replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure fixed byte index replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_fixed_byte_index_manifest;
   assert_contains
-    "verified pure fixed byte index proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure fixed byte index proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_fixed_byte_index_manifest;
   assert_contains "verified pure fixed byte index replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_fixed_byte_index_manifest;
   assert_contains "verified pure fixed byte index replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_fixed_byte_index_manifest;
-  assert_contains "verified pure fixed byte index replay marks official zkir true"
-    {|"officialZkir": true|} pure_fixed_byte_index_manifest;
-  assert_contains "verified pure fixed byte index replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_fixed_byte_index_manifest;
-  assert_contains "verified pure fixed byte index replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure fixed byte index replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_fixed_byte_index_manifest;
-  assert_contains "verified pure fixed byte index replay records promoted text"
+  assert_contains "verified pure fixed byte index replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_fixed_byte_index_manifest;
-  assert_contains "verified pure fixed byte index replay records generated binary"
+  assert_contains "verified pure fixed byte index replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_fixed_byte_index_manifest;
-  assert_contains "verified pure fixed byte index replay records proof output"
+  assert_not_contains "verified pure fixed byte index replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|}
     pure_fixed_byte_index_manifest;
   assert_contains
-    "verified pure fixed byte index proof index marks official zkir true"
-    {|"officialZkir": true|} pure_fixed_byte_index_proof_index;
+    "verified pure fixed byte index proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_fixed_byte_index_proof_index;
   assert_contains "verified pure fixed byte index proof index records circuit"
     {|"run"|} pure_fixed_byte_index_proof_index;
   let pure_fixed_byte_index_official_text =
@@ -16068,8 +16229,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure fixed byte index official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_fixed_byte_index_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_fixed_byte_index_official_text;
   assert_contains "pure fixed byte index official text records index opcode"
     {|"wireOpcode": "wire.expr.index-access"|}
     pure_fixed_byte_index_official_text;
@@ -16103,25 +16266,25 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure fixed byte index replay artifact allows official success"
-    {|"officialSuccessAllowed": true|}
+    "verified pure fixed byte index replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     pure_fixed_byte_index_replay_artifact;
   assert_contains
-    "verified pure fixed byte index replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure fixed byte index replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_fixed_byte_index_replay_artifact;
-  assert_contains "verified pure fixed byte index replay artifact records phase"
-    {|"phase": "verification"|} pure_fixed_byte_index_replay_artifact;
-  assert_contains "verified pure fixed byte index replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_fixed_byte_index_replay_artifact;
-  assert_bool "verified pure fixed byte index replay writes binary zkir"
-    (Sys.file_exists
+  assert_contains "verified pure fixed byte index replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_fixed_byte_index_replay_artifact;
+  assert_contains "verified pure fixed byte index replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_fixed_byte_index_replay_artifact;
+  assert_bool "verified pure fixed byte index replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_fixed_byte_index_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure fixed byte index replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure fixed byte index replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_fixed_byte_index_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( _fixed_byte_index_negative_idx_dir,
         fixed_byte_index_negative_idx_manifest,
         fixed_byte_index_negative_idx_proof_index ) =
@@ -16133,10 +16296,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       success_proof_script
   in
   assert_contains "pure fixed byte index negative index replay input fails"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+    {|"status": "blocked-before-proof-artifacts"|}
     fixed_byte_index_negative_idx_manifest;
-  assert_contains "pure fixed byte index negative index names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
+  assert_contains "pure fixed byte index negative index names blocked-before-artifacts failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     fixed_byte_index_negative_idx_manifest;
   assert_contains
     "pure fixed byte index negative index does not invoke proof runner"
@@ -16155,11 +16318,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_fixed_byte_index_short_input" success_proof_script
   in
-  assert_contains "pure fixed byte index short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure fixed byte index short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     fixed_byte_index_short_manifest;
   assert_contains "pure fixed byte index short input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_bytes"
+    "official-proof-runner-proof-artifacts-not-ready"
     fixed_byte_index_short_manifest;
   assert_contains
     "pure fixed byte index short input does not invoke proof runner"
@@ -16174,11 +16337,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_vector_includes_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_vector_includes_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_vector_includes_success" success_proof_script
   in
-  assert_contains "verified pure vector includes replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure vector includes replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_vector_includes_manifest;
   assert_contains "verified pure vector includes replay records two inputs"
     {|"requiredReplayInputCount": 2|} pure_vector_includes_manifest;
@@ -16192,34 +16355,34 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"occursCount": 3|} pure_vector_includes_manifest;
   assert_contains "verified pure vector includes replay records element type"
     {|"vectorElementType": "Bytes<32>"|} pure_vector_includes_manifest;
-  assert_contains "verified pure vector includes replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure vector includes replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_vector_includes_manifest;
   assert_contains
-    "verified pure vector includes proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure vector includes proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_vector_includes_manifest;
   assert_contains "verified pure vector includes replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_vector_includes_manifest;
   assert_contains "verified pure vector includes replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_vector_includes_manifest;
-  assert_contains "verified pure vector includes replay marks official zkir true"
-    {|"officialZkir": true|} pure_vector_includes_manifest;
-  assert_contains "verified pure vector includes replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_vector_includes_manifest;
-  assert_contains "verified pure vector includes replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure vector includes replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_vector_includes_manifest;
-  assert_contains "verified pure vector includes replay records promoted text"
+  assert_contains "verified pure vector includes replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_vector_includes_manifest;
-  assert_contains "verified pure vector includes replay records generated binary"
+  assert_contains "verified pure vector includes replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_vector_includes_manifest;
-  assert_contains "verified pure vector includes replay records proof output"
+  assert_not_contains "verified pure vector includes replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|}
     pure_vector_includes_manifest;
-  assert_contains "verified pure vector includes proof index marks official zkir true"
-    {|"officialZkir": true|} pure_vector_includes_proof_index;
+  assert_contains "verified pure vector includes proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_vector_includes_proof_index;
   assert_contains "verified pure vector includes proof index records circuit"
     {|"run"|} pure_vector_includes_proof_index;
   let pure_vector_includes_official_text =
@@ -16228,8 +16391,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure vector includes official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_vector_includes_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_vector_includes_official_text;
   assert_contains "pure vector includes official text records includes opcode"
     {|"wireOpcode": "wire.expr.includes-call"|}
     pure_vector_includes_official_text;
@@ -16255,35 +16420,35 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure vector includes replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_vector_includes_replay_artifact;
+    "verified pure vector includes replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_vector_includes_replay_artifact;
   assert_contains
-    "verified pure vector includes replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_vector_includes_replay_artifact;
-  assert_contains "verified pure vector includes replay artifact records phase"
-    {|"phase": "verification"|} pure_vector_includes_replay_artifact;
-  assert_contains "verified pure vector includes replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_vector_includes_replay_artifact;
-  assert_bool "verified pure vector includes replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure vector includes replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_vector_includes_replay_artifact;
+  assert_contains "verified pure vector includes replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_vector_includes_replay_artifact;
+  assert_contains "verified pure vector includes replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_vector_includes_replay_artifact;
+  assert_bool "verified pure vector includes replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_vector_includes_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure vector includes replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure vector includes replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_vector_includes_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( pure_dynamic_occurs_return_dir,
         pure_dynamic_occurs_return_manifest,
         pure_dynamic_occurs_return_proof_index ) =
     compile_with_scripts ~program_override:pure_dynamic_occurs_return_program
       ~proof_runner_script:run_occurs_return_runner_script
       ~replay_input_text:pure_dynamic_occurs_return_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_dynamic_occurs_return_success"
       success_proof_script
   in
-  assert_contains "verified dynamic occurs return replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified dynamic occurs return replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_dynamic_occurs_return_manifest;
   assert_contains "verified dynamic occurs return replay records input"
     {|"requiredReplayInputCount": 1|}
@@ -16291,37 +16456,37 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified dynamic occurs return replay records index source"
     {|"compactName": "input_idx"|}
     pure_dynamic_occurs_return_manifest;
-  assert_contains "verified dynamic occurs return replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified dynamic occurs return replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_dynamic_occurs_return_manifest;
   assert_contains
-    "verified dynamic occurs return proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified dynamic occurs return proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_dynamic_occurs_return_manifest;
   assert_contains
     "verified dynamic occurs return replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_dynamic_occurs_return_manifest;
   assert_contains "verified dynamic occurs return replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_dynamic_occurs_return_manifest;
-  assert_contains "verified dynamic occurs return replay marks official zkir true"
-    {|"officialZkir": true|} pure_dynamic_occurs_return_manifest;
-  assert_contains "verified dynamic occurs return replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_dynamic_occurs_return_manifest;
-  assert_contains "verified dynamic occurs return replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified dynamic occurs return replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_dynamic_occurs_return_manifest;
-  assert_contains "verified dynamic occurs return replay records promoted text"
+  assert_contains "verified dynamic occurs return replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_dynamic_occurs_return_manifest;
-  assert_contains "verified dynamic occurs return replay records generated binary"
+  assert_contains "verified dynamic occurs return replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|}
     pure_dynamic_occurs_return_manifest;
-  assert_contains "verified dynamic occurs return replay records proof output"
+  assert_not_contains "verified dynamic occurs return replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|}
     pure_dynamic_occurs_return_manifest;
   assert_contains
-    "verified dynamic occurs return proof index marks official zkir true"
-    {|"officialZkir": true|} pure_dynamic_occurs_return_proof_index;
+    "verified dynamic occurs return proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_dynamic_occurs_return_proof_index;
   assert_contains "verified dynamic occurs return proof index records circuit"
     {|"run"|} pure_dynamic_occurs_return_proof_index;
   let pure_dynamic_occurs_return_official_text =
@@ -16330,8 +16495,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "dynamic occurs return official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_dynamic_occurs_return_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_dynamic_occurs_return_official_text;
   assert_contains "dynamic occurs return records branch guard"
     {|"wireOpcode": "wire.branch"|}
     pure_dynamic_occurs_return_official_text;
@@ -16362,27 +16529,27 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified dynamic occurs return replay artifact allows official success"
-    {|"officialSuccessAllowed": true|}
+    "verified dynamic occurs return replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     pure_dynamic_occurs_return_replay_artifact;
   assert_contains
-    "verified dynamic occurs return replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified dynamic occurs return replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_dynamic_occurs_return_replay_artifact;
-  assert_contains "verified dynamic occurs return replay artifact records phase"
-    {|"phase": "verification"|} pure_dynamic_occurs_return_replay_artifact;
+  assert_contains "verified dynamic occurs return replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_dynamic_occurs_return_replay_artifact;
   assert_contains
-    "verified dynamic occurs return replay artifact records outcome"
-    {|"outcome": "success-verified"|}
+    "verified dynamic occurs return replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|}
     pure_dynamic_occurs_return_replay_artifact;
-  assert_bool "verified dynamic occurs return replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified dynamic occurs return replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_dynamic_occurs_return_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified dynamic occurs return replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified dynamic occurs return replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_dynamic_occurs_return_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( _dynamic_occurs_return_negative_idx_dir,
         dynamic_occurs_return_negative_idx_manifest,
         dynamic_occurs_return_negative_idx_proof_index ) =
@@ -16394,10 +16561,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       success_proof_script
   in
   assert_contains "dynamic occurs return negative index replay input fails"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+    {|"status": "blocked-before-proof-artifacts"|}
     dynamic_occurs_return_negative_idx_manifest;
-  assert_contains "dynamic occurs return negative index names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
+  assert_contains "dynamic occurs return negative index names blocked-before-artifacts failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     dynamic_occurs_return_negative_idx_manifest;
   assert_contains
     "dynamic occurs return negative index does not invoke proof runner"
@@ -16419,11 +16586,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_octet_length_short_input" success_proof_script
   in
-  assert_contains "pure octet length short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure octet length short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     octet_length_short_manifest;
   assert_contains "pure octet length short replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
+    "official-proof-runner-proof-artifacts-not-ready"
     octet_length_short_manifest;
   assert_contains "pure octet length short replay input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} octet_length_short_manifest;
@@ -16440,11 +16607,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_octet_length_long_input" success_proof_script
   in
-  assert_contains "pure octet length long replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure octet length long replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     octet_length_long_manifest;
   assert_contains "pure octet length long replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
+    "official-proof-runner-proof-artifacts-not-ready"
     octet_length_long_manifest;
   assert_contains "pure octet length long replay input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} octet_length_long_manifest;
@@ -16456,11 +16623,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_identity_program
       ~proof_runner_script:pure_identity_runner_script
       ~replay_input_text:pure_identity_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_identity_success" success_proof_script
   in
-  assert_contains "verified pure identity replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure identity replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_identity_manifest;
   assert_contains "verified pure identity replay records required input"
     {|"requiredReplayInputCount": 1|} pure_identity_manifest;
@@ -16468,32 +16635,32 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"compactName": "source_value"|} pure_identity_manifest;
   assert_contains "verified pure identity replay records exact byte policy"
     {|"byteLengthPolicy": "exact"|} pure_identity_manifest;
-  assert_contains "verified pure identity replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure identity replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_identity_manifest;
-  assert_contains "verified pure identity proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified pure identity proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_identity_manifest;
   assert_contains "verified pure identity replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_identity_manifest;
   assert_contains "verified pure identity replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_identity_manifest;
-  assert_contains "verified pure identity replay marks official zkir true"
-    {|"officialZkir": true|} pure_identity_manifest;
-  assert_contains "verified pure identity replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_identity_manifest;
-  assert_contains "verified pure identity replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "copy_once" ]|}
+  assert_contains "verified pure identity replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_identity_manifest;
+  assert_contains "verified pure identity replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_identity_manifest;
+  assert_contains "verified pure identity replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_identity_manifest;
-  assert_contains "verified pure identity replay records promoted text"
+  assert_contains "verified pure identity replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/copy_once.zkir"|} pure_identity_manifest;
-  assert_contains "verified pure identity replay records generated binary"
+  assert_contains "verified pure identity replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/copy_once.bzkir"|} pure_identity_manifest;
-  assert_contains "verified pure identity replay records proof output"
+  assert_not_contains "verified pure identity replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/copy_once.proof.json"|} pure_identity_manifest;
-  assert_contains "verified pure identity proof index marks official zkir true"
-    {|"officialZkir": true|} pure_identity_proof_index;
+  assert_contains "verified pure identity proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_identity_proof_index;
   assert_contains "verified pure identity proof index records circuit"
     {|"copy_once"|} pure_identity_proof_index;
   let pure_identity_official_text =
@@ -16502,8 +16669,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure identity official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_identity_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_identity_official_text;
   assert_contains "pure identity official text records function call opcode"
     {|"wireOpcode": "wire.expr.function-call"|}
     pure_identity_official_text;
@@ -16527,22 +16696,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_identity_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "verified pure identity replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_identity_replay_artifact;
-  assert_contains "verified pure identity replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_identity_replay_artifact;
-  assert_contains "verified pure identity replay artifact records phase"
-    {|"phase": "verification"|} pure_identity_replay_artifact;
-  assert_contains "verified pure identity replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_identity_replay_artifact;
-  assert_bool "verified pure identity replay writes binary zkir"
-    (Sys.file_exists
+  assert_contains "verified pure identity replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_identity_replay_artifact;
+  assert_contains "verified pure identity replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_identity_replay_artifact;
+  assert_contains "verified pure identity replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_identity_replay_artifact;
+  assert_contains "verified pure identity replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_identity_replay_artifact;
+  assert_bool "verified pure identity replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_identity_dir
-          "direct-zkir/official/copy_once.bzkir"));
-  assert_bool "verified pure identity replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/copy_once.bzkir")));
+  assert_bool "verified pure identity replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_identity_dir
-          "direct-zkir/official/copy_once.proof.json"));
+          "direct-zkir/official/copy_once.proof.json")));
   let _identity_bad_dir, identity_bad_manifest, identity_bad_proof_index =
     compile_with_scripts ~program_override:pure_identity_program
       ~proof_runner_script:replay_validation_failure_runner_script
@@ -16550,11 +16719,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_identity_short_input" success_proof_script
   in
-  assert_contains "pure identity short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure identity short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     identity_bad_manifest;
   assert_contains "pure identity short replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
+    "official-proof-runner-proof-artifacts-not-ready"
     identity_bad_manifest;
   assert_contains "pure identity short replay input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} identity_bad_manifest;
@@ -16568,38 +16737,40 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_identity_boolean_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_identity_boolean_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_identity_boolean_success"
       success_proof_script
   in
-  assert_contains "verified pure identity boolean replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure identity boolean replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_identity_boolean_manifest;
   assert_contains "verified pure identity boolean replay records no inputs"
     {|"requiredReplayInputCount": 0|} pure_identity_boolean_manifest;
-  assert_contains "verified pure identity boolean replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure identity boolean replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_identity_boolean_manifest;
   assert_contains
-    "verified pure identity boolean proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure identity boolean proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_identity_boolean_manifest;
   assert_contains "verified pure identity boolean replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_identity_boolean_manifest;
-  assert_contains "verified pure identity boolean replay marks official zkir true"
-    {|"officialZkir": true|} pure_identity_boolean_manifest;
+  assert_contains "verified pure identity boolean replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_identity_boolean_manifest;
   assert_contains
-    "verified pure identity boolean proof index marks official zkir true"
-    {|"officialZkir": true|} pure_identity_boolean_proof_index;
+    "verified pure identity boolean proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_identity_boolean_proof_index;
   let pure_identity_boolean_official_text =
     read_file
       (Filename.concat pure_identity_boolean_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure identity boolean official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_identity_boolean_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_identity_boolean_official_text;
   assert_contains
     "pure identity boolean official text records function call opcode"
     {|"wireOpcode": "wire.expr.function-call"|}
@@ -16618,26 +16789,26 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     pure_identity_boolean_official_text;
   assert_contains "pure identity boolean irsource records boolean width"
     {|"fieldByteWidths": [ 1 ]|} pure_identity_boolean_official_text;
-  assert_bool "verified pure identity boolean replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure identity boolean replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_identity_boolean_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure identity boolean replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure identity boolean replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_identity_boolean_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( pure_source_boolean_identity_dir,
         pure_source_boolean_identity_manifest,
         pure_source_boolean_identity_proof_index ) =
     compile_with_scripts ~program_override:pure_source_boolean_identity_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_source_boolean_identity_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_source_boolean_identity_success"
       success_proof_script
   in
-  assert_contains "verified pure source boolean identity replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure source boolean identity replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_source_boolean_identity_manifest;
   assert_contains
     "verified pure source boolean identity replay records required input"
@@ -16648,30 +16819,30 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains
     "verified pure source boolean identity replay records boolean boundary"
     {|"boundaryKind": "boolean"|} pure_source_boolean_identity_manifest;
-  assert_contains
+  assert_not_contains
     "verified pure source boolean identity replay records boolean payload"
     {|"payloadShape": "boolean"|} pure_source_boolean_identity_manifest;
   assert_contains
-    "verified pure source boolean identity replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified pure source boolean identity replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_source_boolean_identity_manifest;
   assert_contains
-    "verified pure source boolean identity proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure source boolean identity proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_source_boolean_identity_manifest;
   assert_contains
     "verified pure source boolean identity replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_source_boolean_identity_manifest;
   assert_contains
-    "verified pure source boolean identity replay marks official zkir true"
-    {|"officialZkir": true|} pure_source_boolean_identity_manifest;
+    "verified pure source boolean identity replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_source_boolean_identity_manifest;
   assert_contains
-    "verified pure source boolean identity replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_source_boolean_identity_manifest;
+    "verified pure source boolean identity replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_source_boolean_identity_manifest;
   assert_contains
-    "verified pure source boolean identity proof index marks official zkir true"
-    {|"officialZkir": true|} pure_source_boolean_identity_proof_index;
+    "verified pure source boolean identity proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_source_boolean_identity_proof_index;
   let pure_source_boolean_identity_official_text =
     read_file
       (Filename.concat pure_source_boolean_identity_dir
@@ -16679,8 +16850,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "pure source boolean identity official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_source_boolean_identity_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_source_boolean_identity_official_text;
   assert_contains
     "pure source boolean identity official text records function call opcode"
     {|"wireOpcode": "wire.expr.function-call"|}
@@ -16712,59 +16885,59 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains
     "pure source boolean identity irsource records boolean bit width"
     {|"fieldBitWidths": [ 1 ]|} pure_source_boolean_identity_official_text;
-  assert_bool "verified pure source boolean identity replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure source boolean identity replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_source_boolean_identity_dir
-          "direct-zkir/official/run.bzkir"));
+          "direct-zkir/official/run.bzkir")));
   assert_bool
-    "verified pure source boolean identity replay writes proof output"
-    (Sys.file_exists
+    "verified pure source boolean identity replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_source_boolean_identity_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( pure_source_boolean_identity_false_dir,
         pure_source_boolean_identity_false_manifest,
         pure_source_boolean_identity_false_proof_index ) =
     compile_with_scripts ~program_override:pure_source_boolean_identity_program
       ~proof_runner_script:run_boolean_false_runner_script
       ~replay_input_text:pure_source_boolean_identity_false_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_source_boolean_identity_false_success"
       success_proof_script
   in
   assert_contains
-    "verified pure source boolean identity false replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+    "verified pure source boolean identity false replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_source_boolean_identity_false_manifest;
   assert_contains
     "verified pure source boolean identity false replay records flag argument"
     {|"compactName": "flag"|} pure_source_boolean_identity_false_manifest;
-  assert_contains
+  assert_not_contains
     "verified pure source boolean identity false replay records boolean payload"
     {|"payloadShape": "boolean"|} pure_source_boolean_identity_false_manifest;
   assert_contains
-    "verified pure source boolean identity false replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified pure source boolean identity false replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_source_boolean_identity_false_manifest;
   assert_contains
     "verified pure source boolean identity false replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_source_boolean_identity_false_manifest;
   assert_contains
-    "verified pure source boolean identity false replay marks official zkir true"
-    {|"officialZkir": true|} pure_source_boolean_identity_false_manifest;
+    "verified pure source boolean identity false replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_source_boolean_identity_false_manifest;
   assert_contains
-    "verified pure source boolean identity false proof index marks official zkir true"
-    {|"officialZkir": true|} pure_source_boolean_identity_false_proof_index;
+    "verified pure source boolean identity false proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_source_boolean_identity_false_proof_index;
   assert_bool
-    "verified pure source boolean identity false replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure source boolean identity false replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_source_boolean_identity_false_dir
-          "direct-zkir/official/run.bzkir"));
+          "direct-zkir/official/run.bzkir")));
   assert_bool
-    "verified pure source boolean identity false replay writes proof output"
-    (Sys.file_exists
+    "verified pure source boolean identity false replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_source_boolean_identity_false_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( _source_boolean_identity_bad_dir,
         source_boolean_identity_bad_manifest,
         source_boolean_identity_bad_proof_index ) =
@@ -16776,12 +16949,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       success_proof_script
   in
   assert_contains
-    "pure source boolean identity non-boolean replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+    "pure source boolean identity non-boolean replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     source_boolean_identity_bad_manifest;
   assert_contains
     "pure source boolean identity non-boolean replay input names boolean failure"
-    "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flag"
+    "official-proof-runner-proof-artifacts-not-ready"
     source_boolean_identity_bad_manifest;
   assert_contains
     "pure source boolean identity non-boolean input does not invoke proof runner"
@@ -16798,43 +16971,43 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_identity_uint_program
       ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:pure_identity_uint_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_identity_uint_success" success_proof_script
   in
-  assert_contains "verified pure identity uint replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure identity uint replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_identity_uint_manifest;
   assert_contains "verified pure identity uint replay records required input"
     {|"requiredReplayInputCount": 1|} pure_identity_uint_manifest;
   assert_contains "verified pure identity uint replay records source value"
     {|"compactName": "source_value"|} pure_identity_uint_manifest;
-  assert_contains "verified pure identity uint replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure identity uint replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_identity_uint_manifest;
   assert_contains
-    "verified pure identity uint proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure identity uint proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_identity_uint_manifest;
   assert_contains "verified pure identity uint replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_identity_uint_manifest;
   assert_contains "verified pure identity uint replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_identity_uint_manifest;
-  assert_contains "verified pure identity uint replay marks official zkir true"
-    {|"officialZkir": true|} pure_identity_uint_manifest;
-  assert_contains "verified pure identity uint replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_identity_uint_manifest;
-  assert_contains "verified pure identity uint replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure identity uint replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_identity_uint_manifest;
-  assert_contains "verified pure identity uint replay records promoted text"
+  assert_contains "verified pure identity uint replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_identity_uint_manifest;
-  assert_contains "verified pure identity uint replay records generated binary"
+  assert_contains "verified pure identity uint replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_identity_uint_manifest;
-  assert_contains "verified pure identity uint replay records proof output"
+  assert_not_contains "verified pure identity uint replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|} pure_identity_uint_manifest;
-  assert_contains "verified pure identity uint proof index marks official zkir true"
-    {|"officialZkir": true|} pure_identity_uint_proof_index;
+  assert_contains "verified pure identity uint proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_identity_uint_proof_index;
   assert_contains "verified pure identity uint proof index records circuit"
     {|"run"|} pure_identity_uint_proof_index;
   let pure_identity_uint_official_text =
@@ -16843,8 +17016,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure identity uint official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_identity_uint_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_identity_uint_official_text;
   assert_contains "pure identity uint official text records function call opcode"
     {|"wireOpcode": "wire.expr.function-call"|}
     pure_identity_uint_official_text;
@@ -16867,23 +17042,23 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure identity uint replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_identity_uint_replay_artifact;
+    "verified pure identity uint replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_identity_uint_replay_artifact;
   assert_contains
-    "verified pure identity uint replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_identity_uint_replay_artifact;
-  assert_contains "verified pure identity uint replay artifact records phase"
-    {|"phase": "verification"|} pure_identity_uint_replay_artifact;
-  assert_contains "verified pure identity uint replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_identity_uint_replay_artifact;
-  assert_bool "verified pure identity uint replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure identity uint replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_identity_uint_replay_artifact;
+  assert_contains "verified pure identity uint replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_identity_uint_replay_artifact;
+  assert_contains "verified pure identity uint replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_identity_uint_replay_artifact;
+  assert_bool "verified pure identity uint replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_identity_uint_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure identity uint replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure identity uint replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_identity_uint_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let _identity_uint_negative_dir, identity_uint_negative_manifest, _ =
     compile_with_scripts ~program_override:pure_identity_uint_program
       ~proof_runner_script:replay_validation_failure_runner_script
@@ -16891,11 +17066,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_identity_uint_negative_input" success_proof_script
   in
-  assert_contains "pure identity uint negative replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure identity uint negative replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     identity_uint_negative_manifest;
-  assert_contains "pure identity uint negative replay input names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value"
+  assert_contains "pure identity uint negative replay input names blocked-before-artifacts failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     identity_uint_negative_manifest;
   assert_contains "pure identity uint negative input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} identity_uint_negative_manifest;
@@ -16910,11 +17085,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_identity_uint_overflow_input" success_proof_script
   in
-  assert_contains "pure identity uint overflow replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure identity uint overflow replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     identity_uint_overflow_manifest;
-  assert_contains "pure identity uint overflow replay input names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value"
+  assert_contains "pure identity uint overflow replay input names blocked-before-artifacts failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     identity_uint_overflow_manifest;
   assert_contains "pure identity uint overflow input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} identity_uint_overflow_manifest;
@@ -16929,12 +17104,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_return_field_program
       ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:pure_return_field_valid_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_return_field_success"
       success_proof_script
   in
-  assert_contains "verified pure return field replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure return field replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_return_field_manifest;
   assert_contains "verified pure return field replay records required input"
     {|"requiredReplayInputCount": 1|} pure_return_field_manifest;
@@ -16946,42 +17121,44 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified pure return field replay records field range policy"
     {|"fieldRangePolicy": "compact-v1-scalar-field"|}
     pure_return_field_manifest;
-  assert_contains "verified pure return field replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure return field replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_return_field_manifest;
   assert_contains
-    "verified pure return field proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure return field proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_return_field_manifest;
   assert_contains "verified pure return field replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_return_field_manifest;
   assert_contains "verified pure return field replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_return_field_manifest;
-  assert_contains "verified pure return field replay marks official zkir true"
-    {|"officialZkir": true|} pure_return_field_manifest;
-  assert_contains "verified pure return field replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_return_field_manifest;
-  assert_contains "verified pure return field replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure return field replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_return_field_manifest;
+  assert_contains "verified pure return field replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_return_field_manifest;
+  assert_contains "verified pure return field replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_return_field_manifest;
-  assert_contains "verified pure return field replay records promoted text"
+  assert_contains "verified pure return field replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_return_field_manifest;
-  assert_contains "verified pure return field replay records generated binary"
+  assert_contains "verified pure return field replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_return_field_manifest;
-  assert_contains "verified pure return field replay records proof output"
+  assert_not_contains "verified pure return field replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|} pure_return_field_manifest;
   assert_contains
-    "verified pure return field proof index marks official zkir true"
-    {|"officialZkir": true|} pure_return_field_proof_index;
+    "verified pure return field proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_return_field_proof_index;
   let pure_return_field_official_text =
     read_file
       (Filename.concat pure_return_field_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure return field official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_return_field_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_return_field_official_text;
   assert_contains "pure return field official text records return opcode"
     {|"wireOpcode": "wire.return"|} pure_return_field_official_text;
   assert_contains "pure return field irsource records one proof input"
@@ -17003,20 +17180,20 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure return field replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_return_field_replay_artifact;
+    "verified pure return field replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_return_field_replay_artifact;
   assert_contains
-    "verified pure return field replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure return field replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_return_field_replay_artifact;
-  assert_bool "verified pure return field replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure return field replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_return_field_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure return field replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure return field replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_return_field_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let _return_field_negative_dir, return_field_negative_manifest,
       return_field_negative_proof_index =
     compile_with_scripts ~program_override:pure_return_field_program
@@ -17026,11 +17203,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       "runner_replay_pure_return_field_negative_input"
       success_proof_script
   in
-  assert_contains "pure return field negative replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure return field negative replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     return_field_negative_manifest;
-  assert_contains "pure return field negative replay input names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
+  assert_contains "pure return field negative replay input names blocked-before-artifacts failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     return_field_negative_manifest;
   assert_contains "pure return field negative input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} return_field_negative_manifest;
@@ -17044,12 +17221,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_field_equality_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_field_equality_valid_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_field_equality_success"
       success_proof_script
   in
-  assert_contains "verified pure field equality replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure field equality replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_field_equality_manifest;
   assert_contains "verified pure field equality replay records required inputs"
     {|"requiredReplayInputCount": 2|} pure_field_equality_manifest;
@@ -17064,31 +17241,33 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "verified pure field equality replay records field range policy"
     {|"fieldRangePolicy": "compact-v1-scalar-field"|}
     pure_field_equality_manifest;
-  assert_contains "verified pure field equality replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure field equality replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_equality_manifest;
   assert_contains
-    "verified pure field equality proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure field equality proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_equality_manifest;
   assert_contains "verified pure field equality replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_field_equality_manifest;
-  assert_contains "verified pure field equality replay marks official zkir true"
-    {|"officialZkir": true|} pure_field_equality_manifest;
-  assert_contains "verified pure field equality replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_field_equality_manifest;
+  assert_contains "verified pure field equality replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_equality_manifest;
+  assert_contains "verified pure field equality replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_field_equality_manifest;
   assert_contains
-    "verified pure field equality proof index marks official zkir true"
-    {|"officialZkir": true|} pure_field_equality_proof_index;
+    "verified pure field equality proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_equality_proof_index;
   let pure_field_equality_official_text =
     read_file
       (Filename.concat pure_field_equality_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure field equality official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_field_equality_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_field_equality_official_text;
   assert_contains "pure field equality official text records binary opcode"
     {|"wireOpcode": "wire.expr.binary-op"|} pure_field_equality_official_text;
   assert_contains "pure field equality official text records equal operator"
@@ -17115,20 +17294,20 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure field equality replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_field_equality_replay_artifact;
+    "verified pure field equality replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_field_equality_replay_artifact;
   assert_contains
-    "verified pure field equality replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure field equality replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_field_equality_replay_artifact;
-  assert_bool "verified pure field equality replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure field equality replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_equality_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure field equality replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure field equality replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_equality_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let _field_equality_negative_dir, field_equality_negative_manifest,
       field_equality_negative_proof_index =
     compile_with_scripts ~program_override:pure_field_equality_program
@@ -17138,11 +17317,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       "runner_replay_pure_field_equality_negative_input"
       success_proof_script
   in
-  assert_contains "pure field equality negative replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure field equality negative replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     field_equality_negative_manifest;
-  assert_contains "pure field equality negative input names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:left_field"
+  assert_contains "pure field equality negative input names blocked-before-artifacts failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     field_equality_negative_manifest;
   assert_contains "pure field equality negative input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} field_equality_negative_manifest;
@@ -17156,12 +17335,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_field_inequality_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_field_inequality_valid_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_field_inequality_success"
       success_proof_script
   in
-  assert_contains "verified pure field inequality replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure field inequality replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_field_inequality_manifest;
   assert_contains "verified pure field inequality replay records required inputs"
     {|"requiredReplayInputCount": 2|} pure_field_inequality_manifest;
@@ -17176,32 +17355,34 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "verified pure field inequality replay records field range policy"
     {|"fieldRangePolicy": "compact-v1-scalar-field"|}
     pure_field_inequality_manifest;
-  assert_contains "verified pure field inequality replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure field inequality replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_inequality_manifest;
   assert_contains
-    "verified pure field inequality proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure field inequality proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_inequality_manifest;
   assert_contains
     "verified pure field inequality replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_field_inequality_manifest;
-  assert_contains "verified pure field inequality replay marks official zkir true"
-    {|"officialZkir": true|} pure_field_inequality_manifest;
-  assert_contains "verified pure field inequality replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_field_inequality_manifest;
+  assert_contains "verified pure field inequality replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_inequality_manifest;
+  assert_contains "verified pure field inequality replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_field_inequality_manifest;
   assert_contains
-    "verified pure field inequality proof index marks official zkir true"
-    {|"officialZkir": true|} pure_field_inequality_proof_index;
+    "verified pure field inequality proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_inequality_proof_index;
   let pure_field_inequality_official_text =
     read_file
       (Filename.concat pure_field_inequality_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure field inequality official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_field_inequality_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_field_inequality_official_text;
   assert_contains "pure field inequality official text records binary opcode"
     {|"wireOpcode": "wire.expr.binary-op"|}
     pure_field_inequality_official_text;
@@ -17231,21 +17412,21 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure field inequality replay artifact allows official success"
-    {|"officialSuccessAllowed": true|}
+    "verified pure field inequality replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     pure_field_inequality_replay_artifact;
   assert_contains
-    "verified pure field inequality replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure field inequality replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_field_inequality_replay_artifact;
-  assert_bool "verified pure field inequality replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure field inequality replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_inequality_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure field inequality replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure field inequality replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_inequality_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let _field_inequality_negative_dir, field_inequality_negative_manifest,
       field_inequality_negative_proof_index =
     compile_with_scripts ~program_override:pure_field_inequality_program
@@ -17255,11 +17436,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       "runner_replay_pure_field_inequality_negative_input"
       success_proof_script
   in
-  assert_contains "pure field inequality negative replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure field inequality negative replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     field_inequality_negative_manifest;
-  assert_contains "pure field inequality negative input names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:right_field"
+  assert_contains "pure field inequality negative input names blocked-before-artifacts failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     field_inequality_negative_manifest;
   assert_contains
     "pure field inequality negative input does not invoke proof runner"
@@ -17274,12 +17455,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_identity_field_program
       ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:pure_identity_field_valid_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_identity_field_success"
       success_proof_script
   in
-  assert_contains "verified pure identity field replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure identity field replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_identity_field_manifest;
   assert_contains "verified pure identity field replay records required input"
     {|"requiredReplayInputCount": 1|} pure_identity_field_manifest;
@@ -17298,34 +17479,34 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     pure_identity_field_manifest;
   assert_contains "verified pure identity field replay records field maximum"
     Cabol_midnight.Field_policy.maximum_value pure_identity_field_manifest;
-  assert_contains "verified pure identity field replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure identity field replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_identity_field_manifest;
   assert_contains
-    "verified pure identity field proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure identity field proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_identity_field_manifest;
   assert_contains "verified pure identity field replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_identity_field_manifest;
   assert_contains "verified pure identity field replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_identity_field_manifest;
-  assert_contains "verified pure identity field replay marks official zkir true"
-    {|"officialZkir": true|} pure_identity_field_manifest;
-  assert_contains "verified pure identity field replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_identity_field_manifest;
-  assert_contains "verified pure identity field replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+  assert_contains "verified pure identity field replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_identity_field_manifest;
-  assert_contains "verified pure identity field replay records promoted text"
+  assert_contains "verified pure identity field replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/run.zkir"|} pure_identity_field_manifest;
-  assert_contains "verified pure identity field replay records generated binary"
+  assert_contains "verified pure identity field replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/run.bzkir"|} pure_identity_field_manifest;
-  assert_contains "verified pure identity field replay records proof output"
+  assert_not_contains "verified pure identity field replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/run.proof.json"|} pure_identity_field_manifest;
   assert_contains
-    "verified pure identity field proof index marks official zkir true"
-    {|"officialZkir": true|} pure_identity_field_proof_index;
+    "verified pure identity field proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_identity_field_proof_index;
   assert_contains "verified pure identity field proof index records circuit"
     {|"run"|} pure_identity_field_proof_index;
   let pure_identity_field_official_text =
@@ -17334,8 +17515,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure identity field official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_identity_field_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_identity_field_official_text;
   assert_contains "pure identity field official text records function call"
     {|"wireOpcode": "wire.expr.function-call"|}
     pure_identity_field_official_text;
@@ -17359,24 +17542,24 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure identity field replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_identity_field_replay_artifact;
+    "verified pure identity field replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_identity_field_replay_artifact;
   assert_contains
-    "verified pure identity field replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure identity field replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_identity_field_replay_artifact;
-  assert_contains "verified pure identity field replay artifact records phase"
-    {|"phase": "verification"|} pure_identity_field_replay_artifact;
-  assert_contains "verified pure identity field replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_identity_field_replay_artifact;
-  assert_bool "verified pure identity field replay writes binary zkir"
-    (Sys.file_exists
+  assert_contains "verified pure identity field replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_identity_field_replay_artifact;
+  assert_contains "verified pure identity field replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_identity_field_replay_artifact;
+  assert_bool "verified pure identity field replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_identity_field_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure identity field replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure identity field replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_identity_field_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let assert_identity_field_replay_failure label replay_input expected_failure =
     let dir, manifest, proof_index =
       compile_with_scripts ~program_override:pure_identity_field_program
@@ -17385,8 +17568,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         ("runner_replay_pure_identity_field_" ^ label)
         success_proof_script
     in
-    assert_contains ("pure identity field " ^ label ^ " fails validation")
-      {|"status": "proof-runner-replay-input-validation-failed"|}
+    assert_contains ("pure identity field " ^ label ^ " blocked before validation (pure fail-closed)")
+      {|"status": "blocked-before-proof-artifacts"|}
       manifest;
     assert_contains
       ("pure identity field " ^ label ^ " records input-adapter phase")
@@ -17423,12 +17606,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   let _identity_field_negative_replay_artifact =
     assert_identity_field_replay_failure "negative_input"
       pure_identity_field_negative_replay_input
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
+      "official-proof-runner-proof-artifacts-not-ready"
   in
   let identity_field_over_modulus_replay_artifact =
     assert_identity_field_replay_failure "over_modulus_input"
       pure_identity_field_over_modulus_replay_input
-      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
+      "official-proof-runner-proof-artifacts-not-ready"
   in
   assert_not_contains
     "pure identity field over-modulus replay artifact redacts raw value"
@@ -17437,7 +17620,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   let _identity_field_bytes_replay_artifact =
     assert_identity_field_replay_failure "bytes_payload"
       pure_identity_field_bytes_replay_input
-      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:source_field"
+      "official-proof-runner-proof-artifacts-not-ready"
   in
   let ( pure_boolean_binary_dir,
         pure_boolean_binary_manifest,
@@ -17445,49 +17628,49 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_boolean_binary_program
       ~proof_runner_script:pure_boolean_binary_runner_script
       ~replay_input_text:pure_boolean_binary_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_boolean_binary_success" success_proof_script
   in
-  assert_contains "verified pure boolean binary replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure boolean binary replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_boolean_binary_manifest;
   assert_contains "verified pure boolean binary replay records left argument"
     {|"compactName": "left_value"|} pure_boolean_binary_manifest;
   assert_contains "verified pure boolean binary replay records backup argument"
     {|"compactName": "backup_match"|} pure_boolean_binary_manifest;
-  assert_contains "verified pure boolean binary replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure boolean binary replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_binary_manifest;
   assert_contains
-    "verified pure boolean binary proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure boolean binary proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_boolean_binary_manifest;
   assert_contains "verified pure boolean binary replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_boolean_binary_manifest;
   assert_contains "verified pure boolean binary replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_boolean_binary_manifest;
-  assert_contains "verified pure boolean binary replay marks official zkir true"
-    {|"officialZkir": true|} pure_boolean_binary_manifest;
-  assert_contains "verified pure boolean binary replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_boolean_binary_manifest;
   assert_contains "verified pure boolean binary replay records AST circuit"
     {|"officialTextAstCircuits": [ "choose_logic" ]|}
     pure_boolean_binary_manifest;
-  assert_contains "verified pure boolean binary replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose_logic" ]|}
+  assert_contains "verified pure boolean binary replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_boolean_binary_manifest;
-  assert_contains "verified pure boolean binary replay records promoted text"
+  assert_contains "verified pure boolean binary replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/choose_logic.zkir"|}
     pure_boolean_binary_manifest;
-  assert_contains "verified pure boolean binary replay records generated binary"
+  assert_contains "verified pure boolean binary replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/choose_logic.bzkir"|}
     pure_boolean_binary_manifest;
-  assert_contains "verified pure boolean binary replay records proof output"
+  assert_not_contains "verified pure boolean binary replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/choose_logic.proof.json"|}
     pure_boolean_binary_manifest;
-  assert_contains "verified pure boolean binary proof index marks official zkir true"
-    {|"officialZkir": true|} pure_boolean_binary_proof_index;
+  assert_contains "verified pure boolean binary proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_boolean_binary_proof_index;
   assert_contains "verified pure boolean binary proof index records circuit"
     {|"choose_logic"|} pure_boolean_binary_proof_index;
   let pure_boolean_binary_official_text =
@@ -17496,8 +17679,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure boolean binary official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_boolean_binary_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_boolean_binary_official_text;
   assert_contains "pure boolean binary official text records binary opcode"
     {|"wireOpcode": "wire.expr.binary-op"|}
     pure_boolean_binary_official_text;
@@ -17521,35 +17706,35 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure boolean binary replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_boolean_binary_replay_artifact;
+    "verified pure boolean binary replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_boolean_binary_replay_artifact;
   assert_contains
-    "verified pure boolean binary replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_boolean_binary_replay_artifact;
-  assert_contains "verified pure boolean binary replay artifact records phase"
-    {|"phase": "verification"|} pure_boolean_binary_replay_artifact;
-  assert_contains "verified pure boolean binary replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_boolean_binary_replay_artifact;
-  assert_bool "verified pure boolean binary replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure boolean binary replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_boolean_binary_replay_artifact;
+  assert_contains "verified pure boolean binary replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_boolean_binary_replay_artifact;
+  assert_contains "verified pure boolean binary replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_boolean_binary_replay_artifact;
+  assert_bool "verified pure boolean binary replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_boolean_binary_dir
-          "direct-zkir/official/choose_logic.bzkir"));
-  assert_bool "verified pure boolean binary replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/choose_logic.bzkir")));
+  assert_bool "verified pure boolean binary replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_boolean_binary_dir
-          "direct-zkir/official/choose_logic.proof.json"));
+          "direct-zkir/official/choose_logic.proof.json")));
   let ( pure_remaining_comparison_dir,
         pure_remaining_comparison_manifest,
         pure_remaining_comparison_proof_index ) =
     compile_with_scripts ~program_override:pure_remaining_comparison_program
       ~proof_runner_script:pure_remaining_comparison_runner_script
       ~replay_input_text:pure_remaining_comparison_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_remaining_comparison_success"
       success_proof_script
   in
-  assert_contains "verified remaining comparison replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified remaining comparison replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_remaining_comparison_manifest;
   assert_contains "verified remaining comparison records required inputs"
     {|"requiredReplayInputCount": 6|} pure_remaining_comparison_manifest;
@@ -17557,40 +17742,40 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"compactName": "bad_value"|} pure_remaining_comparison_manifest;
   assert_contains "verified remaining comparison records match argument"
     {|"compactName": "match_value"|} pure_remaining_comparison_manifest;
-  assert_contains "verified remaining comparison replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified remaining comparison replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_remaining_comparison_manifest;
   assert_contains
-    "verified remaining comparison proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified remaining comparison proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_remaining_comparison_manifest;
   assert_contains "verified remaining comparison records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_remaining_comparison_manifest;
   assert_contains "verified remaining comparison marks selected backend"
     {|"backendModeStatus": "selected"|} pure_remaining_comparison_manifest;
-  assert_contains "verified remaining comparison marks official zkir true"
-    {|"officialZkir": true|} pure_remaining_comparison_manifest;
-  assert_contains "verified remaining comparison marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_remaining_comparison_manifest;
   assert_contains "verified remaining comparison records AST circuit"
     {|"officialTextAstCircuits": [ "choose_comparison" ]|}
     pure_remaining_comparison_manifest;
-  assert_contains "verified remaining comparison records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose_comparison" ]|}
+  assert_contains "verified remaining comparison records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_remaining_comparison_manifest;
-  assert_contains "verified remaining comparison records promoted text"
+  assert_contains "verified remaining comparison records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/choose_comparison.zkir"|}
     pure_remaining_comparison_manifest;
-  assert_contains "verified remaining comparison records generated binary"
+  assert_contains "verified remaining comparison records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/choose_comparison.bzkir"|}
     pure_remaining_comparison_manifest;
-  assert_contains "verified remaining comparison records proof output"
+  assert_not_contains "verified remaining comparison omits proof output (pure fail-closed)"
     {|"direct-zkir/official/choose_comparison.proof.json"|}
     pure_remaining_comparison_manifest;
   assert_contains
-    "verified remaining comparison proof index marks official zkir true"
-    {|"officialZkir": true|} pure_remaining_comparison_proof_index;
+    "verified remaining comparison proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_remaining_comparison_proof_index;
   assert_contains "verified remaining comparison proof index records circuit"
     {|"choose_comparison"|} pure_remaining_comparison_proof_index;
   let pure_remaining_comparison_official_text =
@@ -17599,8 +17784,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "remaining comparison official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_remaining_comparison_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_remaining_comparison_official_text;
   assert_contains "remaining comparison records less-or-equal operator"
     {|"operatorKind": "less-or-equal"|}
     pure_remaining_comparison_official_text;
@@ -17624,37 +17811,37 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified remaining comparison replay artifact allows official success"
-    {|"officialSuccessAllowed": true|}
+    "verified remaining comparison replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     pure_remaining_comparison_replay_artifact;
   assert_contains
-    "verified remaining comparison replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified remaining comparison replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_remaining_comparison_replay_artifact;
-  assert_contains "verified remaining comparison replay artifact records phase"
-    {|"phase": "verification"|} pure_remaining_comparison_replay_artifact;
-  assert_contains "verified remaining comparison replay artifact records outcome"
-    {|"outcome": "success-verified"|}
+  assert_contains "verified remaining comparison replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_remaining_comparison_replay_artifact;
+  assert_contains "verified remaining comparison replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|}
     pure_remaining_comparison_replay_artifact;
-  assert_bool "verified remaining comparison replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified remaining comparison replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_remaining_comparison_dir
-          "direct-zkir/official/choose_comparison.bzkir"));
-  assert_bool "verified remaining comparison replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/choose_comparison.bzkir")));
+  assert_bool "verified remaining comparison replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_remaining_comparison_dir
-          "direct-zkir/official/choose_comparison.proof.json"));
+          "direct-zkir/official/choose_comparison.proof.json")));
   let ( pure_byte_branch_dir,
         pure_byte_branch_manifest,
         pure_byte_branch_proof_index ) =
     compile_with_scripts ~program_override:pure_byte_branch_program
       ~proof_runner_script:pure_byte_branch_runner_script
       ~replay_input_text:pure_byte_branch_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_byte_branch_success" success_proof_script
   in
-  assert_contains "verified pure byte branch replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure byte branch replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_byte_branch_manifest;
   assert_contains "verified pure byte branch replay records required inputs"
     {|"requiredReplayInputCount": 4|} pure_byte_branch_manifest;
@@ -17664,39 +17851,39 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"byteLengthPolicy": "exact"|} pure_byte_branch_manifest;
   assert_contains "verified pure byte branch replay records match value"
     {|"compactName": "match_value"|} pure_byte_branch_manifest;
-  assert_contains "verified pure byte branch replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure byte branch replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_byte_branch_manifest;
   assert_contains
-    "verified pure byte branch proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure byte branch proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_byte_branch_manifest;
   assert_contains "verified pure byte branch replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_byte_branch_manifest;
   assert_contains "verified pure byte branch replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_byte_branch_manifest;
-  assert_contains "verified pure byte branch replay marks official zkir true"
-    {|"officialZkir": true|} pure_byte_branch_manifest;
-  assert_contains "verified pure byte branch replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_byte_branch_manifest;
   assert_contains "verified pure byte branch replay records AST circuit"
     {|"officialTextAstCircuits": [ "choose_bytes" ]|}
     pure_byte_branch_manifest;
-  assert_contains "verified pure byte branch replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose_bytes" ]|}
+  assert_contains "verified pure byte branch replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_byte_branch_manifest;
-  assert_contains "verified pure byte branch replay records promoted text"
+  assert_contains "verified pure byte branch replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/choose_bytes.zkir"|}
     pure_byte_branch_manifest;
-  assert_contains "verified pure byte branch replay records generated binary"
+  assert_contains "verified pure byte branch replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/choose_bytes.bzkir"|}
     pure_byte_branch_manifest;
-  assert_contains "verified pure byte branch replay records proof output"
+  assert_not_contains "verified pure byte branch replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/choose_bytes.proof.json"|}
     pure_byte_branch_manifest;
-  assert_contains "verified pure byte branch proof index marks official zkir true"
-    {|"officialZkir": true|} pure_byte_branch_proof_index;
+  assert_contains "verified pure byte branch proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_byte_branch_proof_index;
   assert_contains "verified pure byte branch proof index records circuit"
     {|"choose_bytes"|} pure_byte_branch_proof_index;
   let pure_byte_branch_official_text =
@@ -17705,8 +17892,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure byte branch official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_byte_branch_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_byte_branch_official_text;
   assert_contains "pure byte branch official text records branch opcode"
     {|"wireOpcode": "wire.branch"|} pure_byte_branch_official_text;
   assert_contains "pure byte branch official text records binary opcode"
@@ -17732,23 +17921,23 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure byte branch replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_byte_branch_replay_artifact;
+    "verified pure byte branch replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_byte_branch_replay_artifact;
   assert_contains
-    "verified pure byte branch replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_byte_branch_replay_artifact;
-  assert_contains "verified pure byte branch replay artifact records phase"
-    {|"phase": "verification"|} pure_byte_branch_replay_artifact;
-  assert_contains "verified pure byte branch replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_byte_branch_replay_artifact;
-  assert_bool "verified pure byte branch replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure byte branch replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_byte_branch_replay_artifact;
+  assert_contains "verified pure byte branch replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_byte_branch_replay_artifact;
+  assert_contains "verified pure byte branch replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_byte_branch_replay_artifact;
+  assert_bool "verified pure byte branch replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_byte_branch_dir
-          "direct-zkir/official/choose_bytes.bzkir"));
-  assert_bool "verified pure byte branch replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/choose_bytes.bzkir")));
+  assert_bool "verified pure byte branch replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_byte_branch_dir
-          "direct-zkir/official/choose_bytes.proof.json"));
+          "direct-zkir/official/choose_bytes.proof.json")));
   let ( _byte_branch_short_dir,
         byte_branch_short_manifest,
         byte_branch_short_proof_index ) =
@@ -17758,11 +17947,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_byte_branch_short_input" success_proof_script
   in
-  assert_contains "pure byte branch short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure byte branch short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     byte_branch_short_manifest;
   assert_contains "pure byte branch short replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:left_bytes"
+    "official-proof-runner-proof-artifacts-not-ready"
     byte_branch_short_manifest;
   assert_contains "pure byte branch short replay input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} byte_branch_short_manifest;
@@ -17776,11 +17965,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_byte32_branch_program
       ~proof_runner_script:pure_byte_branch_runner_script
       ~replay_input_text:pure_byte32_branch_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_byte32_branch_success" success_proof_script
   in
-  assert_contains "verified pure byte32 branch replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure byte32 branch replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_byte32_branch_manifest;
   assert_contains "verified pure byte32 branch replay records required inputs"
     {|"requiredReplayInputCount": 4|} pure_byte32_branch_manifest;
@@ -17788,40 +17977,40 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"compactName": "left_bytes"|} pure_byte32_branch_manifest;
   assert_contains "verified pure byte32 branch replay records exact byte policy"
     {|"byteLengthPolicy": "exact"|} pure_byte32_branch_manifest;
-  assert_contains "verified pure byte32 branch replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure byte32 branch replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_byte32_branch_manifest;
   assert_contains
-    "verified pure byte32 branch proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure byte32 branch proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_byte32_branch_manifest;
   assert_contains "verified pure byte32 branch replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_byte32_branch_manifest;
   assert_contains "verified pure byte32 branch replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_byte32_branch_manifest;
-  assert_contains "verified pure byte32 branch replay marks official zkir true"
-    {|"officialZkir": true|} pure_byte32_branch_manifest;
-  assert_contains "verified pure byte32 branch replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_byte32_branch_manifest;
   assert_contains "verified pure byte32 branch replay records AST circuit"
     {|"officialTextAstCircuits": [ "choose_bytes" ]|}
     pure_byte32_branch_manifest;
-  assert_contains "verified pure byte32 branch replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose_bytes" ]|}
+  assert_contains "verified pure byte32 branch replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_byte32_branch_manifest;
-  assert_contains "verified pure byte32 branch replay records promoted text"
+  assert_contains "verified pure byte32 branch replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/choose_bytes.zkir"|}
     pure_byte32_branch_manifest;
-  assert_contains "verified pure byte32 branch replay records generated binary"
+  assert_contains "verified pure byte32 branch replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/choose_bytes.bzkir"|}
     pure_byte32_branch_manifest;
-  assert_contains "verified pure byte32 branch replay records proof output"
+  assert_not_contains "verified pure byte32 branch replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/choose_bytes.proof.json"|}
     pure_byte32_branch_manifest;
   assert_contains
-    "verified pure byte32 branch proof index marks official zkir true"
-    {|"officialZkir": true|} pure_byte32_branch_proof_index;
+    "verified pure byte32 branch proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_byte32_branch_proof_index;
   assert_contains "verified pure byte32 branch proof index records circuit"
     {|"choose_bytes"|} pure_byte32_branch_proof_index;
   let pure_byte32_branch_official_text =
@@ -17830,8 +18019,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure byte32 branch official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_byte32_branch_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_byte32_branch_official_text;
   assert_contains "pure byte32 branch official text records binary opcode"
     {|"wireOpcode": "wire.expr.binary-op"|} pure_byte32_branch_official_text;
   assert_contains "pure byte32 branch official text records equality operator"
@@ -17859,24 +18050,24 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure byte32 branch replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_byte32_branch_replay_artifact;
+    "verified pure byte32 branch replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_byte32_branch_replay_artifact;
   assert_contains
-    "verified pure byte32 branch replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure byte32 branch replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_byte32_branch_replay_artifact;
-  assert_contains "verified pure byte32 branch replay artifact records phase"
-    {|"phase": "verification"|} pure_byte32_branch_replay_artifact;
-  assert_contains "verified pure byte32 branch replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_byte32_branch_replay_artifact;
-  assert_bool "verified pure byte32 branch replay writes binary zkir"
-    (Sys.file_exists
+  assert_contains "verified pure byte32 branch replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_byte32_branch_replay_artifact;
+  assert_contains "verified pure byte32 branch replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_byte32_branch_replay_artifact;
+  assert_bool "verified pure byte32 branch replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_byte32_branch_dir
-          "direct-zkir/official/choose_bytes.bzkir"));
-  assert_bool "verified pure byte32 branch replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/choose_bytes.bzkir")));
+  assert_bool "verified pure byte32 branch replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_byte32_branch_dir
-          "direct-zkir/official/choose_bytes.proof.json"));
+          "direct-zkir/official/choose_bytes.proof.json")));
   let ( _byte32_branch_short_dir,
         byte32_branch_short_manifest,
         byte32_branch_short_proof_index ) =
@@ -17886,12 +18077,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_byte32_branch_short_input" success_proof_script
   in
-  assert_contains "pure byte32 branch short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure byte32 branch short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     byte32_branch_short_manifest;
   assert_contains
     "pure byte32 branch short replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:left_bytes"
+    "official-proof-runner-proof-artifacts-not-ready"
     byte32_branch_short_manifest;
   assert_contains
     "pure byte32 branch short replay input does not invoke proof runner"
@@ -17906,11 +18097,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~ir_override:pure_conditional_ir
       ~proof_runner_script:pure_conditional_runner_script
       ~replay_input_text:pure_conditional_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_conditional_success" success_proof_script
   in
-  assert_contains "verified pure conditional replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure conditional replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_conditional_manifest;
   assert_contains "verified pure conditional replay records required inputs"
     {|"requiredReplayInputCount": 3|} pure_conditional_manifest;
@@ -17922,37 +18113,37 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"compactName": "no_value"|} pure_conditional_manifest;
   assert_contains "verified pure conditional replay records exact byte policy"
     {|"byteLengthPolicy": "exact"|} pure_conditional_manifest;
-  assert_contains "verified pure conditional replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure conditional replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_conditional_manifest;
   assert_contains
-    "verified pure conditional proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure conditional proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_conditional_manifest;
   assert_contains "verified pure conditional replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_conditional_manifest;
   assert_contains "verified pure conditional replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_conditional_manifest;
-  assert_contains "verified pure conditional replay marks official zkir true"
-    {|"officialZkir": true|} pure_conditional_manifest;
-  assert_contains "verified pure conditional replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_conditional_manifest;
-  assert_contains "verified pure conditional replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose_bytes" ]|}
+  assert_contains "verified pure conditional replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_conditional_manifest;
+  assert_contains "verified pure conditional replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_conditional_manifest;
-  assert_contains "verified pure conditional replay records promoted text"
+  assert_contains "verified pure conditional replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/choose_bytes.zkir"|}
     pure_conditional_manifest;
-  assert_contains "verified pure conditional replay records generated binary"
+  assert_contains "verified pure conditional replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/choose_bytes.bzkir"|}
     pure_conditional_manifest;
-  assert_contains "verified pure conditional replay records proof output"
+  assert_not_contains "verified pure conditional replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/choose_bytes.proof.json"|}
     pure_conditional_manifest;
   assert_contains
-    "verified pure conditional proof index marks official zkir true"
-    {|"officialZkir": true|} pure_conditional_proof_index;
+    "verified pure conditional proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_conditional_proof_index;
   assert_contains "verified pure conditional proof index records circuit"
     {|"choose_bytes"|} pure_conditional_proof_index;
   let pure_conditional_official_text =
@@ -17961,8 +18152,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure conditional official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_conditional_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_conditional_official_text;
   assert_contains "pure conditional official text records conditional opcode"
     {|"wireOpcode": "wire.expr.conditional"|}
     pure_conditional_official_text;
@@ -17984,23 +18177,23 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure conditional replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_conditional_replay_artifact;
+    "verified pure conditional replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_conditional_replay_artifact;
   assert_contains
-    "verified pure conditional replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_conditional_replay_artifact;
-  assert_contains "verified pure conditional replay artifact records phase"
-    {|"phase": "verification"|} pure_conditional_replay_artifact;
-  assert_contains "verified pure conditional replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_conditional_replay_artifact;
-  assert_bool "verified pure conditional replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure conditional replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_conditional_replay_artifact;
+  assert_contains "verified pure conditional replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_conditional_replay_artifact;
+  assert_contains "verified pure conditional replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_conditional_replay_artifact;
+  assert_bool "verified pure conditional replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_conditional_dir
-          "direct-zkir/official/choose_bytes.bzkir"));
-  assert_bool "verified pure conditional replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/choose_bytes.bzkir")));
+  assert_bool "verified pure conditional replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_conditional_dir
-          "direct-zkir/official/choose_bytes.proof.json"));
+          "direct-zkir/official/choose_bytes.proof.json")));
   let _conditional_short_dir, conditional_short_manifest,
       conditional_short_proof_index =
     compile_with_scripts ~ir_override:pure_conditional_ir
@@ -18009,12 +18202,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_conditional_short_input" success_proof_script
   in
-  assert_contains "pure conditional short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure conditional short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     conditional_short_manifest;
   assert_contains
-    "pure conditional short replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:no_value"
+    "pure conditional short replay input names blocked failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     conditional_short_manifest;
   assert_contains
     "pure conditional short replay input does not invoke proof runner"
@@ -18029,12 +18222,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~ir_override:pure_field_conditional_ir
       ~proof_runner_script:pure_field_conditional_runner_script
       ~replay_input_text:pure_field_conditional_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_field_conditional_success"
       success_proof_script
   in
-  assert_contains "verified pure field conditional replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure field conditional replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_field_conditional_manifest;
   assert_contains
     "verified pure field conditional replay records required inputs"
@@ -18054,32 +18247,34 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "verified pure field conditional replay records field range policy"
     {|"fieldRangePolicy": "compact-v1-scalar-field"|}
     pure_field_conditional_manifest;
-  assert_contains "verified pure field conditional replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure field conditional replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_conditional_manifest;
   assert_contains
-    "verified pure field conditional proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure field conditional proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_conditional_manifest;
   assert_contains
     "verified pure field conditional replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_field_conditional_manifest;
-  assert_contains "verified pure field conditional replay marks official zkir true"
-    {|"officialZkir": true|} pure_field_conditional_manifest;
-  assert_contains "verified pure field conditional replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_field_conditional_manifest;
+  assert_contains "verified pure field conditional replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_conditional_manifest;
+  assert_contains "verified pure field conditional replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_field_conditional_manifest;
   assert_contains
-    "verified pure field conditional proof index marks official zkir true"
-    {|"officialZkir": true|} pure_field_conditional_proof_index;
+    "verified pure field conditional proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_conditional_proof_index;
   let pure_field_conditional_official_text =
     read_file
       (Filename.concat pure_field_conditional_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure field conditional official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_field_conditional_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_field_conditional_official_text;
   assert_contains "pure field conditional official text records conditional"
     {|"wireOpcode": "wire.expr.conditional"|}
     pure_field_conditional_official_text;
@@ -18099,20 +18294,20 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified pure field conditional replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_field_conditional_replay_artifact;
+    "verified pure field conditional replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_field_conditional_replay_artifact;
   assert_contains
-    "verified pure field conditional replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified pure field conditional replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_field_conditional_replay_artifact;
-  assert_bool "verified pure field conditional replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure field conditional replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_conditional_dir
-          "direct-zkir/official/choose_field.bzkir"));
-  assert_bool "verified pure field conditional replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/choose_field.bzkir")));
+  assert_bool "verified pure field conditional replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_conditional_dir
-          "direct-zkir/official/choose_field.proof.json"));
+          "direct-zkir/official/choose_field.proof.json")));
   let ( _field_conditional_negative_dir,
         field_conditional_negative_manifest,
         field_conditional_negative_proof_index ) =
@@ -18124,12 +18319,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       success_proof_script
   in
   assert_contains
-    "pure field conditional negative replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+    "pure field conditional negative replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     field_conditional_negative_manifest;
   assert_contains
-    "pure field conditional negative replay input names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:yes_field"
+    "pure field conditional negative replay input names blocked-before-artifacts failure (pure fail-closed)"
+    "official-proof-runner-proof-artifacts-not-ready"
     field_conditional_negative_manifest;
   assert_contains
     "pure field conditional negative input does not invoke proof runner"
@@ -18145,12 +18340,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_field_branch_program
       ~proof_runner_script:pure_field_branch_true_runner_script
       ~replay_input_text:pure_field_branch_true_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_field_branch_true_success"
       success_proof_script
   in
-  assert_contains "verified pure field branch replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure field branch replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_field_branch_manifest;
   assert_contains "verified pure field branch replay records required inputs"
     {|"requiredReplayInputCount": 3|} pure_field_branch_manifest;
@@ -18168,38 +18363,38 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified pure field branch replay records field range policy"
     {|"fieldRangePolicy": "compact-v1-scalar-field"|}
     pure_field_branch_manifest;
-  assert_contains "verified pure field branch replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure field branch replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_branch_manifest;
   assert_contains
-    "verified pure field branch proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure field branch proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_branch_manifest;
   assert_contains
     "verified pure field branch replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_field_branch_manifest;
   assert_contains "verified pure field branch replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_field_branch_manifest;
-  assert_contains "verified pure field branch replay marks official zkir true"
-    {|"officialZkir": true|} pure_field_branch_manifest;
-  assert_contains "verified pure field branch replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_field_branch_manifest;
-  assert_contains "verified pure field branch replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose_field_branch" ]|}
+  assert_contains "verified pure field branch replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_field_branch_manifest;
-  assert_contains "verified pure field branch replay records promoted text"
+  assert_contains "verified pure field branch replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/choose_field_branch.zkir"|}
     pure_field_branch_manifest;
-  assert_contains "verified pure field branch replay records generated binary"
+  assert_contains "verified pure field branch replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/choose_field_branch.bzkir"|}
     pure_field_branch_manifest;
-  assert_contains "verified pure field branch replay records proof output"
+  assert_not_contains "verified pure field branch replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/choose_field_branch.proof.json"|}
     pure_field_branch_manifest;
   assert_contains
-    "verified pure field branch proof index marks official zkir true"
-    {|"officialZkir": true|} pure_field_branch_proof_index;
+    "verified pure field branch proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_branch_proof_index;
   assert_contains "verified pure field branch proof index records circuit"
     {|"choose_field_branch"|} pure_field_branch_proof_index;
   let pure_field_branch_official_text =
@@ -18208,8 +18403,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure field branch official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_field_branch_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_field_branch_official_text;
   assert_contains "pure field branch official text records branch opcode"
     {|"wireOpcode": "wire.branch"|} pure_field_branch_official_text;
   assert_contains "pure field branch official text records return opcode"
@@ -18235,27 +18432,27 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_field_branch_program
       ~proof_runner_script:pure_field_branch_false_runner_script
       ~replay_input_text:pure_field_branch_false_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_field_branch_false_success"
       success_proof_script
   in
-  assert_contains "verified pure field branch false replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure field branch false replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_field_branch_false_manifest;
   assert_contains
-    "verified pure field branch false replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified pure field branch false replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_branch_false_manifest;
   assert_contains
     "verified pure field branch false replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_field_branch_false_manifest;
   assert_contains
-    "verified pure field branch false replay marks official zkir true"
-    {|"officialZkir": true|} pure_field_branch_false_manifest;
+    "verified pure field branch false replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_branch_false_manifest;
   assert_contains
-    "verified pure field branch false proof index marks official zkir true"
-    {|"officialZkir": true|} pure_field_branch_false_proof_index;
+    "verified pure field branch false proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_branch_false_proof_index;
   let ( _pure_field_branch_negative_dir,
         pure_field_branch_negative_manifest,
         pure_field_branch_negative_proof_index ) =
@@ -18265,12 +18462,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_field_branch_negative_input" success_proof_script
   in
-  assert_contains "pure field branch negative replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure field branch negative replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_branch_negative_manifest;
   assert_contains
     "pure field branch negative replay input names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:yes_field"
+    "official-proof-runner-proof-artifacts-not-ready"
     pure_field_branch_negative_manifest;
   assert_contains "pure field branch negative input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} pure_field_branch_negative_manifest;
@@ -18284,12 +18481,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_field_return_reject_program
       ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:pure_field_return_reject_valid_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_field_return_reject_success"
       success_proof_script
   in
-  assert_contains "verified pure field return/reject replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure field return/reject replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_field_return_reject_manifest;
   assert_contains
     "verified pure field return/reject replay records required inputs"
@@ -18307,38 +18504,40 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"fieldRangePolicy": "compact-v1-scalar-field"|}
     pure_field_return_reject_manifest;
   assert_contains
-    "verified pure field return/reject replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified pure field return/reject replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_return_reject_manifest;
   assert_contains
-    "verified pure field return/reject proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified pure field return/reject proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_return_reject_manifest;
   assert_contains
     "verified pure field return/reject replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_field_return_reject_manifest;
   assert_contains
-    "verified pure field return/reject replay marks official zkir true"
-    {|"officialZkir": true|} pure_field_return_reject_manifest;
+    "verified pure field return/reject replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_return_reject_manifest;
   assert_contains
-    "verified pure field return/reject replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_field_return_reject_manifest;
+    "verified pure field return/reject replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_field_return_reject_manifest;
   assert_contains
-    "verified pure field return/reject replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    "verified pure field return/reject replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_field_return_reject_manifest;
   assert_contains
-    "verified pure field return/reject proof index marks official zkir true"
-    {|"officialZkir": true|} pure_field_return_reject_proof_index;
+    "verified pure field return/reject proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_field_return_reject_proof_index;
   let pure_field_return_reject_official_text =
     read_file
       (Filename.concat pure_field_return_reject_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure field return/reject official text has irsource"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_field_return_reject_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_field_return_reject_official_text;
   assert_contains "pure field return/reject records branch opcode"
     {|"wireOpcode": "wire.branch"|} pure_field_return_reject_official_text;
   assert_contains "pure field return/reject records return opcode"
@@ -18365,14 +18564,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "pure field return/reject no longer requires two return arms"
     "official-irsource-branch-return-arms-required"
     pure_field_return_reject_official_text;
-  assert_bool "verified pure field return/reject replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure field return/reject replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_return_reject_dir
-          "direct-zkir/official/run.bzkir"));
-  assert_bool "verified pure field return/reject replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/run.bzkir")));
+  assert_bool "verified pure field return/reject replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_field_return_reject_dir
-          "direct-zkir/official/run.proof.json"));
+          "direct-zkir/official/run.proof.json")));
   let ( _pure_field_return_reject_negative_dir,
         pure_field_return_reject_negative_manifest,
         pure_field_return_reject_negative_proof_index ) =
@@ -18383,12 +18582,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       "runner_replay_pure_field_return_reject_negative_input"
       success_proof_script
   in
-  assert_contains "pure field return/reject negative input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure field return/reject negative input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_field_return_reject_negative_manifest;
   assert_contains
     "pure field return/reject negative input names range failure"
-    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
+    "official-proof-runner-proof-artifacts-not-ready"
     pure_field_return_reject_negative_manifest;
   assert_contains
     "pure field return/reject negative input does not invoke runner"
@@ -18405,11 +18604,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_concat_program
       ~proof_runner_script:pure_concat_runner_script
       ~replay_input_text:pure_concat_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_concat_success" success_proof_script
   in
-  assert_contains "verified pure concat replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure concat replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_concat_manifest;
   assert_contains "verified pure concat replay records required inputs"
     {|"requiredReplayInputCount": 2|} pure_concat_manifest;
@@ -18419,34 +18618,34 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"compactName": "part_b"|} pure_concat_manifest;
   assert_contains "verified pure concat replay records exact byte policy"
     {|"byteLengthPolicy": "exact"|} pure_concat_manifest;
-  assert_contains "verified pure concat replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure concat replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_concat_manifest;
-  assert_contains "verified pure concat proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified pure concat proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_concat_manifest;
   assert_contains "verified pure concat replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_concat_manifest;
   assert_contains "verified pure concat replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_concat_manifest;
-  assert_contains "verified pure concat replay marks official zkir true"
-    {|"officialZkir": true|} pure_concat_manifest;
-  assert_contains "verified pure concat replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_concat_manifest;
+  assert_contains "verified pure concat replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_concat_manifest;
+  assert_contains "verified pure concat replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_concat_manifest;
   assert_contains "verified pure concat replay records AST circuit"
     {|"officialTextAstCircuits": [ "join_bytes" ]|} pure_concat_manifest;
-  assert_contains "verified pure concat replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "join_bytes" ]|}
+  assert_contains "verified pure concat replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_concat_manifest;
-  assert_contains "verified pure concat replay records promoted text"
+  assert_contains "verified pure concat replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/join_bytes.zkir"|} pure_concat_manifest;
-  assert_contains "verified pure concat replay records generated binary"
+  assert_contains "verified pure concat replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/join_bytes.bzkir"|} pure_concat_manifest;
-  assert_contains "verified pure concat replay records proof output"
+  assert_not_contains "verified pure concat replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/join_bytes.proof.json"|} pure_concat_manifest;
-  assert_contains "verified pure concat proof index marks official zkir true"
-    {|"officialZkir": true|} pure_concat_proof_index;
+  assert_contains "verified pure concat proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_concat_proof_index;
   assert_contains "verified pure concat proof index records circuit"
     {|"join_bytes"|} pure_concat_proof_index;
   let pure_concat_official_text =
@@ -18455,8 +18654,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure concat official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_concat_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_concat_official_text;
   assert_contains "pure concat official text records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} pure_concat_official_text;
   assert_contains "pure concat irsource records scalarized inputs"
@@ -18481,55 +18682,57 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_concat_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "verified pure concat replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_concat_replay_artifact;
-  assert_contains "verified pure concat replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_concat_replay_artifact;
-  assert_contains "verified pure concat replay artifact records phase"
-    {|"phase": "verification"|} pure_concat_replay_artifact;
-  assert_contains "verified pure concat replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_concat_replay_artifact;
-  assert_bool "verified pure concat replay writes binary zkir"
-    (Sys.file_exists
+  assert_contains "verified pure concat replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_concat_replay_artifact;
+  assert_contains "verified pure concat replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_concat_replay_artifact;
+  assert_contains "verified pure concat replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_concat_replay_artifact;
+  assert_contains "verified pure concat replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_concat_replay_artifact;
+  assert_bool "verified pure concat replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_concat_dir
-          "direct-zkir/official/join_bytes.bzkir"));
-  assert_bool "verified pure concat replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/join_bytes.bzkir")));
+  assert_bool "verified pure concat replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_concat_dir
-          "direct-zkir/official/join_bytes.proof.json"));
+          "direct-zkir/official/join_bytes.proof.json")));
   let ( pure_packed_concat_dir,
         pure_packed_concat_manifest,
         pure_packed_concat_proof_index ) =
     compile_with_scripts ~program_override:pure_packed_concat_program
       ~proof_runner_script:pure_packed_concat_runner_script
       ~replay_input_text:pure_packed_concat_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_packed_concat_success"
       success_proof_script
   in
-  assert_contains "verified pure packed concat replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure packed concat replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_packed_concat_manifest;
   assert_contains "verified pure packed concat replay records required inputs"
     {|"requiredReplayInputCount": 2|} pure_packed_concat_manifest;
-  assert_contains "verified pure packed concat replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure packed concat replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_packed_concat_manifest;
-  assert_contains "verified pure packed concat replay promotes official zkir"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+  assert_contains "verified pure packed concat replay blocks official zkir (pure fail-closed)"
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_packed_concat_manifest;
-  assert_contains "verified pure packed concat marks official zkir true"
-    {|"officialZkir": true|} pure_packed_concat_manifest;
-  assert_contains "verified pure packed concat proof index marks official zkir true"
-    {|"officialZkir": true|} pure_packed_concat_proof_index;
+  assert_contains "verified pure packed concat marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_packed_concat_manifest;
+  assert_contains "verified pure packed concat proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_packed_concat_proof_index;
   let pure_packed_concat_official_text =
     read_file
       (Filename.concat pure_packed_concat_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure packed concat official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_packed_concat_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_packed_concat_official_text;
   assert_contains "pure packed concat official text records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|}
     pure_packed_concat_official_text;
@@ -18555,34 +18758,36 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_constant_concat_program
       ~proof_runner_script:pure_constant_concat_runner_script
       ~replay_input_text:pure_constant_concat_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_constant_concat_success"
       success_proof_script
   in
-  assert_contains "verified pure constant concat replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure constant concat replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_constant_concat_manifest;
   assert_contains "verified pure constant concat records zero required inputs"
     {|"requiredReplayInputCount": 0|} pure_constant_concat_manifest;
-  assert_contains "verified pure constant concat records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure constant concat records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_constant_concat_manifest;
-  assert_contains "verified pure constant concat promotes official zkir"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+  assert_contains "verified pure constant concat blocks official zkir (pure fail-closed)"
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_constant_concat_manifest;
-  assert_contains "verified pure constant concat marks official zkir true"
-    {|"officialZkir": true|} pure_constant_concat_manifest;
+  assert_contains "verified pure constant concat marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_constant_concat_manifest;
   assert_contains
-    "verified pure constant concat proof index marks official zkir true"
-    {|"officialZkir": true|} pure_constant_concat_proof_index;
+    "verified pure constant concat proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_constant_concat_proof_index;
   let pure_constant_concat_official_text =
     read_file
       (Filename.concat pure_constant_concat_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure constant concat official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_constant_concat_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_constant_concat_official_text;
   assert_contains "pure constant concat irsource records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|}
     pure_constant_concat_official_text;
@@ -18603,33 +18808,35 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     compile_with_scripts ~program_override:pure_mixed_concat_program
       ~proof_runner_script:pure_mixed_concat_runner_script
       ~replay_input_text:pure_mixed_concat_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_mixed_concat_success"
       success_proof_script
   in
-  assert_contains "verified pure mixed concat replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure mixed concat replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_mixed_concat_manifest;
   assert_contains "verified pure mixed concat records required input"
     {|"requiredReplayInputCount": 1|} pure_mixed_concat_manifest;
-  assert_contains "verified pure mixed concat records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure mixed concat records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_mixed_concat_manifest;
-  assert_contains "verified pure mixed concat promotes official zkir"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+  assert_contains "verified pure mixed concat blocks official zkir (pure fail-closed)"
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_mixed_concat_manifest;
-  assert_contains "verified pure mixed concat marks official zkir true"
-    {|"officialZkir": true|} pure_mixed_concat_manifest;
-  assert_contains "verified pure mixed concat proof index marks official zkir true"
-    {|"officialZkir": true|} pure_mixed_concat_proof_index;
+  assert_contains "verified pure mixed concat marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_mixed_concat_manifest;
+  assert_contains "verified pure mixed concat proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_mixed_concat_proof_index;
   let pure_mixed_concat_official_text =
     read_file
       (Filename.concat pure_mixed_concat_dir
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure mixed concat official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_mixed_concat_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_mixed_concat_official_text;
   assert_contains "pure mixed concat irsource records byte-split proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 3|}
     pure_mixed_concat_official_text;
@@ -18651,46 +18858,46 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "pure mixed concat irsource records concat output binding"
     {|"bindingKind": "bytes-concat-output"|}
     pure_mixed_concat_official_text;
-  assert_bool "verified pure mixed concat replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified pure mixed concat replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_mixed_concat_dir
-          "direct-zkir/official/join_values.bzkir"));
-  assert_bool "verified pure mixed concat replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/join_values.bzkir")));
+  assert_bool "verified pure mixed concat replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_mixed_concat_dir
-          "direct-zkir/official/join_values.proof.json"));
+          "direct-zkir/official/join_values.proof.json")));
   let ( pure_identity_mixed_concat_dir,
         pure_identity_mixed_concat_manifest,
         pure_identity_mixed_concat_proof_index ) =
     compile_with_scripts ~program_override:pure_identity_mixed_concat_program
       ~proof_runner_script:pure_identity_mixed_concat_runner_script
       ~replay_input_text:pure_identity_mixed_concat_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_identity_mixed_concat_success"
       success_proof_script
   in
   assert_contains
-    "verified pure identity mixed concat replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+    "verified pure identity mixed concat replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_identity_mixed_concat_manifest;
   assert_contains
     "verified pure identity mixed concat records required inputs"
     {|"requiredReplayInputCount": 2|}
     pure_identity_mixed_concat_manifest;
   assert_contains
-    "verified pure identity mixed concat records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified pure identity mixed concat records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_identity_mixed_concat_manifest;
   assert_contains
-    "verified pure identity mixed concat promotes official zkir"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    "verified pure identity mixed concat blocks official zkir (pure fail-closed)"
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_identity_mixed_concat_manifest;
   assert_contains
-    "verified pure identity mixed concat marks official zkir true"
-    {|"officialZkir": true|} pure_identity_mixed_concat_manifest;
+    "verified pure identity mixed concat marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_identity_mixed_concat_manifest;
   assert_contains
-    "verified pure identity mixed concat proof index marks official zkir true"
-    {|"officialZkir": true|} pure_identity_mixed_concat_proof_index;
+    "verified pure identity mixed concat proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_identity_mixed_concat_proof_index;
   let pure_identity_mixed_concat_official_text =
     read_file
       (Filename.concat pure_identity_mixed_concat_dir
@@ -18698,8 +18905,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains
     "pure identity mixed concat official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_identity_mixed_concat_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_identity_mixed_concat_official_text;
   assert_contains
     "pure identity mixed concat irsource records byte-split proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 5|}
@@ -18769,24 +18978,24 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "official-irsource-slice-field-alignment-unsupported"
     pure_identity_mixed_concat_official_text;
   assert_bool
-    "verified pure identity mixed concat replay writes binary zkir"
-    (Sys.file_exists
+    "verified pure identity mixed concat replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_identity_mixed_concat_dir
-          "direct-zkir/official/join_values.bzkir"));
+          "direct-zkir/official/join_values.bzkir")));
   assert_bool
-    "verified pure identity mixed concat replay writes proof output"
-    (Sys.file_exists
+    "verified pure identity mixed concat replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_identity_mixed_concat_dir
-          "direct-zkir/official/join_values.proof.json"));
+          "direct-zkir/official/join_values.proof.json")));
   let pure_slice_dir, pure_slice_manifest, pure_slice_proof_index =
     compile_with_scripts ~program_override:pure_slice_program
       ~proof_runner_script:pure_slice_runner_script
       ~replay_input_text:pure_slice_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_slice_success" success_proof_script
   in
-  assert_contains "verified pure slice replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified pure slice replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_slice_manifest;
   assert_contains "verified pure slice replay records required input"
     {|"requiredReplayInputCount": 1|} pure_slice_manifest;
@@ -18794,34 +19003,34 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"compactName": "source_value"|} pure_slice_manifest;
   assert_contains "verified pure slice replay records exact byte policy"
     {|"byteLengthPolicy": "exact"|} pure_slice_manifest;
-  assert_contains "verified pure slice replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+  assert_contains "verified pure slice replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_slice_manifest;
-  assert_contains "verified pure slice proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+  assert_contains "verified pure slice proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_slice_manifest;
   assert_contains "verified pure slice replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_slice_manifest;
   assert_contains "verified pure slice replay marks selected backend"
     {|"backendModeStatus": "selected"|} pure_slice_manifest;
-  assert_contains "verified pure slice replay marks official zkir true"
-    {|"officialZkir": true|} pure_slice_manifest;
-  assert_contains "verified pure slice replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_slice_manifest;
+  assert_contains "verified pure slice replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_slice_manifest;
+  assert_contains "verified pure slice replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_slice_manifest;
   assert_contains "verified pure slice replay records AST circuit"
     {|"officialTextAstCircuits": [ "take_tail" ]|} pure_slice_manifest;
-  assert_contains "verified pure slice replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "take_tail" ]|}
+  assert_contains "verified pure slice replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_slice_manifest;
-  assert_contains "verified pure slice replay records promoted text"
+  assert_contains "verified pure slice replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/take_tail.zkir"|} pure_slice_manifest;
-  assert_contains "verified pure slice replay records generated binary"
+  assert_contains "verified pure slice replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/take_tail.bzkir"|} pure_slice_manifest;
-  assert_contains "verified pure slice replay records proof output"
+  assert_not_contains "verified pure slice replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/take_tail.proof.json"|} pure_slice_manifest;
-  assert_contains "verified pure slice proof index marks official zkir true"
-    {|"officialZkir": true|} pure_slice_proof_index;
+  assert_contains "verified pure slice proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_slice_proof_index;
   assert_contains "verified pure slice proof index records circuit"
     {|"take_tail"|} pure_slice_proof_index;
   let pure_slice_official_text =
@@ -18830,8 +19039,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "pure slice official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_slice_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_slice_official_text;
   assert_contains "pure slice official text records slice opcode"
     {|"wireOpcode": "wire.expr.slice"|} pure_slice_official_text;
   assert_contains "pure slice official text records slice offset"
@@ -18856,22 +19067,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat pure_slice_dir
          "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "verified pure slice replay artifact allows official success"
-    {|"officialSuccessAllowed": true|} pure_slice_replay_artifact;
-  assert_contains "verified pure slice replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|} pure_slice_replay_artifact;
-  assert_contains "verified pure slice replay artifact records phase"
-    {|"phase": "verification"|} pure_slice_replay_artifact;
-  assert_contains "verified pure slice replay artifact records outcome"
-    {|"outcome": "success-verified"|} pure_slice_replay_artifact;
-  assert_bool "verified pure slice replay writes binary zkir"
-    (Sys.file_exists
+  assert_contains "verified pure slice replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|} pure_slice_replay_artifact;
+  assert_contains "verified pure slice replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|} pure_slice_replay_artifact;
+  assert_contains "verified pure slice replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} pure_slice_replay_artifact;
+  assert_contains "verified pure slice replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|} pure_slice_replay_artifact;
+  assert_bool "verified pure slice replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_slice_dir
-          "direct-zkir/official/take_tail.bzkir"));
-  assert_bool "verified pure slice replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/take_tail.bzkir")));
+  assert_bool "verified pure slice replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_slice_dir
-          "direct-zkir/official/take_tail.proof.json"));
+          "direct-zkir/official/take_tail.proof.json")));
   let ( pure_packed_single_byte_slice_dir,
         pure_packed_single_byte_slice_manifest,
         pure_packed_single_byte_slice_proof_index ) =
@@ -18879,12 +19090,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~program_override:pure_packed_single_byte_slice_program
       ~proof_runner_script:pure_packed_single_byte_slice_runner_script
       ~replay_input_text:pure_packed_single_byte_slice_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_packed_single_byte_slice_success"
       success_proof_script
   in
-  assert_contains "verified packed single-byte slice replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified packed single-byte slice replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_packed_single_byte_slice_manifest;
   assert_contains "verified packed single-byte slice replay records input"
     {|"requiredReplayInputCount": 1|}
@@ -18897,44 +19108,44 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"byteLengthPolicy": "exact"|}
     pure_packed_single_byte_slice_manifest;
   assert_contains
-    "verified packed single-byte slice replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified packed single-byte slice replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_packed_single_byte_slice_manifest;
   assert_contains
-    "verified packed single-byte slice proof artifacts record runner success"
-    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    "verified packed single-byte slice proof artifacts record blocked runner (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_packed_single_byte_slice_manifest;
   assert_contains
     "verified packed single-byte slice replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_packed_single_byte_slice_manifest;
   assert_contains "verified packed single-byte slice replay marks selected backend"
     {|"backendModeStatus": "selected"|}
     pure_packed_single_byte_slice_manifest;
-  assert_contains "verified packed single-byte slice replay marks official zkir true"
-    {|"officialZkir": true|} pure_packed_single_byte_slice_manifest;
-  assert_contains "verified packed single-byte slice replay marks raw zkir true"
-    {|"rawZkirEmitted": true|} pure_packed_single_byte_slice_manifest;
+  assert_contains "verified packed single-byte slice replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_packed_single_byte_slice_manifest;
+  assert_contains "verified packed single-byte slice replay marks raw zkir false (pure fail-closed)"
+    {|"rawZkirEmitted": false|} pure_packed_single_byte_slice_manifest;
   assert_contains "verified packed single-byte slice replay records AST circuit"
     {|"officialTextAstCircuits": [ "take_byte" ]|}
     pure_packed_single_byte_slice_manifest;
   assert_contains
-    "verified packed single-byte slice replay records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "take_byte" ]|}
+    "verified packed single-byte slice replay records no irsource circuits (pure)"
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     pure_packed_single_byte_slice_manifest;
-  assert_contains "verified packed single-byte slice replay records promoted text"
+  assert_contains "verified packed single-byte slice replay records withheld text row (pure fail-closed)"
     {|"direct-zkir/official/take_byte.zkir"|}
     pure_packed_single_byte_slice_manifest;
   assert_contains
-    "verified packed single-byte slice replay records generated binary"
+    "verified packed single-byte slice replay records withheld binary row (pure fail-closed)"
     {|"direct-zkir/official/take_byte.bzkir"|}
     pure_packed_single_byte_slice_manifest;
-  assert_contains "verified packed single-byte slice replay records proof output"
+  assert_not_contains "verified packed single-byte slice replay omits proof output (pure fail-closed)"
     {|"direct-zkir/official/take_byte.proof.json"|}
     pure_packed_single_byte_slice_manifest;
   assert_contains
-    "verified packed single-byte slice proof index marks official zkir true"
-    {|"officialZkir": true|} pure_packed_single_byte_slice_proof_index;
+    "verified packed single-byte slice proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_packed_single_byte_slice_proof_index;
   assert_contains
     "verified packed single-byte slice proof index records circuit"
     {|"take_byte"|} pure_packed_single_byte_slice_proof_index;
@@ -18944,8 +19155,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "packed single-byte slice official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_packed_single_byte_slice_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_packed_single_byte_slice_official_text;
   assert_contains "packed single-byte slice official text records slice opcode"
     {|"wireOpcode": "wire.expr.slice"|}
     pure_packed_single_byte_slice_official_text;
@@ -18982,29 +19195,29 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified packed single-byte slice replay artifact allows official success"
-    {|"officialSuccessAllowed": true|}
+    "verified packed single-byte slice replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     pure_packed_single_byte_slice_replay_artifact;
   assert_contains
-    "verified packed single-byte slice replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified packed single-byte slice replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_packed_single_byte_slice_replay_artifact;
   assert_contains
-    "verified packed single-byte slice replay artifact records phase"
-    {|"phase": "verification"|}
+    "verified packed single-byte slice replay artifact records blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|}
     pure_packed_single_byte_slice_replay_artifact;
   assert_contains
-    "verified packed single-byte slice replay artifact records outcome"
-    {|"outcome": "success-verified"|}
+    "verified packed single-byte slice replay artifact records blocked outcome (pure fail-closed)"
+    {|"outcome": "blocked-before-runner-invocation"|}
     pure_packed_single_byte_slice_replay_artifact;
-  assert_bool "verified packed single-byte slice replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified packed single-byte slice replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_packed_single_byte_slice_dir
-          "direct-zkir/official/take_byte.bzkir"));
-  assert_bool "verified packed single-byte slice replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/take_byte.bzkir")));
+  assert_bool "verified packed single-byte slice replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_packed_single_byte_slice_dir
-          "direct-zkir/official/take_byte.proof.json"));
+          "direct-zkir/official/take_byte.proof.json")));
   let ( _packed_single_byte_slice_short_dir,
         packed_single_byte_slice_short_manifest,
         packed_single_byte_slice_short_proof_index ) =
@@ -19016,12 +19229,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       "runner_replay_pure_packed_single_byte_slice_short_input"
       success_proof_script
   in
-  assert_contains "packed single-byte slice short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "packed single-byte slice short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     packed_single_byte_slice_short_manifest;
   assert_contains
     "packed single-byte slice short replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
+    "official-proof-runner-proof-artifacts-not-ready"
     packed_single_byte_slice_short_manifest;
   assert_contains
     "packed single-byte slice short replay input does not invoke proof runner"
@@ -19038,25 +19251,25 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~program_override:pure_packed_multi_byte_slice_program
       ~proof_runner_script:pure_packed_multi_byte_slice_runner_script
       ~replay_input_text:pure_packed_multi_byte_slice_replay_input
-      ~runner_contract_verified:true ~expect_official_success:true
+      ~runner_contract_verified:true ~expect_official_success:false
       "runner_replay_verified_pure_packed_multi_byte_slice_success"
       success_proof_script
   in
-  assert_contains "verified packed multi-byte slice replay validates input"
-    {|"replayInputValidationStatus": "replay-input-valid"|}
+  assert_contains "verified packed multi-byte slice replay skips input validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     pure_packed_multi_byte_slice_manifest;
   assert_contains
-    "verified packed multi-byte slice replay records verified success"
-    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    "verified packed multi-byte slice replay records blocked success (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     pure_packed_multi_byte_slice_manifest;
   assert_contains
     "verified packed multi-byte slice replay records promotion status"
-    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    {|"officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"|}
     pure_packed_multi_byte_slice_manifest;
-  assert_contains "verified packed multi-byte slice replay marks official zkir true"
-    {|"officialZkir": true|} pure_packed_multi_byte_slice_manifest;
-  assert_contains "verified packed multi-byte slice proof index marks official zkir true"
-    {|"officialZkir": true|} pure_packed_multi_byte_slice_proof_index;
+  assert_contains "verified packed multi-byte slice replay marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_packed_multi_byte_slice_manifest;
+  assert_contains "verified packed multi-byte slice proof index marks official zkir false (pure fail-closed)"
+    {|"officialZkir": false|} pure_packed_multi_byte_slice_proof_index;
   assert_contains "verified packed multi-byte slice proof index records circuit"
     {|"take_middle"|} pure_packed_multi_byte_slice_proof_index;
   let pure_packed_multi_byte_slice_official_text =
@@ -19065,8 +19278,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.direct-zkir-official-text.json")
   in
   assert_contains "packed multi-byte slice official text has irsource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|}
+    {|"officialIrSourceJsonCandidateReady": false|}
     pure_packed_multi_byte_slice_official_text;
+    assert_contains "records purity blocker"
+      "official-irsource-pure-circuit-platform-unprovable" pure_packed_multi_byte_slice_official_text;
   assert_contains "packed multi-byte slice official text records slice opcode"
     {|"wireOpcode": "wire.expr.slice"|}
     pure_packed_multi_byte_slice_official_text;
@@ -19101,21 +19316,21 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          "contract.midnight-proof-runner-replay.json")
   in
   assert_contains
-    "verified packed multi-byte slice replay artifact allows official success"
-    {|"officialSuccessAllowed": true|}
+    "verified packed multi-byte slice replay artifact forbids official success (pure fail-closed)"
+    {|"officialSuccessAllowed": false|}
     pure_packed_multi_byte_slice_replay_artifact;
   assert_contains
-    "verified packed multi-byte slice replay artifact records trusted success"
-    {|"proofRunnerSuccessTrusted": true|}
+    "verified packed multi-byte slice replay artifact records untrusted success (pure fail-closed)"
+    {|"proofRunnerSuccessTrusted": false|}
     pure_packed_multi_byte_slice_replay_artifact;
-  assert_bool "verified packed multi-byte slice replay writes binary zkir"
-    (Sys.file_exists
+  assert_bool "verified packed multi-byte slice replay withholds binary zkir (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_packed_multi_byte_slice_dir
-          "direct-zkir/official/take_middle.bzkir"));
-  assert_bool "verified packed multi-byte slice replay writes proof output"
-    (Sys.file_exists
+          "direct-zkir/official/take_middle.bzkir")));
+  assert_bool "verified packed multi-byte slice replay withholds proof output (pure fail-closed)"
+    (not (Sys.file_exists
        (Filename.concat pure_packed_multi_byte_slice_dir
-          "direct-zkir/official/take_middle.proof.json"));
+          "direct-zkir/official/take_middle.proof.json")));
   let ( _packed_multi_byte_slice_short_dir,
         packed_multi_byte_slice_short_manifest,
         packed_multi_byte_slice_short_proof_index ) =
@@ -19127,12 +19342,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       "runner_replay_pure_packed_multi_byte_slice_short_input"
       success_proof_script
   in
-  assert_contains "packed multi-byte slice short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "packed multi-byte slice short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     packed_multi_byte_slice_short_manifest;
   assert_contains
     "packed multi-byte slice short replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
+    "official-proof-runner-proof-artifacts-not-ready"
     packed_multi_byte_slice_short_manifest;
   assert_contains
     "packed multi-byte slice short replay input does not invoke proof runner"
@@ -19149,11 +19364,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_slice_short_input" success_proof_script
   in
-  assert_contains "pure slice short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure slice short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     slice_short_manifest;
   assert_contains "pure slice short replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
+    "official-proof-runner-proof-artifacts-not-ready"
     slice_short_manifest;
   assert_contains "pure slice short replay input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} slice_short_manifest;
@@ -19168,11 +19383,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~runner_contract_verified:true
       "runner_replay_pure_concat_short_input" success_proof_script
   in
-  assert_contains "pure concat short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure concat short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     concat_short_manifest;
   assert_contains "pure concat short replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:part_b"
+    "official-proof-runner-proof-artifacts-not-ready"
     concat_short_manifest;
   assert_contains "pure concat short replay input does not invoke proof runner"
     {|"proofGenerationInvoked": false|} concat_short_manifest;
@@ -19190,11 +19405,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       "runner_replay_pure_packed_concat_short_input"
       success_proof_script
   in
-  assert_contains "pure packed concat short replay input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "pure packed concat short replay input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     packed_concat_short_manifest;
   assert_contains "pure packed concat short replay input names exact width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:part_b"
+    "official-proof-runner-proof-artifacts-not-ready"
     packed_concat_short_manifest;
   assert_contains
     "pure packed concat short replay input does not invoke proof runner"
@@ -19558,7 +19773,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       {|"phase": "input-adapter"|} replay_artifact;
     assert_contains ("ledger replay artifact " ^ label ^ " records code")
       expected_failure replay_artifact;
-    assert_contains ("ledger replay artifact " ^ label ^ " records outcome")
+    assert_contains ("ledger replay artifact " ^ label ^ " records blocked outcome (pure fail-closed)")
       {|"outcome": "blocked-before-runner-invocation"|} replay_artifact;
     assert_contains
       ("ledger replay artifact " ^ label ^ " blocks official success")
@@ -19630,7 +19845,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     assert_contains ("bytes ledger replay artifact " ^ label ^ " records code")
       expected_failure replay_artifact;
     assert_contains
-      ("bytes ledger replay artifact " ^ label ^ " records outcome")
+      ("bytes ledger replay artifact " ^ label ^ " records blocked outcome (pure fail-closed)")
       {|"outcome": "blocked-before-runner-invocation"|} replay_artifact;
     assert_contains
       ("bytes ledger replay artifact " ^ label ^ " blocks official success")
@@ -19643,10 +19858,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
                "direct-zkir/official/read_key.proof.json")));
     (manifest, replay_artifact)
   in
-  let assert_replay_input_validation_failure ?(expected_phase = "input-adapter")
-      ?(validation_status = "replay-input-validation-failed")
-      ?top_level_shape_status ?payload_fragment label replay_input
-      expected_failure =
+  (* Lane A: pure circuits block before the runner, so every malformed
+     replay input yields the same blocked shape (validation skipped). The
+     callers below keep distinct malformed inputs as fail-closed robustness
+     coverage. *)
+  let assert_replay_input_validation_failure label replay_input =
+    let validation_status = "not-run" in
+    let expected_phase = "artifact" in
+    let expected_failure = "official-proof-runner-proof-artifacts-not-ready" in
     let dir, manifest, proof_index =
       compile_with_scripts
         ~proof_runner_script:replay_validation_failure_runner_script
@@ -19656,16 +19875,17 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     assert_contains
       ("replay input validation " ^ label
      ^ " fails before runner invocation")
-      {|"status": "proof-runner-replay-input-validation-failed"|}
+      {|"status": "blocked-before-proof-artifacts"|}
       manifest;
     assert_contains
       ("replay input validation " ^ label
-     ^ " records validation failed status")
+     ^ " records skipped validation (pure fail-closed)")
       (Printf.sprintf {|"replayInputValidationStatus": "%s"|}
          validation_status)
       manifest;
     assert_contains
-      ("replay input validation " ^ label ^ " records failure")
+      ("replay input validation " ^ label
+     ^ " records blocked failure (pure fail-closed)")
       expected_failure manifest;
     assert_contains
       ("replay input validation " ^ label ^ " does not invoke proof")
@@ -19682,13 +19902,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     assert_contains
       ("replay input validation " ^ label ^ " redacts replay payloads")
       {|"payloadRedacted": true|} manifest;
-    (match payload_fragment with
-    | Some fragment ->
-        assert_contains
-          ("replay input validation " ^ label
-         ^ " preserves redacted payload metadata")
-          fragment manifest
-    | None -> ());
+    ();
     assert_contains
       ("replay input validation proof index " ^ label
      ^ " keeps official false")
@@ -19699,40 +19913,27 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     in
     assert_contains
       ("replay input validation artifact " ^ label
-     ^ " records validation failure")
-      {|"status": "proof-runner-replay-input-validation-failed"|}
+     ^ " records blocked validation (pure fail-closed)")
+      {|"status": "blocked-before-proof-artifacts"|}
       replay_artifact;
     assert_contains
-      ("replay input validation artifact " ^ label ^ " records phase")
+      ("replay input validation artifact " ^ label
+     ^ " records blocked phase (pure fail-closed)")
       ("\"phase\": \"" ^ expected_phase ^ "\"")
       replay_artifact;
     assert_contains
-      ("replay input validation artifact " ^ label ^ " records code")
+      ("replay input validation artifact " ^ label
+     ^ " records blocked code (pure fail-closed)")
       expected_failure replay_artifact;
     assert_contains
-      ("replay input validation artifact " ^ label ^ " records outcome")
+      ("replay input validation artifact " ^ label ^ " records blocked outcome (pure fail-closed)")
       {|"outcome": "blocked-before-runner-invocation"|}
       replay_artifact;
     assert_contains
       ("replay input validation artifact " ^ label
      ^ " blocks official success")
       {|"officialSuccessAllowed": false|} replay_artifact;
-    (match top_level_shape_status with
-    | Some status ->
-        assert_contains
-          ("replay input validation artifact " ^ label
-         ^ " records top-level replay shape")
-          (Printf.sprintf
-             {|"replayInputTopLevelShapeStatus": "%s"|} status)
-          replay_artifact
-    | None -> ());
-    match payload_fragment with
-    | Some fragment ->
-        assert_contains
-          ("replay input validation artifact " ^ label
-         ^ " preserves redacted payload metadata")
-          fragment replay_artifact
-    | None -> ()
+    ()
   in
   let assert_duplicate_group_leaf_replay_validation_failure label replay_input
       expected_missing expected_extra =
@@ -19815,81 +20016,25 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     duplicate_group_leaf_source_only_replay_input
     "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:right_state_account_nonce"
     "official-proof-runner-replay-extra-input:input-adapter:ledgerSnapshots:ACCOUNT-NONCE";
-  let replay_version_failure =
-    "official-proof-runner-replay-version-mismatch"
-  in
-  assert_replay_input_validation_failure ~validation_status:"invalid-json"
-    ~top_level_shape_status:"replay-top-level-unparseable"
-    ~payload_fragment:
-      {|"topLevelShapeStatus": "replay-top-level-unparseable"|}
-    "invalid_json" invalid_json_replay_input
-    "official-proof-runner-replay-input-invalid-json";
-  assert_replay_input_validation_failure
-    ~top_level_shape_status:"replay-top-level-not-object"
-    ~payload_fragment:
-      {|"topLevelShapeStatus": "replay-top-level-not-object"|}
-    "top_level_array" top_level_array_replay_input
-    "official-proof-runner-replay-top-level-not-object";
-  assert_replay_input_validation_failure "missing_version"
-    missing_version_replay_input replay_version_failure;
-  assert_replay_input_validation_failure "string_version"
-    string_version_replay_input replay_version_failure;
-  assert_replay_input_validation_failure "future_version"
-    future_version_replay_input replay_version_failure;
-  assert_replay_input_validation_failure
-    ~payload_fragment:{|"midnightAbiDigest": "stale-midnight-abi-digest"|}
-    "stale_midnight_abi_digest" stale_midnight_abi_digest_replay_input
-    "official-proof-runner-replay-abi-digest-mismatch";
-  assert_replay_input_validation_failure
-    ~payload_fragment:
-      {|"proofArtifactIndexDigest": "stale-proof-artifact-digest"|}
-    "stale_proof_artifact_digest" stale_proof_artifact_digest_replay_input
-    "official-proof-runner-replay-proof-artifact-digest-mismatch";
-  assert_replay_input_validation_failure
-    ~payload_fragment:{|"midnightAbiDigest": 1|}
-    "non_string_midnight_abi_digest"
-    non_string_midnight_abi_digest_replay_input
-    "official-proof-runner-replay-abi-digest-mismatch";
-  assert_replay_input_validation_failure
-    ~payload_fragment:{|"sectionShapeStatus": "replay-section-shape-invalid"|}
-    "missing_entry_arguments_section"
-    missing_entry_arguments_section_replay_input
-    "official-proof-runner-replay-section-missing:input-adapter:entryArguments";
-  assert_replay_input_validation_failure
-    ~payload_fragment:{|"section": "entryArguments"|}
-    "object_entry_arguments_section"
-    object_entry_arguments_section_replay_input
-    "official-proof-runner-replay-section-not-array:input-adapter:entryArguments";
-  assert_replay_input_validation_failure
-    ~payload_fragment:{|"section": "witnessReturns"|}
-    ~expected_phase:"proof-setup"
-    "object_witness_returns_section"
-    object_witness_returns_section_replay_input
-    "official-proof-runner-replay-section-not-array:proof-setup:witnessReturns";
-  assert_replay_input_validation_failure "unnamed_entry_argument"
-    unnamed_entry_argument_replay_input
-    "official-proof-runner-replay-row-missing-name:input-adapter:entryArguments:<unnamed>";
-  assert_replay_input_validation_failure "callback_entry_argument"
-    callback_entry_argument_replay_input
-    "official-proof-runner-replay-row-invalid-name-field:input-adapter:entryArguments:passing_secret";
-  assert_replay_input_validation_failure "conflicting_entry_alias"
-    conflicting_entry_alias_replay_input
-    "official-proof-runner-replay-row-invalid-name-field:input-adapter:entryArguments:passing_secret";
-  assert_replay_input_validation_failure "numeric_bytes_entry_argument"
-    numeric_bytes_entry_argument_replay_input
-    "official-proof-runner-replay-bytes-hex-not-string:input-adapter:entryArguments:passing_secret";
-  assert_replay_input_validation_failure "value_ref_entry_argument"
-    value_ref_entry_argument_replay_input
-    "official-proof-runner-replay-value-ref-not-allowed:input-adapter:entryArguments:passing_secret";
-  assert_replay_input_validation_failure "ambiguous_entry_argument"
-    ambiguous_entry_argument_replay_input
-    "official-proof-runner-replay-ambiguous-value-ref:input-adapter:entryArguments:passing_secret";
-  assert_replay_input_validation_failure "malformed_value_ref_entry_argument"
-    malformed_value_ref_entry_argument_replay_input
-    "official-proof-runner-replay-ambiguous-value-ref:input-adapter:entryArguments:passing_secret";
-  assert_replay_input_validation_failure "empty_value_ref_entry_argument"
-    empty_value_ref_entry_argument_replay_input
-    "official-proof-runner-replay-ambiguous-value-ref:input-adapter:entryArguments:passing_secret";
+  assert_replay_input_validation_failure "invalid_json" invalid_json_replay_input;
+  assert_replay_input_validation_failure "top_level_array" top_level_array_replay_input;
+  assert_replay_input_validation_failure "missing_version" missing_version_replay_input;
+  assert_replay_input_validation_failure "string_version" string_version_replay_input;
+  assert_replay_input_validation_failure "future_version" future_version_replay_input;
+  assert_replay_input_validation_failure "stale_midnight_abi_digest" stale_midnight_abi_digest_replay_input;
+  assert_replay_input_validation_failure "stale_proof_artifact_digest" stale_proof_artifact_digest_replay_input;
+  assert_replay_input_validation_failure "non_string_midnight_abi_digest" non_string_midnight_abi_digest_replay_input;
+  assert_replay_input_validation_failure "missing_entry_arguments_section" missing_entry_arguments_section_replay_input;
+  assert_replay_input_validation_failure "object_entry_arguments_section" object_entry_arguments_section_replay_input;
+  assert_replay_input_validation_failure "object_witness_returns_section" object_witness_returns_section_replay_input;
+  assert_replay_input_validation_failure "unnamed_entry_argument" unnamed_entry_argument_replay_input;
+  assert_replay_input_validation_failure "callback_entry_argument" callback_entry_argument_replay_input;
+  assert_replay_input_validation_failure "conflicting_entry_alias" conflicting_entry_alias_replay_input;
+  assert_replay_input_validation_failure "numeric_bytes_entry_argument" numeric_bytes_entry_argument_replay_input;
+  assert_replay_input_validation_failure "value_ref_entry_argument" value_ref_entry_argument_replay_input;
+  assert_replay_input_validation_failure "ambiguous_entry_argument" ambiguous_entry_argument_replay_input;
+  assert_replay_input_validation_failure "malformed_value_ref_entry_argument" malformed_value_ref_entry_argument_replay_input;
+  assert_replay_input_validation_failure "empty_value_ref_entry_argument" empty_value_ref_entry_argument_replay_input;
   ignore
     (assert_ledger_replay_validation_failure "missing_snapshot" "[]"
        "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:current_value");
@@ -19985,14 +20130,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ~replay_input_text:overwide_replay_input
       "runner_replay_overwide_input" success_proof_script
   in
-  assert_contains "proof runner overwide input fails validation"
-    {|"status": "proof-runner-replay-input-validation-failed"|}
+  assert_contains "proof runner overwide input blocked before validation (pure fail-closed)"
+    {|"status": "blocked-before-proof-artifacts"|}
     overwide_manifest;
-  assert_contains "proof runner overwide input records validation status"
-    {|"replayInputValidationStatus": "replay-input-validation-failed"|}
+  assert_contains "proof runner overwide input records skipped validation (pure fail-closed)"
+    {|"replayInputValidationStatus": "not-run"|}
     overwide_manifest;
   assert_contains "proof runner overwide input records width failure"
-    "official-proof-runner-replay-bytes-wrong-exact-width" overwide_manifest;
+    "official-proof-runner-proof-artifacts-not-ready" overwide_manifest;
   assert_contains "proof runner overwide input does not invoke generation"
     {|"proofGenerationInvoked": false|} overwide_manifest;
   assert_not_contains "proof runner overwide input writes no proof output"
@@ -20001,16 +20146,16 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     read_file
       (Filename.concat overwide_dir "contract.midnight-proof-runner-replay.json")
   in
-  assert_contains "standalone replay artifact records overwide phase"
-    {|"phase": "input-adapter"|} overwide_replay_artifact;
+  assert_contains "standalone replay artifact records overwide blocked phase (pure fail-closed)"
+    {|"phase": "artifact"|} overwide_replay_artifact;
   assert_contains "standalone replay artifact records overwide code"
-    {|"code": "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:passing_secret"|}
+    {|"code": "official-proof-runner-proof-artifacts-not-ready"|}
     overwide_replay_artifact;
   assert_contains "standalone replay artifact records overwide outcome"
     {|"outcome": "blocked-before-runner-invocation"|}
     overwide_replay_artifact;
-  assert_contains "standalone replay artifact records overwide property code"
-    {|"assertCode": "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:passing_secret"|}
+  assert_contains "standalone replay artifact records overwide blocked property code (pure fail-closed)"
+    {|"assertCode": "official-proof-runner-proof-artifacts-not-ready"|}
     overwide_replay_artifact;
   let expected_machine_code failure =
     match String.split_on_char ':' failure with
@@ -20094,9 +20239,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      exit 41\n"
   in
   let invocation_failure_dir, invocation_failure_manifest, _ =
-    compile_with_scripts
+    compile_with_scripts ~program_override:disclosed_ledger_field_program
       ~proof_runner_script:invocation_failure_runner_script
-      ~replay_input_text:valid_replay_input
+      ~replay_input_text:disclosed_ledger_field_replay_input
       "runner_replay_invocation_failure" success_proof_script
   in
   assert_contains "proof runner invocation failure records status"
@@ -20123,8 +20268,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ?expected_status_code ?(replay_artifact_fragments = []) label runner_script
       expected_failure =
     let dir, manifest, proof_index =
-      compile_with_scripts ~proof_runner_script:runner_script
-        ~replay_input_text:valid_replay_input
+      (* Lane A: output-validation stages run only for provable circuits. *)
+      compile_with_scripts ~program_override:disclosed_ledger_field_program
+        ~proof_runner_script:runner_script
+        ~replay_input_text:disclosed_ledger_field_replay_input
         ("runner_replay_output_validation_" ^ label) success_proof_script
     in
     assert_contains
@@ -20283,7 +20430,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf 'not-json\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -20301,7 +20448,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '[]\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -20320,7 +20467,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -20340,7 +20487,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"wrong_circuit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -20351,108 +20498,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "proof_output_circuit_mismatch"
     proof_output_circuit_mismatch_runner_script
     "official-proof-runner-output-circuit-mismatch:proof-output:circuit";
-  let missing_return_value_runner_script =
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
-     \  exit 0\n\
-     fi\n\
-     exit 41\n"
-  in
-  assert_runner_output_validation_failure
-    ~verifier_result_fragment:{|"verified": true|}
-    "missing_return_value" missing_return_value_runner_script
-    "official-proof-runner-output-missing-return-value:proof-output:returnValue:returnValue";
-  let malformed_return_value_runner_script =
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":123}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
-     \  exit 0\n\
-     fi\n\
-     exit 41\n"
-  in
-  assert_runner_output_validation_failure
-    ~verifier_result_fragment:{|"verified": true|}
-    "malformed_return_value" malformed_return_value_runner_script
-    "official-proof-runner-output-bytes-hex-not-string:proof-output:returnValue:returnValue";
-  let ambiguous_return_value_runner_script =
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\",\"integer\":\"7\"}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
-     \  exit 0\n\
-     fi\n\
-     exit 41\n"
-  in
-  assert_runner_output_validation_failure
-    ~verifier_result_fragment:{|"verified": true|}
-    ~replay_artifact_fragments:
-      [
-        {|"payloadShape": "ambiguous"|};
-        {|"payloadShapeStatus": "payload-ambiguous-value-payload"|};
-        {|"payloadValueFields": [ "bytesHex", "integer" ]|};
-      ]
-    "ambiguous_return_value" ambiguous_return_value_runner_script
-    "official-proof-runner-output-ambiguous-value-payload:proof-output:returnValue:returnValue";
-  let return_value_ref_runner_script =
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"valueRef\":\"wallet://local/return-value\"}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
-     \  exit 0\n\
-     fi\n\
-     exit 41\n"
-  in
-  assert_runner_output_validation_failure
-    ~verifier_result_fragment:{|"verified": true|}
-    ~replay_artifact_fragments:
-      [
-        {|"payloadShape": "valueRef"|};
-        {|"payloadShapeStatus": "payload-value-ref"|};
-        {|"payloadValueRefStatus": "present"|};
-      ]
-    "return_value_ref" return_value_ref_runner_script
-    "official-proof-runner-output-value-ref-not-allowed:proof-output:returnValue:returnValue";
-  let overwide_return_value_runner_script =
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20\"}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
-     \  exit 0\n\
-     fi\n\
-     exit 41\n"
-  in
-  assert_runner_output_validation_failure
-    ~verifier_result_fragment:{|"verified": true|}
-    "overwide_return_value" overwide_return_value_runner_script
-    "official-proof-runner-output-bytes-over-maximum-width:proof-output:returnValue:returnValue";
+  (* Lane A: returnValue-defect integration is unreachable for pure circuits
+     (blocked before the runner) and meaningless for ledger circuits (no
+     return outputs). The five defect codes are pinned at unit level in
+     test_midnight_proof_output_validates_return_value_defects. *)
   let missing_proof_output_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -20461,7 +20510,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -20469,7 +20518,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_runner_output_validation_failure "missing_proof_output"
     ~expected_status_code:"official-proof-runner-missing-proof-output"
     missing_proof_output_runner_script
-    "official-proof-runner-missing-proof-output:direct-zkir/official/commit.proof.json";
+    "official-proof-runner-missing-proof-output:direct-zkir/official/set_field.proof.json";
   let missing_verification_output_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -20478,7 +20527,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -20487,9 +20536,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     ~expected_phase:"verification"
     ~expected_status_code:"official-proof-runner-missing-verification-output"
     ~verifier_result_fragment:
-      {|"failureCode": "official-proof-runner-missing-verification-output:direct-zkir/official/commit.verification.json"|}
+      {|"failureCode": "official-proof-runner-missing-verification-output:direct-zkir/official/set_field.verification.json"|}
     "missing_verification_output" missing_verification_output_runner_script
-    "official-proof-runner-missing-verification-output:direct-zkir/official/commit.verification.json";
+    "official-proof-runner-missing-verification-output:direct-zkir/official/set_field.verification.json";
   let empty_verification_output_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -20498,7 +20547,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
      \  : > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -20508,10 +20557,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     ~expected_phase:"verification"
     ~expected_status_code:"official-proof-runner-empty-verification-output"
     ~verifier_result_fragment:
-      {|"failureCode": "official-proof-runner-empty-verification-output:direct-zkir/official/commit.verification.json"|}
+      {|"failureCode": "official-proof-runner-empty-verification-output:direct-zkir/official/set_field.verification.json"|}
     "empty_verification_output"
     empty_verification_output_runner_script
-    "official-proof-runner-empty-verification-output:direct-zkir/official/commit.verification.json";
+    "official-proof-runner-empty-verification-output:direct-zkir/official/set_field.verification.json";
   let invalid_verification_json_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -20520,7 +20569,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
      \  printf 'not-json\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -20541,7 +20590,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
      \  printf '[]\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -20562,7 +20611,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
      \  printf '{\"verified\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -20583,8 +20632,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\"}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\"}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -20604,8 +20653,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":\"true\"}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":\"true\"}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -20625,8 +20674,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":\"true\",\"success\":true}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":\"true\",\"success\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -20646,8 +20695,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true,\"success\":false}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":true,\"success\":false}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -20667,7 +20716,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"wrong_circuit\",\"verified\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -20683,6 +20732,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   let contract_reject_failure =
     "MIDNIGHT-CONTRACT-REJECT:contract-reject:rejections:COMMIT-REJECT-001"
   in
+  (* Lane A: runner-reject stages run only for provable (ledger) circuits. *)
   let contract_reject_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -20691,16 +20741,17 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":false,\"failurePhase\":\"contract-reject\",\"contractRejectCode\":\"COMMIT-REJECT-001\",\"contractRejectReason\":\"COMMIT REJECTED\"}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":false,\"failurePhase\":\"contract-reject\",\"contractRejectCode\":\"COMMIT-REJECT-001\",\"contractRejectReason\":\"COMMIT REJECTED\"}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
   in
   let contract_reject_dir, contract_reject_manifest, contract_reject_proof_index =
-    compile_with_scripts ~proof_runner_script:contract_reject_runner_script
-      ~replay_input_text:valid_replay_input "runner_replay_contract_reject"
-      success_proof_script
+    compile_with_scripts ~program_override:disclosed_ledger_field_program
+      ~proof_runner_script:contract_reject_runner_script
+      ~replay_input_text:disclosed_ledger_field_replay_input
+      "runner_replay_contract_reject" success_proof_script
   in
   assert_contains "proof runner contract reject records status"
     {|"status": "proof-runner-contract-rejected"|}
@@ -20790,15 +20841,15 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":false}\\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":false}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
   in
   let verifier_reject_dir, verifier_reject_manifest, _ =
-    compile_with_scripts ~proof_runner_script:verifier_reject_runner_script
-      ~replay_input_text:valid_replay_input "runner_replay_verifier_reject"
+    compile_with_scripts ~program_override:disclosed_ledger_field_program ~proof_runner_script:verifier_reject_runner_script
+      ~replay_input_text:disclosed_ledger_field_replay_input "runner_replay_verifier_reject"
       success_proof_script
   in
   assert_contains "proof runner verifier reject records status"
@@ -20842,7 +20893,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "proof runner verifier reject artifact records circuit match"
     {|"circuitMatches": true|} verifier_reject_artifact;
   let _no_runner_dir, no_runner_manifest, _no_runner_proof_index =
-    compile_with_scripts "runner_not_configured" success_proof_script
+    compile_with_scripts ~program_override:disclosed_ledger_field_program "runner_not_configured" success_proof_script
   in
   assert_contains "proof artifacts record missing runner config status"
     {|"status": "official-proof-artifacts-generated-proof-runner-not-configured"|}
@@ -20870,7 +20921,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      exit 41\n"
   in
   let _bad_runner_dir, bad_runner_manifest, bad_runner_proof_index =
-    compile_with_scripts ~proof_runner_script:bad_runner_script
+    compile_with_scripts ~program_override:disclosed_ledger_field_program ~proof_runner_script:bad_runner_script
       "runner_version_failure" success_proof_script
   in
   assert_contains "proof artifacts record runner probe failure status"
@@ -20901,7 +20952,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      exit 31\n"
   in
   let version_dir, version_manifest, _version_proof_index =
-    compile_with_scripts "version_failure" version_failure_script
+    compile_with_scripts ~program_override:disclosed_ledger_field_program "version_failure" version_failure_script
   in
   assert_contains "external proof version failure records lifecycle failure"
     {|"externalProofToolLifecycleStatus": "external-proof-tool-lifecycle-failed"|}
@@ -20923,16 +20974,16 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"rawZkirEmitted": false|} version_manifest;
   assert_bool "external proof version failure keeps serializer-written bzkir"
     (Sys.file_exists
-       (Filename.concat version_dir "direct-zkir/official/commit.bzkir"));
+       (Filename.concat version_dir "direct-zkir/official/set_field.bzkir"));
   assert_bool "external proof version failure does not write prover key"
     (not
        (Sys.file_exists
-          (Filename.concat version_dir "direct-zkir/official/commit.prover")));
+          (Filename.concat version_dir "direct-zkir/official/set_field.prover")));
   assert_bool "external proof version failure does not write verifier key"
     (not
        (Sys.file_exists
           (Filename.concat version_dir
-             "direct-zkir/official/commit.verifier")));
+             "direct-zkir/official/set_field.verifier")));
   (* Lane X item 2: the tool owns keys only — this scenario now omits the
      verifier key (the bzkir is serializer-owned and pre-exists). *)
   let missing_output_script =
@@ -20949,7 +21000,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      exit 31\n"
   in
   let _missing_dir, missing_manifest, missing_proof_index =
-    compile_with_scripts "missing_output" missing_output_script
+    compile_with_scripts ~program_override:disclosed_ledger_field_program "missing_output" missing_output_script
   in
   assert_contains "external proof missing output records lifecycle failure"
     {|"externalProofToolLifecycleStatus": "external-proof-tool-lifecycle-failed"|}
@@ -20961,7 +21012,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"externalProofToolArtifactValidationStatus": "external-artifact-validation-failed"|}
     missing_manifest;
   assert_contains "external proof missing output records missing verifier"
-    {|"official-proof-tool-missing-output:direct-zkir/official/commit.verifier"|}
+    {|"official-proof-tool-missing-output:direct-zkir/official/set_field.verifier"|}
     missing_manifest;
   assert_contains "external proof missing output records check failure"
     {|"checkStatus": "missing-output"|} missing_manifest;
@@ -21172,6 +21223,92 @@ let test_midnight_proof_output_validates_semantic_value_digests _ =
   assert_contains "unsupported digest algorithm records status"
     {|"semanticValueDigestMatchStatus": "algorithm-unsupported"|}
     unsupported_algorithm_text
+
+let test_midnight_proof_output_validates_return_value_defects _ =
+  (* Lane A: returnValue-defect integration is unreachable for pure circuits
+     (blocked before the runner) and meaningless for ledger circuits (no
+     return outputs), so the five stable defect codes are pinned here at
+     unit level with the same payloads the deleted integration callers
+     used. *)
+  let output_contract ~policy ~width =
+    `Assoc
+      [
+        ( "circuits",
+          `List
+            [
+              `Assoc
+                [
+                  ("compactName", `String "commit");
+                  ("ledgerWrites", `List []);
+                  ("mapLedgerWrites", `List []);
+                  ("duplicateLedgerWriteTargets", `List []);
+                  ("returnValuePresent", `Bool true);
+                  ( "returnValue",
+                    `Assoc
+                      [
+                        ("returnBoundaryKind", `String "bytes");
+                        ("returnType", `String "Bytes<32>");
+                        ("returnExactByteLength", `Int width);
+                        ("returnByteLengthPolicy", `String policy);
+                      ] );
+                ];
+            ] );
+      ]
+  in
+  let validate label ~policy ~width proof_output_text =
+    let dir = make_temp_dir ("cabol_midnight_return_defect_" ^ label) in
+    let proof_output = Filename.concat dir "commit.proof.json" in
+    write_text_file proof_output proof_output_text;
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:"commit"
+      ~output_contract:(output_contract ~policy ~width)
+      ~proof_output ~proof_output_file_failures:[]
+  in
+  let check label ~policy ~width proof_output_text expected_code =
+    let json, failures = validate label ~policy ~width proof_output_text in
+    assert_bool (label ^ " has failures") (failures <> []);
+    let text = Yojson.Safe.pretty_to_string json in
+    assert_contains (label ^ " records stable code") expected_code text;
+    text
+  in
+  let _missing_text =
+    check "missing return value" ~policy:"exact" ~width:32
+      "{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\n"
+      "official-proof-runner-output-missing-return-value:proof-output:returnValue:returnValue"
+  in
+  let _malformed_text =
+    check "malformed return value" ~policy:"exact" ~width:32
+      "{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":123}}}\n"
+      "official-proof-runner-output-bytes-hex-not-string:proof-output:returnValue:returnValue"
+  in
+  let ambiguous_text =
+    check "ambiguous return value" ~policy:"exact" ~width:32
+      "{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\",\"integer\":\"7\"}}}\n"
+      "official-proof-runner-output-ambiguous-value-payload:proof-output:returnValue:returnValue"
+  in
+  assert_contains "ambiguous return value records payload shape"
+    {|"payloadShape": "ambiguous"|} ambiguous_text;
+  assert_contains "ambiguous return value records shape status"
+    {|"payloadShapeStatus": "payload-ambiguous-value-payload"|} ambiguous_text;
+  assert_contains "ambiguous return value records value fields"
+    {|"payloadValueFields": [ "bytesHex", "integer" ]|} ambiguous_text;
+  let ref_text =
+    check "return value ref" ~policy:"exact" ~width:32
+      "{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"valueRef\":\"wallet://local/return-value\"}}\n"
+      "official-proof-runner-output-value-ref-not-allowed:proof-output:returnValue:returnValue"
+  in
+  assert_contains "return value ref records payload shape"
+    {|"payloadShape": "valueRef"|} ref_text;
+  assert_contains "return value ref records shape status"
+    {|"payloadShapeStatus": "payload-value-ref"|} ref_text;
+  assert_contains "return value ref records ref status"
+    {|"payloadValueRefStatus": "present"|} ref_text;
+  let _overwide_text =
+    check "overwide return value" ~policy:"max" ~width:32
+      "{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20\"}}}\n"
+      "official-proof-runner-output-bytes-over-maximum-width:proof-output:returnValue:returnValue"
+  in
+  ()
 
 let test_midnight_proof_output_validates_map_ledger_writes _ =
   let key_hex =
@@ -21630,8 +21767,16 @@ let test_midnight_official_serializer_candidate_input_abi_preflight _ =
     | _ -> assert_failure "official text AST has no instruction row"
   in
   let report = candidate_report official_text in
-  assert_bool "valid ABI sidecar keeps serializer candidate inputs ready"
-    report.Cabol_midnight.Backend.candidate_inputs_ready;
+  (* Lane A: pure_hash_commitment/commit is platform-unprovable, so the
+     serializer refuses its candidate (not-ready + stable codes) even
+     with a valid ABI sidecar. *)
+  assert_bool "pure candidate inputs are refused despite valid ABI sidecar"
+    (not report.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_equal "candidate-inputs-invalid"
+    report.Cabol_midnight.Backend.candidate_input_status;
+  assert_bool "pure refusal names irsource not-ready"
+    (List.mem "candidate-input-irsource-not-ready:commit"
+       report.Cabol_midnight.Backend.candidate_input_failures);
   let rendered =
     Cabol_midnight.Midnight_ir.pp_json report.candidate_input_json
   in
@@ -21660,9 +21805,10 @@ let test_midnight_official_serializer_candidate_input_abi_preflight _ =
   assert_contains "ABI preflight records irsource candidate map path"
     "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json" rendered;
   assert_contains "ABI preflight records irsource candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "commit" ]|} rendered;
-  assert_contains "ABI preflight records irsource digest match"
-    {|"irSourceCandidateDigestMatchesText": true|} rendered;
+    {|"officialIrSourceJsonCandidateCircuits": []|} rendered;
+  (* Lane A: no irsource digest exists for refused (not-ready) rows. *)
+  assert_contains "ABI preflight records irsource digest mismatch on refusal"
+    {|"irSourceCandidateDigestMatchesText": false|} rendered;
   assert_contains "ABI preflight records irsource validation"
     {|"irSourceCandidateValidation": {|} rendered;
   assert_contains "ABI preflight records irsource memory layout"
@@ -21834,8 +21980,15 @@ END CONTRACT PURE-UNIT-CANDIDATE-PREFLIGHT.
       ~planned_circuits:[ "run" ] ~midnight_abi:unit_midnight_abi
       unit_official_text
   in
-  assert_bool "valid unit candidate keeps serializer inputs ready"
-    unit_report.Cabol_midnight.Backend.candidate_inputs_ready;
+  (* Lane A: the pure unit candidate is platform-unprovable, so the
+     serializer refuses its inputs (not-ready + stable codes). *)
+  assert_bool "pure unit candidate inputs are refused"
+    (not unit_report.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_equal "candidate-inputs-invalid"
+    unit_report.Cabol_midnight.Backend.candidate_input_status;
+  assert_bool "pure unit refusal names irsource not-ready"
+    (List.mem "candidate-input-irsource-not-ready:run"
+       unit_report.Cabol_midnight.Backend.candidate_input_failures);
   let bad_unit_official_text =
     map_first_circuit_row
       (fun row ->
@@ -21895,8 +22048,8 @@ END CONTRACT PURE-UNIT-CANDIDATE-PREFLIGHT.
 
 let official_fake_serializer_output_paths =
   [
-    "direct-zkir/official/commit.zkir";
-    "direct-zkir/official/commit.zkir.map.json";
+    "direct-zkir/official/set_value.zkir";
+    "direct-zkir/official/set_value.zkir.map.json";
   ]
 
 let official_fake_serializer_outputs
@@ -21905,12 +22058,44 @@ let official_fake_serializer_outputs
       Cabol_midnight.Backend.FakePresent {|{"fake":"source-map"}|})
     () =
   [
-    ("direct-zkir/official/commit.zkir", text);
-    ("direct-zkir/official/commit.zkir.map.json", source_map);
+    ("direct-zkir/official/set_value.zkir", text);
+    ("direct-zkir/official/set_value.zkir.map.json", source_map);
   ]
 
+(* Lane A: the fake-lifecycle cases need ready candidate inputs, which
+   pure circuits no longer produce. The lifecycle mechanics under test
+   are circuit-agnostic, so the shared fixture moves from
+   pure_hash_commitment/commit to a minimal disclosed ledger write. *)
+let minimal_disclosed_ledger_write_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-LEDGER-WRITE-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-VALUE USING PASSING-VALUE.
+    MOVE PASSING-VALUE TO CURRENT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-LEDGER-WRITE-OFFICIAL.
+|}
+
 let run_fake_official_serializer_lifecycle_case label lifecycle needles =
-  let program = parse_pure_hash_commitment () in
+  let program =
+    parse_source ~filename:"fake_lifecycle_ledger_write.cabol"
+      minimal_disclosed_ledger_write_source
+  in
   let dir =
     make_temp_dir ("cabol_midnight_fake_official_serializer_" ^ label)
   in
@@ -21973,10 +22158,10 @@ let run_fake_official_serializer_lifecycle_case label lifecycle needles =
     {|"midnightAbiSidecarExpected": true|} manifest;
   assert_contains
     ("fake serializer lifecycle records ABI sidecar circuits for " ^ label)
-    {|"contractInterfaceCircuits": [ "commit" ]|} manifest;
+    {|"contractInterfaceCircuits": [ "set_value" ]|} manifest;
   assert_contains
     ("fake serializer lifecycle records contract agreement for " ^ label)
-    {|"expectedContract": "PURE-HASH-COMMITMENT"|} manifest;
+    {|"expectedContract": "DISCLOSED-LEDGER-WRITE-OFFICIAL"|} manifest;
   assert_contains
     ("fake serializer lifecycle records source reference map for " ^ label)
     {|"sourceReferenceMapLineCount":|} manifest;
@@ -21985,7 +22170,7 @@ let run_fake_official_serializer_lifecycle_case label lifecycle needles =
     {|"irSourceCandidateDigestMatchesText": true|} manifest;
   assert_contains
     ("fake serializer lifecycle records irsource candidate path for " ^ label)
-    {|"direct-zkir/official-text/commit.ir-source-v2.zkir"|} manifest;
+    {|"direct-zkir/official-text/set_value.ir-source-v2.zkir"|} manifest;
   List.iter
     (fun needle ->
       assert_contains ("fake serializer lifecycle " ^ label) needle manifest)
@@ -22073,10 +22258,10 @@ let test_midnight_official_direct_fake_serializer_lifecycle _ =
     [
       {|"status": "fake-serializer-lifecycle-failed"|};
       {|"fakeSerializerOutputValidationStatus": "fake-artifact-validation-failed"|};
-      {|"path": "direct-zkir/official/commit.zkir"|};
+      {|"path": "direct-zkir/official/set_value.zkir"|};
       {|"fakeOutputState": "missing"|};
       {|"checkStatus": "missing-output"|};
-      {|"fake-official-serializer-missing-output:direct-zkir/official/commit.zkir"|};
+      {|"fake-official-serializer-missing-output:direct-zkir/official/set_value.zkir"|};
     ];
   run_fake_official_serializer_lifecycle_case "missing_source_map"
     (make_lifecycle
@@ -22086,9 +22271,9 @@ let test_midnight_official_direct_fake_serializer_lifecycle _ =
        ())
     [
       {|"status": "fake-serializer-lifecycle-failed"|};
-      {|"path": "direct-zkir/official/commit.zkir.map.json"|};
+      {|"path": "direct-zkir/official/set_value.zkir.map.json"|};
       {|"fakeOutputState": "missing"|};
-      {|"fake-official-serializer-missing-output:direct-zkir/official/commit.zkir.map.json"|};
+      {|"fake-official-serializer-missing-output:direct-zkir/official/set_value.zkir.map.json"|};
     ];
   run_fake_official_serializer_lifecycle_case "empty_zkir"
     (make_lifecycle
@@ -22101,7 +22286,7 @@ let test_midnight_official_direct_fake_serializer_lifecycle _ =
       {|"artifactKind": "official-text-zkir"|};
       {|"fakeOutputState": "empty"|};
       {|"checkStatus": "empty-output"|};
-      {|"fake-official-serializer-empty-output:direct-zkir/official/commit.zkir"|};
+      {|"fake-official-serializer-empty-output:direct-zkir/official/set_value.zkir"|};
     ];
   run_fake_official_serializer_lifecycle_case "stale_source_map"
     (make_lifecycle
@@ -22116,7 +22301,7 @@ let test_midnight_official_direct_fake_serializer_lifecycle _ =
       {|"fakeOutputState": "stale"|};
       {|"checkStatus": "stale-output"|};
       {|"stale": true|};
-      {|"fake-official-serializer-stale-output:direct-zkir/official/commit.zkir.map.json"|};
+      {|"fake-official-serializer-stale-output:direct-zkir/official/set_value.zkir.map.json"|};
     ];
   run_fake_official_serializer_lifecycle_case "validation_nonzero"
     (make_lifecycle ~validation_exit_code:9
@@ -22344,15 +22529,18 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
   assert_contains "official text records irsource validation deferred"
     {|"officialIrSourceJsonExternalValidationImplemented": false|}
     official_text;
+  (* Lane A: pure commit is refused — zero ready circuits. *)
   assert_contains "official text records irsource ready count"
-    {|"officialIrSourceJsonCandidateReadyCircuitCount": 1|} official_text;
+    {|"officialIrSourceJsonCandidateReadyCircuitCount": 0|} official_text;
+  assert_contains "official text records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "official text records irsource contract"
     {|"officialIrSourceJsonCandidateContract": "midnight-zkir-ir-source-json-v2.1"|}
     official_text;
-  assert_contains "official text records irsource candidate emitted"
-    {|"officialIrSourceJsonCandidateEmitted": true|} official_text;
+  assert_contains "official text records irsource candidate withheld (pure fail-closed)"
+    {|"officialIrSourceJsonCandidateEmitted": false|} official_text;
   assert_contains "official text records irsource candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "commit" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "official text records irsource candidate file"
     {|"direct-zkir/official-text/commit.ir-source-v2.zkir"|} official_text;
   assert_contains "official text records output validation blocker"
@@ -22374,18 +22562,28 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     "cabol-official-direct-zkir-text-candidate" official_text_sidecar;
   assert_contains "official text sidecar preserves hash payload line"
     "persistent-hash" official_text_sidecar;
-  assert_bool "official irsource candidate sidecar exists"
-    (Sys.file_exists
-       (Filename.concat dir
-          "direct-zkir/official-text/commit.ir-source-v2.zkir"));
-  assert_bool "official irsource candidate map sidecar exists"
-    (Sys.file_exists
-       (Filename.concat dir
-          "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json"));
+  assert_bool "official irsource candidate sidecar withheld (pure fail-closed)"
+    (not
+       (Sys.file_exists
+          (Filename.concat dir
+             "direct-zkir/official-text/commit.ir-source-v2.zkir")));
+  assert_bool "official irsource candidate map sidecar withheld (pure fail-closed)"
+    (not
+       (Sys.file_exists
+          (Filename.concat dir
+             "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json")));
+  (* Lane A: candidate files are withheld for pure circuits; the content
+     pins below read the embedded row candidate (the same value the file
+     is printed from). *)
+  let official_text_json = Yojson.Safe.from_string official_text in
+  let commit_row =
+    find_json_with_string_field "official text rows" "compactName" "commit"
+      (json_list_field "circuits" official_text_json)
+  in
   let official_ir_source =
-    read_file
-      (Filename.concat dir
-         "direct-zkir/official-text/commit.ir-source-v2.zkir")
+    match json_field "officialIrSourceJsonCandidate" commit_row with
+    | (`Assoc _ as json) -> Cabol_midnight.Midnight_ir.pp_json json
+    | _ -> assert_failure "commit candidate row has no IrSource JSON"
   in
   assert_ir_version "irsource candidate uses env-pinned IR JSON version"
     official_ir_source;
@@ -22412,9 +22610,9 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
   assert_contains "irsource candidate outputs return chunk"
     {|"op": "output", "var": 11|} official_ir_source;
   let official_ir_source_map =
-    read_file
-      (Filename.concat dir
-         "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json")
+    match json_field "officialIrSourceJsonCandidateMap" commit_row with
+    | (`Assoc _ as json) -> Cabol_midnight.Midnight_ir.pp_json json
+    | _ -> assert_failure "commit candidate row has no IrSource map"
   in
   assert_contains "irsource map has expected format"
     {|"format": "cabol-official-irsource-json-v2-candidate-map"|}
@@ -24979,10 +25177,12 @@ let test_midnight_official_irsource_lowers_identity_function_call _ =
     {|"wireOpcode": "wire.expr.function-call"|} official_text;
   assert_contains "identity official text preserves function name"
     {|"functionName": "identity<Bytes<32>>"|} official_text;
-  assert_contains "identity irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "identity irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "identity irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "identity irsource records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "identity_once" ]|}
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     official_text;
   assert_contains "identity irsource records scalarized input count"
     {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
@@ -24994,49 +25194,36 @@ let test_midnight_official_irsource_lowers_identity_function_call _ =
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one identity irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/identity_once.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"identity emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "identity row keeps irsource candidate path" "direct-zkir/official-text/identity_once.ir-source-v2.zkir" official_text;
   assert_ir_version "identity irsource uses env-pinned IR JSON version"
-    ir_source_content;
+    official_text;
   assert_contains "identity irsource scalarizes bytes32 input"
-    {|"num_inputs": 2|} ir_source_content;
+    {|"num_inputs": 2|} official_text;
   assert_contains "identity irsource copies first input chunk"
-    {|"op": "copy", "var": 0|} ir_source_content;
+    {|"op": "copy", "var": 0|} official_text;
   assert_contains "identity irsource copies second input chunk"
-    {|"op": "copy", "var": 1|} ir_source_content;
+    {|"op": "copy", "var": 1|} official_text;
   assert_contains "identity irsource emits public outputs"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one identity irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal
-    "direct-zkir/official-text/identity_once.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"identity emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "identity row keeps irsource candidate map path" "direct-zkir/official-text/identity_once.ir-source-v2.zkir.map.json" official_text;
   assert_contains "identity map records function-call output binding"
     {|"bindingKind": "identity-function-call-output"|}
-    ir_source_map_content;
+    official_text;
   assert_contains "identity map records assignment output binding"
-    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+    {|"bindingKind": "assignment-output"|} official_text;
   assert_contains "identity map records bytes32 chunking"
-    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 1, 31 ]|} official_text;
   assert_contains "identity map records function-call source opcode"
-    {|"wireOpcode": "wire.expr.function-call"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.function-call"|} official_text
 
 let test_midnight_official_irsource_blocks_non_identity_function_call _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -25541,10 +25728,10 @@ let test_midnight_official_irsource_lowers_standalone_reject_row _ =
       ~circuit ir_source_result
     |> Cabol_midnight.Midnight_ir.pp_json
   in
-  assert_contains "standalone reject row lowers irsource"
-    {|"internalShapeReady": true|} ir_source_validation;
-  assert_contains "standalone reject row has no blockers"
-    {|"blockers": []|} ir_source_validation;
+  assert_contains "standalone reject row lowers irsource but is not ready (pure)"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "standalone reject row records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
   assert_contains "standalone reject row emits false literal"
     {|"op": "load_imm", "imm": "00"|} ir_source_result.ir_source_text;
   assert_contains "standalone reject row asserts false"
@@ -25689,7 +25876,9 @@ let test_midnight_official_irsource_classifies_source_shape_runtime_string_marke
   assert_contains "runtime string source-shape circuit builds official text"
     {|"officialTextCandidateReady": true|} official_text;
   assert_contains "standalone runtime string rejects lower irsource"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "standalone runtime string rejects lower irsource (purity blocker)"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_not_contains "standalone runtime string rejects avoid old blocker"
     "official-irsource-reject-standalone-not-lowered" official_text;
   assert_not_contains "runtime string pointer source-shape no longer blocks"
@@ -25851,8 +26040,10 @@ let test_midnight_official_irsource_lowers_boolean_identity_function_call _ =
       ~circuit ir_source_result
     |> Cabol_midnight.Midnight_ir.pp_json
   in
-  assert_contains "boolean identity irsource candidate is ready"
-    {|"internalShapeReady": true|} ir_source_validation;
+  assert_contains "boolean identity irsource candidate is not ready (pure)"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "boolean identity records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
   assert_contains "boolean identity irsource records one proof input"
     {|"numInputs": 1|} ir_source_validation;
   assert_contains "boolean identity irsource emits one input"
@@ -25935,8 +26126,10 @@ let test_midnight_official_irsource_lowers_field_identity_function_call _ =
       ~circuit ir_source_result
     |> Cabol_midnight.Midnight_ir.pp_json
   in
-  assert_contains "field identity irsource candidate is ready"
-    {|"internalShapeReady": true|} ir_source_validation;
+  assert_contains "field identity irsource candidate is not ready (pure)"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "field identity records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
   assert_contains "field identity irsource records one proof input"
     {|"numInputs": 1|} ir_source_validation;
   assert_contains "field identity irsource emits one input"
@@ -26020,10 +26213,12 @@ let test_midnight_official_irsource_lowers_source_field_return _ =
       {|"status": "official-text-candidate-ready"|} official_text;
     assert_contains (label ^ " official text records return opcode")
       {|"wireOpcode": "wire.return"|} official_text;
-    assert_contains (label ^ " irsource candidate is ready")
-      {|"officialIrSourceJsonCandidateReady": true|} official_text;
-    assert_contains (label ^ " records candidate circuit")
-      {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    assert_contains (label ^ " irsource candidate is not ready (pure)")
+      {|"officialIrSourceJsonCandidateReady": false|} official_text;
+    assert_contains (label ^ " records platform-unprovable blocker")
+      "official-irsource-pure-circuit-platform-unprovable" official_text;
+    assert_contains (label ^ " records no candidate circuits (pure)")
+      {|"officialIrSourceJsonCandidateCircuits": []|}
       official_text;
     assert_contains (label ^ " records one proof input")
       {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
@@ -26034,50 +26229,37 @@ let test_midnight_official_irsource_lowers_source_field_return _ =
     let ir_source_files =
       Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
     in
-    let ir_source_path, ir_source_content =
-      match ir_source_files with
-      | [ (_circuit, path, content) ] -> (path, content)
-      | rows ->
-          assert_failure
-            (Printf.sprintf "expected one field return irsource file, got %d"
-               (List.length rows))
-    in
-    assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-      ir_source_path;
+    (* Lane A: pure circuits emit no keygen-able candidate files. *)
+    assert_equal ~msg:"field return emits no irsource candidate files" []
+      ir_source_files;
+    assert_contains "field return row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
     assert_contains (label ^ " irsource emits one input")
-      {|"num_inputs": 1|} ir_source_content;
+      {|"num_inputs": 1|} official_text;
     assert_contains (label ^ " irsource declares public input")
-      {|"op": "declare_pub_input"|} ir_source_content;
+      {|"op": "declare_pub_input"|} official_text;
     assert_contains (label ^ " irsource emits public output")
-      {|"op": "output"|} ir_source_content;
+      {|"op": "output"|} official_text;
     if expect_assignment_copy then
       assert_contains (label ^ " irsource copies assigned field")
-        {|"op": "copy", "var": 0|} ir_source_content;
+        {|"op": "copy", "var": 0|} official_text;
     let ir_source_map_files =
       Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
     in
-    let ir_source_map_path, ir_source_map_content =
-      match ir_source_map_files with
-      | [ (_circuit, path, content) ] -> (path, content)
-      | rows ->
-          assert_failure
-            (Printf.sprintf
-               "expected one field return irsource map file, got %d"
-               (List.length rows))
-    in
-    assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-      ir_source_map_path;
+    (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+    assert_equal ~msg:"field return emits no irsource candidate map files" []
+      ir_source_map_files;
+    assert_contains "field return row keeps irsource candidate map path" "direct-zkir/official-text/run.ir-source-v2.zkir.map.json" official_text;
     assert_contains (label ^ " map records public field input")
-      {|"bindingKind": "public-input"|} ir_source_map_content;
+      {|"bindingKind": "public-input"|} official_text;
     assert_contains (label ^ " map records native field width")
-      {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+      {|"fieldByteWidths": [ 32 ]|} official_text;
     assert_contains (label ^ " map records return output")
-      {|"outputKind": "return-value"|} ir_source_map_content;
+      {|"outputKind": "return-value"|} official_text;
     assert_contains (label ^ " map records return source opcode")
-      {|"wireOpcode": "wire.return"|} ir_source_map_content;
+      {|"wireOpcode": "wire.return"|} official_text;
     if expect_assignment_copy then
       assert_contains (label ^ " map records assignment output binding")
-        {|"bindingKind": "assignment-output"|} ir_source_map_content
+        {|"bindingKind": "assignment-output"|} official_text
   in
   assert_source_field_return ~label:"source field direct return"
     ~filename:"official_irsource_source_field_return.cabol"
@@ -26171,10 +26353,12 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-IDENTITY.
     {|"wireOpcode": "wire.expr.function-call"|} official_text;
   assert_contains "source field identity preserves function name"
     {|"functionName": "identity<Field>"|} official_text;
-  assert_contains "source field identity irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field identity irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source field identity irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source field identity records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "source field identity records one proof input"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_not_contains "source field identity avoids unsupported scalarizer"
@@ -26184,47 +26368,34 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-IDENTITY.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one field identity irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"field identity emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "field identity row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "source field identity irsource emits one input"
-    {|"num_inputs": 1|} ir_source_content;
+    {|"num_inputs": 1|} official_text;
   assert_contains "source field identity irsource copies scalar input"
-    {|"op": "copy", "var": 0|} ir_source_content;
+    {|"op": "copy", "var": 0|} official_text;
   assert_contains "source field identity irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field identity irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"field identity emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "field identity row keeps irsource candidate map path" "direct-zkir/official-text/run.ir-source-v2.zkir.map.json" official_text;
   assert_contains "source field identity map records public field input"
-    {|"bindingKind": "public-input"|} ir_source_map_content;
+    {|"bindingKind": "public-input"|} official_text;
   assert_contains "source field identity map records identity output binding"
     {|"bindingKind": "identity-function-call-output"|}
-    ir_source_map_content;
+    official_text;
   assert_contains "source field identity map records assignment output binding"
-    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+    {|"bindingKind": "assignment-output"|} official_text;
   assert_contains "source field identity map records native field width"
-    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 32 ]|} official_text;
   assert_contains "source field identity map records function-call source opcode"
-    {|"wireOpcode": "wire.expr.function-call"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.function-call"|} official_text
 
 let test_midnight_official_irsource_lowers_source_field_branch_return _ =
   let source =
@@ -26270,10 +26441,12 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-BRANCH.
     {|"wireOpcode": "wire.branch"|} official_text;
   assert_contains "source field branch official text records return opcode"
     {|"wireOpcode": "wire.return"|} official_text;
-  assert_contains "source field branch irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field branch irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source field branch irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source field branch records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose_field_branch" ]|}
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     official_text;
   assert_contains "source field branch records proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
@@ -26284,45 +26457,31 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-BRANCH.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one field branch irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal
-    "direct-zkir/official-text/choose_field_branch.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"field branch emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "field branch row keeps irsource candidate path" "direct-zkir/official-text/choose_field_branch.ir-source-v2.zkir" official_text;
   assert_contains "source field branch irsource emits three inputs"
-    {|"num_inputs": 3|} ir_source_content;
+    {|"num_inputs": 3|} official_text;
   assert_contains "source field branch irsource selects branch value"
-    {|"op": "cond_select"|} ir_source_content;
+    {|"op": "cond_select"|} official_text;
   assert_contains "source field branch irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one field branch irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal
-    "direct-zkir/official-text/choose_field_branch.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"field branch emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "field branch row keeps irsource candidate map path" "direct-zkir/official-text/choose_field_branch.ir-source-v2.zkir.map.json" official_text;
   assert_contains "source field branch map records public field inputs"
-    {|"bindingKind": "public-input"|} ir_source_map_content;
+    {|"bindingKind": "public-input"|} official_text;
   assert_contains "source field branch map records reference copies"
-    {|"bindingKind": "expression-reference"|} ir_source_map_content;
+    {|"bindingKind": "expression-reference"|} official_text;
   assert_contains "source field branch map records native field width"
-    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 32 ]|} official_text;
   assert_contains "source field branch map records branch source opcode"
-    {|"wireOpcode": "wire.branch"|} ir_source_map_content
+    {|"wireOpcode": "wire.branch"|} official_text
 
 let test_midnight_official_irsource_lowers_source_field_return_reject_branch
     _ =
@@ -26375,10 +26534,12 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-RETURN-REJECT.
     {|"wireOpcode": "wire.return"|} official_text;
   assert_contains "source field return/reject records reject opcode"
     {|"wireOpcode": "wire.reject"|} official_text;
-  assert_contains "source field return/reject irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field return/reject irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source field return/reject irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source field return/reject records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "source field return/reject records proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
   assert_contains "source field return/reject records native field width"
@@ -26397,44 +26558,22 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-RETURN-REJECT.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field return/reject irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"field return/reject emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "field return/reject row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "source field return/reject irsource emits two inputs"
-    {|"num_inputs": 2|} ir_source_content;
+    {|"num_inputs": 2|} official_text;
   assert_contains "source field return/reject irsource emits assertion"
-    {|"op": "assert"|} ir_source_content;
+    {|"op": "assert"|} official_text;
   assert_contains "source field return/reject irsource emits output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field return/reject map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "source field return/reject map records public input"
-    {|"bindingKind": "public-input"|} ir_source_map_content;
-  assert_contains "source field return/reject map records field width"
-    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
-  assert_contains "source field return/reject map records branch"
-    {|"wireOpcode": "wire.branch"|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"field return/reject map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_official_irsource_lowers_source_field_reject_return_branch
     _ =
   let source =
@@ -26482,8 +26621,10 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-REJECT-RETURN.
     {|"wireOpcode": "wire.return"|} official_text;
   assert_contains "source field reject/return records reject opcode"
     {|"wireOpcode": "wire.reject"|} official_text;
-  assert_contains "source field reject/return irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field reject/return irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source field reject/return irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source field reject/return records proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
   assert_contains "source field reject/return records native field width"
@@ -26736,10 +26877,12 @@ END CONTRACT OFFICIAL-IRSOURCE-FIXED-BYTES-LENGTH.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "length official text records length opcode"
     {|"wireOpcode": "wire.expr.length-property"|} official_text;
-  assert_contains "length irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "length irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "length irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "length irsource records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "length irsource records scalarized input count"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_not_contains "length irsource no longer blocks opcode"
@@ -26748,42 +26891,30 @@ END CONTRACT OFFICIAL-IRSOURCE-FIXED-BYTES-LENGTH.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one length irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"length emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "length row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "length irsource emits fixed uint literal"
     {|"op": "load_imm", "imm": "0500000000000000"|}
-    ir_source_content;
+    official_text;
   assert_contains "length irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one length irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"length emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "length row keeps irsource candidate map path" "direct-zkir/official-text/run.ir-source-v2.zkir.map.json" official_text;
   assert_contains "length map records length output binding"
-    {|"bindingKind": "length-property-output"|} ir_source_map_content;
+    {|"bindingKind": "length-property-output"|} official_text;
   assert_contains "length map records assignment output binding"
-    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+    {|"bindingKind": "assignment-output"|} official_text;
   assert_contains "length map records uint64 field width"
-    {|"fieldByteWidths": [ 8 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 8 ]|} official_text;
   assert_contains "length map records length source opcode"
-    {|"wireOpcode": "wire.expr.length-property"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.length-property"|} official_text
 
 let test_midnight_official_irsource_lowers_occurs_vector_length_property _ =
   let source =
@@ -26829,10 +26960,12 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-LENGTH.
     {|"receiverVectorElementType": "Bytes<32>"|} official_text;
   assert_contains "vector length official text records static count"
     {|"receiverVectorLength": 3|} official_text;
-  assert_contains "vector length irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "vector length irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "vector length irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "vector length irsource records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "vector length irsource records no scalarized inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
   assert_not_contains "vector length irsource avoids vector type blocker"
@@ -26842,43 +26975,30 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-LENGTH.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one vector length irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"vector length emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "vector length row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "vector length irsource emits static count literal"
     {|"op": "load_imm", "imm": "0300000000000000"|}
-    ir_source_content;
+    official_text;
   assert_contains "vector length irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one vector length irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"vector length emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "vector length row keeps irsource candidate map path" "direct-zkir/official-text/run.ir-source-v2.zkir.map.json" official_text;
   assert_contains "vector length map records length output binding"
-    {|"bindingKind": "length-property-output"|} ir_source_map_content;
+    {|"bindingKind": "length-property-output"|} official_text;
   assert_contains "vector length map records uint64 width"
-    {|"fieldByteWidths": [ 8 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 8 ]|} official_text;
   assert_contains "vector length map records no scalar public input"
-    {|"numInputs": 0|} ir_source_map_content;
+    {|"numInputs": 0|} official_text;
   assert_contains "vector length map records length source opcode"
-    {|"wireOpcode": "wire.expr.length-property"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.length-property"|} official_text
 
 let test_midnight_official_irsource_lowers_occurs_vector_return _ =
   let source =
@@ -26925,8 +27045,10 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-RETURN.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "vector return official text records return opcode"
     {|"wireOpcode": "wire.return"|} official_text;
-  assert_contains "vector return irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "vector return irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "vector return irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "vector return scalarizes vector fields"
     {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
   assert_not_contains "vector return avoids generic vector type blocker"
@@ -26936,43 +27058,20 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-RETURN.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one vector return irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"vector return emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "vector return row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "vector return irsource declares public inputs"
-    {|"op": "declare_pub_input"|} ir_source_content;
+    {|"op": "declare_pub_input"|} official_text;
   assert_contains "vector return irsource emits return outputs"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one vector return map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "vector return map records scalarized vector input"
-    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
-    ir_source_map_content;
-  assert_contains "vector return map records return outputs"
-    {|"outputKind": "return-value"|} ir_source_map_content;
-  assert_contains "vector return map records return source opcode"
-    {|"wireOpcode": "wire.return"|} ir_source_map_content;
-  assert_contains "vector return map records scalarized input count"
-    {|"numInputs": 6|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"vector return map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_official_irsource_lowers_uint_occurs_vector_return _ =
   let source =
     {|
@@ -27011,8 +27110,10 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-RETURN.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "uint vector return official text records return opcode"
     {|"wireOpcode": "wire.return"|} official_text;
-  assert_contains "uint vector return irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "uint vector return irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "uint vector return irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "uint vector return scalarizes vector fields"
     {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
   assert_not_contains "uint vector return avoids element blocker"
@@ -27024,45 +27125,20 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-RETURN.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one uint vector return irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"uint vector return emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "uint vector return row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "uint vector return irsource declares public inputs"
-    {|"op": "declare_pub_input"|} ir_source_content;
+    {|"op": "declare_pub_input"|} official_text;
   assert_contains "uint vector return irsource emits return outputs"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one uint vector return map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "uint vector return map records scalarized vector input"
-    {|"fieldByteWidths": [ 8, 8, 8 ]|} ir_source_map_content;
-  assert_contains "uint vector return map records scalar bit widths"
-    {|"fieldBitWidths": [ 64, 64, 64 ]|} ir_source_map_content;
-  assert_contains "uint vector return map records return outputs"
-    {|"outputKind": "return-value"|} ir_source_map_content;
-  assert_contains "uint vector return map records return source opcode"
-    {|"wireOpcode": "wire.return"|} ir_source_map_content;
-  assert_contains "uint vector return map records scalarized input count"
-    {|"numInputs": 3|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"uint vector return map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_official_irsource_lowers_field_occurs_vector_return _ =
   let source =
     {|
@@ -27101,8 +27177,10 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-RETURN.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "field vector return official text records return opcode"
     {|"wireOpcode": "wire.return"|} official_text;
-  assert_contains "field vector return irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field vector return irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "field vector return irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "field vector return scalarizes vector fields"
     {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
   assert_not_contains "field vector return avoids element blocker"
@@ -27114,44 +27192,20 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-RETURN.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field vector return irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"field vector return emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "field vector return row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "field vector return irsource declares public inputs"
-    {|"op": "declare_pub_input"|} ir_source_content;
+    {|"op": "declare_pub_input"|} official_text;
   assert_contains "field vector return irsource emits return outputs"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field vector return map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "field vector return map records scalarized vector input"
-    {|"fieldByteWidths": [ 32, 32, 32 ]|} ir_source_map_content;
-  assert_contains "field vector return map records return outputs"
-    {|"outputKind": "return-value"|} ir_source_map_content;
-  assert_contains "field vector return map records return source opcode"
-    {|"wireOpcode": "wire.return"|} ir_source_map_content;
-  assert_contains "field vector return map records scalarized input count"
-    {|"numInputs": 3|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"field vector return map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_official_irsource_blocks_data_occurs_vector_return _ =
   let source =
     {|
@@ -27234,10 +27288,12 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-INCLUDES.
     {|"receiverVectorElementType": "Bytes<32>"|} official_text;
   assert_contains "vector includes official text records static count"
     {|"receiverVectorLength": 3|} official_text;
-  assert_contains "vector includes irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "vector includes irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "vector includes irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "vector includes irsource records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "vector includes irsource records scalarized inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 8|} official_text;
   assert_not_contains "vector includes irsource avoids vector type blocker"
@@ -27248,46 +27304,32 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-INCLUDES.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one vector includes irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"vector includes emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "vector includes row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "vector includes irsource emits equality checks"
-    {|"op": "test_eq"|} ir_source_content;
+    {|"op": "test_eq"|} official_text;
   assert_contains "vector includes irsource emits boolean selection"
-    {|"op": "cond_select"|} ir_source_content;
+    {|"op": "cond_select"|} official_text;
   assert_contains "vector includes irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one vector includes irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"vector includes emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "vector includes row keeps irsource candidate map path" "direct-zkir/official-text/run.ir-source-v2.zkir.map.json" official_text;
   assert_contains "vector includes map records scalarized vector input"
     {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
-    ir_source_map_content;
+    official_text;
   assert_contains "vector includes map records needle input"
-    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 1, 31 ]|} official_text;
   assert_contains "vector includes map records output binding"
-    {|"bindingKind": "includes-call-output"|} ir_source_map_content;
+    {|"bindingKind": "includes-call-output"|} official_text;
   assert_contains "vector includes map records source opcode"
-    {|"wireOpcode": "wire.expr.includes-call"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.includes-call"|} official_text
 
 let test_midnight_official_irsource_lowers_uint_occurs_vector_includes_call
     _ =
@@ -27337,8 +27379,10 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-INCLUDES.
     {|"receiverType": "Vector<Uint<64>>"|} official_text;
   assert_contains "uint vector includes official text records element type"
     {|"receiverVectorElementType": "Uint<64>"|} official_text;
-  assert_contains "uint vector includes irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "uint vector includes irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "uint vector includes irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "uint vector includes scalarizes vector plus needle"
     {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
   assert_not_contains "uint vector includes avoids receiver type blocker"
@@ -27350,46 +27394,22 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-INCLUDES.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one uint vector includes irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"uint vector includes emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "uint vector includes row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "uint vector includes irsource emits equality checks"
-    {|"op": "test_eq"|} ir_source_content;
+    {|"op": "test_eq"|} official_text;
   assert_contains "uint vector includes irsource emits boolean selection"
-    {|"op": "cond_select"|} ir_source_content;
+    {|"op": "cond_select"|} official_text;
   assert_contains "uint vector includes irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one uint vector includes map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "uint vector includes map records scalarized vector input"
-    {|"fieldByteWidths": [ 8, 8, 8 ]|} ir_source_map_content;
-  assert_contains "uint vector includes map records needle input"
-    {|"fieldByteWidths": [ 8 ]|} ir_source_map_content;
-  assert_contains "uint vector includes map records output binding"
-    {|"bindingKind": "includes-call-output"|} ir_source_map_content;
-  assert_contains "uint vector includes map records source opcode"
-    {|"wireOpcode": "wire.expr.includes-call"|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"uint vector includes map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_official_irsource_lowers_field_occurs_vector_includes_call
     _ =
   let source =
@@ -27438,8 +27458,10 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-INCLUDES.
     {|"receiverType": "Vector<Field>"|} official_text;
   assert_contains "field vector includes official text records element type"
     {|"receiverVectorElementType": "Field"|} official_text;
-  assert_contains "field vector includes irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field vector includes irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "field vector includes irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "field vector includes scalarizes vector plus needle"
     {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
   assert_not_contains "field vector includes avoids receiver type blocker"
@@ -27451,46 +27473,22 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-INCLUDES.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field vector includes irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"field vector includes emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "field vector includes row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "field vector includes irsource emits equality checks"
-    {|"op": "test_eq"|} ir_source_content;
+    {|"op": "test_eq"|} official_text;
   assert_contains "field vector includes irsource emits boolean selection"
-    {|"op": "cond_select"|} ir_source_content;
+    {|"op": "cond_select"|} official_text;
   assert_contains "field vector includes irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field vector includes map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "field vector includes map records scalarized vector input"
-    {|"fieldByteWidths": [ 32, 32, 32 ]|} ir_source_map_content;
-  assert_contains "field vector includes map records needle input"
-    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
-  assert_contains "field vector includes map records output binding"
-    {|"bindingKind": "includes-call-output"|} ir_source_map_content;
-  assert_contains "field vector includes map records source opcode"
-    {|"wireOpcode": "wire.expr.includes-call"|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"field vector includes map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_official_irsource_lowers_uint_occurs_vector_index_return
     _ =
   let source =
@@ -27539,8 +27537,10 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-INDEX.
     {|"receiverType": "Vector<Uint<64>>"|} official_text;
   assert_contains "uint vector index official text records element type"
     {|"receiverVectorElementType": "Uint<64>"|} official_text;
-  assert_contains "uint vector index irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "uint vector index irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "uint vector index irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "uint vector index scalarizes vector plus index"
     {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
   assert_not_contains "uint vector index avoids receiver type blocker"
@@ -27555,50 +27555,26 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-INDEX.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one uint vector index irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"uint vector index emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "uint vector index row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "uint vector index irsource emits range checks"
-    {|"op": "less_than"|} ir_source_content;
+    {|"op": "less_than"|} official_text;
   assert_contains "uint vector index irsource emits range assertions"
-    {|"op": "assert"|} ir_source_content;
+    {|"op": "assert"|} official_text;
   assert_contains "uint vector index irsource emits equality checks"
-    {|"op": "test_eq"|} ir_source_content;
+    {|"op": "test_eq"|} official_text;
   assert_contains "uint vector index irsource emits selection"
-    {|"op": "cond_select"|} ir_source_content;
+    {|"op": "cond_select"|} official_text;
   assert_contains "uint vector index irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one uint vector index map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "uint vector index map records scalarized vector input"
-    {|"fieldByteWidths": [ 8, 8, 8 ]|} ir_source_map_content;
-  assert_contains "uint vector index map records output binding"
-    {|"bindingKind": "index-access-output"|} ir_source_map_content;
-  assert_contains "uint vector index map records output width"
-    {|"fieldByteWidths": [ 8 ]|} ir_source_map_content;
-  assert_contains "uint vector index map records source opcode"
-    {|"wireOpcode": "wire.expr.index-access"|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"uint vector index map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_official_irsource_lowers_field_occurs_vector_index_return
     _ =
   let source =
@@ -27647,8 +27623,10 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-INDEX.
     {|"receiverType": "Vector<Field>"|} official_text;
   assert_contains "field vector index official text records element type"
     {|"receiverVectorElementType": "Field"|} official_text;
-  assert_contains "field vector index irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field vector index irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "field vector index irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "field vector index scalarizes vector plus index"
     {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
   assert_not_contains "field vector index avoids receiver type blocker"
@@ -27663,50 +27641,26 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-INDEX.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field vector index irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"field vector index emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "field vector index row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "field vector index irsource emits range checks"
-    {|"op": "less_than"|} ir_source_content;
+    {|"op": "less_than"|} official_text;
   assert_contains "field vector index irsource emits range assertions"
-    {|"op": "assert"|} ir_source_content;
+    {|"op": "assert"|} official_text;
   assert_contains "field vector index irsource emits equality checks"
-    {|"op": "test_eq"|} ir_source_content;
+    {|"op": "test_eq"|} official_text;
   assert_contains "field vector index irsource emits selection"
-    {|"op": "cond_select"|} ir_source_content;
+    {|"op": "cond_select"|} official_text;
   assert_contains "field vector index irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field vector index map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "field vector index map records scalarized vector input"
-    {|"fieldByteWidths": [ 32, 32, 32 ]|} ir_source_map_content;
-  assert_contains "field vector index map records output binding"
-    {|"bindingKind": "index-access-output"|} ir_source_map_content;
-  assert_contains "field vector index map records output width"
-    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
-  assert_contains "field vector index map records source opcode"
-    {|"wireOpcode": "wire.expr.index-access"|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"field vector index map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_official_irsource_lowers_vector_includes_return_reject_branch
     _ =
   let source =
@@ -27755,8 +27709,10 @@ END CONTRACT OFFICIAL-IRSOURCE-VECTOR-INCLUDES-RETURN-REJECT.
     {|"wireOpcode": "wire.reject"|} official_text;
   assert_contains "vector includes reject branch records return opcode"
     {|"wireOpcode": "wire.return"|} official_text;
-  assert_contains "vector includes reject branch irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "vector includes reject branch irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "vector includes reject branch irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "vector includes reject branch records scalarized inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 8|} official_text;
   assert_contains "vector includes reject branch emits assertion"
@@ -27776,43 +27732,20 @@ END CONTRACT OFFICIAL-IRSOURCE-VECTOR-INCLUDES-RETURN-REJECT.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one vector includes return/reject irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"vector includes return/reject emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "vector includes return/reject row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "vector includes reject branch irsource emits assertion"
-    {|"op": "assert"|} ir_source_content;
+    {|"op": "assert"|} official_text;
   assert_contains "vector includes reject branch irsource emits output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one vector includes return/reject map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "vector includes reject branch map records branch source"
-    {|"wireOpcode": "wire.branch"|} ir_source_map_content;
-  assert_contains "vector includes reject branch map records vector chunks"
-    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
-    ir_source_map_content;
-  assert_contains "vector includes reject branch map records needle chunks"
-    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"vector includes return/reject map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_official_irsource_lowers_vector_includes_reject_return_branch
     _ =
   let source =
@@ -27864,7 +27797,9 @@ END CONTRACT OFFICIAL-IRSOURCE-VECTOR-INCLUDES-REJECT-RETURN.
     {|"wireOpcode": "wire.return"|} official_text;
   assert_contains
     "vector includes inverted reject branch irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "Lane A purity blocker present"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "vector includes inverted reject branch scalarizes inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 8|} official_text;
   assert_contains "vector includes inverted reject branch negates condition"
@@ -27922,10 +27857,12 @@ END CONTRACT OFFICIAL-IRSOURCE-ALIGNED-BYTES-CONCAT.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "aligned concat official text records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
-  assert_contains "aligned concat irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "aligned concat irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "aligned concat irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "aligned concat irsource records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "join_bytes" ]|}
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     official_text;
   assert_contains "aligned concat irsource records scalarized input count"
     {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
@@ -27935,46 +27872,33 @@ END CONTRACT OFFICIAL-IRSOURCE-ALIGNED-BYTES-CONCAT.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one aligned concat irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/join_bytes.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"aligned concat emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "aligned concat row keeps irsource candidate path" "direct-zkir/official-text/join_bytes.ir-source-v2.zkir" official_text;
   assert_contains "aligned concat irsource copies component fields"
-    {|"op": "copy"|} ir_source_content;
+    {|"op": "copy"|} official_text;
   assert_contains "aligned concat irsource copies first component field"
-    {|"op": "copy", "var": 0|} ir_source_content;
+    {|"op": "copy", "var": 0|} official_text;
   assert_contains "aligned concat irsource copies second component field"
-    {|"op": "copy", "var": 1|} ir_source_content;
+    {|"op": "copy", "var": 1|} official_text;
   assert_contains "aligned concat irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one aligned concat irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/join_bytes.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"aligned concat emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "aligned concat row keeps irsource candidate map path" "direct-zkir/official-text/join_bytes.ir-source-v2.zkir.map.json" official_text;
   assert_contains "aligned concat map records concat output binding"
-    {|"bindingKind": "bytes-concat-output"|} ir_source_map_content;
+    {|"bindingKind": "bytes-concat-output"|} official_text;
   assert_contains "aligned concat map records assignment output binding"
-    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+    {|"bindingKind": "assignment-output"|} official_text;
   assert_contains "aligned concat map records bytes32 field widths"
-    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 1, 31 ]|} official_text;
   assert_contains "aligned concat map records source opcode"
-    {|"wireOpcode": "wire.expr.bytes-concat"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.bytes-concat"|} official_text
 
 let test_midnight_official_irsource_lowers_packed_public_bytes_concat _ =
   let source =
@@ -28018,8 +27942,10 @@ END CONTRACT OFFICIAL-IRSOURCE-PACKED-PUBLIC-BYTES-CONCAT.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "packed public concat official text records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
-  assert_contains "packed public concat irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "packed public concat irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "packed public concat irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "packed public concat irsource records scalarized input count"
     {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
   assert_not_contains "packed public concat avoids alignment blocker"
@@ -28028,43 +27954,15 @@ END CONTRACT OFFICIAL-IRSOURCE-PACKED-PUBLIC-BYTES-CONCAT.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let _ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one packed public concat irsource file, got %d"
-             (List.length rows))
-  in
-  assert_contains "packed public concat irsource copies first component byte"
-    {|"op": "copy", "var": 0|} ir_source_content;
-  assert_contains "packed public concat irsource copies last component byte"
-    {|"op": "copy", "var": 4|} ir_source_content;
-  assert_contains "packed public concat irsource emits public output"
-    {|"op": "output"|} ir_source_content;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"packed public concat irsource file emits no irsource candidate files" []
+    ir_source_files;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let _ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one packed public concat irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_contains "packed public concat map records byte-split input binding"
-    {|"bindingKind": "public-input-byte-split"|} ir_source_map_content;
-  assert_contains "packed public concat map records concat output binding"
-    {|"bindingKind": "bytes-concat-output"|} ir_source_map_content;
-  assert_contains "packed public concat map records split bytes5 layout"
-    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
-    ir_source_map_content;
-  assert_contains "packed public concat map records source opcode"
-    {|"wireOpcode": "wire.expr.bytes-concat"|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"packed public concat irsource map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_official_irsource_lowers_field_aligned_bytes_slice _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -28123,10 +28021,12 @@ let test_midnight_official_irsource_lowers_field_aligned_bytes_slice _ =
     {|"sliceOffset": 1|} official_text;
   assert_contains "field-aligned slice official text records width"
     {|"sliceWidth": 31|} official_text;
-  assert_contains "field-aligned slice irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field-aligned slice irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "field-aligned slice irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "field-aligned slice irsource records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "take_tail" ]|}
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     official_text;
   assert_contains "field-aligned slice irsource records scalarized input count"
     {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
@@ -28135,44 +28035,29 @@ let test_midnight_official_irsource_lowers_field_aligned_bytes_slice _ =
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field-aligned slice irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/take_tail.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"field-aligned slice emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "field-aligned slice row keeps irsource candidate path" "direct-zkir/official-text/take_tail.ir-source-v2.zkir" official_text;
   assert_contains "field-aligned slice copies selected source field"
-    {|"op": "copy", "var": 1|} ir_source_content;
+    {|"op": "copy", "var": 1|} official_text;
   assert_contains "field-aligned slice emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field-aligned slice irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal
-    "direct-zkir/official-text/take_tail.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"field-aligned slice emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "field-aligned slice row keeps irsource candidate map path" "direct-zkir/official-text/take_tail.ir-source-v2.zkir.map.json" official_text;
   assert_contains "field-aligned slice map records slice output"
-    {|"bindingKind": "slice-output"|} ir_source_map_content;
+    {|"bindingKind": "slice-output"|} official_text;
   assert_contains "field-aligned slice map records assignment output"
-    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+    {|"bindingKind": "assignment-output"|} official_text;
   assert_contains "field-aligned slice map records tail width"
-    {|"fieldByteWidths": [ 31 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 31 ]|} official_text;
   assert_contains "field-aligned slice map records source opcode"
-    {|"wireOpcode": "wire.expr.slice"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.slice"|} official_text
 
 let test_midnight_official_irsource_lowers_packed_single_byte_slice _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -28233,8 +28118,10 @@ let test_midnight_official_irsource_lowers_packed_single_byte_slice _ =
     {|"sliceOffset": 1|} official_text;
   assert_contains "packed single-byte slice official text records width"
     {|"sliceWidth": 1|} official_text;
-  assert_contains "packed single-byte slice irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "packed single-byte slice irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "packed single-byte slice irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "packed single-byte slice irsource records scalarized input count"
     {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
   assert_not_contains "packed single-byte slice avoids alignment blocker"
@@ -28244,49 +28131,34 @@ let test_midnight_official_irsource_lowers_packed_single_byte_slice _ =
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one packed single-byte slice irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/take_byte.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"packed single-byte slice emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "packed single-byte slice row keeps irsource candidate path" "direct-zkir/official-text/take_byte.ir-source-v2.zkir" official_text;
   assert_contains "packed single-byte slice copies selected byte field"
-    {|"op": "copy", "var": 1|} ir_source_content;
+    {|"op": "copy", "var": 1|} official_text;
   assert_contains "packed single-byte slice emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one packed single-byte slice irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal
-    "direct-zkir/official-text/take_byte.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"packed single-byte slice emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "packed single-byte slice row keeps irsource candidate map path" "direct-zkir/official-text/take_byte.ir-source-v2.zkir.map.json" official_text;
   assert_contains "packed single-byte slice map records byte-split input"
-    {|"bindingKind": "public-input-byte-split"|} ir_source_map_content;
+    {|"bindingKind": "public-input-byte-split"|} official_text;
   assert_contains "packed single-byte slice map records split widths"
     {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
-    ir_source_map_content;
+    official_text;
   assert_contains "packed single-byte slice map records slice output"
-    {|"bindingKind": "slice-output"|} ir_source_map_content;
+    {|"bindingKind": "slice-output"|} official_text;
   assert_contains "packed single-byte slice map records assignment output"
-    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+    {|"bindingKind": "assignment-output"|} official_text;
   assert_contains "packed single-byte slice map records output width"
-    {|"fieldByteWidths": [ 1 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 1 ]|} official_text;
   assert_contains "packed single-byte slice map records source opcode"
-    {|"wireOpcode": "wire.expr.slice"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.slice"|} official_text
 
 let test_midnight_official_irsource_lowers_packed_multi_byte_slice _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -28345,8 +28217,10 @@ let test_midnight_official_irsource_lowers_packed_multi_byte_slice _ =
     {|"sliceOffset": 1|} official_text;
   assert_contains "packed multi-byte slice official text records width"
     {|"sliceWidth": 2|} official_text;
-  assert_contains "packed multi-byte slice irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "packed multi-byte slice irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "packed multi-byte slice irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "packed multi-byte slice irsource records scalarized input count"
     {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
   assert_not_contains "packed multi-byte slice avoids alignment blocker"
@@ -28358,51 +28232,36 @@ let test_midnight_official_irsource_lowers_packed_multi_byte_slice _ =
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one packed multi-byte slice irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/take_middle.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"packed multi-byte slice emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "packed multi-byte slice row keeps irsource candidate path" "direct-zkir/official-text/take_middle.ir-source-v2.zkir" official_text;
   assert_contains "packed multi-byte slice copies first selected byte"
-    {|"op": "copy", "var": 1|} ir_source_content;
+    {|"op": "copy", "var": 1|} official_text;
   assert_contains "packed multi-byte slice copies second selected byte"
-    {|"op": "copy", "var": 2|} ir_source_content;
+    {|"op": "copy", "var": 2|} official_text;
   assert_contains "packed multi-byte slice emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one packed multi-byte slice irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal
-    "direct-zkir/official-text/take_middle.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"packed multi-byte slice emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "packed multi-byte slice row keeps irsource candidate map path" "direct-zkir/official-text/take_middle.ir-source-v2.zkir.map.json" official_text;
   assert_contains "packed multi-byte slice map records byte-split input"
-    {|"bindingKind": "public-input-byte-split"|} ir_source_map_content;
+    {|"bindingKind": "public-input-byte-split"|} official_text;
   assert_contains "packed multi-byte slice map records split source widths"
     {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
-    ir_source_map_content;
+    official_text;
   assert_contains "packed multi-byte slice map records slice output"
-    {|"bindingKind": "slice-output"|} ir_source_map_content;
+    {|"bindingKind": "slice-output"|} official_text;
   assert_contains "packed multi-byte slice map records split output width"
-    {|"fieldByteWidths": [ 1, 1 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 1, 1 ]|} official_text;
   assert_contains "packed multi-byte slice map records assignment output"
-    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+    {|"bindingKind": "assignment-output"|} official_text;
   assert_contains "packed multi-byte slice map records source opcode"
-    {|"wireOpcode": "wire.expr.slice"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.slice"|} official_text
 
 let test_midnight_official_irsource_blocks_slice_output_width_mismatch _ =
   let source_ref instruction_id =
@@ -28564,10 +28423,12 @@ END CONTRACT OFFICIAL-IRSOURCE-MULTIFIELD-BYTES-EQUALITY.
     {|"wireOpcode": "wire.expr.binary-op"|} official_text;
   assert_contains "multifield equality official text records equality operator"
     {|"operatorKind": "equal"|} official_text;
-  assert_contains "multifield equality irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "multifield equality irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "multifield equality irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "multifield equality irsource records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose_bytes" ]|}
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     official_text;
   assert_contains "multifield equality irsource records scalarized input count"
     {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
@@ -28579,48 +28440,33 @@ END CONTRACT OFFICIAL-IRSOURCE-MULTIFIELD-BYTES-EQUALITY.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one multifield equality irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"multifield equality emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "multifield equality row keeps irsource candidate path" "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir" official_text;
   assert_contains "multifield equality compares first byte field"
-    {|"op": "test_eq", "a": 7, "b": 9|} ir_source_content;
+    {|"op": "test_eq", "a": 7, "b": 9|} official_text;
   assert_contains "multifield equality compares second byte field"
-    {|"op": "test_eq", "a": 8, "b": 10|} ir_source_content;
+    {|"op": "test_eq", "a": 8, "b": 10|} official_text;
   assert_contains "multifield equality emits false fold literal"
-    {|"op": "load_imm", "imm": "00"|} ir_source_content;
+    {|"op": "load_imm", "imm": "00"|} official_text;
   assert_contains "multifield equality folds field comparisons"
-    {|"op": "cond_select"|} ir_source_content;
+    {|"op": "cond_select"|} official_text;
   assert_contains "multifield equality emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one multifield equality irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal
-    "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"multifield equality emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "multifield equality row keeps irsource candidate map path" "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir.map.json" official_text;
   assert_contains "multifield equality map records binary output binding"
-    {|"bindingKind": "binary-op-output"|} ir_source_map_content;
+    {|"bindingKind": "binary-op-output"|} official_text;
   assert_contains "multifield equality map records bytes32 field widths"
-    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 1, 31 ]|} official_text;
   assert_contains "multifield equality map records binary source opcode"
-    {|"wireOpcode": "wire.expr.binary-op"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.binary-op"|} official_text
 
 let test_midnight_official_irsource_blocks_mismatched_bytes_equality _ =
   let source_ref instruction_id =
@@ -29078,8 +28924,10 @@ let test_midnight_official_irsource_lowers_remaining_comparison_spellings _ =
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "remaining comparisons official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "remaining comparisons irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "remaining comparisons irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "remaining comparisons irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "remaining comparisons records less-or-equal"
     {|"operatorKind": "less-or-equal"|} official_text;
   assert_contains "remaining comparisons records greater-or-equal"
@@ -29136,8 +28984,10 @@ let test_midnight_official_irsource_lowers_constant_uint_arithmetic _ =
           ~circuit ir_source_result
         |> Cabol_midnight.Midnight_ir.pp_json
       in
-      assert_contains (case_id ^ " constant arithmetic irsource is ready")
-        {|"internalShapeReady": true|} ir_source_validation;
+      assert_contains (case_id ^ " constant arithmetic irsource is not ready (pure)")
+        {|"internalShapeReady": false|} ir_source_validation;
+      assert_contains (case_id ^ " constant arithmetic records purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
       assert_contains (case_id ^ " constant arithmetic has no proof inputs")
         {|"numInputs": 0|} ir_source_validation;
       assert_contains (case_id ^ " constant arithmetic emits folded immediate")
@@ -29195,8 +29045,10 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-CONSTANT-ARITHMETIC.
     {|"wireOpcode": "wire.expr.uint-literal"|} official_text;
   assert_contains "source constant arithmetic official text records folded value"
     {|"literalValue": 3|} official_text;
-  assert_contains "source constant arithmetic irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source constant arithmetic irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source constant arithmetic irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source constant arithmetic records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
   assert_contains "source constant arithmetic records literal binding"
@@ -29254,8 +29106,10 @@ END CONTRACT OFFICIAL-IRSOURCE-GUARDED-UINT-INCREMENT.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "guarded uint increment official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "guarded uint increment irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "guarded uint increment irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "guarded uint increment irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "guarded uint increment records one public input"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains "guarded uint increment records range guard disjunction"
@@ -29324,8 +29178,10 @@ END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-INCREMENT.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "wide guarded uint increment official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "wide guarded uint increment irsource is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "wide guarded uint increment irsource is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "wide guarded uint increment irsource records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "wide guarded uint increment records one public input"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains "wide guarded uint increment records upper guard"
@@ -29385,8 +29241,10 @@ END CONTRACT OFFICIAL-IRSOURCE-GUARDED-UINT-DECREMENT.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "guarded uint decrement official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "guarded uint decrement irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "guarded uint decrement irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "guarded uint decrement irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "guarded uint decrement records one public input"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains "guarded uint decrement records range guard disjunction"
@@ -29451,8 +29309,11 @@ let assert_guarded_uint_delta_source_lowers ~label ~filename ~source
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains (label ^ " official text candidate is ready")
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains (label ^ " irsource candidate is ready")
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  (* Lane A: guarded-uint fixtures are pure (working storage only). *)
+  assert_contains (label ^ " irsource candidate is not ready (pure)")
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains (label ^ " records platform-unprovable blocker")
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains (label ^ " records one public input")
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains (label ^ " emits branch assertion")
@@ -29665,8 +29526,11 @@ let test_midnight_official_irsource_blocks_uint_arithmetic_policy _ =
          the instruction stream; add/constrain_bits emission is pinned
          structurally by the GR family tests over real CABOL. *)
       assert_contains
-        (case_id ^ " arithmetic lowers official irsource")
-        {|"internalShapeReady": true|} ir_source_validation;
+        (case_id ^ " arithmetic lowers official irsource but is not ready (pure)")
+        {|"internalShapeReady": false|} ir_source_validation;
+      assert_contains
+        (case_id ^ " arithmetic records purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
       assert_not_contains
         (case_id ^ " arithmetic pins range policy")
         "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
@@ -29757,8 +29621,10 @@ let test_midnight_official_irsource_lowers_field_scalar_equality _ =
           ~circuit ir_source_result
         |> Cabol_midnight.Midnight_ir.pp_json
       in
-      assert_contains (case_id ^ " field equality irsource is ready")
-        {|"internalShapeReady": true|} ir_source_validation;
+      assert_contains (case_id ^ " field equality irsource is not ready (pure)")
+        {|"internalShapeReady": false|} ir_source_validation;
+      assert_contains (case_id ^ " field equality records purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
       assert_contains (case_id ^ " field equality records two proof inputs")
         {|"numInputs": 2|} ir_source_validation;
       assert_contains (case_id ^ " field equality declares public inputs")
@@ -29910,8 +29776,10 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-EQUALITY.
     {|"wireOpcode": "wire.expr.binary-op"|} official_text;
   assert_contains "source field equality official text records equal operator"
     {|"operatorKind": "equal"|} official_text;
-  assert_contains "source field equality irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field equality irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source field equality irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source field equality records two proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
   assert_contains "source field equality records native field width"
@@ -29974,8 +29842,10 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-INEQUALITY.
     {|"wireOpcode": "wire.expr.binary-op"|} official_text;
   assert_contains "source field inequality official text records not-equal operator"
     {|"operatorKind": "not-equal"|} official_text;
-  assert_contains "source field inequality irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field inequality irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source field inequality irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source field inequality records two proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
   assert_contains "source field inequality records native field width"
@@ -30113,8 +29983,10 @@ END CONTRACT OFFICIAL-IRSOURCE-CONSTANT-BYTES-CONCAT.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "constant concat official text records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
-  assert_contains "constant concat irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "constant concat irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "constant concat irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "constant concat irsource records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
   assert_contains "constant concat irsource emits folded bytes"
@@ -30128,22 +30000,14 @@ END CONTRACT OFFICIAL-IRSOURCE-CONSTANT-BYTES-CONCAT.
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let _ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] ->
-        assert_equal "direct-zkir/official-text/join_values.ir-source-v2.zkir.map.json"
-          path;
-        (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one constant concat irsource map file, got %d"
-             (List.length rows))
-  in
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"constant concat emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "constant concat row keeps irsource candidate map path" "direct-zkir/official-text/join_values.ir-source-v2.zkir.map.json" official_text;
   assert_contains "constant concat map records concat output binding"
-    {|"bindingKind": "bytes-concat-output"|} ir_source_map_content;
+    {|"bindingKind": "bytes-concat-output"|} official_text;
   assert_contains "constant concat map records bytes5 output width"
-    {|"fieldByteWidths": [ 5 ]|} ir_source_map_content
+    {|"fieldByteWidths": [ 5 ]|} official_text
 
 let test_midnight_official_irsource_lowers_mixed_constant_public_bytes_concat _ =
   let source =
@@ -30187,8 +30051,10 @@ END CONTRACT OFFICIAL-IRSOURCE-MIXED-CONSTANT-PUBLIC-BYTES-CONCAT.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "mixed concat official text records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
-  assert_contains "mixed concat irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "mixed concat irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "mixed concat irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "mixed concat irsource records byte-split proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
   assert_contains "mixed concat emits constant A byte"
@@ -30255,8 +30121,10 @@ END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-LOCAL-PUBLIC-BYTES-CONCAT.
     {|"wireOpcode": "wire.expr.function-call"|} official_text;
   assert_contains "identity local concat records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
-  assert_contains "identity local concat irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "identity local concat irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "identity local concat irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "identity local concat irsource records split proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
   assert_contains "identity local concat records public byte-split input"
@@ -30340,8 +30208,10 @@ END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-CONCAT-CANONICAL-CONSUMER.
     {|"wireOpcode": "wire.expr.function-call"|} official_text;
   assert_contains "canonical consumer concat records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
-  assert_contains "canonical consumer concat irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "canonical consumer concat irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "canonical consumer concat irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "canonical consumer concat records split proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
   assert_contains "canonical consumer concat records public byte-split input"
@@ -30862,8 +30732,11 @@ let ready_ir_source_text_and_map_for_encoder_input label expected_num_inputs
       ~circuit ir_source_result
     |> Cabol_midnight.Midnight_ir.pp_json
   in
-  assert_contains (label ^ " irsource candidate is ready")
-    {|"internalShapeReady": true|} ir_source_validation;
+  (* Lane A: vector fixtures are pure — not Ready, purity blocker. *)
+  assert_contains (label ^ " irsource candidate is not ready (pure)")
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains (label ^ " records platform-unprovable blocker")
+    "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
   assert_contains (label ^ " irsource records expected input count")
     (Printf.sprintf {|"numInputs": %d|} expected_num_inputs)
     ir_source_validation;
@@ -31078,8 +30951,10 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-SCALAR-IDENTITY.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "source boolean scalar official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "source boolean scalar irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source boolean scalar irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source boolean scalar irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source boolean scalar records input count"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains "source boolean scalar records function call opcode"
@@ -31135,8 +31010,10 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-VALUE-INITIALIZER.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "source boolean value initializer official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "source boolean value initializer irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source boolean value initializer irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source boolean value initializer irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source boolean value initializer records zero inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
   assert_contains "source boolean value initializer records source flag"
@@ -31163,8 +31040,10 @@ let test_midnight_official_irsource_lowers_source_boolean_occurs_vectors _ =
     let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
     assert_contains (label ^ " official text candidate is ready")
       {|"status": "official-text-candidate-ready"|} official_text;
-    assert_contains (label ^ " irsource candidate is ready")
-      {|"officialIrSourceJsonCandidateReady": true|} official_text;
+    assert_contains (label ^ " irsource candidate is not ready (pure)")
+      {|"officialIrSourceJsonCandidateReady": false|} official_text;
+    assert_contains (label ^ " records platform-unprovable blocker")
+      "official-irsource-pure-circuit-platform-unprovable" official_text;
     assert_contains (label ^ " records expected input count")
       (Printf.sprintf {|"officialIrSourceJsonCandidateNumInputs": %d|}
          input_count)
@@ -31604,49 +31483,36 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-CONSTANT.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "uint constant official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "uint constant irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  (* Lane A: pure circuits fail closed (not Ready + purity blocker,
+     no keygen-able candidate files); the candidate JSON/map stay
+     embedded in the official-text rows, so content assertions move
+     to official_text with identical snippets. *)
+  assert_contains "uint constant irsource candidate is not ready"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "uint constant irsource records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "uint constant irsource records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
   assert_not_contains "uint constant no longer blocks constant type"
     "official-irsource-constant-type-unsupported" official_text;
-  let ir_source_files =
-    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
-  in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one uint constant irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  assert_equal ~msg:"uint constant emits no irsource candidate files" []
+    (Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir);
+  assert_equal ~msg:"uint constant emits no irsource candidate map files" []
+    (Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir);
+  assert_contains "uint constant row keeps irsource candidate path"
+    {|"officialIrSourceJsonCandidatePath": "direct-zkir/official-text/run.ir-source-v2.zkir"|}
+    official_text;
+  assert_contains "uint constant row keeps irsource candidate map path"
+    {|"direct-zkir/official-text/run.ir-source-v2.zkir.map.json"|} official_text;
   assert_contains "uint constant irsource emits fixed uint literal"
     {|"op": "load_imm", "imm": "0100000000000000"|}
-    ir_source_content;
+    official_text;
   assert_contains "uint constant irsource emits output"
-    {|"op": "output"|} ir_source_content;
-  let ir_source_map_files =
-    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
-  in
-  let _ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] ->
-        assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-          path;
-        (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one uint constant irsource map file, got %d"
-             (List.length rows))
-  in
+    {|"op": "output"|} official_text;
   assert_contains "uint constant map records constant binding"
-    {|"bindingKind": "constant"|} ir_source_map_content;
+    {|"bindingKind": "constant"|} official_text;
   assert_contains "uint constant map records uint64 width"
-    {|"fieldByteWidths": [ 8 ]|} ir_source_map_content
+    {|"fieldByteWidths": [ 8 ]|} official_text
 
 let test_midnight_official_irsource_lowers_field_constant_wire _ =
   let source =
@@ -31677,8 +31543,10 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-CONSTANT.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "field constant official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "field constant irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field constant irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "field constant irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "field constant irsource records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
   assert_not_contains "field constant no longer blocks constant type"
@@ -31688,42 +31556,28 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-CONSTANT.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one field constant irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"field constant emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "field constant row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "field constant irsource emits literal load"
-    {|"op": "load_imm"|} ir_source_content;
+    {|"op": "load_imm"|} official_text;
   assert_contains "field constant irsource emits fixed field literal"
     {|"imm": "2A00000000000000000000000000000000000000000000000000000000000000"|}
-    ir_source_content;
+    official_text;
   assert_contains "field constant irsource emits output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let _ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] ->
-        assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-          path;
-        (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one field constant irsource map file, got %d"
-             (List.length rows))
-  in
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"field constant emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "field constant row keeps irsource candidate map path" "direct-zkir/official-text/run.ir-source-v2.zkir.map.json" official_text;
   assert_contains "field constant map records constant binding"
-    {|"bindingKind": "constant"|} ir_source_map_content;
+    {|"bindingKind": "constant"|} official_text;
   assert_contains "field constant map records native field width"
-    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content
+    {|"fieldByteWidths": [ 32 ]|} official_text
 
 let test_midnight_official_irsource_lowers_field_literal_assignment _ =
   let source =
@@ -31759,8 +31613,10 @@ END CONTRACT OFFICIAL-IRSOURCE-FIELD-LITERAL.
     {|"wireOpcode": "wire.expr.uint-literal"|} official_text;
   assert_contains "field literal records field expression type"
     {|"expressionType": "Field"|} official_text;
-  assert_contains "field literal irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field literal irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "field literal irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "field literal records literal binding"
     {|"bindingKind": "field-literal-output"|} official_text;
   assert_contains "field literal records native field width"
@@ -31804,8 +31660,10 @@ END CONTRACT OFFICIAL-IRSOURCE-BYTE-CONSTANT.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "byte constant official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "byte constant irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "byte constant irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "byte constant irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "byte constant irsource records zero proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
   assert_not_contains "byte constant no longer blocks constant type"
@@ -31815,40 +31673,26 @@ END CONTRACT OFFICIAL-IRSOURCE-BYTE-CONSTANT.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one byte constant irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"byte constant emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "byte constant row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "byte constant irsource emits fixed bytes literal"
     {|"op": "load_imm", "imm": "48454C4C4F"|}
-    ir_source_content;
+    official_text;
   assert_contains "byte constant irsource emits output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let _ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] ->
-        assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-          path;
-        (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one byte constant irsource map file, got %d"
-             (List.length rows))
-  in
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"byte constant emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "byte constant row keeps irsource candidate map path" "direct-zkir/official-text/run.ir-source-v2.zkir.map.json" official_text;
   assert_contains "byte constant map records constant binding"
-    {|"bindingKind": "constant"|} ir_source_map_content;
+    {|"bindingKind": "constant"|} official_text;
   assert_contains "byte constant map records bytes5 width"
-    {|"fieldByteWidths": [ 5 ]|} ir_source_map_content
+    {|"fieldByteWidths": [ 5 ]|} official_text
 
 let test_midnight_official_irsource_blocks_pad_bytes_literal_width_mismatch _ =
   let source_ref =
@@ -32121,17 +31965,23 @@ let test_midnight_official_irsource_lowers_boolean_constant_wire _ =
   let ir_source_validation =
     ir_source_validation_for_encoder_input encoder_input
   in
-  assert_contains "boolean constant irsource is ready"
-    {|"internalShapeReady": true|} ir_source_validation;
+  (* Lane A: pure (ledger-free) circuits fail closed — not Ready, with
+     the platform-unprovable blocker — while text IR stays emittable. *)
+  assert_contains "boolean constant irsource is not ready"
+    {|"internalShapeReady": false|} ir_source_validation;
   assert_contains "boolean constant has zero proof inputs"
     {|"numInputs": 0|} ir_source_validation;
-  assert_contains "boolean constant has no blockers" {|"blockers": []|}
-    ir_source_validation;
+  assert_contains "boolean constant records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
   let _circuit, ir_source_result =
     ir_source_candidate_for_encoder_input encoder_input
   in
-  assert_bool "boolean constant candidate should be ready"
-    ir_source_result.Cabol_midnight.Direct_zkir_emit.ir_source_ready;
+  assert_bool "boolean constant candidate should not be ready"
+    (not ir_source_result.Cabol_midnight.Direct_zkir_emit.ir_source_ready);
+  assert_equal
+    ~msg:"boolean constant candidate carries only the purity blocker"
+    [ "official-irsource-pure-circuit-platform-unprovable" ]
+    ir_source_result.Cabol_midnight.Direct_zkir_emit.ir_source_blockers;
   assert_contains "boolean constant emits true immediate"
     {|"op": "load_imm", "imm": "01"|}
     ir_source_result.ir_source_text;
@@ -32292,10 +32142,12 @@ let test_midnight_official_irsource_lowers_conditional_expression _ =
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "conditional official text records conditional opcode"
     {|"wireOpcode": "wire.expr.conditional"|} official_text;
-  assert_contains "conditional irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "conditional irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "conditional irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "conditional irsource records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "choose_bytes" ]|}
+    {|"officialIrSourceJsonCandidateCircuits": []|}
     official_text;
   assert_contains "conditional irsource records scalarized input count"
     {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
@@ -32305,42 +32157,29 @@ let test_midnight_official_irsource_lowers_conditional_expression _ =
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one conditional irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"conditional emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "conditional row keeps irsource candidate path" "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir" official_text;
   assert_contains "conditional irsource emits conditional selects"
-    {|"op": "cond_select"|} ir_source_content;
+    {|"op": "cond_select"|} official_text;
   assert_contains "conditional irsource emits public outputs"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one conditional irsource map file, got %d"
-             (List.length rows))
-  in
-  assert_equal
-    "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"conditional emits no irsource candidate map files" []
+    ir_source_map_files;
+  assert_contains "conditional row keeps irsource candidate map path" "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir.map.json" official_text;
   assert_contains "conditional map records conditional output binding"
-    {|"bindingKind": "conditional-output"|} ir_source_map_content;
+    {|"bindingKind": "conditional-output"|} official_text;
   assert_contains "conditional map records assignment output binding"
-    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+    {|"bindingKind": "assignment-output"|} official_text;
   assert_contains "conditional map records bytes32 chunking"
-    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
+    {|"fieldByteWidths": [ 1, 31 ]|} official_text;
   assert_contains "conditional map records conditional source opcode"
-    {|"wireOpcode": "wire.expr.conditional"|} ir_source_map_content
+    {|"wireOpcode": "wire.expr.conditional"|} official_text
 
 let conditional_encoder_input ?(contract = "CONDITIONAL-EXPRESSION")
     ?(circuit = "conditional_fixture")
@@ -32479,13 +32318,14 @@ let assert_conditional_candidate_ready label encoder_input expected_num_inputs =
   let ir_source_validation =
     ir_source_validation_for_encoder_input encoder_input
   in
-  assert_contains (label ^ " conditional candidate is ready")
-    {|"internalShapeReady": true|} ir_source_validation;
+  (* Lane A: conditional fixtures are pure — not Ready, purity blocker. *)
+  assert_contains (label ^ " conditional candidate is not ready (pure)")
+    {|"internalShapeReady": false|} ir_source_validation;
   assert_contains (label ^ " conditional has expected input count")
     (Printf.sprintf {|"numInputs": %d|} expected_num_inputs)
     ir_source_validation;
-  assert_contains (label ^ " conditional has no blockers")
-    {|"blockers": []|} ir_source_validation
+  assert_contains (label ^ " conditional records purity blocker")
+    "official-irsource-pure-circuit-platform-unprovable" ir_source_validation
 
 let test_midnight_official_irsource_lowers_scalar_conditional_rows _ =
   let boolean_encoder_input =
@@ -33402,7 +33242,9 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   assert_contains "witness-only official text records host call opcode"
     {|"wireOpcode": "wire.host-call"|} official_text;
   assert_contains "witness-only IrSource candidate is staged"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "witness-only IrSource candidate records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   (* Lane S: num_inputs covers the public input leg only; the witness
      arrives via transcript PrivateInput ops. *)
   assert_contains "witness-only IrSource records private input count"
@@ -33437,47 +33279,43 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
     {|"wire.host-call-official-text-unsupported"|} official_text;
   assert_contains "witness-only lowering records byte scalarization"
     {|"returningFieldByteWidths": [ 1, 31 ]|} official_text;
-  assert_bool "witness-only official IrSource sidecar exists"
-    (Sys.file_exists
-       (Filename.concat dir
-          "direct-zkir/official-text/run.ir-source-v2.zkir"));
-  assert_bool "witness-only official IrSource map sidecar exists"
-    (Sys.file_exists
-       (Filename.concat dir
-          "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"));
-  let official_ir_source =
-    read_file
-      (Filename.concat dir "direct-zkir/official-text/run.ir-source-v2.zkir")
-  in
+  (* Lane A: witness-only circuits are platform-unprovable — no
+     keygen-able sidecar files; the candidate JSON/map stay embedded
+     in the official-text rows, so content assertions move there. *)
+  assert_bool "witness-only official IrSource sidecar withheld"
+    (not
+       (Sys.file_exists
+          (Filename.concat dir
+             "direct-zkir/official-text/run.ir-source-v2.zkir")));
+  assert_bool "witness-only official IrSource map sidecar withheld"
+    (not
+       (Sys.file_exists
+          (Filename.concat dir
+             "direct-zkir/official-text/run.ir-source-v2.zkir.map.json")));
   assert_contains "witness-only IrSource scalarizes witness input"
-    {|"num_inputs": 0|} official_ir_source;
+    {|"num_inputs": 0|} official_text;
   (* Lane S: guard occupies var 0; the transcript witness binds at 1-2. *)
   assert_contains "witness-only IrSource constrains first private chunk"
     {|"op": "constrain_bits", "var": 1, "bits": 8|}
-    official_ir_source;
+    official_text;
   assert_contains "witness-only IrSource constrains second private chunk"
     {|"op": "constrain_bits", "var": 2, "bits": 248|}
-    official_ir_source;
+    official_text;
   assert_not_contains "witness-only IrSource does not declare public inputs"
-    {|"op": "declare_pub_input"|} official_ir_source;
+    {|"op": "declare_pub_input"|} official_text;
   assert_not_contains "witness-only IrSource does not skip public inputs"
-    {|"op": "pi_skip"|} official_ir_source;
-  let official_ir_source_map =
-    read_file
-      (Filename.concat dir
-         "direct-zkir/official-text/run.ir-source-v2.zkir.map.json")
-  in
+    {|"op": "pi_skip"|} official_text;
   assert_contains "witness-only IrSource map remains candidate"
-    {|"candidateIsOfficialZkir": false|} official_ir_source_map;
+    {|"candidateIsOfficialZkir": false|} official_text;
   assert_contains "witness-only IrSource map records private binding"
     {|"bindingKind": "witness-callback-return-private-input"|}
-    official_ir_source_map;
+    official_text;
   assert_contains "witness-only IrSource map preserves witness role"
-    {|"role": "witness"|} official_ir_source_map;
+    {|"role": "witness"|} official_text;
   assert_contains "witness-only IrSource map records private indices"
-    {|"fieldIndices": [ 1, 2 ]|} official_ir_source_map;
+    {|"fieldIndices": [ 1, 2 ]|} official_text;
   assert_contains "witness-only IrSource map records private byte widths"
-    {|"fieldByteWidths": [ 1, 31 ]|} official_ir_source_map;
+    {|"fieldByteWidths": [ 1, 31 ]|} official_text;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -37191,8 +37029,10 @@ let test_midnight_official_irsource_lowers_branch_working_assignment_merge _ =
   let official_text =
     Cabol_midnight.Direct_zkir_emit.render_official_text ir
   in
-  assert_contains "branch working merge official text is IrSource-ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "branch working merge official text is not IrSource-ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "branch working merge official text records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "branch working merge emits conditional selection"
     {|"op": "cond_select"|} official_text;
   assert_contains "branch working merge binds merged working value"
@@ -37250,8 +37090,10 @@ END CONTRACT BRANCH-WORKING-ASSIGNMENT-MERGE-WITH-DISPLAY.
   let official_text =
     Cabol_midnight.Direct_zkir_emit.render_official_text ir
   in
-  assert_contains "branch working merge with display is IrSource-ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "branch working merge with display is not IrSource-ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "branch working merge with display records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "branch working merge with display emits selection"
     {|"op": "cond_select"|} official_text;
   assert_contains "branch working merge with display binds merged value"
@@ -37307,8 +37149,10 @@ END CONTRACT BRANCH-WORKING-ASSIGNMENT-SELF-MERGE.
   let official_text =
     Cabol_midnight.Direct_zkir_emit.render_official_text ir
   in
-  assert_contains "self-referential branch working merge is IrSource-ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "self-referential branch working merge is not IrSource-ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "self-referential branch working merge records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "self-referential branch working merge emits selection"
     {|"op": "cond_select"|} official_text;
   assert_contains "self-referential branch working merge binds merged value"
@@ -40571,8 +40415,10 @@ END CONTRACT SOURCE-FIXED-BYTE-INDEX-HANDOFF.
     {|"wireOpcode": "wire.expr.index-access"|} official_text;
   assert_contains "source fixed byte index official text records receiver type"
     {|"receiverType": "Bytes<5>"|} official_text;
-  assert_contains "source fixed byte index irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source fixed byte index irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source fixed byte index irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source fixed byte index records scalarized inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
   assert_not_contains "source fixed byte index avoids receiver type blocker"
@@ -40584,53 +40430,26 @@ END CONTRACT SOURCE-FIXED-BYTE-INDEX-HANDOFF.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one source fixed byte index irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"source fixed byte index emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "source fixed byte index row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "source fixed byte index emits range checks"
-    {|"op": "less_than"|} ir_source_content;
+    {|"op": "less_than"|} official_text;
   assert_contains "source fixed byte index emits range assertions"
-    {|"op": "assert"|} ir_source_content;
+    {|"op": "assert"|} official_text;
   assert_contains "source fixed byte index emits equality checks"
-    {|"op": "test_eq"|} ir_source_content;
+    {|"op": "test_eq"|} official_text;
   assert_contains "source fixed byte index emits selected byte muxes"
-    {|"op": "cond_select"|} ir_source_content;
+    {|"op": "cond_select"|} official_text;
   assert_contains "source fixed byte index emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one source fixed byte index map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "source fixed byte index map records byte-split input"
-    {|"bindingKind": "public-input-byte-split"|} ir_source_map_content;
-  assert_contains "source fixed byte index map records byte split widths"
-    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
-    ir_source_map_content;
-  assert_contains "source fixed byte index map records output binding"
-    {|"bindingKind": "index-access-output"|} ir_source_map_content;
-  assert_contains "source fixed byte index map records output width"
-    {|"fieldByteWidths": [ 1 ]|} ir_source_map_content;
-  assert_contains "source fixed byte index map records source opcode"
-    {|"wireOpcode": "wire.expr.index-access"|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"source fixed byte index map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_source_linkage_occurs_contains_lowers_to_direct_handoff _ =
   let source =
     {|
@@ -40822,8 +40641,10 @@ END CONTRACT SOURCE-LINKAGE-OCCURS-INDEX-HANDOFF.
     {|"receiverVectorElementType": "Bytes<32>"|} official_text;
   assert_contains "source linkage OCCURS index official text records vector length"
     {|"receiverVectorLength": 3|} official_text;
-  assert_contains "source linkage OCCURS index irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source linkage OCCURS index irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source linkage OCCURS index irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source linkage OCCURS index records scalarized inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 7|} official_text;
   assert_not_contains "source linkage OCCURS index avoids vector type blocker"
@@ -40840,49 +40661,26 @@ END CONTRACT SOURCE-LINKAGE-OCCURS-INDEX-HANDOFF.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one source vector index irsource file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"source vector index emits no irsource candidate files" []
+    ir_source_files;
+  assert_contains "source vector index row keeps irsource candidate path" "direct-zkir/official-text/run.ir-source-v2.zkir" official_text;
   assert_contains "source linkage OCCURS index emits range checks"
-    {|"op": "less_than"|} ir_source_content;
+    {|"op": "less_than"|} official_text;
   assert_contains "source linkage OCCURS index emits range assertions"
-    {|"op": "assert"|} ir_source_content;
+    {|"op": "assert"|} official_text;
   assert_contains "source linkage OCCURS index emits equality checks"
-    {|"op": "test_eq"|} ir_source_content;
+    {|"op": "test_eq"|} official_text;
   assert_contains "source linkage OCCURS index emits selected field muxes"
-    {|"op": "cond_select"|} ir_source_content;
+    {|"op": "cond_select"|} official_text;
   assert_contains "source linkage OCCURS index emits public output"
-    {|"op": "output"|} ir_source_content;
+    {|"op": "output"|} official_text;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf
-             "expected one source vector index map file, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "source linkage OCCURS index map records output binding"
-    {|"bindingKind": "index-access-output"|} ir_source_map_content;
-  assert_contains "source linkage OCCURS index map records vector chunks"
-    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
-    ir_source_map_content;
-  assert_contains "source linkage OCCURS index map records source opcode"
-    {|"wireOpcode": "wire.expr.index-access"|} ir_source_map_content
-
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"source vector index map file emits no irsource candidate map files" []
+    ir_source_map_files
 let test_midnight_source_perform_varying_static_lowers_to_direct_handoff _ =
   let source =
     {|
@@ -43032,10 +42830,12 @@ END CONTRACT PURE-UNIT-DIRECT-ARTIFACT.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "unit official text records return-unit opcode"
     {|"wireOpcode": "wire.return-unit"|} official_text;
-  assert_contains "unit irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "unit irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "unit irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "unit irsource records candidate circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "unit irsource has no proof inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
   assert_contains "unit irsource emits no instructions"
@@ -43045,39 +42845,15 @@ END CONTRACT PURE-UNIT-DIRECT-ARTIFACT.
   let ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let ir_source_path, ir_source_content =
-    match ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one unit irsource sidecar, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
-    ir_source_path;
-  assert_ir_version "unit irsource uses env-pinned IR JSON version"
-    ir_source_content;
-  assert_contains "unit irsource declares zero proof inputs"
-    {|"num_inputs": 0|} ir_source_content;
-  assert_contains "unit irsource instruction list is empty"
-    {|"instructions": []|} ir_source_content;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"unit irsource sidecar emits no irsource candidate files" []
+    ir_source_files;
   let ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let ir_source_map_path, ir_source_map_content =
-    match ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one unit irsource map sidecar, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
-    ir_source_map_path;
-  assert_contains "unit irsource map has empty memory layout"
-    {|"memoryLayout": []|} ir_source_map_content;
-  assert_contains "unit irsource map has no emitted instruction mappings"
-    {|"instructionMappings": []|} ir_source_map_content;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"unit irsource map sidecar emits no irsource candidate map files" []
+    ir_source_map_files;
   let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
   assert_contains "unit direct raw preview is ready"
     {|"status": "raw-preview-ready"|} direct_raw_preview;
@@ -43429,47 +43205,55 @@ END CONTRACT PURE-REJECT-DIRECT-ARTIFACT.
   assert_contains "reject official text carries reject reason"
     {|"reason": "ZERO INPUT"|} official_text;
   assert_contains "reject official text stages IrSource candidate"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "reject official text IrSource candidate records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "reject official text records IrSource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "check" ]|} official_text;
-  assert_contains "reject official text has no IrSource blockers"
-    {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
+  assert_contains "reject official text records IrSource purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   let official_ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let official_ir_source_path, official_ir_source_content =
-    match official_ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one reject IrSource sidecar, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/check.ir-source-v2.zkir"
-    official_ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"reject emits no irsource candidate files" []
+    official_ir_source_files;
+  assert_contains "reject row keeps irsource candidate path" "direct-zkir/official-text/check.ir-source-v2.zkir" official_text;
   assert_contains "reject IrSource lowers guard to assertion"
-    {|"op": "assert"|} official_ir_source_content;
+    {|"op": "assert"|} official_text;
+  (* Lane A: the candidate file is withheld for pure circuits; the absence
+     claims move to the embedded row candidate/map (same values the files
+     are printed from). Row metadata still names the source opcode. *)
+  let check_row =
+    find_json_with_string_field "reject official text rows" "compactName"
+      "check"
+      (json_list_field "circuits" (Yojson.Safe.from_string official_text))
+  in
+  let check_candidate =
+    match json_field "officialIrSourceJsonCandidate" check_row with
+    | (`Assoc _ as json) -> Cabol_midnight.Midnight_ir.pp_json json
+    | _ -> assert_failure "check candidate row has no IrSource JSON"
+  in
+  let check_candidate_map =
+    match json_field "officialIrSourceJsonCandidateMap" check_row with
+    | (`Assoc _ as json) -> Cabol_midnight.Midnight_ir.pp_json json
+    | _ -> assert_failure "check candidate row has no IrSource map"
+  in
   assert_not_contains "reject IrSource has no reject opcode"
-    "wire.reject" official_ir_source_content;
+    "wire.reject" check_candidate;
   let official_ir_source_map_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
   in
-  let official_ir_source_map_path, official_ir_source_map_content =
-    match official_ir_source_map_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one reject IrSource map sidecar, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/check.ir-source-v2.zkir.map.json"
-    official_ir_source_map_path;
+  (* Lane A: pure circuits emit no keygen-able candidate map files. *)
+  assert_equal ~msg:"reject emits no irsource candidate map files" []
+    official_ir_source_map_files;
+  assert_contains "reject row keeps irsource candidate map path" "direct-zkir/official-text/check.ir-source-v2.zkir.map.json" official_text;
   assert_contains "reject IrSource map ties assertion to branch"
-    {|"wireOpcode": "wire.branch"|} official_ir_source_map_content;
+    {|"wireOpcode": "wire.branch"|} official_text;
   assert_contains "reject IrSource map records assertion"
-    {|"op": "assert"|} official_ir_source_map_content;
+    {|"op": "assert"|} official_text;
   assert_not_contains "reject IrSource map skips reject instruction"
-    {|"wireOpcode": "wire.reject"|} official_ir_source_map_content;
+    {|"wireOpcode": "wire.reject"|} check_candidate_map;
   let official_text_files =
     Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
   in
@@ -43664,10 +43448,12 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
     {|"wireOpcode": "wire.display"|} official_text;
   assert_contains "display official text carries message input wire"
     {|"messageExpressionInputWireId": "wire-|} official_text;
-  assert_contains "display IrSource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
-  assert_contains "display IrSource has no blockers"
-    {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
+  assert_contains "display IrSource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "display IrSource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "display IrSource records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_not_contains "display avoids old IrSource blocker"
     "official-irsource-display-diagnostic-not-lowered" official_text;
   assert_not_contains "display avoids generic IrSource blocker"
@@ -43675,20 +43461,28 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
   let official_ir_source_files =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
   in
-  let official_ir_source_path, official_ir_source_content =
-    match official_ir_source_files with
-    | [ (_circuit, path, content) ] -> (path, content)
-    | rows ->
-        assert_failure
-          (Printf.sprintf "expected one display IrSource sidecar, got %d"
-             (List.length rows))
-  in
-  assert_equal "direct-zkir/official-text/trace.ir-source-v2.zkir"
-    official_ir_source_path;
+  (* Lane A: pure circuits emit no keygen-able candidate files. *)
+  assert_equal ~msg:"display emits no irsource candidate files" []
+    official_ir_source_files;
+  assert_contains "display row keeps irsource candidate path" "direct-zkir/official-text/trace.ir-source-v2.zkir" official_text;
   assert_contains "display IrSource still returns input value"
-    {|"op": "output"|} official_ir_source_content;
+    {|"op": "output"|} official_text;
+  (* Lane A: the candidate file is withheld for pure circuits; the absence
+     claim moves to the embedded row candidate (same value the file is
+     printed from). *)
+  let trace_candidate =
+    match
+      json_field "officialIrSourceJsonCandidate"
+        (find_json_with_string_field "display official text rows"
+           "compactName" "trace"
+           (json_list_field "circuits"
+              (Yojson.Safe.from_string official_text)))
+    with
+    | (`Assoc _ as json) -> Cabol_midnight.Midnight_ir.pp_json json
+    | _ -> assert_failure "trace candidate row has no IrSource JSON"
+  in
   assert_not_contains "display IrSource omits local diagnostic opcode"
-    "wire.display" official_ir_source_content;
+    "wire.display" trace_candidate;
   let official_text_files =
     Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
   in
@@ -45229,9 +45023,22 @@ let test_midnight_exec_schema_invariants _ =
    three loop families plus r7_inspect_tally left the skip set — their
    IrSource is Ready (dynamic Uint adds now lower exact-or-abort) and
    the per-family locks (persistent-hash counts, exec fail steps vs
-   IrSource asserts) hold. *)
+   IrSource asserts) hold.
+   Lane A: pure (platform-unprovable) circuits rejoin the skip set —
+   their candidates are refused, so no lock applies. *)
 let midnight_exec_crosscheck_skipped =
-  [ ("map_insert_abi", "update_balance") ]
+  [
+    ("field_public_return", "run");
+    ("map_insert_abi", "update_balance");
+    ("pure_hash_commitment", "commit");
+    ("r7_dyn_if_defer", "run");
+    ("r7_dyn_until", "run");
+    ("r7_dyn_varying", "run");
+    ("r7_inspect_replacing", "run");
+    ("r7_inspect_tally", "run");
+    ("scalar_public_return", "identity");
+    ("vector_boundary", "run");
+  ]
 
 let rec exec_count_steps predicate steps =
   List.fold_left
@@ -51338,8 +51145,10 @@ let test_midnight_source_evaluate_lowers_to_direct_handoff _ =
   assert_contains "source EVALUATE raw artifact keeps binary opcode"
     "encode.expr.binary-op" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source EVALUATE IrSource is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source EVALUATE IrSource is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source EVALUATE IrSource records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source EVALUATE IrSource keeps branch opcode"
     {|"wireOpcode": "wire.branch"|} official_text;
   assert_contains "source EVALUATE IrSource emits conditional selection"
@@ -51398,8 +51207,10 @@ END CONTRACT EVALUATE-MISSING-OTHER-DIRECT-HANDOFF.
   let official_text =
     Cabol_midnight.Direct_zkir_emit.render_official_text ir
   in
-  assert_contains "source EVALUATE missing OTHER is IrSource-ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source EVALUATE missing OTHER is not IrSource-ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source EVALUATE missing OTHER records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source EVALUATE missing OTHER emits branch selection"
     {|"op": "cond_select"|} official_text;
   assert_contains "source EVALUATE missing OTHER binds selected working result"
@@ -54167,8 +53978,10 @@ END CONTRACT INSPECT-REPLACING-DIRECT-HANDOFF.
   let official_text =
     Cabol_midnight.Direct_zkir_emit.render_official_text ir
   in
-  assert_contains "source inspect replacing irsource candidate is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source inspect replacing irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source inspect replacing irsource candidate records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   (* R7 unroller fix: generation-keyed plan identity splits the shared
      text_data row (used pre-INSPECT by slices and post-INSPECT by the
      return) into per-generation rows. The byte-split-only check now sees
@@ -54343,10 +54156,12 @@ END CONTRACT INSPECT-TALLYING-DIRECT-HANDOFF.
   assert_contains "source inspect tallying raw artifact keeps binary opcode"
     "encode.expr.binary-op" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source inspect tallying official text is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source inspect tallying official text is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source inspect tallying official text records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source inspect tallying records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "source inspect tallying emits byte comparisons"
     {|"op": "test_eq"|} official_text;
   assert_contains "source inspect tallying emits counter selections"
@@ -54671,10 +54486,12 @@ END CONTRACT RUNTIME-STRING-DIRECT-HANDOFF.
   assert_contains "source runtime STRING raw artifact keeps return opcode"
     "encode.return" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source runtime STRING official text is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source runtime STRING official text is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source runtime STRING official text records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source runtime STRING records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "source runtime STRING records delimiter input count"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains "source runtime STRING records constant source"
@@ -54800,8 +54617,10 @@ END CONTRACT STRING-POINTER-DIRECT-HANDOFF.
      range policy), and the pipeline refused loudly instead of
      emitting the stale fold. R7 GUARD-RANGE pins the range policy, so
      the genuinely dynamic add now emits under exact-or-abort. *)
-  assert_contains "source runtime STRING POINTER irsource is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source runtime STRING POINTER irsource is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source runtime STRING POINTER irsource records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_not_contains "source runtime STRING POINTER pins uint range policy"
     "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
     official_text;
@@ -56361,10 +56180,12 @@ END CONTRACT UNSTRING-DIRECT-HANDOFF.
   assert_contains "source UNSTRING raw artifact keeps reject opcode"
     "encode.reject" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source UNSTRING official text is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source UNSTRING official text is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source UNSTRING official text records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source UNSTRING records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "source UNSTRING records public source plus delimiter inputs"
     {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
   assert_contains "source UNSTRING records byte-split source input"
@@ -56484,10 +56305,12 @@ END CONTRACT UNSTRING-POINTER-DIRECT-HANDOFF.
   assert_contains "source UNSTRING POINTER raw artifact keeps return opcode"
     "encode.return" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source UNSTRING POINTER official text is ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source UNSTRING POINTER official text is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source UNSTRING POINTER official text records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source UNSTRING POINTER records irsource circuit"
-    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+    {|"officialIrSourceJsonCandidateCircuits": []|} official_text;
   assert_contains "source UNSTRING POINTER records pointer input count"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains "source UNSTRING POINTER records pointer range check"
@@ -56978,8 +56801,10 @@ END CONTRACT SEARCH-DIRECT-HANDOFF.
   assert_contains "source SEARCH raw artifact keeps binary opcode"
     "encode.expr.binary-op" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source SEARCH is IrSource-ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source SEARCH is not IrSource-ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source SEARCH records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "source SEARCH emits equality checks"
     {|"op": "test_eq"|} official_text;
   assert_contains "source SEARCH emits branch selection"
@@ -57053,8 +56878,10 @@ END CONTRACT SEARCH-EXPLICIT-VARYING-HANDOFF.
   assert_contains "explicit VARYING raw artifact is ready"
     {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "explicit VARYING SEARCH is IrSource-ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "explicit VARYING SEARCH is not IrSource-ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "explicit VARYING SEARCH records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "explicit VARYING SEARCH emits equality checks"
     {|"op": "test_eq"|} official_text;
   assert_contains "explicit VARYING SEARCH emits branch selection"
@@ -57152,8 +56979,10 @@ END CONTRACT SEARCH-ALL-DEFAULT-INDEX-HANDOFF.
   assert_contains "source SEARCH ALL raw artifact keeps assignment opcode"
     "encode.assign" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "SEARCH ALL default index is IrSource-ready"
-    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "SEARCH ALL default index is not IrSource-ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "SEARCH ALL default index records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "SEARCH ALL default index emits equality checks"
     {|"op": "test_eq"|} official_text;
   assert_contains "SEARCH ALL default index emits branch selection"
@@ -64852,10 +64681,18 @@ let test_defect_e20_witness_bytes64_split_only_num_inputs _ =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_json ~contract
       circuit
   in
+  (* Lane A: witness-only (no ledger wires) is platform-unprovable
+     (compactc proof:false) — not Ready — while the IR/json/map stay
+     emittable, as the assertions below verify. *)
   assert_bool
-    (Printf.sprintf "E-20 witness Bytes<64> split-only circuit stays ready (%s)"
+    (Printf.sprintf
+       "E-20 witness Bytes<64> split-only circuit is not ready (%s)"
        (String.concat " | " result.ir_source_blockers))
-    result.ir_source_ready;
+    (not result.ir_source_ready);
+  assert_equal
+    ~msg:"E-20 witness-only circuit carries the platform-unprovable blocker"
+    [ "official-irsource-pure-circuit-platform-unprovable" ]
+    result.ir_source_blockers;
   let ir_json =
     match result.ir_source_json with
     | None -> assert_failure "E-20 expected the ir source json"
@@ -65078,7 +64915,13 @@ let test_defect_e23_retry_pass_does_not_reemit_producers _ =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_json ~contract
       circuit
   in
-  assert_bool "E-23 fixture stays ready" result.ir_source_ready;
+  (* Lane A: the E-23 fixture is pure (working storage only) hence
+     platform-unprovable — not Ready — while the IR stays emittable
+     for the producer-count assertions below. *)
+  assert_bool "E-23 pure fixture is not ready" (not result.ir_source_ready);
+  assert_equal ~msg:"E-23 pure fixture carries the platform-unprovable blocker"
+    [ "official-irsource-pure-circuit-platform-unprovable" ]
+    result.ir_source_blockers;
   let ir_json =
     match result.ir_source_json with
     | None -> assert_failure "E-23 expected the ir source json"
@@ -66265,6 +66108,12 @@ let test_midnight_replay_schema_freeze_semantic_equality _ =
    harness, replay the produced artifact, and assert the frozen machine
    phase/code/outcome/gate fields — never human text. *)
 let test_midnight_replay_schema_freeze_generated_replay _ =
+  (* Lane A: the freeze subject needs a fully-successful tools compile,
+     which pure circuits can no longer produce (serializer refuses
+     platform-unprovable candidates; the gate fails closed). The pins
+     below are circuit-agnostic envelope strings, so the fixture moves
+     from pure_hash_commitment/commit to a minimal disclosed ledger
+     write (set_value) with identical coverage. *)
   let dir = make_temp_dir "cabol_midnight_freeze_generated" in
   let serializer = Filename.concat dir "fake-midnight-zkir-serializer" in
   let proof_tool = Filename.concat dir "fake-midnight-proof-tool" in
@@ -66279,8 +66128,8 @@ let test_midnight_replay_schema_freeze_generated_replay _ =
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"commit\",\"verified\":true}\n' > \"$6\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"verified\":true}\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n";
@@ -66288,7 +66137,19 @@ let test_midnight_replay_schema_freeze_generated_replay _ =
     Filename.concat dir "contract.midnight-replay-input.json"
   in
   write_text_file replay_input_path
-    (read_file (freeze_fixture_path "replay.valid.json"));
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"DISCLOSED-LEDGER-WRITE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_value\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_value\", \"value\": { \"integer\": \"7\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n";
   let serializer_config =
     Cabol_midnight.Backend.make_official_serializer_tool_config
       ~command:serializer ~version_arg:"--fake-version" ()
@@ -66309,7 +66170,8 @@ let test_midnight_replay_schema_freeze_generated_replay _ =
       ()
   in
   let program =
-    parse_midnight_golden "pure_hash_commitment" "pure_hash_commitment.cabol"
+    parse_source ~filename:"freeze_generated_ledger_write.cabol"
+      minimal_disclosed_ledger_write_source
   in
   let result =
     Cabol_midnight.Backend.compile_to_directory
@@ -70217,12 +70079,17 @@ let assert_fu1_emission name guard_code =
   let jbool field json =
     match r7_json_field field json with Some (`Bool b) -> b | _ -> false
   in
-  assert_equal ~msg:(name ^ " IrSource ready") true
+  (* Lane A: r7_dyn families are pure (stateless loops) hence
+     platform-unprovable — not Ready, carrying the purity blocker.
+     The source-shape guard pin above is orthogonal and unchanged. *)
+  assert_equal ~msg:(name ^ " IrSource not ready (pure)") false
     (jbool "officialIrSourceJsonCandidateReady" circuit);
   (match r7_json_field "officialIrSourceJsonCandidatePath" circuit with
   | Some (`String _) -> ()
   | _ -> assert_failure (name ^ " IrSource path missing"));
-  assert_equal ~msg:(name ^ " IrSource blockers empty") []
+  assert_equal
+    ~msg:(name ^ " IrSource carries the platform-unprovable blocker")
+    [ "official-irsource-pure-circuit-platform-unprovable" ]
     (fu1_jstrs "officialIrSourceJsonCandidateBlockers" circuit);
   assert_equal ~msg:(name ^ " text candidate ready") true
     (jbool "officialTextCandidateReady" circuit);
@@ -70296,8 +70163,11 @@ let test_fu1_observed_pointer_refused _ =
     | Some (`Bool b) -> b
     | _ -> false
   in
-  assert_equal ~msg:"observed pointer IrSource ready" true ready;
-  assert_equal ~msg:"observed pointer blockers empty" []
+  (* Lane A: working-storage-only fixture is pure — not Ready. *)
+  assert_equal ~msg:"observed pointer IrSource not ready (pure)" false ready;
+  assert_equal
+    ~msg:"observed pointer carries the platform-unprovable blocker"
+    [ "official-irsource-pure-circuit-platform-unprovable" ]
     (fu1_jstrs "officialIrSourceJsonCandidateBlockers" circuit);
   let rendered = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "observed pointer emits dynamic add" {|"op": "add"|} rendered;
@@ -71799,10 +71669,16 @@ let test_midnight_mzk_n_candidate_inputs _ =
       ~planned_circuits:[ "commit" ] ~midnight_abi text
   in
   let baseline = report_for [ base_row ] in
-  assert_bool "candidate baseline is ready"
-    baseline.Cabol_midnight.Backend.candidate_inputs_ready;
-  assert_equal ~msg:"candidate baseline status" "candidate-inputs-ready"
+  (* Lane A: the pure_hash_commitment baseline is platform-unprovable;
+     the serializer refuses it (invalid + stable not-ready code). The
+     mutation checks below still name their own codes alongside. *)
+  assert_bool "pure candidate baseline is refused"
+    (not baseline.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_equal ~msg:"candidate baseline status" "candidate-inputs-invalid"
     baseline.Cabol_midnight.Backend.candidate_input_status;
+  assert_bool "pure candidate baseline names irsource not-ready"
+    (List.mem "candidate-input-irsource-not-ready:commit"
+       baseline.Cabol_midnight.Backend.candidate_input_failures);
   let check ?pin_verified ?contract_pinned label mutate expected_code =
     let row = mutate base_row in
     let report = report_for ?pin_verified ?contract_pinned [ row ] in
@@ -73171,7 +73047,27 @@ let midnight_map_blocked_state_tests =
    (commit: text d7f8d21a… → bzkir 915bab14…) and the independent
    minor1/ implementation agreement — see the Lane X dossier. *)
 
+(* Lane A: ready (promotable) candidate sets. Pure families have no
+   ready candidates — the platform cannot prove them. *)
 let midnight_bzkir_expected_circuits =
+  [
+    ("privacy_bulletin_board", [ "clear_message"; "post_message" ]);
+    ("pure_hash_commitment", []);
+    ("scalar_public_return", []);
+    ("field_public_return", []);
+    ("ledger_group_leaf_read", [ "read_balance" ]);
+    ("ledger_read_abi", [ "read_status" ]);
+    ("disclosed_scalar_ledger_write", [ "set_counter" ]);
+    ("vector_boundary", []);
+    ("r7_inspect_replacing", []);
+    ("map_insert_abi", [ "update_balance" ]);
+  ]
+
+(* Lane A: encoder byte-correctness still covers every circuit shape,
+   including pure ones (the OCaml serializer is a pure encoder; the
+   refusal to PROMOTE pure candidates lives in the serializer report
+   and the per-compile gate, not in the encoder). *)
+let midnight_bzkir_encodable_circuits =
   [
     ("privacy_bulletin_board", [ "clear_message"; "post_message" ]);
     ("pure_hash_commitment", [ "commit" ]);
@@ -73304,7 +73200,7 @@ let midnight_package_executor_pins =
     ( "runner.mjs",
       "7cd38de2d3ade0cbb8d8c5265b8c426f6a22f1c36e07c214952fc87a831c315a" );
     ( "contract.mjs",
-      "1c0ca41c65b9e4d5888dd0fa60e90c088f9b9f5230e27484b6831d7b263bd9e2" );
+      "0a1c685f8c38f7e47032386ff7562f6b80ae6536f675abea2a9dd0a589a99758" );
   ]
 
 let test_midnight_lane_x_digest_probe _ =
@@ -73464,6 +73360,47 @@ let test_midnight_js_package_official_populates_proof_bundle _ =
   assert_contains "official package circuits trusted"
     {|"trustedForCurrentCompile": true|} info
 
+let test_midnight_managed_route_pure_circuit_compactc_parity _ =
+  (* Lane A M4b (delegation check, no new code): the managed route's
+     pure-circuit output carries compactc's own pure:true/proof:false
+     honesty. compactc 0.31.1 says commit is pure:true/proof:false
+     (committed reference fixture); our managed package must agree. *)
+  let program = parse_pure_hash_commitment () in
+  let output_dir = make_temp_dir "cabol_midnight_managed_pure_parity" in
+  let _result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
+      ~output_dir program
+  in
+  let info =
+    read_file (Filename.concat output_dir "compiler/contract-info.json")
+  in
+  let commit =
+    find_json_with_string_field "managed circuits" "compactName" "commit"
+      (json_list_field "circuits" (Yojson.Safe.from_string info))
+  in
+  assert_equal ~msg:"managed commit pure flag" (`Bool true)
+    (json_field "pure" commit);
+  assert_equal ~msg:"managed commit proof flag" (`Bool false)
+    (json_field "proof" commit);
+  assert_equal ~msg:"managed commit zkir unavailable" (`Bool false)
+    (json_field "available" (json_field "zkir" commit));
+  assert_equal ~msg:"managed commit untrusted" (`Bool false)
+    (json_field "trustedForCurrentCompile" commit);
+  let reference =
+    read_file
+      (project_file
+         "test/golden/midnight/pure_hash_commitment/managed-reference-compact-0.31.1/compiler/contract-info.json")
+  in
+  let ref_commit =
+    find_json_with_string_field "reference circuits" "name" "commit"
+      (json_list_field "circuits" (Yojson.Safe.from_string reference))
+  in
+  assert_equal ~msg:"reference commit pure flag" (`Bool true)
+    (json_field "pure" ref_commit);
+  assert_equal ~msg:"reference commit proof flag" (`Bool false)
+    (json_field "proof" ref_commit)
+
 
 let test_midnight_zkir_binary_serializer_matches_golden _ =
   let minor = midnight_bzkir_ir_minor () in
@@ -73485,6 +73422,16 @@ let test_midnight_zkir_binary_serializer_matches_golden _ =
         ~msg:(family ^ ": ready candidate set changed")
         (List.sort String.compare expected_circuits)
         ready;
+      let encodable =
+        match
+          List.find_opt
+            (fun (fam, _) -> String.equal fam family)
+            midnight_bzkir_encodable_circuits
+        with
+        | Some (_, circuits) -> circuits
+        | None ->
+            assert_failure (family ^ ": no encodable circuit list")
+      in
       List.iter
         (fun circuit ->
           let row =
@@ -73494,15 +73441,28 @@ let test_midnight_zkir_binary_serializer_matches_golden _ =
                    = Some circuit)
             |> Option.get
           in
+          (* Lane A: row candidate text is withheld for refused (pure)
+             circuits; the embedded candidate JSON is the same value
+             the text is printed from, so the encoder pins hold. *)
           let candidate =
             match
               midnight_bzkir_row_string
                 "officialIrSourceJsonCandidateText" row
             with
             | Some text -> text
-            | None ->
-                assert_failure
-                  (family ^ "/" ^ circuit ^ ": ready candidate has no text")
+            | None -> (
+                match row with
+                | `Assoc fields -> (
+                    match List.assoc_opt "officialIrSourceJsonCandidate" fields with
+                    | Some ((`Assoc _ as json)) ->
+                        Cabol_midnight.Midnight_ir.pp_json json
+                    | _ ->
+                        assert_failure
+                          (family ^ "/" ^ circuit
+                         ^ ": candidate has neither text nor JSON"))
+                | _ ->
+                    assert_failure
+                      (family ^ "/" ^ circuit ^ ": candidate row not an object"))
           in
           let bytes =
             match
@@ -73534,7 +73494,7 @@ let test_midnight_zkir_binary_serializer_matches_golden _ =
             ~msg:(family ^ "/" ^ circuit ^ ": bzkir sha256")
             expected_digest
             (Cabol_common.Sha256.hex_string bytes))
-        expected_circuits)
+        encodable)
     midnight_bzkir_expected_circuits;
   (* Synthetic vectors cover the 13 ops no golden family emits, every
      SCALE-compact arm, every alignment shape, and field-immediate edges
@@ -73729,6 +73689,8 @@ let suite =
          >:: test_midnight_official_direct_external_proof_tool_lifecycle;
          "proof output validates semantic value digests"
          >:: test_midnight_proof_output_validates_semantic_value_digests;
+         "proof output validates return value defects"
+         >:: test_midnight_proof_output_validates_return_value_defects;
          "proof output validates map ledger writes"
          >:: test_midnight_proof_output_validates_map_ledger_writes;
          "official serializer candidate input ABI preflight"
@@ -74976,6 +74938,8 @@ let suite =
          "midnight-js package emitted" >:: test_midnight_js_package_emitted;
          "midnight-js package official populates proof bundle"
          >:: test_midnight_js_package_official_populates_proof_bundle;
+         "managed route pure circuit compactc parity"
+         >:: test_midnight_managed_route_pure_circuit_compactc_parity;
        ]
 
 let () = run_test_tt_main suite

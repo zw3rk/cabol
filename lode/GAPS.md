@@ -34,7 +34,7 @@
   gate-side accordingly, then a full-harness-green run (further
   masked failures may sit behind this one).
 
-## 2026-10-02 Midnight backend marks platform-unprovable pure circuits provable — OPEN
+## 2026-10-02 Midnight backend marks platform-unprovable pure circuits provable — RESOLVED (2026-10-02, Lane A; commit: <controller fills on merge>)
 
 - **HIGH (artifact soundness, Midnight backend):** for a circuit with
   no ledger interactions (stateless/pure), the backend emits exec-ready
@@ -57,11 +57,18 @@
   The fail-closed per-compile gate (`official_direct_success`) does not
   cover the gap: its key link passes (keygen is pure crypto) and
   unprovability only manifests at `/check`.
-- **Fix shape (not implemented):** refuse keys / mark non-provable at
-  compile time for circuits with no transcript-producing operations
-  (compactc parity), so the failure surfaces at compile time instead of
-  `/check` time. Controller-owned; a lane is expected to be scheduled.
-- Also recorded as `lode/CURRENT-LIMITATIONS.md` §9.
+- **Fix (implemented, Lane A 2026-10-02, dossier
+  `lode/critical-review/midnight-pure-circuit-fail-closed-2026-10-02/`):**
+  predicate `not uses_ledger_wires` (transcript-grounded, upstream-cited);
+  pure circuits get `ir_source_ready=false` + blocker
+  `official-irsource-pure-circuit-platform-unprovable`, package
+  `pure:true/proof:false` partition (compactc parity), candidate files
+  withheld, runner never invoked (`blocked-before-artifact-generation`
+  cascade). Ledger-op circuits unaffected (M4a controls pinned); managed
+  route agrees with compactc reference (M4b). Midnight OUnit +
+  property harness green (see dossier EVIDENCE.md).
+- Also recorded as `lode/CURRENT-LIMITATIONS.md` §9 (platform truth kept;
+  backend note updated).
 
 ## 2026-10-01 property harness — generated-model-positive-renderers midnight LENGTH OF expectation fails at default seed — RESOLVED (2026-10-02, flip+verify LANE 6)
 
