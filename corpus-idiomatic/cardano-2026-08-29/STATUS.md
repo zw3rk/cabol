@@ -529,6 +529,12 @@ values; 18/18 wave commits inside the three campaign roots); T-27 disposition re
 - T-22-style wave gate PASSED (2026-10-02): 135/135 rows — digests match current bytes,
   parse exits reproduce (108 accepted-pending-route + 27 accepted parsed-clean), lane
   census w7-*/wave-cu-* 135/135, 27 units × 5 languages complete.
+- **Post-close gap analysis** (2026-10-02): `GAP-ANALYSIS-2026-10-02.md` in this campaign's
+  lode root — data-derived census of all 7,854 recorded limitation bullets, the five
+  per-language gap registers, the 86 remaining untranslated rows, the three capability
+  near-misses, open user decisions (R19, publication licensing, DEF-J-04, route landing),
+  residual record debt, and a P0–P3 family backlog (value algebra and redeemer payload
+  binding are P0).
 - **Campaign final: 770/770 artifacts accepted or accepted-pending-route across 154 units**
   (pilot + W1–W7). The close-package counts (Stage 10) are amended by this section: the
   15-row T-28 open-obligation set is RESOLVED (translated in W7); the 12 license-ruling
