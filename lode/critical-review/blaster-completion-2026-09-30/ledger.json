@@ -10,7 +10,7 @@
   "baselineRevision": "bbb008a4a669f4477c9a4f4ab2e53aa45c547d11",
   "baselineBranch": "integration/corpus-idiomatic-translation-20260917",
   "baselineProductClosed": "0/24",
-  "proofRevision": "7129ba9b35a9a796faf937be4006cc272df280b7",
+  "proofRevision": "5da5f524c8c7e27f073639ccbe8bf21c9cc6db79",
   "productClosedNow": "0/24",
   "interfacesFrozen": "interfaces-freeze.md v1.1 (2026-09-30)",
   "gates": {
