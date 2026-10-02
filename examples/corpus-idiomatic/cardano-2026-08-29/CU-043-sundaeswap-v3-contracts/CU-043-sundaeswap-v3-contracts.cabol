@@ -273,7 +273,7 @@
       * 223, 228).
       *
       * Net acceptance relation (CBL-28): on the minting
-      * subject, MintLP is exact; BurnPool is exact on the non-ada reserve leg (the ada branch folds every ada-policy asset into the lovelace slot, so the a-slot comparison is trivial/self-referential there) and exact on the named
+      * subject, MintLP is exact; BurnPool is exact on the named
       * mint entry and weaker on other entries; CreatePool is
       * exact on the non-ada reserve leg (the ada branch folds every ada-policy asset into the lovelace slot, so the a-slot comparison is trivial/self-referential there) and exact on the ordering, identity-derivation, token-name,
       * creation-fee, reserve, floor-sqrt, per-name-mint,

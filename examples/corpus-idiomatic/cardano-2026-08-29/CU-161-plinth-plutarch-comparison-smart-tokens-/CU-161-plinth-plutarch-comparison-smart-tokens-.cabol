@@ -129,9 +129,15 @@
       *     lengthInputIdxs, n < 1 rejects (the source's
       *     dropFast (n-1) never terminates for n-1 < 0); the
       *     redeemers-map entry at 0-based index n-1 must exist
-      *     and carry the Spending purpose tag 1; every later
-      *     entry's purpose tag must differ from 1; a missing
-      *     target entry rejects (phead of the dropped list).
+      *     and carry the Spending purpose tag 1; the immediately
+      *     following entry (0-based index n), if present, must not
+      *     carry the spend purpose tag 1 — the source's check
+      *     reads exactly one following entry (pelimList
+      *     head-of-tail, source:1029; the Plinth twin agrees,
+      *     ProgrammableLogicBasePlinth.hs:591-596); entries after
+      *     the immediate next one are unchecked, as in the
+      *     source; a missing target entry rejects (phead of the
+      *     dropped list).
       *     Step-counted walk in serialization order, the CU-083
       *     pattern.
       *
@@ -434,8 +440,14 @@
       *       source's dropFast (n-1) never terminates); the
       *       redeemers entry at 0-based index n-1 must exist and
       *       carry the Spending purpose tag 1 (pinned by the
-      *       source itself); every later entry's purpose tag must
-      *       differ from 1; a missing target rejects (head of the
+      *       source itself); the immediately following entry
+      *       (0-based index n), if present, must not carry the
+      *       spend purpose tag 1 — the source's check reads
+      *       exactly one following entry (pelimList head-of-tail,
+      *       source:1029; the Plinth twin agrees,
+      *       ProgrammableLogicBasePlinth.hs:591-596); entries
+      *       after the immediate next one are unchecked, as in
+      *       the source; a missing target rejects (head of the
       *       dropped list). Entries before the target are
       *       unchecked, as in the source.
            IF WS-LENGTH-INPUT-IDXS IS LESS THAN 1
