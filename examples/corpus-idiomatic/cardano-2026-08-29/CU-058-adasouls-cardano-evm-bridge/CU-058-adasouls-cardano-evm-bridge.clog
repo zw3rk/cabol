@@ -1,0 +1,102 @@
+% unit-id: CU-058-adasouls-cardano-evm-bridge
+% corpus-row: CC-0058
+% source-repo: https://github.com/AdaSouls/cardano-evm-bridge
+% source-commit: ade81ee7a9215f7aa09b32a56c8e934ff16eed98
+% source-path: validators/bridge.ak
+% source-sha256: 866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80
+% license: unknown
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0058-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% AdaSouls Cardano-EVM bridge (source bridge.ak): one Aiken spending
+% validator `bridge` (validators/bridge.ak:6, spend handler :7-21,
+% else(_) -> fail :23-25; compiled purpose bridge.bridge.spend,
+% plutus.json). Its entire policy is owner authorization for spending
+% the bridge-watched output.
+%
+% The spent datum is Option<BridgeDatum> and the source expects Some,
+% destructuring the single field owner: VerificationKeyHash
+% (bridge.ak:13; lib/bridge/types.ak:3-5) - a Nothing or foreign datum
+% fails the expect and rejects. The redeemer is the single-constructor
+% record SpendRedeemer { provided_owner_hash: VerificationKeyHash }
+% (bridge.ak:14; lib/bridge/types.ak:8-10). The source accepts a spend
+% iff both conjuncts hold (bridge.ak:20):
+% 1. provided_owner_hash == owner - the redeemer restates the datum's
+%    owner hash exactly;
+% 2. must_be_signed_by(transaction, owner) (bridge.ak:17, :28-30) -
+%    list.has(transaction.extra_signatories, owner), membership of the
+%    owner key in the transaction's required signatories.
+%
+% Locked-surface expressibility (CLG-15 records, never silenced):
+% - Conjunct 2 is fully expressible: membership of a key carried in the
+%   spent datum is the imported tx_signer/2 relation (CLG-06; the
+%   fixture's own signer leg, fixture:18; CU-021 WITHDRAW, CU-148:86).
+% - Conjunct 1 has no Horn spelling: the redeemer payload has no
+%   binding form on the locked surface (CLG-15 redeemer-payload gap; no
+%   head pattern binds it, the CU-019 note; CU-021:27-28, CU-063:57-59),
+%   and no generic term-equality relation over a redeemer field exists
+%   in any canonical .clog.
+%
+% Posture (CLG-17): conjunct 1 is dropped at the highest available
+% rung, (a) expressible-subset translation, the CU-031 ExecuteTx
+% precedent - the conjunct constrains only the redeemer payload of a
+% spend that conjunct 2 already gates behind the owner's signature, so
+% the live clause admits no spender the source excludes; rung (b)
+% reject-all would discard the fully expressible signer authorization
+% (the CU-021 GUESS fail-closed applied only because that leg carried
+% no signature at all). The drop is disclosed here, not silent.
+%
+% Net acceptance relation (CLG-17): WEAKER than the source - this
+% artifact accepts exactly the owner-signed spends of outputs whose
+% datum decodes to just(bridge_datum(Owner)); the source additionally
+% requires the redeemer to carry Owner as provided_owner_hash, so the
+% only contexts accepted here but rejected by the source are
+% owner-signed spends whose redeemer declares a different owner hash.
+% Non-Spending purposes (else(_) -> fail, bridge.ak:23-25) and Nothing
+% datums reject in both (ordinary clause failure of the head, LD-D1,
+% CLG-03).
+%
+% Skeleton notes (CLG-02): the datum module bridge_datum_v1 carries the
+% source BridgeDatum (lib/bridge/types.ak:3-5) as bridge_datum/1 with
+% the owner field typed as the surface's key-hash type payment_key_hash
+% (the CU-017 datum-module convention for source key-hash fields);
+% expect Some(...) becomes the just(...) head pattern (CLG-04). No
+% redeemer tag facts are kept: SpendRedeemer is a single constructor
+% and no leg dispatches on it (the CU-084/CU-089 single-arm precedent
+% via CU-063:92-94); _Redeemer and _TxOutRef are named ignores whose
+% enclosing schema positions are still checked completely (LD-D1,
+% CLG-05). The traversal bound is declared because the clause
+% enumerates signatories (CLG-13). The aiken/crypto and
+% cardano/transaction imports and the must_be_signed_by helper are
+% library plumbing folded into tx_signer/2. No source constant exists -
+% the owner is per-instance data in the datum - so no pkh/1 fact is
+% fabricated (CLG-10, CLG-19.3). Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails
+% today's check route; HARNESS.md baseline 2026-09-22).
+
+:- module(cu058_adasouls_cardano_evm_bridge, [bridge_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(bridge_datum_v1).
+
+:- plutus(v3).
+:- export_validator(bridge_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the complete outer V3 path used by this validator.
+% Body, in source order (bridge.ak:20): conjunct 1 is the gapped
+% redeemer-payload equality recorded in the header (CLG-15, CLG-17);
+% conjunct 2 is the exact source membership - the datum's owner key
+% must sign the spending transaction (bridge.ak:17, :28-30). A solution
+% accepts; no solution rejects (LD-D1).
+bridge_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(bridge_datum(Owner)))
+    )
+) :-
+    tx_signer(TxInfo, Owner).

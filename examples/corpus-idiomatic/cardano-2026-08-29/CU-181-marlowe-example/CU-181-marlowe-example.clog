@@ -1,0 +1,714 @@
+% unit-id: CU-181-marlowe-example
+% corpus-row: CC-0181
+% source-repo: https://github.com/marlowe-lang/marlowe-cardano
+% source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+% source-path: marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs
+% source-sha256: 3b510887c5c9621278169f5c2b8ba8c8f1218358f06cbac0f001d4f995f6c0f7
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0181-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% source-sha256 verified this session: `shasum -a 256` over the pinned local
+% copy returns
+% 3b510887c5c9621278169f5c2b8ba8c8f1218358f06cbac0f001d4f995f6c0f7
+% (matches the work order). Source semantics grounded this session by reading
+% the pinned repo's own dependency modules of this file: ZeroCouponBond.hs,
+% Options.hs and Common.hs (same directory, same commit), and the Marlowe
+% interpreter marlowe src/Language/Marlowe/Core/V1/Semantics.hs.
+%
+% Marlowe example structured products (source StructuredProducts.hs): a
+% Marlowe contract-composition library defining TWO parameterized contract
+% constructors, both built as a zero-coupon bond composed in parallel with a
+% short put option (the module's own docstrings :12-21, :119). This is the
+% same repo whose marlowe-cli yaml fixtures the W6 Marlowe siblings
+% (CU-169/CU-170/CU-171/CU-176/CU-183) translated - but a Haskell DSL
+% library, not a concrete fixture: every deadline, amount, token, the
+% investor party and the price feed are function parameters; only the two
+% fixed role literals are constants.
+%
+% reverseConvertible (source :71-117) = zcb `both` shortPut (:95):
+% - zcb (:97-106) = zeroCouponBond' investor (Role "BondProvider") fixing
+%   maturity issuePrice strike currency Close (ZeroCouponBond.hs:60-68, read
+%   this session): stage 1 - the investor deposits issuePrice of currency
+%   into their own account by fixing, and the contract pays it onward to the
+%   BondProvider party (Common.hs:115-132 transfer = deposit :90-112 into
+%   the investor's own account + pay :71-87 onward); on timeout close. Stage
+%   2 - the BondProvider deposits the face value (strike of currency) into
+%   the investor's account by maturity (:62-68); on timeout close; after
+%   deposit, close.
+% - shortPut (:107-117) = option European Put (Role "OptionCounterparty")
+%   investor priceFeed (underlying, ratio) (currency, strike) maturity
+%   settlement: the investor is the option SELLER, the OptionCounterparty
+%   role is the BUYER (:111-112). European = waitUntil maturity then the
+%   exercise window to settlement (Options.hs:88-97, waitUntil =
+%   When [] at Common.hs:61-68). The exercise decision (:118-132) is one
+%   choice by settlement, then close: without a price feed, the buyer's
+%   manual choice "Exercise Put" in [0,1] (:129, choose at :167-170 - 0 =
+%   not exercised, close; 1 = exercised); with a price feed, the feed's
+%   choice in [0, 100_000_000_000] where price > strike = not exercised,
+%   price <= strike = exercised (:132, chooseOracle at :186-189). Exercised
+%   = depositAndPay (:148-155): the buyer deposits ratio underlying into
+%   their own account by settlement, then the investor pays strike currency
+%   to the buyer, then the buyer pays the underlying to the investor, then
+%   close (the put: the buyer sells the underlying at strike).
+% - barrierReverseConvertible (:119-175) is the same zcb leg (:150-159)
+%   composed with barrierOption European Put DownAndIn (Role
+%   "OptionCounterparty") investor priceFeed currency underlying strike
+%   ratio barrier observationDates maturity settlement (:160-175, DownAndIn
+%   :164). barrierOption (Options.hs:341-366, read this session) wraps the
+%   same European option (:345-346) in one observation When per observation
+%   date (:342 foldl, :358-366); a DownAndIn knock-in activates the option:
+%   with a price feed, report > barrier = continue observing, report <=
+%   barrier = knocked in (:362, chooseOracle); without, the manual choice
+%   "Barrier Breach" in [0,1]: 0 = no breach, 1 = breach (:366, choose at
+%   :167-170). Each observation When's timeout continuation is close
+%   (:359) - the observations exhausting without knock-in kill the put leg;
+%   the initial (innermost) contract for DownAndIn is close (:351).
+% - `both` (Common.hs:9-23, read this session) merges two When contracts:
+%   the union of the case lists under ONE timeout = the min of the two legs'
+%   timeouts (:12-21, min at :17) - so at any merged position both legs'
+%   live cases are applicable until the merged fence, and a leg timing out
+%   to close drops out of the composition.
+%
+% Marlowe reduction semantics (Semantics.hs, read this session): a When's
+% cases stay applicable only while the evaluation interval END is strictly
+% before the timeout (:623 endTime < timeout), the timeout continuation
+% replaces the cases once timeout <= startTime (:627), a timeout strictly
+% inside the interval is an AmbiguousTimeIntervalReductionError (:630); a
+% deposit applies only on EQUAL account, party, token and amount (:685); a
+% choice applies only on equal choice id and inBounds number (:696); inputs
+% apply only against a When's case list, first match (:737, applyCases).
+%
+% Subject selection (CLG-18): the on-chain policy this row contains is the
+% two Marlowe contract constructors; there is no driver (unlike the W6 yaml
+% siblings, nothing here exercises the contract - the .hs file IS the whole
+% source). Both definitions are rendered: they share the zcb leg verbatim
+% and are the same instrument family applied by the same spending validator,
+% so the model datum alphabet covers both shapes in one module - the
+% CU-134 one-strongest-script selection rule is NOT applied to drop
+% reverseConvertible, because that rule addressed independent
+% separately-deployable scripts, while here dropping the plain shape would
+% silently drop source structure the barrier shape does not contain (the
+% plain put is unconditional; the barrier put is knock-in gated) - A2
+% renders every branch. The alternative (selecting barrierReverseConvertible
+% alone as the strongest policy) is disclosed here for the reviewer.
+%
+% purpose is spending and is not swapped: both constructors build Marlowe
+% contracts applied by spending the Marlowe contract UTxO (the W6 Marlowe
+% convention, the CU-169/CU-176 headers). The module defines no minting
+% policy anywhere - no minting leg exists to translate (A9). Any other
+% script purpose is ordinary clause failure of the spending_script head
+% (LD-D1, CLG-03).
+%
+% Model-translation track (the W6 Marlowe convention, the CU-169/CU-176/
+% CU-183 headers): the Marlowe protocol stores the contract definition and
+% evolving state in the contract UTxO's datum; the model datum carries the
+% policy-relevant stage. The imported datum module structured_product_state_v1
+% declares the input-reachable pre-close stages of both shapes in evaluation
+% order. Plain shape: rc_state_awaiting_issue(IssueFence) (zcb stage 1),
+% rc_state_awaiting_face(FaceFence) (zcb stage 2), rc_state_awaiting_exercise(
+% Opens, Settles) (the exercise window) and rc_state_awaiting_underlying(
+% Settles) (depositAndPay). Barrier shape: the same four positions under the
+% rc_bar_state_ prefix, plus the observation position folded into
+% rc_bar_state_awaiting_issue/face (below). Fence fields: because `both`
+% merges the two legs under ONE min timeout (Common.hs:17), each stage's
+% applicability fence is the MERGED When's resolved timeout, and the datum
+% carries that resolved value exactly as the protocol's own merged contract
+% datum does - the CU-183 resolved-timeout precedent (its datum carried the
+% creation-resolved absolute timeout). min/arithmetic over two free
+% parameters has no locked-surface spelling (CLG-15), so no stage asserts a
+% relation between two stages' fence fields, and the source pins no
+% parameter ordering (fixing vs maturity vs settlement vs observation dates
+% are all free); the exercise stage additionally carries its window-open
+% time Opens (the waitUntil continuation takes over once maturity <=
+% interval start, Semantics.hs:627 - inclusive) beside its settlement fence.
+% The exercise window gate and fence are spelled From >= Opens / From <
+% Settles over the attested lower-bound view tx_validity_start/2 (CLG-16
+% by-source rule: the Marlowe semantics' own directions decide, as at
+% CU-176/CU-183); the deposit/observation fences are strict
+% before-the-fence requirements From < Fence (Semantics.hs:623). Fence-edge
+% disclosure: tx_validity_start/2 yields the effective validity lower bound
+% (LD-D1); the cases' applicability test is made against the interval end
+% (:623) and a wait's takeover against the start (:627), whose edges the
+% source does not pin (no driver exists); the residual edge/ambiguity class
+% (the CU-169/CU-176/CU-183 disclosure) is disclosed rather than silently
+% resolved.
+%
+% Parameters and identities (CLG-19.3, CLG-10): the source has NO constant
+% key hash, token, amount or timeout - everything except the two fixed role
+% literals is a function parameter. No identity literal is fabricated (no
+% pkh exists anywhere in the source): the fixed parties are the roles
+% "BondProvider" (:100) and "OptionCounterparty" (:111, :165) and the
+% investor is a free Party parameter, so no pkh/1 constant is available or
+% invented. The parameters the clauses READ relocate to the datum as the
+% resolved fence fields above; every parameter no clause can read on this
+% surface - the investor party, currency and underlying tokens, issuePrice,
+% strike, ratio, barrier, the observation-date list and the price-feed
+% choice id - is left uncarried rather than declared as dead datum fields
+% (the CU-171/CU-176 dead-const discipline), and the per-leg records below
+% name where each is implicated.
+%
+% Redeemer model encoding: a Marlowe apply transaction carries the input
+% list as its redeemer (Semantics.hs:737); this source pins NO redeemer
+% form at all - there is not even a driver - so the input alphabet is
+% modeled as constructor tags, a lane-chosen encoding disclosed exactly as
+% the W6 siblings disclosed theirs (CU-183: "the tags are lane-chosen
+% encodings"; here the disclosure is stronger: nothing is pinned beyond the
+% contract structure). The twelve input kinds of the two shapes, in source
+% appearance order: plain shape - investor issue deposit = Constr 0,
+% BondProvider face deposit = Constr 1, manual "Exercise Put" choice =
+% Constr 2 (:129), price-feed exercise report = Constr 3 (:132), buyer
+% underlying deposit = Constr 4 (:149); barrier shape - the same zcb leg =
+% Constr 5/6, manual "Barrier Breach" observation choice = Constr 7 (:366),
+% price-feed barrier report = Constr 8 (:362), manual exercise = Constr 9,
+% price-feed exercise = Constr 10, underlying deposit = Constr 11.
+% Dispatch follows the FC05/FC06 pre-lock idiom over tx_redeemer_constr/1
+% (CLG-08, CLG-09; pending-route, CLG-15). No close tag is invented (the
+% CU-169 convention): every timeout continuation in both shapes is close,
+% and no redeemer form for a close apply is pinned; the close paths are
+% covered by the fail-closed posture and the fences below. A choice's
+% chosen NUMBER has no redeemer payload channel on this surface (no
+% redeemer-payload relation is attested, the CU-176/CU-145 record; the
+% choice's bounds [0,1] (:169) and [0, 100_000_000_000] (:188) and its ids
+% "Exercise Put" (:129)/"Barrier Breach" (:366) are contract data with no
+% inBounds relation attested - Semantics.hs:696 is gapped, not silenced),
+% so the exercise-vs-expire branch (choice 0 vs 1; price > strike vs <=)
+% and the knock-in-vs-continue branch (price > barrier vs <=; breach 0 vs
+% 1) are uncarried entirely - they ride the no-clause outcome carriers.
+%
+% Concurrency disclosure (the `both` product): the two legs run
+% concurrently under the merged When, and the barrier put's observation
+% cases are live from time zero - so in the barrier shape the issue/face
+% deposit cases and the observation case are co-open at the same merged
+% position (tags 7/8 dispatch over BOTH the issue-stage and the face-stage
+% heads). The datum stage does NOT carry the put leg's sub-state (still
+% observing / knocked in / observation window exhausted): no list-typed
+% datum field exists to carry the remaining observation dates (CLG-15), and
+% the multi-date fold (:342) collapses to tag-level coverage with the
+% advance between observation dates riding the no-clause outcome carrier.
+% This datum-narrowing changes no clause's acceptance (every leg rejects on
+% its carriers before stage granularity could matter); it is disclosed, not
+% silenced (A2/CLG-17).
+%
+% Role authorization gap (the CU-169/CU-176 record): Marlowe authorizes
+% each input by custody of the owning role token (the deposits'
+% input_from_party, the choices' choice_owner), and this surface has no
+% token-custody relation; the parties are roles and a free Party parameter,
+% not key hashes, so tx_signer/2 has no faithful target and inventing a
+% signature requirement the source lacks is a trust-model change (the
+% source defines no signer field anywhere). Each leg's *_honoured/*_carried
+% carrier carries the role-custody authorization and the uncarried
+% custody/amount checks of its input.
+%
+% Per-leg postures, all CLG-17(b) fail-closed with the expressible fences
+% and gates spelled (the CU-145/CU-169/CU-176 reject-all standard). The
+% no-clause carriers stand for the gapped checks, none silenced (CLG-15):
+% (1) authorization - role-token custody, above; (2) deposit custody - the
+% issue price, the face value, the ratio of underlying must enter the
+% named Marlowe accounts in the apply tx, matched EQUAL by the interpreter
+% (Semantics.hs:685): needs input/own-output value reads, none attested
+% (the CU-212 gap census items 2-3; CU-145 items 1-3); (3) onward pays -
+% the issue price to the BondProvider party, the strike to the
+% OptionCounterparty, the underlying to the investor are role payouts,
+% while the attested tx_output/2 is keyed by a pkh beneficiary (FC05) and
+% the roles have no pkh; an amount-only partial match is declined (the
+% CU-123/CU-135/CU-145 declined-partial precedent); (4) relock - every
+% continuation advances the contract UTxO's own datum: no own-output
+% relation (the CU-212 record).
+%
+% - Issue legs (tags 0/5; zcb stage 1, ZeroCouponBond.hs:61 +
+%   Common.hs:130-132): fence From < IssueFence; issue_deposit_honoured/1
+%   carries (1)+(2) and issue_stage_relocked/1 carries the onward pay to
+%   BondProvider + (4).
+% - Face legs (tags 1/6; zcb stage 2, ZeroCouponBond.hs:62-68): fence
+%   From < FaceFence; face_deposit_honoured/1 carries (1)+(2) and
+%   face_stage_relocked/1 carries the relock into the maturity wait and the
+%   exercise window (4).
+% - Exercise legs (tags 2/3 plain, 9/10 barrier; Options.hs:129/:132):
+%   window gate From >= Opens and fence From < Settles;
+%   exercise_decision_carried/1 carries (1) for the chooser (the
+%   OptionCounterparty role for the manual tags, the price-feed owner for
+%   the oracle tags) plus the choice-id/bounds match and the uncarried
+%   chosen number; exercise_outcome_relocked/1 carries the value-decided
+%   branch - close (choice 0 or price > strike) or the underlying stage -
+%   plus (4).
+% - Underlying legs (tags 4/11; depositAndPay, Options.hs:149-155): fence
+%   From < Settles; underlying_deposit_honoured/1 carries (1)+(2);
+%   swap_pays_executed/1 carries the two role payouts (investor pays strike
+%   currency to the buyer, buyer pays the underlying to the investor) plus
+%   the close (3)+(4).
+% - Barrier observation legs (tags 7/8; Options.hs:362/:366, live at BOTH
+%   the issue-stage and face-stage positions, see the concurrency
+%   disclosure): fence From < the stage's fence field;
+%   barrier_report_carried/1 carries (1) plus the choice-id/bounds match
+%   and the uncarried reported number; barrier_outcome_relocked/1 carries
+%   the value-decided branch - continue observing at the next observation
+%   date (the remaining-dates advance, unexpressible, above) or knock-in
+%   relock into the option (4).
+%
+% Why fail-closed (CLG-17 b; the CU-145/CU-169/CU-176 standard): the
+% contract takes custody of the issue price, holds it onward to the
+% BondProvider, takes the BondProvider's face value for the investor, and
+% on exercise takes the buyer's underlying against the investor's strike -
+% every leg moves or commits custody. Accepting any input on
+% head+tag+fences alone would let any transaction spend the contract UTxO
+% at a valid time while performing neither the role-authorized input action
+% nor the custody movement nor the stage relock - a drain, not a no-op
+% accept. The source's own docstrings pin the value at stake: the investor's
+% principal and face (:30-46) and the underlying delivery on exercise
+% (:49-70).
+%
+% Timeout-close paths: every timeout in both shapes falls to close (fixing,
+% maturity, settlement, every observation date, depositAndPay's window -
+% ZeroCouponBond.hs:61/:66-67, Options.hs:97/:125/:149/:359). No accepting
+% clause and no close tag is invented: the release outputs have no attested
+% output/value relation and no redeemer form for a close apply is pinned;
+% the fences carry the source's own timeout policy - an input at or after
+% its stage's fence no longer selects the case (Semantics.hs:623/:627).
+%
+% Net acceptance relation against the source (CLG-17): stronger than the
+% source - every clause rides at least one no-clause carrier, so no
+% admissible context yields a solution and the artifact rejects every
+% context, including every context the source accepts (each of the twelve
+% input kinds on its own stage); nothing is accepted where the source
+% rejects (the fences additionally reproduce the source's own
+% before-the-fence and window-open directions). Fail-closed is the faithful
+% posture here, where this surface can spell the merged fences and the
+% window gates but neither the role authorization, nor the EQUAL-matched
+% deposits, nor the chosen numbers that decide exercise and knock-in, nor
+% the role payouts and relocks (the reasoning above).
+%
+% Skeleton notes (CLG-02): no traversal_bound/2 is declared - the source
+% defines no signature requirement (no signer fields anywhere; authorization
+% rides role tokens), so no reachable tx_signer/2 goal exists and an unused
+% bound is a located error (LD-D2; the CU-145/CU-169/CU-176 precedent). Tag
+% tests consume a tag: in and semidet; the selectors produce the redeemer's
+% constructor tag: out and semidet (LD-D3). The ten carriers consume the tx
+% info (in) and have no defining clauses, so they yield no solutions (the
+% CU-145/CU-169/CU-176 carrier framing, CLG-17 b). Local helper declarations
+% use the LD-D3 Prolog-shaped directive forms (CLG-12:
+% authority-sanctioned supplemental, not fixture-attested). The datum module
+% shape is lane-declared pending resolvable schema products (A6, CLG-15);
+% its name structured_product_state_v1 is deliberately distinct from the
+% sibling datum modules (zcb_state_v1, escrow_state_v1, cfd_state_v1,
+% cfd_oracle_state_v1, zcb_delayed_state_v1 - different sources, different
+% datums, the CU-176 distinctness note). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still rejects the
+% locked fixture surface (style guide read-first item 1, HARNESS.md baseline
+% 2026-09-22); per the work order this lane ran no builds, parsers, or
+% compilers - the controller verifies.
+
+:- module(cu181_marlowe_example_structured_product, [structured_product_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(structured_product_state_v1).
+
+:- plutus(v3).
+:- export_validator(structured_product_spend/1).
+
+% Tag tests consume a tag: in and semidet; the selectors produce the
+% redeemer's constructor tag: out and semidet (LD-D3). The ten carriers
+% stand for the gapped role-authorization / deposit-custody / role-payout /
+% relock / chosen-number checks recorded in the header; they consume the tx
+% info (in) and have no defining clauses, so they yield no solutions (the
+% CU-145/CU-169/CU-176 carrier framing, CLG-17 b).
+:- predicate(rc_issue_tag/1).
+:- argument(rc_issue_tag/1, 1, integer, in).
+:- determinism(rc_issue_tag/1, semidet).
+:- predicate(rc_face_tag/1).
+:- argument(rc_face_tag/1, 1, integer, in).
+:- determinism(rc_face_tag/1, semidet).
+:- predicate(rc_manual_exercise_tag/1).
+:- argument(rc_manual_exercise_tag/1, 1, integer, in).
+:- determinism(rc_manual_exercise_tag/1, semidet).
+:- predicate(rc_oracle_exercise_tag/1).
+:- argument(rc_oracle_exercise_tag/1, 1, integer, in).
+:- determinism(rc_oracle_exercise_tag/1, semidet).
+:- predicate(rc_underlying_tag/1).
+:- argument(rc_underlying_tag/1, 1, integer, in).
+:- determinism(rc_underlying_tag/1, semidet).
+:- predicate(rc_bar_issue_tag/1).
+:- argument(rc_bar_issue_tag/1, 1, integer, in).
+:- determinism(rc_bar_issue_tag/1, semidet).
+:- predicate(rc_bar_face_tag/1).
+:- argument(rc_bar_face_tag/1, 1, integer, in).
+:- determinism(rc_bar_face_tag/1, semidet).
+:- predicate(rc_bar_manual_breach_tag/1).
+:- argument(rc_bar_manual_breach_tag/1, 1, integer, in).
+:- determinism(rc_bar_manual_breach_tag/1, semidet).
+:- predicate(rc_bar_oracle_barrier_tag/1).
+:- argument(rc_bar_oracle_barrier_tag/1, 1, integer, in).
+:- determinism(rc_bar_oracle_barrier_tag/1, semidet).
+:- predicate(rc_bar_manual_exercise_tag/1).
+:- argument(rc_bar_manual_exercise_tag/1, 1, integer, in).
+:- determinism(rc_bar_manual_exercise_tag/1, semidet).
+:- predicate(rc_bar_oracle_exercise_tag/1).
+:- argument(rc_bar_oracle_exercise_tag/1, 1, integer, in).
+:- determinism(rc_bar_oracle_exercise_tag/1, semidet).
+:- predicate(rc_bar_underlying_tag/1).
+:- argument(rc_bar_underlying_tag/1, 1, integer, in).
+:- determinism(rc_bar_underlying_tag/1, semidet).
+:- predicate(selected_rc_issue/1).
+:- argument(selected_rc_issue/1, 1, integer, out).
+:- determinism(selected_rc_issue/1, semidet).
+:- predicate(selected_rc_face/1).
+:- argument(selected_rc_face/1, 1, integer, out).
+:- determinism(selected_rc_face/1, semidet).
+:- predicate(selected_rc_manual_exercise/1).
+:- argument(selected_rc_manual_exercise/1, 1, integer, out).
+:- determinism(selected_rc_manual_exercise/1, semidet).
+:- predicate(selected_rc_oracle_exercise/1).
+:- argument(selected_rc_oracle_exercise/1, 1, integer, out).
+:- determinism(selected_rc_oracle_exercise/1, semidet).
+:- predicate(selected_rc_underlying/1).
+:- argument(selected_rc_underlying/1, 1, integer, out).
+:- determinism(selected_rc_underlying/1, semidet).
+:- predicate(selected_rc_bar_issue/1).
+:- argument(selected_rc_bar_issue/1, 1, integer, out).
+:- determinism(selected_rc_bar_issue/1, semidet).
+:- predicate(selected_rc_bar_face/1).
+:- argument(selected_rc_bar_face/1, 1, integer, out).
+:- determinism(selected_rc_bar_face/1, semidet).
+:- predicate(selected_rc_bar_manual_breach/1).
+:- argument(selected_rc_bar_manual_breach/1, 1, integer, out).
+:- determinism(selected_rc_bar_manual_breach/1, semidet).
+:- predicate(selected_rc_bar_oracle_barrier/1).
+:- argument(selected_rc_bar_oracle_barrier/1, 1, integer, out).
+:- determinism(selected_rc_bar_oracle_barrier/1, semidet).
+:- predicate(selected_rc_bar_manual_exercise/1).
+:- argument(selected_rc_bar_manual_exercise/1, 1, integer, out).
+:- determinism(selected_rc_bar_manual_exercise/1, semidet).
+:- predicate(selected_rc_bar_oracle_exercise/1).
+:- argument(selected_rc_bar_oracle_exercise/1, 1, integer, out).
+:- determinism(selected_rc_bar_oracle_exercise/1, semidet).
+:- predicate(selected_rc_bar_underlying/1).
+:- argument(selected_rc_bar_underlying/1, 1, integer, out).
+:- determinism(selected_rc_bar_underlying/1, semidet).
+:- predicate(issue_deposit_honoured/1).
+:- argument(issue_deposit_honoured/1, 1, tx_info, in).
+:- determinism(issue_deposit_honoured/1, semidet).
+:- predicate(issue_stage_relocked/1).
+:- argument(issue_stage_relocked/1, 1, tx_info, in).
+:- determinism(issue_stage_relocked/1, semidet).
+:- predicate(face_deposit_honoured/1).
+:- argument(face_deposit_honoured/1, 1, tx_info, in).
+:- determinism(face_deposit_honoured/1, semidet).
+:- predicate(face_stage_relocked/1).
+:- argument(face_stage_relocked/1, 1, tx_info, in).
+:- determinism(face_stage_relocked/1, semidet).
+:- predicate(exercise_decision_carried/1).
+:- argument(exercise_decision_carried/1, 1, tx_info, in).
+:- determinism(exercise_decision_carried/1, semidet).
+:- predicate(exercise_outcome_relocked/1).
+:- argument(exercise_outcome_relocked/1, 1, tx_info, in).
+:- determinism(exercise_outcome_relocked/1, semidet).
+:- predicate(underlying_deposit_honoured/1).
+:- argument(underlying_deposit_honoured/1, 1, tx_info, in).
+:- determinism(underlying_deposit_honoured/1, semidet).
+:- predicate(swap_pays_executed/1).
+:- argument(swap_pays_executed/1, 1, tx_info, in).
+:- determinism(swap_pays_executed/1, semidet).
+:- predicate(barrier_report_carried/1).
+:- argument(barrier_report_carried/1, 1, tx_info, in).
+:- determinism(barrier_report_carried/1, semidet).
+:- predicate(barrier_outcome_relocked/1).
+:- argument(barrier_outcome_relocked/1, 1, tx_info, in).
+:- determinism(barrier_outcome_relocked/1, semidet).
+
+% Redeemer model encoding in source-appearance order across the two
+% constructors (see header): plain shape tags 0-4, barrier shape tags 5-11.
+% Tag dispatch follows the FC05/FC06 idiom (CLG-08, CLG-09).
+rc_issue_tag(0).
+rc_face_tag(1).
+rc_manual_exercise_tag(2).
+rc_oracle_exercise_tag(3).
+rc_underlying_tag(4).
+rc_bar_issue_tag(5).
+rc_bar_face_tag(6).
+rc_bar_manual_breach_tag(7).
+rc_bar_oracle_barrier_tag(8).
+rc_bar_manual_exercise_tag(9).
+rc_bar_oracle_exercise_tag(10).
+rc_bar_underlying_tag(11).
+
+selected_rc_issue(Action) :-
+    tx_redeemer_constr(Action),
+    rc_issue_tag(Action).
+
+selected_rc_face(Action) :-
+    tx_redeemer_constr(Action),
+    rc_face_tag(Action).
+
+selected_rc_manual_exercise(Action) :-
+    tx_redeemer_constr(Action),
+    rc_manual_exercise_tag(Action).
+
+selected_rc_oracle_exercise(Action) :-
+    tx_redeemer_constr(Action),
+    rc_oracle_exercise_tag(Action).
+
+selected_rc_underlying(Action) :-
+    tx_redeemer_constr(Action),
+    rc_underlying_tag(Action).
+
+selected_rc_bar_issue(Action) :-
+    tx_redeemer_constr(Action),
+    rc_bar_issue_tag(Action).
+
+selected_rc_bar_face(Action) :-
+    tx_redeemer_constr(Action),
+    rc_bar_face_tag(Action).
+
+selected_rc_bar_manual_breach(Action) :-
+    tx_redeemer_constr(Action),
+    rc_bar_manual_breach_tag(Action).
+
+selected_rc_bar_oracle_barrier(Action) :-
+    tx_redeemer_constr(Action),
+    rc_bar_oracle_barrier_tag(Action).
+
+selected_rc_bar_manual_exercise(Action) :-
+    tx_redeemer_constr(Action),
+    rc_bar_manual_exercise_tag(Action).
+
+selected_rc_bar_oracle_exercise(Action) :-
+    tx_redeemer_constr(Action),
+    rc_bar_oracle_exercise_tag(Action).
+
+selected_rc_bar_underlying(Action) :-
+    tx_redeemer_constr(Action),
+    rc_bar_underlying_tag(Action).
+
+% Plain issue leg (source :97-106 + ZeroCouponBond.hs:61 with
+% Common.hs:130-132), fail-closed with the expressible fence spelled: the
+% merged When's cases are applicable only before its resolved fence
+% (Semantics.hs:623). The role-authorized deposit of the issue price
+% (gaps 1-2) and the onward pay to BondProvider plus the stage relock
+% (gaps 3-4) ride the no-clause carriers, so this clause yields no
+% solutions and the validator rejects every issue-deposit context (LD-D1;
+% net relation in the header). The head exposes the awaiting_issue stage;
+% a non-Spending purpose or a malformed datum fails the head match
+% (CLG-03).
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_state_awaiting_issue(IssueFence))))
+) :-
+    selected_rc_issue(Action),
+    tx_validity_start(TxInfo, From),
+    From < IssueFence,
+    issue_deposit_honoured(TxInfo),
+    issue_stage_relocked(TxInfo).
+
+% Plain face leg (ZeroCouponBond.hs:62-68), the same posture over the face
+% stage's resolved fence; the relock target is the maturity wait and the
+% exercise window.
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_state_awaiting_face(FaceFence))))
+) :-
+    selected_rc_face(Action),
+    tx_validity_start(TxInfo, From),
+    From < FaceFence,
+    face_deposit_honoured(TxInfo),
+    face_stage_relocked(TxInfo).
+
+% Plain exercise legs (Options.hs:129 manual, :132 oracle) over one
+% exercise-window stage: the window opens when the waitUntil continuation
+% takes over (Semantics.hs:627, inclusive gate From >= Opens) and the case
+% is applicable only before the settlement fence (Semantics.hs:623). The
+% chooser's role custody, the choice-id/bounds match and the uncarried
+% chosen number (gaps 1 + the payload channel) and the value-decided
+% outcome branch with its relock ride the no-clause carriers, so these
+% clauses yield no solutions (see header). The two tags distinguish the
+% manual "Exercise Put" choice from the price-feed report; an
+% instantiation pins exactly one of the two priceFeed arms (:79/:88), and
+% both appear because both are source structure (A2).
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_state_awaiting_exercise(Opens, Settles))))
+) :-
+    selected_rc_manual_exercise(Action),
+    tx_validity_start(TxInfo, From),
+    From >= Opens,
+    From < Settles,
+    exercise_decision_carried(TxInfo),
+    exercise_outcome_relocked(TxInfo).
+
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_state_awaiting_exercise(Opens, Settles))))
+) :-
+    selected_rc_oracle_exercise(Action),
+    tx_validity_start(TxInfo, From),
+    From >= Opens,
+    From < Settles,
+    exercise_decision_carried(TxInfo),
+    exercise_outcome_relocked(TxInfo).
+
+% Plain underlying leg (depositAndPay, Options.hs:149-155): the buyer's
+% underlying deposit into their own account, fence From < Settles. The
+% role-authorized deposit (gaps 1-2) and the two role payouts (the
+% investor's strike to the buyer, the buyer's underlying to the investor)
+% with the close (gaps 3-4) ride the no-clause carriers, so this clause
+% yields no solutions (see header).
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_state_awaiting_underlying(Settles))))
+) :-
+    selected_rc_underlying(Action),
+    tx_validity_start(TxInfo, From),
+    From < Settles,
+    underlying_deposit_honoured(TxInfo),
+    swap_pays_executed(TxInfo).
+
+% Barrier issue position (source :150-159 with Options.hs:341-366): the
+% zcb issue deposit and the barrier put's observation cases are co-open at
+% this merged position (the `both` union, Common.hs:12-21; the concurrency
+% disclosure in the header). Three input kinds dispatch here: the issue
+% deposit (tag 5) with the issue carriers, and the two observation inputs
+% (tags 7/8) with the barrier carriers - the report decides knock-in by
+% its uncarried number (price <= barrier = knock-in, :362; breach 1,
+% :366). All fail-closed on the fences plus no-clause carriers.
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_bar_state_awaiting_issue(BarIssueFence))))
+) :-
+    selected_rc_bar_issue(Action),
+    tx_validity_start(TxInfo, From),
+    From < BarIssueFence,
+    issue_deposit_honoured(TxInfo),
+    issue_stage_relocked(TxInfo).
+
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_bar_state_awaiting_issue(BarIssueFence))))
+) :-
+    selected_rc_bar_manual_breach(Action),
+    tx_validity_start(TxInfo, From),
+    From < BarIssueFence,
+    barrier_report_carried(TxInfo),
+    barrier_outcome_relocked(TxInfo).
+
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_bar_state_awaiting_issue(BarIssueFence))))
+) :-
+    selected_rc_bar_oracle_barrier(Action),
+    tx_validity_start(TxInfo, From),
+    From < BarIssueFence,
+    barrier_report_carried(TxInfo),
+    barrier_outcome_relocked(TxInfo).
+
+% Barrier face position (ZeroCouponBond.hs:62-68 under the barrier
+% composition): the face deposit and the still-live observation cases are
+% co-open, the same three-way dispatch as the issue position.
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_bar_state_awaiting_face(BarFaceFence))))
+) :-
+    selected_rc_bar_face(Action),
+    tx_validity_start(TxInfo, From),
+    From < BarFaceFence,
+    face_deposit_honoured(TxInfo),
+    face_stage_relocked(TxInfo).
+
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_bar_state_awaiting_face(BarFaceFence))))
+) :-
+    selected_rc_bar_manual_breach(Action),
+    tx_validity_start(TxInfo, From),
+    From < BarFaceFence,
+    barrier_report_carried(TxInfo),
+    barrier_outcome_relocked(TxInfo).
+
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_bar_state_awaiting_face(BarFaceFence))))
+) :-
+    selected_rc_bar_oracle_barrier(Action),
+    tx_validity_start(TxInfo, From),
+    From < BarFaceFence,
+    barrier_report_carried(TxInfo),
+    barrier_outcome_relocked(TxInfo).
+
+% Barrier exercise legs (the knocked-in put's window, Options.hs:88-97
+% reached through the knock-in relock), the same posture and gates as the
+% plain exercise stage.
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_bar_state_awaiting_exercise(BarOpens, BarSettles))))
+) :-
+    selected_rc_bar_manual_exercise(Action),
+    tx_validity_start(TxInfo, From),
+    From >= BarOpens,
+    From < BarSettles,
+    exercise_decision_carried(TxInfo),
+    exercise_outcome_relocked(TxInfo).
+
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_bar_state_awaiting_exercise(BarOpens, BarSettles))))
+) :-
+    selected_rc_bar_oracle_exercise(Action),
+    tx_validity_start(TxInfo, From),
+    From >= BarOpens,
+    From < BarSettles,
+    exercise_decision_carried(TxInfo),
+    exercise_outcome_relocked(TxInfo).
+
+% Barrier underlying leg (depositAndPay under the barrier composition),
+% the same posture as the plain underlying stage.
+structured_product_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(rc_bar_state_awaiting_underlying(BarSettles))))
+) :-
+    selected_rc_bar_underlying(Action),
+    tx_validity_start(TxInfo, From),
+    From < BarSettles,
+    underlying_deposit_honoured(TxInfo),
+    swap_pays_executed(TxInfo).

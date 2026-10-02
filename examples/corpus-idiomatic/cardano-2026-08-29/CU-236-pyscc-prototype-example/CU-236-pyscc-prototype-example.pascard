@@ -1,0 +1,51 @@
+(** Family CU-236 pyscc prototype example: signature-gated spending
+    validator from OpShin/pyscc, the Python Smart Contracts for Cardano
+    prototype compiler ("a PoC and not ready for use", README.md:8), in
+    one artifact under the locked PasCard surface, route-register forms
+    (FC07 shell). The source validator is
+    validator(datum, redeemer, context) =
+    any(datum.pubkeyhash == s.value for s in context.tx_info.signatories)
+    (real_sc.py:13-14): the spend is admitted iff some transaction
+    signatory equals the datum's pubkeyhash bytes. That single policy
+    renders here as Context.Tx.SignedBy(Context.Datum.pubkeyhash)
+    (signatories are TxInfo.signatories: List[PubKeyHash], prelude.py:185).
+    CancelDatum (CONSTR_ID 0, a single bytes field) becomes the typed
+    spending datum record CancelDatum with field pubkeyhash:PaymentKeyHash:
+    the source's raw-bytes field is rendered with the surface's evidenced
+    key-hash nominal type (PAS-15(10)), and since the source check passes
+    only when the bytes equal a real signatory's key hash, the acceptance
+    relation is unchanged. CancelRedeemer (CONSTR_ID 0, no fields) renders
+    as the unconstrained redeemer, no case dispatch (the CU-148
+    unit-redeemer precedent); the source constrains nothing about the
+    redeemer payload either. The datum carries the signer key natively, so
+    no parameter relocation occurs and no key hash is invented. The
+    three-argument validator(datum, redeemer, context) entry is the
+    spending-validator shape of the opshin/pyscc compiler family (the
+    prototype applies the module's validator function as the script entry,
+    compiler.py:613-636), so the purpose stays spending. The source has no
+    validity-interval, value, output, or mint constraint; none is added.
+    The source tree carries no license record; it is recorded unknown.
+
+    unit-id: CU-236-pyscc-prototype-example
+    corpus-row: CC-0236
+    source-repo: OpShin/pyscc
+    source-commit: 252a1e091b03785ac0d8240fabcdf6bee8020246
+    source-path: examples/real_sc.py
+    source-sha256: 117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2
+    license: unknown
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0236-pascard
+    reviewer: queued (a senior review is pending; you never self-accept) *)
+
+program PysccPrototypeExample;
+plutus v3
+purpose spending
+type CancelDatum record pubkeyhash:PaymentKeyHash
+params Context: ScriptContext of CancelDatum
+redeemer _
+begin
+  require Context.Tx.SignedBy(Context.Datum.pubkeyhash);
+  accept
+end.

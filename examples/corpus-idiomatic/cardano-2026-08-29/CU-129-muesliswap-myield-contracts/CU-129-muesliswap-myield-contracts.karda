@@ -1,0 +1,90 @@
+/ unit-id: CU-129-muesliswap-myield-contracts
+/ corpus-row: CC-0129
+/ source-repo: https://github.com/MuesliSwapTeam/muesliswap-myield-contracts
+/ source-commit: ece98ab609a9c11f5329f5532038fb33504aaa73
+/ source-path: src/MuesliSwapMYield/Minting.hs
+/ source-sha256: 0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616
+/ license: unknown
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0129-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ MuesliSwap MYIELD minting policy (MuesliSwapTeam/muesliswap-myield-
+/ contracts, src/MuesliSwapMYield/Minting.hs), translated onto the
+/ locked Karda surface (locked FC01 fixture layer: slash comments and
+/ q-shaped bindings). The file is the whole on-chain life of the
+/ MuesliSwap DEX's farming-reward token: a Plutonomy-optimized Plutus
+/ V1 minting policy (mkPolicy, lines 62-63) whose validateMint
+/ (lines 84-105) is parameterized by MintingParams lifted at compile
+/ time (lines 49-55, 76-81): mpTokenName is the token name decoded
+/ from hex "4d5949454c44", i.e. the six ASCII bytes "MYIELD"
+/ (mkTokenName, line 59); mpOwnerPkh is the 28-byte payment key hash
+/ a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274 (line 79);
+/ mpDeadline is POSIXTime 1661612400000, 2022-08-27T15:00:00 GMT
+/ (line 80). The redeemer is discarded (line 85) and the policy
+/ carries no datum.
+/
+/ Mapping: the source's entire body is minting-endpoint logic, and
+/ the locked surface sanctions only the spendingValidator combinator
+/ (its frozen extension list is exactly module, imports:, constrType,
+/ cast, spendingValidator, exportValidator; the adapter's
+/ spendingValidatorApply requires the Spending tag -- "Not a spending
+/ script"). No minting combinator exists to state this purpose, and
+/ registering a spendingValidator would swap the purpose the source
+/ declares and reject everything but, so no entry is stated and
+/ nothing is exported -- the recorded CU-084/CU-201/CU-108 disposition
+/ for minting-endpoint logic. validateMint's decisions are therefore
+/ kept as their contract, not as code, and no weaker surrogate is
+/ written in their place. The surface expresses none of their
+/ prerequisites: the tx mint field, the policy's own currency symbol,
+/ and any value-map shape census are not sanctioned locked-surface
+/ views (KRD-15(5)-(6); the documented views are e.g.
+/ tx[`validity;`from] and tx`signatories); the MYIELD token-name byte
+/ literal and the 28-byte owner key hash have no frozen locked
+/ spelling (KRD-12, KRD-15(1)). The KRD-19(3) parameter relocation is
+/ set aside (the CU-128 posture): the source declares no datum for a
+/ constrType record to carry, no entry exists to consume one, and the
+/ owner key hash has no sanctioned literal spelling, so the
+/ parameters are recorded as a gap -- not instantiated, not left
+/ unresolved symbols.
+/
+/ MINT-SHAPE gate (source lines 97-102): let n be the minted quantity
+/   of (own currency symbol, MYIELD) in the mint value, negative for
+/   burns. The mint value's entry for the own symbol must exist and
+/   equal exactly the singleton map {MYIELD -> n}; an absent symbol,
+/   a second token name under it, or a different single name errors.
+/   Every acceptance below stands on this gate.
+/ BURN (source line 86): when n < 0 the transaction is valid iff the
+/   owner key hash signed it -- no time condition.
+/ MINT (source lines 87-90): when n >= 0 (minting or a zero-quantity
+/   mint) the transaction is valid iff the owner key hash signed it
+/   AND after mpDeadline (txInfoValidRange info) holds. The pinned
+/   helper decides the fence (KRD-16): at this repo's plutus tag
+/   (cabal.project line 110), Plutus.V1.Ledger.Interval.after is
+/   "after h (Interval _ t) = upperBound h > t", a point-vs-end
+/   comparison, so the whole validity range must lie strictly before
+/   mpDeadline -- the README's stated window ("Minting must happen
+/   before the deadline", README.md line 3; its recorded single
+/   100,000,000 MYIELD mint happened inside it), not a
+/   range-after-deadline reading. The fence also reads the range's
+/   upper end, which no documented locked-surface view exposes --
+/   tx[`validity;`from] is the effective finite lower bound only --
+/   so the leg is doubly inexpressible.
+/ SIGNER (source line 105): signedByOwner is txSignedBy over the
+/   parameter key hash. Membership in tx`signatories is expressible
+/   on this surface, but its subject has no sanctioned literal
+/   spelling and no datum relocation target (above), so the leg is
+/   stated, not spelled.
+/
+/ Under the locked guard idiom these decisions would become separate
+/ require guards with distinct messages, reachable only once the mint
+/ view, own-symbol view, value-shape census, byte-string literals, and
+/ 28-byte identity literals are themselves sanctioned. With no entry
+/ registered the artifact admits no transaction at all -- strictly
+/ stronger than the source, which admits owner-signed burns of the
+/ singleton MYIELD mint shape at any time, and owner-signed zero-or-
+/ positive mints of that shape only while the whole validity range
+/ lies strictly before the 2022-08-27T15:00:00 GMT deadline (closed
+/ since it passed).

@@ -1,0 +1,194 @@
+% unit-id: CU-160-wsc-programmable-token-proof-of-concept
+% corpus-row: CC-0160
+% source-repo: input-output-hk/wsc-poc
+% source-commit: 2e815a1c034b33d7e06123fe2422e004d395fd28
+% source-path: src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs
+% source-sha256: 99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e
+% license: unknown
+% purpose: spending/rewarding (three validators; the global transfer and seize validators are withdraw-zero rewarding, only the base spend renders)
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0160-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% WSC programmable-token proof of concept (input-output-hk/wsc-poc,
+% src/programmable-tokens-onchain/lib/SmartTokens/Contracts/
+% ProgrammableLogicBase.hs; line refs below are to that file). One
+% Plutarch module hosting the three validators of the programmable-
+% token mini-ledger security model: the shared payment-script base
+% spend plus the two withdraw-zero stake validators it delegates to --
+% mkProgrammableLogicBase (:793-821, spending), mkProgrammableLogic-
+% Global (:1283-1389, rewarding) and mkProgrammableSeize (:1405-1446,
+% rewarding).
+%
+% Base spend (mkProgrammableLogicBase :793-821): every spend of the
+% shared programmable-token payment script must be accompanied by a
+% withdrawal of one of the two designated stake credentials -- the
+% global (transfer) validator or the seize validator (:754-782) --
+% and this validator only enforces that delegation (:761-766). The
+% redeemer is BaseSpendRedeemer (:786-791): SpendViaGlobal Integer
+% (tag 0) or SpendViaSeize Integer (tag 1), the Integer naming the
+% claimed validator's entry index in the withdrawal map. The check
+% (:802-821): read the TxInfo withdrawals field (field 6, :810),
+% select the claimed credential by redeemer tag (:818), look up the
+% withdrawal entry at the witnessed index (:819), and require its
+% credential to equal the claimed one (:820-821); the indexed Case
+% errors on any tag outside 0..1 (:812-818).
+%
+% Global transfer validator (mkProgrammableLogicGlobal :1283-1389,
+% rewarding): TransferAct (tag 0 of ProgrammableLogicGlobalRedeemer,
+% :1170-1172) decodes protocol params from the redeemer-indexed
+% reference input, authenticated by the params state token
+% (pparamsAtRefIdx :912-926); aggregates every input's non-Ada value
+% at the shared base credential under per-input owner witnesses
+% (pvalueFromCred :374-519: a pubkey owner is witnessed by a
+% signature, a script owner by the redeemer-witnessed withdrawal
+% index, and an unstaked or pointer-staked input is unspendable,
+% :426-431, failing at :446/:471); filters the aggregate through
+% per-policy transfer-logic proofs against directory nodes
+% (pcheckTransferLogicAndGetProgrammableValue :947-1039: a positive
+% proof needs node-key equality :1016, the policy's transfer-logic
+% script invoked at a witnessed withdrawal index :1009-1015, and a
+% state-token-authenticated node :1017; a negative proof needs a
+% covering (key, next) interval :994 with the same node
+% authentication :995); classifies every minted or burned policy
+% Member (tag 0) or NonMember (tag 1) of MintProof (:1133-1140,
+% pcheckMintLogicAndGetProgrammableValue :1073-1123: Member counts
+% the entry toward the containment expectation :1093-1094, a
+% NonMember must cite a covering node whose (key, next) interval
+% excludes the symbol :1109-1111); unions the validated mint delta
+% into the transfer value (:1327-1366); and requires outputs at the
+% base credential to contain that expected value (lower-bound
+% containment, poutputsContainExpectedValueAtCred :597-752) with the
+% script-info rewarding check (:1374). SeizeAct routed here errors
+% (:1388-1389).
+%
+% Seize validator (mkProgrammableSeize :1405-1446, rewarding), the
+% standalone mini-ledger clawback (:1391-1404): TransferAct routed
+% here errors (:1413); SeizeAct (tag 1) decodes params at the
+% redeemer-supplied reference index (:1420-1422), takes the
+% continuing outputs from the redeemer-supplied start index (:1424),
+% decodes the directory node at its reference index (:1425-1432, the
+% node datum carrying the seized policy key and the issuer-logic
+% script), and takes the seized policy's minted tokens (:1433-1434);
+% then requires the script-info rewarding check (:1436), the
+% mini-ledger walk (processThirdPartyTransfer :1628-1689: every
+% input is walked :1663-1668; base-credential inputs pair in order
+% with continuing outputs that must preserve address, datum and
+% reference script :1573-1611, :1598-1601; only the seized policy may
+% change across a pair, pvalueEqualsDeltaCurrencySymbol :1832-1947,
+% with an unchanged ada top-up tolerated only as a non-positive
+% delta :1873-1888; the accumulated delta plus the seized policy's
+% minted tokens must be contained in the remaining base-credential
+% outputs, ptokenPairsContain :1505-1537), the issuer-logic script
+% invoked at the witnessed withdrawal index (:1441-1443), and the
+% directory node carrying the params state token (:1444).
+%
+% The module's remaining bindings are measured cost-optimization
+% helpers (psignedByInline :95-113, the sorted-merge value walks
+% :207-358, pvalueToCred :533-553, pcurrencyListHasCS :1780-1792)
+% and host-side redeemer builders (absoluteToRelativeInputIdxs
+% :1186-1196, the mkSeizeAct constructors :1208-1237) with no policy
+% of their own; they are accounted for inside the walks above.
+%
+% purpose is spending/rewarding and is preserved. The exported entry
+% carries the module's namesake base spend (its documented primary
+% endpoint, the CU-083 practice); the global transfer and seize
+% validators are withdraw-zero rewarding (pisRewardingScript :1374,
+% :1436) and the locked head schema has no rewarding purpose
+% constructor (a would-be withdraw_script/1 -- the CU-085 record
+% carried by the CU-083 header). Re-heading the stake validators as
+% spending_script would swap their purposes and fail-open under
+% purposes they never run (the CU-052/CU-055 practice).
+%
+% Locked-surface expressibility (CLG-15) -- the base spend's single
+% delegation leg is wholly gapped: (1) the redeemer payload pattern
+% (BaseSpendRedeemer carries the claimed index) has no attested
+% locked form -- only tag dispatch over pre-lock relations is
+% attested (FC05/FC06; the CLG-15 redeemer-pattern row); (2) the
+% TxInfo withdrawals field (:810) has no attested relation -- only
+% signer, validity, output and redeemer-tag relations are attested
+% in use across the corpus .clog artifacts (the CU-084/CU-083 sweep
+% record), and no surrogate (e.g. tx_output/2) was substituted, which
+% would state a rule the source does not; (3) positional indexing of
+% a field list (pdropList + phead, :819) has no Horn spelling;
+% (4) the claimed and witnessed credential values and their equality
+% (:818-821) have no vocabulary: the claimed credentials are script
+% parameters and no withdrawal-credential constructor exists on the
+% surface. Those four are the whole body of the rendered endpoint.
+% The two unrendered rewarding validators additionally need
+% reference-input indexing (:912-926, :1425), value aggregation and
+% lower-bound containment over inputs and outputs (:374-519,
+% :597-752), mint-field classification (:1073-1123) and the per-
+% input/output pairing walks (:1573-1689) -- all beyond the attested
+% aggregate forms count/2 and sum/3 (CLG-11) -- so their policies
+% are carried by this header unrendered, never silently dropped (A2).
+%
+% Posture (CLG-17): reject-all -- export_validator declares the
+% entry, the two frozen redeemer tag facts are kept, and NO clause
+% selects either (the CU-017/CU-052 inexpressible-leg pattern); a
+% solution accepts, no solution rejects (LD-D1). Net acceptance
+% relation (CLG-17): strictly stronger than the source -- the
+% artifact accepts nothing, while the source accepts a spend exactly
+% when the withdrawal entry at the redeemer-witnessed index carries
+% the claimed global or seize stake credential (:818-821), and the
+% two rewarding endpoints are not exercised on this boundary at all.
+% Fail-closed is the faithful posture: the base spend is the
+% linchpin that forces every mini-ledger spend under the global or
+% seize validator (:754-782), so accepting a spend whose delegation
+% is unverified would authorize unverified state transitions.
+%
+% Parameters (CLG-19.3): globalCred and seizeCred (:793) are the
+% deployment-time credentials of the two stake validators, and
+% protocolParamsCS (:1283, :1405) is the params state-token policy
+% id parameterizing both stake validators. None has a locked
+% construct, and in this unit none has an expressible call site
+% (each feeds only gapped checks), so none is relocated to a datum
+% and no hex literal is fabricated (CLG-10, CLG-19.3; the
+% CU-083/CU-060 practice). The spent mini-ledger UTxO's datum is
+% unconstrained by the source base spend.
+%
+% Skeleton notes (CLG-02): no datum module is imported because no
+% clause consumes a datum or redeemer schema (the CU-052/CU-084
+% posture): the rendered base spend reads no script datum, and the
+% module's own datum shapes (PDirectorySetNode,
+% ProgrammableLogicGlobalParams) decode only inside the unrendered
+% rewarding endpoints' gapped walks; no traversal_bound is declared
+% because the exported entry has no clause enumerating signatories
+% and unused bounds are located errors (LD-D2, CLG-13) -- the global
+% validator's signer consumption (:1309-1316) lives in that
+% unrendered half, and none is added here. The Plutarch and library
+% imports (:32-60) are plumbing, not policy, and are not translated
+% (the CU-089 note). The source validator's two credential
+% parameters map onto the one ground V3 context argument of
+% export_validator/1 (LD-D1); the arity change is nominal, not
+% semantic (the CU-083 note). The provenance license field carries
+% the campaign record verbatim: the corpus row's license is recorded
+% as unknown (a user-ruling W7 promotion; never invented or
+% upgraded here).
+%
+% Locked-form artifact: accepted-pending-route per A6 (the locked
+% fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22; the controller verifies the route).
+
+:- module(cu160_wsc_programmable_token_proof_of_concept,
+          [mk_programmable_logic_base/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(mk_programmable_logic_base/1).
+
+% BaseSpendRedeemer constructor tags follow the frozen indexed order
+% (source :791): SpendViaGlobal = Constr 0, SpendViaSeize = Constr 1.
+% The tag facts are kept per the CLG-17 reject-all posture; no clause
+% selects either, and the Integer index payload of both constructors
+% has no locked spelling (the header's gap 1).
+:- predicate(spend_via_global_tag/1).
+:- argument(spend_via_global_tag/1, 1, integer, in).
+:- determinism(spend_via_global_tag/1, semidet).
+:- predicate(spend_via_seize_tag/1).
+:- argument(spend_via_seize_tag/1, 1, integer, in).
+:- determinism(spend_via_seize_tag/1, semidet).
+
+spend_via_global_tag(0).
+spend_via_seize_tag(1).

@@ -1,0 +1,161 @@
+% unit-id: CU-129-muesliswap-myield-contracts
+% corpus-row: CC-0129
+% source-repo: https://github.com/MuesliSwapTeam/muesliswap-myield-contracts
+% source-commit: ece98ab609a9c11f5329f5532038fb33504aaa73
+% source-path: src/MuesliSwapMYield/Minting.hs
+% source-sha256: 0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616
+% license: unknown
+% purpose: minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0129-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% MuesliSwap mYield minting policy (source Minting.hs; (:N) below is that
+% pinned file) as one CardaLog Horn program under the locked surface. One
+% Plutus V1 pure minting policy (mkScript :65-67 over originalPolicy
+% :69-74, Plutonomy-optimized :63) gates MYIELD token issuance and
+% retirement on the project owner's signature, with a time fence on the
+% mint side. The policy is parameterized at deployment by the inlined
+% MintingParams (:49-55, lifted and applied at :72-73, :76-81):
+% mpTokenName = mkTokenName (:57-59), the TokenName decoded from the hex
+% bytestring "4d5949454c44" = "MYIELD"; mpOwnerPkh =
+% a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274 (:79); and
+% mpDeadline = POSIXTime 1661612400000 (:80, 2022-08-27T15:00:00Z). The
+% redeemer is ignored (_ at :85). Well-formedness guard nOfMYield
+% (:97-102): the tx mint field restricted to the policy's own currency
+% symbol must be EXACTLY the singleton map {MYIELD: n} - Map.lookup
+% ownSymbol (getValue mintValue) == Just (Map.fromList [(mpTokenName,
+% n)]) with n = valueOf mintValue ownSymbol mpTokenName - so any other
+% token name minted under this symbol, or an ownSymbol key absent from
+% the mint field altogether (Nothing /= Just ...), errors the policy
+% before either branch is reached. Branches (:86-90): burn (nOfMYield <
+% 0) requires only signedByOwner = txSignedBy info mpOwnerPkh (:104-105);
+% otherwise (n >= 0, mint) requires signedByOwner AND after mpDeadline
+% (txInfoValidRange info).
+%
+% Time-fence direction (CLG-16, pinned BY THE HELPER): the helper is
+% Plutus's own `after :: a -> Interval a -> Bool`, imported from Ledger
+% (:28). In the corpus-vendored Plutus source
+% (IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/
+% PlutusLedgerApi/V1/Interval.hs) `after h (Interval _ t) = upperBound h
+% > t` (:430-432) with the inclusive point bounds upperBound a =
+% UpperBound (Finite a) True (:304-306) compared on inclusive-normalized
+% bounds (:261-263): `deadline `after` range` is True iff the range's
+% closed-form upper bound is strictly below the deadline - the point is
+% later than the interval's end ("Check if a value is later than the end
+% of an 'Interval'", :429). Corpus usage corroborates the direction in
+% era-matched code: IntersectMBO/plutus-apps/dbafa0ffdc1b
+% /plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs:110-114 reads
+% `deadline params `after` txInfoValidRange txInfo` as notLapsed under
+% the comment "Can't redeem after the deadline", and Escrow.hs:209-216
+% pairs `escrowDeadline `after` ...` ("escrowDeadline-after", Redeem)
+% with `(escrowDeadline - 1) `before` ...` ("escrowDeadline-before",
+% Refund, "only refund after the deadline has passed"). So the source's
+% mint-side fence requires the transaction's validity range to END
+% strictly before POSIXTime 1661612400000: minting is a pre-deadline
+% window, and the default unbounded validity range (PosInf upper bound)
+% never satisfies it; burns are exempt from the fence.
+%
+% purpose is minting and is preserved.
+%
+% Locked-surface expressibility (CLG-15). Expressible: the owner-signer
+% test - txSignedBy info mpOwnerPkh over the signatory collection is
+% exactly the locked tx_signer/2 idiom (family_vesting_claim.clog:18)
+% over the LD-D4 typed source constant (the CU-203 admin/1 pattern).
+% Gapped: 1. Purpose - the minting-purpose narrowing (a would-be
+% minting_script/1; V3 MintingScript = Constr 0 [CurrencySymbol]) is
+% unattested in every canonical .clog (the CU-201/CU-084/CU-052/CU-095/
+% CU-104/CU-108/CU-113/CU-116 recorded disposition), so _ScriptInfo
+% stands in for it and the head matches every well-formed V3 purpose -
+% strictly wider than the source's minting-only gate. The purpose is
+% never silently swapped to spending_script, which would invert the
+% gate. 2. nOfMYield - no locked-surface relation exposes the tx mint
+% field (TxInfo field 4) or Value map lookup/equality (the CU-084/
+% CU-050/CU-113/CU-116 recorded disposition), so the only-token
+% singleton-map well-formedness guard is unexpressible. 3. The burn/
+% mint branch condition - the sign of the minted amount n is read from
+% the same gapped mint field. 4. The deadline fence - no upper-bound
+% validity relation exists on the locked surface at all (only
+% tx_validity_start/2 is attested on it, lower-only; tx_validity_lower/1
+% and tx_validity_strict_after/1 are pre-lock and lower-only - the
+% CU-089 recorded gap), so the `after`-fence leg is gapped regardless of
+% its pinned direction.
+%
+% Posture (CLG-17, rung (a)): expressible-subset faithful translation.
+% Unlike CU-104/CU-108/CU-113 (no expressible leg at all - reject-all),
+% an expressible leg exists here - the owner-signer test, which both
+% source branches require - so the entry carries it as a guarded clause
+% under the disclosed _ScriptInfo head (the CU-203 pure-mint precedent,
+% rung (a): "Unlike CU-108, expressible legs exist here - the three
+% signer tests - so the entry carries them as guarded clauses instead of
+% reject-all"). The burn leg and the mint leg share this one expressible
+% residual, so ONE clause carries it; two identical clauses would yield
+% two solutions for the semidet entry (LD-D1). Net acceptance relation
+% (CLG-17): weaker than the source - every source-accepted context is
+% owner-signed (both branches require signedByOwner, :86, :88) and hence
+% satisfies the clause, while a context accepted here may additionally
+% run under a non-minting purpose (gapped head narrowing), mint a value
+% shape violating the only-token guard, or carry a validity range not
+% ending before the deadline (the mint-side fence; burns are
+% deadline-free in the source too); no source-accepted context is
+% rejected. The signer gate is never dropped: without mpOwnerPkh among
+% the transaction signatories the clause has no solution, and no
+% solution rejects (LD-D1).
+%
+% Constants and parameters (CLG-19.3): MintingParams is the
+% deployment-applied compile-time parameter (lifted at :73); a minting
+% policy receives no spent datum, so datum relocation is impossible and
+% the deployment-fact treatment applies. mpOwnerPkh is a source constant
+% consumed by the expressible signer leg, so it is the LD-D4 typed fact
+% owner/1 with its real 56-hex literal (Minting.hs:79; pkh/1 validates
+% exactly 56 hex characters and stores the decoded 28-byte value -
+% Phase 8 authority LD-D4). mpTokenName (hex "4d5949454c44" = "MYIELD")
+% and mpDeadline (POSIXTime 1661612400000) have their only uses inside
+% gapped legs (the nOfMYield guard and the after-fence), so they have no
+% cardalog call site here - recorded above, with no byte literal or
+% fabricated call fabricated for them (CLG-10; the CU-116 TOKENNAME
+% disposition). No dead fact is created for either.
+%
+% Skeleton notes (CLG-02): no datum module is imported because a minting
+% policy receives no spent datum and the source declares none for the
+% entry (MintingParams is the validator parameter, not a datum - the
+% CU-104/CU-108/CU-203 precedent); the traversal bound is declared
+% because the clause enumerates signatories through tx_signer/2 (CLG-13,
+% fixture line 7, the CU-203 line 84 disposition); LD-D3 directives
+% declare the one user-defined signer-test relation, in/semidet (CLG-12,
+% the CU-203 admin/1 form). Locked-form artifact: accepted-pending-route
+% per A6 (the locked fixture itself fails today's check route;
+% HARNESS.md baseline 2026-09-22; the controller verifies the route).
+% Per the work order this lane ran no builds, parsers, or compilers.
+
+:- module(cu129_muesliswap_myield_contracts, [myield_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(myield_mint/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Signer-test relation consumes a key: in and semidet (LD-D3).
+:- predicate(owner/1).
+:- argument(owner/1, 1, payment_key_hash, in).
+:- determinism(owner/1, semidet).
+
+% mpOwnerPkh is fixed in the source (Minting.hs:79); pkh/1 validates the
+% 56-hex literal and stores the decoded 28-byte value (LD-D4).
+owner(pkh('a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274')).
+
+% The head exposes the complete outer V3 path: the three script_context
+% fields are schema-checked; TxInfo grounds the signer relation, the
+% never-read redeemer rides as the named ignore _Redeemer (CLG-05), and
+% _ScriptInfo stands in for the unattested minting-purpose narrowing
+% (see header). The body is the one expressible check of the source: the
+% owner signature both branches require. A solution accepts; no solution
+% rejects (LD-D1).
+myield_mint(
+    script_context(TxInfo,
+                   _Redeemer,
+                   _ScriptInfo)
+) :-
+    tx_signer(TxInfo, Owner),
+    owner(Owner).

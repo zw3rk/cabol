@@ -1,0 +1,64 @@
+# LIMITATIONS — CU-058-adasouls-cardano-evm-bridge
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- No expressibility gap: all policy legs (Option datum, redeemer field bind, 28-byte hash equality, signatories membership) are expressible on the locked surface; nothing dropped.
+- must_be_signed_by helper inlined as one VALIDATE SIGNATURE (no parameterized subroutines exist, CBL-25); helper is single-use, semantics preserved.
+- Source else(_) fail arm spelled as the tagged-LINKAGE boundary reject (SPENDING-INFO TAG 1), the established locked-surface mapping (CU-005/CU-021).
+- Non-Constr-0 redeemers reject via WHEN OTHER, mirroring the Aiken let-destructure failure; same accept/reject set.
+- Source's unused _utxo: OutputReference is declared (SPENDING-REF) but unused, exactly as in the source.
+- Parser/build not run (lane prohibition); controller owns parse verification and the acceptance-pending-route marking.
+
+Lane uncertainties for the reviewer: License recorded exactly `unknown` per the ask; the repo's .corpus-provenance.json shows `license_files: []` (empty record), consistent. This row is a user-ruling W7 makeup promotion (2026-09-30 license rulings) — disclosed as required. Reviewer token written `queued (a senior review is pending; you never self-accept)` verbatim; no senior review has run yet, and I never self-accept. VALIDATE SIGNATURE OF is taken as the locked surface's canonical spelling of extra_signatories membership (CBL-17; LOCK/CU-021 precedent), no semantic-equivalence proof run (out of lane scope). Parser not run — prohibited for this lane; conformance verified textually against LOCK/CU-021 conventions; the route verdict is the controller's (A6: locked forms are expected to be rejected by the pre-lock route). Conjunction rendered hash-equality-first per the source's returned expression order; AND is commutative, acceptance set unchanged.
+
+## pascard
+
+- Redeemer-equality leg dropped as a capability gap: source requires SpendRedeemer.provided_owner_hash == datum owner (bridge.ak:20); only sanctioned redeemer predicates are Context.Redeemer.Sha256 (preimage — source does no hashing) and Message (literal payload), no equality-against-datum predicate (PAS-13); net acceptance relation: artifact is WEAKER than source — accepts any owner-signed spend with arbitrary redeemer payload.
+- Mitigating context (header-recorded, not a claim of equivalence): the redeemer is spender-supplied data, so the source equality leg is trivially satisfiable by any signer (provided_owner_hash := owner); the owner signature is the binding constraint in both.
+- Option<BridgeDatum> datum (expect Some, bridge.ak:13) has no Option form on this surface (PAS-15(8)); the BridgeDatum record is the carrier and the implicit Datum binding rejects a missing/malformed spending datum — same fail posture, not a relaxation.
+- must_be_signed_by helper (bridge.ak:28-30) inlined into Context.Tx.SignedBy(Datum.owner) — no function declarations on this surface (PAS-15(7)); extra_signatories membership semantics preserved.
+- Aiken VerificationKeyHash spelled PaymentKeyHash — the only evidenced key-hash type on this surface (CU-112 precedent); both are 28-byte verification-key hashes.
+- No redeemer discrimination declared (no action enum): SpendRedeemer is a single record with no constructor tag, and case dispatch needs >=2 constructors (CU-019 precedent); no constructor order was dropped, so no PAS-18 ABI shift.
+- Aiken else(_) { fail } (rejects every non-spend purpose, bridge.ak:23-25) mapped to the purpose: spending clause — purpose pinning, not a policy change.
+- Parse gate not run (forbidden by the ask: no parsers/compilers); conformance claimed from style-guide PAS-01/03/04/07/08/14/17 form-by-form against accepted precedents CU-019/CU-021/CU-112, verified by the controller.
+
+Lane uncertainties for the reviewer: License recorded exactly as pinned ('unknown') — under the W7 makeup rules this row's license is a user-ruling value, not a corpus-verified license; promotion disclosed here per the caveat. Parse gate NOT run: the ask forbids running parsers/compilers; the controller verifies — the artifact targets route-register shell 2, the parse-clean register per the style guide's parse-gate note. The 'weaker net relation' judgment assumes the standard Cardano model that the redeemer is fully spender-supplied; if an off-chain driver pinned the redeemer out of band, the dropped equality leg would be a real constraint. reviewer: queued — senior review pending; I never self-accept. A sibling cabol-language lane's .cabol artifact shares the unit directory; I touched only my .pascard.
+
+## adabasic
+
+- Redeemer leg `provided_owner_hash == owner` inexpressible: no record-typed redeemer access beyond SELECT CASE variant selection (ABA-20) and SpendRedeemer is a single-constructor struct with no variants to select (CU-063 accepted posture) — leg dropped, net relation weaker-than-source, stated in artifact.
+- No sanctioned equality spelling over key-hash values on the locked surface (CU-141 grounding: only IN membership and PosixTime comparisons are sanctioned) — the leg would be unspellable even with redeemer access.
+- Redeemer shape class: the source's typed SpendRedeemer decode rejects non-SpendRedeemer redeemers before the body; the artifact examines no redeemer, so it also accepts owner-signed spends with malformed redeemers (part of the weaker-than-source relation).
+- Helper function must_be_signed_by inlined into the REQUIRE (in-file functions pre-lock, ABA-20) — no semantic change, disclosed.
+- USES BridgeDatumV1 is a datum-module stand-in following the CU-148 naming convention; no real schema module for BridgeDatum resolves at this base (in-file TYPE declarations pre-lock, ABA-20).
+- Parse route not run: `dune exec adabasic -- parse <file>` is forbidden to this lane by the work order; verification is checklist inspection only (header token order, locked token whitelist, foreign-syntax absence, skeleton pairing all checked by grep/awk this session).
+- License unknown — recorded exactly as given; W7 user-ruling promotion disclosed in uncertainties.
+
+Lane uncertainties for the reviewer: License recorded verbatim as `unknown`: CU-058 is a W7 makeup row promoted by the 2026-09-30 user license rulings whose corpus license record is empty; disclosed here per the caveat, never upgraded or invented. The parse route (`dune exec adabasic -- parse`) was NOT run — the ask forbids parsers/builds; locked-surface conformance was asserted by checklist inspection against the fixture, the Phase 8 authority text, and the style guide only; accepted-pending-route adjudication belongs to the reviewer/controller. The rung (a) over rung (b) choice rests on reading the redeemer leg as a restatement of a public datum value rather than a second authorization factor; a reviewer may weigh fail-closed differently — the net acceptance relation (weaker than source) is stated in the artifact either way. Source hash verified this session via shasum -a 256 (matches 866dd6…a0d80).
+
+## karda
+
+- Redemeer echo conjunct provided_owner_hash == owner (bridge.ak:20) has no locked carrier — the locked policy receives only [tx;datum] (KRD-15(4)/(6)); dropped, so an owner-signed spend is admitted regardless of the redeemer
+- Net acceptance relation is strictly WEAKER than the source: every source acceptance is accepted, plus owner-signed spends the source rejects via the redeemer leg — stated in the artifact header (KRD-17 disclosure)
+- SpendRedeemer type (types.ak:8-10) is unrepresentable: no redeemer module form is sanctioned on the locked surface
+- Relocation of the redeemer field into the datum rejected as policy-changing (vacuous self-equality); the redeemer is spend-time input, not a parameter under KRD-19(3)
+- VerificationKeyHash mapped to the locked PubKeyHash spelling (CU-021/CU-011 precedent; capitalization alone never creates a type)
+- Option<BridgeDatum> wrapper carried by the combinator's required-Just decode: None/non-decodable rejects at the boundary in both, but datum presence/type is fixed at registration (KRD-15(3)) rather than Option-polymorphic
+- Datum module BridgeDatumV1 is the lane's stand-in resolved from the installed module set (fixture VestingDatumV1 convention); no module file written (one-artifact interlock I-6)
+- Syntax-route check not run (forbidden by the work order); locked-form artifact accepted-pending-route per A6, controller verifies at the integration gate
+- Source declares no validator parameters (validator bridge, bridge.ak:6); nothing relocated (KRD-19(3)) — stated for completeness, not a deviation
+
+Lane uncertainties for the reviewer: License recorded exactly as given ('unknown'); CU-058 is a W7 makeup row whose corpus license record is empty or copyleft per the ask's caveat — disclosed as a user-ruling promotion, never upgraded or invented. The syntax-route check (dune exec karda -- check) was NOT run: the work order forbids running the compiler/parser; the artifact declares accepted-pending-route per A6 for controller verification at the integration gate (style-guide verification note 2026-09-22: the campaign-base route rejects even the locked fixture). Reviewer field left 'queued' per KRD-19(1) — senior review pending, no self-acceptance. lib/bridge/types.ak was read for facts only (off-surface) and is cited as such in the header. Source hash re-verified this ask: shasum -a 256 returned 866dd615…ea0d80, matching the pinned value.
+
+## cardalog
+
+- Redeemer-equality conjunct provided_owner_hash == owner (bridge.ak:20) is dropped: the redeemer payload has no binding form on the locked surface (CLG-15 redeemer-payload gap; CU-019 note, CU-021:27-28, CU-063:57-59), so net acceptance is weaker than the source - the only extra accepts are owner-signed spends whose redeemer declares a different owner hash.
+- Datum schema is the lane-authored stand-in module bridge_datum_v1; the named schema modules are not yet resolvable product libraries at the campaign base commit (CLG-15 row) - accepted-pending-route per A6, like every locked-form cell.
+- BridgeDatum.owner is typed as the surface's key-hash type payment_key_hash in the stand-in module (CU-017 datum-module convention); no attested distinct vkey-hash datum type exists.
+- No compiler/check route was run for this artifact (ask forbids it; locked surface is accepted-pending-route per A6) - controller verifies.
+
+Lane uncertainties for the reviewer: License is recorded exactly as the ask gives it ('unknown'); CU-058 is a user-ruling W7 makeup promotion whose corpus license record is empty - disclosed here, never upgraded or invented. Posture judgment: I read the gapped conjunct as redundant-with-signature (the source accept set is already gated by the owner's signature), so CLG-17 rung (a) with a live signer clause follows the accepted CU-031 ExecuteTx precedent rather than CU-021's GUESS fail-closed, which applied only because that leg carried no signature at all; a reviewer could defensibly prefer reject-all. tx_signer/2 is taken to range over extra_signatories per the CU-021/CU-063 readings of the same Aiken collection. SpendRedeemer is single-constructor (types.ak:8-10), so no tag facts (CU-084/CU-089 precedent). Net acceptance relation: weaker than the source - header states the exact delta.

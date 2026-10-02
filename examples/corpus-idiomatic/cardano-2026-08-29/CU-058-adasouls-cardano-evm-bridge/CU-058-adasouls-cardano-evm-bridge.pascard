@@ -1,0 +1,59 @@
+(** CU-058 AdaSouls Cardano-EVM bridge: owner-signed spend gate (Aiken
+    spend validator validators/bridge.ak) under the locked PasCard
+    surface, route-register shell 2 (params-before-purpose, no era
+    clause; CU-019/CU-112 precedent). The source spends a bridge UTxO
+    whose datum is Option<BridgeDatum> and resolves it with
+    "expect Some(BridgeDatum { owner })": a Nothing or malformed datum
+    aborts the validator. Option/Some has no form on this surface
+    (PAS-15(8)), so the record below is the datum carrier and the
+    implicit Datum binding rejects a missing or mismatched spending
+    datum — the same fail posture as the expect, not a relaxation
+    (CU-112). The policy is two conjoined legs. First, the
+    transaction's extra signatories must contain the owner's
+    verification-key hash: the must_be_signed_by helper (a
+    list.has membership test over transaction.extra_signatories) is
+    inlined (no function declarations on this surface, PAS-15(7))
+    into require Context.Tx.SignedBy(Datum.owner). Second, the
+    redeemer's provided_owner_hash must equal the datum owner — this
+    leg is inexpressible here: SpendRedeemer is a record payload and
+    the only sanctioned redeemer predicates are Sha256 (a preimage
+    check; the source performs no hashing) and Message (a literal
+    payload check), with no equality-against-datum predicate
+    (PAS-13), so the leg is dropped as a recorded capability gap.
+    The artifact therefore accepts strictly more than the source:
+    any owner-signed spend, whatever redeemer payload it carries —
+    a weaker acceptance relation, recorded as weaker, not
+    equivalent. Mitigating context, not a claim of equivalence: the
+    redeemer is fully spender-supplied data, so in the source the
+    equality leg is trivially satisfied by any signer (set
+    provided_owner_hash := owner); the owner signature is the
+    binding constraint in both. owner is the Aiken
+    VerificationKeyHash spelled PaymentKeyHash, the only evidenced
+    key-hash type on this surface (CU-112). The Aiken else(_) { fail },
+    which rejects every non-spend purpose, is the purpose spending
+    pinning of this artifact. License recorded as unknown, exactly
+    as the campaign row gives it.
+
+    unit-id: CU-058-adasouls-cardano-evm-bridge
+    corpus-row: CC-0058
+    source-repo: https://github.com/AdaSouls/cardano-evm-bridge
+    source-commit: ade81ee7a9215f7aa09b32a56c8e934ff16eed98
+    source-path: validators/bridge.ak
+    source-sha256: 866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80
+    license: unknown
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0058-pascard
+    reviewer: queued *)
+
+program AdasoulsCardanoEvmBridge;
+params Context
+purpose spending
+type BridgeDatum record
+  owner: PaymentKeyHash;
+end;
+begin
+  require Context.Tx.SignedBy(Datum.owner);
+  accept
+end.

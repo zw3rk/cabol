@@ -1,0 +1,132 @@
+/ unit-id: CU-083-withdraw-zero-stake-validator
+/ corpus-row: CC-0083
+/ source-repo: Anastasia-Labs/aiken-design-patterns
+/ source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+/ source-path: lib/aiken-design-patterns/stake-validator.ak
+/ source-sha256: 964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a
+/ license: MIT
+/ purpose: none (library module -- no validator or script purpose in source)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0083-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Withdraw-zero stake validator (Anastasia Labs design patterns,
+/ stake-validator.ak), translated onto the locked Karda surface
+/ (locked FC01 fixture layer: slash comments and q-shaped bindings;
+/ the fixture's four-part validator skeleton has no counterpart here
+/ because the source declares no validator entry, no datum, and no
+/ identity literals, so nothing is imported and no entry is
+/ exported, per the CU-084/CU-085/CU-089 same-repo precedent). The
+/ source is a pattern LIBRARY, not a validator: its module docstring
+/ (lines 1-10) describes the "withdraw zero trick" -- a spending
+/ validator keeps a minimal per-UTxO logic (executed for each UTxO)
+/ and delegates the arbitrary transaction-wide logic to the
+/ transaction's single withdrawal by a staking script (executed only
+/ once). Purpose is recorded none and not swapped: the library
+/ declares no endpoint of its own; the spending and withdrawal
+/ purposes belong to its consumers, not to this unit.
+/
+/ The module defines three helpers. validate_withdraw (lines 27-39)
+/ fetches the redeemers pair at withdraw_redeemer_index through
+/ get_withdraw_scripts_redeemer_at
+/ (lib/aiken-design-patterns/utils.ak lines 18-26: expect Some over
+/ positional list.at at line 23, expect the pair's purpose to equal
+/ Withdraw(Script(withdraw_script_hash)) at line 24) and applies the
+/ caller's withdraw_redeemer_validator callback to the fetched
+/ redeemer (lines 33-38). validate_withdraw_with_amount (lines
+/ 44-64) builds the credential Script(withdraw_script_hash) (line
+/ 52), expects the redeemers entry at withdraw_redeemer_index to
+/ carry the Withdraw purpose for it (line 57), expects the
+/ withdrawals entry at withdrawal_index (line 59), re-checks that
+/ entry's credential equals the script credential (line 61), and
+/ applies the two-argument callback with the redeemer and the
+/ withdrawn Lovelace amount (line 63). validate_withdraw_minimal
+/ (lines 69-77) checks only that the withdrawals entry at
+/ withdrawal_index carries the script credential
+/ (withdrawal_pair.1st == Script(withdraw_script_hash), line 76),
+/ regardless of amount or redeemer. The pinned snapshot's worked
+/ example instantiates the pair as a spend validator over
+/ validate_withdraw_with_amount with an ExampleSpendRedeemer payload
+/ carrying the two indices and a withdraw_amount == 0 check
+/ (validators/examples/stake-validator.ak:8-11, spend arm lines
+/ 15-44, the zero check at line 42) -- sibling files are cited for
+/ facts only, off-surface.
+/
+/ Row subject: the withdrawal-side credential-identity decision --
+/ the checked withdrawal entry must be authorized by the given
+/ staking script -- which validate_withdraw_minimal states at line
+/ 76 and validate_withdraw_with_amount re-checks at line 61. The
+/ dropped alternatives, recorded here and not rendered, are the
+/ fetch protocol and the two callback applications: they are library
+/ machinery, and every leg they contain is outside the sanctioned
+/ locked construct set, as detailed below. No weaker surrogate
+/ replaces them.
+/
+/ Mapping, inexpressible legs: the fetch protocol -- index the
+/ redeemers or withdrawals pair list positionally with
+/ expect-failure (list.at under expect, source lines 33-37, 54-55,
+/ 59, 74) -- needs TxInfo views exposing the transaction's redeemers
+/ and withdrawals fields, positional indexing with expect, and pair
+/ projection (.1st/.2nd). No sanctioned view exposes either field
+/ (redeemer and purpose inspection is pre-lock route only,
+/ KRD-15(6); views beyond the documented ones are unsanctioned
+/ guesses, KRD-06); the CU-084 and CU-085 twins from this same
+/ library and commit kept the same-shaped fetch as their contract,
+/ not as code. The purpose check -- constructing
+/ Withdraw(Script(withdraw_script_hash)) and comparing it against a
+/ pair's ScriptPurpose (utils.ak line 24, source line 57) -- needs
+/ ScriptPurpose value construction and inspection, unattested here,
+/ and the Script(...) credential wrapper itself has no locked
+/ spelling. The withdraw_redeemer_validator callbacks
+/ (fn(Redeemer) -> Bool at line 31, fn(Redeemer, Lovelace) -> Bool
+/ at line 50) are first-class function parameters; the locked
+/ surface has no function-valued parameters and no expect, so
+/ validate_withdraw -- whose entire body is the callback application
+/ (lines 33-38) -- and the tail of validate_withdraw_with_amount
+/ (line 63) have no expressible residue and are kept as their
+/ contracts. Finally, the trick's own withdrawal endpoint -- the
+/ staking validator the spending side delegates to -- has no locked
+/ combinator at all: only spendingValidator is sanctioned
+/ (KRD-15(2)), as recorded by the CU-084 twin. The module docstring
+/ (lines 1-10) is prose, not policy, and is not translated.
+/
+/ What the locked surface does express is the row subject itself,
+/ rendered as a pure Boolean lambda over relocated parameters -- the
+/ already-fetched withdrawals entry's credential and the staking
+/ script's hash arrive by parameter, as in CU-084's amounts
+/ deviation, CU-089's resolved-bounds deviation, and this library's
+/ own CU-085 twin; equality is a sanctioned comparison (KRD-15
+/ list). Because the entry credential and the hash must arrive in
+/ already-comparable spellings, the source's Script(...) wrapping of
+/ the hash is part of the recorded credential-construction gap, and
+/ the lambda's 1b admits the delegation only conditionally on the
+/ caller having performed the fetch the surface cannot spell.
+/
+/ withdrawalScriptMatch: the credential-identity decision shared by
+/ validate_withdraw_minimal (line 76) and
+/ validate_withdraw_with_amount (line 61): the checked withdrawals
+/ entry's credential must equal the given staking script's
+/ credential. Arguments are the already-fetched entry credential and
+/ the script hash; 1b admits the delegation, 0b rejects it. The
+/ Lovelace amount validate_withdraw_with_amount additionally feeds
+/ its callback is value plumbing with no Boolean content to render.
+withdrawalScriptMatch:{[withdrawalCredential;withdrawScriptHash]
+  matching:withdrawalCredential=withdrawScriptHash;
+  matching
+ };
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ admits nothing on-chain -- it accepts nothing and rejects nothing.
+/ Against the source the relation is neither weaker nor stronger as
+/ a policy: the source module defines no endpoint of its own, its
+/ checks live only inside user validators built on this library, and
+/ no surrogate predicate replaces the fetch protocol or the
+/ callbacks; the omission is of library machinery (redeemer-list and
+/ withdrawals-list traversal, positional indexing under expect, pair
+/ projection, purpose construction and inspection, credential
+/ wrapping, function-valued parameters), not of an expressible
+/ policy leg. Locked-form artifact: accepted-pending-route per A6
+/ (the locked fixture itself fails the campaign-base check route;
+/ style-guide verification note 2026-09-22); the controller verifies
+/ the route at the integration gate.

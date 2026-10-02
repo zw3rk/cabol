@@ -1,0 +1,138 @@
+/ unit-id: CU-057-fluidswaps
+/ corpus-row: CC-0057
+/ source-repo: https://github.com/FluidTokens/ft-cardano-fluidswaps-sc
+/ source-commit: cf50edf86ffce037a2337ea834bc7d11a7079b56
+/ source-path: validators/swap.ak
+/ source-sha256: 3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02
+/ license: unknown
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0057-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ FluidSwaps cross-chain atomic swap (FluidTokens/ft-cardano-fluidswaps-sc,
+/ validator swap/spend, swap.ak:12-55), translated onto the locked Karda
+/ surface. Five validator parameters (swap.ak:13-17): hashed_password, a
+/ sha2_256 digest the claim preimage must reproduce; owner_ada_pubkey_hash;
+/ _owner_external_chain_pubkey, declared and never read; deadline; and
+/ external_user_chain_pubkey, a secp256k1 public key. The redeemer is a
+/ SwapRedeemer (swap.ak:10, dispatched at swap.ak:25): Claim(preimage,
+/ signature) or Cancel.
+
+/ Claim (swap.ak:26-44) requires sha2_256(preimage) == hashed_password
+/ (line 29) and then, as an or-block (lines 30-41), a secp256k1 ECDSA
+/ signature -- validate_signature_key is
+/ builtin.verify_ecdsa_secp256k1_signature (swap.ak:99-101) -- by
+/ external_user_chain_pubkey over the BTC-style or the ETH-style message
+/ hash derived from the preimage: the BTC hash wraps a 1-byte big-endian
+/ length plus the preimage in #"18" + magic_btc ("Bitcoin Signed
+/ Message:\n", lib/constants.ak:1-2) and double-SHA2s the result
+/ (swap.ak:65-81); the ETH hash wraps an ASCII-decimal length plus the
+/ preimage in #"19" + magic_eth ("Ethereum Signed Message:\n",
+/ lib/constants.ak:4-5) and keccak_256s it (swap.ak:83-97). The Claim arm
+/ carries no time fence and no Cardano signer requirement. Cancel
+/ (swap.ak:45-48) requires the swap expired -- validate_swap_expired
+/ (swap.ak:57-63) matches tx.validity_range.lower_bound.bound_type
+/ Finite(begin) with begin > deadline and returns False otherwise -- and
+/ owner_ada_pubkey_hash among self.extra_signatories (line 47).
+/ "else(_) { fail }" (swap.ak:52-54) rejects every other purpose. The
+/ module-level preimage/signature/hash/pubkey consts and test validation()
+/ (swap.ak:103-130) are host-side Aiken test scaffolding, not policy, and
+/ are not translated (the CU-041 test posture).
+
+/ Mapping: the locked spendingValidator hands the policy only the checked
+/ TxInfo and the decoded datum -- no redeemer reaches the policy
+/ (KRD-15(4),(6)), so the Claim/Cancel dispatch cannot be stated. The
+/ artifact states the expressible guard set of the Cancel arm, whose both
+/ legs are expressible: expiry -- tx[`validity;`from], the effective
+/ finite lower bound, strictly after the datum deadline; the source's own
+/ helper spells begin > deadline on the Finite arm, so the comparison is
+/ > per KRD-16 (a source-spelled strict helper, the CU-021 posture) --
+/ and owner membership (swap.ak:47; membership traverses the complete
+/ signatory list, KRD-10), in the source's conjunct order. The Claim arm
+/ has no expressible leg and none is approximated: the sanctioned surface
+/ has no hash primitive (sha256' is a pre-lock-route view only,
+/ KRD-15(5)), no bytearray-construction form for the message framing, no
+/ keccak_256 or secp256k1-ECDSA verification form, and no dyadic or for
+/ the two-hash disjunction (the CU-041 or-gap); no surrogate stands in.
+/ Because the redeemer is invisible, the Cancel-arm guards apply to every
+/ spend.
+/
+/ Raw-bound caveat (the CU-165/CU-046 caveat): the source compares the raw
+/ Finite lower bound; the documented tx[`validity;`from] view normalizes
+/ an open lower bound t to t + 1 ms, so an open-bound transaction whose
+/ raw begin equals the deadline passes here while the source's begin >
+/ deadline rejects it -- one tick fail-open on that class; a non-finite
+/ bound fails on both sides (the source's _ -> False arm, swap.ak:62, and
+/ the view's reject-on-access).
+
+/ Net acceptance relation: neither weaker nor stronger. The artifact
+/ accepts spends the source rejects: an owner-signed, past-deadline
+/ transaction under a Claim redeemer with an invalid password or signature
+/ is admitted here (the redeemer and the password are invisible to the
+/ policy) and rejected by the source's Claim arm. The source accepts
+/ Claims the artifact rejects: a valid preimage and signature with no
+/ owner signature and no time fence pass the source's Claim arm
+/ (swap.ak:26-44) and fail both guards here. Expired, owner-signed
+/ transactions are admitted on both sides (the source via the Cancel arm).
+
+/ Parameter relocation (KRD-19(3)): the source carries its configuration
+/ in validator parameters (swap.ak:13-17); the locked surface has no
+/ validator-parameter form. deadline (Int, POSIX ms, becomes POSIXTime)
+/ and owner_ada_pubkey_hash (the extra-signatories operand, a 28-byte
+/ payment-key hash, becomes PubKeyHash) travel as the two constrType
+/ fields of the decoded spending datum, in source parameter order -- the
+/ standard instance/trust-model change: parameter selection moves to
+/ output-datum configuration, so the source's per-instance compiled
+/ script address does not survive (the CU-021 posture). hashed_password
+/ and external_user_chain_pubkey (ByteArray) have no relocation: no
+/ ByteArray constrType field type is attested (only PubKeyHash and
+/ POSIXTime), no placeholder literal exists on this surface (KRD-12,
+/ KRD-19(3)), and their only consumers, the Claim legs, are inexpressible
+/ regardless, so both parameters are unrepresented here -- recorded gaps,
+/ not unresolved symbols. _owner_external_chain_pubkey is never read by
+/ the source (swap.ak:15) and is likewise unrepresented. The source's
+/ ignored _own_ref OutputReference (swap.ak:22) stays at the combinator
+/ boundary. The source's spend handler ignores its datum
+/ ("_datum: Option<Data>", swap.ak:20), but the locked combinator always
+/ requires a Just datum of the stated type, so a spend here must carry a
+/ decodable SwapDatum -- a recorded deviation forced by the surface (the
+/ CU-021 posture).
+/
+/ SwapDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares SwapDatum as
+/ constrType tag 0 with the fields owner_ada_pubkey_hash of type
+/ PubKeyHash and deadline of type POSIXTime, in source parameter order.
+
+imports:`PlutusV3`SwapDatumV1;
+
+/ Pure business logic receives checked TxInfo and SwapDatum values.
+/ Both guards state the Cancel arm; no Claim arm exists on this
+/ surface, and the deadline is read from the datum, never written
+/ into the source, so one artifact serves every agreement.
+swapLogic:{[tx;datum]
+  / Cancel conjunct 1: validate_swap_expired -- the effective validity
+  / start is strictly after the deadline (swap.ak:57-63).
+  require["swap not expired";tx[`validity;`from]>datum`deadline];
+  / Cancel conjunct 2: the owner signs (swap.ak:47).
+  require["owner must sign";(datum`owner_ada_pubkey_hash) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's non-spend else(_) { fail } rejection is
+/ the same boundary's purpose pinning.
+compiledValidator:PlutusV3.spendingValidator[
+  SwapDatumV1.SwapDatum;
+  swapLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+
+/ Locked-form artifact: accepted-pending-route per A6 (the locked
+/ fixture itself fails the campaign-base check route; style-guide
+/ verification note 2026-09-22); this lane ran no route check (the
+/ work order forbids running the compiler), and the controller
+/ verifies the route at the integration gate.

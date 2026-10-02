@@ -1,0 +1,182 @@
+' unit-id: CU-062-payment-subscription
+' corpus-row: CC-0062
+' source-repo: Anastasia-Labs/payment-subscription
+' source-commit: b3bbba982d20610189c58cdddd39ef6e3554ee47
+' source-path: validators/payment-multi-validator.ak
+' source-sha256: af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15
+' license: Apache-2.0
+' purpose: spending/minting (dual-purpose; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0062-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' Payment subscription (Anastasia-Labs payment-subscription;
+' validators/payment-multi-validator.ak, validator payment
+' (service_policy_id, account_policy_id), :13-149). A recurring-payment
+' escrow: a subscriber opens a subscription that locks fee installments
+' under a CIP-68 reference-NFT pattern, the merchant withdraws matured
+' installments in batches, and the subscription can be extended, closed
+' early with a penalty, or emptied after the service shuts down. The
+' pinned file is the dual-purpose dispatcher: the mint arm (:14-46) serves
+' InitSubscripton (:25-42; the source's own spelling of the constructor)
+' and TerminateSubscription (:44); the spend arm (:48-144) decodes the
+' spent output's inline datum (:54) and serves Extend (:65-82),
+' MerchantWithdraw (:83-104), Unsubscribe (:105-125) and SubscriberWithdraw
+' (:126-142). The owed policy lives in the sibling modules at the same
+' commit: payment-multi-validator/validation.ak (the "subscription"
+' payment token name :22, the time-bound helpers :24-32, and the six
+' validate_* functions :96-686), payment-multi-validator/utils.ak
+' (validate_initial_payment_against_service :4-42,
+' validate_extension_datum :44-103) and common/utils.ak (the CIP-68
+' reference-to-user token-name conversion :4-18); the datum and redeemer
+' types come from common/types.ak (PaymentValidatorDatum :51-54,
+' PaymentDatum :37-44, PenaltyDatum :46-49, Installment :32-35,
+' ServiceDatum :94-104, MintPayment :56-63, SpendPayment :65-90).
+'
+' Dual-purpose source: the minting half gates the subscription token's
+' life cycle. validate_initial_subscription (validation.ak:96-211) checks
+' the subscriber's account user token (:134-139), the service reference
+' NFT (:141-146), an active service (:205), the payment output at this
+' policy's own script address (:148-149), the initial payment datum
+' against the service (utils.ak:4-42: start at/after the validity upper
+' bound estimate, end = start + num_intervals * interval_length, original
+' end equal, one installment per interval each of the service fee), a
+' payment value of exactly the installments plus one "subscription" unit
+' under the own policy, ada allowed alongside (:167-197), and a mint of
+' exactly one "subscription" token (:199-200);
+' validate_terminate_subscription (:214-220) burns exactly one. Only
+' SPENDING is sanctioned on this surface (ABA-20), so the artifact is
+' built as spending and the whole minting half is a recorded capability
+' gap, not a rewrite; this validator is not deployable as the minting
+' policy's replacement (CU-052, CU-113, CU-142, CU-150 precedent).
+'
+' Each spend leg fails closed (ABA-22 rung b); the policy it owes:
+' - Extend (validation.ak:223-312): the spent input is this very UTxO
+'   (output-reference equality :241) paying to this policy's own script
+'   credential (:242-243); the service reference input carries the service
+'   NFT named in the datum (:253-258) under an active service (:305); the
+'   payment output stays at the same script credential (:270-271); and the
+'   new datum extends only as paid (utils.ak:44-103: positive added amount
+'   and intervals, identity fields unchanged, end grows by
+'   additional_intervals * interval_length, added fee at least intervals *
+'   service fee, the added installments chained from the extended end); a
+'   Penalty datum rejects (:310).
+' - MerchantWithdraw (validation.ak:315-480): the merchant input carries
+'   the service owner's user token converted from the datum's service
+'   reference tokenname (:378-385); the payment input is this very UTxO
+'   (:337-339) holding the "subscription" token (:341-342); the service
+'   reference NFT is present (:371-376) under an active service (:441);
+'   installments_withdrawn is positive (:413); the output datum equals the
+'   old datum with exactly the taken installments dropped (:415-423); each
+'   taken installment is matured at the validity lower bound (:424-434);
+'   and the value taken out does not exceed what was claimed (:435-436).
+'   The Penalty variant instead requires the owner token plus burning the
+'   payment token (:451-478).
+' - Unsubscribe (validation.ak:483-604): the subscriber input carries the
+'   account user token (:511-514); the payment input is this very UTxO
+'   (:516-522) holding the "subscription" token (:524-525); the service
+'   reference NFT is present (:535-540). After original_subscription_end
+'   or on an inactive service the payment token burns and nothing else is
+'   checked (:551-567); otherwise a penalty output at the own script
+'   address carries the PenaltyDatum tokenname pair and at least the
+'   penalty fee (:569-590). A Penalty datum leg rejects (:602).
+' - SubscriberWithdraw (validation.ak:607-686): the subscriber input
+'   carries the account user token read from either datum variant
+'   (:619-645); the payment input is this very UTxO (:647-653) holding the
+'   "subscription" token (:655-656); the service reference NFT is present
+'   (:658-671); the service is inactive (:673); and the payment token
+'   burns (:675-676).
+'
+' Nothing outside the SPENDING boundary and the redeemer constructor
+' selection is expressible on this surface. The legs read transaction
+' inputs, outputs and reference inputs by index and resolve the spent UTxO
+' by its output reference; no such context projections exist (ABA-08).
+' Every leg inspects values by policy id and asset name (quantities of the
+' service, account and penalty tokens and of the mint), compares addresses
+' and script credentials, and reads the mint field; no value, address or
+' mint predicate is sanctioned (ABA-20). The installments are lists
+' folded, taken, dropped and length-counted with integer arithmetic over
+' fees and interval products; there is no loop, no list algebra and no
+' arithmetic (ABA-13, ABA-20). Each leg decodes other UTxOs' inline data
+' into ServiceDatum / PaymentDatum / PenaltyDatum records; in-file type
+' declarations are pre-lock only (ABA-20) and no schema module resolves at
+' this base, so the artifact has no USES and no DIM, and the
+' Payment-vs-Penalty discrimination that splits the MerchantWithdraw,
+' Unsubscribe and SubscriberWithdraw legs is unobservable because every
+' leg fails closed (CU-142, CU-150 precedent). The redeemer payloads (the
+' indices, counts and interval amounts each constructor carries) are
+' unreadable beyond the bare CASE labels (ABA-20), so the LD-A4 SELECT
+' CASE shape is the only redeemed information here.
+'
+' The two validator parameters service_policy_id and account_policy_id
+' (:13) do not relocate into a datum (ABA-24(3)): there is no decoded
+' datum position to receive them, no sanctioned constant-literal spelling
+' (ABA-16, FAM-2), and every consumer is an inexpressible leg (CU-150
+' precedent).
+'
+' The source's catch-all else(_) { fail } (:146-148) rejects every
+' non-mint/non-spend purpose; the SPENDING boundary here likewise rejects
+' any non-spending execution at the boundary (LD-A3). The source carries
+' no signer check, so none is added -- a fabricated Ctx.Signers gate would
+' strengthen the policy (CU-142 precedent). The time fences the source
+' consumes (upper bound :150; lower bounds validation.ak:424, :551) have
+' no spellable consumer on this surface, and the full validity interval
+' remains a recorded gap (ABA-20).
+'
+' Net acceptance relation vs the source: this validator accepts nothing.
+' The source accepts a subscription's life cycle when the indexed
+' inputs/outputs carry the required tokens at the required credentials,
+' the datum arithmetic chains correctly, the time fences hold, and the
+' mint field matches the leg. The artifact is strictly stronger than the
+' source (fail-closed rather than manufacture an accept), and because the
+' rendered boundary is SPENDING it is not deployable as the minting half's
+' replacement at all.
+
+CONTRACT FamilyPaymentSubscription
+TARGET PlutusV3
+
+VALIDATOR Payment
+    SPENDING CONTEXT Ctx
+
+    SELECT CASE REDEEMER
+        CASE Extend
+            ' Extending a live subscription (validation.ak:223-312 with
+            ' utils.ak:44-103): spent-UTxO identity, own script
+            ' credential, service NFT, active service, pinned output
+            ' address and the paid-extension datum arithmetic are all
+            ' owed here; none is expressible (see the provenance notes),
+            ' and an unverified extension must not accept (ABA-22).
+            REJECT "extend subscription cannot be verified"
+        CASE MerchantWithdraw
+            ' Withdrawing matured installments (validation.ak:315-480):
+            ' service-owner token proof, payment-token custody, the
+            ' installment take/drop bookkeeping against the validity
+            ' lower bound and the value-delta cap are owed here; none is
+            ' expressible (see the provenance notes), and an unverified
+            ' withdrawal must not accept (ABA-22).
+            REJECT "merchant withdraw cannot be verified"
+        CASE Unsubscribe
+            ' Closing the subscription (validation.ak:483-604): the
+            ' burn-vs-penalty fork on the original end / inactive
+            ' service, the penalty output's datum pair and fee floor,
+            ' and the token proofs are owed here; none is expressible
+            ' (see the provenance notes), and an unverified closure must
+            ' not accept (ABA-22).
+            REJECT "unsubscribe cannot be verified"
+        CASE SubscriberWithdraw
+            ' Recovering the deposit after service shutdown
+            ' (validation.ak:607-686): account-token proof from either
+            ' datum variant, spent-UTxO identity, inactive service and
+            ' the burn are owed here; none is expressible (see the
+            ' provenance notes), and an unverified withdrawal must not
+            ' accept (ABA-22).
+            REJECT "subscriber withdraw cannot be verified"
+        CASE ELSE
+            ' Unreachable in the source: its when over SpendPayment is
+            ' total (types.ak:65-90); kept for explicit totality
+            ' (LD-A4, ABA-12).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

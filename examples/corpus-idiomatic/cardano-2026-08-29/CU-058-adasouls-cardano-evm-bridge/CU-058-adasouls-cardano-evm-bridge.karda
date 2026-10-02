@@ -1,0 +1,105 @@
+/ unit-id: CU-058-adasouls-cardano-evm-bridge
+/ corpus-row: CC-0058
+/ source-repo: https://github.com/AdaSouls/cardano-evm-bridge
+/ source-commit: ade81ee7a9215f7aa09b32a56c8e934ff16eed98
+/ source-path: validators/bridge.ak
+/ source-sha256: 866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80
+/ license: unknown
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0058-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ AdaSouls Cardano-EVM bridge (validators/bridge.ak, validator
+/ bridge, spend purpose), translated onto the locked Karda surface.
+/ The validator is the Cardano-side owner gate for a bridged UTxO:
+/ the spending datum is Option<BridgeDatum> and the policy is a
+/ two-leg conjunction -- the redeemer's provided_owner_hash must
+/ equal the datum owner (bridge.ak:20, left conjunct) and the
+/ transaction must be signed by the owner (bridge.ak:17, via
+/ must_be_signed_by = list.has over transaction.extra_signatories,
+/ bridge.ak:28-30). "else(_) { fail }" (bridge.ak:23-25) rejects
+/ every other purpose.
+/
+/ Datum and redeemer (lib/bridge/types.ak, cited for facts only,
+/ off-surface): BridgeDatum (types.ak:3-5) is a single-constructor
+/ record whose one field owner is a VerificationKeyHash;
+/ SpendRedeemer (types.ak:8-10) is a single-constructor record whose
+/ one field provided_owner_hash is a VerificationKeyHash.
+/
+/ Mapping: the source's "expect Some(BridgeDatum { owner }) = datum"
+/ (bridge.ak:13) is the required-Just decode the spendingValidator
+/ combinator owns -- a None or non-decodable datum fails at the
+/ boundary in both, and the policy receives the checked BridgeDatum.
+/ must_be_signed_by(transaction, owner) becomes membership over the
+/ checked signatory view, which traverses the complete decoded
+/ extra-signatory list (authority lines 969-971) -- the CU-021
+/ key_signed / CU-226 ownerAuthSigned sibling mapping of
+/ extra_signatories. VerificationKeyHash, the membership operand,
+/ travels as the locked PubKeyHash (the CU-021/CU-011 precedent).
+/
+/ The redeemer echo conjunct (provided_owner_hash == owner,
+/ bridge.ak:20) has no carrier: the locked spendingValidator hands
+/ the policy only the checked TxInfo and the decoded datum -- no
+/ redeemer reaches the policy (KRD-15(4), KRD-15(6); the
+/ CU-146/CU-011 same finding). Relocating it into the datum is not
+/ available: the redeemer is the spender's spend-time assertion, not
+/ a contract parameter (KRD-19(3) covers parameters only), and a
+/ datum-resident copy would turn the check into a vacuous
+/ self-equality. The leg is dropped at its conjunct position and
+/ recorded, not silenced; no placeholder identity literal is
+/ fabricated (KRD-12).
+/
+/ Net acceptance relation against the source: weaker. Every source
+/ acceptance (echo and signature) is an owner-signed spend and is
+/ accepted here; an owner-signed spend carrying any other redeemer
+/ -- which the source rejects -- is also admitted. Posture KRD-17(a)
+/ expressible-subset: the retained signer leg is a real check, so
+/ the body is not the bare fail-open posture; the dropped leg's
+/ direction is stated here.
+/
+/ Datum module: BridgeDatumV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; named
+/ for the source's own datum type) declares BridgeDatum as
+/ constrType tag 0 with the single field owner of type PubKeyHash,
+/ in source field order. The SpendRedeemer type has no locked
+/ carrier: no redeemer module form is sanctioned (KRD-15(4)/(6)).
+/
+/ Validator parameters: the source declares none (validator bridge,
+/ bridge.ak:6); nothing is relocated (KRD-19(3)).
+/
+/ Locked-form artifact: accepted-pending-route per A6 (the locked
+/ fixture itself fails the campaign-base check route; style-guide
+/ verification note 2026-09-22). This lane ran no route check (the
+/ work order forbids running the compiler), and the controller
+/ verifies the route at the integration gate.
+
+imports:`PlutusV3`BridgeDatumV1;
+
+/ Pure business logic receives checked TxInfo and BridgeDatum values.
+/ The signer conjunct is stated; the redeemer echo conjunct is
+/ recorded in the mapping above and at its position below.
+bridgeLogic:{[tx;datum]
+  / Conjunct 1 (bridge.ak:20): provided_owner_hash == owner -- the
+  / redeemer leg; no redeemer reaches the locked policy (recorded
+  / gap, dropped: an owner-signed spend is admitted regardless of
+  / the redeemer, disclosed above).
+  / Conjunct 2 (bridge.ak:17, 28-30): must_be_signed_by -- the owner
+  / signs.
+  require["unauthorized";(datum`owner) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type; its required-Just decode is the source's
+/ expect Some(BridgeDatum { owner }) = datum. The source's
+/ non-spend else(_) { fail } rejection is the same boundary's
+/ purpose pinning.
+compiledValidator:PlutusV3.spendingValidator[
+  BridgeDatumV1.BridgeDatum;
+  bridgeLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

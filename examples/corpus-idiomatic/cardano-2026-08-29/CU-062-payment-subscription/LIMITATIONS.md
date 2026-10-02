@@ -1,0 +1,97 @@
+# LIMITATIONS — CU-062-payment-subscription
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Spending purpose unrendered (LD-C3 one-ScriptInfo rule): Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw reject at the boundary decode; recorded as the dropped alternative with its gating-gap census in the banner.
+- Init arm fails closed after the expressible prefix (CBL-28 rung b): subscriber party-token leg (validation.ak 130-139; CIP-68 name swap, common/utils.ak 4-18, cip68.ak 4-8) has no locked spelling.
+- Init arm: service-token membership in the reference input's value (validation.ak 141-146) has no reference-input value probe — covered by the rung-b reject.
+- Init arm: installment schedule fold (payment-multi-validator/utils.ak 21-35) needs list traversal/length; no list intrinsic (CBL-25) — covered by the rung-b reject.
+- Init arm: output-value asset-set enumeration (validation.ak 167-197) has no value-key enumeration; amount legs expressed, enumeration half covered by the rung-b reject.
+- Time tick: tx-valid-to returns the normalized finite upper bound (open u-1, CU-089 basis) vs the source's raw Finite bound (validation.ak 24-27) — exact on closed bounds, one tick weaker on open upper bounds; infinite bounds reject in both.
+- count-tx-outputs-at-script == 1 census is stronger than the source's indexed output selection where a second script output exists (the CU-064/CU-007 stand-in corner).
+- Init redeemer's three selection indexes are bound and documented only; the consuming probes are address-keyed stand-ins (the CU-061 bind pattern).
+- WS-SERVICE-HASH/WS-ACCOUNT-HASH (validator parameters service_policy_id/account_policy_id) and WS-OWN-HASH (own hash as at-script address key) are CBL-30(3) disclosed placeholders; unresolved, every arm rejects (fail-closed, the CU-023/CU-040 posture).
+- Datum byte fields read into canonical PIC X(28)/X(32) widths (CU-092/CU-010 convention); longer runtime bytes fall outside the declared widths.
+- ServiceDatum penalty fields 3-5 unread: penalty legs (penalty_fee_policyid/assetname/fee) live only on the dropped spending purpose (Unsubscribe).
+- Aiken test module (lib/payment-subscription/tests/) is harness, not on-chain policy; not translated.
+- License recorded exactly as given (Apache-2.0) per the ask's W7 ruling caveat; the user-ruling promotion and its empty/copyleft corpus-license record are disclosed here for the controller's registry.
+
+Lane uncertainties for the reviewer: Subject choice (minting entry) follows CU-092's dual-purpose rule and the CBL-28 ladder: a spending render would fail closed in all four arms (party-token names are runtime CIP-68 prefix swaps with no bytestring drop/concat; no reference-input value probe; no list traversal), while the minting render decides TerminateSubscription exactly — but the same-repo sibling CU-061 chose the spending entry, so a reviewer may weigh the choice differently; the drop is disclosed in the banner, not silent. CURRENT-POLICY-ID as a (policy,name) probe operand, PIC X(12) VALUE "subscription" as a probe operand, and multi-line COMPUTE/WHEN-binds are compositions of attested forms not verbatim in a single prior artifact (flagged for review). No parse/compile was run (forbidden; controller verifies) — surface conformance was checked statically only.
+
+## pascard
+
+- Subject: spend arm rendered only; mint arm (InitSubscripton validation.ak:96-211, TerminateSubscription :214-220) unmapped — one file is one single-purpose program (PAS-01/PAS-17; CU-092/CU-113 disclosure).
+- All four spend branches fail closed via SignedBy(56-zero nobody placeholder) — the source has no signers (authorization is token possession); net relation strictly stronger; the whole subscription lifecycle is unreachable (liveness loss; PAS-19(b), CU-103 mechanism).
+- Unsubscribe's expressible fence (original_subscription_end <= lower-bound time; StartsAtOrAfter family, validation.ak:551-553) deliberately not rendered — alone it would admit unauthenticated post-end extraction of the payment UTxO's remaining fee value.
+- Unsubscribe's after-end-or-inactive vs penalty fork is an if/else (validation.ak:555) — PAS-15(5) gap; the penalty-output regime (script-address output, value >= penalty_fee) unexpressible.
+- Validator parameters service_policy_id/account_policy_id dropped — no parameterized-validator form and no PolicyId/ByteArray datum carrier (PAS-21(3), PAS-15(10)); not fabricated as literals.
+- Datum PaymentValidatorDatum variants Payment/Penalty with payloads undeclarable (PAS-15(3)); datum record not declared (CU-103 no-landing-place wording); AssetName fields and installments List<Installment> have no type (PAS-15(9)/(10)); missing/malformed-datum rejection (validator :54) not carried.
+- Redeemer payloads (input/output indices, additional_intervals, installments_withdrawn) dropped — no constructor-payload form (PAS-15(3), PAS-13).
+- All token-possession legs (subscriber user token, service-owner token, payment token, service token quantity == 1) inexpressible — no token-membership predicate (PAS-15(12)).
+- Index-addressed input/reference-input/output access, value-composition folds (calculate_service_fee_in_value validation.ak:50-93), fee/installment arithmetic (utils.ak:3-103) and datum-equality checks inexpressible — PAS-15(6)/(8)/(11)/(12); PAS-12 bars manual output scans.
+- Mint/burn value inspections (mint == one "subscription" token validation.ak:199-200; exact -1 burn :214-220) inexpressible — MintsExactlyOne/AuthoritySpent deliberately not reused (would fabricate or twist; PAS-11; CU-092/CU-103 wording); no negative-quantity form.
+- Init's subscription_start >= validity-upper-bound fence unexpressible — no upper-bound validity comparator evidenced on this surface (PAS-10); payment_tokenname const "subscription" (validation.ak:22) has no AssetName carrier.
+- Source Penalty-datum arms (Extend validation.ak:310, Unsubscribe :602 return False) have no datum-variant dispatch to mirror; their rejection is subsumed by the fail-closed posture.
+- Source constructor spelling InitSubscripton (sic, types.ak:57) preserved in citations, not corrected.
+- Parse gate (dune exec pascard -- parse) not run — barred for this lane (no parsers/compilers); the controller verifies.
+
+Lane uncertainties for the reviewer: License: Apache-2.0 recorded verbatim per the W7 work order; the snapshot's .corpus-provenance.json records license_files: [] (empty), so this is the user-ruling promotion the ask discloses — not independently verified from the repository. Subject choice: the mint arm held the surface's one renderable guard (Init's exact-one mint, CU-092 MintsExactlyOne style), but under the W4 posture law (PAS-19(b), CU-103) Init's remaining conjuncts force fail-closed there too, so I chose the spend arm as the row-subject (lifecycle, datum carrier, 4 of 6 redeemers); the controller should reconcile with sibling-language lanes per PAS-20. Unsubscribe is a judgment call: a reviewer could prefer rendering the StartsAtOrAfter fence alone (PAS-19(a) with residual fail-open, CU-157 HarvestRewards style); I took PAS-19(b) because the fence authenticates nothing. Parse gate not run (barred for this lane).
+
+## adabasic
+
+- Minting purpose has no boundary construct (ABA-20): the whole mint arm — validate_initial_subscription (validation.ak:96-211) and validate_terminate_subscription (:214-220) — is a capability gap, not rendered; artifact built as SPENDING and not deployable as the minting policy's replacement.
+- All four spend legs fail closed (ABA-22 rung b): Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw each REJECT with a distinct message; nothing outside the boundary and constructor selection is expressible.
+- No USES and no DIM: no schema module resolves for PaymentValidatorDatum at this base and in-file type declarations are pre-lock (ABA-20); the Payment-vs-Penalty datum discrimination splitting MerchantWithdraw/Unsubscribe/SubscriberWithdraw is unobservable (CU-142/CU-150 precedent).
+- Indexed input/output/reference-input access and spent-UTxO resolution by output reference have no context projections (ABA-08) — every leg's transaction inspection is gapped.
+- Value inspection by policy id/asset name, address and script-credential equality, and mint-field access have no sanctioned predicates (ABA-20).
+- Installment list algebra (foldr/take/drop/length) and integer fee/interval arithmetic have no loop or arithmetic construct (ABA-13, ABA-20).
+- Redeemer payload fields (input/output indices, installments_withdrawn, additional_intervals) are unreadable beyond bare CASE labels (ABA-20); the LD-A4 SELECT CASE shape is the only redeemed information.
+- Script parameters service_policy_id/account_policy_id do not relocate into a datum: no datum position, no sanctioned constant-literal spelling (ABA-16, FAM-2), all consumers inexpressible (ABA-24(3), CU-150 precedent); no hashes fabricated.
+- Time fences (upper bound validation.ak:150; lower bounds :424, :551) have no spellable consumer; full validity interval remains a gap (ABA-20); no fabricated time gate added.
+- No signer gate added — the source carries none; a fabricated Ctx.Signers check would strengthen the policy (CU-142 precedent).
+- Deviation: CASE ELSE "unsupported redeemer" arm added for explicit totality though the source's when over SpendPayment is total (LD-A4/ABA-12, CU-052 precedent) — unreachable in the source.
+- Net acceptance relation: the artifact accepts nothing; strictly stronger than the source (fail-closed rather than manufacture an accept), and not deployable as the minting half's replacement at all.
+
+Lane uncertainties for the reviewer: License recorded exactly as the W7 ruling gave (Apache-2.0); this is a user-ruling promotion — the pinned snapshot's .corpus-provenance.json has license_files: [] (empty corpus license record), while the repo's own aiken.toml declares license = "Apache-2.0" (corroborating, not the basis). Parse route NOT run: the ask prohibits builds/parsers/compilers, so `dune exec adabasic -- parse` was not executed; verification is controller-owned. Hash check WAS run: `shasum -a 256` on the local source file returned af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15, matching the ask. Sibling-module line citations are from my reads of the same pinned tree. date 2026-09-30 taken from the ask (today is 2026-10-02). reviewer stays queued; no self-acceptance.
+
+## karda
+
+- Minting purpose has no entry: no minting combinator on the frozen extension list (KRD-15(2)); CU-084/CU-201/CU-095 no-export posture.
+- Mint redeemer dispatch (InitSubscripton [source spelling] / TerminateSubscription, types.ak:56-63) unexpressible — in-policy constructor dispatch is pre-lock only (KRD-15(4)).
+- tx`mint view and ledger-supplied own_policy id unexpressible (KRD-15(6)) — both mint legs' mint checks kept as contract.
+- tx_time_upperbound (validation.ak:24-27) has no documented checked view; only the effective lower bound tx[`validity;`from] is sanctioned (KRD-15(6); CU-149 finding) — the init start >= upper-estimate fence kept as contract.
+- Inputs/reference_inputs/outputs views, positional list.at under expect, and quantity_of value inspection unexpressible (KRD-15(5)) — all token-count and value-fold legs kept as contract.
+- Another utxo's inline datum (service reference input, continuation outputs) unexpressible (KRD-15(3)/(5)).
+- Script(own_policy) credential construction/equality unexpressible (KRD-15(5)) — spent-input and payment-output address legs kept as contract.
+- 'subscription' byte-array literal and CIP-68 prefix concat/drop byte forms (common/utils.ak:4-18) have no locked spelling (KRD-12, KRD-15(1)) — token-name constant documentation-only.
+- Spend redeemer dispatch (four-constructor SpendPayment, types.ak:65-90) has no carrier — the locked policy receives no redeemer (KRD-15(4)/(6)).
+- Datum constructor dispatch (Payment/Penalty, types.ak:51-54) unexpressible (KRD-15(4)) — the module owns the two-way distinction; the declared datum is a single-tag record, a recorded deviation from the two-constructor sum (CU-142 wording).
+- Datum field spellings: byte-array token names, bare-integer amounts, list-of-Installment records unattested — module record owns them (CU-094 convention); only the POSIXTime time fields use an attested spelling.
+- No expressible leg in any spend arm: the shared prelude (spent-ref equality against a redeemer-carried input index — a reference the combinator ignores; credential equality; quantity-1 token counts) and all arm bodies are traversal/value/mint logic (KRD-15(5)/(6)) — posture KRD-17(b) fail-closed 0b with export.
+- Unsubscribe branch selector original_subscription_end <= lower bound (validation.ak:551-553) would spell but is arm-conditional; rendered unconditionally it would state a rule no arm makes — recorded, not rendered (no-surrogate law).
+- Arm-internal folds over installments (claimable_at/claimable_amount chains, validation.ak:425-434, utils.ak:21-35, 81-95) unexpressible — no list traversal on the surface.
+- Arms contradict redeemer-blind (Unsubscribe-no-penalty/SubscriberWithdraw burn the token vs Extend relocking it; MerchantWithdraw fee falls vs Extend fee rises), so no sound unconditional policy exists — the CU-142/CU-149 rule.
+- Net acceptance relation: spending strictly stronger (rejects every transaction, accepts nothing the source accepts); minting has no entry — no acceptance domain to compare, the absence is the recorded gap (CU-095 wording).
+- Validator parameters service_policy_id/account_policy_id not relocated (would reshape the source datum and buy no enforceable check) and given no placeholder literals — documentation-only contract parameters (KRD-19(3); CU-149 disposition).
+- License promoted by user ruling (2026-09-23) over an empty corpus license record; Apache-2.0 recorded exactly as ruled, never corpus-verified.
+- A6: locked-form artifact accepted-pending-route; the check route was not run by this lane (forbidden by the ask) — the controller verifies at the integration gate.
+
+Lane uncertainties for the reviewer: License: the corpus license record is empty (.corpus-provenance.json license_files: [], no license file in the pinned snapshot); Apache-2.0 is recorded verbatim per the ask's W7 user-ruling promotion (CC-0062 promoted 2026-09-23, W7-makeup-selection.md:44) — disclosed here as the caveat requires; it is a ruling value, not corpus-verified. Datum module PaymentValidatorDatumV1 is assumed resolvable from the installed module set like the fixture's VestingDatumV1 (the CU-094/CU-142 convention); I could not verify the installed set (no builds/parsers allowed). Purpose field: no build command pins one purpose, so the dual value orders the endpoints as authored (mint first), following CU-113. The syntax route was not run by this lane (forbidden by the ask); the artifact carries the A6 accepted-pending-route note; the controller verifies at the integration gate.
+
+## cardalog
+
+- No attested minting-purpose constructor on the locked surface: both mint legs (InitSubscripton validation.ak:96-211; TerminateSubscription :214-220) are unrenderable and fail-closed (CU-005/CU-037/CU-061 record).
+- All four spend legs fail-closed (CLG-17(b)): every body guard is a CLG-15 gap - token/value quantities, Script(own_policy) credential equality, positional list.at lookups, own-input identity, ServiceDatum reach, installments folds, fee-delta arithmetic, tx-mint burn reads, negation/disjunction.
+- Entry payment_spend/1 carries zero clauses; the four tag facts have no selecting clause - net acceptance strictly STRONGER than the source (every source-accepted context rejected, nothing source-rejected accepted).
+- Redeemer payloads (input/output indices, additional_intervals, installments_withdrawn) are unreadable - no redeemer-pattern head form on the locked surface (CLG-15; CU-019/CU-061 precedent).
+- Validator parameters service_policy_id/account_policy_id neither relocated to the datum nor fabricated as literals (CLG-19.3, CLG-10; no expressible call site).
+- Datum module payment_validator_datum_v1 imported but bound in no head: schema modules are not resolvable products at the base commit (CLG-15 last row; CU-019/CU-025/CU-061 treatment).
+- Source time fences (upper-bound estimate validation.ak:24-27/:150; lower-bound reads :29-32 used at :424/:431 and :551) are not spelled - every fence lives in a gapped leg; no tx_validity_start/2 call and no traversal_bound declared (LD-D2 unused-bound located error).
+- Constant "subscription" (validation.ak:22) and CIP-68 prefixes (cip68.ak:3-9) recorded in prose only - no orphan facts with no consumer (dead-policy-surface avoidance, documented in header).
+- Locked-form artifact accepted-pending-route (A6): the check route was not run by this lane (forbidden by the work order) and is documented to reject the locked fixture surface (HARNESS.md baseline 2026-09-22; controller verifies).
+
+Lane uncertainties for the reviewer: License: the pinned tree's corpus provenance record is empty (license_files: [] in .corpus-provenance.json); Apache-2.0 is the controller's W7 user-ruling value recorded verbatim per the license caveat - a promotion disclosure, not a source-tree fact. Datum module spelling payment_validator_datum_v1 follows the corpus <datum-type>_v1 convention (CU-061's multisig_datum_v1); no resolvable schema product exists at the base commit to confirm it (CLG-15 last row). Constr tags (Extend=0..SubscriberWithdraw=3) follow Aiken declaration order as CU-061 recorded; per-unit cross-language consistency is controller-owned (sibling .abas artifact not consulted - one lane, one artifact). The cardalog check route was NOT run: the work order forbids builds/parsers; route verification is controller-owned, and the route is documented to reject this locked surface anyway (A6 accepted-pending-route).

@@ -1,0 +1,178 @@
+% unit-id: CU-127-muesliswap-order-book-contracts
+% corpus-row: CC-0127
+% source-repo: https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts
+% source-commit: bdd5b2f344697b3d866d12918e1a03c9009bc3e9
+% source-path: order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs
+% source-sha256: 96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748
+% license: unknown
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0127-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% MuesliSwap order-book order validator (source OrderValidator.hs; (:N)
+% below is that pinned file unless another path is given) as one CardaLog
+% Horn program under the locked surface. One Plutus V1 spending validator
+% (typed OrderScript, DatumType OrderDatum, RedeemerType OrderAction
+% :79-82; mkTypedValidator :160-165; PlutusScriptV1 :181) is the
+% order-book escrow: a maker locks offered funds at the order address
+% together with the datum OrderDatum [odOrder :: Order] (:72-74), Order
+% [oCreator :: PubKeyHash, oBuyCurrency :: CurrencySymbol, oBuyToken ::
+% TokenName, oBuyAmount :: Integer] (:48-53) - the maker offers the held
+% value and demands oBuyAmount of (oBuyCurrency, oBuyToken) back. The
+% redeemer OrderAction = CancelOrder | FullMatch (:67, unstableMakeIsData
+% :69) carries constructor tags 0 and 1 in declaration order and
+% dispatches two legs (mkOrderValidator :85-91): CancelOrder returns the
+% order to its creator on the creator's signature (checkSig :148-149);
+% FullMatch settles the order - the creator must receive at least the
+% ordered assets plus 1500000 lovelace out of a match that pairs exactly
+% two own-script order inputs. The module's remainder (:167-182) is
+% serialization of that one validator, not policy.
+%
+% purpose is spending and is preserved, none swapped: the source's only
+% entry is the typed spending validator OrderDatum -> OrderAction ->
+% ScriptContext (:85), whose own-input resolution (findOwnInput :105,
+% :121) is the Spending boundary; the spending_script head is this
+% surface's structural counterpart (a non-Spending purpose fails the
+% head match, ordinary clause failure, LD-D1).
+%
+% The full leg census. CancelOrder (:87-88) owes one check:
+% traceIfFalse "signature does not match creator in datum" checkSig with
+% checkSig = txSignedBy info (oCreator order) (:148-149). FullMatch
+% (:89-91) conjuncts correctFull (:141-146) and twoParties (:151-156).
+% correctFull: (1) the outputs paid to the creator total at least
+% orderedValue <> lovelaceValueOf 1500000 (:142-144) - getsValue
+% (:113-118) sums txOutValue over txInfoOutputs whose address projects
+% back to the creator's key hash via toPubKeyHash (txOutAddress ...),
+% traceError "invalid public key hash" on Nothing (:108-111), and
+% orderedValue = Value.singleton oBuyCurrency oBuyToken oBuyAmount
+% (:100-102); (2) the value summed over own-script inputs
+% (inputValueFromScript :131-136, each passing isOwnScriptInput
+% :124-129 - the resolved output carries a datum hash and its address
+% equals scriptAddress from findOwnInput :120-122) is at least
+% orderedValue <> ownInValue <> lovelaceValueOf 1500000 (:145-146), with
+% ownInValue the spent order UTxO's own value (:104-106). twoParties:
+% the own-script inputs number exactly two (the [_,_] pattern :155).
+%
+% Locked-surface expressibility (CLG-15). Expressible: the spending
+% boundary and the typed datum decode (the clause head), the tag-only
+% redeemer dispatch (tx_redeemer_constr, pre-lock attested, pending-route,
+% CLG-15) and the CancelOrder signer leg - the locked fixture's
+% tx_signer/2 idiom over the signatory collection (fixture:18, CLG-06).
+% Gapped, never silenced: (1) the creator-payout leg - output iteration
+% with per-output address-to-pkh projection and multi-asset value sums
+% have no attested relation over tx outputs (the pre-lock tx_output/2
+% reaches only a lovelace amount to a payment-key payee, FC05
+% dispatch.clog:22; the CU-116/CU-113 records), Value construction,
+% union and geq comparison (singleton, <>, geq) sit outside the value
+% algebra (the CU-128/CU-110 value census), and toPubKeyHash address
+% projection is unexposed (the CU-018/CU-050 address/credential sweeps);
+% (2) the own-input conservation leg - input scanning with datum-hash
+% presence and own-address equality plus the own-input value read have
+% no attested relation over tx inputs (the no-inputs census, CU-026/
+% CU-097/CU-110/CU-113); (3) twoParties' exactly-two count over
+% own-script inputs - input counting, the same no-inputs census. The
+% 1500000-lovelace floor (:144, :146) feeds only these gapped value
+% legs: recorded here, no literal fabricated (CLG-10; the CU-116
+% constant convention). Trace and error strings are dropped (no trace
+% channel is attested on the locked surface): "signature does not match
+% creator in datum" (:88), "expected creator to get all of what she
+% ordered" (:90), "only matches of pairs of orders allowed" (:91),
+% "invalid public key hash" (:111).
+%
+% Posture (CLG-17 ladder). CancelOrder: rung (a), the default - the
+% expressible subset translated faithfully as the guarded clause below
+% (the CU-017 kept-leg precedent). FullMatch: rung (b) fail-closed - the
+% branch is load-bearing (it authorizes consuming the order UTxO and
+% paying out its contents), so rung (c) documented fail-open is barred
+% (the CU-084 pascard class does not apply); the CU-017 RecipientDeposit
+% mechanism is used: the FullMatch tag fact is kept, no selected_*
+% relation is defined for it and no clause selects the tag, so every
+% FullMatch context rejects (no solution rejects, LD-D1). A
+% spending-shell clause accepting on head+tag alone is refused exactly
+% as CU-103/CU-110/CU-128 refused theirs: it would let a "match" consume
+% the escrowed order without the creator-payout, conservation or
+% two-party guarantees - unverified drainage of the order book. This
+% unit's pascard/abas/karda sibling lanes hold the same branch shut.
+%
+% Net acceptance relation (CLG-17): strictly stronger than the source.
+% The CancelOrder leg is neither weaker nor stronger - the same
+% creator-signature condition over a decoded OrderDatum. The FullMatch
+% leg accepts nothing where the source conditionally accepts a correctly
+% priced two-party match, so the artifact's acceptance set is a subset
+% of the source's and nothing is accepted where the source rejects (the
+% source's own failure arms reject here too: a malformed datum/redeemer/
+% context decode, a non-Spending purpose, an unsigned cancel, a
+% non-creator-key-only match).
+%
+% Datum module (CLG-02, CLG-15): order_datum_v1 is a campaign
+% datum-module stand-in (no schema products resolve at the campaign base
+% commit, plan section 2.2; A6 accepted-pending-route applies). It
+% carries the source's exact nested wire shape - OrderDatum = Constr 0
+% [Order], Order = Constr 0 [oCreator, oBuyCurrency, oBuyToken,
+% oBuyAmount] (:48-53, :72-74, unstableMakeIsData :64/:76) - as
+% order_datum(order(...)) (the CU-153/CU-145 nested-head convention);
+% the head binds Creator and carries _BuyCurrency, _BuyToken and
+% _BuyAmount as named ignores (CLG-05) - their only consumer, FullMatch,
+% is fail-closed.
+%
+% Parameters (CLG-19.3): the validator takes none - every order datum
+% lives in the decoded OrderDatum (mkOrderValidator :85 applies no
+% parameters), so there is nothing to relocate to a datum or deployment
+% fact, and no key-hash, currency-symbol or token-name literal is
+% fabricated (CLG-10). The source states no validity-interval
+% constraint; none is added. Skeleton notes: the traversal_bound is
+% declared because the clause enumerates signatories (fixture:7,
+% CLG-13); the LD-D3 predicate/argument/determinism declarations carry
+% the tag facts and the one selector in the CU-017 pattern (CLG-12); no
+% aggregate, negation, cut, if-then-else or disjunction appears anywhere
+% (CLG-11/CLG-15). Locked-form artifact: accepted-pending-route per A6
+% (the locked fixture itself fails today's check route; HARNESS.md
+% baseline 2026-09-22; per the work order this lane ran no builds,
+% parsers, or compilers - the controller verifies).
+
+:- module(cu127_muesliswap_order_book_contracts, [order/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(order_datum_v1).
+
+:- plutus(v3).
+:- export_validator(order/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% OrderAction tag facts and the CancelOrder selector (LD-D3 declarations
+% in the CU-017 pattern). CancelOrder = Constr 0, FullMatch = Constr 1
+% (source declaration order, OrderValidator.hs:67, unstableMakeIsData
+% :69). Tag facts are signer-style tests: in and semidet (LD-D3).
+% Nothing selects full_match_tag/1 - see the header posture.
+:- predicate(cancel_order_tag/1).
+:- argument(cancel_order_tag/1, 1, integer, in).
+:- determinism(cancel_order_tag/1, semidet).
+:- predicate(full_match_tag/1).
+:- argument(full_match_tag/1, 1, integer, in).
+:- determinism(full_match_tag/1, semidet).
+:- predicate(selected_cancel_order/1).
+:- argument(selected_cancel_order/1, 1, integer, out).
+:- determinism(selected_cancel_order/1, semidet).
+
+cancel_order_tag(0).
+full_match_tag(1).
+
+selected_cancel_order(Action) :- tx_redeemer_constr(Action), cancel_order_tag(Action).
+
+% CancelOrder (OrderValidator.hs:87-88, checkSig :148-149): the
+% transaction is signed by the datum's creator. The head exposes the
+% complete outer V3 path and the source's exact nested datum shape
+% (the locked fixture:10-17 pattern); a non-Spending purpose, a Nothing
+% or malformed datum, or the FullMatch tag fails the head/tag match -
+% ordinary clause failure is the rejection path (CLG-03, LD-D1).
+order(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(order_datum(order(Creator, _BuyCurrency,
+                                               _BuyToken, _BuyAmount)))))
+) :-
+    selected_cancel_order(Action),
+    tx_signer(TxInfo, Creator).

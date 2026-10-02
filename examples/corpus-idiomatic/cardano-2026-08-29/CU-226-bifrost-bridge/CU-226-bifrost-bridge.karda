@@ -1,0 +1,292 @@
+/ unit-id: CU-226-bifrost-bridge
+/ corpus-row: CC-0226
+/ source-repo: FluidTokens/ft-bifrost-bridge
+/ source-commit: 3a6f29eb7c3458a73b67df632d263d2be902760e
+/ source-path: onchain/validators/bitcoin/peg-in.ak
+/ source-sha256: 68a46ce29155f1074b12a138c65ece05b50e79533fa0c57264c82c273ee974c6
+/ license: unknown
+/ purpose: minting/spending/withdrawing (one tri-purpose validator; no locked combinator for minting or withdrawing, and the spending leg is a real withdrawal-coupling check -- no entry registered)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0226-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Bifrost Bitcoin peg-in validator (FluidTokens ft-bifrost-bridge,
+/ onchain/validators/bitcoin/peg-in.ak), translated onto the locked
+/ Karda surface (locked FC01 fixture layer: slash comments and
+/ q-shaped bindings). One validator serves three purposes from the
+/ same script (source lines 95-523): mint (lines 99-212) mints one
+/ PegInRequest NFT whose asset name is the hash of the consumed input
+/ reference (line 139) for a deposit proven block-confirmed against
+/ the Binocular oracle's confirmed_blocks_root (lines 154-159) and
+/ bound to the raw deposit tx (bitcoin.deposit_binding_ok, lines
+/ 179-186), pinning the datum's created to the mint tx's finite
+/ validity upper bound ([CLR-7], lines 194-197); the mint arm also
+/ accepts burn-only mints under the policy (lines 109-115), kept as
+/ contract, recorded not silenced; withdraw (lines
+/ 214-497) runs the whole request lifecycle -- Close (lines 237-337)
+/ burns the request NFT under two mutually exclusive proof branches,
+/ NeverSwept (timeout [CLR-5] at lines 262-265 plus spi-root
+/ exclusion [CLR-6] at lines 277-281) or Duplicate (CPI-trie
+/ membership [CLR-8] at lines 284-310), authorized only by the
+/ datum's owner_auth ([CLR-9], lines 241-252); and CompletePegIn
+/ (lines 338-495) burns the NFT ([CPI-8], lines 366-367), proves the
+/ deposit swept against the bridge state singleton's spi_root
+/ ([CPI-9], lines 384-389), authenticates the depositor by BIP-322
+/ keypath signature over sha2_256(mint_tag | peg_in_utxo_id |
+/ recipient) ([CPI-3], lines 400-414), pays exactly peg_in_amount
+/ fBTC to the recipient (lines 417-423), and advances the completed
+/ peg-ins trie with insert, exclusion, and UTxO preservation checks
+/ (lines 458-475, [CPI-6] total at lines 478-482); spend (lines
+/ 499-519) is the coupling trick: a request UTxO may only be
+/ consumed by a transaction that also withdraws through this same
+/ script (lines 510-518). Every other purpose/redeemer combination
+/ rejects (else, lines 210, 521-523).
+
+/ Mapping: no entry is stated and nothing is exported -- the recorded
+/ CU-084/CU-113/CU-201 no-export disposition, on the CU-115 grounds.
+/ The frozen locked extension list is exactly module, imports:,
+/ constrType, cast, spendingValidator, exportValidator (KRD-15(2)):
+/ no minting or withdrawing combinator exists, so the two arms that
+/ carry all of the source's policy content are unstatable. A
+/ spendingValidator registration for the remaining spend arm was
+/ rejected as unfaithful, not merely unhelpful: the arm's entire
+/ body is the withdrawal-coupling check (lines 505-518), which needs
+/ the tx inputs view to locate the script's own input by output
+/ reference (lines 505-508), the credential unwrap Script(...)= ...
+/ (line 509), and the withdrawals view (line 511) -- none is a
+/ sanctioned locked-surface view (ledger traversal and mint/policy /
+/ redeemer inspection are pre-lock route only, KRD-15(5),(6); views
+/ beyond the documented ones are unsanctioned guesses, KRD-06) -- so
+/ the policy body would be empty, the forbidden fail-open posture,
+/ since the source's spending leg is a real check, not a no-op
+/ (KRD-17). The arm's datum slot Option<Data> accepts any datum and
+/ the handler ignores it (lines 500-501); the locked combinator
+/ always fixes a required-Just datum type (KRD-15(3)), so the
+/ registration would additionally fabricate a datum constraint the
+/ source does not state. The redeemer shapes are in-policy
+/ constructor dispatch -- PegInWithdrawRedeemer over the two-arm
+/ ActionType Close/CompletePegIn with the two-constructor
+/ ClosePegInProof NeverSwept/Duplicate (types/peg-in.ak lines
+/ 70-117, cited for facts only, off-surface) -- pre-lock route only
+/ (KRD-15(4)); the family idiom is separate artifacts per decision
+/ path.
+
+/ Validator parameters: oracle_policy_id and config_nft_policy_id
+/ (source lines 95-98) are 32-byte policy ids with no frozen literal
+/ spelling (KRD-12) and no datum module to relocate into on this
+/ no-export path (KRD-19(3)); they remain named contract parameters
+/ only (the CU-104/CU-060 disposition, as in CU-115). The same holds
+/ for every sibling identity the source reads at runtime from Config
+/ ([PAR-1]: bridged-token, CPI, and bridge-state policies, lines
+/ 224-231 and 273/377) and for the mint_tag byte constant #"4246..."
+/ (line 32).
+
+/ Inexpressible legs, recorded not silenced:
+/
+/ SINGLETON/ORACLE READS: read_bridge_state (lines 50-77) and the
+/   oracle lookup (lines 118-125) fetch reference inputs by index
+/   (utils.safe_list_at), authenticate them by a policy token
+/   (quantity_of == 1, lines 56-61; assets.quantity_of == 1, lines
+/   118-123), and decode typed datums (expect InlineDatum + typed
+/   decode, lines 62-75, [LIB-1]/[LIB-2]). Need the reference-inputs
+/   view, positional fetching under expect, value-token lookup, and
+/   datum decoding; none is sanctioned (KRD-15(5),(6); expect and
+/   cast are library code, KRD-04).
+/
+/ BITCOIN PROOFS AND BINDING: the block-header inclusion proof
+/   mpf.has over confirmed_blocks_root (lines 152-159), the tx
+/   merkle proof bitcoin.verify_tx_merkle_proof (lines 160-169), and
+/   the deposit binding bitcoin.deposit_binding_ok (lines 179-186)
+/   need sha256d/bitcoin hashing, byte concatenation, and the MPF
+/   walk; the sanctioned set has no hashing or byte-string facility
+/   (the CU-229 survey record: blake/sha256 and length/index/slice /
+/   append/cons appear only inside slash comments across all
+/   accepted karda artifacts). Kept as contract, no weaker
+/   surrogate.
+/
+/ DEPOSITOR AUTHORIZATION [CPI-3]: the binding digest
+/   sha2_256(mint_tag | peg_in_utxo_id | serialise_data(recipient))
+/   and the BIP-322 keypath verification (lines 400-414) need byte
+/   concatenation, sha2_256, data serialisation, hex encoding, and
+/   Schnorr/BIP-322 verification; none is sanctioned (same record).
+/
+/ MINT-VALUE INSPECTION: the burn-only acceptance and the
+/   single-positive-token dispatch over the policy's minted tokens
+/   (lines 105-116), the asset-name == input-ref-hash equality
+/   (lines 139, 100), the output token/datum checks (lines 142-150),
+/   the PIR NFT presence and exact-burn checks (lines 313-317,
+/   362-367), and the close-time no-bridged-token rule [CLR-11]
+/   (lines 328-329) need the tx mint view, output traversal with
+/   credential filtering (lines 127-130), value lookup, and output
+/   datum access; none is sanctioned (KRD-15(5),(6)). The burn
+/   decision's own quantity comparison is rendered below as
+/   pirNftBurnExact; the [CLR-11] and preservation equalities
+/   (lines 465-469) stay contract -- their operands are mint/value -
+/   map quantities the surface cannot expose, so rendering them
+/   would restate bare equality with no reachable operand.
+/
+/ TRIE BOOKKEEPING: the CPI insert-root equality (lines 458-463),
+/   the pre-insert exclusion (lines 471-475), and the value/address
+/   preservation (lines 465-469) need mpf.insert, value maps, and
+/   output addressing; the insert/exclusion decisions share the
+/   proofRootMatches shape rendered below, with computed roots
+/   arriving derived elsewhere.
+/
+/ CONFIG READS: utils.get_config_as_data_list over the Config
+/   reference input (lines 219-223) and the positional getters of
+/   types/config.ak (cited for facts only, off-surface) need the
+/   reference-inputs view and positional decoding; the twelve-field
+/   Config datum has byte-string fields with no attested constrType
+/   field types (only PubKeyHash and POSIXTime are attested,
+/   KRD-14).
+
+/ What the locked surface does express are eight decision kernels,
+/ rendered as pure Boolean lambdas over relocated parameters (the
+/ CU-084 amounts / CU-089 resolved-bounds / CU-115 quantities /
+/ CU-229 roots device): each kernel states its decision conditionally
+/ on the caller having performed the fetch the surface cannot spell;
+/ equality, membership, the strict and non-strict comparisons, the
+/ scalar & conjunction, and the integer literals are the attested
+/ idiom (fixture lines 4-5; KRD-08 count idiom; CU-115 kernels).
+
+/ proofRootMatches: the one root-equality decision every trie and
+/ merkle proof states, the CU-229 twin: the block-header inclusion
+/ proof (source lines 154-159, computed root against
+/ confirmed_blocks_root), the close Duplicate membership (lines
+/ 304-309, against the CPI trie root), the CompletePegIn sweep
+/ membership [CPI-9] (lines 384-389, against the singleton's
+/ spi_root), the close NeverSwept exclusion [CLR-6] (lines 277-281,
+/ the excluding recomputation against spi_root), the CPI insert
+/ (lines 458-463, the including recomputation against the output
+/ trie root), and the pre-insert exclusion (lines 471-475). The
+/ recomputation itself -- the MPF walk and its hashing -- is the
+/ recorded gap above, so computedRoot arrives derived elsewhere and
+/ trieRoot is the authenticated trie's own root, both in
+/ already-comparable spellings. 1b: the proof recomputes the claimed
+/ root; 0b: it does not.
+proofRootMatches:{[computedRoot;trieRoot]
+  rootMatches:computedRoot=trieRoot;
+  rootMatches
+ };
+
+/ pegInAmountPositive: the mint handler's amount decision (source
+/ lines 134-136): the request's peg_in_amount must be > 0. 1b
+/ admits the amount; 0b rejects it.
+pegInAmountPositive:{[pegInAmount]
+  positive:0<pegInAmount;
+  positive
+ };
+
+/ createdPinnedToUpperBound: the mint handler's [CLR-7] pin (source
+/ lines 194-197): the datum's created must equal the mint tx's
+/ finite validity upper bound, the earliest time the chain can prove
+/ the request did not already exist. The upper bound has no
+/ sanctioned view (the CU-089 record), so it arrives as the checked
+/ bound value; equality is sanctioned. 1b: created is pinned; 0b: a
+/ forged earlier created is rejected.
+createdPinnedToUpperBound:{[created;validityUpperBound]
+  pinned:created=validityUpperBound;
+  pinned
+ };
+
+/ ownerAuthSigned: the Close authorization [CLR-9] (source lines
+/ 241-252). create_auth wraps the datum's owner_auth and
+/ authorize_action decides it; for the CardanoSignature method the
+/ decision is list.has(extra_signatories, hash)
+/ (lib/bifrost/authorizer.ak lines 24-26 and 45-46, cited for facts
+/ only, off-surface) -- the owner's key hash must be among the
+/ transaction's extra signatories. The owner hash and the
+/ signatories arrive in already-comparable spellings; membership is
+/ sanctioned. Conditional on the CardanoSignature arm: the other
+/ AuthorizationMethod arms (spend/withdraw/mint script, token
+/ ownership; authorizer.ak lines 48-89) are separate decisions kept
+/ as contract. 1b: the owner signed; 0b: a third party is rejected.
+ownerAuthSigned:{[ownerAuthHash;extraSignatories]
+  authorized:ownerAuthHash in extraSignatories;
+  authorized
+ };
+
+/ closeTimeoutElapsed: the NeverSwept close's [CLR-5] timeout
+/ (source lines 262-265): interval.is_entirely_after(validity_range,
+/ created + peg_in_close_timeout_ms), the 30-day grace
+/ peg_in_close_timeout_ms = 2_592_000_000 ms (line 36). The source's
+/ own boundary test pins the helper strict -- a validity range whose
+/ lower bound equals the boundary exactly is not entirely after it
+/ (close_rejects_timeout_boundary, lines 1076-1087, fails at
+/ interval.after(created + timeout) while the happy close at +1
+/ passes, lines 1065-1074) -- so the decision spells strict > over
+/ the effective lower validity bound (the tx[`validity;`from]
+/ checked view: closed t -> t, open t -> t+1; KRD-16 strict
+/ family). closeDeadline arrives already summed: integer addition is
+/ outside the sanctioned set (the CU-089 record), so
+/ created + peg_in_close_timeout_ms is computed by the caller. 1b:
+/ the grace period has fully elapsed; 0b: a sweep may still happen.
+closeTimeoutElapsed:{[validityFrom;closeDeadline]
+  elapsed:validityFrom>closeDeadline;
+  elapsed
+ };
+
+/ pirNftBurnExact: the request-must-die decision shared by
+/ CompletePegIn [CPI-8] (source lines 366-367) and Close [CLR-10]
+/ (lines 320-324): the request's PegInRequest NFT must be burnt with
+/ quantity exactly -1 under the script's own policy -- the NFT is
+/ the only thing tying the inline datum to a verified deposit, so it
+/ must not outlive the spend. The mint view that exposes the
+/ quantity is unsanctioned (above), so the quantity of the burnt
+/ asset name arrives by parameter and the comparison is kept. 1b:
+/ the NFT is burnt exactly; 0b: it survived or over-moved.
+pirNftBurnExact:{[burntQuantity]
+  burnt:burntQuantity=-1;
+  burnt
+ };
+
+/ fbtcMintMatchesPegIn: the CompletePegIn value decision: the output
+/ at fbtc_output_index pays the recipient exactly peg_in_amount fBTC
+/ (source lines 417-423) and the total mint under the bridged-token
+/ policy equals peg_in_amount exactly ([CPI-6], lines 478-482). Both
+/ quantities arrive by parameter (the outputs view and mint view are
+/ unsanctioned, above); the two equalities and the scalar
+/ conjunction are the attested idiom (the CU-115
+/ uAdaMintMatchesDiff shape). 1b: the mint matches the peg-in
+/ exactly; 0b: a partial or excess mint is rejected.
+fbtcMintMatchesPegIn:{[recipientQuantity;mintedQuantity;pegInAmount]
+  outOk:recipientQuantity=pegInAmount;
+  mintOk:mintedQuantity=pegInAmount;
+  ok:outOk&mintOk;
+  ok
+ };
+
+/ withdrawalByOwnScript: the spend handler's whole decision (source
+/ lines 505-518): the spent request UTxO may only be consumed by a
+/ transaction that also carries a withdrawal whose credential is
+/ this script's own -- the coupling that forces every request
+/ consumption through the withdraw handler above. The own-hash
+/ extraction (input lookup by output reference, credential unwrap,
+/ lines 505-509) and the withdrawals traversal (line 511) are
+/ unsanctioned (above), so the script's own hash and the
+/ already-fetched withdrawal credentials arrive by parameter, as in
+/ CU-115's withdrawalInvoked; membership is sanctioned. 1b: the
+/ coupling holds; 0b: a bare spend without the withdrawal is
+/ rejected.
+withdrawalByOwnScript:{[ownScriptHash;withdrawalCredentials]
+  invoked:ownScriptHash in withdrawalCredentials;
+  invoked
+ };
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ deploys nothing -- it accepts nothing and rejects nothing.
+/ Against the source the relation is strictly stronger, never
+/ weaker: the source admits exactly the mint, close, complete, and
+/ coupled-spend transactions satisfying the checks above, and this
+/ artifact authorizes no transaction; the eight kernels are contract
+/ records, not entries, and the source's else-reject for every other
+/ combination (lines 210, 521-523) is subsumed by the same absence.
+/ The kernels never accept a transaction the source would reject:
+/ each restates one conjunct of the source's own and-blocks over
+/ operands the source derives under the recorded gaps. Locked-form
+/ artifact: accepted-pending-route per A6 (the locked fixture itself
+/ fails the campaign-base check route; style-guide verification note
+/ 2026-09-22); this lane ran no route check (the work order forbids
+/ running the compiler), and the controller verifies the route at
+/ the integration gate.

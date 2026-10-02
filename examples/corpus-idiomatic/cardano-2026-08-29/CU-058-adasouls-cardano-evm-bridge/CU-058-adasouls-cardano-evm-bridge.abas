@@ -1,0 +1,83 @@
+' unit-id: CU-058-adasouls-cardano-evm-bridge
+' corpus-row: CC-0058
+' source-repo: https://github.com/AdaSouls/cardano-evm-bridge
+' source-commit: ade81ee7a9215f7aa09b32a56c8e934ff16eed98
+' source-path: validators/bridge.ak
+' source-sha256: 866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80
+' license: unknown
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0058-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' AdaSouls Cardano-EVM bridge spending validator (validators/bridge.ak,
+' validator bridge :6-26; datum and redeemer types in the same pinned
+' commit's lib/bridge/types.ak: BridgeDatum { owner:
+' VerificationKeyHash } :3-5, SpendRedeemer { provided_owner_hash:
+' VerificationKeyHash } :8-10). The policy (bridge.ak:13-20):
+' expect-unwrap the Option datum to its owner (:13), then accept only
+' when the redeemer's provided_owner_hash equals that owner (:20) and
+' the transaction's extra signatories contain the owner (:17 and :20
+' through the must_be_signed_by helper :28-30, list.has over
+' transaction.extra_signatories). The else(_) { fail } arm (:23-25) is
+' the source's explicit failure path; on this surface failure is the
+' failed REQUIRE itself (ABA-05). The spent-output reference the
+' source ignores (_utxo, :10) stays unused.
+'
+' Mapping. The expect-Some unwrap is the DIM's typed decode here: a
+' missing or malformed datum rejects at the DIM before any policy
+' statement runs (ABA-07; LD-A3) - the same class the source's expect
+' rejects. The signer check is typed membership in Ctx.Signers
+' (ABA-15), the authority's projection of TxInfo.signatories (LD-A3)
+' - the collection the source reads as extra_signatories - with the
+' helper function inlined into the REQUIRE (in-file functions are
+' pre-lock only, ABA-20; the inline loses no semantics).
+'
+' Inexpressible leg (ABA-22 rung a, the expressible-subset default).
+' The redeemer leg provided_owner_hash == owner cannot be spelled:
+' the only sanctioned redeemer access is constructor selection in
+' SELECT CASE (ABA-12, ABA-20), SpendRedeemer is a single-constructor
+' struct with no variants to select, so no CASE is written (the
+' CU-063 posture), and the surface sanctions no equality over
+' key-hash values (the fixture and authority sanction only IN
+' membership and PosixTime comparisons; the CU-141 grounding). The
+' signer leg is the authorization boundary and is fully expressible,
+' so the artifact keeps it and drops only the restatement leg:
+' provided_owner_hash re-states a public datum value and adds no
+' second authorization factor, so accepting after the verified signer
+' gate authorizes no unverified transition (contrast the
+' CU-141/CU-063 reject-alls, where nothing was verified before
+' accept). The validator declares no deployment parameters, so the
+' ABA-24(3) relocation rule is not triggered.
+'
+' Net acceptance relation (ABA-22): this validator accepts exactly
+' the spends whose datum decodes as BridgeDatum and whose transaction
+' carries the datum owner's signature. The source additionally
+' requires the redeemer to decode as SpendRedeemer and to carry
+' provided_owner_hash equal to the datum owner. The artifact is
+' therefore weaker than the source: it accepts every source-accepted
+' spend plus owner-signed spends with any other redeemer. It must not
+' be deployed in the source's place.
+'
+' The rest of the pinned tree is EVM-side project plumbing
+' (package.json, truffle-config.js, migrations/, src/); validators/
+' holds only bridge.ak at this commit, so no further on-chain policy
+' exists to translate.
+
+CONTRACT FamilyAdaSoulsBridge
+TARGET PlutusV3
+USES BridgeDatumV1
+
+VALIDATOR Bridge
+    SPENDING CONTEXT Ctx
+    DIM SpendDatum AS BridgeDatum = Ctx.Datum
+
+    ' Only the owner named in the datum may spend (bridge.ak:17,20;
+    ' must_be_signed_by :28-30). Ctx.Signers is the locked projection
+    ' of the source's extra-signatories list.
+    REQUIRE SpendDatum.Owner IN Ctx.Signers
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

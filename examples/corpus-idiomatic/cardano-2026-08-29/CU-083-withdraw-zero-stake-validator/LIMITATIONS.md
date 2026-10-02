@@ -1,0 +1,87 @@
+# LIMITATIONS — CU-083-withdraw-zero-stake-validator
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Purpose-key leg (source line 57) not rendered: ScriptPurpose Withdraw tag unpinned by any in-repo authority — artifact accepts any purpose at the indexed redeemers entry (weaker).
+- withdraw_redeemer_validator callback (lines 31/50/63) not rendered: user-defined functions do not exist on this surface (CBL-25; CU-086 validator_function / CU-087 validation_logic treatment).
+- Withdrawal amount bound (WS-WITHDRAW-AMOUNT) but unconsumed — its only consumer is the callback gap.
+- validate_withdraw (source 27-39) not rendered: its fixed legs are a strict subset of the rendered legs (CBL-29 dropped alternative).
+- validate_withdraw_minimal (source 69-77) not rendered: strict subset of the rendered legs (dropped alternative).
+- withdraw_script_hash relocated to WS placeholder VALUE SPACES (CBL-30(3)); as shipped the artifact accepts nothing (fail closed).
+- Indices relocated to the REDEEMER (consumer's ExampleSpendRedeemer shape) — disclosed parameter/trust-model change (CBL-30(3)).
+- TxInfo fields 6/9 rendered as Maps per the V3 wire (plutus_v3.ml); source list.at(i) positional reads become step-counted map iterations in serialization order (EXIT PERFORM avoided: no-op per GAP-L9).
+- Withdrawals key typed as the source's bare Credential; if the served V3 key is StakingCredential-wrapped the credential check never fires (fail-closed).
+- Consumer's example legs (out-ref echo, withdraw_amount == 0) not rendered — consumer policy, not row policy (CU-087 treatment).
+- Negative indices reject via authored guards (vendored stdlib list.at bottoms out at None) — authored, disclosed.
+- Unexercised compositions flagged for review in the banner: MAP-OF DATA key typing, redeemer-derived loop bounds, integer EVALUATE MATCHING binds on the boundary REDEEMER.
+- Not parsed/built by this lane (forbidden by the ask); locked-surface forms are expected to be rejected by the pre-lock route per A6 — controller owns verification.
+
+Lane uncertainties for the reviewer: W7 disclosure: CU-083 is a user-ruling makeup-wave promotion (2026-09-30 rulings); the license token records the ask's value MIT exactly, not re-derived. Two wire encodings could not be pinned in-repo: (1) the ScriptPurpose Withdraw constructor tag — plutus_v3.ml pins ScriptInfo tags only, and the snapshot's only vendored cardano stdlibs are a pre-V3 vintage with a divergent ScriptPurpose (Mint/Spend/Withdraw/Publish), so the purpose-key leg is a recorded gap, never a guessed tag; (2) the withdrawals map key wrapper — rendered as the source's bare Credential; if the served V3 key is StakingCredential-wrapped the check never fires (fail-closed direction). The other three artifacts in the unit directory (.abas/.clog/.karda/.pascard, timestamps 10:10-10:20) are sibling language lanes' work, not mine; I wrote only the .cabol. Per the ask, no parse/build was run — the controller verifies.
+
+## pascard
+
+- Library module with no validator entry: rendered as one entry program shell; this surface has no library/module form (PAS-15(1)) — subject choice disclosed in header.
+- validate_withdraw: positional redeemer lookup list.at(index) behind expect Some inexpressible (PAS-15(8), (6)) — narrative only.
+- ScriptPurpose construction/equality Withdraw(Script(h)) == rdmr_pair.1st inexpressible (no purpose-inspection form; only >= evidenced, PAS-15(11)) — narrative only.
+- Credential build/equality Script(withdraw_script_hash) and withdrawal_pair.1st == withdrawal_credential inexpressible (PAS-15(10); CU-088 same-repo precedent) — narrative only.
+- Generic Pairs<ScriptPurpose, Redeemer> / Pairs<Credential, Lovelace> parameter types undeclarable (PAS-15(9)) — narrative only.
+- Higher-order callbacks fn(Redeemer) -> Bool and fn(Redeemer, Lovelace) -> Bool undeclarable (PAS-15(7)) — the withdrawal-side logic stays outside the artifact, as it already does in the source.
+- No evidenced accessor exposes the transaction's redeemer map or withdrawals list; invented accessors barred (PAS-11) — none invented.
+- Posture: bare accept, documented fail-open (PAS-19(c)); no reject channel exists (PAS-15(4)); net relation — neither stronger nor weaker against the module itself, strictly weaker (accepts a strict superset) against any consumer spending validator built on these helpers.
+- withdraw_script_hash is a parameter, not a source literal: not relocated (PAS-21(3) has no datum/redeemer landing place) and not fabricated (A7).
+- Source declares no redeemer enum (the callbacks play the redeemer role), so PAS-18 has no constructor order to preserve.
+- Purpose preserved as spending (all exports serve spending validators per source docstrings); the rewarding delegation target is narrative-only, never swapped.
+- Dependency utils.get_withdraw_scripts_redeemer_at is inlined in the header narrative, not a separate artifact (one-file interlock I-6).
+
+Lane uncertainties for the reviewer: License: this W7 row is a user-ruling promotion under the 2026-09-30 license caveat; the header records MIT exactly as the ask directs, with no independent corpus license record checked. Purpose: the source declares no script purpose of its own; I preserved spending per the source's own docstrings ("validation for spending UTxOs", :19-26) and the CU-084 same-repo precedent (all exports serve spending validators); a reviewer could prefer the rewarding/withdrawal framing since the delegation target is a staking script — the choice is disclosed in the header, not silent. Subject: the library is rendered as one entry program (no library form, PAS-15(1)). Parse gate NOT run — the ask forbids running parsers; the shell is CU-084-identical (expected to parse) but unverified by me; the controller verifies. Reviewer left queued per PAS-21(1); senior review pending.
+
+## adabasic
+
+- Source is a library of three functions, not a validator: FUNCTION definitions are unattested on the locked surface (ABA-20); rendered as one SPENDING validator (CU-084/CU-085/CU-087 same-repo posture) - intentional deviation.
+- validate_withdraw's redeemers lookup (list.at + expect Some at withdraw_redeemer_index; utils.ak:23, stake-validator.ak:54-55) inexpressible: no redeemers-list context projection (ABA-08) and no indexed list access.
+- ScriptPurpose equality Withdraw(Script(withdraw_script_hash)) (utils.ak:24, stake-validator.ak:57) inexpressible: no script-purpose value, no Script credential construction, no equality form on the locked surface.
+- validate_withdraw_with_amount's withdrawals lookup and credential equality (:59, :61) inexpressible: no withdrawals context projection, no Credential values.
+- Higher-order withdraw_redeemer_validator callback (:31, :50; applied :38, :63) unrepresented: no functions/closures (ABA-20); the delegated policy is carried in comments only.
+- validate_withdraw_minimal (:69-77) gets no separate entry; all three helpers collapse into one validator's owed-policy comments (CU-084 precedent for validate_mint_minimal).
+- The withdrawal (staking) endpoint of the trick has no boundary: only SPENDING CONTEXT is sanctioned (ABA-20 non-spending purposes); that leg is also not defined in this source file.
+- withdraw_script_hash has no spelling: no script-hash constant literal exists (FAM-2 open decision, ABA-16); carried as a documented parameter, never fabricated.
+- No USES/datum module: the source defines no datum schema and is datum-agnostic; a stand-in module would fabricate a construct with no source counterpart (ABA-03), per the same-repo precedent.
+- Posture fail-closed: unconditional REJECT "withdraw-zero coupling cannot be verified on this surface"; net acceptance relation: the artifact accepts nothing - strictly stronger (accepts strictly fewer transactions) than any validator embedding the source helpers; not deployable in the source's place.
+- Parse route (dune exec adabasic -- parse <file>) NOT run by this lane (ask forbids parsers/builds); locked-surface conformance is argued from fixture/authority/precedent forms and route verification is controller-owned (A5/A6).
+
+Lane uncertainties for the reviewer: purpose: the source defines no validator; chose 'spending' from the helpers' own docstring (:19-26) and the repo's only validator usage (spend validator, validators/examples/stake-validator.ak:15-43); the corpus row category is 'Stake validator / withdrawal' and a reviewer may want the withdrawal reading noted (same tension as sibling CU-084). License MIT is recorded verbatim per the work order; this is a user-ruling W7 promotion row and I did not independently check the corpus row's own license field (the upstream repo is MIT; row-level record is controller-owned). Parse route NOT run (ask forbids parsers/builds); accepted-pending-route verification per checklist A5/A6 is controller-owned. A sibling lane's .clog artifact sits in the same unit directory; untouched by this lane (interlock I-6).
+
+## karda
+
+- No entry registered: module declares no validator; no withdrawal/staking combinator sanctioned (KRD-15(2)) - no-entry posture per KRD-17 (CU-084/085/089 same-repo precedent)
+- Redeemers/withdrawals TxInfo views unattested (KRD-15(6)); the fetch protocol (positional list.at under expect, source :33-38/:54-55/:59/:74) kept as contract, not code
+- ScriptPurpose value construction/inspection (utils.ak:24; source :57) inexpressible
+- Script(hash) credential wrapper has no locked spelling; equality is done over relocated comparable values
+- Higher-order callbacks (fn(Redeemer)->Bool :31; fn(Redeemer,Lovelace)->Bool :50) unexpressible; validate_withdraw's callback-only body (:33-38) and with_amount's tail (:63) have no expressible residue
+- Pair projection .1st/.2nd and the withdrawn Lovelace plumbing (:63) inexpressible
+- Residual decision rendered as a pure Boolean lambda over relocated parameters (entry credential, script hash) - KRD-19(3) instance/trust-model change, disclosed in the header
+- Net acceptance relation: no entry registered, so the artifact admits nothing; neither weaker nor stronger versus the source module, which defines no endpoint of its own (sentence recorded in the artifact header per KRD-17)
+- Worked-example citations (validators/examples/stake-validator.ak :8-11, arm 15-44, zero-check :42) are off-surface facts only, per the sibling-citation practice
+- Module docstring prose (:1-10) not translated as policy (CU-085 disposition)
+
+Lane uncertainties for the reviewer: W7 makeup promotion: license recorded exactly as the work order gives it (MIT); the pinned repo's LICENSE was independently read (MIT, Anastasia Labs 2024), but the corpus row's own license record was not consulted. Sibling artifacts for this unit (CU-083 .abas and .clog, same wave) disclose opposite net postures - abas reject-all/strictly stronger, cardalog accept-spending-entry/strictly weaker - while karda follows its own accepted same-repo twin (CU-085: no entry, residual identity lambda, neither weaker nor stronger); the controller reconciles per unit (KRD-18). Reviewer left 'queued' per law. No compiler/parser route was run (work order forbids it): locked forms are accepted-pending-route per A6, controller-verified at the integration gate.
+
+## cardalog
+
+- No locked-surface relation exposes the tx-level redeemers list, so the positional fetch at withdraw_redeemer_index (source :33, utils.ak:23) is unexpressible — dropped from the clause, recorded (CLG-15).
+- Withdraw(Script(withdraw_script_hash)) purpose equality (source :57, utils.ak:24) is unexpressible: no withdrawal/rewarding purpose constructor is attested (a would-be withdraw_script/1) — dropped.
+- No relation exposes the tx withdrawals field (Pairs<Credential, Lovelace>, source :48/:59/:74), so the withdrawal-amount and minimal-presence legs are unexpressible; no tx_output/2 surrogate substituted (it would state a rule the source does not).
+- Credential construction/equality Script(withdraw_script_hash) (source :52/:61/:76) is unexpressible: no self-script-hash accessor; the hash is a caller parameter, no literal fabricated (CLG-10/FAM-2).
+- Positional list.at indexing with expect-Some option binding (source :54-55/:59/:74) has no Horn spelling — dropped.
+- The higher-order withdraw_redeemer_validator callbacks (source :31-32/:50) have no Horn spelling (call/1 excluded, CLG-15) — the delegated per-call policy is unrepresented.
+- Only validate_withdraw is exported; validate_withdraw_with_amount and validate_withdraw_minimal are carried in the header narrative with no separate entries (CU-084 minimal-variant practice).
+- Semantics widening: the exported gate accepts every well-formed spending-purpose context — strictly WEAKER than all three source gates; the withdrawal half is not rendered (no attested purpose constructor); recorded, never silenced (A2/CLG-17).
+- Entry arity is 1 (one ground context argument, LD-D1) versus source function arities 4/6/3 — nominal mapping; source arguments ride in the context schema and recorded parameters.
+- Accepted-pending-route (A6): locked-surface forms; the cardalog check route was NOT run per lane rules (no parsers/compilers) — controller verifies.
+- Header records license MIT exactly as the ask gives it (W7 user-ruling promotion row); no license verification, upgrade, or omission performed.
+
+Lane uncertainties for the reviewer: W7 license caveat: CC-0083 is a user-ruling promotion row (post-acceptance follow-up under the 2026-09-30 rulings); the header records license MIT exactly as the ask gave it — I did not independently inspect the upstream LICENSE, and the promotion record is controller-owned. purpose token 'spending+withdrawal' follows CU-085 (same repo/commit, same utils dependency, W4-accepted); a bare-'spending' reading is arguable since the withdrawal validator's own logic lives in the caller's callback, not this file — reviewer may flag. _Datum as a bare named ignore at the option position follows CU-084/CU-085; no direct fixture precedent. Whether a future cardano_plutus_v3 product exposes a withdrawals relation or a withdraw_script/1 constructor is unverified; I used and invented neither. The cardalog check route was NOT run (lane law forbids parsers/compilers): accepted-pending-route per A6 — controller verifies.

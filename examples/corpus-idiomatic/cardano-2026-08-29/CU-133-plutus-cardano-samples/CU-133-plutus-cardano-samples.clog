@@ -1,0 +1,100 @@
+% unit-id: CU-133-plutus-cardano-samples
+% corpus-row: CC-0133
+% source-repo: ernius/plutus-cardano-samples
+% source-commit: 3b5476e45725578622889114e1b36d9a6cf56535
+% source-path: src/MathBounty.hs
+% source-sha256: b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0133-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% MathBounty (source src/MathBounty.hs): a math-bounty SPENDING validator.
+% It locks one bounty output carrying the datum MathBountyDatum
+% { mTarget :: Integer } (source lines 49-52; the mDeadline field is
+% commented out at line 51, and with it the deadlineReached leg at lines
+% 63-66, so the source carries no time policy), and pays it to whoever
+% spends the output with a solution whose square equals the target. The
+% redeemer is a plain Integer, the proposed solution (ValidatorTypes
+% instance lines 74-77: RedeemerType MathBounty = Integer; wrapped by
+% Scripts.wrapValidator, line 85). The source's own comment names the
+% purpose ("This method is the spending validator", source line 56);
+% off-chain it is funded with mustPayToTheScript (line 129) and spent
+% with mustSpendScriptOutput (line 165). The whole on-chain policy is
+% validateSolution (source lines 59-62): traceIfFalse "Wrong guess" $
+% x*x == y - the square of the proposed value must equal the datum
+% target. That single check is the entire policy.
+%
+% The off-chain endpoints (bounty, source lines 126-133; solution, lines
+% 151-172) and the emulator trace (test/myTrace, lines 188-204) are
+% tx-builder/wallet code with no on-chain counterpart. The trace integers
+% (bTarget 4, bAmount 10_000_000, SolutionParams 2; lines 196-202) are
+% off-chain test values, not on-chain constants - no facts are fabricated
+% from them (CLG-10, A7).
+%
+% Locked-surface expressibility (CLG-15) - every policy leg rides on
+% unattested forms. 1. The redeemer payload read: the policy consumes the
+% redeemer Integer itself (x at source line 62). The locked fixture
+% exposes the redeemer only as the ignored _Redeemer head position
+% (fixture:13); no attested relation reads an integer redeemer, and the
+% pre-lock tx_redeemer_constr/1 narrows constructor tags, not ints
+% (CU-110:53-57 precedent). 2. The arithmetic x*x (source line 62):
+% arithmetic construction beyond ground comparisons is unattested
+% (CU-110:70-75; the CU-025/CU-026/CU-205 wave census) - comparison
+% relations compare already-ground values (CLG-07), and no form computes
+% a product or evaluates x*x == y. Either gap alone is disqualifying.
+% 3. The datum read alone IS expressible - a math_bounty_datum_v1 schema
+% module over the one-field datum (Target) would give an exact head -
+% but a datum head with no body is the spending-shell clause refused by
+% CU-103 (:88-92), CU-113 (:85-87) and CU-110 (:77-83): it would accept
+% every spending context carrying a well-formed one-integer datum, i.e.
+% pay the bounty to any spender with any proposal or none - accepting
+% exactly the class the source's "Wrong guess" check rejects.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all - export_validator
+% declares the entry and NO clause satisfies it, so no admissible context
+% matches (a solution accepts, no solution rejects, LD-D1; the CU-110/
+% CU-103/CU-104 whole-policy precedents). Rung (c) fail-open is reserved
+% for no-op-ish source accepts, which this policy is not: accepting
+% without the solution check would authorize anyone to drain the bounty
+% output. Unlike CU-110 there is no tag-fact ladder: the source defines
+% no redeemer constants (no DexRedeemer analogue) - the redeemer is an
+% unbounded proposal value and the target an unbounded datum field - and
+% no user-defined relations exist, so no LD-D3 declarations appear (a
+% fact-less ladder would be dead code, the CU-201 no-dead-fact rule as
+% applied in CU-110:78). Net acceptance relation (CLG-17): strictly
+% stronger than the source - every context rejects where the source
+% conditionally accepts a spend whose proposal squares to the datum
+% target, and nothing is accepted where the source rejects. Fail-closed
+% is the faithful posture.
+%
+% Parameters (CLG-19.3): the compiled validator lifts validateSolution
+% with no applied parameter ($$(PlutusTx.compile [|| validateSolution
+% ||]), source line 82 - no free variables); the target lives in the
+% spent datum, not in deployment. Nothing to relocate, no constant fact
+% to fix, no hex literal fabricated (CLG-10).
+%
+% Skeleton notes (CLG-02): no datum module is imported because no clause
+% references the datum shape (the CU-110:112-114/CU-104/CU-113 skeleton
+% precedent); the one-field datum contract MathBountyDatum(mTarget ::
+% Integer) is recorded in this header. No traversal_bound is declared
+% because no clause enumerates signatories - unused bounds are located
+% errors (LD-D2, CLG-13); the source reads no signatories and, with the
+% deadline leg commented out, no validity interval. Locked-form artifact:
+% accepted-pending-route per A6 - the locked fixture itself fails today's
+% check route (style guide Read-first 1; HARNESS.md baseline 2026-09-22;
+% the controller verifies the route).
+
+:- module(cu133_plutus_cardano_samples, [validate_solution/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(validate_solution/1).
+
+% Reject-all posture (see header): validate_solution/1 is intentionally
+% given no clause - the exported entry has no solution in any context,
+% and no solution rejects (LD-D1). Nothing is invented to close the
+% gapped legs (CLG-15): the integer-redeemer payload read and the x*x ==
+% y arithmetic are recorded capability gaps, never silent drops (A2).

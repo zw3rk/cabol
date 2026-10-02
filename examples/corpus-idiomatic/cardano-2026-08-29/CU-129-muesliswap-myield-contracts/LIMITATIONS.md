@@ -1,0 +1,66 @@
+# LIMITATIONS — CU-129-muesliswap-myield-contracts
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- {(MYIELD, 0)} singleton zero-quantity mint passes the source (n=0 mint arm) and rejects here — fail-closed; the census + non-zero-quantity probe cannot separate it from a foreign singleton name (which the source's nOfMYield rejects)
+- Duplicate own-symbol keys in the mint map (non-canonical serializer output): Map.lookup reads the first entry in the source, the census counts every entry — fail-closed corner (CU-150 duplicate-keys note)
+- Degenerate empty (NegInf-upper) validity range accepts in the source's raw bound comparison (with signature) and rejects here via the non-finite-bound decode — fail-closed corner
+- Mint quantity carried as PIC S9(18) COMP-5 (CBL-22) against the source's unbounded Integer — >18-digit quantities out-of-spec
+- WS-OWNER-PKH VALUE literal line extends past column 72 (~col 80), byte-shape identical to accepted precedent CU-131:231 — recorded against the fixed-column law (CBL-02/LD-C1)
+- No parse/compile/check executed by this lane (work-order interlock: controller verifies); artifact is accepted-pending-route per A6
+- Locked-surface forms (tagged LINKAGE, qualified VALIDATE, MAP-OF) are expected to be rejected by today's pre-lock route; the artifact was not weakened to satisfy it
+
+Lane uncertainties for the reviewer: The decisive semantic fact is a derivation, not a pinned ruling: at the repo's own dependency pin (cabal.project, plutus cc72a56e), upstream Plutus/V1/Ledger/Interval.hs defines `after h (Interval _ t) = upperBound h > t` — the deadline is later than the range's END, so the mint leg is an upper-bound relation (the mint window CLOSES at 2022-08-27T15:00:00Z; only burns remain after). CBL-27 pins no Plutus-helper mapping by name; I fetched and quoted the file at that exact commit this session (plus Crypto.hs/Bytes.hs for the hex-decoded 28-byte owner hash, and Value.hs for the nested mint map), derived closed/open corner deltas as exact, and flagged the mapping for review in the banner. License 'unknown' recorded verbatim per the ask; CU-129 is a W7 user-ruling promotion whose corpus license record I did not independently inspect. No parse/compile run (work-order interlock; accepted-pending-route per A6). Sibling-language lanes wrote their artifacts alongside; this lane touched only the .cabol.
+
+## pascard
+
+- Minted-composition leg dropped (Minting.hs:97-102): the singleton {MYIELD: n} txInfoMint check needs Value algebra (PAS-15(12)) and a mint accessor (PAS-11 DON'T); fail-open on minted quantities and token composition under the own currency; MintsExactlyOne/AuthoritySpent deliberately not fabricated (CU-137 reasoning).
+- Burn/mint branch on sign of minted quantity (Minting.hs:86-90) inexpressible: no if/then/else (PAS-15(5)), no minted-quantity read (PAS-15(12)); only the common signedByOwner conjunct is carried, unconditionally and exactly.
+- Deadline leg dropped (Minting.hs:88): 'mpDeadline after txInfoValidRange' is an upper-bound fence (whole validity range strictly before 1661612400000; plutus Interval.hs:430-431); surface has only lower-bound StartsAtOrAfter/StartsAfter forms and no inversion operators (PAS-15(11); CU-138/CU-204 gap precedents) — mint residual fail-open in time; StartsAfter was NOT used (it would invert the fence).
+- Deadline literal 1661612400000 and token name 'MYIELD' (hex 4d5949454c44) carried in header prose only — both feed dropped legs; no dead consts fabricated (CU-128 convention; no TokenName/ByteString field type, PAS-15(10)).
+- Net acceptance relation: strictly weaker than the source — every source-accepted class (owner burns anytime; owner in-window singleton mints) is accepted; owner-signed out-of-window or arbitrary-composition mints are additionally accepted.
+- Parse gate not run: lane law bars running the parser/compiler; verification is controller-owned — artifact is route-register shell 2 (PAS-17.2), expected to parse per the guide's parse-gate note.
+- License recorded verbatim as 'unknown' (corpus record empty; W7 user-ruling promotion disclosed in the header) — never invented or upgraded.
+
+Lane uncertainties for the reviewer: Decisive reading: Plutus `after t range` is an upper-bound fence (whole range strictly before t), grounded directly this session in the corpus-vendored plutus Interval.hs:430-431 (`after h (Interval _ t) = upperBound h > t`) and matching CU-138's mapping (.pascard:32-40); a reviewer reading `after` as 'range starts after t' would demand StartsAfter, which would invert the fence — the leg is recorded as a gap rather than guessed. Deadline 1661612400000 (ms) → 2022-08-27T15:00:00Z, computed this session. License is 'unknown' exactly as the work order pins (W7 user-ruling promotion, corpus record empty) — not inferred from the sibling MuesliSwap pool repo (GPL-3.0, different repo). Parse gate NOT run: lane law bars the parser/compiler; artifact is route-register shell 2, expected to parse per the guide's parse-gate note; controller verifies. Reviewer queued; never self-accepted.
+
+## adabasic
+
+- Minting purpose unrenderable: only SPENDING CONTEXT is sanctioned (ABA-20) — boundary written as a spending stand-in; artifact must not be deployed as either kind of script in the source's place.
+- Mint-value gate inexpressible: no mint-value, own-policy-id, or per-token quantity projection and no map-shape equality on this surface (ABA-08).
+- Owner-signature leg has an expressible check form (IN Ctx.Signers, ABA-15) but its operand — hardcoded owner PKH a3f48e…274 — has no sanctioned constant-literal spelling (ABA-16, FAM-2 open decision).
+- MintingParams relocation into a datum (ABA-24(3) default) set aside with disclosure: the source policy has no datum, and the gate and deadline legs stay inexpressible even with parameters bound (CU-128 posture).
+- Deadline leg reads the validity range's upper bound (after h i = upperBound h > t); the surface spells only the effective lower bound Ctx.ValidityStart — full interval access recorded as a gap (ABA-08, ABA-20).
+- Posture is fail-closed (ABA-22 rung b): the validator accepts nothing — strictly stronger than the source (accepts strictly fewer transactions); net relation stated in the disclosure block.
+- No USES and no DIM: the source defines no datum schema (lifted params, no datum in the signature); the unused redeemer gives SELECT CASE nothing to dispatch (CU-108 precedent).
+- Parse route `dune exec adabasic -- parse <file>` NOT run — forbidden for this lane (the controller verifies); artifact stands accepted-pending-route pending the controller's parse and the queued senior review.
+
+Lane uncertainties for the reviewer: License written exactly as the ask gave it — unknown; CC-0129 is a W7 user-ruling promotion whose corpus license record is empty, disclosed here per the ask. The `after` helper is pinned as "deadline later than the validity range's end" (mint window closes at the deadline) from corpus IntersectMBO/plutus plutus-ledger-api V1/Interval.hs:429-431 plus the repo README's plain-English "minting must happen before the deadline"; the source actually imports Ledger.after from the legacy plutus-apps package, whose Interval.hs is absent from the corpus checkout, so identical semantics for that re-export is a corroborated inference, not a direct read. date: 2026-09-30 written as pinned by the ask (today 2026-10-02). This lane is first on the unit: no sibling-language CU-129 artifacts exist, so cross-language subject consistency (ABA-23) could not be checked and is left to the controller.
+
+## karda
+
+- Minting purpose inexpressible: the locked surface sanctions only spendingValidator (KRD-15(2), authority lines 1266-1270); no entry stated, nothing exported - net relation strictly stronger than the source (admits nothing).
+- MINT-SHAPE gate (Minting.hs:97-102) kept as contract-not-code: tx mint view, own-policy symbol, and value-map shape census are unsanctioned views (KRD-15(5)-(6)).
+- Token-name literal 'MYIELD' (hex 4d5949454c44, Minting.hs:59) has no frozen locked byte-string spelling (KRD-15(1)).
+- Owner key hash (Minting.hs:79) has no sanctioned 28-byte identity-literal spelling (KRD-12, authority lines 1280-1282); no placeholder written and no unresolved symbol left.
+- KRD-19(3) parameter relocation set aside (the CU-128 posture): the source declares no datum and the artifact registers no entry that could consume a constrType record.
+- Deadline fence (Minting.hs:88) kept as contract-not-code: needs the validity range's upper end, which no documented locked-surface view exposes (tx[`validity;`from] is the effective finite lower bound only, authority lines 978-981); fence direction pinned by the helper (KRD-16): whole validity range strictly before 2022-08-27T15:00:00 GMT.
+- Syntax route not run: the ask prohibits running parsers/compilers (the controller verifies); the artifact is comment-only (no bindings, no entry), so `dune exec karda -- check` would exercise header comments only.
+
+Lane uncertainties for the reviewer: 1) The after reading (validity range strictly BEFORE the deadline) is grounded this session: curl of Plutus.V1.Ledger.Interval.hs at the repo's pinned plutus tag cc72a56e (cabal.project line 110) and README.md line 3; concordant with the queued AdaBasic sibling in the unit directory. 2) FLAG for the controller: the queued W7 sibling CU-128 karda describes the same helper as validity range 'strictly after' the deadline; at CU-128's own pinned tag d24a7540 I verified the identical point-vs-end definition this session, so that artifact's fence direction reads inverted - the controller owns reconciliation. 3) License recorded exactly as given ('unknown'); this row is a W7 user-ruling promotion with an empty corpus license record. 4) Reviewer field left 'queued'; senior review pending, never self-accepted. 5) The .abas/.pascard files in the unit directory are parallel lanes' outputs; untouched.
+
+## cardalog
+
+- Minting-purpose head narrowing unattested on the locked surface - _ScriptInfo stand-in makes the head match every well-formed V3 purpose (strictly wider than the source's minting-only gate); purpose never swapped to spending_script (CU-203 recorded disposition)
+- nOfMYield only-token well-formedness guard (mint value restricted to own symbol must be exactly {MYIELD: n}, else error, including the absent-ownSymbol-key error case; Minting.hs:97-102) unexpressible - no tx mint field (TxInfo field 4) or Value map lookup relation exists
+- Burn/mint branch condition (sign of the minted amount n, :86/:88) unexpressible - reads the same gapped mint field; both branches collapse to their shared expressible signer conjunct in one clause (two identical clauses would break the semidet entry)
+- after mpDeadline (txInfoValidRange info) fence (:88) unexpressible - no upper-bound validity relation on the locked surface at all (only lower-bound tx_validity_start/2 attested; CU-089 recorded gap); its pinned direction (validity range must end strictly before POSIXTime 1661612400000, i.e. minting is a pre-deadline window; burns exempt) is recorded but unreached
+- mpTokenName (hex 4d5949454c44 = "MYIELD", :57-59) and mpDeadline (:80) have call sites only inside gapped legs - recorded in the header, no byte literal or fabricated call on the surface (CLG-10, CLG-19.3; CU-116 disposition)
+- Net acceptance relation (CLG-17): weaker than the source - every source-accepted context is owner-signed and satisfies the clause; contexts with non-minting purpose, only-token-guard-violating mints, or post-deadline-ending ranges are also accepted; no source-accepted context is rejected
+- Route: accepted-pending-route per A6 - this lane ran no builds, parsers, or compilers (work-order prohibition); the controller verifies the check route; sha256 of the source verified this session (0a376b47...f616, match)
+
+Lane uncertainties for the reviewer: License recorded exactly as the ask gives it (unknown) - this W7 row is a user-ruling promotion with an empty corpus license record; nothing invented or upgraded (disclosed per the ask). The pinned MuesliSwap repo's own 2022 plutus-ledger pin is not vendored in the corpus, so the `after` boundary reading is grounded on the corpus-vendored Plutus (IntersectMBO/plutus c3077e3665ff Interval.hs) plus era-matched plutus-apps usage (SimpleEscrow notLapsed; Escrow escrowDeadline-after/(deadline-1) before), not on the repo's own dependency source. The date field carries the wave-pinned 2026-09-30 from the ask; this session ran 2026-10-02. Reviewer stays queued - a senior review is pending; never self-accepted. Sibling .abas/.karda/.pascard files in the unit directory belong to parallel lanes; untouched.

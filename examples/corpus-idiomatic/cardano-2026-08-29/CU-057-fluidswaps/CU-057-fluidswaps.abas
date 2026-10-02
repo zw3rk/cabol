@@ -1,0 +1,116 @@
+' unit-id: CU-057-fluidswaps
+' corpus-row: CC-0057
+' source-repo: https://github.com/FluidTokens/ft-cardano-fluidswaps-sc
+' source-commit: cf50edf86ffce037a2337ea834bc7d11a7079b56
+' source-path: validators/swap.ak
+' source-sha256: 3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02
+' license: unknown
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0057-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' FluidSwaps cross-chain swap escrow (FluidTokens
+' ft-cardano-fluidswaps-sc, validator swap, validators/swap.ak:12-55).
+' Ada locked at a swap address can go two ways: the external
+' Bitcoin/Ethereum-side user claims it by revealing the secret preimage
+' (redeemer Claim, lib/redeemer.ak:16-17), or the Cardano owner cancels
+' the expired swap (redeemer Cancel, redeemer.ak:18). The Claim arm
+' digests the preimage two ways: the BTC framing sha2_256 twice over
+' #"18" ++ "Bitcoin Signed Message:\n" ++ a 1-byte big-endian length ++
+' the preimage (swap.ak:65-81, lib/constants.ak:1-2), and the ETH
+' framing keccak_256 over #"19" ++ "Ethereum Signed Message:\n" ++ the
+' length as decimal ASCII ++ the preimage (swap.ak:83-97,
+' lib/constants.ak:4-5). It then requires sha2_256(preimage) ==
+' hashed_password (swap.ak:29) and one of two ECDSA secp256k1
+' verifications of the signature over either digest against
+' external_user_chain_pubkey (swap.ak:30-41, 99-101). The Cancel arm
+' requires a validity lower bound Finite(begin) with begin > deadline
+' (swap.ak:57-63) and the owner's key hash among the tx extra
+' signatories (swap.ak:47). Every other purpose fails (swap.ak:52-54).
+'
+' The locked surface has no validator-parameter construct (ABA-20), so
+' the four parameters the policy consumes travel in the decoded datum
+' instead (ABA-24(3), CU-029/CU-021 pattern): HashedPassword,
+' OwnerAdaPubkeyHash, Deadline, and ExternalUserChainPubkey are datum
+' fields chosen at output-datum configuration time. This is a recorded
+' trust-model change: one script address can host many swaps, and the
+' password digest and the external pubkey publish in the datum rather
+' than personalize the script hash. The source ignores its datum
+' (swap.ak:20 _datum: Option<Data>), so requiring and decoding a
+' well-formed one is a recorded fail-closed tightening. The fifth
+' parameter _owner_external_chain_pubkey (swap.ak:15) is never read by
+' the policy and does not relocate; in the source it still personalizes
+' the script hash, so the stand-in datum does not carry it (recorded).
+'
+' The Claim leg fails closed (ABA-22 rung b). Verifying it needs
+' redeemer payload binding (preimage, signature), sha2_256 and
+' keccak_256 digests, byte equality, secp256k1 ECDSA verification, the
+' signed-message framing algebra (bytearray concat/length/
+' from_int_big_endian and int-to-decimal ASCII), and the boolean or
+' over the two verifications; every one of these is unsanctioned on the
+' locked surface (ABA-20; the crypto predicate is pre-lock only, FC06
+' port.abas:17), and accepting would authorize an unproven takeover of
+' the locked ada.
+'
+' The Cancel leg is expressible and translated exactly. The source
+' reads the raw Finite lower-bound value and requires begin > deadline
+' (swap.ak:59-61), so the fence is spelled strict > on the effective
+' lower bound Ctx.ValidityStart; on a closed bound (the class ledgers
+' emit) the two agree exactly, and on a non-finite bound both reject
+' (the source's catch-all False, Ctx.ValidityStart's evaluation
+' rejection). extra_signatories maps to Ctx.Signers (ABA-15).
+'
+' Net acceptance relation vs the source: Cancel matches the source on
+' every closed or non-finite lower bound; on an open (exclusive) lower
+' bound the LD-A3 open-bound normalization (t -> t+1ms) makes the
+' artifact accept the single extra tick begin == deadline (recorded in
+' LIMITATIONS). Claim always rejects. With the datum tightening added
+' and Claim withdrawn, the artifact accepts strictly fewer spends than
+' the source on the closed-bound class ledgers emit. The source's total
+' when over SwapRedeemer needs no CASE ELSE; it is kept for explicit
+' totality (LD-A4, ABA-12), and else(_) fail (swap.ak:52-54) is covered
+' by the SPENDING purpose boundary. The file's trailing test fixture
+' (swap.ak:103-130, sample constants plus test validation) is an
+' off-chain Aiken property test with no on-chain policy content and no
+' locked test construct; it is not translated.
+
+CONTRACT FamilyFluidSwaps
+TARGET PlutusV3
+USES FluidSwapDatumV1
+
+VALIDATOR Swap
+    SPENDING CONTEXT Ctx
+    DIM SwapTerms AS FluidSwapDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Claim
+            ' Cross-chain claim (swap.ak:26-44): reveal a preimage whose
+            ' sha2_256 matches HashedPassword (swap.ak:29) and whose
+            ' secp256k1 signature verifies over the BTC- or ETH-framed
+            ' signed-message digest (swap.ak:27-41, 65-101) against
+            ' ExternalUserChainPubkey. Redeemer payload binding, the
+            ' digest and framing algebra, byte equality, ECDSA
+            ' verification and the boolean or are all unsanctioned on
+            ' the locked surface (ABA-20), so the claim cannot be
+            ' verified; it fails closed rather than authorize an
+            ' unproven takeover of the locked ada (ABA-22).
+            REJECT "claim cannot be verified"
+        CASE Cancel
+            ' Owner refund after the deadline (swap.ak:45-48). The
+            ' source requires a Finite lower bound with begin > deadline
+            ' (swap.ak:59-61), so the fence is strict > on the effective
+            ' lower bound; the owner's key hash must be among the extra
+            ' signatories (swap.ak:47).
+            REQUIRE Ctx.ValidityStart > SwapTerms.Deadline
+            REQUIRE SwapTerms.OwnerAdaPubkeyHash IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' Unreachable in the source: its when over SwapRedeemer is
+            ' total (redeemer.ak:16-19); kept for explicit totality
+            ' (LD-A4, ABA-12).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

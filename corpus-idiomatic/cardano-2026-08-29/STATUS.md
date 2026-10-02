@@ -483,6 +483,32 @@ values; 18/18 wave commits inside the three campaign roots); T-27 disposition re
   Selection: waves/W7-makeup-selection.md; dispositions.jsonl carries the per-row
   t28_resolution + wave fields. The campaign record reopens only for W7's own
   authoring→review→revise→gate cycle, after which the close-package counts are amended.
+
+## Stage 12 — W7 wave (T-19 authoring + controller r1 gate) — AUTHORED 2026-09-30
+
+- W7 authoring: 135 lanes via the w7-authoring workflow (dwfrun-ab20bf95, GLM-5.3-Flash,
+  27 units × 5 languages, 9 batches): **135/135 authored, 0 stopped, 135/135 provenance
+  verification**. Selection committed 12515b61f (waves/W7-makeup-selection.md). The
+  pre-submission script gate caught a run-killer: a missing string-concatenation operator
+  that JS auto-semicolon rules would have silently turned into truncated prompts for all
+  135 lanes (no write path, no header spec) — fixed and re-verified before submission.
+- Controller r1 mechanical gate (fresh binary snapshot, dune build -j 1): A1 lint +
+  header-pin verification **135/135** after **20 controller header-position fixes** (all
+  20 pascard artifacts carried the 12-key provenance block AFTER the prose banner inside
+  the leading comment — PAS-02's leading-block law; the key block was moved to the file
+  top in canonical order with values verified against units.jsonl, recorded per coverage
+  controller_fix + VERIFICATION.md). Parse sweep: **109 parse-rejected-route-prelock**
+  (expected A6 evidence) + **26 parsed-clean** (pascard route-register shells) = 135/135.
+- Unit docs assembled for all 27 units; coverage now **770 rows** (635 + 135, state
+  authored-pending-review). License-promotion caveats disclosed in every promoted row's
+  lane self-report and unit docs. Notable reconciliation items for the reviewers: the
+  unit-level posture divergence on library rows (e.g. CU-083: cabol/karda vs pascard
+  fail-open vs adabasic/cardalog fail-closed — per-ladder choices, controller reconciles
+  per KRD-18/PAS-20); purpose-token spread on multi-purpose sources (CU-062: minting vs
+  spending subjects per language); CU-114's pinned re-pinning of types.py-derived datum
+  shapes.
+- Next: W7 r1 senior reviews on GLM-5.3 (135 cells), then revise loop / r2 / T-22-style
+  gate, then the close-package counts are amended to final.
 - **T-29 registry↔filesystem reconciliation PASSED**: 635 artifacts on disk ↔ 635 registry
   rows 1:1, zero digest drift, all unit docs (SOURCE/LIMITATIONS/VERIFICATION ×127) present.
 - **T-30 whole-campaign matrix PASSED at final HEAD**: all 635 artifacts re-parsed through

@@ -1,0 +1,93 @@
+/ unit-id: CU-235-imperator-proof-of-concept-contracts
+/ corpus-row: CC-0235
+/ source-repo: OpShin/imperator
+/ source-commit: d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2
+/ source-path: examples/validator/validator.pluto
+/ source-sha256: 177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073
+/ license: unknown
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0235-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Imperator proof of concept (OpShin/imperator), translated onto the
+/ locked Karda surface. The pinned artifact is the compiled pluto of
+/ the repo's examples/validator/validator.imp main(pkh, _, ctx)
+/ (sibling file cited as evidence only, off-surface): a spending
+/ validator -- validator.plutus types it PlutusScriptV1 and
+/ validator.addr derives a test payment address -- whose whole policy
+/ is one beneficiary-signature gate. The compiled module first
+/ dispatches on the entry name (x ==b 0x6d61696e, "main"; anything
+/ else traces "VNI" and errors), then extracts
+/ tx_info := fields(ctx)[0] and tx_sigs := fields(tx_info)[7] (the
+/ V1 TxInfo signatory field at constr index 7), counts the
+/ signatories data-equal to the pkh argument, and when
+/ valid_sigs <i 1 traces "beneficiary sig missing" and errors;
+/ otherwise it returns ().
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI -- including the source's
+/ second argument _ (the redeemer position, never read) -- the
+/ required-Just datum decode, and the Boolean-to-Unit conversion of
+/ return () (LD-K3: the policy has no raw boundary operations). The
+/ raw UnConstrData/SndPair/index walk (with its generated "OOB"
+/ out-of-bounds error) is the checked TxInfo boundary: tx_sigs reads
+/ as the tx`signatories view, every element validated before the
+/ membership result is used (KRD-06). The counting loop is the
+/ KRD-10 single-signer idiom: valid_sigs >= 1 holds exactly when pkh
+/ occurs at least once among the signatories, so plain membership
+/ states the same acceptance predicate without the generated-code
+/ accumulator. The "main"/"VNI" name gate is entry selection:
+/ exportValidator registers exactly this logic, so the invalid-name
+/ error is unreachable by construction (KRD-05). The source's
+/ failure message is kept verbatim.
+
+/ Recorded deviation (KRD-19(3)): the source carries pkh as bare
+/ Data in the validator's first ABI argument (the spending datum
+/ position) and compares it to each signatory with data equality
+/ (==d). The locked combinator fixes a required-Just datum of a
+/ declared constrType, so pkh travels as the single field `pkh of
+/ BeneficiaryDatumV1.BeneficiaryDatum (constrType tag 0, field type
+/ PlutusV3.PubKeyHash; resolved from the installed module set like
+/ the fixture's VestingDatumV1). A spend here additionally requires
+/ that record-shaped datum on the spent UTxO, where the source
+/ accepted any first-argument Data that data-equalled a signatory:
+/ datum construction moves to the lock-up side, an instance/
+/ trust-model change.
+
+/ Capability gap, recorded not silenced: the diagnostic traces
+/ "found sigs", "checking sig", and "sig valid" have no locked-
+/ surface construct (the frozen extension list is exactly module/
+/ imports:/constrType/cast/spendingValidator/exportValidator), so
+/ they are dropped; only the failure-path message survives, as the
+/ require message. Net acceptance relation (KRD-17): identical to
+/ the source on the signature predicate and strictly stronger on the
+/ datum channel -- this artifact accepts exactly the spends whose
+/ required record datum carries a pkh field belonging to a
+/ transaction signatory, where the source accepted exactly the spends
+/ whose first ABI argument Data-equalled a signatory without
+/ requiring a well-shaped present datum.
+
+imports:`PlutusV3`BeneficiaryDatumV1;
+
+/ Pure business logic receives checked TxInfo and BeneficiaryDatum
+/ values.
+beneficiarySigLogic:{[tx;datum]
+  / Signature gate (validator.imp:6-16 -- the imperator loop
+  / increments valid_sigs once per signatory data-equal to pkh and
+  / rejects when valid_sigs <i 1): the beneficiary key hash must be
+  / among the transaction signatories.
+  require["beneficiary sig missing";(datum`pkh) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  BeneficiaryDatumV1.BeneficiaryDatum;
+  beneficiarySigLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

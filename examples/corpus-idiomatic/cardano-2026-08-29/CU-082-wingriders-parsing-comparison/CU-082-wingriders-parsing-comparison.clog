@@ -1,0 +1,216 @@
+% unit-id: CU-082-wingriders-parsing-comparison
+% corpus-row: CC-0082
+% source-repo: https://github.com/WingRiders/parsing-education
+% source-commit: 017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f
+% source-path: aiken/validators/pool.ak
+% source-sha256: a3e4fc3d8b311f7e2c9b32b34129bdbc9f762e7464425b4caddf3d327a5353dd
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0082-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% WingRiders parsing-education pool validator (source pool.ak; (:N) below
+% is that pinned file unless another path is given) as one CardaLog Horn
+% program under the locked surface. The repo is a cross-language parsing
+% benchmark (the same pool/request pair written in Aiken, Plutarch and
+% Plutus-Tx; the pinned unit is the Aiken spelling), and pool.ak is its
+% heaviest parser: one spending validator pool(config) (:19-37, with the
+% diagnostic-only trace @"Pool run" at :26 and the fail else(_) arm at
+% :34-36) that owns pool "evolve" transactions - the agent bundles one
+% pool input with 1+ request inputs, and the pool validator does the bulk
+% of the validation: it scans over the requests, parses them and makes
+% sure each is compensated (:39-41).
+%
+% Datum and redeemer contracts (pinned sibling aiken/lib/types.ak).
+% PoolDatum (:22-36) = request_hash: ScriptHash (the stored script hash
+% of the request validator, kept in the pool to break the circular
+% script dependency, :24-27), a_policy_id, a_asset_name (may be ada),
+% b_policy_id, b_asset_name (may not be ada). PoolRedeemer (:17-20) has
+% the single constructor Evolve { request_indices: List<Int> } - the
+% indices of the request inputs, passed by the agent. PoolConfig (:5-15)
+% = validity_policy_id (the share mint policy), staking_rewards_policy_id,
+% enforced_script_output_datum_hash, treasury_holder_script_hash.
+% RequestDatum (:70-89) = beneficiary, owner_address, deadline, the same
+% A/B policy/name pair, and action: RequestAction (:57-68) - Swap /
+% AddLiquidity / WithdrawLiquidity / ExtractTreasury / AddStakingRewards.
+%
+% The full leg census. validate_pool_evolve (:42-94): share_policy_id =
+% config.validity_policy_id (:48); share_asset_name =
+% share_class_asset_name over the datum's A/B policy/name pair (:49-55) -
+% sha3_256(sha3_256(token a) <> sha3_256(token b)) (pinned sibling
+% aiken/lib/utils.ak:150-171); (_, tx_validity_end) =
+% finite_tx_validity_range_timestamps(transaction.validity_range) (:57-58)
+% - both interval bounds must be Finite or the helper fails
+% (utils.ak:135-148); no_request_duplicated = !contains_duplicate(
+% request_indices) (:60; utils.ak:119-133) - no request index may be
+% duplicated by the agent, otherwise funds can be stolen (:89); 
+% ordered_inputs = list.map over request_indices pulling
+% list.at(transaction.inputs, i) with an expect Some - an out-of-range
+% index fails (:62-69); ordered_outputs = tail_list(transaction.outputs)
+% (:70-71, the first output is the pool, the rest are compensations);
+% parse_requests_and_validate_metadata over zip(ordered_inputs,
+% ordered_outputs) (:72-86, :96-195) - utils.ak's zip (:80-91) fails when
+% a request input has no matching compensation output and allows leftover
+% outputs; the final conjunction requires no duplicated index AND
+% list.length(parsed_requests) > 0 (:88-93, at least one processed
+% request). Per (input, output) pair (:110-194): the request datum is
+% decoded from the request INPUT's output datum, inline or resolved by
+% hash from transaction.datums (:113; unsafe_request_datum :222-238,
+% NoDatum fails); r_assets / c_assets = flat_assets_from_value over the
+% input value net of request_oil_ada + agent_fee_ada and the output value
+% net of request_oil_ada (:114-135; utils.ak:15-63 - the embedded oil
+% check fails when the ada side does not cover the oil; pinned sibling
+% aiken/lib/constants.ak:2,5 set request_oil_ada = agent_fee_ada =
+% 2_000_000); actual_validator_hash = script_hash_from_address(
+% input.output.address) (:137; utils.ak:65-68, expect Script payment
+% credential); expected_out_datum_hash =
+% config.enforced_script_output_datum_hash when the beneficiary is a
+% script address, else NoDatum (:139-146; is_script_address utils.ak:
+% 70-75); action_is_allowed (:148-163) - ExtractTreasury requires
+% script_hash_from_address(request_datum.beneficiary) ==
+% config.treasury_holder_script_hash (:150-152, the treasury must be
+% extracted to the treasury script), AddStakingRewards requires
+% is_authorized_to_add_staking_rewards (:153-161, :197-220: the pool
+% must be an ADA<>token pool (ada_policy_id == a_policy_id) and the
+% reward token (policy config.staking_rewards_policy_id, name = the
+% share asset name) must appear with quantity exactly 1 in BOTH the
+% request input and the compensation), every other action passes (:162);
+% then the nine-conjunct gate (:165-184): output.address ==
+% request_datum.beneficiary (:167), tx_validity_end <
+% request_datum.deadline (:169, the request application must happen
+% before the deadline), actual_validator_hash == datum.request_hash
+% (:171, the input actually has the request hash), the request datum's
+% A/B policy ids and asset names equal the pool datum's (:173-179),
+% output.datum == expected_out_datum_hash (:181), action_is_allowed
+% (:183); any failing conjunct reaches fail (:190-192).
+%
+% Locked-surface expressibility (CLG-15) - every policy leg rides on
+% unattested forms; the expressible subset is the entry declaration and
+% the redeemer tag fact. 1. The redeemer payload Evolve{request_indices}
+% (source :30): the locked fixture exposes the redeemer only as the
+% ignored _Redeemer head position (fixture:13); a redeemer-pattern clause
+% head is not attested (CLG-15 row; the CU-110/CU-128 records), so
+% request_indices is unreachable. 2. The index->input reads,
+% list.map/list.at over transaction.inputs (:62-69): no attested relation
+% reads tx inputs at all (the CU-026/CU-097/CU-110/CU-113 no-inputs
+% census; list-at indexing the CU-083 gap). 3. tail_list + the zip
+% input/output pairing (:71; utils.ak:80-91): no output scan or list
+% machinery (the CU-110/CU-128 records; the pre-lock tx_output/2 reaches
+% only a payment-key-hash payee and a lovelace integer, FC05
+% dispatch.clog:22 idiom). 4. contains_duplicate and its negation (:60;
+% utils.ak:119-133): accumulator list traversal, and negation has no
+% locked spelling (CLG-15). 5. list.length(parsed_requests) > 0 (:92):
+% the parsed list is unconstructible given 1-3, and count/2 rides helper
+% relations, not lists (CLG-11). 6. The request-datum resolution
+% inline-or-dict (:113, :222-238): per-input output datums and the
+% transaction datums dict have no attested relations (the CU-018/CU-050/
+% CU-110 recorded sweeps; the CU-116 record) - with them the deadline
+% and action operands are unreachable. 7. The value algebra -
+% flat_assets_from_value / quantity_of / lovelace_of and the oil-ada
+% checks (:114-135; utils.ak:15-63): no form (the CU-050/CU-026/CU-110/
+% CU-128 records). 8. The address/credential reads -
+% script_hash_from_address and is_script_address (:137, :139-146,
+% :150-152; utils.ak:65-75): unexposed (the CU-018/CU-050 sweeps; CU-128
+% point 7). 9. The deadline leg tx_validity_end < deadline (:169): the
+% validity UPPER bound has no attested read - only tx_validity_start/2
+% (the effective finite lower bound) is attested on the locked surface
+% (CLG-07; CLG-15), and even the pre-lock strict view reads the lower
+% bound (FC06 dispatch.clog:24; CLG-16) - and the deadline operand is
+% itself a request-datum field (gap 6). 10. share_class_asset_name
+% (:49-55; utils.ak:150-171): sha3_256 hash construction over byte
+% concatenation - byte/hash arithmetic has no construct (the CU-108
+% name-derivation gap; CU-128 point 6). 11. The action dispatch
+% (:148-163): the RequestAction constructors live in the unreachable
+% request datums (gap 6); a redeemer tag ladder cannot carry them.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all with the tag-fact
+% ladder - export_validator declares the entry, the fact carries the
+% source constructor id (Evolve 0), and NO clause satisfies the entry, so
+% no admissible context matches (a solution accepts, no solution rejects,
+% LD-D1; the CU-017 RecipientDeposit leg pattern and the CU-103/CU-110/
+% CU-128 whole-policy precedents - CU-128 the same single-constructor-
+% redeemer AMM-pool shape). A spending-shell clause over a well-formed
+% PoolDatum head is refused exactly as CU-110/CU-128 refused theirs: an
+% evolve authorizes reserve-moving compensations - pool funds paid out to
+% request beneficiaries - and accepting on the head+tag match alone would
+% authorize unverified fund movement (the source's own anti-theft legs -
+% the duplicate-index ban :60/:89 and the per-request compensation gate
+% :165-184 - would be silently dropped); rung (c) fail-open is reserved
+% for no-op-ish source accepts, which this policy is not. Net acceptance
+% relation (CLG-17): strictly stronger than the source - every context
+% rejects where the source conditionally accepts a compensated,
+% deadline-respecting, hash-anchored request batch, and nothing is
+% accepted where the source rejects (the source's own failure arms reject
+% here too: a missing or malformed datum (:27-28), a malformed or
+% non-Evolve redeemer (:29-30), an out-of-range request index (:66), a
+% request without a matching compensation output (utils.ak:80-91), an
+% oil-ada shortfall (utils.ak:46-62), any of the nine gate violations
+% (:165-184), a duplicated index (:60) and the zero-request case (:92);
+% the else(_) arm :34-36).
+%
+% Parameters (CLG-19.3): the validator is parameterized, pool(config)
+% (:19), over PoolConfig's four fields (sibling types.ak:5-15).
+% Relocation into the datum is declined: they are the fixed anchors the
+% checks run AGAINST at a chosen deployment - the share and reward mint
+% policies, the enforced compensation datum hash, the treasury holder -
+% and moving them into a rewritten pool datum would let every evolve
+% rewrite its own anchors (the CU-128/CU-150/CU-142 trust-model
+% reasoning); every leg consuming them is gapped anyway, so no
+% deployment relation is declared and no policy-id, asset-name or hash
+% literal is fabricated (CLG-10; these are policy ids and script/data
+% hashes, not payment key hashes, so no pkh/1 form applies, LD-D4).
+%
+% Constants (CLG-10, the CU-116 convention): request_oil_ada = 2_000_000
+% (constants.ak:2) and agent_fee_ada = 2_000_000 (constants.ak:5) - their
+% only uses sit inside the gapped value legs (:114-135), so they are
+% recorded here at face value with no constant fact fabricated.
+%
+% Skeleton notes (CLG-02): no datum module is imported because no clause
+% references the datum shape (the CU-104/CU-110/CU-113 skeleton
+% precedent); the PoolDatum contract (sibling types.ak:22-36) is recorded
+% in this header as the datum contract. The Evolve tag id is 0 as
+% PoolRedeemer's sole constructor (types.ak:17-20) under Aiken's
+% declaration-order Data indexing - the same rule that fixes the family's
+% Just tag 0 / Nothing tag 1 envelope (authority, FC01 profile); the
+% pinned blueprint pins no explicit indices (aiken/plutus.json declares
+% raw-Data datum/redeemer schemas for pool.pool.spend). No
+% traversal_bound is declared because no clause enumerates signatories -
+% the source reads no signatories and no validity relation at all, and
+% unused bounds are located errors (LD-D2, CLG-13). The LD-D3
+% predicate/argument/determinism declarations carry the tag fact (the
+% CU-017 pattern); they are authority-sanctioned supplemental forms, not
+% fixture-attested (CLG-12). No aggregate, negation, cut, if-then-else or
+% disjunction appears anywhere (CLG-11/CLG-15). Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22; the controller verifies
+% the route; this lane ran no builds, parsers, or compilers).
+
+:- module(cu082_wingriders_parsing_comparison, [pool_evolve/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(pool_evolve/1).
+
+% PoolRedeemer tag-fact ladder (CLG-17 reject-all form; LD-D3
+% declarations in the CU-017 pattern). The fact carries the source
+% constructor id - Evolve 0, PoolRedeemer's sole constructor (sibling
+% types.ak:17-20) - and nothing selects it: no selected_* relation is
+% defined and no entry clause exists (the CU-103/CU-110/CU-128 pattern).
+:- predicate(evolve_tag/1).
+:- argument(evolve_tag/1, 1, integer, in).
+:- determinism(evolve_tag/1, semidet).
+
+evolve_tag(0).
+
+% Reject-all posture (see header): pool_evolve/1 is intentionally given
+% no clause - the exported entry has no solution in any context, and no
+% solution rejects (LD-D1). Nothing is invented to close the gapped legs
+% (CLG-15): the redeemer payload read, the index-driven input selection,
+% the tail_list/zip output pairing, the duplicate-index and
+% request-count checks, the request-datum resolution, the value and
+% oil-ada algebra, the address-credential reads, the share-asset-name
+% hash derivation, the upper-bound deadline check and the
+% ExtractTreasury/AddStakingRewards authorization are recorded
+% capability gaps, never silent drops (A2).

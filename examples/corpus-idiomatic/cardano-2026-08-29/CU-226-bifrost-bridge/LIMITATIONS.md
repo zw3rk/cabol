@@ -1,0 +1,104 @@
+# LIMITATIONS — CU-226-bifrost-bridge
+
+Per-language expressibility gaps and deviations, assembled by the controller from the
+authoring lanes' self-reports (plan A2/A10). Every entry is a recorded gap or intentional
+deviation — never a silent simplification.
+
+## cabol
+
+- Withdrawal purpose dropped (LD-C3 one-purpose rule, CU-062 disclosure): Close NeverSwept/Duplicate and CompletePegIn reject at the MINTING-INFO TAG 0 boundary decode; their mpf.has/mpf.miss/mpf.insert, bip322.verify_keypath and config-NFT-gate legs have no locked spelling.
+- Spend handler dropped: the withdrawal-forcing stub (peg-in.ak 499-519) has no withdrawal-enumeration probe; boundary-decode reject.
+- Positive-mint filter inexpressible: the census counts entries, not signs — all-negative burn-only mints (including the real [CPI-8]/[CLR-10] burns) reject where the source's mint handler accepts; the artifact accepts only census==0, keeping its global acceptance a subset of the source's.
+- is_input_ref_spent (100-103) unexpressed: no OutputReference-identity input probe (count-tx-inputs-at-* key on addresses).
+- block_header_included_in_source_chain (152-159) unexpressed: no merkle-patricia verifier; the oracle confirmed_blocks_root read is performed but unconsumed (CU-083 no-consumer disclosure).
+- peg_in_request_tx_included_in_block_header (160-169) unexpressed: bitcoin.verify_tx_merkle_proof (sha256d merkle doubling) has no locked spelling.
+- deposit_bound (179-186) unexpressed: bitcoin.deposit_binding_ok (witness-stripped sha256d txid, output scan, OP_RETURN beacon commit) has no locked spelling.
+- Oracle reference input located by address-keyed stand-in WS-ORACLE-HASH, not the source's oracle-token find; no reference-input value probe exists for the token gate.
+- Parameters oracle_policy_id/config_nft_policy_id relocated to VALUE SPACES placeholders (CBL-30(3)); WS-CONFIG-HASH is provenance-only (its use is the dropped withdraw side).
+- WS-OWN-HASH is a disclosed placeholder (a minting entry has no self-hash binding, CU-007/CU-062 convention); unresolved, every entry-carrying mint rejects (fail-closed), while the census==0 accept is placeholder-independent.
+- Created pin one tick weaker on open upper bounds: tx-valid-to returns the normalized finite bound vs the source's raw Finite (exact on closed bounds); infinite bounds error the probe and reject (= the source's expect Finite).
+- The source's shape-arm '_' verdicts (multi-entry or qty!=1 mints) coincide with the artifact's but arise via the keyed reject rather than the source's discrimination.
+- BIP-322 not rendered even as raw verify-schnorr-secp256k1-signature: not decision-equivalent to bip322.verify_keypath (BIP-322 witness/tagged-message-hash structure); recorded, on the dropped side.
+- Aiken test module (peg-in.ak 526-1333) is test harness, not on-chain policy; not translated (CU-062 convention).
+
+Lane uncertainties for the reviewer: Reviewer token is 'queued'; a senior review is pending and I never self-accept. License recorded verbatim as 'unknown' under the W7 user-ruling promotion (corpus license record empty) — disclosed in the banner per the CU-114 license-note template. Datum/redeemer constructor tags and field orders were pinned from the same-commit snapshot modules onchain/lib/bifrost/types/{peg-in,general}.ak, not the pinned source-path file itself (the CU-062 support-module convention); Aiken single-record types are assumed Constr 0. The purpose render (minting over withdrawal/spending) follows the CU-062 selection rule (prefer the render that decides a leg exactly) but is this lane's judgment call — flagged for the senior reviewer. Peer W7 artifacts (CU-062, CU-114) supplied wave-uniform shapes and are themselves queued for review. Only the .cabol was written; LIMITATIONS.md and registries are controller-owned. No parse/build run (controller verifies; interlock honored).
+
+## pascard
+
+- rewarding purpose undeclarable (PAS-15(13) gap 13): withdraw handler rendered in the clauseless shell with purpose in header only (CU-166 convention); the program route-runs at spending.
+- mint handler dropped entirely (disclosed alternative): the burn-only arm ([] -> True, peg-in.ak:109-115) and the single-mint arm's twelve conjunctions (:198-208) are all inexpressible (oracle ref-input lookup PAS-15(8), ChainState decode PAS-15(3), script-output match PAS-12/PAS-15(10), amount>0/name-equality PAS-15(11), value quantities PAS-15(12), MPF block inclusion :152-159, tx merkle proof :160-169, deposit_binding_ok :179-186, created-pinned-to-finite-upper-bound :194-197 CLR-7).
+- spend handler dropped: the withdrawal-route force (own-credential withdrawal scan, peg-in.ak:499-519) has no input/withdrawal accessor (CU-087/CU-088 gap).
+- Close fail-open remainder: no timeout arithmetic (created + peg_in_close_timeout_ms = 2_592_000_000, :262-265; PAS-15(11) - StartsAfter(Datum.created) not written, it would fabricate a fence the source never states) and no mpf.miss/mpf.has merkle proofs (:277-281, :304-309): an owner-signed close of a LIVE request passes here and fails the source.
+- Close PIR-NFT presence, exact -1 burn and no-bridged-token-mint legs (:313-329, CLR-10/CLR-11) unrenderable (no mint-value accessor, PAS-15(12)): artifact-accepted closes carry neither the burn nor the fBTC-mint prohibition another bridge validator's delegation soundness relies on.
+- Close authorization rendered for the CardanoSignature method only; the four other AuthorizationMethod arms (spend/withdraw/mint script, token ownership, authorizer.ak:48-89) reject here - fail-closed against those source methods.
+- CompletePegIn fail-closed (PAS-19(b), CU-128 nobody mechanism): every leg inexpressible (CPI-8 single-NFT auth + burn :362-367, CPI-10 singleton ref input :50-77/:373-378, CPI-9 swept membership :384-389, CPI-3 BIP-322 taproot signature over the constructed digest :400-414 - a Bitcoin Schnorr check, not a Cardano signer, so SignedBy would fabricate, CPI-6 recipient binding + exact amount :417-423/:478-482, CPI-trie insert/exclusion/value-address constancy :432-475) - all completions reject; disclosed liveness loss.
+- datum ABI coarsened: PegInDatum flattened to owner_auth: PaymentKeyHash (CardanoSignature.hash nominal coarsening, CU-029/CU-037 precedent); source_chain_peg_in_raw_tx/_index, peg_in_utxo_id, peg_in_amount, user_source_chain_pub_key, created dropped with the legs they feed (CU-142 trim convention).
+- withdrawal-context datum relocation: the source reads the PIR input's inline datum inside the rewarding context; the artifact reads the implicit program datum (PAS-21(3)-style instance/trust-model disclosure).
+- ClosePegInProof (NeverSwept=0/Duplicate=1, types/peg-in.ak:46-68) is a redeemer payload with no nested-dispatch form - its two branches recorded, not dispatched (PAS-15(3)).
+- all redeemer payloads (burnt_peg_in_nft_asset_name, recipient, indices, sweeping_tm_input_0, depositor_signature) die at the ABI - no operand channel (PAS-13).
+- validator parameters oracle_policy_id/config_nft_policy_id and the Config runtime policy reads (:219-231) dropped - parameters have no form; not relocated, no constants fabricated (PAS-21(3), CU-110 precedent).
+- wire-position provenance caveat: the ActionType constructor order is taken from the sibling type declaration (types/peg-in.ak:74,85), which lies outside the pinned sha256; the pinned validator's match order agrees (peg-in.ak:237,338).
+- source inline test suite (peg-in.ak:526-1333) not translated (host-side, A7).
+- license record empty: 'unknown' carried exactly as given; the row is a W7 user-ruling promotion - disclosed, not upgraded.
+- parse gate not run (the ask bars running parsers/builds; controller verifies) - shell-1 route-register forms per PAS-17(1) are expected to parse.
+- net acceptance relation: neither weaker nor stronger overall - Close weaker on the CardanoSignature arm (superset) and stronger on the four non-signature methods; CompletePegIn strictly stronger (accepts nothing); the minting and spending handlers are unrendered.
+
+Lane uncertainties for the reviewer: License: the corpus record is empty; the row reaches this wave as a user-ruling promotion (2026-09-30). license: unknown carried verbatim and disclosed in header + limitations - never upgraded or omitted. Subject selection: the withdraw handler was rendered over the declarable minting/spending handlers because it is the policy home and carries the only expressible leg; per PAS-20 the controller should reconcile this choice with CU-226's sibling languages. Wire positions Close=0/CompletePegIn=1 verified against the sibling type declaration (types/peg-in.ak:74,85), which lies outside the pinned sha256; the pinned file's match order agrees (peg-in.ak:237,338). Sibling modules (types/peg-in.ak, authorizer.ak) were read only to ground called-helper semantics per the CU-083/CU-128 citation precedent; only the pinned file was translated. Parse gate NOT run - the ask bars running parsers/builds; the controller verifies.
+
+## adabasic
+
+- Non-spending purposes: the source's mint (:99) and withdraw (:214) endpoints have no purpose boundary on this surface (ABA-20); the artifact renders a spending shell, so those policy legs are recorded fail-closed, not executable.
+- Mint leg (:99-212) wholly inexpressible — oracle reference-input read, ChainState decode, MPF block inclusion, tx merkle proof, deposit_binding_ok, created pin, output datum/asset-name/quantity checks — REJECT fail-closed.
+- Close leg (:237-337) wholly inexpressible — PegInDatum decode, authorize_action owner gate, is_entirely_after 30-day timeout, spi mpf.miss exclusion, CPI mpf.has membership, PIR-NFT burn and no-bridged-mint checks — REJECT fail-closed.
+- CompletePegIn leg (:338-495) wholly inexpressible — PIR-NFT burn, sweep membership in spi_root, BIP-322 keypath verify over the sha2_256 binding digest, exact fBTC mint to recipient, CPI-trie insert/value/address invariants — REJECT fail-closed.
+- Spend endpoint's same-script-withdrawal guard (:499-519) inexpressible (no withdrawals projection, no own-input scan); it shares CASE ELSE with the else fallback, so no dedicated leg exists.
+- No USES/DIM: PegInDatum/BridgeState schemas live in bifrost/types/peg_in.ak and companion modules, not in the source file; a stand-in module would fabricate a construct (ABA-03; CU-083/CU-095/CU-225 precedent).
+- Validator parameters oracle_policy_id and config_nft_policy_id have no spelling (no PARAMETER, no const literal — FAM-2 open; ABA-24(3) datum relocation inapplicable: no datum decodes and the parameters change policy).
+- Constants mint_tag 'BFR-mint-v1' (:32) and peg_in_close_timeout_ms 2_592_000_000 (:36) recorded in prose only — no CONST spelling on the locked surface (ABA-16/FAM-2).
+- Source Aiken test suite (:526-1333) untranslated — corpus artifacts record on-chain policy only.
+- Net acceptance relation: the artifact accepts nothing — strictly stronger than the source (fail-closed posture, ABA-22 rung b); it must not be deployed in the source's place.
+- Checks run: shasum -a 256 on the source (matches 68a46ce2...74c6); header token-order, comment-form, tab, ASCII and layout checks on the artifact. Parse route (dune exec adabasic -- parse) NOT run — prohibited by the work order; controller verifies.
+
+Lane uncertainties for the reviewer: License recorded exactly as the work order gives it — 'unknown' — never invented or upgraded; CU-226 is a W7 user-ruling promotion whose corpus license record I could not independently confirm (the pinned source file itself carries no license header); disclosed here per the license caveat. Row-subject judgment: CASE legs name the source endpoint redeemers (Mint / Close / CompletePegIn) while the spend endpoint's guard is unconditional and redeemer-less, so it sits under CASE ELSE with the else fallback — a reviewer may prefer a dedicated spend leg; the choice is disclosed in the artifact prose. The purpose-header spelling follows multi-purpose precedent lines (e.g. 'minting/spending/rewarding (multi-purpose; built as spending)'); Aiken's withdraw endpoint is labeled 'rewarding' per CU-083/CU-050 usage. Parse route not run (forbidden by the work order); verification is controller-owned.
+
+## karda
+
+- No minting/withdrawing combinator in the locked frozen extension list (KRD-15(2)): the source's mint (:99-212) and withdraw (:214-497) arms — all lifecycle policy content — are unstatable; CU-084/113/201/115 no-export posture.
+- Spend arm also unregistered: its whole body needs the inputs view, credential unwrap, and withdrawals view (:505-518, KRD-15(5)/(6)); an empty policy body would be forbidden fail-open (KRD-17), and the combinator's required-Just datum fabricates a constraint the source's ignored Option<Data> does not state (KRD-15(3)).
+- Redeemer dispatch (PegInWithdrawRedeemer → Close/CompletePegIn; ClosePegInProof → NeverSwept/Duplicate) is in-policy constructor dispatch, pre-lock route only (KRD-15(4)) — kept as contract.
+- Reference-input fetch/auth/typed decode (read_bridge_state :50-77, oracle :118-125, Config :219-231) unstatable: no reference-inputs view, no expect/cast in artifact code (KRD-15(5)/(6), KRD-04).
+- Bitcoin/crypto machinery unstatable (CU-229 survey record): sha256d, tx merkle proof, deposit_binding_ok, BIP-322 keypath verification, binding digest, byte concat/hex — kept as contract, no weaker surrogate.
+- Mint/value/output inspection unstatable (KRD-15(5)/(6)): asset-name==input-ref-hash (:139), output token/datum checks (:142-150), minted-positive/burn-only dispatch (:105-116), [CLR-11] no-fBTC-on-close (:328-329), CPI value/address preservation equalities (:465-469) — kept as contract.
+- Validity upper bound and integer addition unstatable (CU-089 record): createdPinnedToUpperBound takes the bound by parameter; closeTimeoutElapsed takes created+2_592_000_000 pre-summed.
+- closeTimeoutElapsed strictness pinned by the source's own boundary test (:1076-1087), not by vendored stdlib source.
+- Validator parameters oracle_policy_id/config_nft_policy_id remain named parameters only — no identity-literal spelling (KRD-12), no datum module to relocate into on the no-export path (KRD-19(3)).
+- Source's Aiken test suite (:526-1333) not translated — outside artifact scope per campaign precedent.
+- license: unknown recorded verbatim; W7 user-ruling promotion with empty corpus license record (see uncertainties).
+- Net acceptance relation: no entry registered — artifact accepts nothing, rejects nothing; strictly stronger than the source, never weaker (KRD-17).
+
+Lane uncertainties for the reviewer: License recorded exactly as given (unknown): CC-0226 is a W7 user-ruling promotion whose corpus license record is empty — disclosed here per the ask's caveat, never upgraded or invented. closeTimeoutElapsed's strict > is pinned by the source's own tests (:1076-1087), not by vendored aiken-stdlib source (interval.is_entirely_after upstream source not in the pinned checkout; not read). authorize_action's CardanoSignature arm is grounded in sibling authorizer.ak (facts only, off-surface, CU-083/CU-115 convention); the other four AuthorizationMethod arms are kept as contract. Reviewer stays queued — no self-acceptance. No route check run (work order forbids running the compiler); locked-form accepted-pending-route per A6, controller verifies at the integration gate.
+
+## cardalog
+
+- Whole-policy CLG-17 rung (b) reject-all: export declared, tag ladder kept, no clause — net acceptance strictly STRONGER than source (accepts nothing; source conditionally accepts all three handlers); not deployable in the source's place.
+- No purpose constructor instantiated: only spending_script attested corpus-wide (197/197 code positions); would-be minting_script/1 and rewarding_script/1 heads do not exist (CU-084/CU-083 records); purpose carried in header token only.
+- MPF trie proofs mpf.has/miss/insert/from_root (source :154-159, :277-281, :304-309, :384-389, :458-463, :471-475) have no Horn spelling (CU-229 record).
+- Cryptography gapped: crypto.sha2_256 (:404), bip322.verify_keypath (:410-414), bip322.hex_lower (:408), utils.bitcoin_hash double-SHA256 (:152, :160; utils.ak:107).
+- Reference-input reads gapped: oracle (:118-125), bridge-state singleton (:269-274, :373-378), Config (:219-223), CPI trie (:294-297) — no attested relation.
+- Mint-field reads gapped: tokens/quantity_of over self.mint (:105-108, :313-329, :362-367, :478-482) — no attested mint relation.
+- Asset-level value accounting gapped: value quantities (:142-146, :298-303, :419-423, :432-451) and without_lovelace preservation (:465-467); tx_output/2 (lovelace-only) not substituted.
+- Input/output discovery gapped: find_input (:101-103), credential-filtered list.filter (:127-130, :232-235), safe_list_at positional reads (:294-297, :417, :427-444).
+- Output-datum equality gapped (:148-150): the head exposes only the spent output's datum.
+- Withdrawals-field scan gapped (:510-518) — the spend handler's whole gate has no attested relation.
+- Self-script-hash decode gapped (:509) — no own-credential accessor exists.
+- Redeemer payloads unexposed (types/peg-in.ak :25-40, :46-117): redeemer-pattern heads unattested; tx_redeemer_constr/1 yields only the current tag.
+- Validity UPPER bound gapped (:194-195): only lower-bound views attested, so the [CLR-7] created pin has no spelling.
+- Close NeverSwept timeout (:262-265) has a would-be tx_validity_strict_after/1 spelling but its operand datum.created + 2_592_000_000 is unreachable through the gaps — recorded, never instantiated (no CLG-16 pin binds: aiken/interval, not vodka/opshin).
+- Owner-authorization combinator authorize_action/create_auth (:243-252; authorizer.ak:16,42) spans inputs/ref-inputs/withdrawals/signatories/mint — no Horn spelling; tx_signer/2 alone not substituted.
+- ByteArray/serialisation/address equality gapped: bytearray.concat (:401-408), serialise_data (:403), un_i_data (:134-136), address == recipient (:418), address == Script(policy) filters (:129, :234).
+- Protocol constants recorded, not instantiated (no expressible consumer): mint_tag 'BFR-mint-v1' (:29-32), peg_in_close_timeout_ms 2_592_000_000 (:34-36), 'BIFCFG'/'CPI'/'BSS'/'fSAT' (constants.ak:17,24,31,35).
+- Validator parameters oracle_policy_id/config_nft_policy_id (:95-98) have no call site (all consuming legs gapped) — not relocated to a datum, no literals fabricated (CLG-19.3/CLG-10).
+- Tag numbers 0/1 derive from Aiken declaration order in sibling types/peg-in.ak (:46-111) per the CU-089 precedent — not stated in the pinned source file itself.
+- Source's Aiken test module (:526-1334) and error strings are off-surface — not translated (no test/message channel on the locked skeleton).
+
+Lane uncertainties for the reviewer: License recorded exactly as the ask gives ('unknown'); CU-226 is a W7 user-ruling promotion whose corpus license record is not affirmative — controller owns the registry value. Constructor tag numbers (Close=0/CompletePegIn=1, NeverSwept=0/Duplicate=1) are declaration-order facts read from the pinned sibling types/peg-in.ak (CU-089 precedent), not from the pinned source file itself. Net acceptance relation: strictly stronger (accepts nothing) — artifact must not be deployed in the source's place. Sibling-language artifacts (pascard/karda/abas, same directory, written this session) observed fail-closed with purposes header-only; cross-language token/posture reconciliation is controller business. Route check NOT run: per the work order this lane ran no builds, parsers, or compilers — the controller verifies; artifact is accepted-pending-route (A6).
