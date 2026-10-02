@@ -922,6 +922,14 @@ class CampaignDriver:
         profile, cap = self.matrix[fid]
         bank = BANK_NUM[fid]
         env = child_env(fid, profile, cap, workspace / "ul")
+        # The UL rebuild is its own evidence path on the committed deep-pin
+        # project: the row's prep-CEK profile env applies ONLY to the
+        # generated product path. The runner hard-fails a legacy-list
+        # request on the deep-pin project (its PreProcess.lean carries no
+        # specialized CEK patch) — Wave-H first-pass finding, bank-04.
+        env.pop("BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES", None)
+        env.pop("BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES_DATA_ONLY", None)
+        env.pop("BLASTER_LAKE_PREP_CEK", None)
         env["UL_REBUILD_WORKDIR"] = str(workspace / "ul")
         command = ["bash", str(self.repo / UL_REBUILD_REL), bank]
         rc, _ = self.run_bounded(cap, command, workspace / "ul-rebuild.log", env)

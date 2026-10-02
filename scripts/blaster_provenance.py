@@ -133,7 +133,10 @@ MAX_RECORD_LINE_BYTES = 64 * 1024
 MAX_JSON_FILE_BYTES = 256 * 1024
 MAX_MANIFEST_BYTES = 8 * 1024 * 1024
 MAX_JSON_DEPTH = 12
-MAX_JSON_NODES = 1024
+# 8192 (Wave-H finding): the campaign ledger legitimately grows past 1024
+# nodes as per-row attempts accumulate (24 rows x attempts x sealed paths);
+# fail-closed semantics unchanged — the bound still rejects unbounded input.
+MAX_JSON_NODES = 8192
 MAX_JSON_STRING_BYTES = 4096
 MAX_TREE_FILES = 100_000
 MAX_TREE_BYTES = 256 * 1024 * 1024
