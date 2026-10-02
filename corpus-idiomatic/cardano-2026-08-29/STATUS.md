@@ -507,8 +507,34 @@ values; 18/18 wave commits inside the three campaign roots); T-27 disposition re
   per KRD-18/PAS-20); purpose-token spread on multi-purpose sources (CU-062: minting vs
   spending subjects per language); CU-114's pinned re-pinning of types.py-derived datum
   shapes.
-- Next: W7 r1 senior reviews on GLM-5.3 (135 cells), then revise loop / r2 / T-22-style
-  gate, then the close-package counts are amended to final.
+- Reviews r1: **104 ACCEPT / 31 REVISE / 0 REJECT** (135 dossiers, GLM-5.3 fourth
+  substitution, reviews/w7-r1/; dossiers re-read before ledger integration). Two genuine
+  grammar defects (CU-082 pascard single-constructor enum — the designed >=2-constructor
+  invariant; CU-161 cabol undeclared TX-REF-INPUTS); the CU-133 pascard reviewer caught
+  stale controller gate notes on the 7 unmodified pascard VERIFICATION files (corrected).
+  Revise r1: 31/31 lanes applied every prescribed correction (28 artifacts changed,
+  21 LIMITATIONS sections); one capability-premise refusal UPHELD (CU-235 pascard: the
+  reviewer's 'payment-key address' premise inverted the CIP-19 key/script bit — 0x70 is
+  type 7 SCRIPT on testnet; verified by controller decode and again by the r2 reviewer's
+  own bech32 implementation). Re-gate: 28/28; CU-082 pascard now PARSES CLEAN.
+- Reviews r2 FINAL: **27 ACCEPT / 4 REVISE / 0 REJECT** (reviews/w7-r2/). The 4 L-5
+  escalations applied by the controller + focused confirmations: CU-043 cabol CreatePool
+  A-reserve leg (ada branch has no A-quantity slot; the sans-fee compare would have
+  rejected every ada-pair CreatePool with positive initial fees), CU-161 cabol
+  enforceNSpendRedeemers immediate-next form, CU-062 cabol last stale posture site,
+  CU-082 VERIFICATION refresh. Confirmation pass: 2 ACCEPT + 2 records-only REVISEs
+  (a copy-pasted CreatePool parenthetical into CU-043's BurnPool clause — BurnPool has no
+  reserve leg; CU-161's wrapped wording sites missed by a single-line replace) — both
+  corrected, re-gated, cells FINAL ACCEPT. Review-log: 998 + 30 + 1 + 4 entries.
+- T-22-style wave gate PASSED (2026-10-02): 135/135 rows — digests match current bytes,
+  parse exits reproduce (108 accepted-pending-route + 27 accepted parsed-clean), lane
+  census w7-*/wave-cu-* 135/135, 27 units × 5 languages complete.
+- **Campaign final: 770/770 artifacts accepted or accepted-pending-route across 154 units**
+  (pilot + W1–W7). The close-package counts (Stage 10) are amended by this section: the
+  15-row T-28 open-obligation set is RESOLVED (translated in W7); the 12 license-ruling
+  rows are RESOLVED (translated); the remaining open items are unchanged (capability-gap
+  backlog, route-dependent re-verification of 618 route-pending artifacts at HEAD,
+  normalization candidates, R19 fixture repair).
 - **T-29 registry↔filesystem reconciliation PASSED**: 635 artifacts on disk ↔ 635 registry
   rows 1:1, zero digest drift, all unit docs (SOURCE/LIMITATIONS/VERIFICATION ×127) present.
 - **T-30 whole-campaign matrix PASSED at final HEAD**: all 635 artifacts re-parsed through
