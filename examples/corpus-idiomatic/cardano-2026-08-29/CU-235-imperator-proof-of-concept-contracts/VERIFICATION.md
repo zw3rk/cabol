@@ -20,10 +20,9 @@
 - mechanical state: parsed-clean (controller re-gate 2026-09-30)
 - diagnostic: name: ImperatorProofOfConceptContracts
 
-- controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
-  leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
-  canonical order and the comment terminator relocated to the prose end — comment-position edit only,
-  values verified against units.jsonl (coverage controller_fix).
+- controller r1 gate note (corrected 2026-09-30 after the W7 r1 review of CU-133 pascard flagged the
+  stale wording): this artifact's A1 header passed the r1 gate AS AUTHORED — no key-block move was
+  performed on this file (an earlier version of this note wrongly claimed one).
 
 ## adabasic
 
