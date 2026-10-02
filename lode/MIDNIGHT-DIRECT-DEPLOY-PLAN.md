@@ -1,5 +1,11 @@
 # CABOL → Midnight direct deployment (drop compactc) — programme plan
 
+**Current continuation — 2026-10-02:** the recorded devnet/preprod programme
+has advanced through G5 and the direct-default flip; see `lode/STATE.md` for
+current evidence and limits. The v2 text below is preserved as the historical
+programme. Product compilation, CLI deployment/check/calls, and walkthrough
+work now follow [the product workflow plan](MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md).
+
 **Date:** 2026-09-30 · **Status:** v2 — revised after adversarial review
 (verdict REVISE, 15 items, all addressed); G0 experiments not yet run.
 **Author:** controller, from three evidence-preserved analysis lanes.
