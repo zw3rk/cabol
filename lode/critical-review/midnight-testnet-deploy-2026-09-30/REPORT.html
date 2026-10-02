@@ -190,23 +190,24 @@ in, private computation out.</li>
 
 <p class="legend">Explanations use ordinary fixed-format COBOL comment lines:
 <code>*</code> in column 7. These comment lines are added for the walkthrough;
-remove them and the listing is byte-identical to the deployed source.</p>
+metadata values and data clauses are aligned at column 36. Only comments and horizontal
+spacing differ from the deployed source.</p>
 
 <pre id="contract-src" data-language="cobol"><code><span class="tok-c">      * Name the contract.</span>
        <span class="tok-k">IDENTIFICATION</span> <span class="tok-k">DIVISION</span>.
-       <span class="tok-k">CONTRACT-ID</span>.            <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+       <span class="tok-k">CONTRACT-ID</span>.                <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
 
 <span class="tok-c">      * Select the Midnight zero-knowledge backend.</span>
        <span class="tok-k">ENVIRONMENT</span> <span class="tok-k">DIVISION</span>.
        <span class="tok-k">CONFIGURATION</span> <span class="tok-k">SECTION</span>.
-       <span class="tok-k">COMPILER-TARGET</span>.       <span class="tok-d">MIDNIGHT-ZKIR-V1</span>.
+       <span class="tok-k">COMPILER-TARGET</span>.            <span class="tok-d">MIDNIGHT-ZKIR-V1</span>.
 
        <span class="tok-k">DATA</span> <span class="tok-k">DIVISION</span>.
 
 <span class="tok-c">      * Scope the author-key hash with a fixed domain tag.</span>
        <span class="tok-k">WORKING-STORAGE</span> <span class="tok-k">SECTION</span>.
-       <span class="tok-n">01</span>  <span class="tok-d">DOMAIN-SEPARATOR</span>      <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">10</span>
-                                  <span class="tok-k">VALUE</span> <span class="tok-s">"bboard:pk:"</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">DOMAIN-SEPARATOR</span>        <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">10</span>
+                                   <span class="tok-k">VALUE</span> <span class="tok-s">"bboard:pk:"</span>.
 
 <span class="tok-c">      * Public state: board status, message, and derived author key.</span>
 <span class="tok-c">      * The 88-level names describe the two board states.</span>
