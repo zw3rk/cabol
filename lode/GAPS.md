@@ -1,3 +1,39 @@
+## 2026-10-02 property harness — midnight-proof-runner-replay-schema fails at iteration 72 despite full mock delegation — OPEN
+
+- **MEDIUM (test tooling / gate-contract drift, pre-existing,
+  flip-campaign-independent):** `test_generated_properties.exe`
+  property `midnight-proof-runner-replay-schema`, iteration 72,
+  scenario `verified-ledger-vector-success`:
+  `compileResult.hasErrors expected false but got true`. The dumped
+  diagnostics are the environmental gate pair
+  (`MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY` + `...-FAILED`)
+  despite full mock delegation configs (fake serializer/proof-tool/
+  runner) that the scenario expects to satisfy the gate
+  (`scenario_official_success = true`). Found by flip+verify LANE 6
+  (dossier
+  `lode/critical-review/property-renderers-rootcause-2026-10-02/` §5)
+  after the renderers + comparison fixes unmasked it; masked since
+  ≤2026-10-01. Proven independent of every flip-campaign lane
+  (lexer-revert, lane-stash, and flip-pin controls all reproduce it
+  identically) — the campaign's own fixes are exonerated.
+- **Ranked suspects (from the lane dossier, for the follow-up WO):**
+  1. **Mock-delegation drift (prime):** the fake configs no longer
+     satisfy a gate link — suspect a recently-added/tightened link
+     (digest binding? lifecycle check?). Supporting: the dump shows
+     ONLY the two gate diagnostics, no validation errors, so the
+     generated program itself is clean.
+  2. **Scenario-program drift:** the generated
+     `verified-ledger-vector-success` program trips a new validation
+     refusal — disfavored (no validation diagnostics), re-check after
+     the mocks are refreshed.
+  3. **Environmental dependency:** an uncovered PATH/network input —
+     disfavored (sibling mock scenarios 0–71 pass in the same
+     environment).
+- **Unblock condition:** a follow-up WO investigating the gate's mock
+  contract (which link the fakes fail to satisfy), fixing mock or
+  gate-side accordingly, then a full-harness-green run (further
+  masked failures may sit behind this one).
+
 ## 2026-10-02 Midnight backend marks platform-unprovable pure circuits provable — OPEN
 
 - **HIGH (artifact soundness, Midnight backend):** for a circuit with
@@ -27,7 +63,7 @@
   `/check` time. Controller-owned; a lane is expected to be scheduled.
 - Also recorded as `lode/CURRENT-LIMITATIONS.md` §9.
 
-## 2026-10-01 property harness — generated-model-positive-renderers midnight LENGTH OF expectation fails at default seed — OPEN
+## 2026-10-01 property harness — generated-model-positive-renderers midnight LENGTH OF expectation fails at default seed — RESOLVED (2026-10-02, flip+verify LANE 6)
 
 - **MEDIUM (test tooling, correctness-suspect):**
   `test_generated_properties.exe` fails at
@@ -47,6 +83,29 @@
 - **Unblock condition:** a harness-round investigation assigning root
   cause (stale expectation vs renderer drift), then re-pin or fix
   accordingly, with a regression pin at default seed/count.
+- **RESOLVED by flip+verify LANE 6 (2026-10-02).** Root cause (mus's
+  diagnosis, dossier
+  `lode/critical-review/property-renderers-rootcause-2026-10-02/`):
+  harness-side stale prediction — Lane S `2a4e131b5` (2026-10-01)
+  flipped `decimal_to_fixed_width_bytes` from big- to little-endian
+  (correctly per pinned `Fr::from_le_bytes`, `zkir/src/ir.rs`
+  `field_deser`) without updating the July (`05ba5618b`) BE
+  predictions (`0000000000000020`/`...0003`). Producer correct
+  (renderer contract comment, upstream decoder, and endian-neutral
+  OUnit single-byte pins all agree on LE); no producer/golden/pin
+  moves. Fix: predictions corrected to LE (`2000000000000000`/
+  `0300000000000000`) with a contract comment; the fixed (seed-
+  independent) assertion bundle is the regression pin (negative
+  control: BE prediction fails at default seed). Verified:
+  `generated-model-positive-renderers` ok at default and `--seed
+  51888`. Same lane also pinned the managed route on the two direct-
+  comparison compile calls (flip fallout, LANE-1 shape; proven by a
+  managed-default control run). Follow-up (STOP-and-report, not
+  LANE 6): unmasking revealed `midnight-proof-runner-replay-schema`
+  failing at iteration 72 (`verified-ledger-vector-success`,
+  environmental gate error despite mock delegation) — pre-existing,
+  independent, ranked suspects in the dossier §5; full-harness-green
+  is blocked on it.
 
 ## 2026-10-01 lexer `*` before column 20 silently eaten as comment — RESOLVED (2026-10-02, lexer-star-comment-fix lane)
 

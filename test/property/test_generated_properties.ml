@@ -7425,12 +7425,19 @@ let assert_midnight_fixed_byte_length_ir label model_program model_entry
         {|"bindingKind": "length-property-output"|} official_text;
       assert_contains_text (label ^ " length official uint64 width")
         {|"fieldByteWidths": [ 8 ]|} official_text;
+      (* LANE 6 (2026-10-02): load_imm immediates are LITTLE-ENDIAN
+         8-byte Uint<64> (Lane S 2a4e131b5 binds the emitter to
+         Fr::from_le_bytes, zkir/src/ir.rs field_deser; the renderer's
+         own contract comment says the same). The big-endian
+         predictions below predated Lane S (05ba5618b, 2026-07-06) and
+         went stale when it flipped the byte order. 3 -> 03 + 7 zero
+         bytes; 32 (0x20) -> 20 + 7 zero bytes. *)
       assert_contains_text (label ^ " length official immediate")
         (if
            String.equal model_program.Model.program_id
              "model:program:midnight:vector-length"
-         then {|"op": "load_imm", "imm": "0000000000000003"|}
-         else {|"op": "load_imm", "imm": "0000000000000020"|})
+         then {|"op": "load_imm", "imm": "0300000000000000"|}
+         else {|"op": "load_imm", "imm": "2000000000000000"|})
         official_text
   | Model.Stmt_assign _, Model.Stmt_return _ ->
       failwith
@@ -26017,15 +26024,23 @@ let compile_direct_comparison_scenario scenario iteration =
          iteration)
   in
   let program = direct_comparison_program scenario in
+  (* FLIP 2026-10-02 (property-renderers-rootcause, same shape as the
+     midnight-flip-default-direct pins in test_midnight.ml): the managed
+     route pinned — was the default; the default is now
+     official-direct-zkir, whose environmental gate error would fail the
+     has_errors hygiene check below. The comparison scenarios exercise
+     the managed leg (fake compact tool) either way. *)
   let result =
     match scenario.direct_comparison_outcome with
     | Direct_comparison_missing_reference ->
         Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+          ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
           ~output_dir:dir program
     | Direct_comparison_byte_mismatch | Direct_comparison_byte_match ->
         let tool = Filename.concat dir "fake-compact" in
         write_executable tool (direct_comparison_fake_compact_script scenario);
         Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+          ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
           ~compact_tool:tool ~output_dir:dir program
   in
   if Cabol_midnight.Backend.has_errors result then
