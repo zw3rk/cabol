@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CABOL on Midnight: compile, deploy, post, and read</title>
+<style>
+:root { --ink:#202830; --muted:#586575; --rule:#d7dfe7; --panel:#f5f7fa; --blue:#185b91; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; color:var(--ink); background:#fff; font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+main { max-width:1060px; margin:auto; padding:48px 24px 64px; }
+h1 { font-size:2.3rem; line-height:1.18; margin:0 0 16px; letter-spacing:-.025em; }
+h2 { font-size:1.55rem; line-height:1.3; margin:48px 0 16px; padding-top:24px; border-top:1px solid var(--rule); }
+h3 { font-size:1.12rem; margin:28px 0 10px; }
+p { margin:12px 0; }
+a { color:var(--blue); text-underline-offset:3px; }
+.eyebrow { color:var(--blue); font-size:.82rem; font-weight:650; letter-spacing:.09em; text-transform:uppercase; }
+.lead { font-size:1.12rem; max-width:820px; }
+.caption,footer { color:var(--muted); font-size:.88rem; }
+nav { background:var(--panel); padding:14px 24px; border:1px solid var(--rule); border-radius:10px; margin:26px 0; }
+nav ol { display:grid; grid-template-columns:1fr 1fr; gap:6px 32px; padding-left:22px; margin:0; }
+.note { border-left:3px solid var(--blue); background:#f0f6fb; padding:12px 18px; margin:20px 0; }
+.ready { background:var(--panel); border:1px solid var(--rule); border-radius:10px; padding:14px 22px; }
+.ready ul { margin:8px 0; padding-left:22px; }
+code,pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+code { background:var(--panel); font-size:.88em; padding:.15em .25em; border-radius:3px; }
+pre { background:var(--panel); border:1px solid var(--rule); border-radius:8px; padding:18px; overflow:auto; font-size:13px; line-height:1.6; tab-size:4; }
+pre code { font-size:inherit; padding:0; background:none; }
+.tok-k { color:#a31530; font-weight:600; } .tok-d { color:#7446a1; }
+.tok-s { color:#0a3069; } .tok-n { color:#0550ae; } .tok-c { color:#3d6d4a; }
+table { width:100%; border-collapse:collapse; margin:20px 0; font-size:.94rem; }
+th,td { text-align:left; border:1px solid var(--rule); padding:10px 14px; vertical-align:top; }
+th { background:var(--panel); } td code { overflow-wrap:anywhere; }
+details { border:1px solid var(--rule); border-radius:8px; padding:14px 18px; margin:20px 0; }
+summary { color:var(--blue); font-weight:600; cursor:pointer; }
+.flow { padding:12px 18px; background:var(--panel); border-radius:8px; }
+footer { margin-top:40px; padding-top:20px; border-top:1px solid var(--rule); }
+:target { scroll-margin-top:20px; }
+@media(max-width:700px) { main { padding:28px 16px 44px; } h1 { font-size:1.85rem; } nav ol { grid-template-columns:1fr; } pre { font-size:12px; padding:12px; } th,td { padding:8px; } }
+@media print { main { max-width:none; padding:0; } nav { display:none; } pre { white-space:pre-wrap; overflow-wrap:anywhere; } h2,h3 { break-after:avoid; } }
+</style>
+</head>
+<body><main>
+<p class="eyebrow">CABOL · Midnight preprod · 2026-10-02</p>
+<h1>A bulletin board, from source to chain</h1>
+<p class="lead">Compile a CABOL contract, deploy it to Midnight preprod, post a public message,
+read it back, and clear it with the same private author secret.</p>
+<p>Use the repository example and one build folder throughout. Shell blocks run in the same Bash session
+from the repository root. The contract has been exercised on preprod; this guide uses that tested toolchain.</p>
+<nav aria-label="Walkthrough"><ol>
+<li><a href="#contract">Understand the contract</a></li>
+<li><a href="#compile">Compile and generate keys</a></li>
+<li><a href="#deploy">Deploy and save the address</a></li>
+<li><a href="#interact">Post, read, and clear</a></li>
+</ol></nav>
+<div class="ready">
+<strong>Before you start</strong>
+<ul><li>Nix, Docker, and Node.js 24.</li>
+<li>The prepared Midnight SDK, ZKIR tool, and wallet helpers described below.
+These local <code>build/</code> dependencies are required and are not included in a fresh checkout.</li>
+<li>A synced preprod wallet with spendable DUST. Follow the
+<a href="https://docs.midnight.network/guides/acquire-tokens">wallet funding guide</a> to obtain tNIGHT
+and register it for DUST generation.</li></ul>
+<p>Use preprod wallet credentials here. A browser-wallet recovery phrase is not interchangeable with
+the raw SDK seed expected by these wallet helpers.</p>
+</div>
+<details id="setup"><summary>One-time setup: enter the shell and select the local tools</summary>
+<p>The paths below select the installed SDK and helpers used for the recorded run. If a
+<code>test</code> command fails, prepare the missing dependency before continuing. The package pins are
+listed in <a href="#versions">Toolchain versions</a>. The wallet helper reads its seed from
+<code>build/midnight-testnet-spike/secrets/master-seed.hex</code>; keep that file private.</p>
+<pre data-language="bash" id="setup-commands"><code><span class="tok-c"># Run these commands from the repository root, in Bash.</span>
+nix develop -c bash
+export CABOL_ROOT=<span class="tok-s">&quot;$PWD&quot;</span>
+export BOARD_DIR=<span class="tok-s">&quot;$CABOL_ROOT/build/bulletin-board&quot;</span>
+export MIDNIGHT_SDK_DIR=<span class="tok-s">&quot;$CABOL_ROOT/build/midnight-testnet-spike/dapp&quot;</span>
+export MIDNIGHT_ZKIR=<span class="tok-s">&quot;$CABOL_ROOT/build/midnight-tools/compact-0.31.1/zkir&quot;</span>
+export CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN=<span class="tok-s">&quot;$CABOL_ROOT/build/midnight-direct/parity/pins/serializer-pin.json&quot;</span>
+
+test -r <span class="tok-s">&quot;$MIDNIGHT_SDK_DIR/src/config.mjs&quot;</span>
+test -r <span class="tok-s">&quot;$MIDNIGHT_SDK_DIR/src/wallet.mjs&quot;</span>
+test -d <span class="tok-s">&quot;$MIDNIGHT_SDK_DIR/node_modules&quot;</span>
+test -r <span class="tok-s">&quot;$CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN&quot;</span>
+test -x <span class="tok-s">&quot;$MIDNIGHT_ZKIR&quot;</span>
+mkdir -p <span class="tok-s">&quot;$BOARD_DIR&quot;</span>
+if test ! -e <span class="tok-s">&quot;$BOARD_DIR/node_modules&quot;</span>; then
+  ln -s <span class="tok-s">&quot;$MIDNIGHT_SDK_DIR/node_modules&quot;</span> <span class="tok-s">&quot;$BOARD_DIR/node_modules&quot;</span>
+fi
+printf <span class="tok-s">&#x27;{&quot;type&quot;:&quot;module&quot;}\n&#x27;</span> &gt; <span class="tok-s">&quot;$BOARD_DIR/package.json&quot;</span>
+timeout --kill-after=10s <span class="tok-n">600</span> dune build -j <span class="tok-n">1</span> src/cabol.exe
+</code></pre>
+<p>The SDK is shared with the generated package so deployment, execution, and wallet code resolve
+one runtime module instance. Keep these environment variables in the shell used for later steps.</p>
+</details>
+
+<h2 id="contract">1. Understand the contract</h2>
+<p>The board stores one public message and a derived author key. Anyone can post while it is vacant.
+Only someone who supplies the same private author secret can clear it.</p>
+<table>
+<tr><th>Field</th><th>Initial value in this Midnight build</th></tr>
+<tr><td><code>BOARD-STATUS</code></td><td>Numeric <code>0</code>: vacant.</td></tr>
+<tr><td><code>CURRENT-MESSAGE</code></td><td>64 zero bytes, displayed by the client as <code>""</code>.</td></tr>
+<tr><td><code>AUTHOR-PUBLIC-KEY</code></td><td>32 zero bytes.</td></tr>
+</table>
+<p><code>01</code> starts a record and <code>05</code> defines its fields. Level <code>88</code> gives a name
+to a condition on the preceding field: <code>STATUS-VACANT</code> tests whether <code>BOARD-STATUS = 0</code>;
+<code>STATUS-OCCUPIED</code> tests whether it equals <code>1</code>. These names add no ledger storage.</p>
+<p class="caption">Current CABOL behavior: <code>SPACES</code> becomes an empty byte value padded with zeros.
+Ordinary COBOL uses space characters. The comments below describe the Midnight output actually tested.</p>
+<p>Compile <a href="../../../examples/midnight/privacy_bulletin_board.cabol">the repository source</a>.
+The full listing below adds comments with <code>*</code> in column 7 and aligns declaration clauses at column 36.</p>
+<pre data-language="cobol" id="contract-src"><code><span class="tok-c">      * Name the contract.</span>
+       <span class="tok-k">IDENTIFICATION</span> <span class="tok-k">DIVISION</span>.
+       <span class="tok-k">CONTRACT-ID</span>.                <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+
+<span class="tok-c">      * Select the Midnight zero-knowledge backend.</span>
+       <span class="tok-k">ENVIRONMENT</span> <span class="tok-k">DIVISION</span>.
+       <span class="tok-k">CONFIGURATION</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-k">COMPILER-TARGET</span>.            <span class="tok-d">MIDNIGHT-ZKIR-V1</span>.
+
+       <span class="tok-k">DATA</span> <span class="tok-k">DIVISION</span>.
+
+<span class="tok-c">      * Scope the author-key hash with a fixed domain tag.</span>
+       <span class="tok-k">WORKING-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">DOMAIN-SEPARATOR</span>        <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">10</span>
+                                   <span class="tok-k">VALUE</span> <span class="tok-s">&quot;bboard:pk:&quot;</span>.
+
+<span class="tok-c">      * Public state: board status, message, and derived author key.</span>
+       <span class="tok-k">LEDGER-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">BOARD-PUBLIC-STATE</span>.
+<span class="tok-c">      * Start at 0: vacant is true, occupied is false.</span>
+           <span class="tok-n">05</span>  <span class="tok-d">BOARD-STATUS</span>        <span class="tok-k">PIC</span> <span class="tok-n">9</span> <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+<span class="tok-c">      * Level 88 names tests of BOARD-STATUS; no extra storage.</span>
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-VACANT</span>   <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-OCCUPIED</span> <span class="tok-k">VALUE</span> <span class="tok-n">1</span>.
+<span class="tok-c">      * Current Midnight representation: 64 zero bytes; shown as &quot;&quot;.</span>
+           <span class="tok-n">05</span>  <span class="tok-d">CURRENT-MESSAGE</span>     <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>) <span class="tok-k">VALUE</span> <span class="tok-k">SPACES</span>.
+<span class="tok-c">      * Start with 32 zero bytes: no author has posted.</span>
+           <span class="tok-n">05</span>  <span class="tok-d">AUTHOR-PUBLIC-KEY</span>   <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span> <span class="tok-k">VALUE</span> <span class="tok-k">LOW-VALUES</span>.
+
+<span class="tok-c">      * Private values: the local author secret and its derived key.</span>
+       <span class="tok-k">WITNESS-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">LOCAL-USER-SECRETS</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">SECRET-KEY</span>          <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">DERIVED-KEY</span>         <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+
+<span class="tok-c">      * The caller supplies a message of up to 64 bytes.</span>
+       <span class="tok-k">LINKAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">POST-INPUTS</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">PASSING-MESSAGE</span>     <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>).
+
+       <span class="tok-k">PROCEDURE</span> <span class="tok-k">DIVISION</span>.
+
+<span class="tok-c">      * Post only when the board is vacant.</span>
+       <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">POST-MESSAGE</span> <span class="tok-k">USING</span> <span class="tok-d">PASSING-MESSAGE</span>.
+           <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-VACANT</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">&quot;BOARD IS OCCUPIED&quot;</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">&quot;BB-POST-001&quot;</span>
+           <span class="tok-k">END-IF</span>.
+
+<span class="tok-c">      * Ask the local JavaScript callback for the author secret.</span>
+           <span class="tok-k">CALL</span> <span class="tok-s">&quot;GET-LOCAL-WITNESS&quot;</span>
+               <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
+
+<span class="tok-c">      * Derive the author key without disclosing the secret.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
+               <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
+
+<span class="tok-c">      * Publish the message, occupied status, and derived author key.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-n">1</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-d">PASSING-MESSAGE</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+
+           <span class="tok-k">EXIT-CIRCUIT</span>.
+
+<span class="tok-c">      * Clear only when the board is occupied.</span>
+       <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">CLEAR-MESSAGE</span>.
+           <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-OCCUPIED</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">&quot;BOARD IS VACANT&quot;</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">&quot;BB-CLEAR-001&quot;</span>
+           <span class="tok-k">END-IF</span>.
+
+<span class="tok-c">      * Ask the local JavaScript callback for the author secret.</span>
+           <span class="tok-k">CALL</span> <span class="tok-s">&quot;GET-LOCAL-WITNESS&quot;</span>
+               <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
+
+<span class="tok-c">      * Derive the author key without disclosing the secret.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
+               <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
+
+<span class="tok-c">      * Require the same derived key as the original author.</span>
+           <span class="tok-k">IF</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">NOT</span> <span class="tok-k">EQUAL</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">&quot;NOT THE AUTHOR&quot;</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">&quot;BB-AUTH-001&quot;</span>
+           <span class="tok-k">END-IF</span>.
+
+<span class="tok-c">      * Reset the public board to its initial state.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-n">0</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-k">SPACES</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-k">LOW-VALUES</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+
+           <span class="tok-k">EXIT-CIRCUIT</span>.
+
+       <span class="tok-k">END</span> <span class="tok-k">CONTRACT</span> <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+</code></pre>
+<h3>Where the private secret comes from</h3>
+<p><code>CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY</code> invokes the application's local
+JavaScript callback <code>get_local_witness</code>. It returns the next private state and the 32-byte secret.</p>
+<pre data-language="javascript" id="witness-example"><code><span class="tok-k">const</span> witnesses = {
+  get_local_witness: ({ privateState }) =&gt; [
+    privateState, Buffer.<span class="tok-k">from</span>(privateState.secretKey, <span class="tok-s">&#x27;hex&#x27;</span>),
+  ],
+};
+</code></pre>
+<p class="flow">Local author secret → callback → hash with the domain tag → derived author key.</p>
+<p>POST discloses the derived key. CLEAR proves that the caller can derive that same key.
+The chain receives the proof, not the secret. The local proof server does receive private proving inputs.
+This secret is separate from the wallet's signing keys.</p>
+
+<h2 id="compile">2. Compile and generate keys</h2>
+<p>CABOL's direct Midnight backend is the default, so no backend flag is needed. Compile the example
+into <code>build/bulletin-board/</code>. IR minor <code>0</code> matches the proof server used here.</p>
+<pre data-language="bash" id="compile-command"><code>compile_status=<span class="tok-n">0</span>
+CABOL_MIDNIGHT_IR_MINOR=<span class="tok-n">0</span> timeout <span class="tok-n">120</span> \
+  _build/default/src/cabol.exe compile \
+    examples/midnight/privacy_bulletin_board.cabol \
+    -o <span class="tok-s">&quot;$BOARD_DIR&quot;</span> \
+    &gt; <span class="tok-s">&quot;$BOARD_DIR/compile.stdout&quot;</span> <span class="tok-n">2</span>&gt; <span class="tok-s">&quot;$BOARD_DIR/compile.stderr&quot;</span> \
+  || compile_status=$?
+export BOARD_COMPILE_STATUS=<span class="tok-s">&quot;$compile_status&quot;</span>
+</code></pre>
+<div class="note"><strong>Current compiler limitation.</strong> The prepared environment emits the JavaScript
+package and circuit candidates but reports <code>MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED</code> because
+the automatic tool/replay delegation is incomplete. The next step checks this exact example and finishes
+binary serialization and key generation explicitly. It does not turn the compiler's trust gate green.</div>
+<details id="finish-build" open><summary>Finish this build: validate the output and generate the circuit keys</summary>
+<p>Run this guard first. It permits only the known delegation failure and requires the exact source and
+execution IR used in the verified run. Stop on any other error.</p>
+<pre data-language="bash" id="compile-guard"><code>python3 - &lt;&lt;<span class="tok-s">&#x27;PY&#x27;</span>
+import hashlib, json, os
+from pathlib import Path
+out = Path(os.environ[<span class="tok-s">&#x27;BOARD_DIR&#x27;</span>])
+source = Path(<span class="tok-s">&#x27;examples/midnight/privacy_bulletin_board.cabol&#x27;</span>)
+assert hashlib.sha256(source.read_bytes()).hexdigest() == \
+    <span class="tok-s">&#x27;cf03713dd50d196aac6dfbe90e47cf662dfcdb560e4122243a1304e30fea6ac2&#x27;</span>, \
+    <span class="tok-s">&#x27;This recipe requires the unchanged bulletin-board example.&#x27;</span>
+status = int(os.environ[<span class="tok-s">&#x27;BOARD_COMPILE_STATUS&#x27;</span>])
+assert status in (<span class="tok-n">0</span>, <span class="tok-n">1</span>), <span class="tok-s">&#x27;Compiler failed or timed out; inspect compile.stderr.&#x27;</span>
+diagnostics = json.loads((out / <span class="tok-s">&#x27;diagnostics.json&#x27;</span>).read_text())[<span class="tok-s">&#x27;diagnostics&#x27;</span>]
+errors = [d for d in diagnostics if d[<span class="tok-s">&#x27;severity&#x27;</span>] == <span class="tok-s">&#x27;error&#x27;</span>]
+if status == <span class="tok-n">1</span>:
+    assert errors and all(d[<span class="tok-s">&#x27;code&#x27;</span>] == <span class="tok-s">&#x27;MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED&#x27;</span>
+                          for d in errors), \
+        <span class="tok-s">&#x27;Unexpected compile error; stop and inspect compile.stderr.&#x27;</span>
+else:
+    assert not errors, <span class="tok-s">&#x27;Compile diagnostics contain errors.&#x27;</span>
+assert hashlib.sha256((out / <span class="tok-s">&#x27;contract.midnight-exec.json&#x27;</span>).read_bytes()).hexdigest() == \
+    <span class="tok-s">&#x27;f745ea5564c5c6f3714c7328a4b44bd11448dbd92bceb7e07f6aefbabfafe98f&#x27;</span>, \
+    <span class="tok-s">&#x27;Execution IR differs from the tested contract.&#x27;</span>
+print(<span class="tok-s">&#x27;Source and execution IR match the verified example.&#x27;</span>)
+PY
+</code></pre>
+<p>Save the following as <code>build/bulletin-board/serialize.mjs</code>. It serializes the newly emitted
+circuit JSON and checks the binary digests against the circuits that were proved on preprod.</p>
+<pre data-language="javascript" id="serializer-source" data-filename="serialize.mjs"><code><span class="tok-k">import</span> { readFileSync, writeFileSync, mkdirSync } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:fs&#x27;</span>;
+<span class="tok-k">import</span> { createHash } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:crypto&#x27;</span>;
+<span class="tok-k">import</span> path <span class="tok-k">from</span> <span class="tok-s">&#x27;node:path&#x27;</span>;
+<span class="tok-k">import</span> { fileURLToPath } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:url&#x27;</span>;
+<span class="tok-k">import</span> { jsonIrToBinary } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/zkir-v2&#x27;</span>;
+
+<span class="tok-k">const</span> directory = path.dirname(fileURLToPath(<span class="tok-k">import</span>.meta.url));
+<span class="tok-k">const</span> expected = {
+  post_message: <span class="tok-s">&#x27;403d464881a9f18a5a09f2c6c78e546883eb2d765e0520648fc56b389a58a03b&#x27;</span>,
+  clear_message: <span class="tok-s">&#x27;88097b3f91b74e78e25d86a6e0c6dba8773870e9f32a018cecc283be0c50b832&#x27;</span>,
+};
+<span class="tok-k">const</span> binaries = Object.entries(expected).map(([circuit, digest]) =&gt; {
+  <span class="tok-k">const</span> input = path.join(directory, <span class="tok-s">&#x27;direct-zkir&#x27;</span>, <span class="tok-s">&#x27;official-text&#x27;</span>,
+    <span class="tok-s">`${circuit}.ir-source-v2.zkir`</span>);
+  <span class="tok-k">const</span> binary = Buffer.<span class="tok-k">from</span>(jsonIrToBinary(readFileSync(input, <span class="tok-s">&#x27;utf8&#x27;</span>)));
+  <span class="tok-k">const</span> actual = createHash(<span class="tok-s">&#x27;sha256&#x27;</span>).update(binary).digest(<span class="tok-s">&#x27;hex&#x27;</span>);
+  <span class="tok-k">if</span> (actual !== digest) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">`${circuit}: circuit differs from the tested binary`</span>);
+  <span class="tok-k">return</span> [circuit, binary];
+});
+mkdirSync(path.join(directory, <span class="tok-s">&#x27;zkir&#x27;</span>), { recursive: <span class="tok-k">true</span> });
+<span class="tok-k">for</span> (<span class="tok-k">const</span> [circuit, binary] <span class="tok-k">of</span> binaries) {
+  writeFileSync(path.join(directory, <span class="tok-s">&#x27;zkir&#x27;</span>, <span class="tok-s">`${circuit}.bzkir`</span>), binary);
+  console.log(<span class="tok-s">`${circuit}: binary matches the verified circuit`</span>);
+}
+</code></pre>
+<p>Generate the keys directly in the same build folder. Each key-generation command has a ten-minute
+timeout and keeps a live log.</p>
+<pre data-language="bash" id="keygen-command"><code>(
+  set -euo pipefail
+  node <span class="tok-s">&quot;$BOARD_DIR/serialize.mjs&quot;</span>
+  mkdir -p <span class="tok-s">&quot;$BOARD_DIR/keys&quot;</span>
+  for circuit in post_message clear_message; do
+    timeout --kill-after=10s <span class="tok-n">600</span> <span class="tok-s">&quot;$MIDNIGHT_ZKIR&quot;</span> compile \
+      <span class="tok-s">&quot;$BOARD_DIR/zkir/$circuit.bzkir&quot;</span> \
+      <span class="tok-s">&quot;$BOARD_DIR/keys/$circuit.prover&quot;</span> \
+      <span class="tok-s">&quot;$BOARD_DIR/keys/$circuit.verifier&quot;</span> \
+      <span class="tok-n">2</span>&gt;&amp;<span class="tok-n">1</span> | tee <span class="tok-s">&quot;$BOARD_DIR/$circuit-keygen.log&quot;</span>
+  done
+)
+</code></pre>
+<p>The client in step 3 checks all six circuit/key hashes before deployment. No artifacts are copied
+from an earlier experiment. These exact-match checks apply to this unchanged example; a modified contract
+needs its own validation.</p>
+</details>
+<pre data-language="text"><code>build/bulletin-board/
+├── contract/index.js           # generated contract executor
+├── zkir/*.bzkir                # binary circuits
+├── keys/*.{prover,verifier}    # proof and verification keys
+└── compiler/contract-info.json # original compiler result
+</code></pre>
+<p>A fully configured compiler can populate this layout automatically. This recipe preserves its original
+metadata and verifies the manually completed assets independently.</p>
+
+<h2 id="deploy">3. Deploy and save the address</h2>
+<p>Use the small Node client below. CABOL currently has no <code>deploy</code> command.
+Save the complete client once; the same file handles deployment and later reads and writes.</p>
+<details id="client"><summary>Save the complete client as build/bulletin-board/client.mjs</summary>
+<p>This client uses the installed wallet helpers, keeps private state in this build folder, and reconnects
+to the saved contract address on later calls. Its <code>check</code> action runs offline.</p>
+<pre data-language="javascript" id="client-source" data-filename="client.mjs"><code><span class="tok-k">import</span> { readFileSync, writeFileSync, existsSync, mkdirSync } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:fs&#x27;</span>;
+<span class="tok-k">import</span> { createHash } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:crypto&#x27;</span>;
+<span class="tok-k">import</span> path <span class="tok-k">from</span> <span class="tok-s">&#x27;node:path&#x27;</span>;
+<span class="tok-k">import</span> { fileURLToPath, pathToFileURL } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:url&#x27;</span>;
+<span class="tok-k">import</span> { CompiledContract } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/compact-js&#x27;</span>;
+<span class="tok-k">import</span> { deployContract, findDeployedContract } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-contracts&#x27;</span>;
+<span class="tok-k">import</span> { httpClientProofProvider } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-http-client-proof-provider&#x27;</span>;
+<span class="tok-k">import</span> { indexerPublicDataProvider } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-indexer-public-data-provider&#x27;</span>;
+<span class="tok-k">import</span> { levelPrivateStateProvider } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-level-private-state-provider&#x27;</span>;
+<span class="tok-k">import</span> { setNetworkId } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-network-id&#x27;</span>;
+<span class="tok-k">import</span> { NodeZkConfigProvider } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-node-zk-config-provider&#x27;</span>;
+<span class="tok-k">import</span> { createConstructorContext } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/compact-runtime&#x27;</span>;
+<span class="tok-k">import</span> * as contract <span class="tok-k">from</span> <span class="tok-s">&#x27;./contract/index.js&#x27;</span>;
+
+<span class="tok-k">const</span> directory = path.dirname(fileURLToPath(<span class="tok-k">import</span>.meta.url));
+<span class="tok-k">const</span> receiptPath = path.join(directory, <span class="tok-s">&#x27;deployment.json&#x27;</span>);
+<span class="tok-k">const</span> privateStateId = <span class="tok-s">&#x27;bulletin-board-author&#x27;</span>;
+<span class="tok-k">const</span> action = process.argv[<span class="tok-n">2</span>];
+<span class="tok-k">const</span> sha256 = (bytes) =&gt; createHash(<span class="tok-s">&#x27;sha256&#x27;</span>).update(bytes).digest(<span class="tok-s">&#x27;hex&#x27;</span>);
+<span class="tok-k">const</span> json = (value) =&gt; JSON.stringify(value, (_, v) =&gt; typeof v === <span class="tok-s">&#x27;bigint&#x27;</span> ? v.toString() : v, <span class="tok-n">2</span>);
+<span class="tok-k">const</span> readJSON = (file) =&gt; JSON.parse(readFileSync(file, <span class="tok-s">&#x27;utf8&#x27;</span>));
+<span class="tok-k">const</span> writeJSON = (file, value) =&gt; writeFileSync(file, json(value) + <span class="tok-s">&#x27;\n&#x27;</span>, { mode: 0o600 });
+<span class="tok-k">const</span> expectedAssets = {
+  <span class="tok-s">&#x27;zkir/post_message.bzkir&#x27;</span>: <span class="tok-s">&#x27;403d464881a9f18a5a09f2c6c78e546883eb2d765e0520648fc56b389a58a03b&#x27;</span>,
+  <span class="tok-s">&#x27;zkir/clear_message.bzkir&#x27;</span>: <span class="tok-s">&#x27;88097b3f91b74e78e25d86a6e0c6dba8773870e9f32a018cecc283be0c50b832&#x27;</span>,
+  <span class="tok-s">&#x27;keys/post_message.prover&#x27;</span>: <span class="tok-s">&#x27;b14771b33c9fc3a2fef872cced147ac546624613b97a0990164f03f13282ea92&#x27;</span>,
+  <span class="tok-s">&#x27;keys/clear_message.prover&#x27;</span>: <span class="tok-s">&#x27;1a66b822856d3ef42b57da48d2c5dc6db15cf98e64a1b82ec6e0d7e71821acc3&#x27;</span>,
+  <span class="tok-s">&#x27;keys/post_message.verifier&#x27;</span>: <span class="tok-s">&#x27;defe80d0affd00ddf61e88ab8cc0e92daf152dbfbf30a8df84367a7a3a096158&#x27;</span>,
+  <span class="tok-s">&#x27;keys/clear_message.verifier&#x27;</span>: <span class="tok-s">&#x27;91638395418813c216eb351fa6ad60dac5b18c539aa1545223f7c2861903dcd0&#x27;</span>,
+};
+<span class="tok-k">const</span> packageDigest = sha256(readFileSync(path.join(directory, <span class="tok-s">&#x27;contract/index.js&#x27;</span>)));
+<span class="tok-k">const</span> witnesses = {
+  get_local_witness: ({ privateState }) =&gt; [
+    privateState, Buffer.<span class="tok-k">from</span>(privateState.secretKey, <span class="tok-s">&#x27;hex&#x27;</span>),
+  ],
+};
+
+<span class="tok-k">function</span> checkAssets() {
+  <span class="tok-k">const</span> expectedIR = <span class="tok-s">&#x27;f745ea5564c5c6f3714c7328a4b44bd11448dbd92bceb7e07f6aefbabfafe98f&#x27;</span>;
+  <span class="tok-k">const</span> actualIR = sha256(readFileSync(path.join(directory, <span class="tok-s">&#x27;contract.midnight-exec.json&#x27;</span>)));
+  <span class="tok-k">if</span> (actualIR !== expectedIR || contract.execIrDigestSha256 !== expectedIR)
+    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Execution IR differs from the verified example.&#x27;</span>);
+  <span class="tok-k">const</span> info = readJSON(path.join(directory, <span class="tok-s">&#x27;compiler/contract-info.json&#x27;</span>));
+  <span class="tok-k">if</span> (packageDigest !== info.entrypointDigestSha256)
+    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Generated JavaScript differs from its compiler manifest.&#x27;</span>);
+  <span class="tok-k">for</span> (<span class="tok-k">const</span> [file, expected] <span class="tok-k">of</span> Object.entries(expectedAssets)) {
+    <span class="tok-k">if</span> (sha256(readFileSync(path.join(directory, file))) !== expected)
+      <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">`${file}: artifact differs from the verified example`</span>);
+  }
+}
+
+<span class="tok-k">function</span> decodeBoard(state) {
+  <span class="tok-k">if</span> (state == <span class="tok-k">null</span>) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Contract state not found.&#x27;</span>);
+  <span class="tok-k">const</span> board = contract.ledger(state.data);
+  <span class="tok-k">const</span> bytes = Buffer.<span class="tok-k">from</span>(board.current_message);
+  <span class="tok-k">const</span> terminator = bytes.indexOf(<span class="tok-n">0</span>);
+  <span class="tok-k">return</span> {
+    board_status: board.board_status.toString(),
+    current_message: bytes.subarray(<span class="tok-n">0</span>, terminator &lt; <span class="tok-n">0</span> ? bytes.length : terminator).toString(<span class="tok-s">&#x27;utf8&#x27;</span>),
+    author_public_key: Buffer.<span class="tok-k">from</span>(board.author_public_key).toString(<span class="tok-s">&#x27;hex&#x27;</span>),
+  };
+}
+
+<span class="tok-k">function</span> loadReceipt() {
+  <span class="tok-k">const</span> receipt = readJSON(receiptPath);
+  <span class="tok-k">if</span> (receipt.networkId !== <span class="tok-s">&#x27;preprod&#x27;</span> || receipt.packageDigest !== packageDigest)
+    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Deployment receipt belongs to another network or package.&#x27;</span>);
+  <span class="tok-k">return</span> receipt;
+}
+
+<span class="tok-k">async</span> <span class="tok-k">function</span> main() {
+  <span class="tok-k">if</span> (![<span class="tok-s">&#x27;check&#x27;</span>, <span class="tok-s">&#x27;deploy&#x27;</span>, <span class="tok-s">&#x27;read&#x27;</span>, <span class="tok-s">&#x27;post&#x27;</span>, <span class="tok-s">&#x27;clear&#x27;</span>].includes(action))
+    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Usage: node client.mjs check|deploy|read|post &quot;MESSAGE&quot;|clear&#x27;</span>);
+  setNetworkId(<span class="tok-s">&#x27;preprod&#x27;</span>);
+  <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;check&#x27;</span>) {
+    checkAssets();
+    <span class="tok-k">const</span> instance = <span class="tok-k">new</span> contract.Contract(witnesses);
+    <span class="tok-k">const</span> initial = instance.initialState(createConstructorContext({}, <span class="tok-s">&#x27;00&#x27;</span>.repeat(<span class="tok-n">32</span>)));
+    console.log(json({ assets: <span class="tok-s">&#x27;verified&#x27;</span>, initial: decodeBoard(initial.currentContractState) }));
+    <span class="tok-k">return</span>;
+  }
+  <span class="tok-k">const</span> sdk = process.env.MIDNIGHT_SDK_DIR;
+  <span class="tok-k">if</span> (!sdk) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Set MIDNIGHT_SDK_DIR as shown in the walkthrough.&#x27;</span>);
+  <span class="tok-k">const</span> { CONFIG, loadMasterSeed } = <span class="tok-k">await</span> <span class="tok-k">import</span>(pathToFileURL(path.join(sdk, <span class="tok-s">&#x27;src/config.mjs&#x27;</span>)).href);
+  <span class="tok-k">if</span> (CONFIG.networkId !== <span class="tok-s">&#x27;preprod&#x27;</span> || CONFIG.proofServer !== <span class="tok-s">&#x27;http://127.0.0.1:6300&#x27;</span>)
+    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;This client requires the documented preprod configuration.&#x27;</span>);
+  <span class="tok-k">const</span> publicDataProvider = indexerPublicDataProvider(CONFIG.indexer, CONFIG.indexerWS);
+  <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;read&#x27;</span>) {
+    <span class="tok-k">const</span> { contractAddress } = loadReceipt();
+    console.log(json(decodeBoard(<span class="tok-k">await</span> publicDataProvider.queryContractState(contractAddress))));
+    <span class="tok-k">return</span>;
+  }
+  checkAssets();
+  <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;deploy&#x27;</span> &amp;&amp; existsSync(receiptPath))
+    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;This folder already records a deployment. Use read, post, or clear.&#x27;</span>);
+  <span class="tok-k">const</span> receipt = action === <span class="tok-s">&#x27;deploy&#x27;</span> ? <span class="tok-k">null</span> : loadReceipt();
+  <span class="tok-k">const</span> password = process.env.BOARD_PRIVATE_PASSWORD;
+  <span class="tok-k">if</span> (!password) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Set BOARD_PRIVATE_PASSWORD; use the same password on later runs.&#x27;</span>);
+  <span class="tok-k">let</span> initialPrivateState;
+  <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;deploy&#x27;</span>) {
+    <span class="tok-k">const</span> secretKey = readFileSync(process.env.BOARD_AUTHOR_SECRET_FILE, <span class="tok-s">&#x27;utf8&#x27;</span>).trim();
+    <span class="tok-k">if</span> (!/^[<span class="tok-n">0</span>-9a-f]{<span class="tok-n">64</span>}$/i.test(secretKey)) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Author secret must contain 32 bytes in hex.&#x27;</span>);
+    initialPrivateState = { secretKey };
+  }
+  <span class="tok-k">let</span> message;
+  <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;post&#x27;</span>) {
+    <span class="tok-k">if</span> (process.argv[<span class="tok-n">3</span>] == <span class="tok-k">null</span>) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Supply a message.&#x27;</span>);
+    <span class="tok-k">const</span> input = Buffer.<span class="tok-k">from</span>(process.argv[<span class="tok-n">3</span>], <span class="tok-s">&#x27;utf8&#x27;</span>);
+    <span class="tok-k">if</span> (input.length &gt; <span class="tok-n">64</span> || input.includes(<span class="tok-n">0</span>)) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Message must fit 64 UTF-8 bytes and contain no NUL.&#x27;</span>);
+    message = <span class="tok-k">new</span> Uint8Array(<span class="tok-n">64</span>);
+    message.set(input);
+  }
+  <span class="tok-k">const</span> { buildWallet, waitForUnshieldedAndDust, balances } =
+    <span class="tok-k">await</span> <span class="tok-k">import</span>(pathToFileURL(path.join(sdk, <span class="tok-s">&#x27;src/wallet.mjs&#x27;</span>)).href);
+  <span class="tok-k">const</span> cache = path.join(directory, <span class="tok-s">&#x27;wallet-sync&#x27;</span>);
+  <span class="tok-k">const</span> restored = {};
+  <span class="tok-k">for</span> (<span class="tok-k">const</span> kind <span class="tok-k">of</span> [<span class="tok-s">&#x27;shielded&#x27;</span>, <span class="tok-s">&#x27;dust&#x27;</span>]) {
+    <span class="tok-k">const</span> own = path.join(cache, <span class="tok-s">`${kind}.json`</span>);
+    <span class="tok-k">const</span> original = path.join(CONFIG.secretsDir, <span class="tok-s">&#x27;sync-state&#x27;</span>, <span class="tok-s">`${kind}.json`</span>);
+    <span class="tok-k">const</span> file = existsSync(own) ? own : original;
+    <span class="tok-k">if</span> (existsSync(file)) restored[kind] = readFileSync(file, <span class="tok-s">&#x27;utf8&#x27;</span>);
+  }
+  <span class="tok-k">const</span> ctx = <span class="tok-k">await</span> buildWallet(CONFIG, loadMasterSeed(), restored);
+  <span class="tok-k">try</span> {
+    <span class="tok-k">await</span> waitForUnshieldedAndDust(ctx.wallet, <span class="tok-n">1200000</span>);
+    <span class="tok-k">const</span> funds = <span class="tok-k">await</span> balances(ctx.wallet);
+    <span class="tok-k">if</span> (funds.dustCoins &lt; <span class="tok-n">1</span> || funds.dust &lt;= <span class="tok-n">0n</span>)
+      <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Wallet needs spendable DUST. Complete the wallet funding prerequisite.&#x27;</span>);
+    <span class="tok-k">const</span> walletAddress = ctx.keystore.getBech32Address().asString();
+    <span class="tok-k">if</span> (receipt &amp;&amp; receipt.walletAddress !== walletAddress)
+      <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Use the wallet that created this deployment and private state.&#x27;</span>);
+    <span class="tok-k">const</span> walletProvider = {
+      getCoinPublicKey: () =&gt; ctx.shieldedSecretKeys.coinPublicKey,
+      getEncryptionPublicKey: () =&gt; ctx.shieldedSecretKeys.encryptionPublicKey,
+      <span class="tok-k">async</span> balanceTx(tx, ttl = <span class="tok-k">new</span> Date(Date.now() + <span class="tok-n">3600000</span>)) {
+        <span class="tok-k">const</span> recipe = <span class="tok-k">await</span> ctx.wallet.balanceUnboundTransaction(tx,
+          { shieldedSecretKeys: ctx.shieldedSecretKeys, dustSecretKey: ctx.dustSecretKey }, { ttl });
+        <span class="tok-k">const</span> signed = <span class="tok-k">await</span> ctx.wallet.signRecipe(recipe, payload =&gt; ctx.keystore.signData(payload));
+        <span class="tok-k">return</span> ctx.wallet.finalizeRecipe(signed);
+      },
+      submitTx: tx =&gt; ctx.wallet.submitTransaction(tx),
+    };
+    <span class="tok-k">const</span> zkConfigProvider = <span class="tok-k">new</span> NodeZkConfigProvider(directory);
+    <span class="tok-k">const</span> providers = {
+      privateStateProvider: levelPrivateStateProvider({
+        midnightDbName: path.join(directory, <span class="tok-s">&#x27;private-state&#x27;</span>),
+        privateStateStoreName: <span class="tok-s">&#x27;author&#x27;</span>, signingKeyStoreName: <span class="tok-s">&#x27;maintenance&#x27;</span>,
+        privateStoragePasswordProvider: () =&gt; password,
+        accountId: Buffer.<span class="tok-k">from</span>(ctx.shieldedSecretKeys.coinPublicKey).toString(<span class="tok-s">&#x27;hex&#x27;</span>),
+      }),
+      publicDataProvider, zkConfigProvider,
+      proofProvider: httpClientProofProvider(CONFIG.proofServer, zkConfigProvider),
+      walletProvider, midnightProvider: walletProvider,
+    };
+    <span class="tok-k">const</span> compiledContract = CompiledContract.make(<span class="tok-s">&#x27;BulletinBoard&#x27;</span>, contract.Contract).pipe(
+      CompiledContract.withWitnesses(witnesses),
+      CompiledContract.withCompiledFileAssets(directory),
+    );
+    <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;deploy&#x27;</span>) {
+      <span class="tok-k">const</span> deployed = <span class="tok-k">await</span> deployContract(providers,
+        { compiledContract, privateStateId, initialPrivateState });
+      <span class="tok-k">const</span> result = deployed.deployTxData.public;
+      writeJSON(receiptPath, {
+        networkId: <span class="tok-s">&#x27;preprod&#x27;</span>, contractAddress: result.contractAddress,
+        txId: result.txId, blockHeight: result.blockHeight, status: result.status,
+        packageDigest, walletAddress, assets: expectedAssets,
+      });
+      console.log(result.contractAddress);
+    } <span class="tok-k">else</span> {
+      <span class="tok-k">const</span> deployed = <span class="tok-k">await</span> findDeployedContract(providers, {
+        compiledContract, contractAddress: receipt.contractAddress, privateStateId,
+      });
+      <span class="tok-k">const</span> tx = action === <span class="tok-s">&#x27;post&#x27;</span>
+        ? <span class="tok-k">await</span> deployed.callTx.post_message(message)
+        : <span class="tok-k">await</span> deployed.callTx.clear_message();
+      console.log(json({ status: tx.public.status, txId: tx.public.txId }));
+    }
+  } <span class="tok-k">finally</span> {
+    <span class="tok-k">try</span> {
+      mkdirSync(cache, { recursive: <span class="tok-k">true</span>, mode: 0o700 });
+      writeFileSync(path.join(cache, <span class="tok-s">&#x27;shielded.json&#x27;</span>), <span class="tok-k">await</span> ctx.wallet.shielded.serializeState(), { mode: 0o600 });
+      writeFileSync(path.join(cache, <span class="tok-s">&#x27;dust.json&#x27;</span>), <span class="tok-k">await</span> ctx.wallet.dust.serializeState(), { mode: 0o600 });
+    } <span class="tok-k">finally</span> { <span class="tok-k">await</span> ctx.wallet.stop(); }
+  }
+}
+
+main().<span class="tok-k">catch</span>(error =&gt; { console.error(error.message); process.exitCode = <span class="tok-n">1</span>; });
+</code></pre>
+</details>
+<p>First check the generated package and all circuit/key files:</p>
+<pre data-language="bash" id="check-command"><code>node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> check
+</code></pre>
+<p>Expect <code>assets: "verified"</code> and a vacant initial board. This is a local file and initialization
+check; the POST and CLEAR below exercise real proving and chain acceptance.</p>
+<details id="author-setup"><summary>Create the author secret and unlock local private-state storage</summary>
+<p>Run the secret-generation block once. It refuses to replace an existing secret. Keep the author secret,
+the private-state database, and its password for later writes. Use a password with at least 16 characters
+and upper/lowercase letters, digits, or symbols from at least three of those groups.</p>
+<pre data-language="bash" id="author-commands"><code>export BOARD_AUTHOR_SECRET_FILE=<span class="tok-s">&quot;$CABOL_ROOT/build/bulletin-board-secrets/author.hex&quot;</span>
+node --input-type=module - &lt;&lt;<span class="tok-s">&#x27;JS&#x27;</span>
+import { randomBytes } from <span class="tok-s">&#x27;node:crypto&#x27;</span>;
+import { mkdirSync, writeFileSync } from <span class="tok-s">&#x27;node:fs&#x27;</span>;
+import path from <span class="tok-s">&#x27;node:path&#x27;</span>;
+const file = process.env.BOARD_AUTHOR_SECRET_FILE;
+mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+writeFileSync(file, randomBytes(<span class="tok-n">32</span>).toString(<span class="tok-s">&#x27;hex&#x27;</span>) + <span class="tok-s">&#x27;\n&#x27;</span>,
+  { mode: 0o600, flag: <span class="tok-s">&#x27;wx&#x27;</span> });
+console.log(<span class="tok-s">&#x27;Created the local author secret.&#x27;</span>);
+JS
+read -r -s -p <span class="tok-s">&#x27;Private-state password: &#x27;</span> BOARD_PRIVATE_PASSWORD
+printf <span class="tok-s">&#x27;\n&#x27;</span>
+export BOARD_PRIVATE_PASSWORD
+</code></pre>
+<p>In a later shell, set the paths again and enter the same password. Do not generate another author secret
+for the existing board. After deployment, the client loads it from encrypted private-state storage.</p>
+</details>
+<p>Start the local proof server if port <code>6300</code> is not already serving the matching version:</p>
+<pre data-language="bash" id="proof-server-command"><code>docker run --detach --name cabol-bulletin-board-proof-server \
+  --publish <span class="tok-n">127</span>.<span class="tok-n">0</span>.<span class="tok-n">0</span>.<span class="tok-n">1</span>:<span class="tok-n">6300</span>:<span class="tok-n">6300</span> --env PORT=<span class="tok-n">6300</span> \
+  midnightntwrk/proof-server:<span class="tok-n">8</span>.<span class="tok-n">0</span>.<span class="tok-n">3</span>@sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab
+timeout <span class="tok-n">180</span> bash -c <span class="tok-s">&#x27;until (echo &gt; /dev/tcp/127.0.0.1/6300) 2&gt;/dev/null; do sleep 2; done&#x27;</span>
+</code></pre>
+<p>Now deploy:</p>
+<pre data-language="bash" id="deploy-command"><code>timeout --kill-after=10s <span class="tok-n">1800</span> node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> deploy
+</code></pre>
+<p>The command prints your new <strong>contract address</strong> after confirmation and saves it with the
+transaction ID, block, and artifact digests in <code>build/bulletin-board/deployment.json</code>.
+The address is the identifier used for subsequent interactions.</p>
+<p>The client assembles a <code>CompiledContract</code> from the generated executor, local witness callback,
+and artifact folder. Midnight.js initializes the ledger state, embeds the verifier keys, creates the
+maintenance authority, balances and signs the transaction, submits it, and waits for confirmation.
+The wallet may need proofs while balancing; deployment itself has no POST/CLEAR circuit proof.</p>
+
+<h2 id="interact">4. Post, read, and clear</h2>
+<p>Use the same build folder and private-state password. Each write uses the saved address; it does not
+deploy another board.</p>
+<h3>Read the empty board</h3>
+<pre data-language="bash" id="read-command"><code>node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> read
+</code></pre><pre data-language="text" id="initial-output"><code>{
+  &quot;board_status&quot;: &quot;0&quot;,
+  &quot;current_message&quot;: &quot;&quot;,
+  &quot;author_public_key&quot;: &quot;0000000000000000000000000000000000000000000000000000000000000000&quot;
+}
+</code></pre>
+<p>A read queries the indexer and decodes the public ledger with the generated <code>ledger</code> function.
+It does not unlock the wallet or request a proof.</p>
+<h3>Post a message, then read it back</h3>
+<pre data-language="bash" id="post-command"><code>timeout --kill-after=10s <span class="tok-n">1800</span> node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> post <span class="tok-s">&quot;HELLO FROM CABOL&quot;</span>
+node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> read
+</code></pre>
+<p>Expect <code>SucceedEntirely</code>, then status <code>"1"</code> and your message. The author key is
+a 32-byte hash derived from your secret, so its value differs for each newly generated author secret.</p>
+<p>The client converts the text to UTF-8 and pads it to 64 bytes with zeros. Messages must fit in 64 bytes.
+Midnight.js runs <code>post_message</code> locally, calls the witness, generates a proof, and submits the
+wallet-signed transaction.</p>
+<h3>Try another post while the board is occupied</h3>
+<pre data-language="bash" id="reject-command"><code>timeout --kill-after=10s <span class="tok-n">1800</span> node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> post <span class="tok-s">&quot;SECOND POST&quot;</span>
+</code></pre>
+<p>Expect <code>BB-POST-001: BOARD IS OCCUPIED</code>. The circuit rejects this attempt before requesting
+a contract proof. The original message remains.</p>
+<h3>Clear as the author, then read again</h3>
+<pre data-language="bash" id="clear-command"><code>timeout --kill-after=10s <span class="tok-n">1800</span> node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> clear
+node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> read
+</code></pre>
+<p>Expect <code>SucceedEntirely</code>, then the original empty-board output. CLEAR loads the saved author
+secret, derives the key again, and checks it against the public ledger. A different secret is rejected
+with <code>BB-AUTH-001</code>; clearing a vacant board is rejected with <code>BB-CLEAR-001</code>.</p>
+<p>The client uses Midnight.js for writes and decoded reads. <code>curl</code> is useful for raw indexer
+queries, but a write needs the executor, witness, proof, and wallet transaction pipeline.</p>
+<details id="troubleshooting"><summary>If a step fails</summary>
+<p><strong>Missing dependencies:</strong> this guide expects the prepared local SDK and tools. A fresh
+checkout needs those dependencies and wallet setup first. See the <a href="REPORT.html#reproduction-notes">recorded environment</a>.</p>
+<p><strong>Compiler errors:</strong> inspect <code>compile.stderr</code>. The guard permits only the stated
+delegation failure and exact tested source. It rejects every other error or changed execution IR.</p>
+<p><strong>Artifact mismatch:</strong> stop and inspect the circuit/tool versions. The client does not accept
+keys just because files with the right names exist.</p>
+<p><strong>No spendable DUST:</strong> fund and register the preprod wallet using the wallet guide, then wait
+for generation. The client requires an already funded wallet.</p>
+<p><strong>Interrupted submission:</strong> a timed-out SDK call can still be pending on-chain. Check the
+indexer and saved address before retrying; do not assume the timeout means the transaction failed.</p>
+<p><strong>Lost private state:</strong> retain the author secret, database, password, and deployment receipt.
+The database also holds the maintenance signing key. A public read does not require these private values.</p>
+<p>To stop the container started by this guide:</p>
+<pre data-language="bash" id="stop-command"><code>docker stop cabol-bulletin-board-proof-server
+</code></pre>
+</details>
+<details id="versions"><summary>Toolchain versions and references</summary>
+<p>This preprod recipe uses Node.js <code>24.21.0</code>, <code>zkir</code> <code>2.1.0</code>, binary
+serializer <code>@midnight-ntwrk/zkir-v2</code> <code>2.1.1</code>, proof server <code>8.0.3</code>,
+Compact runtime <code>0.16.0</code>, Compact JS <code>2.5.0</code>, Midnight.js <code>4.0.4</code>,
+and wallet facade <code>3.0.0</code>.</p>
+<p>The serializer pin is a JSON compatibility record for the selected upstream format and revision.
+Its environment variable replaces the long CLI option. The internal backend identifier
+<code>official-direct-zkir</code> names the direct route compatible with Midnight's upstream tooling.</p>
+<p>For a mainnet wallet, use the SDK with <code>networkId: "mainnet"</code> or follow
+<a href="https://www.lace.io/faq?question=how-do-i-create-a-midnight-wallet-in-lace">Lace's wallet guide</a>.
+Mainnet uses a separate wallet, funding, endpoint configuration, and compatible toolchain. The preprod
+client above enforces its tested network; this document does not establish mainnet deployment compatibility.</p>
+<p>References: <a href="REPORT.html">recorded deployment and proofs</a>;
+<a href="https://docs.midnight.network/guides/deploy-and-operate">Midnight deployment API</a>;
+<a href="https://docs.midnight.network/guides/run-proof-server">local proof server</a>;
+<a href="https://docs.midnight.network/relnotes/network">network endpoints</a>;
+<a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html">COBOL condition names and comments</a>.</p>
+</details>
+<footer>End-user walkthrough · <a href="REPORT.html">Evidence report</a> ·
+The inline client and shell recipe are documentation examples. See the verification note below for the checks performed.</footer>
+<p class="caption" id="verification-note">Documentation validation: annotated source parses with the same result as the repository example;
+shell and JavaScript syntax is checked; binary serialization matches the verified circuit hashes;
+the client is checked offline against the preserved assets. This new client has not been used to submit
+a fresh deployment or call. On-chain behavior is supported by the linked recorded run.</p>
+</main></body></html>
