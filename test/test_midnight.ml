@@ -915,6 +915,9 @@ let test_midnight_artifacts_are_written _ =
   let dir = make_temp_dir "cabol_midnight_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "backend result should not have errors"
@@ -2407,6 +2410,9 @@ let test_midnight_cli_summary_projects_artifact_navigation _ =
   let dir = make_temp_dir "cabol_midnight_cli_summary_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "backend result should not have errors"
@@ -2517,6 +2523,9 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
   let dir = make_temp_dir "cabol_midnight_cli_map_lookup_summary_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "map lookup backend result should not have errors"
@@ -2724,6 +2733,9 @@ let test_midnight_cli_summary_staleness_shape _ =
   let dir = make_temp_dir "cabol_midnight_cli_summary_staleness_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "backend result should not have errors"
@@ -2766,6 +2778,9 @@ let test_midnight_cli_summary_reports_stale_state_live _ =
   let dir = make_temp_dir "cabol_midnight_cli_summary_live_stale_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "backend result should not have errors"
@@ -2808,6 +2823,9 @@ let test_midnight_cli_summary_navigation_families _ =
   let dir = make_temp_dir "cabol_midnight_cli_summary_nav_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "backend result should not have errors"
@@ -32567,6 +32585,9 @@ let test_midnight_manifest_records_map_boundary_metadata _ =
   let dir = make_temp_dir "cabol_midnight_map_manifest" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "map ABI manifest compile should not have errors"
@@ -32602,6 +32623,9 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
   let dir = make_temp_dir "cabol_midnight_map_direct_wire" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "map direct-wire compile should not have errors"
@@ -32970,6 +32994,9 @@ END CONTRACT MAP-READ-MODIFY-ARTIFACTS.
   let dir = make_temp_dir "cabol_midnight_map_read_modify_artifacts" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "map read-modify artifact compile should not have errors"
@@ -33234,6 +33261,9 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   let dir = make_temp_dir "cabol_midnight_witness_only_runtime" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "witness-only runtime manifest compile should not have errors"
@@ -33500,6 +33530,9 @@ END CONTRACT WITNESS-UNCONNECTED-PROOF-BOUNDARY.
   in
   let unconnected_result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:unconnected_dir unconnected_program
   in
   assert_bool
@@ -33534,6 +33567,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   let dir = make_temp_dir "cabol_midnight_pure_direct" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "pure direct eligibility manifest compile should not have errors"
@@ -35265,6 +35301,9 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
   let dir = make_temp_dir "cabol_midnight_read_only_ledger_direct" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "read-only ledger direct handoff should compile"
@@ -35434,6 +35473,9 @@ END CONTRACT DISCLOSE-TO-ALIAS-DIRECT.
   let dir = make_temp_dir "cabol_midnight_disclose_to_alias_direct" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "DISCLOSE source TO target direct handoff should compile"
@@ -35537,6 +35579,9 @@ END CONTRACT DISCLOSE-TO-BYTES-ALIAS-DIRECT.
   in
   let byte_result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:byte_dir byte_program
   in
   assert_bool "DISCLOSE bytes source TO target direct handoff should compile"
@@ -35626,6 +35671,9 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
   let dir = make_temp_dir "cabol_midnight_disclosed_ledger_write_direct" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "disclosed ledger write direct handoff should compile"
@@ -35845,6 +35893,9 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-DIRECT.
   in
   let byte_result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:byte_dir byte_program
   in
   assert_bool "disclosed byte ledger write direct handoff should compile"
@@ -35930,6 +35981,9 @@ END CONTRACT DISCLOSED-LEDGER-FIELD-DIRECT.
   in
   let field_result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:field_dir field_program
   in
   assert_bool "disclosed field ledger write direct handoff should compile"
@@ -36049,6 +36103,9 @@ END CONTRACT GROUP-DISCLOSURE-ORDER-DIRECT.
   let dir = make_temp_dir "cabol_midnight_group_disclosure_order_direct" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "ordered group disclosure direct handoff should compile"
@@ -36216,6 +36273,9 @@ END CONTRACT REPEATED-LEDGER-WRITE-EVENTS.
   let dir = make_temp_dir "cabol_midnight_repeated_ledger_write_events" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "repeated disclosed writes should compile"
@@ -36355,6 +36415,9 @@ END CONTRACT BRANCH-MOVE-CORRESPONDING-MULTI-TARGET.
   in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "branch MOVE CORRESPONDING multi-target handoff should compile"
@@ -36683,6 +36746,9 @@ END CONTRACT BRANCH-SAME-TARGET-DISPLAY-STATEMENT.
   in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "branch display/write handoff should compile"
@@ -44626,6 +44692,9 @@ END CONTRACT MANAGED-REFERENCE-ROOT-DISCLOSED-WRITE.
   let out_dir = Filename.concat root "out" in
   let managed_dir = Filename.concat root "managed" in
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+       pinned — was the default; default is now official-direct-zkir. *)
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:seed_dir program
   |> ignore;
   let seed_direct_artifact =
@@ -44636,6 +44705,9 @@ END CONTRACT MANAGED-REFERENCE-ROOT-DISCLOSED-WRITE.
   write_managed_proof_reference managed_dir "set_value" seed_direct_artifact;
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~managed_reference_root:managed_dir ~output_dir:out_dir program
   in
   assert_bool "compile with external managed reference root should succeed"
@@ -44724,6 +44796,9 @@ exit 0
     write_executable tool (fake_compact_script ~circuit ~ledger);
     let result =
       Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+        (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+           pinned — was the default; default is now official-direct-zkir. *)
+        ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
         ~compact_tool:tool ~output_dir:out_dir program
     in
     assert_bool (label ^ " Compact-managed compile should succeed")
@@ -45340,7 +45415,10 @@ let test_midnight_configured_compact_toolchain_success_manifest _ =
   let root = make_temp_dir "cabol_midnight_toolchain_test" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -45389,6 +45467,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compact_tool:tool ~output_dir:out_dir program
   in
   assert_bool "configured Compact toolchain should not have errors"
@@ -45517,7 +45598,10 @@ let test_midnight_pure_compact_toolchain_success_without_proof_artifacts _ =
   let root = make_temp_dir "cabol_midnight_toolchain_pure" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -45558,6 +45642,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compact_tool:tool ~output_dir:out_dir program
   in
   assert_bool "pure Compact toolchain success should not require proof artifacts"
@@ -45637,7 +45724,10 @@ let test_midnight_compact_toolchain_rejects_stale_language_version _ =
   let root = make_temp_dir "cabol_midnight_toolchain_stale_language" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -45679,6 +45769,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compact_tool:tool ~output_dir:out_dir program
   in
   assert_bool "stale Compact language should fail the managed handoff"
@@ -45706,7 +45799,10 @@ let test_midnight_compact_toolchain_failure_records_version_probes _ =
   let root = make_temp_dir "cabol_midnight_toolchain_failed_compile" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -45735,6 +45831,9 @@ exit 17
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compact_tool:tool ~output_dir:out_dir program
   in
   assert_bool "failed compact compile should be reported as an error"
@@ -45763,7 +45862,10 @@ let test_midnight_compactc_toolchain_records_version_probes _ =
   let root = make_temp_dir "cabol_midnight_toolchain_compactc_versions" in
   let tool = Filename.concat root "fake-compactc" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -45804,6 +45906,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compactc_tool:tool ~output_dir:out_dir program
   in
   assert_bool "compactc-style toolchain success should pass"
@@ -45836,7 +45941,10 @@ let test_midnight_compactc_toolchain_rejects_stale_language_version _ =
   let root = make_temp_dir "cabol_midnight_toolchain_compactc_stale_language" in
   let tool = Filename.concat root "fake-compactc" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -45878,6 +45986,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compactc_tool:tool ~output_dir:out_dir program
   in
   assert_bool "stale compactc language should fail before invocation"
@@ -45908,7 +46019,10 @@ let test_midnight_compactc_toolchain_failure_records_version_probes _ =
   let root = make_temp_dir "cabol_midnight_toolchain_failed_compactc" in
   let tool = Filename.concat root "fake-compactc" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -45937,6 +46051,9 @@ exit 17
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compactc_tool:tool ~output_dir:out_dir program
   in
   assert_bool "failed compactc should be reported as an error"
@@ -46008,6 +46125,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compact_tool:tool ~output_dir:out_dir program
   in
   assert_bool "pure Compact toolchain with runtime references should pass"
@@ -48723,7 +48843,10 @@ let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let root = make_temp_dir "cabol_midnight_toolchain_pure_missing" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -48736,6 +48859,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compact_tool:tool ~output_dir:out_dir program
   in
   assert_bool "pure Compact toolchain success still requires managed artifacts"
@@ -48762,7 +48888,10 @@ let test_midnight_compact_toolchain_requires_zkir_circuit_artifact _ =
   let root = make_temp_dir "cabol_midnight_toolchain_bad_zkir" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -48792,6 +48921,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compact_tool:tool ~output_dir:out_dir program
   in
   assert_bool "configured Compact toolchain should fail without a circuit IR"
@@ -48826,7 +48958,10 @@ let test_midnight_compact_toolchain_requires_contract_info_metadata _ =
   let root = make_temp_dir "cabol_midnight_toolchain_bad_metadata" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -48859,6 +48994,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compact_tool:tool ~output_dir:out_dir program
   in
   assert_bool
@@ -48878,7 +49016,10 @@ let test_midnight_compact_toolchain_rejects_empty_required_artifacts _ =
   let root = make_temp_dir "cabol_midnight_toolchain_empty_artifacts" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -48911,6 +49052,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compact_tool:tool ~output_dir:out_dir program
   in
   assert_bool
@@ -48942,7 +49086,10 @@ let test_midnight_compact_toolchain_success_without_artifacts_is_error _ =
   let root = make_temp_dir "cabol_midnight_toolchain_missing_artifacts" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
+  (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+     pinned — was the default; default is now official-direct-zkir. *)
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
     ~output_dir:(Filename.concat root "bootstrap") program
   |> ignore;
   write_executable tool
@@ -48957,6 +49104,9 @@ exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~compact_tool:tool ~output_dir:out_dir program
   in
   assert_bool "configured Compact toolchain should fail without artifacts"
@@ -51918,6 +52068,9 @@ let test_midnight_ir_errors_skip_toolchain _ =
   let dir = make_temp_dir "cabol_midnight_invalid_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "backend result should have errors"
@@ -51979,6 +52132,9 @@ let test_midnight_backend_includes_frontend_validation_errors _ =
   let dir = make_temp_dir "cabol_midnight_frontend_invalid_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "backend result should have errors"
@@ -52149,6 +52305,9 @@ END CONTRACT PRIVATE-CONDITION-LEDGER-WRITE.
   let dir = make_temp_dir "cabol_midnight_private_condition_diag" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_has_diagnostic "MIDNIGHT-PRIVACY-002" result.diagnostics;
@@ -65320,11 +65479,15 @@ let test_defect_e30_replay_artifact_only_when_replay_valid _ =
     Cabol_midnight.Backend.official_proof_runner_replay_artifact_name
   in
   let program = parse_bulletin_board () in
-  (* Default (compact-managed) mode: no replay artifact, and replay over the
-     produced tree no longer trips on the compiler's own output. *)
+  (* Compact-managed mode (pinned; was the default pre-FLIP 2026-10-02):
+     no replay artifact, and replay over the produced tree no longer
+     trips on the compiler's own output. *)
   let dir = make_temp_dir "cabol_midnight_defect_e30_default" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "E-30 default compile should not have errors"
@@ -65370,6 +65533,9 @@ let test_defect_e30_replay_artifact_only_when_replay_valid _ =
     {|{"format": "cabol-official-proof-runner-replay-artifact"}|};
   let stale_result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:stale_dir program
   in
   assert_bool "E-30 recompile over stale bundle should not have errors"
@@ -66488,6 +66654,9 @@ let test_midnight_undeclared_backend_fails_closed _ =
   let dir = make_temp_dir "cabol_midnight_undeclared_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "backend result should have errors"
@@ -67281,6 +67450,9 @@ let test_midnight_mzk_n_diagnostics_machine_rows _ =
   let dir = make_temp_dir "cabol_midnight_mzk_n_machine_rows" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
       ~output_dir:dir program
   in
   assert_bool "machine-rows probe has errors"
@@ -69383,10 +69555,10 @@ ENTRY-POINT RUN USING A B.
     GOBACK RETURNING C.
 END CONTRACT FU2-MULTIPLY-CAST.
 |}
-(* NOTE: the COMPUTE above is indented past column 20 because the CABOL
-   lexer treats any "*" before column 20 as a comment start
-   (lexer.mll) -- a pre-existing shared-substrate quirk, out of scope
-   for this work order. *)
+(* NOTE (DEF-C-10 revised 2026-10-02): the COMPUTE above was indented
+   past column 20 because the CABOL lexer used to treat any "*" before
+   column 20 as a comment start. A '*' after tokens is now MULTIPLY at
+   any column, so the indent is no longer required — kept as-is. *)
 
 let test_fu2_multiply_wrapped _ =
   let compact =
@@ -70204,6 +70376,49 @@ let midnight_guard_range_tests =
     "GR if-defer structure" >:: test_guard_range_if_defer;
     "GR subtract refused" >:: test_guard_range_subtract_refused;
     "GR width mismatch refused" >:: test_guard_range_width_mismatch_refused;
+  ]
+
+(* FLIP 2026-10-02 (midnight-flip-default-direct): pin the new default,
+   the still-selectable managed route, and the unflagged-takes-direct
+   behavior end to end. *)
+let test_flip_default_is_direct _ =
+  assert_equal ~msg:"default backend mode is official-direct-zkir"
+    Cabol_midnight.Backend.Official_direct_zkir
+    Cabol_midnight.Backend.default_backend_mode;
+  assert_equal ~msg:"default backend mode name" "official-direct-zkir"
+    (Cabol_midnight.Backend.backend_mode_name
+       Cabol_midnight.Backend.default_backend_mode)
+
+let test_flip_managed_stays_selectable _ =
+  let program = parse_bulletin_board () in
+  let dir = make_temp_dir "cabol_midnight_flip_managed_selectable" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
+      ~output_dir:dir program
+  in
+  assert_bool "managed route still compiles without errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let info = read_file (Filename.concat dir "compiler/contract-info.json") in
+  assert_contains "managed package labels managed mode"
+    {|"midnightBackendMode": "compact-managed-zkir"|} info
+
+let test_flip_unflagged_takes_direct _ =
+  let program = parse_bulletin_board () in
+  let dir = make_temp_dir "cabol_midnight_flip_unflagged" in
+  let _result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  let info = read_file (Filename.concat dir "compiler/contract-info.json") in
+  assert_contains "unflagged package labels direct mode"
+    {|"midnightBackendMode": "official-direct-zkir"|} info
+
+let midnight_flip_default_tests =
+  [
+    "FLIP default is direct" >:: test_flip_default_is_direct;
+    "FLIP managed stays selectable" >:: test_flip_managed_stays_selectable;
+    "FLIP unflagged takes direct" >:: test_flip_unflagged_takes_direct;
   ]
 
 (* MZK-O R9: synthetic IrSource circuits driving
@@ -71375,7 +71590,11 @@ let test_midnight_mzk_n_candidate_inputs _ =
   let program = parse_pure_hash_commitment () in
   let dir = make_temp_dir "cabol_midnight_mzk_n_candidate_inputs" in
   let result =
-    Cabol_midnight.Backend.compile_to_directory ~output_dir:dir program
+    Cabol_midnight.Backend.compile_to_directory
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ~output_dir:dir
+      program
   in
   assert_bool "candidate baseline compiles"
     (not (Cabol_midnight.Backend.has_errors result));
@@ -71914,7 +72133,11 @@ let test_midnight_mzk_n_serializer_text_gating _ =
   let program = parse_pure_hash_commitment () in
   let dir = make_temp_dir "cabol_midnight_mzk_n_serializer_gating" in
   let result =
-    Cabol_midnight.Backend.compile_to_directory ~output_dir:dir program
+    Cabol_midnight.Backend.compile_to_directory
+      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+         pinned — was the default; default is now official-direct-zkir. *)
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ~output_dir:dir
+      program
   in
   assert_bool "gating baseline compiles"
     (not (Cabol_midnight.Backend.has_errors result));
@@ -72980,6 +73203,11 @@ let test_midnight_js_package_emitted _ =
       let output_dir = make_temp_dir ("cabol_midnight_package_" ^ family) in
       let _result =
         Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+          (* FLIP 2026-10-02 (midnight-flip-default-direct): the
+             midnight-js package is the direct route's consumable
+             artifact (Lane X) — pin the route explicitly so the test's
+             subject stays stable across default flips. *)
+          ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
           ~output_dir program
       in
       let index_js =
@@ -73317,6 +73545,7 @@ let suite =
          "checked Uint casts (FU2)" >::: midnight_fu2_compact_typing_tests;
          "SSA value wires (FU1)" >::: midnight_fu1_value_wires_tests;
          "R7 guard-range" >::: midnight_guard_range_tests;
+         "flip default direct" >::: midnight_flip_default_tests;
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"

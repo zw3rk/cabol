@@ -4,6 +4,13 @@
 readiness inventory 12/12 Green, suite 709/709 exit 0, first honest
 `officialZkir:true`, first live devnet deployment, first public-network
 deployment with call legs and readbacks)
+**Backend default (2026-10-02, user-directed flip, dossier
+`lode/critical-review/midnight-flip-default-direct-2026-10-02/`):**
+`official-direct-zkir` is now the default Midnight backend
+(`src/midnight/backend.ml:87`); `compact-managed-zkir` stays selectable
+and unchanged as the reference route, and the fail-closed per-compile
+gate is unchanged. Entries below that name the Compact-managed route
+describe that selectable route, not the default.
 **Scope:** what Midnight/ZKIR cannot do at HEAD, the exact blocker for
 each, and the condition that unblocks it. Machine-pinned source of truth:
 `src/midnight/mzkr_readiness_inventory.ml` (`state_data` known-gaps);

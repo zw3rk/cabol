@@ -218,7 +218,7 @@ let parse_args () =
      "N Timeout seconds passed to generated blaster tactics (default: 10)");
     ("--midnight-backend", Arg.String (fun s ->
        midnight_backend := midnight_backend_of_string s),
-     "MODE Midnight backend mode: compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir");
+     "MODE Midnight backend mode: compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir (default: official-direct-zkir)");
     ("--midnight-summary-json", Arg.Set midnight_summary_json,
      " Print a machine-readable Midnight artifact summary JSON object to stdout");
     ("--json", Arg.Unit (fun () ->

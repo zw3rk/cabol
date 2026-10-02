@@ -84,13 +84,21 @@ let backend_mode_name = function
 
 let direct_backend_mode_name = "experimental-direct-handoff"
 
-let default_backend_mode = Compact_managed_zkir
+let default_backend_mode = Official_direct_zkir
 
-(* Lane X item 4: official-direct-zkir is promoted to a selectable backend
-   mode (controller decision APPROVED, WO 2026-10-01). The default stays
-   Compact_managed_zkir; per-compile trust in official artifacts is still
-   gated by official_direct_success (serializer promotion + proof-tool
-   lifecycle + verified proof-runner replay + digest binding). *)
+(* FLIP (user-directed 2026-10-02, "Flip; then verify/confirm!"): the
+   default Midnight backend is now Official_direct_zkir. This supersedes
+   the 2026-10-01 "default stays" decision below. Evidence basis: G5
+   preprod direct cycle PASS (c17b9c1a5), R7-on-direct IrSource Ready
+   (170908eb4), Lane X (b9562d6b8), Lane S (2a4e131b5), Lane V parity
+   (34a72438e), G4 devnet cycle (3c6f8ea71). Compact_managed_zkir stays
+   selectable and unchanged as the reference route; per-compile trust
+   in official artifacts is still gated by official_direct_success
+   (serializer promotion + proof-tool lifecycle + verified proof-runner
+   replay + digest binding). Prior note, kept for provenance — Lane X
+   item 4: official-direct-zkir was promoted to a selectable backend
+   mode (controller decision APPROVED, WO 2026-10-01) with the default
+   staying Compact_managed_zkir. *)
 let supported_backend_modes =
   [ Compact_managed_zkir; Experimental_direct_handoff; Official_direct_zkir ]
 
@@ -253,7 +261,9 @@ let official_direct_generation_decision_json =
       ( "primaryBinaryAndKeyPath",
         `String "delegated-official-midnight-zkir-tool" );
       ( "compactToolchainRole",
-        `String "reference-and-current-production-default" );
+        (* FLIP 2026-10-02: compact-managed is the selectable reference
+           route; official-direct-zkir is the default. *)
+        `String "reference-route" );
       ( "fallbackPolicy",
         `String "compact-managed-zkir-reference-only-no-official-success" );
       ( "libraryBindingPolicy",

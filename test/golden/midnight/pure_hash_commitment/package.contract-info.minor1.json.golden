@@ -5,7 +5,7 @@
   "compiler": {
     "name": "CABOL",
     "version": "cabol-0.1.0",
-    "midnightBackendMode": "compact-managed-zkir",
+    "midnightBackendMode": "official-direct-zkir",
     "irMinorVersion": 1
   },
   "entrypoint": "contract/index.js",

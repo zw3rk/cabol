@@ -398,8 +398,12 @@ compile` → byte-identical keys); exec-IR byte-identical ×3 (9/9
 convergence authority stands); `r7_inspect_tally` flipped Ready as a
 bonus; suite 750/750 both configs (mus) + controller re-ran the
 GR/FU1/FU2/R7 groups green and audited probe artifacts independently.
-Remaining: second-family parity (flip gate b); flip
-decision deferred by user, scheduled after R7-on-direct lands.
+FLIP (2026-10-02, user-directed "Flip; then verify/confirm!", dossier
+`midnight-flip-default-direct-2026-10-02/`): default Midnight backend
+is now `official-direct-zkir` (`backend.ml:87`); `compact-managed-zkir`
+stays selectable and unchanged as the reference route; fail-closed
+per-compile gate unchanged. Second-family parity (flip gate b) runs
+post-flip as the verify/confirm leg.
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
