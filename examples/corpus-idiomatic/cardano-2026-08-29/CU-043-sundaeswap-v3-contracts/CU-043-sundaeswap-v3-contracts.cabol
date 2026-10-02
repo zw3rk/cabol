@@ -184,7 +184,7 @@
       *     fail-open corner (whole-value equality inexpressible,
       *     the CU-128 leg-6 idiom).
       *   - pooled funds (445-459 via has_expected_pool_value
-      *     603-681): the (sans-fee) A reserve, the B reserve,
+      *     603-681): the raw A reserve (the source's CreatePool ada branch has no A-quantity slot; its a-slot reads are self-referential), the B reserve,
       *     the NFT, and exactly the protocol fees in ada — the
       *     ada amount folding fees + A when A is ada (616-647);
       *     the zero-LP corner (638-641/672-675) expects empty
@@ -273,9 +273,9 @@
       * 223, 228).
       *
       * Net acceptance relation (CBL-28): on the minting
-      * subject, MintLP is exact; BurnPool is exact on the named
+      * subject, MintLP is exact; BurnPool is exact on the non-ada reserve leg (the ada branch folds every ada-policy asset into the lovelace slot, so the a-slot comparison is trivial/self-referential there) and exact on the named
       * mint entry and weaker on other entries; CreatePool is
-      * exact on the ordering, identity-derivation, token-name,
+      * exact on the non-ada reserve leg (the ada branch folds every ada-policy asset into the lovelace slot, so the a-slot comparison is trivial/self-referential there) and exact on the ordering, identity-derivation, token-name,
       * creation-fee, reserve, floor-sqrt, per-name-mint,
       * ada-amount, custody and datum legs, weaker than the
       * source on the extra-mint, settings-authentication,
@@ -876,7 +876,7 @@
       *
       *    funds_spent_to_pool (pool.ak:445-459 via
       *    has_expected_pool_value, 603-681): the pool output
-      *    holds the (sans-fee) A reserve, the B reserve, the
+      *    holds the raw A reserve (the source's CreatePool ada branch has no A-quantity slot; its a-slot reads are self-referential), the B reserve, the
       *    pool NFT, and exactly the protocol fees in ada — with
       *    the ada amount folding fees + A when A is ada
       *    (616-647). The zero-LP corner (638-641/672-675)
@@ -913,7 +913,7 @@
            CALL "sum-output-value-at-script"
               USING CURRENT-POLICY-ID WS-A-POL WS-A-NAME
                  RETURNING WS-A-OUT
-           IF WS-A-OUT IS NOT EQUAL TO WS-A-SANS
+           IF WS-A-OUT IS NOT EQUAL TO WS-A-AMT
               REJECT BECAUSE "POOL RESERVE A IS WRONG"
            END-IF
            CALL "sum-output-value-at-script"

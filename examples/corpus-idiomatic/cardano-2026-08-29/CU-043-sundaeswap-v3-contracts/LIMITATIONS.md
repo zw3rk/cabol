@@ -6,6 +6,11 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- CreatePool A-reserve leg (T-31-grade r2 fresh-eyes find, controller-applied): the source's ada branch has no A-quantity slot
+  (pool.ak:616-647 folds every ada-policy asset into the lovelace slot; pool_quantity_a feeds only the expected-lovelace sum and the
+  zero-LP expect, both spelled separately) — the artifact's A-quantity comparison now reads the raw reserve (WS-A-AMT), trivially consistent
+  in both branches exactly as the source's a-slot is; the earlier sans-fee comparison would have rejected every ada-pair CreatePool with
+  positive initial protocol fees (r2 dossier CU-043-...-cabol R2-F1).
 - Spend entry (PoolScoop + Manage arms) is a dropped subject: total (reject) at the boundary decode; the process_orders batch executor, order-count census, amortized fees, protocol-fee accounting, market-open gate, authorized-scooper check, stake-credential and datum immutability legs are recorded in the banner, not rendered.
 - The separate manage validator (WithdrawFees/UpdatePoolFees via sundae/multisig.satisfied) is a dropped subject: total (reject).
 - System consequence: LP deposits/withdrawals and pool burns cannot complete under this artifact alone (their spend-side authorizer rejects all).

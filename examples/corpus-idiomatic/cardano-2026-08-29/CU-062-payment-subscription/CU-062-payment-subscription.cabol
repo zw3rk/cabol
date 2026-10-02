@@ -94,7 +94,7 @@
       * WS-OWN-HASH stands in for the same hash as the at-script
       * address key (a minting entry carries no self-hash binding;
       * the CU-007/CU-064 convention) — unresolved, the probes
-      * read 0 or fail closed and every arm rejects (the
+      * read 0 or fail closed and the Init arm and every non-minting invocation reject (the Terminate arm is exact as shipped) (the
       * CU-023/CU-040 posture).
       *
       * Expressibility basis (CBL-25; the CU-007 probe idiom): the

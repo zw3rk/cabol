@@ -1,0 +1,3 @@
+5a4ead792f52d322da60e2230c178788248397a46ecf2314a48f99d34ef13573  examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.cabol
+af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15  ../../../../../../cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/payment-subscription/b3bbba982d20/validators/payment-multi-validator.ak
+7308ad21f41f2d1fd72dfe3486acf82803be46890a18b9e3f91e4256cf9d9528  (round-1 bytes of the artifact, via git show 0851e64b7:examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.cabol)

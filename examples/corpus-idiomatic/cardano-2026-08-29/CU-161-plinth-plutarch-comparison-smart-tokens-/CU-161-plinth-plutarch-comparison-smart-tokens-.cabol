@@ -254,6 +254,7 @@
           05 WS-R-TAG              PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-R-STEP             PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-R-TARGET           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R-NEXT             PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-R-FOUND            PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
@@ -441,6 +442,7 @@
               REJECT BECAUSE "SPEND REDEEMER COUNT OUT OF RANGE"
            END-IF
            COMPUTE WS-R-TARGET = WS-LENGTH-INPUT-IDXS
+           COMPUTE WS-R-NEXT = WS-R-TARGET + 1
            PERFORM VARYING WS-R-KEY, WS-R-VAL IN TX-REDEEMERS
               ADD 1 TO WS-R-STEP
               CALL "data-constr-tag" USING WS-R-KEY
@@ -452,10 +454,10 @@
                  END-IF
                  MOVE 1 TO WS-R-FOUND
               END-IF
-              IF WS-R-STEP IS GREATER THAN WS-R-TARGET
+              IF WS-R-STEP IS EQUAL TO WS-R-NEXT
                  IF WS-R-TAG IS EQUAL TO 1
                     REJECT BECAUSE
-                       "SPEND PURPOSE AFTER THE CLAIMED INPUTS"
+                       "SPEND PURPOSE IMMEDIATELY AFTER THE CLAIMED INPUTS"
                  END-IF
               END-IF
            END-PERFORM

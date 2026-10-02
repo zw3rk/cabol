@@ -1,0 +1,16 @@
+2667cbc9ed2835546f7027aabd264082fb8d95a5e36a0ea4830832342399b7c5  examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.cabol
+96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/MuesliSwapTeam/muesliswap-cardano-contracts/bdd5b2f34469/order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs
+97bccacdf5e58ba543b15754e88eaa430c98ef7f20f36e80eb61144ecd772814  examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/SOURCE.md
+cc433d9acaae1013f866e50edaf56150c1d1b1420cb03a3eca00301a18be2788  examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/LIMITATIONS.md
+c98ac7cd7d4c9776b0336a6f05c2e012b400e4293d713745359d5d2cbba11018  examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/VERIFICATION.md
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+48576d5f9eb2cdebf4536f54c0b12ef2d685c79047cd7af458261bee40dc2a08  lode/language-family/corpus-translation-2026-09-17/reviews/w7-r1/CU-127-muesliswap-order-book-contracts-cabol/REVIEW.md
+e3a265d59c4bfdfb68c7238d8696af4776a49192362209c3d976ec9fbb7aa9be  lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md
+c482952e4795479e014e78f96dea5180aac39401389bff32a44a57af931b2900  src/cps/transform.ml
+8bcc2028b3d247e94380a4e8803d28f4d0cb98b716c2bdefb0a73504d98d0933  src/cps/transform_v3_helpers.ml
+0690c30f16e42a70e13dd0638a5e6b566da7ed7b8a7c0e0c7820382c51816353  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.cabol
+5b8b844d93a55a6170fe0fd03d195fa9fad148a3b63cedd3a7fe55d10ee094ed  examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.cabol
+b18a11c26d9e47d64fa5ea00077192d8415d7cbc285d562cdfa49d7a28cb611f  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl

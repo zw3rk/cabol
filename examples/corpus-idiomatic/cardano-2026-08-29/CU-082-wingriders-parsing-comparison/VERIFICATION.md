@@ -16,9 +16,9 @@
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (controller re-gate 2026-09-30)
-- diagnostic: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.pascard:138:6: error: [PASC-P5-E016] case ac
+- exit: 0
+- mechanical state: parsed-clean (controller re-gate 2026-10-02 post-revise; the r1-era E016 rejection was the designed >=2-constructor surface invariant on the superseded draft, not route prelock)
+- diagnostic: name: WingridersParsingComparison
 
 - controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
   leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
