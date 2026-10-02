@@ -356,16 +356,33 @@ both defects midnight-local. Two follow-ups were filed; their state now:
   toolchain assigns `proof:false` to stateless circuits (no keys even
   with a compile). `build/midnight-direct/r7/ladder/r7-rehearse.mjs`
   stands ready for a toolchain that clears the wall.
-- **Incidental latent findings (recorded by FU2, both untouched,
-  controller-owned):** (i) `src/parser/lexer.mll:121-131` treats any
-  `*` beginning before column 20 as a comment start (a deliberate CABOL
-  leniency beyond COBOL's column-7 indicator area — see the DEF-C-10
-  comment), silently turning `COMPUTE C = A * B` at early columns into
-  `COMPUTE C = A` — SHARED substrate, the Plutus line is equally
-  exposed (tracked in `lode/GAPS.md`); (ii) the emitter renders
-  `Divide` as `/`, but Compact 0.23 has no `/` operator — any DIVIDE
-  emits unparseable Compact today (no corpus witness); needs an
-  upstream idiom or a loud refusal at lowering.
+- **Incidental latent findings (recorded by FU2; both RESOLVED
+  2026-10-02 in the flip+verify campaign):** (i) RESOLVED (lexer fix,
+  user-directed) — `src/parser/lexer.mll` used to treat any `*`
+  beginning before column 20 as a comment start, silently turning
+  `COMPUTE C = A * B` at early columns into `COMPUTE C = A`. New rule
+  (dossier `lode/critical-review/lexer-star-comment-fix-2026-10-02/`,
+  controller-verified incl. an independent column matrix): `*` is a
+  comment ONLY as the first non-whitespace character of its line;
+  after any token it is ALWAYS `MULTIPLY`; a would-be trailing-comment
+  `*` fails the parse loudly. Tracked in `lode/GAPS.md` (RESOLVED);
+  (ii) RESOLVED (fail-closed)
+  2026-10-02 — the emitter used to render `Divide` as `/`, but Compact
+  0.23 has no `/` operator (any DIVIDE emitted unparseable Compact; no
+  corpus witness). Idiom check (lane dossier
+  `lode/critical-review/midnight-divide-fail-closed-2026-10-02/`):
+  compactc 0.31.1 rejects `/` (parse error) and has no division stdlib
+  call (div/divide/quotient/remainder/mod/udiv all unbound); a
+  witness-and-constrain gadget is expressible in principle but needs
+  pinned divide semantics + controller approval (proposed, not
+  implemented). Dynamic DIVIDE now refuses loudly at emission with
+  `MIDNIGHT-ARITH-002` (reason
+  `compact-binary-op-uint-arithmetic-not-expressible:divide`); constant
+  divides still fold to literals. Direct-route status, consistently:
+  source DIVIDE now refuses at lowering for BOTH routes (the lowering
+  runs before either backend's emission); the direct route's
+  `range-policy-not-pinned:divide` remains as defense-in-depth for
+  synthetic/direct-IR inputs.
 
 ## 9. Stateless (pure) circuits are platform-unprovable — OPEN (proven on preprod 2026-10-02)
 

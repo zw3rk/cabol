@@ -69621,6 +69621,156 @@ let midnight_fu2_compact_typing_tests =
     "FU2 AS keyword escaped" >:: test_fu2_as_keyword_escaped;
   ]
 
+(* DIVIDE fail-closed (CURRENT-LIMITATIONS §8 finding ii, 2026-10-02):
+   Compact 0.23 has no `/` operator and no division stdlib call, so a
+   dynamic DIVIDE refuses loudly at emission instead of producing
+   unparseable `.compact`. Constant divides still fold to literals. *)
+
+let divide_dynamic_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DIVIDE-DYNAMIC.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 C PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 A PIC 9.
+   05 B PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING A B.
+COMPUTE C = A / B.
+    GOBACK RETURNING C.
+END CONTRACT DIVIDE-DYNAMIC.
+|}
+
+let divide_const_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DIVIDE-CONST.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 C PIC 9 VALUE 0.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+COMPUTE C = 8 / 2.
+    GOBACK RETURNING C.
+END CONTRACT DIVIDE-CONST.
+|}
+
+let divide_refusal_reason =
+  "compact-binary-op-uint-arithmetic-not-expressible:divide"
+
+let test_divide_dynamic_refused _ =
+  let program =
+    parse_source ~filename:"divide_dynamic.cabol" divide_dynamic_source
+  in
+  (* The refusal fires while lowering builds the compact strings (the
+     op renderers run during lowering, not only in Compact_gen.render),
+     so the whole lower+render pipeline is wrapped: either stage must
+     refuse with the reason — never emit `/`. *)
+  (match
+     try
+       let ir = Cabol_midnight.Midnight_ir.lower_program program in
+       Ok (Cabol_midnight.Compact_gen.render ir)
+     with Failure msg -> Error msg
+   with
+  | Ok compact ->
+      assert_failure
+        ("dynamic DIVIDE must refuse at emission, rendered: " ^ compact)
+  | Error msg ->
+      assert_contains "refusal names MIDNIGHT-ARITH-002" "MIDNIGHT-ARITH-002"
+        msg;
+      assert_contains "refusal pins the exact reason" divide_refusal_reason
+        msg)
+
+let test_divide_no_compact_written _ =
+  List.iter
+    (fun backend_mode ->
+      let program =
+        parse_source ~filename:"divide_dynamic.cabol" divide_dynamic_source
+      in
+      let dir = make_temp_dir "cabol_midnight_divide_refused" in
+      (match
+         try
+           Ok
+             (Cabol_midnight.Backend.compile_to_directory
+                ~invoke_toolchain:false ~backend_mode ~output_dir:dir program)
+         with
+         | Failure msg -> Error msg
+         | e -> Error (Printexc.to_string e)
+       with
+      | Ok _ -> assert_failure "dynamic DIVIDE compile must raise"
+      | Error msg ->
+          assert_contains "compile refusal pins the reason"
+            divide_refusal_reason msg);
+      assert_bool "no contract.compact artifact is emitted"
+        (not (Sys.file_exists (Filename.concat dir "contract.compact"))))
+    [
+      Cabol_midnight.Backend.Official_direct_zkir;
+      Cabol_midnight.Backend.Compact_managed_zkir;
+    ]
+
+let test_divide_const_folds _ =
+  let compact =
+    fu2_compact_of_source ~filename:"divide_const.cabol" divide_const_source
+  in
+  assert_not_contains "folded divide emits no bare /" " / " compact;
+  assert_contains "8 / 2 folds to the literal 4" "4" compact
+
+let test_divide_no_bare_slash_in_corpus _ =
+  let golden_root = project_file "test/golden/midnight" in
+  let families =
+    Sys.readdir golden_root |> Array.to_list |> List.sort String.compare
+    |> List.filter (fun entry ->
+           Sys.file_exists
+             (Filename.concat (Filename.concat golden_root entry)
+                (entry ^ ".cabol")))
+  in
+  assert_bool "expected golden families on disk" (families <> []);
+  List.iter
+    (fun name ->
+      let program = parse_midnight_golden name (name ^ ".cabol") in
+      (* Lowering itself runs the op renderers, so a dynamic DIVIDE
+         refuses here rather than in Compact_gen.render — wrap both. *)
+      (match
+         try
+           let ir = Cabol_midnight.Midnight_ir.lower_program program in
+           let has_errors =
+             List.exists
+               (fun (d : Cabol_midnight.Midnight_ir.diagnostic) ->
+                 d.severity = Cabol_midnight.Midnight_ir.Error)
+               ir.Cabol_midnight.Midnight_ir.diagnostics
+           in
+           (* Families with lowering errors produce no .compact through
+              the real path; only clean lowers must render slash-free. *)
+           if has_errors then Ok None
+           else Ok (Some (Cabol_midnight.Compact_gen.render ir))
+         with Failure msg -> Error msg
+       with
+      | Error msg ->
+          assert_contains
+            (name ^ ": render must only refuse with ARITH-002")
+            "MIDNIGHT-ARITH-002" msg
+      | Ok None -> ()
+      | Ok (Some compact) ->
+          assert_not_contains (name ^ ": no bare / operator") " / " compact))
+    families
+
+let midnight_divide_fail_closed_tests =
+  [
+    "DIVIDE dynamic refused with reason" >:: test_divide_dynamic_refused;
+    "DIVIDE compile writes no .compact" >:: test_divide_no_compact_written;
+    "DIVIDE const folds to literal" >:: test_divide_const_folds;
+    "DIVIDE no bare slash in corpus" >:: test_divide_no_bare_slash_in_corpus;
+  ]
+
 (* R7-FOLLOWUP (FU1): SSA value-versioning for reassigned Working
    names. The draft threads one wire per assignment generation:
    <name>@v<N> for versions 1..K, the base row keeping version 0
@@ -73543,6 +73693,7 @@ let suite =
          >::: midnight_mzk_r_readiness_tests;
          "loop temp wiring (MZK-O R7)" >::: midnight_mzk_o_r7_tests;
          "checked Uint casts (FU2)" >::: midnight_fu2_compact_typing_tests;
+         "DIVIDE fail-closed" >::: midnight_divide_fail_closed_tests;
          "SSA value wires (FU1)" >::: midnight_fu1_value_wires_tests;
          "R7 guard-range" >::: midnight_guard_range_tests;
          "flip default direct" >::: midnight_flip_default_tests;

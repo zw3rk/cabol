@@ -1180,11 +1180,34 @@ let target_allows_dynamic_source declarations = function
   | OpQualifiedArray _ -> false
   | _ -> true
 
+(* DIVIDE fail-closed (CURRENT-LIMITATIONS §8 finding ii, 2026-10-02):
+   Compact 0.23 (pinned compactc 0.31.1, language 0.23.0) has NO `/`
+   operator — compactc rejects it with a parse error whose
+   expected-token list is [|| && == != as + - * [ . ? = += -= < <= >=
+   > ( {] — and NO division stdlib call (div/divide/quotient/remainder/
+   mod/udiv all unbound). Rendering `/` would be unparseable output,
+   so emission refuses LOUDLY with the named reason instead, mirroring
+   the direct route's range-policy-not-pinned:divide honesty shape.
+   Constant divides never reach here: the static paths fold them to
+   literals first. (A witness-and-constrain gadget is expressible in
+   principle but needs pinned divide semantics + controller approval —
+   proposed in the lane dossier, NOT implemented.) *)
+let divide_not_expressible =
+  "MIDNIGHT-ARITH-002: DIVIDE is not expressible in Compact 0.23 \
+   (reason compact-binary-op-uint-arithmetic-not-expressible:divide): \
+   the pinned toolchain (compactc 0.31.1, language 0.23.0) has no `/` \
+   operator and no division stdlib call. Rewrite the computation to \
+   avoid division."
+
 let rec compact_of_arithmetic_expr declarations = function
   | AEOperand op -> compact_of_operand declarations op
   | AEBinary (left, op, right) ->
       let op =
-        match op with Add -> "+" | Subtract -> "-" | Multiply -> "*" | Divide -> "/"
+        match op with
+        | Add -> "+"
+        | Subtract -> "-"
+        | Multiply -> "*"
+        | Divide -> failwith divide_not_expressible
       in
       Printf.sprintf "(%s %s %s)"
         (compact_of_arithmetic_expr declarations left.node)
@@ -3866,7 +3889,7 @@ let dynamic_loop_arithmetic_op_to_compact = function
   | Add -> "+"
   | Subtract -> "-"
   | Multiply -> "*"
-  | Divide -> "/"
+  | Divide -> failwith divide_not_expressible
 
 let rec dynamic_loop_guarded_arithmetic_expression env declarations loc active
     arith =
@@ -8696,7 +8719,7 @@ let arithmetic_op_to_compact = function
   | Add -> "+"
   | Subtract -> "-"
   | Multiply -> "*"
-  | Divide -> "/"
+  | Divide -> failwith divide_not_expressible
 
 let rec compact_of_arithmetic_expr_static env declarations expr =
   match static_integer_of_arithmetic_now env declarations expr with
