@@ -1,0 +1,8 @@
+# artifact digests (sha256)
+2f084eb2a76159c5d643a0d4c42cb0a457b89b793707b88643cd16d3ee69a969  build/midnight-onchain-r7/pkg-minor0/contract/index.js
+2f084eb2a76159c5d643a0d4c42cb0a457b89b793707b88643cd16d3ee69a969  build/midnight-onchain-r7/pkg-default/contract/index.js
+95f8a2ce517a8f6b4d34bc62c7963b16bbd597b1c24d0e7e241810cd565a9e96  build/midnight-onchain-r7/zkconfig/zkir/run.bzkir
+29d6ee408eff4a65e1a3a831f523bda6d44d60b890975b56212a93b0ed6b5344  build/midnight-onchain-r7/zkconfig/keys/run.prover
+483f59e305f247fd7e0642a59abf3cc82a26f5dd395a911a1cdd7fbaaa161d20  build/midnight-onchain-r7/zkconfig/keys/run.verifier
+d8ffa7027ed52091011bef8bd714b7b3a9a6997e40449456ec94fe13edb63837  build/midnight-onchain-r7/pkg-minor0/direct-zkir/official-text/run.ir-source-v2.zkir
+d8ffa7027ed52091011bef8bd714b7b3a9a6997e40449456ec94fe13edb63837  /Users/angerman/Projects/zw3rk/cabol/build/midnight-r7-guard-range/keys/r7_dyn_until.zkir

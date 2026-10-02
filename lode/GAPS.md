@@ -1,3 +1,32 @@
+## 2026-10-02 Midnight backend marks platform-unprovable pure circuits provable — OPEN
+
+- **HIGH (artifact soundness, Midnight backend):** for a circuit with
+  no ledger interactions (stateless/pure), the backend emits exec-ready
+  `provableCircuits={...}`, IrSource Ready status, and keygen-able text
+  IR — artifacts that claim provability the platform denies. Proven on
+  preprod 2026-10-02 (flip+verify campaign LANE 3, dossier
+  `lode/critical-review/midnight-onchain-r7-native-2026-10-02/`,
+  controller-verified incl. independent indexer re-query): the
+  512-unrolled `r7_dyn_until` package deployed `SucceedEntirely`
+  (block 2800696, VKs 3-way match) but the first call can never prove —
+  proof-server 8.0.3 `/check` 400 `Public transcript input mismatch
+  expected=None computed=Some(..)`, deterministic. Mechanism: zkir
+  public-input consumption (`declare_pub_input` + `pi_skip`)
+  cross-checks against preimage `public_transcript_inputs`
+  (`zkir/src/ir_vm.rs:425-449`), and transcript entries arise only from
+  ledger transcript ops (`ledger/src/construct.rs:527-541`) — a
+  stateless circuit's transcript is always empty. compactc 0.31.1
+  refuses this class at compile time (`"pure": true, "proof": false`,
+  no zkir/keys emitted); keygen success ≠ provability.
+  The fail-closed per-compile gate (`official_direct_success`) does not
+  cover the gap: its key link passes (keygen is pure crypto) and
+  unprovability only manifests at `/check`.
+- **Fix shape (not implemented):** refuse keys / mark non-provable at
+  compile time for circuits with no transcript-producing operations
+  (compactc parity), so the failure surfaces at compile time instead of
+  `/check` time. Controller-owned; a lane is expected to be scheduled.
+- Also recorded as `lode/CURRENT-LIMITATIONS.md` §9.
+
 ## 2026-10-01 property harness — generated-model-positive-renderers midnight LENGTH OF expectation fails at default seed — OPEN
 
 - **MEDIUM (test tooling, correctness-suspect):**

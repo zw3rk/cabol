@@ -1,0 +1,3 @@
+r7_dyn_until keys: bzkir 25103 B, prover 16914526 B, verifier 1351 B; k=16, rows=48229
+text IR: 6172 lines, minor 0
+R7 preprod deploy: contract d5e2efe65ee0ce9d3e5adbbbdc73ce1f0a44b30e32c10218e63b5dd788779106, tx 003762e7b7e30d8a4a8513e2e2ee457ef9aefbb5cd6a61fe18c82ab85267a79f73, block 2800696, SucceedEntirely

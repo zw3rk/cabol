@@ -367,12 +367,55 @@ both defects midnight-local. Two follow-ups were filed; their state now:
   emits unparseable Compact today (no corpus witness); needs an
   upstream idiom or a loud refusal at lowering.
 
+## 9. Stateless (pure) circuits are platform-unprovable — OPEN (proven on preprod 2026-10-02)
+
+Proven on-chain by the flip+verify campaign's R7 native lane (dossier
+`lode/critical-review/midnight-onchain-r7-native-2026-10-02/`,
+controller-verified incl. independent indexer re-query). The
+512-unrolled `r7_dyn_until` package DEPLOYS cleanly on preprod
+(contract `d5e2efe6…9106`, block 2800696, `SucceedEntirely`, VKs match
+deploy/zkconfig/indexer 3-way) — but its first call can never prove:
+proof-server 8.0.3 `/check` 400s deterministically with `Public
+transcript input mismatch expected=None computed=Some(..)`.
+
+**Mechanism** (source-cited to the pinned upstream): every zkir
+public-input consumption (`declare_pub_input` + `pi_skip`)
+cross-checks the consumed input against the preimage's
+`public_transcript_inputs` (`zkir/src/ir_vm.rs:425-449`); transcript
+entries arise ONLY from ledger transcript ops
+(`ledger/src/construct.rs:527-541`). A circuit with no ledger
+interactions produces an empty transcript, so its inputs can never
+match — and outputs fail symmetrically (`Popeq`-derived). compactc
+0.31.1 agrees with the platform's verdict: the equivalent pure Compact
+circuit compiles to `"pure": true, "proof": false` with NO zkir/keys
+emitted. Forcing keys anyway (native `zkir compile` succeeds — keygen
+is pure crypto) yields artifacts the proof server rejects at `/check`:
+**keygen success does not imply provability.**
+
+**Consequences.** (a) The R7 loop families are all stateless, so no R7
+on-chain call demo is possible on ANY route; a demo needs a loop
+family WITH ledger effects (none exists in the corpus yet — future
+work). (b) **CABOL backend soundness gap (controller-owned, OPEN,
+tracked in `lode/GAPS.md`):** the backend emits exec-ready
+`provableCircuits={run}`, IrSource Ready status, and keygen-able text
+IR for circuits the platform cannot prove, instead of refusing à la
+compactc's `pure/proof:false`. The fail-closed per-compile gate does
+not cover this — its key link passes and unprovability only manifests
+at `/check` time. Fix shape (not implemented): refuse keys / mark
+non-provable at compile time for circuits with no transcript-producing
+operations.
+
 ---
 
 **Summary:** everything implementable against the pinned, stable,
 existing Midnight toolchain is implemented and gated. The only true
 feature hole is map membership proofs, and that hole is upstream's — the
-instruction does not exist in any pinned ZKIR tree. All R7 follow-up
+instruction does not exist in any pinned ZKIR tree. A second
+platform-class constraint is now proven (§9): stateless circuits are
+unprovable by design on both routes (compactc agrees), and CABOL's
+backend should refuse them at compile time instead of emitting
+unprovable proving artifacts (open soundness gap, `lode/GAPS.md`).
+All R7 follow-up
 defects are now resolved (§8: value wires SSA-versioned; Uint arithmetic
 typed with checked casts; guard-trap promoted to genuine IrSource
 asserts with the Uint-add range policy pinned exact-or-abort — the R7
