@@ -402,8 +402,23 @@ FLIP (2026-10-02, user-directed "Flip; then verify/confirm!", dossier
 `midnight-flip-default-direct-2026-10-02/`): default Midnight backend
 is now `official-direct-zkir` (`backend.ml:87`); `compact-managed-zkir`
 stays selectable and unchanged as the reference route; fail-closed
-per-compile gate unchanged. Second-family parity (flip gate b) runs
-post-flip as the verify/confirm leg.
+per-compile gate unchanged. Second-family parity (flip gate b) ran
+post-flip as the verify/confirm leg (dossier
+`midnight-gateb-parity2-2026-10-02/`, controller-verified): PARITY
+HOLDS on `disclosed_scalar_ledger_write` through the full devnet
+protocol, direct leg compiled with no flag (flipped default exercised
+end-to-end); 0.092% set-42 fee delta fully reduced to tx-size variance
+(exact size→fee mapping, stronger than Lane V's bound); reject/witness
+rows honestly N/A (family admits none, Lane V coverage cited).
+R7-on-preprod native leg (dossier `midnight-onchain-r7-native-2026-10-02/`,
+controller-verified incl. indexer re-query): honest STOP — deploy of
+the 512-unrolled `r7_dyn_until` package SUCCEEDED on preprod (contract
+`d5e2efe6…9106`, block 2800696, VKs 3-way match) but the call can
+never prove: stateless circuits are platform-unprovable (zkir public
+inputs require transcript entries that only ledger ops produce;
+compactc 0.31.1 agrees — `"pure": true, "proof": false`, no keys).
+Recorded as a current limitation + a controller-owned backend
+soundness gap (emit proving artifacts only for provable circuits).
 
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
