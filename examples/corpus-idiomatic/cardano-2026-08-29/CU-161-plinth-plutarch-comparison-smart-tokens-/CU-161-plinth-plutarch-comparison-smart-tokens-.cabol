@@ -66,7 +66,8 @@
       *     sha256 48cb823e1e971c8517a4c5cf2ccece73e9ee9c21880f2d6
       *     91f7b4c5307f63fb8; cross-file pin, disclosed).
       *   - DirectorySetNode = Constr 0 [key, next,
-      *     transferLogicScript, issuerLogicScript] (snapshot
+      *     transferLogicScript, issuerLogicScript,
+      *     globalStateCS] (snapshot
       *     sibling src/SmartTokens/Types/PTokenDirectory.hs:196-206,
       *     sha256 8d729d132a081f0c47c04eed3e0bf93abd59a24e0caa78d6
       *     4396c7ec0983448e; cross-file pin, disclosed).
@@ -190,7 +191,10 @@
       * ScriptContext field); EVALUATE MATCHING with mixed
       * PIC/DATA binds (the CU-055 mixed-bind list applied to the
       * snapshot-pinned redeemer shapes); the CU-115 walk idiom
-      * applied to the reference-inputs position.
+      * applied to the reference-inputs position; MAP-OF DATA TO
+      * INTEGER/DATA key typing (parser.mly map_type DATA; prior
+      * accepted artifacts typed only BYTESTRING keys, CU-084) —
+      * the post-lock re-gate must confirm this spelling.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -260,7 +264,7 @@
              03 FILLER         USAGE DATA. *> inputs (walk — gap)
       *       reference inputs: the directory-node positional leg
       *       below; the params locator is a gap (banner).
-             03 FILLER         USAGE DATA. *> reference inputs
+             03 TX-REF-INPUTS    USAGE DATA. *> reference inputs
              03 FILLER         USAGE DATA. *> outputs (gaps)
              03 FILLER         USAGE DATA. *> fee
       *    TxInfo mint (position 4): consumed only by the mint

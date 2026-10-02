@@ -117,8 +117,12 @@
 / consumer; no surrogate is fabricated for either (the CU-025/CU-061
 / posture). The validator carries no parameters (KRD-19(3) does not
 / arise). Arrangement: the kernel-records-plus-exported-entry
-/ composition follows the accepted CU-165 wave record; the export is
-/ the file's last form (KRD-01, KRD-03).
+/ composition follows the W7 wave convention (CU-165/CU-161,
+/ disclosed there as novel and under review — no accepted karda
+/ artifact to date combines the two); its constituents are accepted
+/ precedent: kernel records per CU-162 (W5 ACCEPT) and the
+/ fail-closed 0b exported policy per CU-164 (W1 r2 ACCEPT); the
+/ export is the file's last form (KRD-01, KRD-03).
 
 imports:`PlutusV3`StakeDatumV1;
 

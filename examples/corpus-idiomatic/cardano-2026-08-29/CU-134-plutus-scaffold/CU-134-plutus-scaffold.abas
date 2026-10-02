@@ -102,7 +102,7 @@
 ' accepts all spends, and both mint policies are minting-purpose
 ' scripts no spending validator can stand in for.
 
-CONTRACT FamilyExampleContracts
+CONTRACT FamilyPasswordCheck
 TARGET PlutusV3
 
 VALIDATOR PasswordCheck

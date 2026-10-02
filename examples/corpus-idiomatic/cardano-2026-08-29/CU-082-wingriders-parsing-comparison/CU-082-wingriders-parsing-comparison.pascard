@@ -16,8 +16,10 @@
    parsing-education pool spending validator (validators/pool.ak:19-37)
    under the locked PasCard surface, spending purpose, shell 2 of
    style-guide PAS-17 (params before purpose, no era clause; the
-   CU-110/CU-044 pool-validator shape: action enum + FC05 case
-   dispatch). The pinned file carries exactly one validator,
+   CU-110/CU-044 pool-validator shell - no action enum or case
+   dispatch is rendered, none being formable for this source's
+   single-constructor redeemer without fabricating constructors, the
+   CU-124 route). The pinned file carries exactly one validator,
    parameterized on PoolConfig (types.ak:6-15 - validity_policy_id,
    staking_rewards_policy_id, enforced_script_output_datum_hash,
    treasury_holder_script_hash); the repo's companion request
@@ -61,14 +63,18 @@
 
    Expressed subset. The purpose leg becomes the `purpose spending`
    clause - a non-spending invocation never reaches a purpose-spending
-   program (the CU-112/CU-107 structural form). Redeemer ABI
-   preserved in source declaration order (PAS-18): PoolRedeemer's
-   single constructor Evolve is declared `(Evolve)` and binds
-   Constr 0; the one-arm case rejects any undeclared redeemer - the
-   structural counterpart of the source's
-   `expect pool_redeemer: PoolRedeemer = redeemer` downcast
-   (pool.ak:29). The request_indices payload has no constructor-
-   payload form (PAS-15(3)) and the branch carries no policy.
+   program (the CU-112/CU-107 structural form). Redeemer ABI not
+   carried: PoolRedeemer (types.ak:18-20) is a single-constructor
+   enum, so no case dispatch is formable without fabricating
+   constructors the source does not declare (PAS-18; the CU-124
+   record for this same one-constructor source shape) - the Constr-0
+   decode gate, the source's `expect pool_redeemer: PoolRedeemer =
+   redeemer` downcast plus `let Evolve { request_indices }`
+   destructuring (pool.ak:29-30), is inexpressible and stays
+   unrendered. The request_indices payload has no constructor-payload
+   form (PAS-15(3)), and the redeemer stays unconstrained:
+   non-Evolve (non-Constr-0) redeemers, which the source's downcast
+   rejects, pass here.
 
    Every policy demand is below the expressive subset. The
    index-addressed input selection (list.map/list.at, pool.ak:62-69),
@@ -115,31 +121,26 @@
    have no statement forms here (a failed require aborts; no reject
    channel, PAS-07) and are dropped.
 
-   Posture: bare accept in the sole branch, documented fail-open
-   (PAS-19(c), the CU-084/CU-110/CU-044 precedents) - a recorded
-   deviation, not a silence; the whole policy is inexpressible, so
-   review sets the posture. Net acceptance relation vs the source, on
-   the artifact's decodable redeemer domain: weaker. Every
-   Evolve-decoded spending execution is accepted - the artifact adds
-   no datum, index, output, value, hash, deadline or action
+   Posture: bare accept, documented fail-open (PAS-19(c), the
+   CU-084/CU-110/CU-044 precedents) - a recorded deviation, not a
+   silence; the whole policy is inexpressible, so review sets the
+   posture. Net acceptance relation vs the source: weaker - every
+   spending execution is accepted - the artifact adds no datum,
+   index, output, value, hash, deadline, redeemer or action
    constraint - and source-rejected executions pass here: missing or
    malformed pool datums, duplicated request indices, empty request
    sets, out-of-range indices, mis-addressed or mis-sized
    compensations, deadline violations, A/B asset mismatches, wrong
    compensation datums, foreign treasury extractions, unreturned or
    duplicated staking-reward tokens, and missing oil. Non-Evolve
-   (non-Constr-0) redeemers reject here - aligned with the source's
-   downcast. *)
+   (non-Constr-0) redeemers pass here too - no decode gate is
+   carried, widening the relation beyond the earlier Evolve-only
+   domain. *)
 
 
 program WingridersParsingComparison;
 params Context
 purpose spending
-type PoolRedeemer = (Evolve);
 begin
-  case Context.Redeemer of
-  Evolve: begin
-    accept
-  end
-  end
+  accept
 end.

@@ -53,11 +53,18 @@ Family CU-163 Crowdfund: the seungheonoh/plinth-plutarch-comparison
     so its negation is the inclusive t >= deadline and spells
     StartsAtOrAfter (PAS-16: the source helper composition decides; the
     same-subject CU-011 Aiken template spelled StartsAfter because its
-    vodka valid_after is strict — different helper, different fence). One
-    corner recorded: a non-finite validity lower bound makes
+    vodka valid_after is strict — different helper, different fence). Two
+    corners recorded: a non-finite validity lower bound makes
     mustStartBeforeTimeout False and the source PASSES Withdraw/Reclaim,
     while this surface's StartsAtOrAfter rejects non-finite lower bounds —
-    on that corner the artifact is stricter than the source.
+    on that corner the artifact is stricter than the source. Open
+    validity lower bound: the source helper reads the raw Finite limit t
+    closure-blind (Crowdfund.hs:118-124), so Withdraw/Reclaim accept iff
+    t >= deadline; this surface's StartsAtOrAfter uses the effective
+    endpoint (open t → t+1, kernel interval semantics), so at an open
+    lower bound with limit exactly deadline-1 the artifact accepts where
+    the source rejects — fail-open by one tick on the open-bound class
+    (the CU-112 pascard corner). Exact for closed finite lower bounds.
 
     Dropped as capability gaps. Donate (:182-242): every leg is below the
     surface — the exactly-one-contract-output and continuing-output scan
@@ -72,8 +79,9 @@ Family CU-163 Crowdfund: the seungheonoh/plinth-plutarch-comparison
     PAS-13/PAS-15(3)); and the ADA conservation leg (:230-233 — no Value
     operations). Donate is therefore a documented fail-open bare accept
     (PAS-19(c); the CU-005 Bid / CU-011 Donate posture). Reclaim's
-    signer-must-be-a-donor gate (:281-283, PNothing -> False) drops
-    fail-closed, and its two arms (:288-316 — one output carrying the
+    signer-must-be-a-donor gate (:281-283, PNothing -> False) is
+    fail-closed in the source and drops (fail-open past the fence), and
+    its two arms (:288-316 — one output carrying the
     filterOutKey-updated ledger and outADA == inADA - withdrawAmount, or
     zero outputs) are inexpressible whole. The validator preamble's
     integrity check ledger-sum == ADA-in-contract-inputs (:335-339) and
@@ -88,10 +96,10 @@ Family CU-163 Crowdfund: the seungheonoh/plinth-plutarch-comparison
     legs; Reclaim keeps only the deadline fence and loses the
     donor-membership gate, so past the fence any Reclaim-labeled spend
     passes. The guards that remain are fail-closed: a spend missing the
-    recipient signature (Withdraw) or starting before the deadline
-    (Withdraw/Reclaim) aborts. The comparison-harness and off-chain
-    plumbing around the pinned file are host-side effects, not on-chain
-    policy — not translated (A7).
+    recipient signature (Withdraw) or starting before the deadline on a
+    closed lower bound (Withdraw/Reclaim) aborts. The comparison-harness
+    and off-chain plumbing around the pinned file are host-side effects,
+    not on-chain policy — not translated (A7).
 
 *)
 

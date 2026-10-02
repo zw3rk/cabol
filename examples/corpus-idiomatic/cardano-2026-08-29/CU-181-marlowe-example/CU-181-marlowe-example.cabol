@@ -1,6 +1,6 @@
       * unit-id: CU-181-marlowe-example
       * corpus-row: CC-0181
-      * source-repo: https://github.com/marlowe-lang/marlowe-cardano
+      * source-repo: marlowe-lang/marlowe-cardano
       * source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
       * source-path: marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs
       * source-sha256: 3b510887c5c9621278169f5c2b8ba8c8f1218358f06cbac0f001d4f995f6c0f7

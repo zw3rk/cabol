@@ -80,7 +80,14 @@
 % Withdraw/Reclaim arm is pnot over that same test (:257-258, 285-286) -
 % the total-order complement of a strict numeric comparison - spelled
 % From >= Deadline (the CU-164 complement practice; the CU-112 inclusive
-% family shape).
+% family shape). Open-bound corner (the CU-112 disclosure): an open lower
+% bound carries no closure flag the source reads (Crowdfund.hs:121), and
+% tx_validity_start/2 maps an open lower bound L to L+1 (LD-D1), so the
+% Withdraw leg accepts open@(deadline-1), which the source's raw-t
+% pnot(t < deadline) rejects - a 1 ms boundary slack inherent to the
+% locked surface, which exposes no closed/open distinction (CLG-07,
+% CLG-15). A strict From > Deadline is NOT the fix: it would falsely
+% reject closed@deadline, which the source accepts (the CU-112 ground).
 %
 % Redeemer: Donate is payload-bearing (amount, donor;
 % Types/CrowdfundState.hs:44-48, 110-114) and the payload is unreachable on
@@ -139,7 +146,9 @@
 % Net acceptance relation (CLG-17): neither weaker nor stronger than the
 % source overall. The Withdraw leg is strictly wider (it drops the map-sum
 % goal gate and the umbrella conservation gate while keeping the recipient
-% signature and the post-deadline fence); Donate and Reclaim always reject
+% signature and the post-deadline fence; and it accepts open@(deadline-1),
+% which the source rejects - the open-bound slack recorded at the clock
+% pin); Donate and Reclaim always reject
 % where the source conditionally accepts - strictly narrower. Recorded for
 % the record: on a non-finite validity lower bound the source's pnot turns
 % pmustStartBeforeTimeout's False into True (:124, 257-258, 285-286) and can

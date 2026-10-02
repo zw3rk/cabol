@@ -48,11 +48,11 @@
       * ScriptInfo]; SpendingScript = Constr 1 [TxOutRef, Maybe
       * Datum]; TxInfo 16 fields (inputs 0, outputs 2, signatories
       * 8) — plutus_v3.ml; TxInInfo = Constr 0 [outRef, resolved],
-      * resolved = field 1 (transform_v3_helpers.ml:2266); TxOut =
+      * resolved = field 1 (transform_v3_helpers.ml:2236); TxOut =
       * Constr 0 [address, value, datum, referenceScript]
       * (plutus_v3.ml:141-145); OutputDatum inline = tag 2, datum
       * at field 0 (plutus_v3.ml:147-153); Extended NegInf/Finite/
-      * PosInf = tags 0/1/2 (plutus_v3.ml:118-121).
+      * PosInf = tags 0/1/2 (plutus_v3.ml:126-131).
       *
       * Own-input derivation (pfindOwnInput, 37-52): the source
       * scans txInfo inputs for the entry whose outRef equals the
@@ -166,16 +166,28 @@
       *   - the fence corners above (open-bound milliseconds,
       *     non-finite lower bound).
       *   - the pgetLovelace positional-vs-keyed reading.
+      *   - the wallet-remainder equality legs (donate
+      *     walletsUnchanged 214-216; reclaim continuing wallets
+      *     312-313) are order-insensitive bidirectional
+      *     containment walks; the source's pdata list equality
+      *     is order-sensitive (pfilterOutKey preserves order),
+      *     so on an adversarially reordered non-donor tail the
+      *     artifact accepts where the source rejects. No
+      *     lockstep ordered comparison is expressible here.
       * Net acceptance relation (CBL-28): on the shared spending
-      * domain the artifact is exact on every rendered leg (same
-      * checks, same sites, full-address census, exact wallet
-      * algebra); it is STRONGER at the walk ceilings, the
-      * malformed-shape rejects and the Donate open-bound corner
-      * and the Withdraw/Reclaim non-finite corner, and WEAKER at
-      * the Withdraw/Reclaim open-bound millisecond corner; on
-      * values whose first currency entry is not lovelace the
-      * census reading diverges in either direction. Neither
-      * weaker nor stronger overall is claimed.
+      * domain the artifact is exact on every rendered leg except
+      * the wallet-remainder order corner recorded above (same
+      * checks, same sites, full-address census; wallet algebra
+      * exact up to map-entry order); it is STRONGER at the walk
+      * ceilings, the malformed-shape rejects and the Donate
+      * open-bound corner and the Withdraw/Reclaim non-finite
+      * corner, and WEAKER at the Withdraw/Reclaim open-bound
+      * millisecond corner and on an adversarially reordered
+      * non-donor wallet tail (the containment walks accept
+      * where the source's order-sensitive list equality
+      * rejects); on values whose first currency entry is not
+      * lovelace the census reading diverges in either direction.
+      * Neither weaker nor stronger overall is claimed.
       *
       * Flagged for review (unexercised compositions of attested
       * forms): EVALUATE MATCHING binds into a MAP-OF-typed WS
@@ -712,7 +724,7 @@
                  END-PERFORM
                  IF WS-LK-FOUND IS LESS THAN 1
                     REJECT BECAUSE
-                       "CONTINUING WALLETS DROPPED A DONOR"
+                       "CONTINUING WALLETS GAINED AN UNKNOWN DONOR"
                  END-IF
                  IF WS-LK-MATCH-VAL IS NOT EQUAL TO WS-RK-VAL
                     REJECT BECAUSE
@@ -767,7 +779,7 @@
               END-PERFORM
               IF WS-LK-FOUND IS LESS THAN 1
                  REJECT BECAUSE
-                    "CONTINUING WALLETS DROPPED A DONOR"
+                    "CONTINUING WALLETS GAINED AN UNKNOWN DONOR"
               END-IF
               IF WS-LK-MATCH-VAL IS NOT EQUAL TO WS-RK-VAL
                  REJECT BECAUSE

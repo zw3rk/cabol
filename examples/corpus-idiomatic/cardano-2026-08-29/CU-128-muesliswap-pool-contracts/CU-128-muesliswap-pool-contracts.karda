@@ -51,12 +51,15 @@
 / reserve increases max 0 (new-old), feeNum = swapFee, feeDen = 10000,
 / the Uniswap Eq (11) fee the source cites); the output's script datum
 / (mustFindScriptDatum, OnChainUtils.hs:56-63, inline or hash-
-/ resolved) equals the input datum unchanged; the whole validity range
-/ is strictly after the swapper-license deadline (after 237; the
-/ deadline is bsToInteger, OnChainUtils.hs:79-86, of the token name of
-/ the single token under the swapper-license symbol on the input at
-/ redeemer index licenseIndex, licenseDeadline OnChainUtils.hs:88-97);
-/ and no transaction input is a batcher order (hasNoInputFromBatcher,
+/ resolved) equals the input datum unchanged; the swapper-license
+/ deadline (after 237; the deadline is bsToInteger,
+/ OnChainUtils.hs:79-86, of the token name of the single token under
+/ the swapper-license symbol on the input at redeemer index
+/ licenseIndex, licenseDeadline OnChainUtils.hs:88-97) is strictly
+/ later than the end of the validity range -- the whole validity
+/ window lies strictly before the deadline, so the license is
+/ unexpired throughout; and no transaction input is a batcher order
+/ (hasNoInputFromBatcher,
 / ConstantProductPool/Utils.hs:76-86: no input whose inline datum
 / decodes to an OrderDatum with odScriptVersion == "MuesliSwap_AMM",
 / BatchOrder/Types.hs:60-62).
@@ -65,8 +68,10 @@
 / conjuncts at 382-390): the same assertPoolValue shape; the batcher
 / address carried by the redeemer is a key-hash address that signs the
 / transaction (toPubKeyHash at 334-336, else error; elem signatories);
-/ the validity range is strictly after the batcher-license deadline
-/ (same licenseDeadline scheme); NFT equal, factory 1/1 as above; the
+/ the batcher-license deadline is strictly later than the end of the
+/ validity range -- the whole validity window lies strictly before
+/ the deadline, so the license is unexpired throughout (same
+/ licenseDeadline scheme); NFT equal, factory 1/1 as above; the
 / minted LP quantity equals the liquidity delta
 / totalLiquidityOut - totalLiquidityIn between the datums (326, 388);
 / the folded order application reproduces the observed transition
@@ -106,8 +111,10 @@
 / redeemer is boundary-invisible: no redeemer reaches the policy
 / (KRD-15(4), (6)), so both legs are unreachable, and a redeemer-blind
 / policy is sound only if it holds for every redeemer the transaction
-/ could carry. The legs have disjoint obligations with no common
-/ conjunct beyond what the boundary already owns, and every leg needs
+/ could carry. The two legs share the value-shape, NFT-continuity and
+/ factory-1/1 conjuncts, and every such shared conjunct needs the
+/ unsanctioned input/output/value-traversal views (KRD-15(5)); beyond
+/ them the legs' obligations are disjoint, and every leg needs
 / unsanctioned views end to end: the input/output/value traversals,
 / per-asset quantity reads, the flattened value-shape census, the own-
 / output scan, and the output-datum reads (KRD-15(5)); the tx mint
@@ -161,8 +168,12 @@
 imports:`PlutusV3`PoolDatumV1;
 
 / Pure business logic receives checked TxInfo and PoolDatum values.
-/ The source's two redeemer legs have disjoint obligations with no
-/ common conjunct, so no rule is stated and every spend rejects.
+/ The source's two redeemer legs share the value-shape, NFT-
+/ continuity and factory-1/1 conjuncts, and every such shared
+/ conjunct needs the unsanctioned input/output/value-traversal views
+/ (KRD-15(5)); beyond them the legs' obligations are disjoint, and no
+/ expressible [tx;datum] leg states any of the source's rules, so no
+/ rule is stated and every spend rejects.
 poolLogic:{[tx;datum]
   / DirectSwap obligations (OnChain.hs:229-238): the pool output's
   / value has the exact flattened shape assertPoolValue requires,
@@ -176,18 +187,23 @@ poolLogic:{[tx;datum]
   / reserves positive, inA/inB the clamped increases max 0 (new-old),
   / feeNum = swapFee, feeDen = 10000 (207-224); the output's script
   / datum equals the input datum unchanged (mustFindScriptDatum,
-  / OnChainUtils.hs:56-63); the whole validity range is strictly after
-  / the swapper-license deadline -- the big-endian integer decoded
-  / from the token name of the single token under the swapper-license
-  / symbol on the input at redeemer index licenseIndex
-  / (licenseDeadline + bsToInteger, OnChainUtils.hs:88-97, 79-86; the
-  / source's `after` fence is strict, KRD-16); and no input is a
+  / OnChainUtils.hs:56-63); the swapper-license deadline -- the
+  / big-endian integer decoded from the token name of the single
+  / token under the swapper-license symbol on the input at redeemer
+  / index licenseIndex (licenseDeadline + bsToInteger,
+  / OnChainUtils.hs:88-97, 79-86) -- is strictly later than the end
+  / of the validity range; the whole validity window lies strictly
+  / before the deadline, so the license is unexpired throughout (the
+  / source's `after` fence is strict --
+  / PlutusLedgerApi/V1/Interval.hs:429-431); and no input is a
   / batcher order (hasNoInputFromBatcher: no OrderDatum input with
   / odScriptVersion == "MuesliSwap_AMM", Utils.hs:76-86).
   / ApplyPool obligations (OnChain.hs:382-390): the same value shape;
   / the redeemer-carried batcher address is a key hash that signs the
-  / transaction (334-336); the validity range is strictly after the
-  / batcher-license deadline (same scheme); NFT equal, factory 1/1;
+  / transaction (334-336); the batcher-license deadline is strictly
+  / later than the end of the validity range -- the whole validity
+  / window lies strictly before the deadline, so the license is
+  / unexpired throughout (same scheme); NFT equal, factory 1/1;
   / the minted LP quantity equals totalLiquidityOut - totalLiquidityIn
   / (326, 388); the folded order application reproduces the observed
   / transition -- pair user inputs (not the pool input, not from the

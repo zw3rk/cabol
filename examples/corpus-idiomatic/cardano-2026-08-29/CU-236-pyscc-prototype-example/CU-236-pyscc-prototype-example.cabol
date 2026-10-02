@@ -28,8 +28,11 @@
       * Purpose (A9): spending — the validator carries the
       * datum-bearing three-argument signature (datum, redeemer,
       * context) of the opshin lineage, the one purpose whose
-      * script receives a datum (the pyscc prelude models
-      * Spending = Constr 0 [tx_out_ref], prelude.py:150-151).
+      * script receives a datum (the pyscc prelude models a
+      * Spending purpose carrying the spent TxOutRef,
+      * prelude.py:150-151; ScriptPurpose union at
+      * prelude.py:162 assigns the pinned file's classes no
+      * explicit constructor index).
       * Per CBL-04 the TAG 1 on SPENDING-INFO is the one purpose
       * declaration on this surface; no SCRIPT-PURPOSE sentence
       * accompanies the tagged LINKAGE.

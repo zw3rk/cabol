@@ -51,7 +51,7 @@
       * < 0, with the ptryFrom wrapper at 57-59) and
       * mkPasswordValidator/pmkPasswordValidator (66-85, a
       * spending validator checking psha3_256 pw == pwHash over a
-      * plaintext password datum, which the source itself flags
+      * plaintext password redeemer, which the source itself flags
       * 61-65 as never safe to deploy). One LINKAGE boundary
       * declares exactly one ScriptInfo constructor (LD-C3:
       * MINTING-INFO TAG 0 is the one purpose declaration; no

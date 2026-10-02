@@ -280,7 +280,7 @@ selected_upgrade_protocol(Action) :-
 % UpgradeProtocol (source lines 538-541), expressible subset: the
 % pubkey-credential arm of owner_signed_tx (util.py:143-150) over the
 % state datum's params.upgrade_approval. The head decomposes the params
-% to the twelfth field; the other eleven params fields and the five
+% to the ninth field; the other eleven params fields and the five
 % remaining state fields stay named ignores, each checked completely by
 % its enclosing schema (LD-D1, CLG-04, CLG-05). The script-credential
 % arm is dropped (see header).

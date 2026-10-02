@@ -180,7 +180,7 @@
    above).
 
    Net acceptance relation against the source, on the artifact's
-   redeemer ABI (PAS-19): weaker, with one incommensurable axis.
+   redeemer ABI (PAS-19): neither weaker nor stronger in general.
    Weaker: every arm drops its upper-bound time fence; the deposit
    arms drop the exact-amount and into-account legs; all arms drop
    their state preconditions, so out-of-order, deposit-less and
@@ -188,12 +188,14 @@
    the exercise decision is unenforced (a 0 / out-of-the-money report
    satisfies the exercise arm exactly as a 1 / in-the-money one); and
    the token identities are uncarried, so a payout in any token
-   satisfies the payment demands. Not stronger on any
-   source-reachable state: the three payment demands mirror the
-   source's own same-transaction party pays (Common.hs:82-87 Pay from
-   (Party to)), widened exact-to-at-least (PAS-12), and the
-   StartsAtOrAfter(maturity) gate matches the source's own inclusive
-   lower bound (Semantics.hs:627). Incommensurable (neither subsumes
+   satisfies the payment demands. Stronger on the three paying arms:
+   the artifact demands the payout in the input-applying tx to the
+   party key at the stated amount at least, where the source settles
+   exact, balance-capped amounts at the role-payout address for later
+   withdrawal (Transaction.hs:147-153) - a source-built
+   role-settlement tx is rejected here; the StartsAtOrAfter(maturity)
+   gate alone weakens nothing the source allows (Semantics.hs:627).
+   Incommensurable (neither subsumes
    the other): authorization is a datum-named key signature here,
    Marlowe role-token presentation and choice ownership in the source
    - a token-bearing tx without the party key's signature is rejected

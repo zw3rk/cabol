@@ -210,9 +210,12 @@
       * were 2-element); FUNCTION INTEGER-TO-BYTESTRING (in the
       * shipped FUNCTION catalogue, transform_expr.ml, but used
       * by no prior artifact); read-input-datum-field-* as the
-      * prev-state field source (prior uses read reference and
-      * output datums); data-equals against the qualified
-      * SPENDING-REF OF SPENDING-INFO boundary group.
+      * prev-state field source (precedented: CU-213 r2-ACCEPT
+      * reads the spent leaf's fields the same way, census-pinned
+      * — flagged here for the read breadth: nine field probes
+      * off one input census — not for the composition itself);
+      * data-equals against the qualified SPENDING-REF OF
+      * SPENDING-INFO boundary group.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.

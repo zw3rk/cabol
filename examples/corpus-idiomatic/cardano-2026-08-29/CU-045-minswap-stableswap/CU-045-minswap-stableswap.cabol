@@ -117,11 +117,11 @@
       * Expressibility basis (the CU-040 round-1 F-1 idiom): the
       * shipped V3 probe CALL table (src/cps/transform.ml
       * dispatch table at the base pin — count-tx-inputs-at-
-      * script 3616, sum-input-value-at-script 3617,
-      * count-tx-outputs-at-script 3618, value-of-mint-asset
-      * 3611, value-spent-of-asset 3612, tx-valid-from/to
-      * 3614-3615, sum-output-value-at-script 3625,
-      * read-output-datum-field-int/-bytes 3626-3627) plus the
+      * script 3573, sum-input-value-at-script 3574,
+      * count-tx-outputs-at-script 3575, value-of-mint-asset
+      * 3568, value-spent-of-asset 3569, tx-valid-from/to
+      * 3571-3572, sum-output-value-at-script 3582,
+      * read-output-datum-field-int/-bytes 3583-3584) plus the
       * shipped arithmetic and FUNCTION EQUALS-BYTES. Every
       * source leg with a shipped spelling is translated
       * (CBL-28(a)).
@@ -155,7 +155,7 @@
       *     value census (flatten length = stable assets + 2)
       *     needs a value-flatten/length probe; not restated.
       *   - WithdrawAdminFee legs: the redeemers-dict == 1
-      *     unique-script leg (310) has no probe (the input
+      *     unique-script leg (310, 412) has no probe (the input
       *     census covers this script only); value_balances_out
       *     == datum balances (319), the accumulated admin-fee
       *     difference (321-329) and the exact withdrawal
@@ -165,7 +165,7 @@
       *   - Admin-token legs (341-348, 442-448): the source
       *     reads the token quantity at input[admin_index], a
       *     runtime index (value-of-input-asset requires an
-      *     integer literal, transform.ml:2681-2713); rendered
+      *     integer literal, transform.ml:2639-2669); rendered
       *     as value-spent-of-asset(admin) == 1 — exact when
       *     the admin token is a supply-1 token spent from the
       *     admin input, weaker when admin_index points at an
@@ -180,6 +180,11 @@
       *     equality, CBL-25); only total_liquidity and
       *     order_hash are compared. amp is unconstrained in
       *     the source as well (TODO 419).
+      *   - UpdateAmp pool-value-unchanged leg
+      *     (pool_validator.ak:424-441, expect at :441):
+      *     per-asset value algebra over the PoolParams asset
+      *     list; no probe; not restated (fail-open on that
+      *     leg).
       *   - Datum-resolution corners: the OPTIONAL LINKAGE
       *     decode covers the INLINE spending datum; the
       *     source's typed datum argument also accepts witness

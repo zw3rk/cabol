@@ -16,7 +16,7 @@ deviation — never a silent simplification.
 - Delivery gaps on accepting terminal arms: payout-datum pin (rolesCurrency, role) unreadable; exercise strike receipt is min(balance, strike) with the balance unreadable; currency residue split between the OptionCounterparty receipt and the investor refund is sum-level; legs one-directional (>=) where exactness is unreadable.
 - Role-token mint outputs go to the change address (Run.hs:1093) and are not pinned (off-chain choreography).
 - One-redeemer-per-transaction pinning: source-accepted multi-input Marlowe transactions land in keyed-reject arms (stronger there; disclosed).
-- Non-matching redeemer tags reject where Marlowe leaves non-applicable inputs unapplied (stronger; sibling convention).
+- Non-matching redeemer tags reject; the source errors the transaction on a non-applying input (ApplyNoMatchError, Semantics.hs:731; ApplyAllNoMatchError, :781-782), so this leg is decision-equivalent there, not stronger.
 - Deliberate deviation from sibling wording: the CU-175 'role token at the payout address' delivery leg was NOT copied; delivery is pinned by money-at-payout only (Run.hs:1056-1059 verified).
 - Parse and any compiler check NOT run — lane order prohibits builds/parsers; the controller verifies (A6 accepted-pending-route applies).
 

@@ -140,19 +140,22 @@
       *     (FUNCTION LT-BYTES / EQUALS-BYTES, the CU-053/CU-145
       *     spellings; exact Aiken bytearray.compare semantics,
       *     and it rejects an X/X pool).
-      *   - pool identity (365-391): the first input's TxOutRef
-      *     (the locked SPENDING-REF shape Constr 0 [tx-id,
-      *     index]); preimage tx-id ++ 0x23 ++ index-byte built
-      *     by two cons-bytestring prepends (the CU-113
-      *     spelling; int_to_ident's expect n < 256 at 695-698
-      *     rendered as guards); crypto.blake2b_256 via CALL
-      *     "blake2b" (the dispatch table's blake2b_256);
-      *     bytearray.drop(4) as FUNCTION SLICE-BYTES(4, 28) on
-      *     the 32-byte digest.
+      *   - pool identity (365-391): each input element is a
+      *     Constr whose field 0 is the OutputReference, whose
+      *     nested TxOutRef = Constr 0 [tx-id, index] is the
+      *     locked SPENDING-REF shape; preimage tx-id ++ 0x23 ++
+      *     index-byte built in source order by APPEND-BYTES
+      *     (the '#'/index bytes cons-bytestring'd onto an
+      *     empty base, the CU-008 x"" spelling; int_to_ident's
+      *     expect n < 256 at 695-698 rendered as guards);
+      *     crypto.blake2b_256 via CALL "blake2b" (the dispatch
+      *     table's blake2b_256); bytearray.drop(4) as FUNCTION
+      *     SLICE-BYTES(4, 28) (start, length, bytes) on the
+      *     32-byte digest.
       *   - token names (397-398): the three CIP-68 prefixes
       *     appended onto the identifier (FUNCTION APPEND-BYTES,
       *     GRAMMAR section 6; the prefix VALUE literals are
-      *     width-exact x-literals — CU-008/CU-115 spelling at
+      *     width-exact x-literals — CU-059/CU-060 spelling at
       *     PIC X(4)).
       *   - settings reads (401-403): the source authenticates
       *     the settings UTxO by NFT on the reference inputs; no
@@ -286,16 +289,18 @@
       *
       * Flagged for review (unexercised compositions of attested
       * forms): FUNCTION SLICE-BYTES arg order (start, length,
-      * bytes — the Plutus sliceByteString order; no corpus
-      * precedent); FUNCTION APPEND-BYTES with width-exact
+      * bytes — the Plutus sliceByteString order; attested by
+      * accepted CU-060/CU-213/CU-228/CU-229); FUNCTION
+      * APPEND-BYTES with width-exact
       * x-literal VALUE prefixes (PIC X(4) VALUE x"000643b0");
       * the Void = Constr 0 pin (Aiken single-constructor rule,
-      * not an in-repo wire pin); TxOutRef-element reads of
-      * TX-INPUTS (the V3 wire serves inputs as output
-      * references; the element shape is the locked SPENDING-REF
-      * form); data-equals on whole Address payloads (the
-      * CU-115 flagged-and-accepted idiom); the length-zero ada
-      * test (LENGTH-BYTES on a probe-returned bytestring).
+      * not an in-repo wire pin); TxOutRef reads of TX-INPUTS
+      * (each input element is a Constr whose field 0 is the
+      * OutputReference; the locked SPENDING-REF form applies
+      * to that nested field); data-equals on whole Address
+      * payloads (the CU-115 flagged, pending-review idiom);
+      * the length-zero ada test (LENGTH-BYTES on a
+      * probe-returned bytestring).
       *
       * Locked-form artifact: accepted-pending-route per A6 —
       * today's check route still rejects the locked fixture
@@ -337,9 +342,12 @@
       *    preimage, digest, truncated identifier.
        01 WS-POOL-IDENTITY.
           05 WS-FIRST-INPUT     USAGE DATA.
+          05 WS-FIRST-OUTREF    USAGE DATA.
           05 WS-FIRST-TXID      PIC X(32).
           05 WS-FIRST-IDX       PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-PREIMAGE-A      PIC X(34).
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+          05 WS-IDX-BYTE        PIC X(1).
+          05 WS-HASH-BYTE       PIC X(1).
           05 WS-PREIMAGE        PIC X(34).
           05 WS-BLAKE-32        PIC X(32).
           05 WS-NEW-POOL-ID     PIC X(28).
@@ -627,10 +635,11 @@
       *
       *    The first input (pool.ak:365: expect Some list.at 0):
       *    the serialised nil-tag sentinel rejects an empty
-      *    inputs list where the source's expect fails. The V3
-      *    wire serves inputs as output references; TxOutRef =
-      *    Constr 0 [tx-id, output-index] (the locked
-      *    SPENDING-REF shape).
+      *    inputs list where the source's expect fails. Each
+      *    input element is a Constr whose field 0 is the
+      *    OutputReference; the nested TxOutRef = Constr 0
+      *    [tx-id, output-index] carries the locked SPENDING-REF
+      *    shape.
       *
            MOVE FUNCTION SERIALISE-DATA(TX-INPUTS) TO WS-SER
            COMPUTE WS-SER-B0 = FUNCTION INDEX-BYTES(WS-SER, 0)
@@ -638,10 +647,12 @@
               REJECT BECAUSE "NO INPUT TO HASH THE POOL FROM"
            END-IF
            MOVE FUNCTION HEAD-LIST(TX-INPUTS) TO WS-FIRST-INPUT
+           CALL "data-constr-field-data"
+              USING WS-FIRST-INPUT 0 RETURNING WS-FIRST-OUTREF
            CALL "data-constr-field-bytes"
-              USING WS-FIRST-INPUT 0 RETURNING WS-FIRST-TXID
+              USING WS-FIRST-OUTREF 0 RETURNING WS-FIRST-TXID
            CALL "data-constr-field-int"
-              USING WS-FIRST-INPUT 1 RETURNING WS-FIRST-IDX
+              USING WS-FIRST-OUTREF 1 RETURNING WS-FIRST-IDX
       *
       *    int_to_ident (pool.ak:695-698): expect n < 256 — the
       *    index becomes one byte.
@@ -655,17 +666,21 @@
       *
       *    new_pool_id (pool.ak:386-391): tx-id ++ '#' (0x23) ++
       *    index-byte, crypto.blake2b_256, drop(4). The two
-      *    single-byte prepends build the preimage
-      *    (cons-bytestring, the CU-113 spelling); SLICE-BYTES
-      *    (start 4, length 28) is the drop of the first four
-      *    bytes of the 32-byte digest.
+      *    single bytes are cons-bytestring'd onto the empty
+      *    base WS-EMPTY (the CU-008 x"" spelling) and appended
+      *    in source order; SLICE-BYTES (start 4, length 28) is
+      *    the drop of the first four bytes of the 32-byte
+      *    digest.
       *
            CALL "cons-bytestring"
-              USING 35 WS-FIRST-TXID RETURNING WS-PREIMAGE-A
+              USING WS-FIRST-IDX WS-EMPTY RETURNING WS-IDX-BYTE
            CALL "cons-bytestring"
-              USING WS-FIRST-IDX WS-PREIMAGE-A RETURNING WS-PREIMAGE
+              USING 35 WS-EMPTY RETURNING WS-HASH-BYTE
+           MOVE FUNCTION APPEND-BYTES(WS-FIRST-TXID,
+                 APPEND-BYTES(WS-HASH-BYTE, WS-IDX-BYTE))
+              TO WS-PREIMAGE
            CALL "blake2b" USING WS-PREIMAGE RETURNING WS-BLAKE-32
-           MOVE FUNCTION SLICE-BYTES(WS-BLAKE-32, 4, 28)
+           MOVE FUNCTION SLICE-BYTES(4, 28, WS-BLAKE-32)
               TO WS-NEW-POOL-ID
       *
       *    pool_token_names (shared.ak:235-241): the CIP-68

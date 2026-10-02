@@ -1,4 +1,18 @@
-(** Family CU-133 MathBounty: the ernius/plutus-cardano-samples math-bounty
+(**
+    unit-id: CU-133-plutus-cardano-samples
+    corpus-row: CC-0133
+    source-repo: ernius/plutus-cardano-samples
+    source-commit: 3b5476e45725578622889114e1b36d9a6cf56535
+    source-path: src/MathBounty.hs
+    source-sha256: b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0133-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+    Family CU-133 MathBounty: the ernius/plutus-cardano-samples math-bounty
     spending validator (src/MathBounty.hs, PlutusTx) under the locked PasCard
     surface. The source datum MathBountyDatum carries one Integer target
     (mTarget, MathBounty.hs:49-52; the mDeadline field is commented out in the
@@ -30,19 +44,6 @@
     MathBounty.hs:126-172) and the emulator test trace with its target 4 /
     10_000_000 lovelace / solution 2 constants (:188-204) are wallet/host
     effects, not on-chain policy - not translated (A7; PAS-15(14)).
-
-    unit-id: CU-133-plutus-cardano-samples
-    corpus-row: CC-0133
-    source-repo: ernius/plutus-cardano-samples
-    source-commit: 3b5476e45725578622889114e1b36d9a6cf56535
-    source-path: src/MathBounty.hs
-    source-sha256: b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78
-    license: Apache-2.0
-    purpose: spending
-    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-30
-    lane: w7-cu-0133-pascard
-    reviewer: queued (a senior review is pending; you never self-accept)
 *)
 
 program PlutusCardanoSamplesMathBounty;

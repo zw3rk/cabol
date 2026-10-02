@@ -128,8 +128,14 @@
       *     30-33; Nothing CONSTR 6, opshin prelude 10);
       *     fraction_fee = ceil((num * volume) / den) is spelled
       *     as (num * volume + den - sign(den)) / den with the
-      *     sign folded by an IF — Python // and COMPUTE / share
-      *     floor semantics (CU-010 division idiom); a zero
+      *     sign folded by an IF (CU-010 division idiom).
+      *     Recorded deviation (CBL-26): COMPUTE / truncates
+      *     toward zero since 2436e9356 (DEF-A-01, after the
+      *     base pin), where the opshin // floors, so the
+      *     ceil_fraction transliteration can overshoot the
+      *     true ceil by 1 for negative numerators or negative
+      *     denominators; direction strictly fail-closed (fee
+      *     >= source fee: accepts a subset). A zero
       *     denominator errors on the division in both.
       *   - volume selection and fee-policy selection
       *     (194-213): diff < 0 takes |diff| with the withdrawal
@@ -207,9 +213,14 @@
       *
       * Net acceptance relation (CBL-28): on the rewarding
       * subject the census arithmetic, the mint quantity, the
-      * redeemer shape, the fee arithmetic and selection, the
-      * address and datum equality legs, and the fee gate are
-      * exact; the artifact is WEAKER on the recorded fail-open
+      * redeemer shape, the fee selection, the address and
+      * datum equality legs, and the fee gate are exact; the
+      * fee arithmetic is exact for non-negative fractions;
+      * fail-closed overshoot otherwise (COMPUTE / truncates
+      * toward zero since 2436e9356, DEF-A-01 — the ceiling
+      * transliteration can overshoot the true ceil by 1 for
+      * negative numerators or denominators, raising the fee);
+      * the artifact is WEAKER on the recorded fail-open
       * corners (mint cardinality, zero-diff missing mint entry,
       * payout-amount positionality) and STRONGER on negative
       * payout indices and hash-resolved fee datums; as shipped
@@ -381,10 +392,6 @@
       *
            EVALUATE MATCHING REDEEMER
               WHEN CONSTR 2 (WS-AUTH-REF-IDX, WS-PAYOUT-IDX)
-              WHEN OTHER
-                 REJECT BECAUSE
-                    "REDEEMER IS NOT A CONTRACT INTERACTION"
-           END-EVALUATE
       *
       *    3. Census of lovelace at the own script credential
       *       (172-177): locked across outputs (54-67), unlocked
@@ -393,14 +400,14 @@
       *       payment credential and look up the (b"", b"")
       *       lovelace entry — the source census exactly.
       *
-           CALL "sum-output-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-KEY-NAME
-                 RETURNING WS-LOCKED
-           CALL "sum-input-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-KEY-NAME
-                 RETURNING WS-UNLOCKED
-           COMPUTE WS-EXPECTED-DIFF =
-              WS-LOCKED - WS-UNLOCKED
+                 CALL "sum-output-value-at-script"
+                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-KEY-NAME
+                       RETURNING WS-LOCKED
+                 CALL "sum-input-value-at-script"
+                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-KEY-NAME
+                       RETURNING WS-UNLOCKED
+                 COMPUTE WS-EXPECTED-DIFF =
+                    WS-LOCKED - WS-UNLOCKED
       *
       *    4. The circulating-supply invariant (179-181;
       *       util.py 144): the (own hash, b"uADA") mint must
@@ -409,13 +416,13 @@
       *       check_mint_exactly_n_with_name are the recorded
       *       gaps (banner).
       *
-           CALL "value-of-mint-asset"
-              USING WS-OWN-HASH WS-UADA-NAME
-                 RETURNING WS-MINTED
-           IF WS-MINTED IS NOT EQUAL TO WS-EXPECTED-DIFF
-               REJECT BECAUSE
-                  "UADA MINT DOES NOT MATCH NET LOVELACE DELTA"
-           END-IF
+                 CALL "value-of-mint-asset"
+                    USING WS-OWN-HASH WS-UADA-NAME
+                       RETURNING WS-MINTED
+                 IF WS-MINTED IS NOT EQUAL TO WS-EXPECTED-DIFF
+                     REJECT BECAUSE
+                        "UADA MINT DOES NOT MATCH NET LOVELACE DELTA"
+                 END-IF
       *
       *    5. Fee parameters (184-193): read from the inline
       *       datum at the parameter-auth script's reference
@@ -425,36 +432,36 @@
       *       (banner); as shipped the placeholder hash errors
       *       here and the entry rejects all (fail closed).
       *
-           CALL "read-reference-input-datum-field-int"
-              USING WS-AUTH-SCRIPT-HASH 0 RETURNING WS-MINT-FEE-MIN
-           CALL "read-reference-input-datum-field-data"
-              USING WS-AUTH-SCRIPT-HASH 1 RETURNING WS-MINT-FEE-PCT
-           CALL "read-reference-input-datum-field-int"
-              USING WS-AUTH-SCRIPT-HASH 2
-                 RETURNING WS-WITHDRAWAL-FEE-MIN
-           CALL "read-reference-input-datum-field-data"
-              USING WS-AUTH-SCRIPT-HASH 3
-                 RETURNING WS-WITHDRAWAL-FEE-PCT
-           CALL "read-reference-input-datum-field-data"
-              USING WS-AUTH-SCRIPT-HASH 4 RETURNING WS-TREASURY-ADDRESS
-           CALL "read-reference-input-datum-field-data"
-              USING WS-AUTH-SCRIPT-HASH 5
-                 RETURNING WS-TREASURY-OUT-DATUM
+                 CALL "read-reference-input-datum-field-int"
+                    USING WS-AUTH-SCRIPT-HASH 0 RETURNING WS-MINT-FEE-MIN
+                 CALL "read-reference-input-datum-field-data"
+                    USING WS-AUTH-SCRIPT-HASH 1 RETURNING WS-MINT-FEE-PCT
+                 CALL "read-reference-input-datum-field-int"
+                    USING WS-AUTH-SCRIPT-HASH 2
+                       RETURNING WS-WITHDRAWAL-FEE-MIN
+                 CALL "read-reference-input-datum-field-data"
+                    USING WS-AUTH-SCRIPT-HASH 3
+                       RETURNING WS-WITHDRAWAL-FEE-PCT
+                 CALL "read-reference-input-datum-field-data"
+                    USING WS-AUTH-SCRIPT-HASH 4 RETURNING WS-TREASURY-ADDRESS
+                 CALL "read-reference-input-datum-field-data"
+                    USING WS-AUTH-SCRIPT-HASH 5
+                       RETURNING WS-TREASURY-OUT-DATUM
       *
       *    6. Fee-policy selection (194-213): the volume is the
       *       absolute difference; diff < 0 unwraps with the
       *       withdrawal fee fields, minting with the mint fee
       *       fields.
       *
-           IF WS-EXPECTED-DIFF IS LESS THAN 0
-               COMPUTE WS-VOLUME = 0 - WS-EXPECTED-DIFF
-               MOVE WS-WITHDRAWAL-FEE-MIN TO WS-EXPECTED-FEE
-               MOVE WS-WITHDRAWAL-FEE-PCT TO WS-FEE-PCT
-           ELSE
-               COMPUTE WS-VOLUME = WS-EXPECTED-DIFF
-               MOVE WS-MINT-FEE-MIN TO WS-EXPECTED-FEE
-               MOVE WS-MINT-FEE-PCT TO WS-FEE-PCT
-           END-IF
+                 IF WS-EXPECTED-DIFF IS LESS THAN 0
+                     COMPUTE WS-VOLUME = 0 - WS-EXPECTED-DIFF
+                     MOVE WS-WITHDRAWAL-FEE-MIN TO WS-EXPECTED-FEE
+                     MOVE WS-WITHDRAWAL-FEE-PCT TO WS-FEE-PCT
+                 ELSE
+                     COMPUTE WS-VOLUME = WS-EXPECTED-DIFF
+                     MOVE WS-MINT-FEE-MIN TO WS-EXPECTED-FEE
+                     MOVE WS-MINT-FEE-PCT TO WS-FEE-PCT
+                 END-IF
       *
       *    7. compute_fee (83-96): the percent is Union[Fraction
       *       (CONSTR 1 [numerator, denominator]), Nothing
@@ -467,33 +474,33 @@
       *       on the division in both source and artifact, so
       *       its arm's sign is immaterial).
       *
-           CALL "data-constr-tag"
-              USING WS-FEE-PCT RETURNING WS-PCT-TAG
-           IF WS-PCT-TAG IS EQUAL TO 1
-               CALL "data-constr-field-int"
-                  USING WS-FEE-PCT 0 RETURNING WS-PCT-NUM
-               CALL "data-constr-field-int"
-                  USING WS-FEE-PCT 1 RETURNING WS-PCT-DEN
-               COMPUTE WS-NUM-PRODUCT = WS-PCT-NUM * WS-VOLUME
-               IF WS-PCT-DEN IS GREATER THAN 0
-                   COMPUTE WS-CEIL-NUM =
-                      WS-NUM-PRODUCT + WS-PCT-DEN - 1
-               ELSE
-                   COMPUTE WS-CEIL-NUM =
-                      WS-NUM-PRODUCT + WS-PCT-DEN + 1
-               END-IF
-               COMPUTE WS-FRACTION-FEE =
-                  WS-CEIL-NUM / WS-PCT-DEN
-               IF WS-FRACTION-FEE IS GREATER THAN WS-EXPECTED-FEE
-                   MOVE WS-FRACTION-FEE TO WS-EXPECTED-FEE
-               END-IF
-           END-IF
+                 CALL "data-constr-tag"
+                    USING WS-FEE-PCT RETURNING WS-PCT-TAG
+                 IF WS-PCT-TAG IS EQUAL TO 1
+                     CALL "data-constr-field-int"
+                        USING WS-FEE-PCT 0 RETURNING WS-PCT-NUM
+                     CALL "data-constr-field-int"
+                        USING WS-FEE-PCT 1 RETURNING WS-PCT-DEN
+                     COMPUTE WS-NUM-PRODUCT = WS-PCT-NUM * WS-VOLUME
+                     IF WS-PCT-DEN IS GREATER THAN 0
+                         COMPUTE WS-CEIL-NUM =
+                            WS-NUM-PRODUCT + WS-PCT-DEN - 1
+                     ELSE
+                         COMPUTE WS-CEIL-NUM =
+                            WS-NUM-PRODUCT + WS-PCT-DEN + 1
+                     END-IF
+                     COMPUTE WS-FRACTION-FEE =
+                        WS-CEIL-NUM / WS-PCT-DEN
+                     IF WS-FRACTION-FEE IS GREATER THAN WS-EXPECTED-FEE
+                         MOVE WS-FRACTION-FEE TO WS-EXPECTED-FEE
+                     END-IF
+                 END-IF
       *
       *    8. The fee gate (110): below 1 ADA the payout legs
       *       are skipped entirely — the source accepts without
       *       them.
       *
-           IF WS-EXPECTED-FEE IS GREATER THAN OR EQUAL TO 1000000
+                 IF WS-EXPECTED-FEE IS GREATER THAN OR EQUAL TO 1000000
       *
       *    9. The indexed payout output (111): reached by the
       *       counted head/tail walk with the serialised
@@ -504,33 +511,33 @@
       *       shorter than the index leaves the walk unfound,
       *       the source's IndexError verdict.
       *
-               IF WS-PAYOUT-IDX IS LESS THAN 0
-                   REJECT BECAUSE "TREASURY PAYOUT INDEX IS NEGATIVE"
-               END-IF
-               COMPUTE WS-PAYOUT-TARGET = WS-PAYOUT-IDX + 1
-               MOVE TX-OUTPUTS TO WS-OUTS
-               PERFORM VARYING WS-OUT-STEP FROM 1 BY 1
-                       UNTIL WS-OUT-STEP IS GREATER THAN
-                       WS-PAYOUT-TARGET
-                  MOVE FUNCTION SERIALISE-DATA(WS-OUTS)
-                     TO WS-SER
-                  COMPUTE WS-SER-B0 =
-                     FUNCTION INDEX-BYTES(WS-SER, 0)
-                  IF WS-SER-B0 IS NOT EQUAL TO 128
-                      IF WS-OUT-STEP IS EQUAL TO WS-PAYOUT-TARGET
-                          MOVE FUNCTION HEAD-LIST(WS-OUTS)
-                             TO WS-PAYOUT-OUT
-                          MOVE 1 TO WS-PAYOUT-FOUND
-                      ELSE
-                          MOVE FUNCTION TAIL-LIST(WS-OUTS)
-                             TO WS-OUTS
-                      END-IF
-                  END-IF
-               END-PERFORM
-               IF WS-PAYOUT-FOUND IS LESS THAN 1
-                   REJECT BECAUSE
-                      "NO OUTPUT AT THE TREASURY PAYOUT INDEX"
-               END-IF
+                     IF WS-PAYOUT-IDX IS LESS THAN 0
+                         REJECT BECAUSE "TREASURY PAYOUT INDEX IS NEGATIVE"
+                     END-IF
+                     COMPUTE WS-PAYOUT-TARGET = WS-PAYOUT-IDX + 1
+                     MOVE TX-OUTPUTS TO WS-OUTS
+                     PERFORM VARYING WS-OUT-STEP FROM 1 BY 1
+                             UNTIL WS-OUT-STEP IS GREATER THAN
+                             WS-PAYOUT-TARGET
+                        MOVE FUNCTION SERIALISE-DATA(WS-OUTS)
+                           TO WS-SER
+                        COMPUTE WS-SER-B0 =
+                           FUNCTION INDEX-BYTES(WS-SER, 0)
+                        IF WS-SER-B0 IS NOT EQUAL TO 128
+                            IF WS-OUT-STEP IS EQUAL TO WS-PAYOUT-TARGET
+                                MOVE FUNCTION HEAD-LIST(WS-OUTS)
+                                   TO WS-PAYOUT-OUT
+                                MOVE 1 TO WS-PAYOUT-FOUND
+                            ELSE
+                                MOVE FUNCTION TAIL-LIST(WS-OUTS)
+                                   TO WS-OUTS
+                            END-IF
+                        END-IF
+                     END-PERFORM
+                     IF WS-PAYOUT-FOUND IS LESS THAN 1
+                         REJECT BECAUSE
+                            "NO OUTPUT AT THE TREASURY PAYOUT INDEX"
+                     END-IF
       *
       *    10. The payout address and datum legs (112-113):
       *        structural equality on the whole Address and
@@ -538,22 +545,22 @@
       *        0 [address, value, datum, referenceScript],
       *        plutus_v3.ml 142-149).
       *
-               CALL "data-constr-field-data"
-                  USING WS-PAYOUT-OUT 0 RETURNING WS-PAYOUT-ADDR
-               CALL "data-constr-field-data"
-                  USING WS-PAYOUT-OUT 2 RETURNING WS-PAYOUT-DATUM
-               CALL "data-equals"
-                  USING WS-TREASURY-ADDRESS WS-PAYOUT-ADDR
-                     RETURNING WS-ADDR-EQ
-               IF WS-ADDR-EQ IS NOT EQUAL TO 1
-                   REJECT BECAUSE "FEE NOT PAID TO TREASURY"
-               END-IF
-               CALL "data-equals"
-                  USING WS-TREASURY-OUT-DATUM WS-PAYOUT-DATUM
-                     RETURNING WS-DATUM-EQ
-               IF WS-DATUM-EQ IS NOT EQUAL TO 1
-                   REJECT BECAUSE "PAYOUT DATUM IS INCORRECT"
-               END-IF
+                     CALL "data-constr-field-data"
+                        USING WS-PAYOUT-OUT 0 RETURNING WS-PAYOUT-ADDR
+                     CALL "data-constr-field-data"
+                        USING WS-PAYOUT-OUT 2 RETURNING WS-PAYOUT-DATUM
+                     CALL "data-equals"
+                        USING WS-TREASURY-ADDRESS WS-PAYOUT-ADDR
+                           RETURNING WS-ADDR-EQ
+                     IF WS-ADDR-EQ IS NOT EQUAL TO 1
+                         REJECT BECAUSE "FEE NOT PAID TO TREASURY"
+                     END-IF
+                     CALL "data-equals"
+                        USING WS-TREASURY-OUT-DATUM WS-PAYOUT-DATUM
+                           RETURNING WS-DATUM-EQ
+                     IF WS-DATUM-EQ IS NOT EQUAL TO 1
+                         REJECT BECAUSE "PAYOUT DATUM IS INCORRECT"
+                     END-IF
       *
       *    11. The payout amount leg (114-116): some output at
       *        the treasury address must hold at least the fee
@@ -562,14 +569,18 @@
       *        the banner (the indexed output's own amount is
       *        not separable without a value-map walk).
       *
-               CALL "count-tx-outputs-at-address-with-lovelace-at-least"
-                  USING WS-TREASURY-ADDRESS WS-EXPECTED-FEE
-                     RETURNING WS-TREASURY-COUNT
-               IF WS-TREASURY-COUNT IS LESS THAN 1
-                   REJECT BECAUSE
-                      "NOT ENOUGH LOVELACE PAID TO TREASURY"
-               END-IF
-           END-IF
+                     CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                        USING WS-TREASURY-ADDRESS WS-EXPECTED-FEE
+                           RETURNING WS-TREASURY-COUNT
+                     IF WS-TREASURY-COUNT IS LESS THAN 1
+                         REJECT BECAUSE
+                            "NOT ENOUGH LOVELACE PAID TO TREASURY"
+                     END-IF
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                    "REDEEMER IS NOT A CONTRACT INTERACTION"
+           END-EVALUATE
       *
       *    12. All legs hold: the withdrawal is authorised.
       *

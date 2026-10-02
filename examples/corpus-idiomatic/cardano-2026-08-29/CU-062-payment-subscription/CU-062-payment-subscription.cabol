@@ -99,9 +99,10 @@
       *
       * Expressibility basis (CBL-25; the CU-007 probe idiom): the
       * shipped V3 ScriptContext probe CALL registry (src/cps/
-      * transform.ml dispatch table at the base pin) is the
-      * expressible side; every source leg with a probe spelling
-      * is translated (CBL-28(a)): count-tx-outputs-at-script
+      * transform.ml dispatch table, cited at the authoring tree
+      * HEAD 0851e64b7) is the expressible side; every source leg
+      * with a probe spelling is translated (CBL-28(a)):
+      * count-tx-outputs-at-script
       * (transform.ml 3082-3097), read-output-datum-field-int
       * (3273-3297), read-reference-input-datum-field-bytes/int/
       * data (3299-3378), data-constr-tag (2893-2910) for the
@@ -175,7 +176,9 @@
       * spending invocations reject at the boundary decode (the
       * dropped alternative above). The artifact never accepts a
       * transaction the source would reject. As shipped
-      * (placeholders unfilled) every arm rejects (fail-closed).
+      * (placeholders unfilled) the Init arm and every non-minting
+      * invocation reject (fail-closed); the Terminate arm
+      * consumes no placeholder and remains exact.
       *
 
        ENVIRONMENT DIVISION.

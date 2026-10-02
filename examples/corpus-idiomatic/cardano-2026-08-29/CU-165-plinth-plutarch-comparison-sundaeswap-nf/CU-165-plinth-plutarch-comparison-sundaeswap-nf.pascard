@@ -6,7 +6,7 @@
     source-path: src/Settings/Contracts/Settings.hs
     source-sha256: b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34
     license: BSD-3-Clause
-    purpose: spending/minting (mkSettingsValidator :408-422 dispatches on ScriptInfo - PMintingScript to psettingsMintValidator :382-402, the authorizing-NFT mint rendered here per the row subject; PSpendingScript to psettingsValidator :294-323, the settings admin-update spending validator, disclosed above and not rendered per PAS-01 one-program-per-file; never swapped)
+    purpose: spending/minting (mkSettingsValidator :408-422 dispatches on ScriptInfo - PMintingScript to psettingsMintValidator :382-402, the authorizing-NFT mint rendered here per the row subject; PSpendingScript to psettingsValidator :294-323, the settings admin-update spending validator, disclosed below and not rendered per PAS-01 one-program-per-file; never swapped)
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-30
     lane: w7-cu-0165-pascard
@@ -43,8 +43,9 @@ Family CU-165 SundaeSwap NFT - the Plinth-Plutarch comparison's Settings
 
     Mapping: conjunct (1) is spelled Context.Tx.MintsExactlyOne() (the FC04
     idiom, PAS-11) - the source's own guard is a one-token-total mint, so
-    the one-shot form is faithful modulo the token-name and own-policy
-    pinning (recorded below). Conjunct (2) is spelled
+    the one-shot form is faithful modulo the token-name pin and whole-mint
+    exclusivity (the form itself pins the own policy from ScriptInfo and
+    quantity 1). Conjunct (2) is spelled
     Context.Tx.AuthoritySpent over an all-zero 64-hex placeholder TxId and
     index 0 - the CU-137 spelling of a parameterized one-shot boot
     reference, an instantiation template, not a source value: the source

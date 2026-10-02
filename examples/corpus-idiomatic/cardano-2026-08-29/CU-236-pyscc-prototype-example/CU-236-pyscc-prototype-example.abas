@@ -36,7 +36,7 @@
 ' maps the same check); the identity lives in the decoded datum, no
 ' identity literal is embedded (ABA-16). CancelDatum maps to the
 ' stand-in schema module CancelDatumV1 and the decoded local
-' CancelDatum (ABA-07); the locked surface has no in-file datum
+' SpendDatum (ABA-07); the locked surface has no in-file datum
 ' declaration and no CONSTR_ID spelling (ABA-20), so the stand-in
 ' module carries the record and its tag fidelity, and the source's
 ' raw-bytes equality is typed membership on the locked surface.
@@ -59,11 +59,11 @@ USES CancelDatumV1
 
 VALIDATOR Cancel
     SPENDING CONTEXT Ctx
-    DIM CancelDatum AS CancelDatumV1 = Ctx.Datum
+    DIM SpendDatum AS CancelDatum = Ctx.Datum
 
     ' The source's whole policy (real_sc.py:14): the key named in
     ' the datum must have signed the spending transaction.
-    REQUIRE CancelDatum.PubKeyHash IN Ctx.Signers
+    REQUIRE SpendDatum.PubKeyHash IN Ctx.Signers
 
     ACCEPT
 END VALIDATOR

@@ -53,21 +53,31 @@
       *
       * FullMatch rendering (89-91, legs in source order). Leg 1
       * (141-144 via getsAtLeastValue 138-139): outputs to the
-      * creator cover orderedValue (100-102) plus the floor. The
-      * source geq is against a two-entry singleton value, so the
-      * two per-asset probe calls are its exact decomposition.
-      * Leg 2 (145-146): inputValueFromScript geq orderedValue
-      * <> ownInValue <> floor. With the pair census (exactly two
-      * matched inputs) the own input's value cancels per asset,
-      * reducing the source leg to "the counterparty input covers
-      * ordered + floor". No runtime input index exists on this
-      * surface to isolate that counterparty
-      * (value-of-input-asset takes a compile-time literal index
-      * — transform.ml:2681-2691), so the sums run over all
-      * inputs at the script credential: they are the exact
-      * per-asset projections of inputValueFromScript under the
-      * census, but the own order's own contents can satisfy
-      * them where the source demands the counterparty's.
+      * creator cover orderedValue (100-102) plus the floor.
+      * While the buy asset is not lovelace the source geq is
+      * against a two-entry singleton value, so the two
+      * per-asset probe calls are its exact decomposition. The
+      * source imposes no non-empty constraint on the buy asset
+      * (48-53, 100-102): an ada-priced order
+      * (oBuyCurrency = oBuyToken = "") collapses the threshold
+      * to the one summed lovelace entry oBuyAmount + 1500000
+      * (the Value Semigroup sums per asset, 144), so the
+      * artifact branches on EQUALS-BYTES against the empty
+      * operands and demands the summed total exactly on that
+      * class. Leg 2 (145-146): inputValueFromScript geq
+      * orderedValue <> ownInValue <> floor, with the same
+      * ada-class collapse handled by the same branch. With the
+      * pair census (exactly two matched inputs) the own input's
+      * value cancels per asset, reducing the source leg to "the
+      * counterparty input covers ordered + floor". No runtime
+      * input index exists on this surface to isolate that
+      * counterparty (value-of-input-asset takes a compile-time
+      * literal index — transform.ml:2681-2691), so the sums run
+      * over all inputs at the script credential: they are the
+      * exact per-asset projections of inputValueFromScript
+      * under the census, but the own order's own contents can
+      * satisfy them where the source demands the
+      * counterparty's.
       *
       * Recorded gaps on the locked surface (CBL-26; unit
       * limitations, never silenced):
@@ -77,7 +87,7 @@
       *     totals (fail-open direction above).
       *   - isOwnScriptInput's datum-hash leg (124-129): the
       *     census and sum probes key on the script payment
-      *     credential only (transform.ml:2799-2804, 3233-3239).
+      *     credential only (transform.ml:2799-2804, 3417-3423).
       *     A datum-less output at the order address inflates
       *     the leg-2 sums (fail-open) and, as a third such
       *     input, rejects the pair census here where the
@@ -92,9 +102,11 @@
       *     source errors (fail-open).
       *   - Decode widths: oCreator 28 bytes
       *     (PAYMENT-KEY-HASH), oBuyCurrency 28 and oBuyToken
-      *     32 bytes (BYTE-STRING), oBuyAmount S9(18) COMP-5
-      *     against the source's untyped decode and unbounded
-      *     Integer; out-of-width datums reject at decode
+      *     32 bytes (BYTE-STRING), oBuyAmount USAGE INTEGER
+      *     (the LOCK spelling) against the source's untyped
+      *     decode and unbounded Integer; the S9(18) COMP-5
+      *     ceilings sit on the WS scratch comparators, not the
+      *     datum decode. Out-of-width datums reject at decode
       *     (fail-closed) and beyond-ceiling arithmetic is
       *     out-of-spec for the surface (the CU-128 note).
       *   - WS-OWN-HASH is the CBL-30(3) disclosed placeholder
@@ -141,14 +153,17 @@
       *    The lovelace floor: lovelaceValueOf 1500000 (144, 146).
        01 WS-FLOOR.
           05 WS-MIN-ADA         PIC S9(18) USAGE COMP-5 VALUE 1500000.
-      *    FullMatch terms: the pair census (151-156) and the
-      *    per-asset sums behind legs 1 and 2 (141-146).
+      *    FullMatch terms: the pair census (151-156), the
+      *    per-asset sums behind legs 1 and 2 (141-146), and the
+      *    summed ada-order threshold (144, 146 on the
+      *    ("","")-priced class).
        01 WS-MATCH.
           05 WS-OWN-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-GETS-BUY        PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-GETS-ADA        PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-IN-BUY          PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-IN-ADA          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEED-TOTAL      PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -236,24 +251,43 @@
       *    Leg 1 (141-144 via getsAtLeastValue 113-118, 138-139):
       *    outputs to the creator's payment credential carry at
       *    least the ordered (oBuyCurrency, oBuyToken, oBuyAmount)
-      *    singleton and the lovelace floor — the exact per-asset
-      *    decomposition of the source's whole-value geq against
-      *    a two-entry value ("expected creator to get all of
-      *    what she ordered").
+      *    singleton and the lovelace floor ("expected creator to
+      *    get all of what she ordered"). On a non-ada buy asset
+      *    the source's threshold is a two-entry value and the
+      *    two probes in the ELSE arm are its exact per-asset
+      *    decomposition; on the ada-priced class
+      *    (oBuyCurrency = oBuyToken = "") the source's value is
+      *    the one summed lovelace entry, and the branch below
+      *    demands oBuyAmount + floor as one total.
       *
-           CALL "value-paid-to-pubkey"
-              USING O-CREATOR OF ORDER
-                 O-BUY-CURRENCY OF ORDER O-BUY-TOKEN OF ORDER
-                 RETURNING WS-GETS-BUY
-           IF WS-GETS-BUY IS LESS THAN O-BUY-AMOUNT OF ORDER
-              REJECT BECAUSE
-                 "CREATOR DID NOT GET WHAT SHE ORDERED"
-           END-IF
-           CALL "value-paid-to-pubkey"
-              USING O-CREATOR OF ORDER WS-ADA-POL WS-ADA-NAME
-                 RETURNING WS-GETS-ADA
-           IF WS-GETS-ADA IS LESS THAN WS-MIN-ADA
-              REJECT BECAUSE "CREATOR MISSES THE LOVELACE FLOOR"
+           IF FUNCTION EQUALS-BYTES(
+                  O-BUY-CURRENCY OF ORDER, WS-ADA-POL)
+              AND FUNCTION EQUALS-BYTES(
+                  O-BUY-TOKEN OF ORDER, WS-ADA-NAME)
+              COMPUTE WS-NEED-TOTAL =
+                 O-BUY-AMOUNT OF ORDER + WS-MIN-ADA
+              CALL "value-paid-to-pubkey"
+                 USING O-CREATOR OF ORDER WS-ADA-POL WS-ADA-NAME
+                    RETURNING WS-GETS-ADA
+              IF WS-GETS-ADA IS LESS THAN WS-NEED-TOTAL
+                 REJECT BECAUSE
+                    "CREATOR DID NOT GET WHAT SHE ORDERED"
+              END-IF
+           ELSE
+              CALL "value-paid-to-pubkey"
+                 USING O-CREATOR OF ORDER
+                    O-BUY-CURRENCY OF ORDER O-BUY-TOKEN OF ORDER
+                    RETURNING WS-GETS-BUY
+              IF WS-GETS-BUY IS LESS THAN O-BUY-AMOUNT OF ORDER
+                 REJECT BECAUSE
+                    "CREATOR DID NOT GET WHAT SHE ORDERED"
+              END-IF
+              CALL "value-paid-to-pubkey"
+                 USING O-CREATOR OF ORDER WS-ADA-POL WS-ADA-NAME
+                    RETURNING WS-GETS-ADA
+              IF WS-GETS-ADA IS LESS THAN WS-MIN-ADA
+                 REJECT BECAUSE "CREATOR MISSES THE LOVELACE FLOOR"
+              END-IF
            END-IF.
       *
        CHECK-INPUTS-COVER.
@@ -267,20 +301,39 @@
       *    exists on this surface to isolate the counterparty
       *    (banner), so the sums run over all inputs at the
       *    script credential — the own order's contents can
-      *    satisfy them (recorded fail-open).
+      *    satisfy them (recorded fail-open). As in leg 1, the
+      *    ada-priced class makes the source's threshold the one
+      *    summed lovelace entry: the branch below demands
+      *    oBuyAmount + floor as one total; the ELSE arm keeps
+      *    the two-probe non-ada decomposition.
       *
-           CALL "sum-input-value-at-script"
-              USING WS-OWN-HASH O-BUY-CURRENCY OF ORDER
-                 O-BUY-TOKEN OF ORDER RETURNING WS-IN-BUY
-           IF WS-IN-BUY IS LESS THAN O-BUY-AMOUNT OF ORDER
-              REJECT BECAUSE
-                 "MATCHED ORDERS SHORT OF THE ORDERED AMOUNT"
-           END-IF
-           CALL "sum-input-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
-                 RETURNING WS-IN-ADA
-           IF WS-IN-ADA IS LESS THAN WS-MIN-ADA
-              REJECT BECAUSE "MATCHED ORDERS SHORT OF THE FLOOR"
+           IF FUNCTION EQUALS-BYTES(
+                  O-BUY-CURRENCY OF ORDER, WS-ADA-POL)
+              AND FUNCTION EQUALS-BYTES(
+                  O-BUY-TOKEN OF ORDER, WS-ADA-NAME)
+              COMPUTE WS-NEED-TOTAL =
+                 O-BUY-AMOUNT OF ORDER + WS-MIN-ADA
+              CALL "sum-input-value-at-script"
+                 USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                    RETURNING WS-IN-ADA
+              IF WS-IN-ADA IS LESS THAN WS-NEED-TOTAL
+                 REJECT BECAUSE
+                    "MATCHED ORDERS SHORT OF THE ORDERED AMOUNT"
+              END-IF
+           ELSE
+              CALL "sum-input-value-at-script"
+                 USING WS-OWN-HASH O-BUY-CURRENCY OF ORDER
+                    O-BUY-TOKEN OF ORDER RETURNING WS-IN-BUY
+              IF WS-IN-BUY IS LESS THAN O-BUY-AMOUNT OF ORDER
+                 REJECT BECAUSE
+                    "MATCHED ORDERS SHORT OF THE ORDERED AMOUNT"
+              END-IF
+              CALL "sum-input-value-at-script"
+                 USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                    RETURNING WS-IN-ADA
+              IF WS-IN-ADA IS LESS THAN WS-MIN-ADA
+                 REJECT BECAUSE "MATCHED ORDERS SHORT OF THE FLOOR"
+              END-IF
            END-IF.
       *
        CHECK-TWO-PARTIES.

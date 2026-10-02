@@ -89,14 +89,15 @@
 % fixtures, not policy constants - no hex literal is fabricated here
 % (CLG-10).
 %
-% Net acceptance relation (CLG-17): STRICTLY STRONGER than the source -
-% a narrowing only, never a widening. Every Claim the source
-% conditionally accepts (the correct preimage with a verifying BTC- or
-% ETH-encoded signature) is rejected here, and a spend whose output
-% carries no decodable swap_datum is rejected here though the source
-% ignores its _datum (swap.ak:20); the Cancel arm is neither weaker nor
-% stronger than the source for an output whose datum carries the
-% applied instance values, and non-spending purposes reject in both.
+% Net acceptance relation (CLG-17): neither weaker nor stronger than the source.
+% Narrower on the Claim leg (every conditionally-accepted Claim rejects here:
+% fail-closed tag ladder) and on datum decodability (a spend with no decodable
+% 5-field swap_datum rejects here though the source ignores its _datum,
+% swap.ak:20); wider by exactly one corner — an open finite lower bound at
+% t == deadline rejects in the source (raw `begin > deadline`, swap.ak:60) and
+% accepts here (tx_validity_start/2 normalizes the open bound to t+1, LD-D1;
+% LIMITATIONS open-bound edge); identical on closed finite bounds and non-spending
+% purposes reject in both.
 % Tag dispatch over tx_redeemer_constr follows the FC05/FC06 idiom
 % (CLG-08, CLG-09) and is pending-route on the locked surface, as are
 % the imported schema modules (accepted-pending-route, A6, CLG-15) and

@@ -152,10 +152,18 @@
 / views), and then either the empty-pool burn identity (lines 777-785
 / -- mint equals the negated lovelace-stripped input value) or the
 / fees-only datum and value carry plus the authorized staking keys
-/ (lines 787-812) -- all beyond the sanctioned views; UpdatePoolFees
-/ (lines 817-869) re-checks fees_in_legal_range (stated below), the
-/ fee-manager multisig (leaf kernels below) and the same-address and
-/ same-value carry (lines 864-867). The multisig walk itself
+/ (lines 787-812) -- their operand fetches are beyond the
+/ sanctioned views; the comparisons themselves are
+/ kernel-recordable but unstated; UpdatePoolFees (lines 817-869)
+/ re-checks fees_in_legal_range (stated below), the fee-manager
+/ multisig (leaf kernels below) and the same-address and same-value
+/ carry (lines 864-867), and its fees/fee-manager-only datum carry
+/ (lines 833-851, with the Some(fee_manager) unwrap at line 854
+/ gating the multisig): the output datum must equal the input datum
+/ with only bid_fees_per_10_thousand, ask_fees_per_10_thousand and
+/ fee_manager replaced -- equality over relocated operands,
+/ kernel-recordable like countSatisfies; recorded, not rendered. The
+/ multisig walk itself
 / (multisig.satisfied, lib/sundae/multisig.ak lines 21-63 in the
 / corpus's aicone snapshot: Signature membership, AllOf, AnyOf,
 / AtLeast counting, Before and After bounds, and a Script leaf keyed

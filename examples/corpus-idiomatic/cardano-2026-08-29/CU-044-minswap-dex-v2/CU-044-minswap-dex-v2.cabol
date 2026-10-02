@@ -42,7 +42,7 @@
       * order_validation.ak:1268-1694+) — a recursive per-order
       * batch executor (self-call at 1694) that replays, prices
       * and sorts every order into the unique legal pool state —
-      * and validate_swap_multi_routing_order (1109-1195) — the
+      * and validate_swap_multi_routing_order (1109-1183) — the
       * multi-pool routing engine. The locked surface has no
       * recursion, no sorting and no per-order enumeration
       * (CBL-25; the same-wave CU-128 ApplyPool analysis), so the
@@ -180,8 +180,9 @@
       * reserve), i.e. the output's A quantity ==
       * reserve_a (+4500000 when A is ada, utils.ak:63;
       * value.reserve in = quantity - min_pool_ada there) and
-      * the output's B quantity == reserve_b (+4500000 when B
-      * is ada); LP and (when neither asset is ada) ada
+      * the output's B quantity == reserve_b (the source
+      * adjusts only the A side: pool_validation.ak:396-404);
+      * LP and (when neither asset is ada) ada
       * unchanged in vs out; NFT == 1 on the output.
       *
       * LP asset name (utils.ak:95-107): lp = sha3_256 of
@@ -952,8 +953,8 @@
       *    expected-value legs (396-421): the output's A and B
       *    quantities must equal the DATUM reserves — the value
       *    side above the datum is exactly the earned fee sharing
-      *    being withdrawn — with min_pool_ada retained on an
-      *    ada side (utils.ak:63, 146-153, 398-403); LP and,
+      *    being withdrawn — with min_pool_ada retained on asset
+      *    A only (utils.ak:63, 146-153, 398-403); LP and,
       *    when neither asset is ada, ada unchanged; NFT == 1 on
       *    the output. The address tie (375-376) is census-pinned
       *    on the payment half; the stake half is the recorded
@@ -982,7 +983,8 @@
       *
       *    The expected-value legs (pool_validation.ak:409-421):
       *    expected out A = reserve_a (+4500000 when A is ada);
-      *    expected out B = reserve_b (+4500000 when B is ada);
+      *    expected out B = reserve_b (no B ada branch — the
+      *    source adjusts only the A side: 396-404);
       *    LP conserved; ada conserved when neither side is ada;
       *    the NFT still on the output.
       *
@@ -997,9 +999,6 @@
                REJECT BECAUSE "FEE SHARING A WITHDRAWAL WRONG"
            END-IF
            COMPUTE WS-EXPECTED-B = POOL-RESERVE-B OF POOL-DATUM
-           IF WS-B-POL-LEN IS EQUAL TO 0
-               ADD WS-MIN-POOL-ADA TO WS-EXPECTED-B
-           END-IF
            CALL "sum-output-value-at-script"
               USING WS-POOL-SCRIPT-HASH WS-B-POLICY WS-B-NAME
                  RETURNING WS-QTY-B-OUT

@@ -13,6 +13,7 @@ deviation — never a silent simplification.
 - address-unchanged legs (302-303,329-330,375): only payment-credential half expressible; output address stake half unreadable (fail-open)
 - whole-value equality (251,421) restated per-name (A,B,LP,ada,NFT); junk assets in pool UTxOs pass (fail-open)
 - whole-datum equality (332,377-378) restated per-field over fields 0-9; extra-field datums pass (decode-arity corner)
+- fee-sharing expected-value legs (pool_validation.ak:396-421): the source's min_pool_ada retention is A-side only (value_reserve_a_in subtracts it when asset_a is ada, 396-403; value_reserve_b_in at 404-405 is the raw quantity, no ada branch; get_batching_pool 141-157 repeats the same asymmetry), so expected out-B == reserve_b unconditionally - the artifact matches the source; the reverse corner (B is ada while A is not) is unrealizable on factory-created pools (sorted_asset puts the empty ada policy strictly first, factory_validator.ak:35/authen_minting_policy.ak:66); an earlier W7 draft added +4500000 on the B side and was corrected in review round 1
 - withdrawals-key shape uncertain: bare Credential compared; wrapper-wrapped wire keys never match (fail-closed)
 - arithmetic width S9(18) COMP-5 (CBL-22): beyond-18-digit quantities out-of-spec where Aiken Int stays exact
 - validator parameters authen_policy_id and the pool's own script hash relocated to WS placeholders VALUE SPACES (CBL-30(3)); as shipped arms 2-3 reject all (fail closed); arm 1 live

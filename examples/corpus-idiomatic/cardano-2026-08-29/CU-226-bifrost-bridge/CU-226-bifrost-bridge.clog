@@ -84,13 +84,15 @@
 % handlers is gapped. Sweep evidence (all 138 campaign .clog artifacts,
 % comment lines stripped, this session): the only relations attested in
 % code positions are tx_signer/2, tx_validity_start/2,
-% tx_redeemer_constr/1, tx_output/2, tx_validity_strict_after/1,
-% tx_validity_lower/1, tx_signatory/1, tx_redeemer_message/1,
-% tx_signed_by/1 and tx_tag/1; zero hash/crypto/merkle invocations (only
-% module atoms containing "merkle"), zero mint / reference-input /
-% withdrawals / input-indexing relations, zero arithmetic operators in
-% code lines, and comparisons are >= > over ground relation outputs
-% only. Against that surface:
+% tx_redeemer_constr/1, tx_output/2 and tx_validity_strict_after/1; the
+% pre-lock views tx_validity_lower/1, tx_signatory/1,
+% tx_redeemer_message/1, tx_signed_by/1 (with tx_redeemer_sha256/1) are
+% attested only in comment records and in the FC00-FC07 pre-lock example
+% code, never in campaign code positions; zero hash/crypto/merkle
+% invocations (only module atoms containing "merkle"), zero mint /
+% reference-input / withdrawals / input-indexing relations, zero
+% arithmetic operators in code lines, and comparisons occur only over
+% ground relation outputs. Against that surface:
 % 1. Trie proofs: mpf.has / mpf.miss / mpf.insert / mpf.from_root
 %    (:154-159, :277-281, :304-309, :384-389, :458-463, :471-475) have
 %    no Horn spelling (the CU-229 whole-module record).
@@ -238,7 +240,7 @@
 % semantic. The aiken and bifrost library imports are library plumbing
 % or gapped-policy carriers, not expressible policy, and are not
 % translated (the CU-089 note). The pinned source's Aiken test module
-% (:526-1334) is off-surface: no test surface exists on the locked
+% (:526-1333) is off-surface: no test surface exists on the locked
 % cardalog skeleton (the CU-229 record).
 %
 % Verification: source sha256 recomputed this session with `shasum -a
