@@ -45,7 +45,7 @@
     overflow-x: auto;
     line-height: 1.45;
   }
-  pre code { background: none; padding: 0; }
+  pre code { background: none; padding: 0; font-size: inherit; }
   /* syntax highlighting (self-contained, spans only — no JS) */
   pre .tok-k { color: #cf222e; font-weight: 600; }   /* keyword */
   pre .tok-s { color: #0a3069; }                     /* string */
@@ -188,117 +188,102 @@ in, private computation out.</li>
 <p>This is the complete deployed source,
 <code>examples/midnight/privacy_bulletin_board.cabol</code> — all 77 lines.</p>
 
-<p class="legend"><strong>Legend:</strong> lines beginning with <code>*&gt;</code> (rendered
-in green italics) are <strong>report-only annotations</strong> added for this walkthrough.
-They are not part of the compiled source — every other line below is byte-identical to
-the file on disk.</p>
+<p class="legend">Explanations use ordinary fixed-format COBOL comment lines:
+<code>*</code> in column 7. These comment lines are added for the walkthrough;
+remove them and the listing is byte-identical to the deployed source.</p>
 
-<pre id="contract-src"><code><span class="an">       *&gt; NOTE: Identity division — names the compilation unit (one contract per source file).</span>
-       <span class="tok-k">IDENTIFICATION DIVISION.</span>
-       <span class="tok-k">CONTRACT-ID.</span>            <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+<pre id="contract-src" data-language="cobol"><code><span class="tok-c">      * Name the contract.</span>
+       <span class="tok-k">IDENTIFICATION</span> <span class="tok-k">DIVISION</span>.
+       <span class="tok-k">CONTRACT-ID</span>.            <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
 
-<span class="an">       *&gt; NOTE: COMPILER-TARGET selects the Midnight backend (zkir circuits) instead of Cardano/UPLC.</span>
-       <span class="tok-k">ENVIRONMENT DIVISION.</span>
-       <span class="tok-k">CONFIGURATION SECTION.</span>
-       <span class="tok-k">COMPILER-TARGET.</span>       <span class="tok-d">MIDNIGHT-ZKIR-V1</span>.
+<span class="tok-c">      * Select the Midnight zero-knowledge backend.</span>
+       <span class="tok-k">ENVIRONMENT</span> <span class="tok-k">DIVISION</span>.
+       <span class="tok-k">CONFIGURATION</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-k">COMPILER-TARGET</span>.       <span class="tok-d">MIDNIGHT-ZKIR-V1</span>.
 
-       <span class="tok-k">DATA DIVISION.</span>
+       <span class="tok-k">DATA</span> <span class="tok-k">DIVISION</span>.
 
-<span class="an">       *&gt; NOTE: Compile-time constant. The 10-byte domain tag scopes the author-key hash,</span>
-<span class="an">       *&gt; NOTE: so this board's derived keys can never collide with keys derived for another purpose.</span>
-       <span class="tok-k">WORKING-STORAGE SECTION.</span>
-       <span class="tok-n">01</span>  DOMAIN-SEPARATOR      <span class="tok-k">OCTET-VECTOR LENGTH</span> <span class="tok-n">10</span>
+<span class="tok-c">      * Scope the author-key hash with a fixed domain tag.</span>
+       <span class="tok-k">WORKING-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">DOMAIN-SEPARATOR</span>      <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">10</span>
                                   <span class="tok-k">VALUE</span> <span class="tok-s">"bboard:pk:"</span>.
 
-<span class="an">       *&gt; NOTE: Public on-chain state — a single-cell board. Compiles to the Compact ledgers</span>
-<span class="an">       *&gt; NOTE: board_status: Uint&lt;64&gt;, current_message: Bytes&lt;64&gt;, author_public_key: Bytes&lt;32&gt;.</span>
-       <span class="tok-k">LEDGER-STORAGE SECTION.</span>
-       <span class="tok-n">01</span>  BOARD-PUBLIC-STATE.
-           <span class="tok-n">05</span>  BOARD-STATUS        <span class="tok-k">PIC</span> 9 <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
-<span class="an">       *&gt; NOTE: Classic COBOL 88-level condition names: BOARD-STATUS reads as STATUS-VACANT when 0,</span>
-<span class="an">       *&gt; NOTE: STATUS-OCCUPIED when 1 — the guards below test these names.</span>
-               <span class="tok-n">88</span>  STATUS-VACANT   <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
-               <span class="tok-n">88</span>  STATUS-OCCUPIED <span class="tok-k">VALUE</span> <span class="tok-n">1</span>.
-           <span class="tok-n">05</span>  CURRENT-MESSAGE     <span class="tok-k">PIC</span> X(64) <span class="tok-k">VALUE</span> <span class="tok-k">SPACES</span>.
-           <span class="tok-n">05</span>  AUTHOR-PUBLIC-KEY   <span class="tok-k">OCTET-VECTOR LENGTH</span> <span class="tok-n">32</span> <span class="tok-k">VALUE</span> <span class="tok-k">LOW-VALUES</span>.
+<span class="tok-c">      * Public state: board status, message, and derived author key.</span>
+<span class="tok-c">      * The 88-level names describe the two board states.</span>
+       <span class="tok-k">LEDGER-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">BOARD-PUBLIC-STATE</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">BOARD-STATUS</span>        <span class="tok-k">PIC</span> <span class="tok-n">9</span> <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-VACANT</span>   <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-OCCUPIED</span> <span class="tok-k">VALUE</span> <span class="tok-n">1</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">CURRENT-MESSAGE</span>     <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>) <span class="tok-k">VALUE</span> <span class="tok-k">SPACES</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">AUTHOR-PUBLIC-KEY</span>   <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span> <span class="tok-k">VALUE</span> <span class="tok-k">LOW-VALUES</span>.
 
-<span class="an">       *&gt; NOTE: Private state — exists only inside the client's circuit evaluation, never on-chain.</span>
-<span class="an">       *&gt; NOTE: The harness supplies SECRET-KEY through the JS witness get_local_witness</span>
-<span class="an">       *&gt; NOTE: (harness/bboard.mjs, excerpted below).</span>
-       <span class="tok-k">WITNESS-STORAGE SECTION.</span>
-       <span class="tok-n">01</span>  LOCAL-USER-SECRETS.
-           <span class="tok-n">05</span>  SECRET-KEY          <span class="tok-k">OCTET-VECTOR LENGTH</span> <span class="tok-n">32</span>.
-           <span class="tok-n">05</span>  DERIVED-KEY         <span class="tok-k">OCTET-VECTOR LENGTH</span> <span class="tok-n">32</span>.
+<span class="tok-c">      * Private values: the local author secret and its derived key.</span>
+       <span class="tok-k">WITNESS-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">LOCAL-USER-SECRETS</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">SECRET-KEY</span>          <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">DERIVED-KEY</span>         <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
 
-<span class="an">       *&gt; NOTE: Caller-supplied inputs per entry point: POST-MESSAGE takes the 64-byte message;</span>
-<span class="an">       *&gt; NOTE: CLEAR-MESSAGE takes none.</span>
-       <span class="tok-k">LINKAGE SECTION.</span>
-       <span class="tok-n">01</span>  POST-INPUTS.
-           <span class="tok-n">05</span>  PASSING-MESSAGE     <span class="tok-k">PIC</span> X(64).
+<span class="tok-c">      * The caller supplies a message of up to 64 bytes.</span>
+       <span class="tok-k">LINKAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">POST-INPUTS</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">PASSING-MESSAGE</span>     <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>).
 
-       <span class="tok-k">PROCEDURE DIVISION.</span>
+       <span class="tok-k">PROCEDURE</span> <span class="tok-k">DIVISION</span>.
 
-<span class="an">       *&gt; NOTE: Circuit 1 of 2 (post_message). REJECT-TRANSACTION compiles to an in-circuit assert;</span>
-<span class="an">       *&gt; NOTE: BB-POST-001 fired client-side during simulation of the second POST — no tx reached</span>
-<span class="an">       *&gt; NOTE: the chain (section 8.2).</span>
-       <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">POST-MESSAGE</span> <span class="tok-k">USING</span> PASSING-MESSAGE.
-           <span class="tok-k">IF NOT</span> STATUS-VACANT
+<span class="tok-c">      * Post only when the board is vacant.</span>
+       <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">POST-MESSAGE</span> <span class="tok-k">USING</span> <span class="tok-d">PASSING-MESSAGE</span>.
+           <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-VACANT</span>
                <span class="tok-k">REJECT-TRANSACTION</span>
                    <span class="tok-k">BECAUSE</span> <span class="tok-s">"BOARD IS OCCUPIED"</span>
                    <span class="tok-k">CODE</span> <span class="tok-s">"BB-POST-001"</span>
            <span class="tok-k">END-IF</span>.
 
-<span class="an">       *&gt; NOTE: Reads the local witness: the author's 32-byte secret comes from the client's</span>
-<span class="an">       *&gt; NOTE: private state, not from calldata — it never appears in any tx, log, or readback.</span>
            <span class="tok-k">CALL</span> <span class="tok-s">"GET-LOCAL-WITNESS"</span>
-               <span class="tok-k">RETURNING</span> SECRET-KEY.
+               <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
 
-<span class="an">       *&gt; NOTE: Author key = persistentHash("bboard:pk:", secret), derived inside the circuit; the</span>
-<span class="an">       *&gt; NOTE: result (3c748f9c…4a8a7) was byte-identical on devnet and Preprod.</span>
-           <span class="tok-k">MOVE FUNCTION</span> <span class="tok-d">PERSISTENT-HASH</span>(DOMAIN-SEPARATOR, SECRET-KEY)
-               <span class="tok-k">TO</span> DERIVED-KEY.
+<span class="tok-c">      * Derive the author key without disclosing the secret.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
+               <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
 
-<span class="an">       *&gt; NOTE: WITH DISCLOSURE publishes these three ledger fields on-chain; every other value in</span>
-<span class="an">       *&gt; NOTE: the circuit (witness, intermediate derived key before disclosure) stays private.</span>
-           <span class="tok-k">MOVE</span> <span class="tok-n">1</span> <span class="tok-k">TO</span> BOARD-STATUS <span class="tok-k">WITH DISCLOSURE</span>.
-           <span class="tok-k">MOVE</span> PASSING-MESSAGE <span class="tok-k">TO</span> CURRENT-MESSAGE <span class="tok-k">WITH DISCLOSURE</span>.
-           <span class="tok-k">MOVE</span> DERIVED-KEY <span class="tok-k">TO</span> AUTHOR-PUBLIC-KEY <span class="tok-k">WITH DISCLOSURE</span>.
+<span class="tok-c">      * Publish the message, occupied status, and derived author key.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-n">1</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-d">PASSING-MESSAGE</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
 
-<span class="an">       *&gt; NOTE: Ends circuit evaluation; the local proof server then proves this execution for the</span>
-<span class="an">       *&gt; NOTE: submitted transaction.</span>
            <span class="tok-k">EXIT-CIRCUIT</span>.
 
-<span class="an">       *&gt; NOTE: Circuit 2 of 2 (clear_message). BB-CLEAR-001 rejects clearing an already-vacant board.</span>
+<span class="tok-c">      * Clear only when the board is occupied.</span>
        <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">CLEAR-MESSAGE</span>.
-           <span class="tok-k">IF NOT</span> STATUS-OCCUPIED
+           <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-OCCUPIED</span>
                <span class="tok-k">REJECT-TRANSACTION</span>
                    <span class="tok-k">BECAUSE</span> <span class="tok-s">"BOARD IS VACANT"</span>
                    <span class="tok-k">CODE</span> <span class="tok-s">"BB-CLEAR-001"</span>
            <span class="tok-k">END-IF</span>.
 
            <span class="tok-k">CALL</span> <span class="tok-s">"GET-LOCAL-WITNESS"</span>
-               <span class="tok-k">RETURNING</span> SECRET-KEY.
+               <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
 
-           <span class="tok-k">MOVE FUNCTION</span> <span class="tok-d">PERSISTENT-HASH</span>(DOMAIN-SEPARATOR, SECRET-KEY)
-               <span class="tok-k">TO</span> DERIVED-KEY.
+<span class="tok-c">      * Derive the author key without disclosing the secret.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
+               <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
 
-<span class="an">       *&gt; NOTE: BB-AUTH-001: only the poster can clear — the caller's derived key must equal the</span>
-<span class="an">       *&gt; NOTE: stored author_public_key.</span>
-           <span class="tok-k">IF</span> DERIVED-KEY <span class="tok-k">NOT EQUAL</span> AUTHOR-PUBLIC-KEY
+<span class="tok-c">      * Require the same derived key as the original author.</span>
+           <span class="tok-k">IF</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">NOT</span> <span class="tok-k">EQUAL</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span>
                <span class="tok-k">REJECT-TRANSACTION</span>
                    <span class="tok-k">BECAUSE</span> <span class="tok-s">"NOT THE AUTHOR"</span>
                    <span class="tok-k">CODE</span> <span class="tok-s">"BB-AUTH-001"</span>
            <span class="tok-k">END-IF</span>.
 
-<span class="an">       *&gt; NOTE: Resets the cell to its deploy-time state (status 0, message empty, key zeroed) —</span>
-<span class="an">       *&gt; NOTE: the on-chain readback after CLEAR in block 2772853 verified exactly this.</span>
-           <span class="tok-k">MOVE</span> <span class="tok-n">0</span> <span class="tok-k">TO</span> BOARD-STATUS <span class="tok-k">WITH DISCLOSURE</span>.
-           <span class="tok-k">MOVE</span> <span class="tok-k">SPACES</span> <span class="tok-k">TO</span> CURRENT-MESSAGE <span class="tok-k">WITH DISCLOSURE</span>.
-           <span class="tok-k">MOVE</span> <span class="tok-k">LOW-VALUES</span> <span class="tok-k">TO</span> AUTHOR-PUBLIC-KEY <span class="tok-k">WITH DISCLOSURE</span>.
+<span class="tok-c">      * Reset the public board to its initial state.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-n">0</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-k">SPACES</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-k">LOW-VALUES</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
 
            <span class="tok-k">EXIT-CIRCUIT</span>.
 
-       <span class="tok-k">END CONTRACT</span> <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.</code></pre>
+       <span class="tok-k">END</span> <span class="tok-k">CONTRACT</span> <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+</code></pre>
 
 <p>The JavaScript side of the witness — the secret is read from the dapp's private state and
 handed to the circuit, never disclosed (<code>harness/bboard.mjs</code>, excerpt):</p>
