@@ -1,4 +1,4 @@
-## 2026-10-02 property harness — midnight-proof-runner-replay-schema fails at iteration 72 despite full mock delegation — OPEN
+## 2026-10-02 property harness — midnight-proof-runner-replay-schema fails at iteration 72 despite full mock delegation — RESOLVED (2026-10-03, Lane B amendment; dossier `lode/critical-review/property-replay-schema-iter72-2026-10-02/`)
 
 - **MEDIUM (test tooling / gate-contract drift, pre-existing,
   flip-campaign-independent):** `test_generated_properties.exe`
@@ -33,6 +33,51 @@
   contract (which link the fakes fail to satisfy), fixing mock or
   gate-side accordingly, then a full-harness-green run (further
   masked failures may sit behind this one).
+- **Lane B verdict 2026-10-02 (dossier
+  `lode/critical-review/property-replay-schema-iter72-2026-10-02/`,
+  honest STOP — fix belongs src-side, not attempted):** mock drift
+  EXONERATED (identical mocks pass the scalar sibling; failure is
+  pre-runner). Convicted instead: **Lane S emitter regression**
+  (`2a4e131b5`): transcript binding skips ledger-wire init, so a
+  vector-typed ledger wire's widths fall back to the scalar-only
+  type-string path → `type-unsupported` → cascade
+  (`vector-return-length-missing`, `wire-memory-unbound`) →
+  candidate never Ready → gate FAILED. Proven by pre/post control
+  (green at `2a4e131b5^`, red at HEAD) + blame. Re-ranked suspects:
+  (1) Lane S regression [convicted], (2) mock drift [dead],
+  (3) environmental [disfavored]. L6's "program is clean" over-read
+  a diagnostics-only dump — structural blockers live at artifact
+  level (see dossier §2 reconciliation). A model-side dodge would
+  mask the regression (rejected as weakening). Next: controller
+  sign-off + src-side emitter fix (vector-aware widths under
+  transcript binding), then full-range replay-schema green.
+- **Fix attempt 2026-10-02 (dossier §9, scope STOP — still OPEN):**
+  signed-off shape (a) (vector-aware `wire_widths` memo-miss
+  fallback) implemented exactly; seed-76 still red identically.
+  Correction: `type-unsupported` surfaces from the Lane S prologue's
+  type-string-only `transcript_query_widths`
+  (`src/midnight/direct_zkir_emit.ml:12486`, via `widths_or_blocker`
+  :12528), not from reference lowering (first-error-wins + defer
+  masks the fallback there) — the prologue never calls `wire_widths`,
+  so shape (a) cannot unblock it. Same exposure at the `Q_witness`
+  prologue site (:12557) and the `Q_write` epilogue site (:12589).
+  The required edit lives inside `emit_transcript_skeleton_prologue`
+  + epilogue, explicitly out of the signed-off scope → STOP with a
+  concrete emission-shape-preserving amendment proposal (dossier §9).
+  Shape (a) kept (harmless: controls byte-identical, suite green);
+  OUnit regression test + long profile + RESOLVED all deferred
+  pending the amendment.
+- **Amendment 2026-10-03 (dossier §10, controller-approved —
+  RESOLVED):** new `transcript_query_widths_for_wire` (scalar
+  first, vector-record fallback via `wire_vector_field_byte_widths`,
+  scalar reason kept) at all three Lane S call sites (prologue
+  `Q_read`/`Q_witness`, epilogue `Q_write`). Seed-76 green;
+  seeds 4/74 byte-identical; `--count 118` long profile green with
+  zero behind-72 findings (+ index-99 probe green — all 119
+  indices); full midnight OUnit suite 759 OK; full property harness
+  green incl. replay-file roundtrips (120/18/122 exact replays).
+  OUnit regression pin added (`read_only_ledger_vector_*` in the
+  external-proof-tool lifecycle test: irReady + zero blockers).
 
 ## 2026-10-02 Midnight backend marks platform-unprovable pure circuits provable — RESOLVED (2026-10-02, Lane A; commit: <controller fills on merge>)
 

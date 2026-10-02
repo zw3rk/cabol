@@ -7936,6 +7936,50 @@ END CONTRACT READ-ONLY-LEDGER-BYTES.
          \  ]"
          ledger_key_hex_32)
   in
+  (* Lane B regression pin (GAPS iter-72): a ledger-storage vector
+     read must bind IrSource widths from the wire record under
+     transcript binding — scalar-only width queries blockered this
+     program for 2 days while only the long property covered it. *)
+  let read_only_ledger_vector_program =
+    parse_source ~filename:"read_only_ledger_vector_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. READ-ONLY-LEDGER-VECTOR.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 LEDGER-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT READ-KEYS.
+    GOBACK RETURNING LEDGER-KEYS.
+
+END CONTRACT READ-ONLY-LEDGER-VECTOR.
+|}
+  in
+  let read_only_ledger_vector_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"READ-ONLY-LEDGER-VECTOR\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"read_keys\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [\n\
+    \    { \"compactName\": \"ledger_keys\", \"value\": { \"vectorElements\": [\n\
+    \      { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" },\n\
+    \      { \"bytesHex\": \"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\" },\n\
+    \      { \"bytesHex\": \"404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f\" }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let read_only_ledger_group_leaf_program =
     parse_source ~filename:"read_only_ledger_group_leaf_official.cabol"
       {|
@@ -9620,6 +9664,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"read_key\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"read_key\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let read_only_ledger_vector_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"read_keys\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"vectorElements\":[{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"},{\"bytesHex\":\"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\"},{\"bytesHex\":\"404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f\"}]}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"read_keys\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -19588,6 +19648,70 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat bytes_ledger_dir
           "direct-zkir/official/read_key.proof.json"));
+  (* Lane B regression pin (GAPS iter-72): the ledger-vector read that
+     the scalar-only transcript width query blockered. *)
+  let vector_ledger_dir, vector_ledger_manifest, vector_ledger_proof_index =
+    compile_with_scripts ~program_override:read_only_ledger_vector_program
+      ~proof_runner_script:read_only_ledger_vector_runner_script
+      ~replay_input_text:read_only_ledger_vector_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_read_only_ledger_vector_success" success_proof_script
+  in
+  assert_contains "verified vector ledger replay records validation success"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    vector_ledger_manifest;
+  assert_contains "verified vector ledger replay records ledger snapshot input"
+    {|"section": "ledgerSnapshots"|} vector_ledger_manifest;
+  assert_contains "verified vector ledger replay records ledger compact name"
+    {|"compactName": "ledger_keys"|} vector_ledger_manifest;
+  assert_contains "verified vector ledger replay records vector compact type"
+    {|"compactType": "Vector<Bytes<32>>"|} vector_ledger_manifest;
+  assert_contains "verified vector ledger replay records promoted text"
+    {|"direct-zkir/official/read_keys.zkir"|} vector_ledger_manifest;
+  assert_contains "verified vector ledger replay records generated binary"
+    {|"direct-zkir/official/read_keys.bzkir"|} vector_ledger_manifest;
+  assert_contains "verified vector ledger replay records proof runner success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    vector_ledger_manifest;
+  assert_contains "verified vector ledger replay marks official zkir true"
+    {|"officialZkir": true|} vector_ledger_manifest;
+  assert_contains "verified vector ledger proof index marks official zkir true"
+    {|"officialZkir": true|} vector_ledger_proof_index;
+  let vector_ledger_official_text =
+    read_file
+      (Filename.concat vector_ledger_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "vector ledger official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    vector_ledger_official_text;
+  assert_contains "vector ledger official text has zero irsource blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|}
+    vector_ledger_official_text;
+  (* Lane S: num_inputs covers the public input leg only; the ledger
+     vector read arrives via transcript PublicInput ops. *)
+  assert_contains
+    "vector ledger official text counts no public irsource inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
+    vector_ledger_official_text;
+  let vector_ledger_ir_source_map =
+    read_file
+      (Filename.concat vector_ledger_dir
+         "direct-zkir/official-text/read_keys.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "vector ledger irsource map records ledger binding"
+    {|"bindingKind": "ledger-read-public-input"|} vector_ledger_ir_source_map;
+  assert_contains "vector ledger irsource map records per-element chunking"
+    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
+    vector_ledger_ir_source_map;
+  assert_bool "verified vector ledger replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat vector_ledger_dir
+          "direct-zkir/official/read_keys.bzkir"));
+  assert_bool "verified vector ledger replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat vector_ledger_dir
+          "direct-zkir/official/read_keys.proof.json"));
   let group_leaf_dir, group_leaf_manifest, group_leaf_proof_index =
     compile_with_scripts ~program_override:read_only_ledger_group_leaf_program
       ~proof_runner_script:read_only_ledger_group_leaf_runner_script

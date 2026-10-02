@@ -4294,7 +4294,28 @@ let wire_widths ctx circuit wire_id =
   | None -> (
       match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
       | None -> Error "official-irsource-wire-unresolved"
-      | Some wire -> field_byte_widths_for_type wire.typ)
+      | Some wire -> (
+          match field_byte_widths_for_type wire.typ with
+          | Ok _ as ok -> ok
+          | Error scalar_reason -> (
+              (* Transcript-bound memo-miss vector fallback (Lane B fix for
+                 the Lane S regression): under transcript binding, ledger
+                 vector wires skip proof-input initialization, so no widths
+                 are memoized; the scalar path reads only the (length-less)
+                 type string and fails. Consult the wire record exactly as
+                 the proof-input planner does. The fallback is gated on
+                 vector-typed wires so scalar-typed wires — in particular
+                 the Field-typed outputs owned by the scalarized-element /
+                 Field-identity catches — observe byte-identical behavior.
+                 Any fallback failure keeps the scalar reason, so
+                 occurs-absent wires keep current errors and return-only
+                 wires keep their dedicated blocker path untouched. *)
+              match vector_element_type wire.typ with
+              | None -> Error scalar_reason
+              | Some _ -> (
+                  match wire_vector_field_byte_widths wire with
+                  | Ok _ as ok -> ok
+                  | Error _ -> Error scalar_reason))))
 
 let wire_widths_for_scalarized_vector_element_output ctx circuit wire_id
     element_type =
@@ -12467,6 +12488,26 @@ let transcript_query_widths typ =
   | Some "Field" -> Ok [ 32 ]
   | _ -> field_byte_widths_for_type typ
 
+(* Lane B amendment: vector-typed ledger/witness wires carry their length
+   in the wire record (occurs), not in the (length-less) type string.
+   On scalar-path failure, consult the record exactly as the proof-input
+   planner does; keep the scalar reason on any failure, so scalar
+   queries and occurs-absent wires observe byte-identical behavior.
+   Only previously-blockered vector queries can newly succeed. *)
+let transcript_query_widths_for_wire circuit wire_id typ =
+  match transcript_query_widths typ with
+  | Ok _ as ok -> ok
+  | Error scalar_reason -> (
+      match vector_element_type typ with
+      | None -> Error scalar_reason
+      | Some _ -> (
+          match wire_by_id_tables (dependency_tables circuit) wire_id with
+          | None -> Error scalar_reason
+          | Some wire -> (
+              match wire_vector_field_byte_widths wire with
+              | Ok _ as ok -> ok
+              | Error _ -> Error scalar_reason)))
+
 (* Lane S: dup/idx/popeq program for one ledger read. Result vars hold the
    popeq result fields in field order. Encodings per onchain-vm ops.rs
    [Op::field_repr] + transient-crypto fab.rs [AlignedValue::field_repr]:
@@ -12504,8 +12545,8 @@ let emit_transcript_write_block ctx ~guard ~cell ~byte_length value_vars =
    (their value vars bind during lowering). Returns the guard var. *)
 let emit_transcript_skeleton_prologue ctx circuit queries =
   let guard = emit_load_imm ctx "01" in
-  let widths_or_blocker typ =
-    match transcript_query_widths typ with
+  let widths_or_blocker wire_id typ =
+    match transcript_query_widths_for_wire circuit wire_id typ with
     | Error reason ->
         add_ir_source_blocker ctx reason;
         None
@@ -12518,7 +12559,7 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
   List.iter
     (function
       | Q_read { ledger_wire_id; cell; typ; _ } -> (
-          match widths_or_blocker typ with
+          match widths_or_blocker ledger_wire_id typ with
           | None -> ()
           | Some widths ->
               let result_vars =
@@ -12533,7 +12574,7 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
                 ~byte_length:(transcript_alignment_length widths)
                 result_vars)
       | Q_witness { wire_id; typ; _ } -> (
-          match widths_or_blocker typ with
+          match widths_or_blocker wire_id typ with
           | None -> ()
           | Some widths ->
               let result_vars =
@@ -12553,7 +12594,7 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
    vars recorded at assign-lowering time. Runs after lowering so all value
    wires are bound; declares follow walk order regardless of lowering
    order. *)
-let emit_transcript_skeleton_epilogue ctx _circuit guard queries =
+let emit_transcript_skeleton_epilogue ctx circuit guard queries =
   List.iter
     (function
       | Q_write
@@ -12565,7 +12606,7 @@ let emit_transcript_skeleton_epilogue ctx _circuit guard queries =
             selected_branch;
             _;
           } -> (
-          match transcript_query_widths typ with
+          match transcript_query_widths_for_wire circuit ledger_wire_id typ with
           | Error reason -> add_ir_source_blocker ctx reason
           | Ok widths -> (
               (* Lane S: synthetic (branch-selected) writes read the live
