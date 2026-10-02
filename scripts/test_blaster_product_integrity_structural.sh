@@ -88,7 +88,7 @@ from pathlib import Path
 root = Path(sys.argv[1])
 scratch = Path(sys.argv[2])
 hb = re.compile(r"set_option\s+maxHeartbeats\s+(\d+)")
-PRODUCT_CAP = 40000000
+PRODUCT_CAP = 80000000
 
 def rel(p):
     try:

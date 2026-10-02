@@ -96,3 +96,16 @@ already-classified hunks: the Spec prelude's `cabolDataListTail` arm
 prelude hunk) and ctf-08's precondition guard text (`Data.Constr _ fields`,
 shape-only). No new file class; no new attribution needed beyond naming
 D-INT (commit 5ac30416d) alongside D2b in classes 1–2.
+
+## Round-3 addendum (heartbeat raise, Wave-H pass-3 finding)
+
+bank-11/12/13 elaboration hit Lean's internal whnf heartbeat cap (40000000)
+after the D2b Option-totalling made generated matches heavier; the deep-pin
+path already runs 80000000. Generator emissions raised 40000000→80000000
+(src/blaster_scaffold_internal.ml ×3; structural PRODUCT_CAP + theorem pins
+updated; the axiom-policy allowlist pins deep-pin files only — unchanged).
+Identity regenerated at the raised revision: anchored repin per the
+acceptance law (emit rows == independent anchor table over retained trees,
+24/24; header+order preserved); delta vs round 2 = exactly the heartbeat
+lines in Prepared/Theorems emissions (verified: Spec unchanged, 0 new
+hunks). Identity gate run twice from clean generation below.

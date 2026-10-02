@@ -33,6 +33,11 @@ GENERATOR_REVISION_PATHS = (
     "test",
     "flake.nix",
     "flake.lock",
+    # The evidence area is campaign OUTPUT, not proof-input dirtiness: rows
+    # publish receipts/archives under test/blaster_evidence/ during the
+    # campaign, which would otherwise dirty every later row's stamp
+    # (Wave-H pass-3 finding: rows 2+ sealed dirty=true).
+    ":(exclude)test/blaster_evidence",
 )
 
 # interfaces-freeze v1.1 §3.1: the only UniversalLift evidence target.

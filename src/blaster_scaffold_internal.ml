@@ -81,7 +81,7 @@ open PlutusCore.UPLC.Utils
 
 -- Large finite cap (not 0): deterministic elaboration failure beats unbounded
 -- wall-clock hangs when outer `timeout` is missing (e.g. macOS without GNU coreutils).
-set_option maxHeartbeats 40000000
+set_option maxHeartbeats 80000000
 
 #import_uplc %s PlutusV3 single_cbor_hex %S
 %s
@@ -223,7 +223,7 @@ still uses a separate second-prep `PreparedDeep` in isolation workdirs.
 Composition is the product-side lift/bridge path.
 -/
 
-set_option maxHeartbeats 40000000
+set_option maxHeartbeats 80000000
 
 namespace %s
 
@@ -338,7 +338,7 @@ import CabolBlaster.Obligations
 
 -- Large finite cap (not 0): bank-00-class residual elaborations can exceed
 -- a fixed 2M heartbeats, but unlimited (0) hangs without a wall-clock watchdog.
-set_option maxHeartbeats 40000000
+set_option maxHeartbeats 80000000
 
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
