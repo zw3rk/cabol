@@ -464,6 +464,25 @@ values; 18/18 wave commits inside the three campaign roots); T-27 disposition re
   campaign's commits never left the three campaign roots).
 
 **Campaign ends only on explicit user acceptance (T-33).**
+
+## Stage 11 — T-33/T-28 RESOLVED — user acceptance + W7 makeup wave (2026-09-30)
+
+- **T-33 ACCEPTED**: the user explicitly accepted the close package via structured
+  Q/A (AskUserQuestion, 2026-09-30). The campaign record is CLOSED at 635/635 artifacts
+  accepted across 127 units, 113 adjudicated disposition records, all closure gates passed.
+- **T-28 RESOLVED — makeup wave W7 sanctioned**: all 15 open-obligation rows translate
+  (13 user-promoted-untranslated + CC-0083/CC-0181 fall-throughs). Constraints recorded at
+  selection: CC-0081 requires a main-source pin/split, CC-0133's license-verification caveat
+  travels in its provenance header, CC-0226 splits at wave selection.
+- **License rulings (user, 2026-09-30, per group)**: the 12 pending-user license rows are
+  ALL PROMOTED to translation — CC-0044/0045/0059/0118 (copyleft: license exception,
+  corpus read-only, full provenance headers), CC-0043/0046/0057/0058/0127/0129/0134
+  (empty license records: promoted), CC-0082 (promoted on the in-repo Apache-2.0
+  plutus-tx/LICENSE.md; corpus record gap noted).
+- **Wave W7 (makeup): 27 units × 5 languages = 135 cells** (the plan's 20–40 sizing).
+  Selection: waves/W7-makeup-selection.md; dispositions.jsonl carries the per-row
+  t28_resolution + wave fields. The campaign record reopens only for W7's own
+  authoring→review→revise→gate cycle, after which the close-package counts are amended.
 - **T-29 registry↔filesystem reconciliation PASSED**: 635 artifacts on disk ↔ 635 registry
   rows 1:1, zero digest drift, all unit docs (SOURCE/LIMITATIONS/VERIFICATION ×127) present.
 - **T-30 whole-campaign matrix PASSED at final HEAD**: all 635 artifacts re-parsed through
