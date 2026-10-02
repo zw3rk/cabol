@@ -121,6 +121,333 @@ END CONTRACT reg-c07b.
         (List.length sentences >= 1)
   | [] -> assert_failure "expected a MAIN paragraph"
 
+(* ---- DEF-C-10 revised (2026-10-02): '*' after any token is MULTIPLY ---- *)
+(* The old column-20 comment rule silently ate `COMPUTE C = A * B` written
+   at an early column (the '*' and everything after it became a comment).
+   The new rule: '*' starts a comment ONLY as the first non-whitespace
+   character on its line; after any token it is ALWAYS MULTIPLY. *)
+
+let parse_result prog =
+  Cabol_parser.Parse.parse_string ~filename:"reg-c07.cabol" prog
+
+let cardano_program compute_line =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. reg-c07c.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 A PIC 9 VALUE 2.
+01 B PIC 9 VALUE 3.
+01 C PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        GO-BACK.
+
+END CONTRACT reg-c07c.
+|}
+    compute_line
+
+(* First COMPUTE expression in the program, if any. *)
+let compute_expr_of program =
+  let expr_of_stmt = function
+    | ComputeStmt r -> Some r.expr
+    | _ -> None
+  in
+  let rec of_sentences = function
+    | [] -> None
+    | sent :: rest -> (
+        match List.filter_map (fun st -> expr_of_stmt st.node) sent with
+        | e :: _ -> Some e
+        | [] -> of_sentences rest)
+  in
+  let rec of_paras = function
+    | [] -> None
+    | p :: rest -> (
+        match of_sentences p.node.sentences with
+        | Some _ as found -> found
+        | None -> of_paras rest)
+  in
+  of_paras program.procedure.node.paragraphs
+
+let is_multiply expr =
+  match expr.node with AEBinary (_, Multiply, _) -> true | _ -> false
+
+let is_nested_multiply expr =
+  match expr.node with
+  | AEBinary (l, Multiply, _) -> is_multiply l
+  | _ -> false
+
+(* Statement-indent matrix: `COMPUTE C = A * B.` starting at columns
+   1..20, so the '*' lands at columns 15..34. Before the fix, indents
+   0..4 ('*' at cols 15..19) silently became `COMPUTE C = A` — the
+   GAPS witness. Every column must keep the multiply in the AST. *)
+let test_compute_indent_matrix _ =
+  for indent = 0 to 19 do
+    let line = String.make indent ' ' ^ "COMPUTE C = A * B." in
+    let star_col = indent + 15 in
+    match parse_result (cardano_program line) with
+    | Error e ->
+        assert_failure
+          (Printf.sprintf "indent %d (star col %d): parse failed: %s" indent
+             star_col
+             (Cabol_parser.Parse.format_error e))
+    | Ok prog -> (
+        match compute_expr_of prog with
+        | Some e when is_multiply e -> ()
+        | _ ->
+            assert_failure
+              (Printf.sprintf
+                 "indent %d (star col %d): expected COMPUTE C = A*B multiply"
+                 indent star_col))
+  done
+
+(* Tight-spacing variants put the '*' at columns 12..14 (below what
+   the indent matrix reaches for the COMPUTE shape). *)
+let test_compute_tight_spacing _ =
+  List.iter
+    (fun (line, col) ->
+      match parse_result (cardano_program line) with
+      | Error e ->
+          assert_failure
+            (Printf.sprintf "star col %d: parse failed: %s" col
+               (Cabol_parser.Parse.format_error e))
+      | Ok prog -> (
+          match compute_expr_of prog with
+          | Some e when is_multiply e -> ()
+          | _ ->
+              assert_failure
+                (Printf.sprintf "star col %d: expected A*B multiply" col)))
+    [ ("COMPUTE C=A*B.", 12); ("COMPUTE C =A*B.", 13); ("COMPUTE C = A*B.", 14) ]
+
+(* First IF condition in the program, if any. *)
+let if_cond_of program =
+  let cond_of_stmt = function
+    | IfStmt r -> Some r.condition
+    | _ -> None
+  in
+  let rec of_sentences = function
+    | [] -> None
+    | sent :: rest -> (
+        match List.filter_map (fun st -> cond_of_stmt st.node) sent with
+        | c :: _ -> Some c
+        | [] -> of_sentences rest)
+  in
+  let rec of_paras = function
+    | [] -> None
+    | p :: rest -> (
+        match of_sentences p.node.sentences with
+        | Some _ as found -> found
+        | None -> of_paras rest)
+  in
+  of_paras program.procedure.node.paragraphs
+
+let is_multiply_compare cond =
+  match cond.node with
+  | CondCompare (l, Equal, _) -> is_multiply l
+  | _ -> false
+
+(* IF-condition matrix: `IF<A><spaces>A*B = 6` puts the '*' at columns
+   5..12. (Columns 2..4 are unreachable: no CABOL statement puts a
+   token and a '*' there — `IF A*` at col 5 is the shortest prefix.
+   Column 1 is a leading '*' = comment by definition, pinned below.)
+   Parse-success alone would NOT discriminate: pre-fix, `IF A` (the
+   rest commented out) parses as a truthiness test — so the condition
+   SHAPE (A*B = 6) is asserted. *)
+let test_if_low_columns _ =
+  for k = 1 to 8 do
+    let star_col = 4 + k in
+    let if_line = "IF" ^ String.make k ' ' ^ "A*B = 6" in
+    let source =
+      Printf.sprintf
+        {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. reg-c07d.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 A PIC 9 VALUE 2.
+01 B PIC 9 VALUE 3.
+01 C PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+            GO-BACK
+        END-IF.
+        GO-BACK.
+
+END CONTRACT reg-c07d.
+|}
+        if_line
+    in
+    match parse_result source with
+    | Error e ->
+        assert_failure
+          (Printf.sprintf "star col %d: IF-arithmetic parse failed: %s" star_col
+             (Cabol_parser.Parse.format_error e))
+    | Ok prog -> (
+        match if_cond_of prog with
+        | Some c when is_multiply_compare c -> ()
+        | _ ->
+            assert_failure
+              (Printf.sprintf "star col %d: expected IF A*B = 6 condition" star_col))
+  done
+
+(** Full pipeline to UPLC artifacts at O0 (mirrors reg_H5: at O>=1 the
+    optimizer may legitimately eliminate the unobserved COMPUTE). *)
+let compile_at opt source =
+  let ast = parse source in
+  let cps_prog = Cabol_cps.Transform.transform_program ast in
+  let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
+  let input : Cabol_backend.Backend_input.t =
+    {
+      program = cps_prog;
+      source_files = [ { path = "reg-c07.cabol"; content = Some source } ];
+      field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+      language_id = "cabol";
+      language_version = "0.0.0";
+      purpose = None;
+      source_map_locs = None;
+    }
+  in
+  let config =
+    {
+      (Cabol_backend.Backend_config.default ()) with
+      Cabol_backend.Backend_config.optimization = opt;
+    }
+  in
+  let outcome = Cabol_backend.Compile.compile_from_cps config input in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | None ->
+      assert_failure
+        ("compile failed: "
+        ^ String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics))
+  | Some arts -> arts
+
+let contains haystack needle =
+  let n = String.length needle in
+  let rec loop i =
+    i + n <= String.length haystack
+    && (String.sub haystack i n = needle || loop (i + 1))
+  in
+  n = 0 || loop 0
+
+(* UPLC-side end-to-end: the GAPS witness at indent 0 ('*' at col 15)
+   must emit a real integer multiplication. Before the fix this exact
+   program compiled to `COMPUTE C = A` — no multiplyInteger. *)
+let test_uplc_multiply_survives _ =
+  let arts =
+    compile_at Cabol_common.Optimization_level.O0
+      (cardano_program "COMPUTE C = A * B.")
+  in
+  assert_bool
+    "UPLC must contain (builtin multiplyInteger)"
+    (contains arts.Cabol_backend.Backend_artifacts.uplc_text "(builtin multiplyInteger)")
+
+let midnight_program compute_line =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FU2-STAR-CAST.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 C PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 A PIC 9.
+   05 B PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING A B.
+%s
+    GOBACK RETURNING C.
+END CONTRACT FU2-STAR-CAST.
+|}
+    compute_line
+
+(* Midnight-side end-to-end: the same early '*' renders the checked
+   multiply cast (same needle as the FU2 multiply test). *)
+let test_midnight_multiply_survives _ =
+  let program = parse (midnight_program "COMPUTE C = A * B.") in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"lowers without diagnostics" []
+    ir.Cabol_midnight.Midnight_ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_bool "Compact must render the checked multiply"
+    (contains compact "((a * b) as Uint<64>)")
+
+(* Full-line comments keep working at any column — 1, 7, 19 (already
+   pinned above by the cliff test), 20, and 25. *)
+let test_full_line_comments_all_columns _ =
+  List.iter
+    (fun col ->
+      let comment_line = String.make (col - 1) ' ' ^ "* a full-line comment" in
+      let source =
+        Printf.sprintf
+          {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. reg-c07e.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+%s
+01 A PIC 9 VALUE 2.
+
+PROCEDURE DIVISION.
+    MAIN.
+        GO-BACK.
+
+END CONTRACT reg-c07e.
+|}
+          comment_line
+      in
+      match parse_result source with
+      | Error e ->
+          assert_failure
+            (Printf.sprintf "comment at col %d must parse: %s" col
+               (Cabol_parser.Parse.format_error e))
+      | Ok _ -> ())
+    [ 1; 7; 19; 20; 25 ]
+
+(* A second '*' after tokens is MULTIPLY even before column 20
+   (`COMPUTE C = A * B * 2.` = (A*B)*2), never a comment. *)
+let test_trailing_star_is_multiply _ =
+  match parse_result (cardano_program "COMPUTE C = A * B * 2.") with
+  | Error e ->
+      assert_failure ("parse failed: " ^ Cabol_parser.Parse.format_error e)
+  | Ok prog -> (
+      match compute_expr_of prog with
+      | Some e when is_nested_multiply e -> ()
+      | _ -> assert_failure "expected nested (A*B)*2 multiply")
+
+(* Honest behavior pin: CABOL has no trailing-comment syntax — a '*'
+   after a complete sentence is MULTIPLY and must fail the parse,
+   never silently eat the line. The '*' sits at column 14 so the old
+   column-20 rule would have commented it (this test fails pre-fix). *)
+let test_no_trailing_comment _ =
+  match parse_result (cardano_program "COMPUTE C=A. * NOT A COMMENT") with
+  | Ok _ -> assert_failure "trailing '*' must not lex as a comment"
+  | Error _ -> ()
+
 let () =
   run_test_tt_main
     ("reg-c07-lexer-columns"
@@ -131,4 +458,20 @@ let () =
            >:: test_star_at_column_19_is_comment;
            "'*' past the comment area is still MULTIPLY"
            >:: test_star_past_comment_area_is_multiply;
+           "COMPUTE indent matrix 1..20 keeps multiply"
+           >:: test_compute_indent_matrix;
+           "COMPUTE tight spacing (star cols 12..14) keeps multiply"
+           >:: test_compute_tight_spacing;
+           "IF matrix (star cols 5..12) parses"
+           >:: test_if_low_columns;
+           "UPLC end-to-end: early '*' emits multiplyInteger"
+           >:: test_uplc_multiply_survives;
+           "Midnight end-to-end: early '*' renders checked multiply"
+           >:: test_midnight_multiply_survives;
+           "full-line comments at cols 1,7,19,20,25"
+           >:: test_full_line_comments_all_columns;
+           "trailing '*' after tokens is MULTIPLY"
+           >:: test_trailing_star_is_multiply;
+           "no trailing-comment syntax (trailing '*' fails parse)"
+           >:: test_no_trailing_comment;
          ])

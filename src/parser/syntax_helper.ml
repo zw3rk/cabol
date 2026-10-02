@@ -122,16 +122,26 @@ let suggestions_for_line current_line =
   if String.contains current_line '<' || String.contains current_line '>' then
     suggestions := "Use IS LESS THAN or IS GREATER THAN instead of < or >" :: !suggestions;
 
-  (* L5: a '*' before column 20 starts a COBOL-style comment line, so an
-     arithmetic '*' near the left margin silently eats the rest of the
-     line and the failure shows up later as something unrelated. Say so
-     when the failing line has an early '*'. *)
+  (* L5 (revised 2026-10-02): a '*' that is the FIRST non-whitespace
+     character on its line starts a COBOL-style full-line comment, so
+     a leading '*' eats the rest of the line and the failure shows up
+     later as something unrelated. Say so when the failing line LEADS
+     with '*'. A '*' after any token is always MULTIPLY at any column
+     (DEF-C-10) — never hint the comment rule for it. *)
   (try
      let star = String.index current_line '*' in
-     if star < 20 then
+     let before = String.sub current_line 0 star in
+     let only_ws =
+       let ok = ref true in
+       String.iter
+         (fun c -> if c <> ' ' && c <> '\t' && c <> '\r' then ok := false)
+         before;
+       !ok
+     in
+     if only_ws then
        suggestions :=
          Printf.sprintf
-           "A '*' at column %d starts a comment line (the fixed-form rule: '*' before column 20 comments out the rest of the line). Indent the statement past column 20 or avoid a leading '*' if you meant multiplication"
+           "A '*' at column %d starts a comment line (a '*' that is the first non-whitespace character on its line comments out the rest of the line). Remove the leading '*' if you meant multiplication"
            (star + 1)
          :: !suggestions
    with Not_found -> ());

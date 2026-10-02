@@ -52,10 +52,28 @@ let test_late_star_no_comment_suggestion _ =
             (fun s -> contains s "comment line")
             suggestions))
 
+(* DEF-C-10 revised (2026-10-02): a '*' AFTER tokens is MULTIPLY at any
+   column — even before column 20 — so it must never trigger the comment
+   hint. Only a leading '*' (first non-ws char) does. *)
+let test_early_star_after_tokens_no_comment_suggestion _ =
+  let line = "COMPUTE C = A * B" in
+  match suggestions_for line with
+  | [] -> ()
+  | suggestions ->
+      assert_bool
+        (Printf.sprintf "'*' after tokens must not trigger the comment hint, got [%s]"
+           (String.concat ";" suggestions))
+        (not
+           (List.exists
+              (fun s -> contains s "comment line")
+              suggestions))
+
 let () =
   run_test_tt_main
     ("reg-l5-comment-cliff-hint"
     >::: [
            "early '*' suggests the comment rule" >:: test_early_star_suggests_comment_rule;
            "late '*' does not" >:: test_late_star_no_comment_suggestion;
+           "early '*' after tokens does not (DEF-C-10 revised)"
+           >:: test_early_star_after_tokens_no_comment_suggestion;
          ])

@@ -6,13 +6,25 @@ open Parser
 (** Exception for lexical errors *)
 exception LexError of string * position
 
+(** True once a real token has been emitted on the current source line.
+    Consulted ONLY by the ['*'] rule: a ['*'] that is the first
+    non-whitespace character on its line starts a full-line comment;
+    a ['*'] after any token is ALWAYS the multiply operator (see the
+    rule comment, DEF-C-10). Set in the [token] wrapper below (so it
+    covers direct [Lexer.token] users as well as [next_token], plus
+    the [pic_clause] branch of [next_token]); reset on every consumed
+    newline here in [update_loc] (the single newline hook shared by
+    the token, comment, and hex-literal rules) and in [reset_state]. *)
+let line_has_token = ref false
+
 (** Update position for new line *)
 let update_loc lexbuf =
   let pos = lexbuf.lex_curr_p in
   lexbuf.lex_curr_p <- { pos with
     pos_lnum = pos.pos_lnum + 1;
     pos_bol = pos.pos_cnum;
-  }
+  };
+  line_has_token := false
 
 (** String buffer for string literals *)
 let string_buffer = Buffer.create 256
@@ -112,22 +124,26 @@ let integer = digit ('_'? digit)*
 let pic_string = ['S' 's' '9' 'X' 'x' 'A' 'a' 'V' 'v' 'Z' 'z' 'P' 'p' '+' '-' ',' '.' '$' 'B' 'b' '0' 'C' 'c' 'D' 'd' 'R' 'r' '*' '(' ')' '/' '1'-'9' '0']+
 let boolean_pic = ['B' 'b'] ['O' 'o'] ['O' 'o'] ['L' 'l'] ['E' 'e'] ['A' 'a'] ['N' 'n']
 
-(* Main lexing rules *)
-rule token = parse
-  | whitespace    { token lexbuf }
-  | newline       { update_loc lexbuf; token lexbuf }
-  
-  (* COBOL-style comment lines - asterisk at beginning of line *)
+(* Main lexing rules.
+   [raw_token] is the bare ocamllex rule; the [token] wrapper below it
+   records every emitted token in [line_has_token] for the ['*'] rule. *)
+rule raw_token = parse
+  | whitespace    { raw_token lexbuf }
+  | newline       { update_loc lexbuf; raw_token lexbuf }
+
+  (* COBOL-style full-line comments - asterisk as the first
+     non-whitespace character of its line, at ANY column.
+     DEF-C-10 (revised 2026-10-02): the old rule treated any ['*']
+     beginning before column 20 as a comment start, which silently ate
+     `COMPUTE C = A * B` written at an early column (the [MULTIPLY]
+     and everything after it vanished into [comment]). The column test
+     is gone: [line_has_token] is false here exactly when the ['*'] is
+     the first non-whitespace character on the line, and only then is
+     it a comment. A ['*'] after any token on the same line is ALWAYS
+     [MULTIPLY], at any column — including a would-be trailing
+     comment, which CABOL does not have (use a full-line comment). *)
   | '*' {
-      (* Check if this * is in the comment area (allowing indentation).
-         DEF-C-10: measure [lex_start_p] — where the '*' BEGINS — not
-         [lex_curr_p] (the position AFTER the match): with the latter a
-         '*' starting at column 19 ended at column 20, failed the
-         [< 20] check, and lexed as MULTIPLY. Same starting-position
-         semantics as the level-number rules below. *)
-      let col = lexbuf.lex_start_p.pos_cnum - lexbuf.lex_start_p.pos_bol in
-      (* In CABOL, we're more lenient - any * within first 20 columns is a comment *)
-      if col < 20 then comment lexbuf else MULTIPLY
+      if !line_has_token then MULTIPLY else comment lexbuf
     }
   
   (* Level numbers — recognized only when they START before column 20
@@ -464,11 +480,11 @@ and pic_clause = parse
       end else
         PICTURE_STRING ps
     }
-  | ""            { token lexbuf }  (* No picture string found, continue normal lexing *)
+  | ""            { raw_token lexbuf }  (* No picture string found, continue normal lexing *)
 
-(* Comment handling - COBOL style line comments starting with * *)
+(* Comment handling - COBOL style full-line comments starting with * *)
 and comment = parse
-  | newline       { update_loc lexbuf; token lexbuf }
+  | newline       { update_loc lexbuf; raw_token lexbuf }
   | _             { comment lexbuf }
   | eof           { EOF }
 
@@ -578,7 +594,16 @@ let reset_state () =
   pic_mode := false;
   Queue.clear token_queue;
   prev_emitted_token := None;
-  blaster_mode := false
+  blaster_mode := false;
+  line_has_token := false
+
+(** Token entry point: the bare rule plus the [line_has_token]
+    emission record for the ['*'] rule. All [Lexer.token] users —
+    [next_token] below and direct external callers — go through here. *)
+let token lexbuf =
+  let tok = raw_token lexbuf in
+  line_has_token := true;
+  tok
 
 (** Create a lexer from a string *)
 let from_string filename str =
@@ -601,7 +626,9 @@ let next_token lexbuf =
       Queue.take token_queue
     else if !pic_mode then begin
       pic_mode := false;
-      pic_clause lexbuf
+      let tok = pic_clause lexbuf in
+      line_has_token := true;
+      tok
     end else
       token lexbuf
   in

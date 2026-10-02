@@ -48,9 +48,25 @@
   cause (stale expectation vs renderer drift), then re-pin or fix
   accordingly, with a regression pin at default seed/count.
 
-## 2026-10-01 lexer `*` before column 20 silently eaten as comment — OPEN
+## 2026-10-01 lexer `*` before column 20 silently eaten as comment — RESOLVED (2026-10-02, lexer-star-comment-fix lane)
 
-- **HIGH (shared substrate, silent miscompile hazard):**
+- **RESOLVED 2026-10-02** (user-directed fix, LANE 4 of the flip+verify
+  campaign; dossier `lode/critical-review/lexer-star-comment-fix-2026-10-02/`,
+  controller-verified): the column test is gone. New rule — a `*`
+  starts a comment ONLY as the first non-whitespace character of its
+  line (full-line comment, any column); a `*` after any token is ALWAYS
+  `MULTIPLY`, at any column (`src/parser/lexer.mll`, `line_has_token`
+  emission record; the L5 error hint in `src/parser/syntax_helper.ml`
+  corrected to match). A would-be trailing `*` comment now FAILS the
+  parse loudly instead of being silently eaten. Controller
+  independently verified: indent matrix 0..19 keeps `(A * B)` at every
+  column (incl. the GAPS witness), full-line comments at cols
+  0/6/19/24 still parse, trailing-star line fails parse; regression
+  binaries 11/11 + 3/3; property harness unchanged (pre-existing
+  renderers failure only). The stale-format corpus concern below was
+  adjudicated by the user direction; no corpus golden depended on the
+  quirk (zero `test/golden/**` diffs across all suites).
+- Original entry (kept for provenance):
   `src/parser/lexer.mll:121-131` treats any `*` *beginning* before
   column 20 as a comment start — a deliberate CABOL leniency beyond
   COBOL's column-7 indicator area (see the DEF-C-10 comment there).
