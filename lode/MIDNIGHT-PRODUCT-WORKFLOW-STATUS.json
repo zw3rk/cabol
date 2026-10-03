@@ -9,11 +9,9 @@
   "previousGoalTurn": {
     "classification": "progress",
     "evidence": [
-      "currentcombined09gd nativebuildPASS",
-      "currentoutsideoffline12PASS34.595s and installed11+singleton/pollPASS",
-      "actualcurrentSDK6PASS0skips afterauthoritativechecks",
-      "instrumentationREVISEconcreteWPM1/2 preserved + isolatedfixlane started",
-      "exact109 audit4 committedwitholdscopes preserved"
+      "Current combined compiler build, installed offline12, SDK6, source2 and walkthrough17 passes are archived with exact identities.",
+      "Both independently reproduced pipeline findings have committed paired fixes; fresh non-author Astra xhigh review is running.",
+      "Three task-owned devnet containers were freshly observed running healthy; no new live qualification claim."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -456,7 +454,13 @@
     "proverImageId": "sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab",
     "ports": "loopbackonly6301/9945/8089",
     "noDownloads": true,
-    "cleanup": "ownedservicesstop/remove at closeout; do not affectothers"
+    "cleanup": "ownedservicesstop/remove at closeout; do not affectothers",
+    "freshReadOnlyObservation": {
+      "terminalSession": 43575,
+      "exitCode": 0,
+      "allThreeRunningHealthy": true,
+      "scope": "Status/health only; no current compiler proof/live acceptance."
+    }
   },
   "actualDevnet": {
     "status": "pass",
@@ -659,7 +663,20 @@
       "scope": "Source/mock review only; no actual pipeline SDK/network measurement. Finalization and exactdecoderorder need fixes before rootmeasurement."
     },
     "fixWorkOrder": "lode/midnight-product-work-orders/H-wallet-pipeline-revise.json",
-    "fixAgent": "/root/fix_wallet_pipeline_metrics"
+    "fixAgent": "/root/fix_wallet_pipeline_metrics",
+    "fixSource": "fa0c5d4f7",
+    "fixOriginalSource": "ca7213ddc90d4309372e18eb8d573d9f06a8f0f1",
+    "fixHandoff": "lode/midnight-product-work-orders/H-wallet-pipeline-revise-result.json",
+    "fixVerification": "Author RED0/5, GREEN49/49 Node and13/13 unchanged Make guards. Existing44Node/13Make byte-identical. Source/mock scope only; no actual pipeline measurement.",
+    "freshReview": {
+      "status": "running",
+      "agent": "/root/review_wallet_pipeline_fixed",
+      "pin": "625ee7b7d6ca28ff12b461dbdcd9381ed760344b",
+      "requestedModel": "gpt-6-astra",
+      "reasoning": "xhigh",
+      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-2.json"
+    },
+    "completionContract": "Both version2 metric streams are provisional, terminalcomplete0/provisional1/completionAuthoritycli. Same invocation fixed CLI complete:true/code COMPLETE and exit0 only after all cleanup is authoritative. Prior v1 complete1 wrapper must not interpret this new contract."
   },
   "checklistAudit4": {
     "sourcePin": "7d9b60b32",
