@@ -279,31 +279,56 @@ let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
   let finish binders =
     lower_requires operands scope binders ~leg_prefix success prefix
   in
-  if arm.constr.fields = [] then finish datum_binders
+  (* R-A: [Some binds] (SELECT CASE payload binds) decodes exactly the bound
+     fields, positionally; [None] (MATCH … WHEN AS) opens every declared
+     field. A partial bind leaves the suffix unread — a malformed suffix the
+     arm never reads must not reject it. *)
+  let ordered_fields = function
+    | None ->
+        List.mapi
+          (fun index (field : Core.constr_field) ->
+            ({ Core.declared_name = field.field_name; typ = field.typ;
+               kind = Core.Parameter; span = field.span },
+             index))
+          arm.constr.fields
+    | Some binds -> binds
+  in
+  let ordered = ordered_fields arm.binds in
+  if ordered = [] then finish datum_binders
   else
-    let rec bind_fields index binders = function
+    (* Site names are unique within the dispatch. The MATCH route keeps its
+       historical "redeemer-field" name byte-for-byte; the SELECT bind route
+       names each site '<constr>-field-<i>' — constr names are arm-unique
+       (tags are distinct) and indexes are field-unique within the arm, the
+       same convention [lower_requires] uses for repeated REQUIRE legs. *)
+    let field_site_name = function
+      | None -> fun _index -> "redeemer-field"
+      | Some _ ->
+          fun index -> Printf.sprintf "%s-field-%d" leg_prefix index
+    in
+    let site_name = field_site_name arm.binds in
+    let rec bind_fields binders (ordered : (Core.binding * int) list) =
+      match ordered with
       | [] -> finish binders
-      | (field : Core.constr_field) :: rest -> (
-          match datum_element field.typ with
+      | (binding, index) :: rest -> (
+          match datum_element binding.typ with
           | Error `Unsupported ->
-              error_at field.span malformed_core
+              error_at binding.span malformed_core
                 "unsupported redeemer CONSTR field type for residual binding"
           | Ok element ->
-              let site = fragment_site "redeemer-field" field.span in
-              let binder = Fragment.redeemer_field_binder ~scope ~site ~index in
-              let binding : Core.binding =
-                { declared_name = field.field_name; typ = field.typ;
-                  kind = Core.Parameter; span = field.span }
+              let site =
+                fragment_site (site_name index) binding.span
               in
+              let binder = Fragment.redeemer_field_binder ~scope ~site ~index in
               let binders = (binding, binder) :: binders in
-              let* inner = bind_fields (index + 1) binders rest in
-              fragment_result arm.span
+              let* inner = bind_fields binders rest in
+              fragment_result binding.span
                 (Fragment.with_redeemer_field ~purpose:Fragment.Guard_spending
                    ~scope ~context_var:"ctx" ~index ~element ~site
                    ~reject:"AdaBasic CONTEXT redeemer field unreadable"
                    ~body:(fun _ -> Ok inner)))
     in
-    bind_fields 0 datum_binders arm.constr.fields
+    bind_fields datum_binders ordered
 
 let tag_int tag =
   if Z.sign tag < 0 || not (Z.fits_int tag) then None else Some (Z.to_int tag)
