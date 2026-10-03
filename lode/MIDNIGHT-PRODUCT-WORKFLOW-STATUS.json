@@ -95,13 +95,13 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Source commonbuild67527LIVE, newisolatedinner-replaytimerwriter active. PreservealreadyPASSnative/proof/devnet/81/195; remainingcompiled checks and preprod sync stillrequired.",
+    "Full devnet/native/proof/81/195 remain PASS. Current commonbuild terminal1 due verified public Nix link-environment loss; paired fix controls pass. Isolated inner replay instrumentation under fresh independent review.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
-    "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
+    "Run unchanged source C07now17/OX10, current CLI/schema, focused compatibility, legacy tokens/unlowered and property checks serially. Full81acceptance and195Node alreadyPASS; no duplicate run without new source/failure/concern.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
     "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional.",
-    "Observed-window measurement now has independentACCEPT. Next smallest proposal times unchanged inner state.replayEvents calls; no performance implementation authorized beyond normal existing goal scope, no crypto/heap/deadline/readiness/warmcache changes."
+    "Inner helper observed-window interpretation independentlyACCEPT; new inner state.replayEvents instrumentation awaits independent review, Make glue and wrapper qualification before measurement. No crypto/heap/deadline/readiness/warmcache changes."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -789,8 +789,8 @@
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
     "latestFiveMinuteLoad": 35.32763671875,
-    "heavyRunning": true,
-    "nextHeavy": "After67527terminal: execute C07/OX10; currentOCamlCLI/schema/compatibility/legacy/property gates serially below40. No duplicate81/195/native/proof/devnet unless justified.",
+    "heavyRunning": false,
+    "nextHeavy": "Current failed OX link rerun using verified public flags+host-role transport, then remaining unchanged source gates below40; one heavyweight job at a time.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -855,12 +855,12 @@
     }
   },
   "walletApplyMetrics": {
-    "status": "source-review-accepted-integrated-no-live-measurement",
+    "status": "integrated-live-observed-window-interpretation-ACCEPT-wallet-incomplete",
     "agent": "/root/implement_wallet_apply_metrics",
     "workOrder": "lode/midnight-product-work-orders/H-wallet-apply-metrics.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-20261003",
     "base": "96b7bc64f",
-    "hypothesis": "WALLET-APPLY-HELPER-SHARE-1:>=80% helper/outerapply elapsed ratio per valid matched lane. Falsify below0.8 or invalid counts/epochs/timers. No performance fix or measured helper share yet.",
+    "hypothesis": "WALLET-APPLY-HELPER-SHARE-1 supported in accepted observed first-to-last windows: shielded0.9996055411185587,DUST0.9995255536456459. No CPU,allocation,rootcause or improvement claim.",
     "freshReviewRequired": false,
     "sourcePin": "d2bb3dd757a0430581cdcca79bf57c785fc4fd15",
     "review": {
@@ -902,8 +902,8 @@
       "sourceSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
       "pureProbes": 84,
       "reviewAgent": "/root/review_wallet_apply_wrapper",
-      "status": "independent-ACCEPT-prepared-not-executed",
-      "actualExecution": false,
+      "status": "independent-ACCEPT-executed-fresh-observation",
+      "actualExecution": true,
       "reviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-WRAPPER-1.json",
       "reviewSha256": "42ae93ff17648e7e19757bcf5d19512a4d9feb14084668d9b843b9082f936dc5",
       "independentChecks": 254
@@ -939,7 +939,7 @@
       "analysisReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MEASUREMENT-1.json",
       "analysisSha256": "0531909bb610e2a51fbde924d76db6722b773927ef909df80b555e9872e13d79",
       "analysisControls": "12100 explicitinvariants and39validatorcontrols;271rows78pairs/sourcepins/counts/epochs/delta shares verified",
-      "nextFalsifiableExperiment": "Time unchanged inner wallet.state.replayEvents calls while preserving all batching,scheduling,processTtls,pending-work and cryptography; independentreview proposes it, no sourcechange authored yet."
+      "nextFalsifiableExperiment": "New isolated inner wallet.state.replayEvents timers authored and under fresh independent review. Root Make fourth-stream transport and new wrapper qualification remain required before measurement."
     }
   },
   "captured678InstalledProof": {
@@ -1181,20 +1181,24 @@
     "scope": "Full serial195 runtime/ABI/deploy/contract unit cases with pinned SDK/native dependency seams and explicit public SDK/native lock roots. No actual proof/live network qualification inferred. Separate new22inner-timer/3Make gate alreadyPASS; not included in195."
   },
   "currentSourceRegressionBuild": {
-    "status": "running",
+    "status": "terminal-link-failure-investigated",
     "attemptExitCode": 75,
     "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 dune build -j1 src/cabol.exe test/reg_C07_lexer_columns.exe test/test_ox_d03_type_errors.exe",
     "preflight": "New successful below40 preflight; earlier exit75attempt nevercreatedlog/startedDune. This is the first actualcommonbuild.",
-    "next": "Run smallest common source build below40, then unchanged C07now17 andOX10, current CLI/schema, compatibility,legacy tokens/unlowered andproperties serially. Do not repeat passed81/195/native/proof/devnet without a new change/failure/reason.",
+    "next": "Review bounded public OCaml environment transport; rerun failed link and run C07now17/OX10, CLI/schema/compatibility/legacy/property serially.",
     "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
     "terminalExecSession": 67527,
     "startFiveMinuteLoad": 35.32763671875,
     "outerSeconds": 900,
     "killGraceSeconds": 30,
-    "scope": "Fresh candidate commonbuild of sourceCLI and unchangedC07now17/OX10 executables; no test results or installed qualification inferred."
+    "scope": "Fresh candidate commonbuild of sourceCLI and unchangedC07now17/OX10 executables; no test results or installed qualification inferred.",
+    "exitCode": 1,
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-source-C07-OX-build-first-fail.log",
+    "logSha256": "19ff012a91c5c8be731bb99729a08d0207039f73c21e6f7e65bea8db810c63c4",
+    "finding": "Nix clang wrapper consumes unsuffixed NIX_LDFLAGS only with its host-role marker. Sanitized env drops both. Public C link paired controls: flagsOnly FAIL1, roleOnly FAIL1, flagsAndRole PASS0. Exact known -L,LIBRARY_PATH or platform-suffixed flag also PASS0. No compiler source/test assertion defect inferred."
   },
   "walletInnerReplayMetrics": {
-    "status": "isolated-instrumentation-in-progress",
+    "status": "isolated-authored-independent-review-running",
     "agent": "/root/implement_wallet_inner_replay_metrics",
     "workOrder": "lode/midnight-product-work-orders/H-wallet-inner-replay-metrics.json",
     "taskBaseCommit": "7360613be6878fd62d0a5f6907bab895b7d0c80c",
@@ -1202,6 +1206,11 @@
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-metrics-20261003",
     "hypothesis": "WALLET-INNER-REPLAY-SHARE-1:>=80% marginal replay/helper elapsed with matchedcounts/pairedbase/uniqueepoch/positivefinite timing; invalid makesinconclusive,belowthresholdfalsifies. No optimization or actualinnerreplaymeasurement.",
     "scope": "Five public SDKmodule sources hash-guarded only in memory; no cryptographic,SDK/Nix,batch/filter/TTL/scheduling/heap/deadline/readiness/warmstate/transaction changes. Existing71Node/81Python methods/fixtures preserved; newtestfileonly.",
-    "freshReviewRequired": true
+    "freshReviewRequired": true,
+    "implementationCommit": "84c5fb65c0c0c82d707f18a397f38d23e253dd6b",
+    "resultCommit": "3d5e1259a7f746a40edc316aea2f7597991e3448",
+    "authorChecks": "83Node=71preserved+12new;13unchangedMake;3unchangedapplyMake PASS. No actual SDK measurement.",
+    "reviewAgent": "/root/review_wallet_inner_replay_metrics",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-review-20261003"
   }
 }

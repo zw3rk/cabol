@@ -259,8 +259,9 @@ Make guards. Independent review found one invalid final-clock duration case;
 the additive fix has fresh acceptance with 71 Node and 13 Make checks.
 The new Make transport has independent acceptance with 3 new and 13 unchanged
 guards. The integrated central target passes 22 Node and 3 Make checks.
-The capture wrapper has independent acceptance with 254 pure checks. No
-live helper measurement or performance fix is qualified. No performance fix or
+The capture wrapper has independent acceptance with 254 pure checks.
+The first live helper observation has accepted interpretation; wallet sync
+remains incomplete. No performance fix is qualified. No performance fix or
 remeasurement has occurred. The fresh inner-helper observation retains 271 numeric records and 78
 paired samples. Wallet sync remains incomplete: Make exit 2 after 188.355
 seconds, no native OOM signature, and owned processes cleaned up. First-to-last
