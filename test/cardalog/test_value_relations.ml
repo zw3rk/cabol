@@ -439,12 +439,29 @@ let test_declaration_signature_diagnostics _ =
            token_name::in, integer::out) is nondet.\n",
         "CLOG-E2577",
         None );
+      ( "lovelace arity",
+        signatory_decl
+        ^ "\npred tx_output_lovelace(payment_key_hash::out) is nondet.\n",
+        "CLOG-E2556",
+        Some (2, 6) );
+      ( "lovelace mode",
+        signatory_decl
+        ^ "\npred tx_output_lovelace(payment_key_hash::in, integer::out) \
+           is nondet.\n",
+        "CLOG-E2558",
+        Some (2, 43) );
+      ( "lovelace determinism",
+        signatory_decl
+        ^ "\npred tx_output_lovelace(payment_key_hash::out, integer::out) \
+           is semidet.\n",
+        "CLOG-E2559",
+        Some (2, 65) );
       ( "mint mode",
         signatory_decl
         ^ "\npred tx_mint(currency_symbol::in, token_name::out, \
            integer::out) is nondet.\n",
         "CLOG-E2570",
-        None ) ]
+        Some (2, 31) ) ]
   in
   List.iter
     (fun (label, source, code, span) ->
@@ -457,6 +474,9 @@ let test_declaration_signature_diagnostics _ =
          | "CLOG-E2550" | "CLOG-E2551" | "CLOG-E2552" | "CLOG-E2553"
          | "CLOG-E2554" ->
              "tx_output_value"
+         | "CLOG-E2556" | "CLOG-E2557" | "CLOG-E2558" | "CLOG-E2559"
+         | "CLOG-E2560" ->
+             "tx_output_lovelace"
          | "CLOG-E2577" -> "sum_output_asset"
          | "CLOG-E2570" -> "tx_mint"
          | other -> other))
@@ -477,7 +497,10 @@ let test_duplicate_and_arity_diagnostics_for_the_mirrors _ =
     ^ "\npred tx_input_value(payment_key_hash::out, currency_symbol::out) \
        is nondet.\n"
   in
-  ignore (expect_error input_arity "CLOG-E2562")
+  let input_arity_error = expect_error input_arity "CLOG-E2562" in
+  (* The arity error points at the declaration name, like the tx_output_value
+     arity case. *)
+  assert_span_is 2 6 input_arity_error
 
 let test_sum_without_enumeration_declaration_is_located _ =
   let output_sum_only =
