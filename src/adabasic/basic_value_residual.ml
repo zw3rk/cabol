@@ -64,10 +64,15 @@
     becomes the own script hash. A pubkey-credential own input, a missing
     own input, or any malformed shape on the path fails closed (error /
     reject); the compiler never hashes a label to invent an identity
-    (FAM-2). The own-credential block is emitted only when the body states
-    at least one identity leg, and Credential-typed datum fields are planned
-    only for such bodies, so every lane-V-A-only program keeps its exact
-    previous route and diagnostics. *)
+    (FAM-2). Each identity leg is a self-contained subtree: it resolves its
+    own credential through one [own_credential_parts] walk (a small
+    continuation body — the shape the backend codegen is known to preserve;
+    the identity legs of one body each walk the inputs independently, which
+    is bounded by the enrolled input profile) and hands the payload to the
+    leg term, exactly like the lane V-A legs' independence. Credential-typed
+    datum fields are planned only for bodies stating at least one identity
+    leg, so every lane-V-A-only program keeps its exact previous route and
+    diagnostics. *)
 
 module Core = Basic_core
 module Builder = Cabol_backend.Cps_builder
@@ -1236,9 +1241,11 @@ let rec bind_datum_fields supply ~datum_fields_var ~index ~binders fields
             Builder.prim sp C.PUnBData [ v sp fdata ] decode_k
         | Some Elem_int | None ->
             Builder.prim sp C.PUnIData [ v sp fdata ] decode_k
-        (* A Credential field (Elem_data) is delivered raw: its Constr shape
-           is decoded by the lane I-A equality leg, not here. *)
-        | Some Elem_data -> v sp fdata
+        (* A Credential field (Elem_data) is delivered raw — no primitive
+           unwrap; its Constr shape is decoded by the lane I-A equality leg —
+           but the decode continuation must still be JUMPED, or everything
+           after the field is dead code. *)
+        | Some Elem_data -> Builder.cont_app sp decode_k [ v sp fdata ]
       in
       match List.nth_opt binders index with
       | None -> invalid_arg "lane V-A datum binder plan lost a field"
@@ -1310,11 +1317,13 @@ let resolve_leg _supply _span ~binders (expression : Core.expr) =
         "not a lane V-A value predicate"
 
 (* Build one resolved leg wrapping [success]. A datum-field bound
-   additionally carries the runtime non-negative guard. [own] carries the
-   own-script credential payload variable; it is [Some] exactly when the body
-   states at least one lane I-A identity leg (planned in [lower]). *)
-let build_leg supply span ~txinfo_fields_var ~own (leg : resolved_leg)
-    ~success =
+   additionally carries the runtime non-negative guard. Lane I-A identity
+   legs are self-contained subtrees: each resolves the running script's own
+   credential through its own [own_credential_parts] walk (a small
+   continuation body — the shape the backend codegen is known to preserve)
+   and hands the payload to the leg's term. *)
+let build_leg supply span ~txinfo_fields_var ~script_info_var
+    (leg : resolved_leg) ~success =
   let reject = "AdaBasic value REQUIRE failed" in
   let sp = sp_of span in
   let guard bound body =
@@ -1322,10 +1331,10 @@ let build_leg supply span ~txinfo_fields_var ~own (leg : resolved_leg)
     | Int_var name -> nonnegative_guard supply span ~var:name ~reject body
     | Int_const _ -> body
   in
-  let own_var () =
-    match own with
-    | Some own_var -> own_var
-    | None -> invalid_arg "lane I-A identity leg planned without own credential"
+  let with_own_credential mk_body =
+    let own_var = fresh supply "own_credential" span in
+    own_credential_parts supply span ~txinfo_fields_var ~script_info_var
+      ~own_var ~body:(mk_body own_var)
   in
   match leg with
   | ROutputs (beneficiary, policy, name, bound) ->
@@ -1353,20 +1362,21 @@ let build_leg supply span ~txinfo_fields_var ~own (leg : resolved_leg)
         ~policy_term:(byte_term sp policy)
         ~name_term:(byte_term sp name) ~reject ~success
   | ROwn_credential_eq (Cred_var cred_var) ->
-      own_credential_eq_leg supply span ~own_var:(own_var ())
-        ~cred_data:cred_var ~reject ~success
+      with_own_credential (fun own_var ->
+          own_credential_eq_leg supply span ~own_var ~cred_data:cred_var
+            ~reject ~success)
   | ROutputs_own (policy, name, bound) ->
       guard bound
-        (outputs_own_leg supply span ~txinfo_fields_var
-           ~own_var:(own_var ())
-           ~policy_term:(byte_term sp policy)
-           ~name_term:(byte_term sp name)
-           ~bound_term:(int_term sp bound) ~reject ~success)
+        (with_own_credential (fun own_var ->
+             outputs_own_leg supply span ~txinfo_fields_var ~own_var
+               ~policy_term:(byte_term sp policy)
+               ~name_term:(byte_term sp name)
+               ~bound_term:(int_term sp bound) ~reject ~success))
   | RPresence_own (policy, name) ->
-      presence_own_leg supply span ~txinfo_fields_var
-        ~own_var:(own_var ())
-        ~policy_term:(byte_term sp policy)
-        ~name_term:(byte_term sp name) ~reject ~success
+      with_own_credential (fun own_var ->
+          presence_own_leg supply span ~txinfo_fields_var ~own_var
+            ~policy_term:(byte_term sp policy)
+            ~name_term:(byte_term sp name) ~reject ~success)
 
 (* ScriptInfo (purpose-gated Spending) → Just datum → Constr 0 fields, then
    the resolved legs. The gate already dominates the body; these decodes
@@ -1374,7 +1384,7 @@ let build_leg supply span ~txinfo_fields_var ~own (leg : resolved_leg)
    a named message. *)
 let datum_and_legs supply span ~script_info_var ~datum_fields_var
     ~field_count ~(fields : Core.record_field list)
-    ~(binders : (Core.binding * string) list) ~txinfo_fields_var ~own
+    ~(binders : (Core.binding * string) list) ~txinfo_fields_var
     ~(resolved : resolved_leg list) ~accept =
   let si_fields = fresh supply "script_info_fields" span in
   let md_data = fresh supply "maybe_datum" span in
@@ -1410,8 +1420,8 @@ let datum_and_legs supply span ~script_info_var ~datum_fields_var
                             ~binders fields
                             (List.fold_right
                                (fun leg success ->
-                                 build_leg supply span ~txinfo_fields_var ~own
-                                   leg ~success)
+                                 build_leg supply span ~txinfo_fields_var
+                                   ~script_info_var leg ~success)
                                resolved accept)))))))))
 
 let is_identity_expression (expression : Core.expr) =
@@ -1461,19 +1471,11 @@ let lower ~output_file ~filename ~source (contract : Core.contract)
         | Ok leg -> resolve_all (leg :: acc) rest)
   in
   let* resolved = resolve_all [] legs in
-  let own = if has_identity then Some (fresh supply "own_credential" span) else None in
   let body =
     datum_and_legs supply span ~script_info_var ~datum_fields_var
       ~field_count:(List.length record.Core.fields)
-      ~fields:record.Core.fields ~binders ~txinfo_fields_var ~own ~resolved
+      ~fields:record.Core.fields ~binders ~txinfo_fields_var ~resolved
       ~accept
-  in
-  let body =
-    match own with
-    | None -> body
-    | Some own_var ->
-        own_credential_parts supply span ~txinfo_fields_var
-          ~script_info_var ~own_var ~body
   in
   let body =
     Gate.gate_term ~sp ~context_var

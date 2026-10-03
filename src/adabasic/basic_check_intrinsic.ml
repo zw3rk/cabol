@@ -32,9 +32,9 @@ let output_paid_any_asset_name = "output_paid_any_asset"
    equality. *)
 let own_script_credential_eq_name = "own_script_credential_eq"
 let outputs_pay_asset_at_least_own_script_name =
-  "outputs_pay_asset_at_least_own_script"
+  "outputs_pay_asset_at_least_to_own_script"
 let output_paid_any_asset_own_script_name =
-  "output_paid_any_asset_own_script"
+  "output_paid_any_asset_to_own_script"
 
 let signer_present_arity = "ABAS-E2231"
 let signer_present_list_type = "ABAS-E2232"
