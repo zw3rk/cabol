@@ -627,6 +627,24 @@ let test_computed_relation_is_not_an_aggregate_target _ =
       assert_contains "the diagnostic names the computed relation"
         error.E.message "sum_output_asset"
 
+let test_sum_aggregate_over_computed_relation_is_rejected _ =
+  (* The register DON'T example `twice(X) :- sum(sum_output_asset(...), T, X)`
+     is double aggregation: the relation already yields its own summed det
+     solution, so the Sum aggregate over it fails closed like Count. *)
+  let source =
+    sum_output_module
+    ^ "pred twice(integer::out) is semidet.\n\
+       twice(X) :- sum(sum_output_asset(ben, \""
+    ^ cs ^ "\", \"" ^ tn ^ "\", T), T, X).\n"
+  in
+  let analysis = analyze source in
+  match E.execute analysis with
+  | Ok _ -> assert_failure "a Sum over a computed relation must be rejected"
+  | Error error ->
+      assert_equal "CLOG-E2617" error.E.code;
+      assert_contains "the diagnostic names the computed relation"
+        error.E.message "sum_output_asset"
+
 let test_hex_literal_laws_are_located _ =
   let short_source =
     sum_output_module
@@ -687,6 +705,8 @@ let suite =
          >:: test_negated_computed_call_is_rejected;
          "computed_relation_is_not_an_aggregate_target"
          >:: test_computed_relation_is_not_an_aggregate_target;
+         "sum_aggregate_over_computed_relation_is_rejected"
+         >:: test_sum_aggregate_over_computed_relation_is_rejected;
          "hex_literal_laws_are_located" >:: test_hex_literal_laws_are_located;
        ]
 
