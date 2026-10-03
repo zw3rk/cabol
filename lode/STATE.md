@@ -62,6 +62,13 @@
 
 ## Midnight product integration (2026-10-03)
 
+The new captured `678d6bbb2` compiler now builds successfully as
+`wq1vhb4khiwjgfbx2nlpz190a74hf6rk`. Its exact wrapper and compiler digests
+are recorded. Fresh installed, offline, SDK, proof and chain qualification
+remain pending. Older results keep their recorded compiler identity.
+
+
+
 The product workflow is being assembled on
 `midnight/product-controller-20261003`; the installed build and offline
 compile/check gates pass. Real local proofs also pass for the board and scalar
@@ -240,8 +247,11 @@ paired samples. Wallet sync is incomplete: Make exit 2 after 215.103 seconds,
 no native OOM signature, and owned processes cleaned up. Receive counts
 exceed decode counts in both lanes. Exact queue occupancy and allocation
 ownership remain unmeasured. Independent review accepts this interpretation.
-A separate lane is adding default-off timers inside the original SDK apply
-helpers to test their share of outer apply time. No performance fix or
+The default-off inner helper timers pass 62 Node source/mock checks and 13
+Make guards. Independent review found one invalid final-clock duration case;
+a narrow additive fix and fresh review are in progress. The new Make transport
+guards pass 3 new and 13 unchanged checks, with separate review pending.
+These results do not qualify a live helper measurement or a performance fix. No performance fix or
 remeasurement has occurred. The enlarged full acceptance suite contains 81
 methods and has not yet run.
 

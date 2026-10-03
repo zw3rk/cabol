@@ -6,6 +6,11 @@ compile/check/deploy/contract/status/resume path is implemented in isolated
 product worktrees. Ordinary compilation and runtime proof verification are
 separate; the legacy audit proof gate remains unchanged.
 
+The new captured `678d6bbb2` compiler now builds successfully as
+`wq1vhb4khiwjgfbx2nlpz190a74hf6rk`. Its exact wrapper and compiler digests
+are recorded. Fresh installed, offline, SDK, proof and chain qualification
+remain pending. Older results keep their recorded compiler identity.
+
 The captured combined-source Nix compiler `09gd4m95h780nk06rncmzidxa0fz50wy`
 builds successfully. Its own outside-checkout workflow passes 12 offline
 steps, 11 installed runtime checks, singleton/polling cleanup, six SDK
@@ -37,9 +42,11 @@ numeric records and 70 paired samples. Wallet sync remained incomplete, with
 Make exit 2 after 215.103 seconds, no native OOM signature and owned processes
 cleaned up. Receive counts exceeded decode counts in both instrumented lanes;
 exact queue occupancy and allocation ownership remain unmeasured. Independent
-review accepts this interpretation. A separate lane is adding inner helper
-timers to test the measured apply-time hypothesis before any performance
-change. The full 81-method acceptance suite is still unrun.
+review accepts this interpretation. The default-off inner helper timers pass 62 Node source/mock checks and 13
+Make guards. Independent review found one invalid final-clock duration case;
+a narrow additive fix and fresh review are in progress. The new Make transport
+guards pass 3 new and 13 unchanged checks, with separate review pending.
+These results do not qualify a live helper measurement or a performance fix. The full 81-method acceptance suite is still unrun.
 
 The publication and approved PID fixture corrections have scoped independent
 acceptance. The four-step walkthrough passes fresh review and 17 static
