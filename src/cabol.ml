@@ -169,7 +169,7 @@ let midnight_output_dir (opts : Cli_args.compile_options) =
       let default_uplc = input_base ^ ".uplc" in
       Ok (if f = default_uplc then input_base ^ ".midnight" else f)
 
-let compile_midnight_command (opts : Cli_args.compile_options) program =
+let compile_midnight_legacy_command (opts : Cli_args.compile_options) program =
   (match opts.blaster_dir with
   | None -> ()
   | Some _ -> require_cardano_target "cabol compile --blaster" program);
@@ -202,6 +202,33 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
       if opts.midnight_summary_json then
         Printf.printf "%s\n%!" (Cabol_midnight.Cli_summary.to_string result);
       if Cabol_midnight.Backend.has_errors result then exit 1 else exit 0
+
+let compile_midnight_command (opts : Cli_args.compile_options) program =
+  (match Cli_support.load_midnight_official_serializer_pin opts.midnight_official_serializer_pin with
+   | Ok _ -> ()
+   | Error _ ->
+       Printf.eprintf "error: [MIDNIGHT-SERIALIZER-PIN-001] Cannot read the serializer provenance pin.\n";
+       exit 1);
+  (* Frozen audit/replay surfaces remain on their explicit legacy route. The
+     ordinary direct compile publishes a ready bundle without claiming proof. *)
+  let legacy_replay = List.exists (fun name ->
+    match Sys.getenv_opt name with Some value -> String.trim value <> "" | None -> false)
+    [Cabol_midnight.Backend.official_proof_runner_env_var;
+     Cabol_midnight.Backend.official_proof_runner_replay_input_env_var] in
+  if opts.midnight_backend <> Cabol_midnight.Backend.Official_direct_zkir ||
+     opts.midnight_summary_json || legacy_replay then compile_midnight_legacy_command opts program
+  else begin
+    (match opts.blaster_dir with None -> () | Some _ -> require_cardano_target "cabol compile --blaster" program);
+    if opts.source_map then Printf.eprintf
+      "warning: [MIDNIGHT-SOURCEMAP-SKIP] --source-map applies to Cardano UPLC; Midnight execution metadata carries source references.\n";
+    match midnight_output_dir opts with
+    | Error _ ->
+        Printf.eprintf "error: [MIDNIGHT-OUTPUT-001] Midnight compile requires a bundle directory.\n";
+        exit 1
+    | Ok output_dir -> exit (Midnight_product_commands.compile
+        ~common:opts.midnight_product_common ~input_file:opts.input_file ~program ~output_dir
+        ~serializer_pin_path:opts.midnight_official_serializer_pin ~summary_json:false)
+  end
 
 (** Reset the supplies used by the two legacy direct UPLC routes below.
     Backend compilation owns and resets these supplies under the shared
@@ -341,6 +368,14 @@ let compile_command (opts : Cli_args.compile_options) =
         Printf.eprintf
           "error: [MIDNIGHT-SUMMARY-001] --midnight-summary-json requires \
            COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n";
+        exit 1
+      end;
+      if opts.midnight_product_common.json ||
+         opts.midnight_product_common.profile_path <> None ||
+         opts.midnight_product_common.network <> None ||
+         opts.midnight_product_common.state_directory <> None ||
+         opts.midnight_product_common.timeout_seconds <> None then begin
+        Printf.eprintf "error: [TARGET-COMMAND] Midnight product compile options require COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n";
         exit 1
       end;
 
@@ -799,6 +834,15 @@ let cip171_command (opts : Cli_args.cip171_options) =
 
 let main () =
   try
+    (match Midnight_product_cli.parse (Array.to_list Sys.argv |> List.tl) with
+     | Midnight_product_cli.Unhandled -> ()
+     | Midnight_product_cli.Parsed command -> exit (Midnight_product_commands.run command)
+     | Midnight_product_cli.Help help -> print_string help; exit 0
+     | Midnight_product_cli.Error message ->
+         if Array.exists ((=) "--json") Sys.argv then
+           exit (Midnight_product_commands.report_error ~json:true
+             (Midnight_product_bridge.error "INPUT"))
+         else begin Printf.eprintf "error: [MIDNIGHT-PRODUCT-INPUT] %s\n" message; exit 2 end);
     match Cli_args.parse_args () with
     | Parse (filename, copy_dirs) -> parse_command filename copy_dirs
     | Ast (filename, copy_dirs) -> ast_command filename copy_dirs

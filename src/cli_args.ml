@@ -19,6 +19,7 @@ type compile_options = {
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
+  midnight_product_common : Midnight_product_cli.common;
   blaster_dir : string option;
   blaster_prep_fuel : int;
   blaster_solver_timeout : int;
@@ -132,13 +133,18 @@ let parse_args () =
   let midnight_backend = ref Cabol_midnight.Backend.default_backend_mode in
   let midnight_managed_reference_root = ref None in
   let midnight_summary_json = ref false in
+  let midnight_profile_path = ref None in
+  let midnight_network = ref None in
+  let midnight_state_directory = ref None in
+  let midnight_timeout_seconds = ref None in
   let replay_json = ref false in
   let replay_json_explicit = ref false in
   let replay_input_explicit = ref false in
   let midnight_official_serializer_pin =
     ref
-      (Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_env
-         ())
+      (match Sys.getenv_opt "CABOL_MIDNIGHT_SERIALIZER_PIN" with
+       | Some path -> Some path
+       | None -> Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_env ())
   in
 
   let midnight_backend_of_string value =
@@ -220,7 +226,7 @@ let parse_args () =
        midnight_backend := midnight_backend_of_string s),
      "MODE Midnight backend: direct-zkir (default), compact-managed-zkir, or experimental-direct-handoff; official-direct-zkir is a deprecated alias");
     ("--midnight-summary-json", Arg.Set midnight_summary_json,
-     " Print a machine-readable Midnight artifact summary JSON object to stdout");
+     " Print the legacy Midnight audit summary (product compile uses --json)");
     ("--json", Arg.Unit (fun () ->
        replay_json := true;
        replay_json_explicit := true),
@@ -254,6 +260,19 @@ let parse_args () =
           in
           midnight_official_serializer_pin := path),
       "FILE Deprecated alias of --midnight-serializer-pin" );
+    ("--profile", Arg.String (fun s ->
+       if s = "" || !midnight_profile_path <> None then raise (Arg.Bad "Invalid or repeated --profile");
+       midnight_profile_path := Some s), "FILE Midnight product tool/runtime profile");
+    ("--network", Arg.String (fun s ->
+       if not (List.mem s ["devnet";"preprod"]) || !midnight_network <> None then raise (Arg.Bad "Invalid or repeated --network");
+       midnight_network := Some s), "NAME Midnight devnet or preprod profile");
+    ("--state-dir", Arg.String (fun s ->
+       if s = "" || !midnight_state_directory <> None then raise (Arg.Bad "Invalid or repeated --state-dir");
+       midnight_state_directory := Some s), "DIR Midnight product state directory");
+    ("--timeout", Arg.String (fun s ->
+       match int_of_string_opt s with
+       | Some n when n > 0 && n <= 86400 && !midnight_timeout_seconds = None -> midnight_timeout_seconds := Some n
+       | _ -> raise (Arg.Bad "Invalid or repeated --timeout")), "SECONDS Midnight product deadline");
   ] in
   
   let usage_msg =
@@ -262,7 +281,11 @@ let parse_args () =
      \ \ parse       Parse and validate a CABOL source file\n\
      \ \ ast         Parse and display the AST\n\
      \ \ cps         Transform to CPS and display\n\
-     \ \ compile     Compile to UPLC\n\
+     \ \ compile     Compile to UPLC or a Midnight bundle\n\
+     \ \ check       Check a source or Midnight bundle offline\n\
+     \ \ deploy      Deploy a checked Midnight bundle\n\
+     \ \ contract    Read, describe, or call a Midnight contract\n\
+     \ \ transaction Inspect or resume a recorded Midnight operation\n\
      \ \ replay      Validate Midnight replay artifacts from a file or directory\n\
      \ \ run         Compile and evaluate with pluc\n\
      \ \ batch       Compile multiple files matching a pattern\n\
@@ -301,8 +324,12 @@ let parse_args () =
 
   if cmd <> "replay" && !replay_input_explicit then
     failwith "--replay-input is only valid with the replay command";
-  if cmd <> "replay" && !replay_json_explicit then
+  if cmd <> "replay" && cmd <> "compile" && !replay_json_explicit then
     failwith "--json/--replay-json is only valid with the replay command";
+  if cmd <> "compile" &&
+     (!midnight_profile_path <> None || !midnight_network <> None ||
+      !midnight_state_directory <> None || !midnight_timeout_seconds <> None) then
+    failwith "Midnight product profile options require the compile command";
   
   if !input_file = "" && cmd <> "batch" && cmd <> "watch" then
     failwith "No input file specified";
@@ -380,6 +407,11 @@ let parse_args () =
         midnight_managed_reference_root = !midnight_managed_reference_root;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;
         midnight_summary_json = !midnight_summary_json;
+        midnight_product_common = {
+          Midnight_product_cli.profile_path = !midnight_profile_path;
+          network = !midnight_network; state_directory = !midnight_state_directory;
+          witness_config_path = None; timeout_seconds = !midnight_timeout_seconds;
+          json = !replay_json };
         blaster_dir = !blaster_dir;
         blaster_prep_fuel = !blaster_prep_fuel;
         blaster_solver_timeout = !blaster_solver_timeout;
