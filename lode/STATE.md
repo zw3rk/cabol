@@ -93,22 +93,34 @@ proof, or live-chain acceptance.
 A later full integration review (`REVIEW-INTEGRATION-1.json`) found two
 source gaps: native circuit eligibility was absent from source checking, and
 local transaction failures could become chain-failure claims on status/resume.
-The fixes are committed and await fresh independent review. Source eligibility
-has paired blocked/supported/pure controls (6/6) and the CLI checks pass.
-Transaction and recovery checks pass 83/83; bridge checks pass 16/16. The user
-approved the five existing-test corrections before they were applied. Real
-chain failures retain exit 6; unsent cancellation and transport failures use
-exit 4 without a fabricated chain receipt.
+Fresh independent reviews accept both fixes at `865ffbd99`. Source eligibility
+passes 6/6, the public CLI script, and a separate 15-command matrix that checks
+the legacy trust gate and preserved output. Transaction review passes 93 Node
+tests, 16 bridge tests, and a paired failure-identity probe without skips. The
+user approved the five existing-test corrections before they were applied.
+Real chain failures retain exit 6; unsent cancellation and transport failures
+use exit 4 without a fabricated chain receipt.
 
 The acceptance report is now version 2. Its driver covers bare deployment
 stdout, later-process status/repeated resume, relocation, failed rebuild,
 exact-byte reads, post-proof bundle checking and nonempty rejection. A mandatory
-six-test SDK gate is wired after installed bundle creation. These additions
-await independent review and actual installed execution. The helper's nine
-mock tests and Make's four transport checks pass. An earlier combined mock run
-had five errors; its raw evidence and unchanged deadlines are preserved. The
-109-item second audit remains pinned to its original source and does not accept
-later fixes retroactively.
+six-test SDK gate is wired after installed bundle creation. Review passed all
+35 existing mocks, then reproduced an outer-timeout cleanup defect. Its raw
+REVISE dossier is preserved. The signal fix and six new guards pass the author's
+58-case snapshot with unchanged deadlines. The controller also adds a fifth
+Make check that rejects an ambient synthetic token while retaining public
+OCaml paths and sequential execution. The integrated 59-case source snapshot
+awaits fresh review. Actual installed execution remains pending.
+
+Focused managed, replay, serializer, Cardano compilation and asserted LSP gates
+are now wired with single-job Dune and bounded sequential runs. Their 17 mock
+guards pass; actual compatibility execution remains pending. Both wallet
+references are prepared outside the checkout and pass static validation.
+Funding and synchronization remain unverified. Current compiler/runtime Nix
+derivations evaluate successfully; native/default builds remain held under
+high host load. The 109-item second audit retains its original source pin and
+does not accept later fixes retroactively. Earlier mock failures remain in
+their raw handoffs; no timeout root cause is asserted.
 
 The walkthrough source listing, naming explanation, and privacy graph are
 present. The four-step product recipe waits for installed and live acceptance;
