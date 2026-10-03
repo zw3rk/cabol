@@ -189,11 +189,15 @@ let lex ~line_no line =
       | '%' -> Ok (List.rev acc)
       | '/' when i + 1 < String.length line && line.[i + 1] = '/' ->
           Ok (List.rev acc)
-      (* WO-M-K: a single `/` was previously a lex error, so tokenizing it
-         as division is purely additive; `//` above keeps its comment
-         reading. `%` stays a comment — it is the canonical karda line
-         comment, so modulo spells `mod` instead. *)
-      | '/' -> one Slash
+      (* WO-M-K: a single `/` that already has a left operand on its line
+         (an infix position) tokenizes as division. A `/` with NO preceding
+         token on its line — the locked fixture's q-slash comment header
+         (`/ Pure business logic …`, family_vesting_claim.karda:1) — keeps
+         the pre-arithmetic lex error byte-identically (HARNESS.md pins
+         `unexpected character` at line 1, column 1; additive-only law).
+         `//` above keeps its comment reading, and `%` stays a comment —
+         it is the canonical karda line comment, so modulo spells `mod`. *)
+      | '/' when acc <> [] -> one Slash
       | '*' -> one Star
       | '[' -> one Lbracket | ']' -> one Rbracket
       | '(' -> one Lparen | ')' -> one Rparen | ';' -> one Semicolon

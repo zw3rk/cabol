@@ -432,7 +432,21 @@ let test_route_and_parse_diagnostics _ctx =
    | Ok _ -> assert_failure "mk-dangling-div: expected a parse refusal");
   (match Syntax.parse "x: * 2\n" with
    | Error _ -> ()
-   | Ok _ -> assert_failure "mk-leading-star: expected a parse refusal")
+   | Ok _ -> assert_failure "mk-leading-star: expected a parse refusal");
+  (* ADDITIVE-ONLY PIN: a `/` that opens a line keeps the pre-arithmetic
+     lex error byte-identically — the locked fixture's recorded baseline
+     rejection (family_vesting_claim.karda:1, HARNESS.md) *)
+  (match Syntax.parse "/ Pure business logic receives checked values.\n" with
+   | Error e ->
+       assert_bool "mk-line-opening-slash: baseline diagnostic"
+         (String.equal
+            (Syntax.string_of_parse_error e)
+            "karda syntax line 1, column 1-line 1, column 1: unexpected \
+             character")
+   | Ok _ ->
+       assert_failure
+         "mk-line-opening-slash: a line-opening / must keep the baseline \
+          lex error")
 
 (** Serializer: the multiplicative level renders without the parenthesization
     changing any pre-arithmetic program, `mod` spells back as `mod`, and

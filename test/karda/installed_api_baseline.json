@@ -60,7 +60,7 @@
     "reference.mli": "eb40d79d6344d0decdbd27d18af92826",
     "script_argument.mli": "28388204afbf33624096afef5195351f",
     "semantic_specialization.mli": "99dc30d9b1370033a9227c81e6c4ee9b",
-    "syntax.mli": "1fae7cf04edb3b3239e399c8c8eefa50",
+    "syntax.mli": "356980ddba2bbda49dfc2ea7f01810f6",
     "typed.mli": "aa951d6256c7512615c1a2eb27781a95",
     "compile_stage_probe.mli": "4aab4cd81d597c2b56034d1867cfc125",
     "value_view.mli": "8d368de4660db4840183545c78ed49bf"
