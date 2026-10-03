@@ -1,16 +1,17 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import { resolveEntry } from './abi.mjs';
 import { decodeValue } from './values.mjs';
 import { checkedContract } from './describe.mjs';
 import { publicContract, checkAddress } from './read.mjs';
 import { fail, RuntimeError, readSecret, validateProfile, withDeadline } from './config.mjs';
-import { resolveDeployment } from './registry.mjs';
+import { resolveDeployment, registerDeployment, cacheBundle } from './registry.mjs';
 import { createPrivateStore } from './private-state.mjs';
 import { createWalletContext, createSdkProviders } from './wallet.mjs';
 import { prepareWitnesses } from './witnesses.mjs';
 import { runTransaction, sdkTransactionSteps } from './transactions.mjs';
-import { loadOperation } from './journal.mjs';
+import { loadOperation, keyOf, withStateLock } from './journal.mjs';
 import { operationResult } from './deploy.mjs';
 
 export function checkedCall({ loaded, entrypoint, arguments: supplied = [] }) {
@@ -45,6 +46,34 @@ export async function prepareSdkCall({ loaded, witnesses, providers, contractAdd
     recovery: { nextPrivateState: data.private.nextPrivateState } };
 }
 
+function checkBinding({ deployment, loaded, networkId, contractAddress, accountId }) {
+  if (deployment.packageDigest !== loaded.packageDigest || deployment.networkId !== networkId ||
+      deployment.contractAddress !== contractAddress) fail('PACKAGE');
+  if (accountId !== undefined && deployment.accountId !== accountId) fail('INPUT');
+}
+
+/** Attach only an already identity-checked public contract. Serialize first use
+ * independently of the store lock, then recheck so racing callers select the
+ * same binding. Registration never overwrites another package/account binding. */
+async function attach({ options, loaded, accountId }) {
+  const { profile, stateDirectory, contractAddress, deadlineEpochMs, dependencies = {} } = options;
+  const identity = { stateDirectory, networkId: profile.networkId, contractAddress };
+  return withStateLock({ stateDirectory: join(stateDirectory, 'attachments', keyOf(profile.networkId, contractAddress)),
+    deadlineEpochMs, action: async () => {
+      const existing = await (dependencies.resolveDeployment ?? resolveDeployment)({ ...identity, allowMissing: true });
+      if (existing) {
+        checkBinding({ deployment: existing, loaded, ...identity, accountId });
+        return existing;
+      }
+      const bundleRoot = await (dependencies.cacheBundle ?? cacheBundle)({ stateDirectory, validatedBundle: options.validatedBundle });
+      return (dependencies.registerDeployment ?? registerDeployment)({ stateDirectory, deployment: {
+        networkId: profile.networkId, contractAddress, packageDigest: loaded.packageDigest, bundleRoot,
+        accountId, privateStateId: `attached-${randomUUID()}`, operationId: `bootstrap-${randomUUID()}`,
+        bindingKind: 'attached', receipt: { status: 'unknown' },
+      } });
+    } });
+}
+
 export async function call(options) {
   const { profile, network, stateDirectory, deadlineEpochMs, contractAddress, witnessConfigPath,
     operationId = randomUUID(), dependencies = {} } = options;
@@ -54,27 +83,40 @@ export async function call(options) {
     checkAddress(contractAddress);
     const loaded = await checkedContract(options);
     const { entry, args } = checkedCall({ ...options, loaded });
-    // No implicit private state for an unregistered address. A public --package
-    // read is allowed, but writes need the saved network/account/state binding.
-    const deployment = await (dependencies.resolveDeployment ?? resolveDeployment)({ stateDirectory,
-      networkId: profile.networkId, contractAddress });
-    if (deployment.packageDigest !== loaded.packageDigest || deployment.networkId !== profile.networkId ||
-        deployment.contractAddress !== contractAddress) fail('PACKAGE');
+    let deployment = await (dependencies.resolveDeployment ?? resolveDeployment)({ stateDirectory,
+      networkId: profile.networkId, contractAddress, allowMissing: true });
+    if (deployment) checkBinding({ deployment, loaded, networkId: profile.networkId, contractAddress });
     await publicContract({ ...options, loaded });
+    // Explicit witness configuration is the only bootstrap authority. Contracts
+    // with no witnesses start from {}; no secret or callback is invented.
+    if (!deployment && loaded.abi.witnessCallbacks.length && !witnessConfigPath) fail('WITNESS');
     validateProfile({ profile, network, requireWallet: true });
     walletContext = await (dependencies.createWalletContext ?? createWalletContext)({ profile, deadlineEpochMs,
       requiredTokenKinds: ['shielded', 'unshielded', 'dust'] });
-    if (walletContext.accountId !== deployment.accountId) fail('INPUT');
+    deployment ??= await attach({ options, loaded, accountId: walletContext.accountId });
+    checkBinding({ deployment, loaded, networkId: profile.networkId, contractAddress, accountId: walletContext.accountId });
     const privateStore = await (dependencies.createPrivateStore ?? createPrivateStore)({ stateDirectory,
       networkId: profile.networkId, accountId: walletContext.accountId,
       passwordProvider: () => readSecret({ path: profile.wallet.passwordFile }) });
     const scope = { contractAddress, privateStateId: deployment.privateStateId };
     const current = await privateStore.read(scope);
-    if (current.state === null || current.state === undefined) fail('ENVIRONMENT');
+    let initialPrivateState = current.state;
+    if (initialPrivateState === null || initialPrivateState === undefined) {
+      if (deployment.bindingKind !== 'attached') fail('ENVIRONMENT');
+      const recovery = await privateStore.ensureRecovery({ ...scope, operationId: deployment.operationId,
+        initialize: async () => {
+          const prepared = await (dependencies.prepareWitnesses ?? prepareWitnesses)({ abi: loaded.abi,
+            configPath: witnessConfigPath, initialPrivateState: {} });
+          return { nextPrivateState: prepared.initialPrivateState };
+        } });
+      if (!recovery || !Object.hasOwn(recovery, 'nextPrivateState')) fail('ENVIRONMENT');
+      initialPrivateState = recovery.nextPrivateState;
+    }
     const preparedWitnesses = await (dependencies.prepareWitnesses ?? prepareWitnesses)({ abi: loaded.abi,
-      configPath: witnessConfigPath, initialPrivateState: current.state });
+      configPath: witnessConfigPath, initialPrivateState });
     const privateStateProvider = privateStore.sdkProvider(scope);
-    // Witness initialization belongs to the isolated attempt, not persisted state.
+    // Prepared callbacks see an isolated snapshot. Attached bootstrap recovery
+    // is durable, but application state stays null/0 until chain success.
     privateStateProvider.get = async (id) => {
       if (id !== scope.privateStateId) fail('INPUT');
       return structuredClone(preparedWitnesses.initialPrivateState);

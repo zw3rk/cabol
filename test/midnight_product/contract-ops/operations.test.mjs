@@ -247,3 +247,144 @@ test('public read excludes working, linkage and witness declarations even if a d
   assert.deepEqual(result.ledger.map((row) => row.value), args);
   assert(!JSON.stringify(result).includes('private_'));
 });
+
+async function attachedFixture(t, witness = false) {
+  const f = await fixture(t);
+  delete f.dependencies.resolveDeployment;
+  f.dependencies.cacheBundle = async () => f.stateDirectory;
+  const { resolveDeployment } = await import('../../../runtime/midnight/registry.mjs');
+  const binding = () => resolveDeployment({ stateDirectory: f.stateDirectory, networkId: f.profile.networkId, contractAddress: address });
+  delete f.dependencies.prepareWitnesses;
+  if (witness) {
+    f.loaded.abi.witnessCallbacks = [{ sourceName: 'SECRET', compactName: 'secret', arguments: [], returnType: 'Bytes<32>' }];
+    const witnessConfigPath = join(f.stateDirectory, 'bootstrap-witness.json');
+    await writeFile(witnessConfigPath, JSON.stringify({ format: 'cabol-midnight-witness-config', version: 1,
+      callbacks: { secret: { kind: 'state-field', path: ['secret'], type: { kind: 'bytes', length: 32 },
+        initialize: { kind: 'random-bytes', length: 32 } } } }));
+    f.options.witnessConfigPath = witnessConfigPath;
+  }
+  const preparedStates = [];
+  let stateAtSubmit;
+  f.dependencies.createSdkProviders = async ({ privateStateProvider }) => ({ privateStateProvider,
+    publicDataProvider: { queryZSwapAndContractState: async () => [null, {}] } });
+  f.dependencies.prepareSdkCall = async ({ providers, privateStateId, witnesses }) => {
+    const state = await providers.privateStateProvider.get(privateStateId);
+    preparedStates.push(structuredClone(state));
+    if (witness) assert.deepEqual(witnesses.secret({ privateState: state })[1], state.secret);
+    return { transaction: {}, recovery: { nextPrivateState: { ...state, counter: (state.counter ?? 0n) + 1n } } };
+  };
+  const steps = f.dependencies.sdkTransactionSteps();
+  f.dependencies.sdkTransactionSteps = () => ({ ...steps, submit: async () => {
+    f.counts.send++;
+    const dep = await binding();
+    stateAtSubmit = await f.store.read({ contractAddress: address, privateStateId: dep.privateStateId });
+    return txId;
+  } });
+  return { ...f, binding, preparedStates, stateAtSubmit: () => stateAtSubmit };
+}
+
+test('external scalar attaches after identity check, commits only on chain success and reconnects later', async (t) => {
+  const f = await attachedFixture(t);
+  assert.equal((await call(f.options)).exitCode, 0);
+  const binding = await f.binding();
+  assert.equal(binding.bindingKind, 'attached'); assert.equal(binding.receipt.status, 'unknown');
+  assert.deepEqual(f.preparedStates[0], {});
+  assert.deepEqual(f.stateAtSubmit(), { revision: 0, state: null });
+  const scope = { contractAddress: address, privateStateId: binding.privateStateId };
+  assert.equal((await f.store.read(scope)).revision, 1);
+  assert.equal((await call({ ...f.options, operationId: 'later-call' })).exitCode, 0);
+  assert.equal((await f.binding()).privateStateId, binding.privateStateId);
+  assert.equal((await f.store.read(scope)).state.counter, 2n);
+});
+
+for (const bad of ['mismatched-key', 'missing-witness-config']) test(`external ${bad} rejects before wallet and attachment`, async (t) => {
+  const f = await attachedFixture(t, bad === 'missing-witness-config');
+  if (bad === 'mismatched-key') f.dependencies.verifyDeployedIdentity = async () => fail('PACKAGE');
+  if (bad === 'missing-witness-config') delete f.options.witnessConfigPath;
+  await assert.rejects(call(f.options));
+  assert.equal(f.counts.wallet, 0); assert.equal(f.counts.prove, 0);
+  await assert.rejects(f.binding(), { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
+});
+
+test('explicit witness bootstrap survives local rejection without changing application state', async (t) => {
+  const f = await attachedFixture(t, true), prepare = f.dependencies.prepareSdkCall;
+  f.dependencies.prepareSdkCall = async (o) => { await prepare(o); throw new Error('local rejection'); };
+  await assert.rejects(call(f.options), { code: 'MIDNIGHT-PRODUCT-REJECT' });
+  const binding = await f.binding(), scope = { contractAddress: address, privateStateId: binding.privateStateId };
+  assert.deepEqual(await f.store.read(scope), { revision: 0, state: null });
+  assert.equal(f.preparedStates[0].secret.length, 32);
+  f.dependencies.prepareSdkCall = prepare;
+  assert.equal((await call({ ...f.options, operationId: 'retry-after-rejection' })).exitCode, 0);
+  assert.deepEqual(f.preparedStates[1].secret, f.preparedStates[0].secret);
+  assert.equal((await f.store.read(scope)).revision, 1);
+});
+
+for (const outcome of ['pending', 'lost-ack']) test(`attached ${outcome} preserves bootstrap, blocks writes and reconciles exactly once`, async (t) => {
+  const f = await attachedFixture(t, true); f.setOutcome('pending');
+  if (outcome === 'lost-ack') {
+    const steps = f.dependencies.sdkTransactionSteps();
+    f.dependencies.sdkTransactionSteps = () => ({ ...steps, submit: async () => { await steps.submit(); throw new Error('acknowledgement lost'); } });
+  }
+  assert.equal((await call(f.options)).exitCode, 7);
+  const binding = await f.binding(), scope = { contractAddress: address, privateStateId: binding.privateStateId };
+  assert.deepEqual(await f.store.read(scope), { revision: 0, state: null });
+  await assert.rejects(call({ ...f.options, operationId: 'blocked-call' }), { code: 'MIDNIGHT-PRODUCT-RESERVED' });
+  for (let i = 0; i < 2; i++) await reconcileOperation({ stateDirectory: f.stateDirectory, privateStore: f.store,
+    operationId: 'call-1', deadlineEpochMs: Date.now() + 10000, watch: async () => ({ status: 'success', txId }) });
+  assert.equal((await f.store.read(scope)).revision, 1);
+  assert.deepEqual((await f.store.read(scope)).state.secret, f.preparedStates[0].secret);
+  assert.equal((await f.binding()).privateStateId, binding.privateStateId);
+  assert.equal(f.counts.send, 1);
+});
+
+test('attachment survives interruption before bootstrap and does not overwrite a different account', async (t) => {
+  const f = await attachedFixture(t, true), makeStore = f.dependencies.createPrivateStore;
+  f.dependencies.createPrivateStore = async () => { throw new Error('crash after binding'); };
+  await assert.rejects(call(f.options));
+  const binding = await f.binding();
+  f.dependencies.createPrivateStore = makeStore;
+  assert.equal((await call({ ...f.options, operationId: 'restart' })).exitCode, 0);
+  assert.equal((await f.binding()).privateStateId, binding.privateStateId);
+  f.dependencies.createWalletContext = async () => ({ accountId: 'different', close: async () => {} });
+  await assert.rejects(call({ ...f.options, operationId: 'other-account' }), { code: 'MIDNIGHT-PRODUCT-INPUT' });
+  assert.deepEqual(await f.binding(), binding);
+});
+
+test('interruption after encrypted bootstrap reuses the configured secret without advancing application revision', async (t) => {
+  const f = await attachedFixture(t, true), providers = f.dependencies.createSdkProviders;
+  f.dependencies.createSdkProviders = async () => { throw new Error('crash after bootstrap'); };
+  await assert.rejects(call(f.options));
+  const binding = await f.binding(), scope = { contractAddress: address, privateStateId: binding.privateStateId };
+  const saved = await f.store.getRecovery({ ...scope, operationId: binding.operationId });
+  assert.equal(saved.nextPrivateState.secret.length, 32);
+  assert.deepEqual(await f.store.read(scope), { revision: 0, state: null });
+  f.dependencies.createSdkProviders = providers;
+  assert.equal((await call({ ...f.options, operationId: 'restart-after-bootstrap' })).exitCode, 0);
+  assert.deepEqual(f.preparedStates[0].secret, saved.nextPrivateState.secret);
+  assert.equal((await f.store.read(scope)).revision, 1);
+});
+
+test('concurrent external first use selects one durable account binding and one bootstrap', async (t) => {
+  const f = await attachedFixture(t, true), prepare = f.dependencies.prepareSdkCall;
+  f.dependencies.prepareSdkCall = async (o) => { await prepare(o); throw new Error('local rejection'); };
+  const outcomes = await Promise.allSettled([call(f.options), call({ ...f.options, operationId: 'concurrent' })]);
+  assert(outcomes.every((o) => o.status === 'rejected'));
+  assert(outcomes.every((o) => ['MIDNIGHT-PRODUCT-REJECT', 'MIDNIGHT-PRODUCT-RESERVED'].includes(o.reason.code)));
+  const binding = await f.binding(), scope = { contractAddress: address, privateStateId: binding.privateStateId };
+  const bootstrap = await f.store.getRecovery({ ...scope, operationId: binding.operationId });
+  assert(f.preparedStates.length > 0);
+  for (const state of f.preparedStates) assert.deepEqual(state.secret, bootstrap.nextPrivateState.secret);
+  assert.deepEqual(await f.store.read(scope), { revision: 0, state: null });
+  assert.equal(f.counts.send, 0);
+});
+
+test('a corrupt registry record is not mistaken for an absent external binding', async (t) => {
+  const f = await attachedFixture(t);
+  const { keyOf } = await import('../../../runtime/midnight/journal.mjs');
+  await mkdir(join(f.stateDirectory, 'deployments'));
+  const path = join(f.stateDirectory, 'deployments', `${keyOf(f.profile.networkId, address)}.json`);
+  await writeFile(path, '{invalid');
+  await assert.rejects(call(f.options), { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
+  assert.equal(f.counts.wallet, 0);
+  assert.equal(await readFile(path, 'utf8'), '{invalid');
+});
