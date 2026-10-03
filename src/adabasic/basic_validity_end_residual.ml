@@ -409,10 +409,8 @@ let signer_leg supply span ~txinfo_fields_var ~signer_term ~reject ~success =
   let bound_walk_body =
     Builder.letcont sp null_k [ is_nil ]
       (Builder.if_ sp (v sp is_nil)
-         (Builder.letcont sp decoded_k [ sigs ]
-            (signer_membership supply span ~sigs_var:sigs ~signer_term
-               ~reject ~success)
-            (Builder.prim sp C.PUnListData [ v sp sigs_data ] decoded_k))
+         (signer_membership supply span ~sigs_var:sigs ~signer_term
+            ~reject ~success)
          (Builder.letcont sp overflow_k [ exhausted ]
             (Builder.if_ sp (v sp exhausted)
                (Builder.error sp signer_overflow)
@@ -433,9 +431,11 @@ let signer_leg supply span ~txinfo_fields_var ~signer_term ~reject ~success =
   in
   list_field supply span ~label:"signatories" ~from_var:txinfo_fields_var
     ~index:Layout.TxInfo.signatories ~field_var:sigs_data
-    (Builder.let_ sp bound_loop bound_loop_term
-       (Builder.app sp (C.TVar bound_loop)
-          [ v sp sigs_data; i sp max_signatories ]))
+    (Builder.letcont sp decoded_k [ sigs ]
+       (Builder.let_ sp bound_loop bound_loop_term
+          (Builder.app sp (C.TVar bound_loop)
+             [ v sp sigs; i sp max_signatories ]))
+       (Builder.prim sp C.PUnListData [ v sp sigs_data ] decoded_k))
 
 (* ------------------------------------------------------------------ *)
 (* Operand resolution against the live datum field bindings            *)
