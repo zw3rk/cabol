@@ -48,8 +48,8 @@ function decimal(value, maximum) {
 export function toRuntimeValue({ type, value }) {
   const spec = scalarType({ type });
   if (spec.kind === 'unit') {
-    if (value !== undefined && value !== null) fail('Expected a unit result');
-    return undefined;
+    if (value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)) fail('Expected a unit result');
+    return [];
   }
   let typed = false;
   if (object(value) && !(value instanceof Uint8Array)) {
@@ -104,7 +104,7 @@ export function encodeValue({ type, value }) {
 
 /** Decode only the frozen typed wire representation (unit result is null). */
 export function decodeValue({ type, value }) {
-  if (scalarType({ type }).kind === 'unit' && value === null) return undefined;
+  if (scalarType({ type }).kind === 'unit' && value === null) return [];
   if (!object(value) || value instanceof Uint8Array) fail('Expected a typed scalar object');
   return toRuntimeValue({ type, value });
 }

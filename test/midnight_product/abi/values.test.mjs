@@ -32,6 +32,9 @@ test('boolean and unit have exact wire shapes and runtime representations', () =
   bad(() => decodeValue({ type, value: { kind: 'boolean', value: 'false' } }));
   bad(() => encodeValue({ type: uint, value: '1' }));
   assert.equal(encodeValue({ type: { returnType: '[]' }, value: undefined }), null);
+  assert.equal(encodeValue({ type: { returnType: '[]' }, value: [] }), null);
+  assert.deepEqual(decodeValue({ type: { returnType: '[]' }, value: null }), []);
+  bad(() => toRuntimeValue({ type: { returnType: '[]' }, value: [1] }));
   bad(() => toRuntimeValue({ type: { returnType: '[]' }, value: 0 }));
 });
 test('positional and named arguments use only ABI aliases and reject duplicate aliases', () => {
