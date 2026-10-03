@@ -42,6 +42,14 @@ FE_ACL = """- `src/{lang}/`
 - `test/{lang}/`
 - `lode/language-family/gap-closure-2026-10-03/lanes/{rep}-REPORT.md`"""
 
+# cabol substrate lanes: there is no src/cabol/ — the cabol surface lives in
+# src/cps (+ src/parser for new spellings) with root-level test files (as W1's
+# V-C lane correctly used).
+CABOL_SUBSTRATE_ACL = """- `src/cps/` and `src/parser/` (substrate)
+- `test/test_call_cps.ml`, `test/test_call_statement.ml`, `test/test_features.ml`
+  (extend; never weaken)
+- `lode/language-family/gap-closure-2026-10-03/lanes/{rep}-REPORT.md`"""
+
 FE_EXEMPLARS = """- `grep -rn "{anchor}" src/{lang}/*.ml | head -20` — the existing machinery
   nearest your surface; follow its parse/check/lower structure.
 - `test/{lang}/` tests for the forms your lane extends.
@@ -124,7 +132,7 @@ TIME_STYLE = {
     "A": "a `Ctx.ValidityEnd`-shaped projection plus `<=`/`<` comparisons on PosixTime in REQUIRE (ABA-14 extension; ABA-20 'full validity interval' row).",
     "K": "a `tx[`validity;`to]`-shaped checked view plus the attested comparison set (KRD-15(5) validity row).",
     "L": "checked relations `tx_validity_end/2` (+ strict variants) after grounding (CLG-07 law; CLG-15 validity-upper-bound row).",
-    "C": "extend `VALIDATE TIME-RANGE` with the upper-bound readings (`IS BEFORE` / `IS AT OR BEFORE`) and add the `tx-valid-to` CALL twin of `tx-valid-from`; CBL-27's helper-mapping law governs strictness.",
+    "C": "extend `VALIDATE TIME-RANGE` with the upper-bound readings (`IS BEFORE` / `IS AT OR BEFORE`), REUSING the existing `tx-valid-to` CALL (src/cps/transform.ml, registry + commit 3b93b07ee — it already exists; do not re-add or shadow it); the lane's net-new work is the VALIDATE readings, their fence semantics, and infinite-bound fail-closed handling. CBL-27's helper-mapping law governs strictness.",
 }
 
 ARITH_CONSTRAINTS = """1. **Style**: {style}
@@ -185,7 +193,7 @@ for k, lang in LANG_OF.items():
                     f"'my own script hash/credential' — the root cause of the census-approximation "
                     f"corners and the placeholder class."),
         "constraints": IDENTITY_CONSTRAINTS.format(style=IDENTITY_STYLE[k], impl_anchor=IDENTITY_IMPL[k]),
-        "acl": FE_ACL.format(lang=lang, rep=f"I{k}"),
+        "acl": (CABOL_SUBSTRATE_ACL.format(rep="IC") if k == "C" else FE_ACL.format(lang=lang, rep=f"I{k}")),
         "exemplars": FE_EXEMPLARS.format(lang=lang, anchor="signer" if k != "C" else "count-tx-outputs-at-script"),
         "dod": IDENTITY_DOD, "register": REGISTERS[k],
         "base_note": BASE_COMMIT_NOTE,
@@ -213,7 +221,7 @@ for k, lang in LANG_OF.items():
                     f"gap class (gap-closure census: validity-upper-bound 122 + strict/infinite-fences 108 hits): "
                     f"kills the one-tick corner classes the campaign recorded (CU-112 interval corner et al.)."),
         "constraints": TIME_CONSTRAINTS.format(style=TIME_STYLE[k]),
-        "acl": FE_ACL.format(lang=lang, rep=f"T{k}"),
+        "acl": (CABOL_SUBSTRATE_ACL.format(rep="TC") if k == "C" else FE_ACL.format(lang=lang, rep=f"T{k}")),
         "exemplars": FE_EXEMPLARS.format(lang=lang, anchor="validity" if k != "P" else "StartsAtOrAfter"),
         "dod": TIME_DOD, "register": REGISTERS[k],
         "base_note": BASE_COMMIT_NOTE,
@@ -225,7 +233,7 @@ for k, lang in LANG_OF.items():
         "mission": (f"Close the {lang} half of the **arithmetic beyond +/-** gap class "
                     f"(gap-closure census: 77 hits): fee/price/bond math collapses without mul/div/mod."),
         "constraints": ARITH_CONSTRAINTS.format(style=ARITH_STYLE[k], cmp_note=ARITH_CMP_NOTE[k]),
-        "acl": FE_ACL.format(lang=lang, rep=f"M{k}"),
+        "acl": (CABOL_SUBSTRATE_ACL.format(rep="MC") if k == "C" else FE_ACL.format(lang=lang, rep=f"M{k}")),
         "exemplars": FE_EXEMPLARS.format(lang=lang, anchor="COMPUTE" if k == "C" else ("+/" if k == "K" else ">= ")),
         "dod": ARITH_DOD, "register": REGISTERS[k],
         "base_note": BASE_COMMIT_NOTE,

@@ -33,6 +33,16 @@ let rec function_calls (expression : Basic_core.expr) =
       function_calls beneficiary @ function_calls minimum
   | Basic_core.Sha2_256_equals { preimage; digest } ->
       function_calls preimage @ function_calls digest
+  | Basic_core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound }
+    ->
+      function_calls beneficiary @ function_calls policy
+      @ function_calls name @ function_calls bound
+  | Basic_core.Inputs_pay_asset_at_least { policy; name; bound } ->
+      function_calls policy @ function_calls name @ function_calls bound
+  | Basic_core.Mints_asset_at_least { policy; name; bound } ->
+      function_calls policy @ function_calls name @ function_calls bound
+  | Basic_core.Output_paid_any_asset { beneficiary; policy; name } ->
+      function_calls beneficiary @ function_calls policy @ function_calls name
   | Basic_core.Transaction_outputs _ -> []
   | Basic_core.Field_projection (receiver, _) ->
       function_calls receiver

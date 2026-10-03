@@ -18,7 +18,7 @@ set -euo pipefail
 
 slug="${1:?usage: lane-merge.sh <slug> <stage>}"
 stage="${2:?usage: lane-merge.sh <slug> <stage>}"
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"   # controller repo root
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"   # controller repo root
 cd "$root"
 
 branch="family/${slug}-gap01"
@@ -48,7 +48,14 @@ if ! git cat-file -e "${branch}:${dossier}" 2>/dev/null; then
 fi
 verdict=$(git show "${branch}:${dossier}" | grep -m1 -iE '^verdict:|^- \*\*verdict|^## verdict' || true)
 echo "dossier present: ${verdict:-<verdict line not parsed>}"
-if ! git show "${branch}:${dossier}" | grep -qiE 'verdict.{0,20}ACCEPT'; then
+if ! git show "${branch}:${dossier}" | python3 -c '
+import sys, re
+text = sys.stdin.read()
+m = re.search(r"verdict[^\n]{0,60}\n{0,3}[^\n]{0,60}", text, re.IGNORECASE)
+window = m.group(0) if m else text[:200]
+ok = re.search(r"ACCEPT", window, re.IGNORECASE) and not re.search(r"not\s+ACCEPT|REJECT|REVISE", window, re.IGNORECASE)
+sys.exit(0 if ok else 1)
+'; then
   echo "GATE-FAIL: dossier verdict is not ACCEPT (revise rounds not complete?)" >&2; exit 1
 fi
 
@@ -58,9 +65,29 @@ git merge --no-ff --no-commit "${branch}" >/dev/null
 cleanup() { git merge --abort >/dev/null 2>&1 || true; }
 trap cleanup ERR
 
-# 4. build + tests (serialized)
-DUNE_CACHE=enabled direnv exec . dune build -j 1
-DUNE_CACHE=enabled direnv exec . dune test -j 1 2>&1 | tail -5
+# 4. build + tests (serialized; retry on build-dir lock contention with the
+#    parallel session — per AGENTS.md, contended runs rerun after contention
+#    drops, never weaken the assertion)
+retry_locked() {
+  local tries=0 out
+  while [ "$tries" -lt 12 ]; do
+    if out=$("$@" 2>&1); then
+      printf '%s\n' "$out" | tail -5
+      return 0
+    fi
+    if printf '%s' "$out" | grep -q "locked the build directory"; then
+      tries=$((tries + 1)); echo "(build dir locked by a parallel session; retry $tries/12 in 60s)" >&2
+      sleep 60
+    else
+      printf '%s\n' "$out" | tail -20
+      return 1
+    fi
+  done
+  echo "GATE-FAIL: build-dir lock contention persisted through 12 retries" >&2
+  return 1
+}
+retry_locked env DUNE_CACHE=enabled direnv exec . dune build -j 1
+retry_locked env DUNE_CACHE=enabled direnv exec . dune test -j 1
 
 # 5. fixture pins
 python3 - "$root" <<'PY'

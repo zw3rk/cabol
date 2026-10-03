@@ -7,9 +7,9 @@
 // (so same-language lanes rebase on W1's merged forms).
 
 interface LaneSpec {
-  /** Short lane id, e.g. "V-C". */
+  /** Short lane id, e.g. "I-P". */
   id: string;
-  /** Lowercase dir/branch segment, e.g. "vc". */
+  /** Lowercase dir/branch segment, e.g. "ip". */
   slug: string;
   /** Style-guide section file for the lane's language, e.g. "pascard.md". */
   lang: string;
@@ -20,7 +20,7 @@ interface LaneSpec {
 }
 
 interface LaneResult {
-  /** Lane id as dispatched, e.g. "V-C". */
+  /** Lane id as dispatched, e.g. "I-P". */
   lane: string;
   /** done = all work-order deliverables committed; partial = some; blocked = ACL/design blocker. */
   status: "done" | "partial" | "blocked";
@@ -98,7 +98,7 @@ artifact.board("lanes", {
   ],
 });
 
-phase("Dispatch the twenty-one W2 implementation lanes in parallel (identity, datum reads, time fences, arithmetic, substrate combinators)");
+phase("Dispatch the twenty-one W2 implementation lanes in parallel (identity, datum reads and schema provisioning, time fences, arithmetic, substrate combinators)");
 
 // Anchor the evidence predicate: record each worktree's dispatch-time HEAD and
 // the controller repo's status now, so commit counts and the "no worker wrote
@@ -199,7 +199,7 @@ await artifact.markdown(
   ].join("\n"),
   {
     title: "W2 authoring batch summary",
-    description: `${LANES.length} Flash implementation lanes: value/multi-asset access and redeemer payload binding across the five languages.`,
+    description: `${LANES.length} Flash implementation lanes: identity/credential equality, output-datum reads, validity fences, and arithmetic across the five languages, plus the substrate-combinator and datum-schema library lanes.`,
     primary: true,
   },
 );

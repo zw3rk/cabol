@@ -10,7 +10,7 @@ Close the cabol half of the **validity upper bound / strict fences / infinite-bo
 
 ## Design constraints (controller-set)
 
-1. **Style**: extend `VALIDATE TIME-RANGE` with the upper-bound readings (`IS BEFORE` / `IS AT OR BEFORE`) and add the `tx-valid-to` CALL twin of `tx-valid-from`; CBL-27's helper-mapping law governs strictness.
+1. **Style**: extend `VALIDATE TIME-RANGE` with the upper-bound readings (`IS BEFORE` / `IS AT OR BEFORE`), REUSING the existing `tx-valid-to` CALL (src/cps/transform.ml, registry + commit 3b93b07ee — it already exists; do not re-add or shadow it); the lane's net-new work is the VALIDATE readings, their fence semantics, and infinite-bound fail-closed handling. CBL-27's helper-mapping law governs strictness.
 2. **Minimum surface** (semantics fixed):
    - the validity-interval UPPER bound as a readable value (finite case);
    - strict and non-strict upper-bound fences against a datum/literal bound;
@@ -27,8 +27,9 @@ Close the cabol half of the **validity upper bound / strict fences / infinite-bo
 
 ## ACL (write only)
 
-- `src/cabol/`
-- `test/cabol/`
+- `src/cps/` and `src/parser/` (substrate)
+- `test/test_call_cps.ml`, `test/test_call_statement.ml`, `test/test_features.ml`
+  (extend; never weaken)
 - `lode/language-family/gap-closure-2026-10-03/lanes/TC-REPORT.md`
 
 ## Exemplars to study first

@@ -908,6 +908,8 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Transaction_validity_starts_at_or_after _
     | Core.Transaction_validity_starts_after _
     | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
+    | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
+    | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _
     | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
     | Core.Unary _ | Core.Binary _ -> false
   in
@@ -963,6 +965,27 @@ let normalize_compile_constants (contract : Core.contract) =
           Core.Sha2_256_equals
             { preimage = expression constants preimage;
               digest = expression constants digest }
+      | Core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound } ->
+          Core.Outputs_pay_asset_at_least
+            { beneficiary = expression constants beneficiary;
+              policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Inputs_pay_asset_at_least { policy; name; bound } ->
+          Core.Inputs_pay_asset_at_least
+            { policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Mints_asset_at_least { policy; name; bound } ->
+          Core.Mints_asset_at_least
+            { policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Output_paid_any_asset { beneficiary; policy; name } ->
+          Core.Output_paid_any_asset
+            { beneficiary = expression constants beneficiary;
+              policy = expression constants policy;
+              name = expression constants name }
       | Core.Call (signature, arguments) ->
           Core.Call (signature, List.map (expression constants) arguments)
       | Core.Field_projection (receiver, field) ->
@@ -1096,7 +1119,19 @@ let compile_checked_contract ~output_file ~filename source
       | Basic_core_residual.Compiled outcome -> outcome
       | Basic_core_residual.Lowering_error error ->
           context_lowering_outcome error
-      | Basic_core_residual.Not_applicable ->
+      | Basic_core_residual.Not_applicable -> (
+      (* Gap-closure 2026-10-03 lane V-A: the typed multi-asset value
+         predicates own SPENDING datum-WITH bodies whose REQUIRE legs are all
+         lane-V-A builtins; anything else falls through to the CONTEXT
+         residual / structural routes below. *)
+      match
+        Basic_value_residual.try_compile ~output_file ~filename ~source
+          contract validator
+      with
+      | Basic_value_residual.Compiled outcome -> outcome
+      | Basic_value_residual.Lowering_error error ->
+          context_lowering_outcome error
+      | Basic_value_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
          structural SHA2_256_EQ, GEN-11 FUNCTION+SHA2 after
@@ -1122,7 +1157,7 @@ let compile_checked_contract ~output_file ~filename source
               | Error error -> context_lowering_outcome error)
           | None ->
               compile_structural_validator ~output_file ~filename source
-                contract validator))
+                contract validator)))
 
 let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"

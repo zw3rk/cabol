@@ -30,8 +30,9 @@ Close the cabol half of the **arithmetic beyond +/-** gap class (gap-closure cen
 
 ## ACL (write only)
 
-- `src/cabol/`
-- `test/cabol/`
+- `src/cps/` and `src/parser/` (substrate)
+- `test/test_call_cps.ml`, `test/test_call_statement.ml`, `test/test_features.ml`
+  (extend; never weaken)
 - `lode/language-family/gap-closure-2026-10-03/lanes/MC-REPORT.md`
 
 ## Exemplars to study first

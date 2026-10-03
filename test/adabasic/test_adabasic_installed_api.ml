@@ -100,7 +100,11 @@ let baseline_interfaces =
     ("basic_check.mli", "c22e3d67c820859c4d54d5fa46cc7430");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     ("basic_context_residual.mli", "2c47de9818607c3e1f7a3fde16595c6d");
-    ("basic_core.mli", "5aa61a9f11ace1fef62a842bd1a435e8");
+    (* Gap-closure 2026-10-03 lane V-A: four additive value-predicate
+       constructors on Basic_core.expr (OUTPUTS_PAY_ASSET_AT_LEAST,
+       INPUTS_PAY_ASSET_AT_LEAST, MINTS_ASSET_AT_LEAST,
+       OUTPUT_PAID_ANY_ASSET). Additive only; digest updated 2026-10-03. *)
+    ("basic_core.mli", "1c3f80a69367c9f1e8d69155a9e1d633");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     (* DEF-I-04 regression: configured_parameters and the policy type are

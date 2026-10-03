@@ -552,7 +552,77 @@ let render_circuit (ir : t) (circuit : circuit) =
   ^ (if has_exit || circuit.return_type <> "[]" then "" else line 1 "return [];")
   ^ line 0 "}"
 
+(* FIX2 Track A: working-storage OCCURS tables have no Compact
+   representation. The lowerer scalarizes fully static tables (their
+   names then vanish from every statement), but any surviving
+   reference would be emitted as a scalar use of the table — a silent
+   miscompile (DEMO v4b: `slot[idx]` over scalar `slot`, with the
+   SLOT(n) pre-assignments vanished). Refuse loudly when emission
+   would materialize such a table, naming the item and its source
+   location. Tables with no surviving reference keep compiling
+   byte-identically. *)
+let expression_identifiers expr =
+  identifiers_in_compact expr.compact
+  @ identifiers_in_compact expr.compact_checked
+
+let rec statement_identifiers = function
+  | Assign { target; source; _ } ->
+      expression_identifiers target @ expression_identifiers source
+  | MapInsert { key; value; _ } ->
+      expression_identifiers key @ expression_identifiers value
+  | If { condition; then_body; else_body; _ } ->
+      expression_identifiers condition
+      @ List.concat_map statement_identifiers then_body
+      @ List.concat_map statement_identifiers else_body
+  | HostCall { args; returning; _ } ->
+      List.concat_map expression_identifiers args
+      @
+      (match returning with
+      | None -> []
+      | Some r -> expression_identifiers r)
+  | Return { value; _ } -> expression_identifiers value
+  (* Display renders as a `//` comment and Reject reasons render inside
+     a string literal, so neither can materialize a scalar use. *)
+  | Display _ | Reject _ | ExitCircuit _ -> []
+
+let referenced_compact_names (ir : t) =
+  let referenced = Hashtbl.create 64 in
+  let add name = Hashtbl.replace referenced name () in
+  List.iter
+    (fun circuit ->
+      List.iter
+        (fun (d : declaration) -> add d.compact_name)
+        circuit.public_args;
+      List.iter
+        (fun stmt -> List.iter add (statement_identifiers stmt))
+        circuit.body)
+    ir.circuits;
+  referenced
+
+let check_no_working_occurs_use (ir : t) =
+  let referenced = referenced_compact_names ir in
+  List.iter
+    (fun (d : declaration) ->
+      if
+        d.storage = Working && d.occurs <> None
+        && Hashtbl.mem referenced d.compact_name
+      then
+        let occurs_text =
+          match d.occurs with
+          | Some (count, _) -> Printf.sprintf "OCCURS %d TIMES" count
+          | None -> "OCCURS"
+        in
+        failwith
+          (Printf.sprintf
+             "MIDNIGHT-WORKING-OCCURS-UNSUPPORTED: working-storage item %s at \
+              %s:%d:%d is declared with %s, which Compact emission cannot \
+              lower; refusing to emit a scalar use of an unlowered table"
+             d.source_name d.loc.filename d.loc.line_start d.loc.col_start
+             occurs_text))
+    ir.declarations
+
 let render (ir : t) =
+  check_no_working_occurs_use ir;
   let buf = Buffer.create 4096 in
   Buffer.add_string buf language_pragma;
   Buffer.add_string buf "import CompactStandardLibrary;\n\n";
