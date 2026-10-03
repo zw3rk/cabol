@@ -62,6 +62,7 @@ let expr_text = function
       context.S.spelling ^ ".Redeemer.BytesField(" ^ Z.to_string index ^ ")"
   | S.Redeemer_tag { context; _ } ->
       context.S.spelling ^ ".Redeemer.Tag"
+  | S.Own_hash_ref { context; _ } -> context.S.spelling ^ ".OwnHash"
 
 let path3 context tx field =
   context.S.spelling ^ "." ^ tx.S.spelling ^ "." ^ field.S.spelling
@@ -113,6 +114,8 @@ let requirement_text = function
   | S.V2_spends_asset_at_least { context; tx; symbol; token; bound; _ } ->
       path2 context tx "SpendsAssetAtLeast" ^ "(" ^ expr_text symbol ^ ", "
       ^ expr_text token ^ ", " ^ expr_text bound ^ ")"
+  | S.V2_own_hash_is { context; expected; _ } ->
+      context.S.spelling ^ ".OwnHashIs(" ^ expr_text expected ^ ")"
 
 let pretty (program : S.v2_program) =
   let type_lines =
@@ -861,6 +864,12 @@ let v2_predicate_spans = function
       binding_spans context @ [ span ]
   | P.V2_mints_asset_at_least { context; span; _ }
   | P.V2_spends_asset_at_least { context; span; _ } ->
+      binding_spans context @ [ span ]
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality spans. *)
+  | P.V2_own_hash_is { context; expected = P.Bytes_lit (_, use_span); span; _ }
+    ->
+      binding_spans context @ [ span; use_span ]
+  | P.V2_own_hash_is { context; span; _ } ->
       binding_spans context @ [ span ]
 
 let rec v2_statement_spans = function

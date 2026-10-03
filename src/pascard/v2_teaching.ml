@@ -31,6 +31,10 @@ let leg_of_predicate = function
      case route only — the teaching route refuses them. *)
   | P.V2_signed_by { signer = P.Bytes_redeemer_field _; _ } ->
       Error "redeemer-field SignedBy uses the canonical case route"
+  (* I-P (2026-10-03): own-credential reads are Value_predicates-route
+     operands — the teaching route refuses them. *)
+  | P.V2_signed_by { signer = P.Bytes_own_hash _; _ } ->
+      Error "own-credential SignedBy uses the Value_predicates route"
   | P.V2_validity_starts_at_or_after
       { deadline = P.Int_redeemer_field _; _ }
   | P.V2_validity_starts_at_or_after
@@ -68,6 +72,8 @@ let leg_of_predicate = function
       Error "datum-bound Sha256 uses the family FC06 route"
   | P.V2_redeemer_sha256 { digest = P.Bytes_redeemer_field _; _ } ->
       Error "redeemer-field Sha256 digests have no canonical route"
+  | P.V2_redeemer_sha256 { digest = P.Bytes_own_hash _; _ } ->
+      Error "own-credential Sha256 digests have no canonical route"
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least _ ->
@@ -79,6 +85,10 @@ let leg_of_predicate = function
   | P.V2_output_pays_lovelace_at_least _ | P.V2_mints_asset_at_least _
   | P.V2_spends_asset_at_least _ ->
       Error "value predicates use the Value_predicates route"
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality rides the
+     Value_predicates route too. *)
+  | P.V2_own_hash_is _ ->
+      Error "own-identity predicates use the Value_predicates route"
 
 let extract_legs (body : P.v2_statement list) : (leg list, string) result =
   let rec go acc = function

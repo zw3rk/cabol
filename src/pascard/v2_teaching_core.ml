@@ -184,6 +184,10 @@ let leg_of_predicate = function
      case route only; the teaching route refuses them, located at the read. *)
   | P.V2_signed_by { signer = P.Bytes_redeemer_field { index_span; _ }; _ } ->
       Error (Unsupported index_span)
+  (* I-P (2026-10-03): own-credential reads are Value_predicates-route
+     operands; the teaching route refuses them, located at the read. *)
+  | P.V2_signed_by { signer = P.Bytes_own_hash read_span; _ } ->
+      Error (Unsupported read_span)
   | P.V2_validity_starts_at_or_after
       { deadline = P.Int_redeemer_field { index_span; _ }; _ }
   | P.V2_validity_starts_at_or_after
@@ -218,6 +222,10 @@ let leg_of_predicate = function
   | P.V2_redeemer_sha256
       { digest = P.Bytes_redeemer_field { index_span; _ }; _ } ->
       Error (Unsupported index_span)
+  (* I-P (2026-10-03): the own credential is not a digest — the teaching
+     route refuses the read, located at the read. *)
+  | P.V2_redeemer_sha256 { digest = P.Bytes_own_hash read_span; _ } ->
+      Error (Unsupported read_span)
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least { span; _ } -> Error (Unsupported span)
@@ -230,6 +238,9 @@ let leg_of_predicate = function
     | P.V2_mints_asset_at_least { span; _ }
     | P.V2_spends_asset_at_least { span; _ } ) ->
       Error (Unsupported span)
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality rides the
+     Value_predicates route too; kept total with the same refusal shape. *)
+  | P.V2_own_hash_is { span; _ } -> Error (Unsupported span)
 
 let extract_legs (body : P.v2_statement list) :
     (located_leg list, extract_error) result =
