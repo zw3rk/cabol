@@ -8,9 +8,13 @@ runtime proof verification are separate; the legacy audit proof gate remains
 unchanged. Offline paired tests and independent runtime source review pass.
 Final default Nix installation, outside-checkout board/scalar compile/check,
 and all six SDK composition checks pass. Three fresh local proofs pass through the installed CLI, with post-proof
-bundle checks. Devnet/preprod product cycles remain open. The report-publication
+bundle checks. The isolated devnet product cycle passes all 42 checks and five confirmed
+transactions. Preprod remains unqualified: read-only wallet sync hit Node
+heap exhaustion before shielded/DUST sync completed; no public-network spend
+was made. The report-publication
 write-error fix passes independent review and all 72 mocks; a separately verified
-PID-file test-fixture correction awaits user approval. Mainnet is unqualified and rejected by the
+PID-file test-fixture correction is approved and passes 74 author tests;
+fresh independent review is running. Mainnet is unqualified and rejected by the
 supported profiles. See `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` for exact
 evidence and pending gates. The dated spike records below do not qualify the
 new installed commands.

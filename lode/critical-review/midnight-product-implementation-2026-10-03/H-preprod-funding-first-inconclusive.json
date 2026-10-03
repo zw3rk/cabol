@@ -1,0 +1,37 @@
+{
+  "format": "cabol-midnight-qualification-observation",
+  "version": 1,
+  "mode": "readonly-funding-probe",
+  "networkId": "preprod",
+  "sourcePin": "f151a5cf4",
+  "installedRuntime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+  "nodeVersion": "24.1.0",
+  "exitCode": 134,
+  "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 210 <installedRuntime>/share/cabol/midnight/node <outside>/diagnostics/funding-probe.mjs preprod",
+  "result": "inconclusive; funding and full synchronization not qualified",
+  "lastPublicProgress": {
+    "elapsedSeconds": 171,
+    "strictlySynced": {
+      "shielded": false,
+      "unshielded": true,
+      "dust": false
+    }
+  },
+  "fatal": "Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory",
+  "lastGcFacts": {
+    "nodeElapsedMs": 200735,
+    "heapUsedBeforeMb": 4089.7,
+    "heapUsedAfterMb": 4089.1,
+    "markCompactMs": 1764.58
+  },
+  "ownedNodePid": 99509,
+  "ownedNodeAbsent": true,
+  "transactionsSubmitted": 0,
+  "proofsRequested": 0,
+  "completedFundingReport": false,
+  "limits": [
+    "Root temporary diagnostic initially had a syntax error, then wrong CommonJS export resolution; corrected ESM hook produced successful devnetfunding and was used for preprod. Earlier harness failures establish no product defect.",
+    "Only terminal result/progress available; full native stack output was tool-truncated and is not reconstructed. No source of allocation or upstream root cause established.",
+    "No heap-size increase, token-kind or readiness/test weakening, warm spike walletstate copying, or private-value/hash dump. Instrument and measure before performance fixes."
+  ]
+}

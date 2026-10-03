@@ -6,7 +6,7 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: final native/compiler/installed/offline12+SDK6 pass. Actual localproof18steps/3proofsPASS after verified setup password-policy correction; historicalfailretained. Publication fix independentlyACCEPT72mocks/36paired expectations. PIDfixturecorrection approvalpending. Isolated devnet serviceshealthy, fundingprobe ongoing, no chain submissions yet. Heavy compatibility/preprod/finalrecipe/all109audit pending.",
+  "previousGoalTurn": "progress: native/compiler/unit/offline12/SDK6/replay18threeproofs and devnet42fiveconfirmedtxnineReadsPASS at capturedsource. PublicationfixfreshACCEPT72. ApprovedPIDfixtureexactfixintegrated168e+handoffb1, author74PASS; freshreviewinflight. PreprodreadonlysyncOOM134 beforefullsync/funding, no tx/completefundingreport, nodeabsent; defaultoffinstrumentation/sourceanalysis next. Originaltypechecker requirescleancombinednative/freshprerequisites, originaldirtuntouched. Heavycompat/legacy, finalqualifiedGrecipe, exact109audit andintegration pending.",
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -73,14 +73,15 @@
     "unit": "OCaml/CLI/toolchain/lifecycle, schema30, walkthrough12, Node146, Make6 pass. Fresh full72 once PASS159.476s under unchanged180+5; historical failed72 remainsfailed and older68timeoutinconclusive. Independent publication36 expectations PASS.",
     "install": "final native/compiler builds, installed11+singleton/poll, actual outside offline12 and mandatorySDK6 pass; publication source fix independently accepted",
     "replay": "actual local prover board POST/CLEAR and scalar scenarios pass; all18steps, no transactions",
-    "devnet": "running: boarddeploy/status/repeatedresume/post/clear/read/negativesPASS; scalar deploy/readPASS, SET in progress; final report not yet qualified",
-    "preprod": "not-run",
+    "devnet": "PASS42steps/5distinctconfirmedtransactions/3laterprocessobservations, exact public state and deployed verifierchecks",
+    "preprod": "fundingunverified; readonlyfreshwalletsync hit4GBNodeOOM exit134 beforefullshielded/dustsync, no transactions or completedreport. Sourceallocationcauseunknown.",
     "mainnet": "not-run"
   },
   "next": [
-    "approved test-fixture producer correction if user approves; preserve all assertions and deadlines with paired publication controls",
-    "isolated devnet funding and42stepcycle; preprod offline/replay, funding-first preprodcycle; heavy compatibility/legacy gates sequential belowload40",
-    "qualified four-step WALKTHROUGH recipe then staticQA; exact109 final audit and controller integration withoutpush"
+    "fresh independent review of approved exact PID producer correction at84d/168e; preserve all assertions/deadlines",
+    "default-off wallet sync instrumentation, bounded measurement before hypothesis/fix; preprodfunding remainsunverified and no spenduntilgate",
+    "prepare clean combined candidate including original committedtypechecker; native and fresh prerequisite evidence chain binds new compiler, preserve originaldirt",
+    "run heavy compatibility/legacy gates sequential belowload40; qualified four-step WALKTHROUGH/staticQA; exact109 finalaudit and safe localintegration withoutpush"
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -417,7 +418,7 @@
   },
   "pidFixtureCorrection": {
     "finding": "PUBLICATION-REVIEW-FIXTURE-01",
-    "status": "user-approved; bounded author active in new worktree",
+    "status": "approved fixintegrated168e7e1ab, author74PASS; freshindependentreviewrunning",
     "file": "test/midnight_product/acceptance/test_driver_signals.py:68",
     "proposal": "write owned.tmp, close it, rename to owned; every assertion/deadline unchanged",
     "evidence": "deterministic producer-open pause causes unchanged existence reader and teardown int(read_text) ValueError empty; atomicallypublished controlparses; no testedityet",
@@ -434,5 +435,27 @@
     "ports": "loopbackonly6301/9945/8089",
     "noDownloads": true,
     "cleanup": "ownedservicesstop/remove at closeout; do not affectothers"
+  },
+  "actualDevnet": {
+    "status": "pass",
+    "sourcePin": "f151a5cf4",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-devnet-first-pass.json",
+    "steps": 42,
+    "transactions": 5,
+    "laterProcessObservations": 3,
+    "reads": 9,
+    "elapsedSeconds": 368.263,
+    "qualification": "Captured installedCLI abyva.../runtimevi0...; no mainnet/preprod claim and no relabeling as futuremergedsource."
+  },
+  "preprodFundingObservation": {
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-funding-first-inconclusive.json",
+    "status": "inconclusive-OOM",
+    "next": "Source investigation and default-off instrumentation before measured fix; preserve readiness/CLI/test/deadlines."
+  },
+  "integrationPreparation": {
+    "report": "lode/midnight-product-work-orders/H-integration-analysis-result.json",
+    "originalTarget": "8d4e2a0dd",
+    "committedPathOverlap": 0,
+    "qualification": "Original type_checker.ml changes compiler fileset; qualify clean merged candidate with new native installedCLI and fresh prerequisite chain. Original dirtyparser/compactgen/tests stay outside committedcandidate; untouched."
   }
 }

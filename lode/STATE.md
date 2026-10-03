@@ -65,7 +65,7 @@
 The product workflow is being assembled on
 `midnight/product-controller-20261003`; the installed build and offline
 compile/check gates pass. Real local proofs also pass for the board and scalar
-contracts. Live-chain acceptance remains open. The detailed current record is
+contracts. The isolated devnet gate passes; preprod remains unqualified. The detailed current record is
 `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json`. Earlier spike receipts below
 retain their original scope and names.
 
@@ -85,7 +85,9 @@ runtime and compiler now pass their bounded Nix builds. Installed runtime tests
 pass 11/11, plus the SDK singleton and polling cleanup smoke check. The
 outside-checkout compile/check gate now passes all 12 steps and the mandatory
 six-test SDK composition gate passes without skips. The explicit local proof
-gate passes all 18 steps and verifies three proofs. Live gates remain pending. Mainnet remains unqualified
+gate passes all 18 steps and verifies three proofs. The installed devnet gate
+passes all 42 steps, five confirmed transactions, nine reads and three
+later-process status/resume observations. Preprod remains unqualified. Mainnet remains unqualified
 and the product profile rejects it.
 
 The six shared schema example families passed independent review (30 tests,
@@ -148,7 +150,8 @@ source defect now has an independently accepted fix at `97be4861e`. The fresh
 72-test suite passes once in 159.476 seconds under the unchanged deadline;
 36 independent paired publication expectations also pass. The earlier failed
 72-test run remains preserved. An existing PID-file publication race is verified
-separately; its exact test-only correction awaits user approval.
+separately. The user approved its exact producer correction; the author
+passes 74/74 under the unchanged deadline. Fresh independent review is running.
 The actual SDK composition gate passes 6/6 with checked
 installed bundles and no wallet, proof or submission. The first real proof run
 stopped because the task-owned acceptance password failed the SDK character-class
@@ -161,6 +164,20 @@ documentation items, and 2 conditional items. It establishes no new source
 defect. Each audit retains its original pin and does not accept later results
 retroactively. Earlier mock failures remain in
 their raw handoffs; no timeout root cause is asserted.
+
+Preprod funding remains unverified. A bounded read-only observation reached
+unshielded sync, then Node hit its default heap limit before shielded and DUST
+sync completed. It submitted no transaction and produced no completed funding
+report. The owned Node process is absent. The allocation source is unknown;
+default-off instrumentation and measurement precede any performance fix.
+No heap increase, token-kind/readiness reduction, or warm spike-state repair
+qualifies this workflow.
+
+The original branch now has a committed type-checker change outside this
+product branch. A clean combined candidate therefore needs fresh installed
+compiler qualification and a new prerequisite chain. Existing evidence retains
+its original compiler identity. Uncommitted parser, Compact emitter and tests
+on the original branch remain untouched and outside that candidate.
 
 The walkthrough source listing, naming explanation, and privacy graph are
 present. The four-step product recipe waits for installed and live acceptance;
