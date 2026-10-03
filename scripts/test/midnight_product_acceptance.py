@@ -10,6 +10,8 @@ not signed attestations: keep them under the controller's custody.
 """
 # Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
 import argparse
+from contextlib import contextmanager
+from contextvars import ContextVar
 import hashlib
 import json
 import math
@@ -48,6 +50,53 @@ class GateError(Exception):
 def require(condition, message):
     if not condition:
         raise GateError(message)
+
+
+# Nested gate/command calls must share cancellation while owning one set of
+# process-wide handlers. The context value exists only for that bounded scope.
+_termination = ContextVar("midnight_gate_termination", default=None)
+
+
+@contextmanager
+def termination_guard(on_interrupt=None):
+    existing = _termination.get()
+    if existing is not None:
+        try:
+            yield existing
+        finally:
+            if on_interrupt is not None:
+                try:
+                    existing()
+                except GateError:
+                    on_interrupt()
+        return
+    interrupted = False
+
+    def receive(signum, frame):
+        nonlocal interrupted
+        # Never raise asynchronously: Popen registration and cleanup must finish,
+        # even when another SIGTERM/SIGINT arrives during the cleanup grace.
+        interrupted = True
+
+    def checkpoint():
+        require(not interrupted, "Gate interrupted by external signal")
+
+    previous = {}
+    token = _termination.set(checkpoint)
+    try:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            previous[sig] = signal.getsignal(sig)
+            signal.signal(sig, receive)
+        yield checkpoint
+        checkpoint()
+    finally:
+        try:
+            if interrupted and on_interrupt is not None:
+                on_interrupt()
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+            _termination.reset(token)
 
 
 def digest(path):
@@ -417,6 +466,11 @@ class Acceptance:
         require(found == required, "Required earlier gate evidence missing")
 
     def command(self, label, argv, *, expected=0, readonly=False, witness=None, bare_address=False):
+        with termination_guard() as checkpoint:
+            return self._command(label, argv, expected, readonly, witness, bare_address, checkpoint)
+
+    def _command(self, label, argv, expected, readonly, witness, bare_address, checkpoint):
+        checkpoint()
         a = self.args
         remaining = a.total_timeout - (time.monotonic() - self.start)
         require(remaining > 0, "Acceptance total deadline exceeded")
@@ -441,12 +495,13 @@ class Acceptance:
         stdout = bytearray()
         stderr = bytearray()
         selector = selectors.DefaultSelector()
-        selector.register(process.stdout, selectors.EVENT_READ, stdout)
-        selector.register(process.stderr, selectors.EVENT_READ, stderr)
         deadline = started + min(seconds + 2, remaining)
         pulse = started
         try:
+            selector.register(process.stdout, selectors.EVENT_READ, stdout)
+            selector.register(process.stderr, selectors.EVENT_READ, stderr)
             while selector.get_map() or process.poll() is None:
+                checkpoint()
                 now = time.monotonic()
                 require(now < deadline, "Command deadline exceeded; inspect persistent journal before retry")
                 if now - pulse >= 10:
@@ -459,6 +514,7 @@ class Acceptance:
                         require(len(stdout) + len(stderr) <= LIMIT, "Command output exceeds limit")
                     else:
                         selector.unregister(key.fileobj)
+            checkpoint()
             row["exitCode"] = process.wait()
             value = decode_command_output(stdout, row["exitCode"], expected, bare_address)
             row["passed"] = True
@@ -669,31 +725,51 @@ class Acceptance:
 
     def run(self):
         output = Path(self.args.output).resolve()
-        # Never overwrite a report, even when the run would otherwise fail.
+        # Never overwrite evidence from an earlier invocation.
         require(not output.exists() and output.parent.is_dir(), "Evidence output must be a new file in an existing directory")
+        published = False
+
+        def interrupted():
+            was_pass = self.report["status"] == "pass"
+            if was_pass or "failure" not in self.report:
+                self.report.update(status="fail", failure="Acceptance interrupted; persistent state retained")
+            if published and was_pass:
+                # Only this invocation's successful exclusive write can be
+                # retracted. Keep handlers nonthrowing through republication.
+                output.unlink()
+                write_json(output, self.report)
+
         try:
-            self.execute()
-            candidate = {**self.report, "status": "pass", "finishedEpochSeconds": int(time.time()),
-                         "elapsedSeconds": round(time.monotonic() - self.start, 3)}
-            validate_gate_report(candidate, evidence_kind="mock-orchestration" if self.mocked else "installed-product")
-            self.report = candidate
-        except GateError as error:
-            self.report["failure"] = str(error)
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
-            self.report["failure"] = "Acceptance input, prerequisite or CLI result is invalid"
-        except KeyboardInterrupt:
-            self.report["failure"] = "Acceptance interrupted; persistent state retained"
-        self.report["elapsedSeconds"] = round(time.monotonic() - self.start, 3)
-        self.report["finishedEpochSeconds"] = int(time.time())
-        write_json(output, self.report)
+            with termination_guard(on_interrupt=interrupted) as checkpoint:
+                try:
+                    checkpoint()
+                    self.execute()
+                    checkpoint()
+                    candidate = {**self.report, "status": "pass", "finishedEpochSeconds": int(time.time()),
+                                 "elapsedSeconds": round(time.monotonic() - self.start, 3)}
+                    validate_gate_report(candidate, evidence_kind="mock-orchestration" if self.mocked else "installed-product")
+                    checkpoint()
+                    self.report = candidate
+                except GateError as error:
+                    self.report.update(status="fail", failure=str(error))
+                except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
+                    self.report.update(status="fail", failure="Acceptance input, prerequisite or CLI result is invalid")
+                except KeyboardInterrupt:
+                    interrupted()
+                self.report["elapsedSeconds"] = round(time.monotonic() - self.start, 3)
+                self.report["finishedEpochSeconds"] = int(time.time())
+                write_json(output, self.report)
+                published = True
+                checkpoint()
+        except GateError:
+            # The protected exit hook has already made interrupted publication
+            # failure-only; normal input errors are handled inside the scope.
+            pass
         return self.report
 
 
 def main():
     args = parser().parse_args()
-    def interrupted(_signum, _frame):
-        raise KeyboardInterrupt
-    signal.signal(signal.SIGTERM, interrupted)
     try:
         report = Acceptance(args).run()
         print("acceptance: " + report["status"], flush=True)
