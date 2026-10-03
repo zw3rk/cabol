@@ -1324,5 +1324,22 @@
     "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-observation-glue.json",
     "taskBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
     "scope": "New fourstream Make transport/closednumericwrapper plusNEWpairedpuretests only; original3streamwrapper and takenfiles remain untouched. Fresh independentreview then root execution required."
+  },
+  "candidateRefresh04": {
+    "status": "clean-fast-forward-source-preserved",
+    "candidateWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+    "previousHead": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "head": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "trackedClean": true,
+    "ownedHeavyJobs": 0,
+    "unchangedComparedScopes": [
+      "src",
+      "dune-project",
+      "cabol.opam",
+      "runtime/midnight",
+      "nix/cabol.nix"
+    ],
+    "changes": "Accepted public test environment transport, accepted default-off inner replay diagnostics/newpairedtests, reviews/publicrecords/current scheduling docs. Native compiler/runtime sources byte-preserved; historical gate identities remain exact originalpins.",
+    "next": "Run pending currentOCaml/compatibility/legacy/property in clean candidate below40. Fourthstream glue still isolatedauthor, no actualmeasurement. After final diagnostic/Make source integration, qualify affected combined guards and final aggregate once at exactnewpin."
   }
 }
