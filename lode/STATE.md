@@ -63,8 +63,8 @@
 ## Midnight product integration (2026-10-03)
 
 The product workflow is being assembled on
-`midnight/product-controller-20261003`; it has not passed the installed-build,
-real-proof, or live-chain acceptance gates. The detailed current record is
+`midnight/product-controller-20261003`; the installed build and offline
+compile/check gates pass. Real-proof and live-chain acceptance remain open. The detailed current record is
 `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json`. Earlier spike receipts below
 retain their original scope and names.
 
@@ -82,7 +82,9 @@ SDK network-composition probes). Final compiler validation and CLI fixes at
 dependency builds resume only under the recorded host-load threshold. The final
 runtime and compiler now pass their bounded Nix builds. Installed runtime tests
 pass 11/11, plus the SDK singleton and polling cleanup smoke check. The
-outside-checkout compile/proof/live gates remain pending. Mainnet remains unqualified
+outside-checkout compile/check gate now passes all 12 steps and the mandatory
+six-test SDK composition gate passes without skips. Proof and live gates
+remain pending. Mainnet remains unqualified
 and the product profile rejects it.
 
 The six shared schema example families passed independent review (30 tests,
@@ -118,7 +120,12 @@ passes fresh review execution with no skips in 163.441 seconds under the same
 older acceptance driver's signal path. Its raw REVISE is preserved. The separate
 fix at `291b94aeb` protects registration, cleanup, and publication and restores
 handlers; its original 59 tests and combined 67 author tests pass unchanged.
-A sixth controller Make guard brings the pending fresh review to 68 tests.
+A sixth controller Make guard brings the suite to 68 tests. The second fresh
+review accepts child cleanup and SDK paths. Its single full-suite attempt
+timed out after 185.073 seconds; 41 tests completed. The timing cause is
+unknown. Separate probes expose GATES-FINAL-02: a final-newline write error
+can leave valid passing JSON after the invocation fails. The raw REVISE is
+preserved before a bounded publication-ownership fix in a new worktree.
 
 Focused managed, replay, serializer, Cardano compilation and asserted LSP gates
 are now wired with single-job Dune and bounded sequential runs. Their 17 mock
@@ -132,7 +139,12 @@ OCaml/CLI/toolchain/lifecycle checks, 30 schema tests, and 12 walkthrough tests
 pass. The runtime unit gate initially skipped one SDK snapshot case; the
 controller fixes its explicit installed SDK path at `a64a1fc54`. The rerun
 passes 146/146 without skips; all six Make guards pass. These unit seams do not
-qualify the actual board/scalar compile, proof, or chain gates. A third
+qualify proof or chain acceptance. The installed outside-checkout board/scalar
+compile/check gate separately passes all 12 steps in 121.475 seconds, including
+rebuild, relocation, tamper rejection and preservation after failed compilation.
+Its normal run had no interruption or write error; GATES-FINAL-02 remains a
+source release blocker. The actual SDK composition gate passes 6/6 with checked
+installed bundles and no wallet, proof or submission. A third
 exact 109-item audit at `20c27a678` records 75 scoped-evidence items, 2 late
 process deviations, 9 pending source reviews, 19 pending execution, 2 deferred
 documentation items, and 2 conditional items. It establishes no new source

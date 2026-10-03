@@ -6,7 +6,7 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: final runtime/compiler Nix builds pass, installed11+singleton/poll smoke pass, OCaml/CLI/schema30/walkthrough12 pass; Node initially145+1skip, SDK config paired fix now146/146 zero skips. Acceptance signal fix integrated with original59 and combined67 author pass. Fresh final68 source review next; outside-checkout/keygen/SDK6/proof/live/compatibility still pending.",
+  "previousGoalTurn": "progress: final builds, Node146, schema30, walkthrough12, actual outside-checkout12-step compile/check and mandatorySDK6 pass. Fresh review accepts cleanup/SDKpaths but single68 timeout inconclusive and exposes final-newline write publication gap; raw preserved, bounded followup created. Real proof/live/compatibility still pending.",
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -70,17 +70,16 @@
     }
   },
   "gates": {
-    "unit": "OCaml/CLI/toolchain/lifecycle, schema30, walkthrough12 and configured Node146 pass. Acceptance author67passes; rootMake6passes. Final integrated68 fresh review pending.",
-    "install": "final runtime/compiler builds and installed11+SDK singleton/poll smoke pass; actual outside-checkout compile/bundle and mandatorySDK6 pending",
+    "unit": "OCaml/CLI/toolchain/lifecycle, schema30, walkthrough12 and configured Node146 pass. Author67 and Make6 pass. Fresh68 single attempt timed out185.073s after41completed; unknown timing cause. Cleanup/SDKpath scoped acceptance; publication defect remains.",
+    "install": "final native/compiler builds, installed11+singleton/poll and actual outside offline12steps +mandatorySDK6 pass; publication error path source blocker remains",
     "replay": "not-run",
     "devnet": "not-run",
     "preprod": "not-run",
     "mainnet": "not-run"
   },
   "next": [
-    "fresh independent68-test review of acceptance signal cleanup/publication and Make installed SDK unit path fix",
-    "outside-checkout installed board/scalar offline compile/check then mandatorySDK6, proofs and live gates serially",
-    "outside-checkout installed offline compile/check then mandatorySDK, actual local proof, isolated devnet and funding-first preprod gates serially",
+    "bounded publication writer ownership fix GATES-FINAL-02 with paired failure/normal controls then fresh independent review",
+    "real local prover scenarios then isolated devnet, funding-first preprod and heavy compatibility gates serially below load40",
     "actual focused compatibility and strong legacy gates; four-step walkthrough replacement after installed/live qualification; exact109 final audit and integrate without push"
   ],
   "invariants": [
@@ -327,7 +326,45 @@
     "authorHandoff": "bedc01d55",
     "workOrder": "lode/midnight-product-work-orders/H-acceptance-signals.json",
     "finding": "GATES-FINAL-01",
-    "status": "implemented-independent-review-pending",
+    "status": "independent-scoped-accept-GATES-FINAL-01; separate GATES-FINAL-02 publication gap",
     "authorEvidence": "Original59 unchanged pass62.716s; new8tests/20pairedcases pass8.440s; final67pass74.800s unchanged180 outer. Full initial harness errors and RED leaks/handler/publication failures preserved in result JSON. Root adds sixth Make guard after author snapshot, final68 awaits independent review."
+  },
+  "gatesReview2": {
+    "verdict": "REVISE",
+    "sourcePin": "bf9cdf15c",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-2.json",
+    "sha256": "d36e9461d27118f46359276b8bcc810ac2f02b9873611c16ec3f566dbfcb8406",
+    "finding": "GATES-FINAL-02",
+    "scopedAccept": [
+      "GATES-FINAL-01 child cleanup/handler restoration",
+      "SDK path Make source controls"
+    ],
+    "fullSuite": "Single68 attempt incomplete at unchanged180+5s outer, -9 after185.073167s; 41completed. Timing cause unknown.",
+    "independent": "21/21 standard signal probes pass,4callback-error controls,2literal/symlink Make controls,outer normal/timeout pass;33captured groups all absent",
+    "failure": "Final-newline ENOSPC after complete json.dump leaves valid pass on no-signal and TERM/INT directrun/main failure; published flag false skips cleanup",
+    "status": "raw preserved before edits; bounded author active in new worktree"
+  },
+  "installedOffline": {
+    "status": "pass-normal-execution",
+    "sourcePin": "bf9cdf15c",
+    "report": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/evidence/devnet/offline.json",
+    "version": 2,
+    "mode": "offline",
+    "networkId": "devnet",
+    "steps": 12,
+    "elapsedSeconds": 121.475,
+    "allStepsPassedAndOwnedGroupsStopped": true,
+    "proofs": 0,
+    "transactions": 0,
+    "evidenceKind": "installed-product",
+    "validation": "shared v2 validator accepts; current full store CLI/source/pins bound",
+    "limits": "No interruption/write error in this actual run. Report publication fault remains a separate source release blocker; no real proof/chain/mainnet qualification."
+  },
+  "mandatorySdk": {
+    "status": "pass",
+    "command": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=build/midnight-product-runtime MIDNIGHT_ACCEPTANCE_INSTALLED_CLI=/nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol MIDNIGHT_ACCEPTANCE_STATE_DIR=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/state/devnet MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/evidence/devnet/offline.json make --no-print-directory test-midnight-product-sdk",
+    "exitCode": 0,
+    "tests": "6passed0failed0skipped, checked actual board/scalar bundles first",
+    "limits": "Actual SDK composition only; no wallet/proof/submission."
   }
 }

@@ -6,8 +6,10 @@ new product compile/check/deploy/contract/status/resume path is implemented
 on `midnight/product-controller-20261003`. Ordinary compile readiness and
 runtime proof verification are separate; the legacy audit proof gate remains
 unchanged. Offline paired tests and independent runtime source review pass.
-Final default Nix installation, fresh successful proofs, and devnet/preprod
-product cycles remain open. Mainnet is unqualified and rejected by the
+Final default Nix installation, outside-checkout board/scalar compile/check,
+and all six SDK composition checks pass. Fresh proofs and devnet/preprod
+product cycles remain open. A report-publication write-error defect remains
+a source release blocker; a bounded fix and fresh review are in progress. Mainnet is unqualified and rejected by the
 supported profiles. See `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` for exact
 evidence and pending gates. The dated spike records below do not qualify the
 new installed commands.
