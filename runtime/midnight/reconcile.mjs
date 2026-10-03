@@ -7,6 +7,7 @@ import { reconcileOperation, classifyFinalized } from './transactions.mjs';
 import { deploymentSuccess, operationResult } from './deploy.mjs';
 
 async function checkedOperation({ stateDirectory, operationId, profile, network }) {
+  if (typeof operationId !== 'string' || !/^[A-Za-z0-9-]{1,128}$/.test(operationId)) fail('INPUT');
   validateProfile({ profile, network });
   const operation = await loadOperation({ stateDirectory, operationId });
   if (operation.networkId !== profile.networkId) fail('INPUT');

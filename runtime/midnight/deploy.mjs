@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { fail, RuntimeError, readSecret, validateProfile, withDeadline, runtimePins } from './config.mjs';
 import { cacheBundle, registerDeployment } from './registry.mjs';
-import { loadOperation } from './journal.mjs';
+import { loadOperation, publicReceipt } from './journal.mjs';
 import { createPrivateStore } from './private-state.mjs';
 import { createWalletContext, createSdkProviders } from './wallet.mjs';
 import { prepareWitnesses } from './witnesses.mjs';
@@ -80,16 +80,17 @@ export function deploymentSuccess({ stateDirectory, privateStore, dependencies =
  * receipt.txHash is the separately observed indexer hash, never derived from it.
  * Only a fully reconciled success may be printed as ADDRESS + newline. */
 export function operationResult({ operation }) {
+  const receipt = publicReceipt(operation.receipt);
+  const identities = publicReceipt({ contractAddress: operation.contractAddress, txId: operation.txId });
   const complete = operation.phase === 'reconciled';
-  const status = complete ? operation.receipt?.status :
-    operation.receipt?.status === 'partial' ? 'partial' :
+  const status = complete ? receipt.status :
+    receipt.status === 'partial' ? 'partial' :
       operation.phase === 'pending' ? 'pending' : 'unknown';
   return {
     operationId: operation.operationId, phase: operation.phase, status,
     exitCode: complete && status === 'success' ? 0 : complete && status === 'failure' ? 6 : 7,
-    ...(operation.contractAddress ? { contractAddress: operation.contractAddress } : {}),
-    ...(operation.txId ? { txId: operation.txId } : {}),
-    ...(operation.receipt ? { receipt: operation.receipt } : {}),
+    ...identities,
+    ...(operation.receipt ? { receipt } : {}),
   };
 }
 

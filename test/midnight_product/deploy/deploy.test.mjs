@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { deploy, prepareSdkDeployment } from '../../../runtime/midnight/deploy.mjs';
 import { transactionStatus, transactionResume } from '../../../runtime/midnight/reconcile.mjs';
 import { createPrivateStore } from '../../../runtime/midnight/private-state.mjs';
-import { loadOperation } from '../../../runtime/midnight/journal.mjs';
+import { createOperation, loadOperation } from '../../../runtime/midnight/journal.mjs';
 import { registerDeployment, resolveDeployment } from '../../../runtime/midnight/registry.mjs';
 
 const address = 'a'.repeat(64), txId = 'b'.repeat(64), txHash = 'c'.repeat(64);
@@ -167,4 +167,58 @@ test('pinned SDK preparation uses initializer, verifier assets and private const
   assert.equal(calls[0].name, 'Scalar'); assert.equal(calls[0].stages[1], '/verified');
   assert.equal(result.transaction, 'tx'); assert.equal(result.contractAddress, address);
   assert.deepEqual(result.recovery, { nextPrivateState: { x: 2 }, maintenanceKey: 'key' });
+});
+
+test('a missing or expired transaction stays unknown across bounded resumes', async (t) => {
+  const f = await fixture(t); f.setOutcome({ status: 'pending' });
+  assert.equal((await deploy(f.options)).exitCode, 7);
+  f.dependencies.createPublicDataProvider = async () => ({ watchForTxData: () => new Promise(() => {}) });
+  const result = await transactionResume({ ...f.options, deadlineEpochMs: Date.now() + 1000 });
+  assert.equal(result.exitCode, 7); assert.equal(result.phase, 'unknown');
+  assert.equal(f.counts.submit, 1); assert.equal(f.counts.wallet, 1);
+  f.dependencies.createPublicDataProvider = async () => ({ watchForTxData: async () => { throw new Error('expired PRIVATE_SENTINEL'); } });
+  assert.equal((await transactionResume({ ...f.options, deadlineEpochMs: Date.now() + 10000 })).exitCode, 7);
+  await assert.rejects(createOperation({ stateDirectory: f.stateDirectory, operation: {
+    kind: 'call', networkId: f.profile.networkId, packageDigest: f.validatedBundle.packageDigest,
+    accountId: 'account', privateStateId: 'other', expectedStateRevision: 0, contractAddress: address,
+  } }), /reserved/);
+});
+
+test('partial outcome cannot commit state or signing authority on repeated resume', async (t) => {
+  const f = await fixture(t); f.setOutcome({ status: 'partial' });
+  await deploy(f.options);
+  assert.equal((await transactionResume(f.options)).status, 'partial');
+  assert.equal((await transactionResume(f.options)).exitCode, 7);
+  assert.equal((await f.privateStore.read({ contractAddress: address, privateStateId: 'private-operation-1' })).revision, 0);
+  assert.equal(f.counts.signingSave, 0); assert.equal(f.counts.submit, 1);
+});
+
+test('resume refuses another network before public or private providers', async (t) => {
+  const f = await fixture(t); f.setOutcome({ status: 'pending' }); await deploy(f.options);
+  const profile = { ...f.profile, networkId: 'devnet' };
+  await assert.rejects(transactionResume({ ...f.options, profile, dependencies: {
+    createPrivateStore: () => assert.fail('private store opened for another network'),
+    createPublicDataProvider: () => assert.fail('indexer opened for another network'),
+  } }), /Invalid runtime input/);
+});
+
+test('conflicting stored signing authority is never overwritten', async (t) => {
+  const f = await fixture(t); f.signingKeys.set(address, 'EXISTING_AUTHORITY');
+  const result = await deploy(f.options);
+  assert.equal(result.exitCode, 7); assert.equal(result.phase, 'confirmed-success');
+  assert.equal((await transactionResume(f.options)).exitCode, 7);
+  assert.equal(f.signingKeys.get(address), 'EXISTING_AUTHORITY');
+  assert.equal(f.counts.signingSave, 0); assert.equal(f.counts.submit, 1);
+});
+
+test('interrupted unsent preparation is cancelled by resume without submit or observation', async (t) => {
+  const f = await fixture(t);
+  await createOperation({ stateDirectory: f.stateDirectory, operation: {
+    kind: 'deploy', operationId: 'operation-1', networkId: f.profile.networkId,
+    packageDigest: f.validatedBundle.packageDigest, accountId: 'account',
+    privateStateId: 'private-operation-1', expectedStateRevision: 0,
+  } });
+  const result = await transactionResume(f.options);
+  assert.equal(result.exitCode, 6); assert.equal(result.phase, 'reconciled');
+  assert.equal(f.counts.wallet, 0); assert.equal(f.counts.submit, 0); assert.equal(f.counts.watch, 0);
 });
