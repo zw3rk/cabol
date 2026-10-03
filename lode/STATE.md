@@ -253,8 +253,8 @@ Make guards. Independent review found one invalid final-clock duration case;
 the additive fix has fresh acceptance with 71 Node and 13 Make checks.
 The new Make transport has independent acceptance with 3 new and 13 unchanged
 guards. The integrated central target passes 22 Node and 3 Make checks.
-Capture-wrapper review is pending. No live helper measurement or performance
-fix is qualified. No performance fix or
+The capture wrapper has independent acceptance with 254 pure checks. No
+live helper measurement or performance fix is qualified. No performance fix or
 remeasurement has occurred. The enlarged full acceptance suite contains 81
 methods and has not yet run.
 

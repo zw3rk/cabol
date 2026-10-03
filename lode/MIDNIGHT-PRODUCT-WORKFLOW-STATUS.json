@@ -89,7 +89,7 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Three-stream inner helper instrumentation and Make source reviewACCEPTED/integrated. Finish capture-wrapper review, then measure fresh180/210+10 all-three sync after current devnet terminal and capacity preflight.",
+    "Three-stream inner helper instrumentation, Make and capture-wrapper reviewsACCEPTED. After current devnet61316 terminal and below40 capacity preflight, measure fresh180/210+10 all-three sync; then assess helper-share hypothesis before a performance change.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Captured678 native/installed/offline/SDK/replay PASS. Finish current exactwq devnet61316; retain prior compiler scopes unchanged.",
     "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
@@ -853,7 +853,7 @@
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-20261003",
     "base": "96b7bc64f",
     "hypothesis": "WALLET-APPLY-HELPER-SHARE-1:>=80% helper/outerapply elapsed ratio per valid matched lane. Falsify below0.8 or invalid counts/epochs/timers. No performance fix or measured helper share yet.",
-    "freshReviewRequired": true,
+    "freshReviewRequired": false,
     "sourcePin": "d2bb3dd757a0430581cdcca79bf57c785fc4fd15",
     "review": {
       "verdict": "REVISE",
@@ -870,7 +870,7 @@
       "reviewAgent": "/root/review_wallet_apply_make",
       "reviewStatus": "ACCEPT",
       "centralTarget": "test-midnight-wallet-apply-metrics",
-      "scope": "Source/mock only; no actual wallet measurement. Full new target awaits corrected helper integration.",
+      "scope": "Integrated source/mock targetPASS; no actual wallet measurement.",
       "reviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MAKE-1.json",
       "independentChecks": "3new/13unchangedMake;6 orchestration controls;RED3failure events reproduced",
       "integratedCentralTarget": {
@@ -894,8 +894,11 @@
       "sourceSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
       "pureProbes": 84,
       "reviewAgent": "/root/review_wallet_apply_wrapper",
-      "status": "independent-review-running",
-      "actualExecution": false
+      "status": "independent-ACCEPT-prepared-not-executed",
+      "actualExecution": false,
+      "reviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-WRAPPER-1.json",
+      "reviewSha256": "42ae93ff17648e7e19757bcf5d19512a4d9feb14084668d9b843b9082f936dc5",
+      "independentChecks": 254
     }
   },
   "captured678InstalledProof": {
