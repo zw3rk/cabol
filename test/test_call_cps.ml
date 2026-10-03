@@ -9057,6 +9057,710 @@ END CONTRACT test-vc-malformed.
 
 
 
+(* ------------------------------------------------------------------ *)
+(* I-C gap-closure own-script identity (WO-I-C, gap-closure-2026-10-03).
+
+   The running validator's own credential must come from the
+   transaction context, never from a literal (FAM-2).  Each new CALL
+   form ships (a) a positive lowering test with concrete primop
+   assertions, (b) a full-backend compile gate, and (c) a malformed
+   or unsupported-purpose use asserting the located file:line:col
+   diagnostic. *)
+
+let rec ic_count_var_use name = function
+  | Cps_ast.TLocated (_, term) -> ic_count_var_use name term
+  | Cps_ast.TVar var -> if var = name then 1 else 0
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left (fun acc arg -> acc + ic_count_var_use name arg) 0 args
+  | Cps_ast.TLet (_, e1, e2) ->
+      ic_count_var_use name e1 + ic_count_var_use name e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      ic_count_var_use name e1 + ic_count_var_use name e2
+  | Cps_ast.TIf (c, t, f) ->
+      ic_count_var_use name c + ic_count_var_use name t
+      + ic_count_var_use name f
+  | Cps_ast.TApp (fn, args) ->
+      ic_count_var_use name fn
+      + List.fold_left (fun acc arg -> acc + ic_count_var_use name arg) 0 args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left (fun acc arg -> acc + ic_count_var_use name arg) 0 args
+  | Cps_ast.TSelect (term, _) -> ic_count_var_use name term
+  | Cps_ast.THalt term -> ic_count_var_use name term
+  | _ -> 0
+
+(* The RETURNING-binding delta: a CALL must add exactly one binding
+   of its RETURNING name (a TLet binding or a TLetCont continuation
+   parameter — the lowering may use either) on top of the
+   WORKING-STORAGE initialization binding the same program makes
+   without the CALL. *)
+let rec ic_count_bindings name = function
+  | Cps_ast.TLocated (_, term) -> ic_count_bindings name term
+  | Cps_ast.TLet (bound, e1, e2) ->
+      ((if bound = name then 1 else 0)
+       + ic_count_bindings name e1 + ic_count_bindings name e2)
+  | Cps_ast.TLetCont (_, params, e1, e2) ->
+      ((if List.mem name params then 1 else 0)
+       + ic_count_bindings name e1 + ic_count_bindings name e2)
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 args
+  | Cps_ast.TIf (c, t, f) ->
+      ic_count_bindings name c + ic_count_bindings name t
+      + ic_count_bindings name f
+  | Cps_ast.TApp (fn, args) ->
+      ic_count_bindings name fn
+      + List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 args
+  | Cps_ast.TSelect (term, _) -> ic_count_bindings name term
+  | Cps_ast.THalt term -> ic_count_bindings name term
+  | _ -> 0
+
+let ic_assert_returning_bound_once ~label ~with_calls ~without_calls var =
+  let count code =
+    match Parse.parse_string ~filename:(label ^ ".cabol") code with
+    | Ok prog ->
+        ic_count_bindings var (Transform.transform_program prog).body
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
+  in
+  assert_equal
+    ~printer:string_of_int
+    ~msg:(Printf.sprintf "%s: the CALL should add exactly one binding of %s"
+            label var)
+    1 (count with_calls - count without_calls)
+
+let test_ic_own_script_credential_spending_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-own-cred-spend.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        ACCEPT.
+
+END CONTRACT test-ic-own-cred-spend.
+|} in
+  match Parse.parse_string ~filename:"test_ic_own_cred_spend.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "own-script-credential should keep the unbounded spent-input \
+         scan walker"
+        (count_builtin "fix" cps.body >= 1);
+      assert_bool
+        "own-script-credential should match the spent input by TxOutRef \
+         equality against CURRENT-SPENDING-UTXO"
+        (count_user_primop Cps_ast.PEqualsData cps.body >= 1);
+      assert_bool
+        "own-script-credential should fail closed when the spending \
+         input is not among txInfo.inputs"
+        (vc_contains_terror
+           "I-C: the spending input is not among txInfo.inputs \
+            (fail-closed)"
+           cps.body);
+      ic_assert_returning_bound_once
+        ~label:"test-ic-own-cred-spend" ~with_calls:code
+        ~without_calls:
+          (Str.global_replace (Str.regexp_string
+             "        CALL \"own-script-credential\" RETURNING WS-OWN-CRED.\n")
+             "" code)
+        "WS-OWN-CRED";
+      assert_bool
+        "own-script-credential should register its result as Data-bound \
+         for downstream CALL arguments"
+        (Cabol_cps.Transform_utils.is_data_bound "WS-OWN-CRED")
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_ic_own_script_identity_minting_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-own-cred-mint.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+77 WS-OWN-HASH PIC X(56).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 MINT-TRANSACTION.
+   10 FILLER PIC X(1).
+05 MINT-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        ACCEPT.
+
+END CONTRACT test-ic-own-cred-mint.
+|} in
+  match Parse.parse_string ~filename:"test_ic_own_cred_mint.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "Minting own-script-credential should rebuild ScriptCredential \
+         over the preamble-validated CURRENT-POLICY-ID"
+        (count_primop Cps_ast.PConstrData cps.body >= 1);
+      assert_bool
+        "Minting own-script-hash should unwrap the policy id payload to \
+         a raw bytestring"
+        (count_user_primop Cps_ast.PUnBData cps.body >= 1);
+      let without_calls =
+        Str.global_replace
+          (Str.regexp_string
+             "        CALL \"own-script-credential\" RETURNING WS-OWN-CRED.\n")
+          "" code
+      in
+      let without_calls =
+        Str.global_replace
+          (Str.regexp_string
+             "        CALL \"own-script-hash\" RETURNING WS-OWN-HASH.\n")
+          "" without_calls
+      in
+      ic_assert_returning_bound_once
+        ~label:"test-ic-own-cred-mint" ~with_calls:code
+        ~without_calls "WS-OWN-CRED";
+      ic_assert_returning_bound_once
+        ~label:"test-ic-own-cred-mint" ~with_calls:code
+        ~without_calls "WS-OWN-HASH"
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_ic_own_script_identity_rewarding_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-own-cred-reward.
+SCRIPT-PURPOSE. REWARDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+77 WS-OWN-HASH PIC X(56).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 REWARD-TRANSACTION.
+   10 FILLER PIC X(1).
+05 REWARD-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        ACCEPT.
+
+END CONTRACT test-ic-own-cred-reward.
+|} in
+  match Parse.parse_string ~filename:"test_ic_own_cred_reward.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "Rewarding own-script-credential should reuse the \
+         preamble-bound CURRENT-STAKE-CRED"
+        (ic_count_var_use "CURRENT-STAKE-CRED" cps.body >= 2);
+      assert_bool
+        "Rewarding own-script-hash should validate the stake credential \
+         is a ScriptCredential before unwrapping"
+        (vc_contains_terror
+           "I-C: the running validator's own credential is not a \
+            ScriptCredential (fail-closed)"
+           cps.body);
+      let without_calls =
+        Str.global_replace
+          (Str.regexp_string
+             "        CALL \"own-script-credential\" RETURNING WS-OWN-CRED.\n")
+          "" code
+      in
+      let without_calls =
+        Str.global_replace
+          (Str.regexp_string
+             "        CALL \"own-script-hash\" RETURNING WS-OWN-HASH.\n")
+          "" without_calls
+      in
+      ic_assert_returning_bound_once
+        ~label:"test-ic-own-cred-reward" ~with_calls:code
+        ~without_calls "WS-OWN-CRED";
+      ic_assert_returning_bound_once
+        ~label:"test-ic-own-cred-reward" ~with_calls:code
+        ~without_calls "WS-OWN-HASH"
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_ic_own_script_hash_spending_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-own-hash-spend.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-HASH PIC X(56).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        ACCEPT.
+
+END CONTRACT test-ic-own-hash-spend.
+|} in
+  match Parse.parse_string ~filename:"test_ic_own_hash_spend.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "Spending own-script-hash should keep the spent-input scan walker"
+        (count_builtin "fix" cps.body >= 1);
+      assert_bool
+        "Spending own-script-hash should gate on the ScriptCredential tag"
+        (vc_contains_terror
+           "I-C: the running validator's own credential is not a \
+            ScriptCredential (fail-closed)"
+           cps.body);
+      assert_bool
+        "Spending own-script-hash should unwrap the hash payload to a \
+         raw bytestring"
+        (count_user_primop Cps_ast.PUnBData cps.body >= 1);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"own-script-hash should bind its RETURNING variable"
+        1 (count_let_binding "WS-OWN-HASH" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_ic_script_credential_equals_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-cred-equals.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+77 WS-IS-MINE PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 ROLE-CREDENTIAL USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "script-credential-equals"
+             USING ROLE-CREDENTIAL OF SPEND-DATUM WS-OWN-CRED
+             RETURNING WS-IS-MINE.
+        ACCEPT.
+
+END CONTRACT test-ic-cred-equals.
+|} in
+  match Parse.parse_string ~filename:"test_ic_cred_equals.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"script-credential-equals should compare payloads bytewise \
+              with exactly one EqualsByteString"
+        1 (count_primop Cps_ast.PEqualsByteString cps.body);
+      assert_bool
+        "script-credential-equals should compare the credential tags"
+        (count_user_primop Cps_ast.PEq cps.body >= 1);
+      assert_bool
+        "script-credential-equals should unwrap both payloads, so a \
+         non-bytestring credential shape fails closed"
+        (count_user_primop Cps_ast.PUnBData cps.body >= 2);
+      ic_assert_returning_bound_once
+        ~label:"test-ic-cred-equals" ~with_calls:code
+        ~without_calls:
+          (Str.global_replace
+             (Str.regexp_string
+                "        CALL \"script-credential-equals\"\n             USING ROLE-CREDENTIAL OF SPEND-DATUM WS-OWN-CRED\n             RETURNING WS-IS-MINE.\n")
+             "" code)
+        "WS-IS-MINE"
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_ic_count_tx_outputs_at_own_script_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-count-own.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-CONTINUE-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-own-script" RETURNING WS-CONTINUE-COUNT.
+        ACCEPT.
+
+END CONTRACT test-ic-count-own.
+|} in
+  match Parse.parse_string ~filename:"test_ic_count_own.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded outputs census should add no fix walker beyond the \
+              spent-input identity scan"
+        1 (count_builtin "fix" cps.body);
+      assert_bool
+        "own-script census should build the own ScriptCredential once \
+         for the per-output comparison"
+        (count_primop Cps_ast.PConstrData cps.body >= 1);
+      assert_bool
+        "own-script census should match the spent input and the output \
+         credentials by Data equality"
+        (count_user_primop Cps_ast.PEqualsData cps.body >= 2);
+      ic_assert_returning_bound_once
+        ~label:"test-ic-count-own" ~with_calls:code
+        ~without_calls:
+          (Str.global_replace
+             (Str.regexp_string
+                "        CALL \"count-tx-outputs-at-own-script\" RETURNING WS-CONTINUE-COUNT.\n")
+             "" code)
+        "WS-CONTINUE-COUNT"
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_ic_value_paid_to_own_script_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-paid-own.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-PAID PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-paid-to-own-script"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-PAID.
+        ACCEPT.
+
+END CONTRACT test-ic-paid-own.
+|} in
+  match Parse.parse_string ~filename:"test_ic_paid_own.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "unbounded value-paid-to-own-script should keep a recursive \
+         outputs walker on top of the identity derivation"
+        (count_builtin "fix" cps.body >= 2);
+      assert_bool
+        "value-paid-to-own-script should decode each output's value map"
+        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_bool
+        "value-paid-to-own-script should accumulate the asset amounts"
+        (contains_primop Cps_ast.PAdd cps.body);
+      ic_assert_returning_bound_once
+        ~label:"test-ic-paid-own" ~with_calls:code
+        ~without_calls:
+          (Str.global_replace
+             (Str.regexp_string
+                "        CALL \"value-paid-to-own-script\"\n             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME\n             RETURNING WS-PAID.\n")
+             "" code)
+        "WS-PAID"
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+(* Full-backend compile gates: every I-C form must survive
+   parse → CPS → UPLC well-formedness, not just the transform. *)
+let ic_identity_program ~purpose ~main_body =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-compile-%s.
+SCRIPT-PURPOSE. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+77 WS-OWN-HASH PIC X(56).
+77 WS-IS-MINE PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-CONTINUE-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-PAID PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 ROLE-CREDENTIAL USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-ic-compile-%s.
+|} (String.lowercase_ascii purpose) purpose main_body
+    (String.lowercase_ascii purpose)
+
+let test_ic_compile_spending_identity_surface _ =
+  vc_expect_compiles ~label:"test_ic_compile_spending"
+    (ic_identity_program ~purpose:"SPENDING" ~main_body:
+       {|
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        CALL "script-credential-equals"
+             USING ROLE-CREDENTIAL OF SPEND-DATUM WS-OWN-CRED
+             RETURNING WS-IS-MINE.
+        CALL "count-tx-outputs-at-own-script" RETURNING WS-CONTINUE-COUNT.
+        CALL "value-paid-to-own-script"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-PAID.|})
+
+let test_ic_compile_minting_identity_surface _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-compile-mint.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+77 WS-OWN-HASH PIC X(56).
+77 WS-CONTINUE-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 MINT-TRANSACTION.
+   10 FILLER PIC X(1).
+05 MINT-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        CALL "count-tx-outputs-at-own-script" RETURNING WS-CONTINUE-COUNT.
+        ACCEPT.
+
+END CONTRACT test-ic-compile-mint.
+|} in
+  vc_expect_compiles ~label:"test_ic_compile_minting" code
+
+let test_ic_compile_rewarding_identity_surface _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-compile-reward.
+SCRIPT-PURPOSE. REWARDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+77 WS-OWN-HASH PIC X(56).
+77 WS-IS-MINE PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 REWARD-TRANSACTION.
+   10 FILLER PIC X(1).
+05 REWARD-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        CALL "script-credential-equals" USING WS-OWN-CRED WS-OWN-CRED
+             RETURNING WS-IS-MINE.
+        ACCEPT.
+
+END CONTRACT test-ic-compile-reward.
+|} in
+  vc_expect_compiles ~label:"test_ic_compile_rewarding" code
+
+(* Located diagnostics: exact file:line:col for arity misuse and for
+   the purposes whose ScriptInfo carries no own credential. *)
+let test_ic_located_diagnostics _ =
+  let malformed_call call_sentence = Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-malformed.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-C PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-ic-malformed.
+|} call_sentence in
+  vc_expect_located_error
+    "own-script-credential takes no USING params and requires a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"own-script-credential\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "own-script-hash takes no USING params and requires a RETURNING variable"
+    18 8
+    (malformed_call "        CALL \"own-script-hash\" USING WS-A.");
+  vc_expect_located_error
+    "script-credential-equals requires (declared-credential, context-credential) and a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"script-credential-equals\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "count-tx-outputs-at-own-script takes no USING params and requires a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"count-tx-outputs-at-own-script\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "value-paid-to-own-script requires (policy, name) and a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"value-paid-to-own-script\" USING WS-A.");
+  let purpose_reject_program purpose call_sentence =
+    Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-ic-purpose-reject.
+SCRIPT-PURPOSE. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-ic-purpose-reject.
+|} purpose call_sentence
+  in
+  vc_expect_located_error
+    "own-script-credential requires a purpose whose ScriptInfo carries the running script's own credential (SPENDING, MINTING or REWARDING); CERTIFYING ScriptInfo carries no own credential"
+    16 8
+    (purpose_reject_program "CERTIFYING"
+       "        CALL \"own-script-credential\" RETURNING WS-A.");
+  vc_expect_located_error
+    "own-script-hash requires a purpose whose ScriptInfo carries the running script's own credential (SPENDING, MINTING or REWARDING); VOTING ScriptInfo carries no own credential"
+    16 8
+    (purpose_reject_program "VOTING"
+       "        CALL \"own-script-hash\" RETURNING WS-A.");
+  vc_expect_located_error
+    "count-tx-outputs-at-own-script requires a purpose whose ScriptInfo carries the running script's own credential (SPENDING, MINTING or REWARDING); PROPOSING ScriptInfo carries no own credential"
+    16 8
+    (purpose_reject_program "PROPOSING"
+       "        CALL \"count-tx-outputs-at-own-script\" RETURNING WS-A.");
+  vc_expect_located_error
+    "value-paid-to-own-script requires a purpose whose ScriptInfo carries the running script's own credential (SPENDING, MINTING or REWARDING); CERTIFYING ScriptInfo carries no own credential"
+    16 8
+    (purpose_reject_program "CERTIFYING"
+       "        CALL \"value-paid-to-own-script\" USING \"aa\" \"bb\" RETURNING WS-A.")
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -9333,6 +10037,27 @@ let suite =
     "test_vc_compile_value_of_nth_output_asset" >::
       test_vc_compile_value_of_nth_output_asset;
     "test_vc_located_diagnostics" >:: test_vc_located_diagnostics;
+    "test_ic_own_script_credential_spending_cps" >::
+      test_ic_own_script_credential_spending_cps;
+    "test_ic_own_script_identity_minting_cps" >::
+      test_ic_own_script_identity_minting_cps;
+    "test_ic_own_script_identity_rewarding_cps" >::
+      test_ic_own_script_identity_rewarding_cps;
+    "test_ic_own_script_hash_spending_cps" >::
+      test_ic_own_script_hash_spending_cps;
+    "test_ic_script_credential_equals_cps" >::
+      test_ic_script_credential_equals_cps;
+    "test_ic_count_tx_outputs_at_own_script_cps" >::
+      test_ic_count_tx_outputs_at_own_script_cps;
+    "test_ic_value_paid_to_own_script_cps" >::
+      test_ic_value_paid_to_own_script_cps;
+    "test_ic_compile_spending_identity_surface" >::
+      test_ic_compile_spending_identity_surface;
+    "test_ic_compile_minting_identity_surface" >::
+      test_ic_compile_minting_identity_surface;
+    "test_ic_compile_rewarding_identity_surface" >::
+      test_ic_compile_rewarding_identity_surface;
+    "test_ic_located_diagnostics" >:: test_ic_located_diagnostics;
   ]
 
 let () =
