@@ -794,11 +794,11 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 47.4775390625,
+    "latestFiveMinuteLoad": 58.3115234375,
     "heavyRunning": false,
     "nextHeavy": "Public env correction now ACCEPT+integrated; refresh clean candidate then pending productOCaml/compatibility/CLI tokens/unlowered/property serially below40. No actualsourcejob running; preserve currentC07/OX/schema/native/live results.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals.",
-    "latestObservationUtc": "2026-10-03T16:30:11.762925+00:00"
+    "latestObservationUtc": "2026-10-03T16:34:48.603190+00:00"
   },
   "newCapturedIntegration": {
     "status": "native-installed-offline-sdk-replay-devnet-qualified",
@@ -1486,5 +1486,24 @@
     "logCreated": false,
     "processSpawned": false,
     "testsStarted": false
+  },
+  "goalContinuationAudit": {
+    "previousTurnClassification": "progress: R5 implemented, independently accepted for source scope, raw evidence archived",
+    "currentTurnClassification": "no progress",
+    "consecutiveNoProgressTurns": 1,
+    "observedUtc": "2026-10-03T16:34:48.603190+00:00",
+    "blocker": "Pending explicit one-field fixture approval and host five-minute load above40; all available implementation/review jobs are terminal.",
+    "evidence": {
+      "fiveMinuteLoad": 58.3115234375,
+      "threshold": 40,
+      "runningHeavyJobs": 0,
+      "runningWorkerAgents": 0,
+      "candidateHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+      "controllerHeadAtObservation": "5255cf8a3e2c4ba340cef06282de6065095efc13",
+      "fixtureApprovalReceived": false
+    },
+    "nextSafeAction": "On explicit approval, apply only committed replayBatches=count patch and qualify all63. On below40 capacity, run pending productOCaml gate then serial compatibility/legacy/property. No source changes or broader audits are currently needed.",
+    "goalStatus": "active; blocked threshold not reached",
+    "scope": "Administrative hold record is not product progress, a running-job wait, gate success or completion claim."
   }
 }
