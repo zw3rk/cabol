@@ -11,7 +11,7 @@ import {
 import { constants } from "node:fs";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import { fail, identifier } from "./config.mjs";
+import { fail, identifier, RuntimeError, redactError } from "./config.mjs";
 export const keyOf = (...parts) =>
   createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 
@@ -134,8 +134,8 @@ async function readJournal(stateDirectory) {
   }
 }
 const transitions = {
-  prepared: ["signed", "confirmed-failure"],
-  signed: ["submitting", "confirmed-failure"],
+  prepared: ["signed", "confirmed-failure", "reconciled"],
+  signed: ["submitting", "confirmed-failure", "reconciled"],
   submitting: ["pending", "unknown", "confirmed-success", "confirmed-failure"],
   pending: ["pending", "unknown", "confirmed-success", "confirmed-failure"],
   unknown: ["unknown", "pending", "confirmed-success", "confirmed-failure"],
@@ -143,6 +143,15 @@ const transitions = {
   "confirmed-failure": ["reconciled"],
   reconciled: [],
 };
+/** Optional journal-v1 provenance. Unknown fields are never persisted or shown. */
+export function publicLocalOutcome(value) {
+  if (value?.kind === "cancelled") return { kind: "cancelled" };
+  if (value?.kind !== "error" || typeof value.code !== "string") fail("INPUT");
+  const kind = value.code.replace(/^MIDNIGHT-PRODUCT-/, "");
+  const safe = redactError({ error: new RuntimeError(kind) });
+  if (safe.code !== value.code || safe.exitCode === 6) fail("INPUT");
+  return { kind: "error", code: safe.code };
+}
 export function publicReceipt(value = {}) {
   const out = {};
   for (const field of ["txId", "txHash", "contractAddress", "blockHash"])
@@ -257,6 +266,7 @@ export async function updateOperation({ stateDirectory, operationId, patch }) {
             "serializedTransactionRef",
             "receipt",
             "committedRevision",
+            "localOutcome",
           ].includes(k)
         )
           fail("INPUT");
@@ -284,6 +294,23 @@ export async function updateOperation({ stateDirectory, operationId, patch }) {
         patch.committedRevision !== op.committedRevision
       )
         fail("REVISION");
+      if (patch.localOutcome !== undefined) {
+        if (
+          !["prepared", "signed"].includes(op.phase) ||
+          patch.phase !== "reconciled" || op.receipt || patch.receipt !== undefined ||
+          op.localOutcome !== undefined
+        ) fail("INPUT");
+        patch = { ...patch, localOutcome: publicLocalOutcome(patch.localOutcome) };
+      }
+      if (
+        ["prepared", "signed"].includes(op.phase) && patch.phase === "reconciled" &&
+        patch.localOutcome === undefined
+      ) fail("INPUT");
+      // Terminal local outcomes cannot later acquire a synthetic chain receipt.
+      if (
+        op.localOutcome !== undefined &&
+        (patch.receipt !== undefined || patch.txId !== undefined || patch.committedRevision !== undefined)
+      ) fail("INPUT");
       if (patch.txId !== undefined) publicReceipt({ txId: patch.txId });
       if (patch.contractAddress !== undefined)
         publicReceipt({ contractAddress: patch.contractAddress });

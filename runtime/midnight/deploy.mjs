@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { fail, RuntimeError, readSecret, validateProfile, withDeadline, runtimePins } from './config.mjs';
 import { cacheBundle, registerDeployment } from './registry.mjs';
-import { loadOperation, publicReceipt } from './journal.mjs';
+import { loadOperation, publicReceipt, publicLocalOutcome } from './journal.mjs';
 import { createPrivateStore } from './private-state.mjs';
 import { createWalletContext, createSdkProviders } from './wallet.mjs';
 import { prepareWitnesses } from './witnesses.mjs';
@@ -86,9 +86,17 @@ export function operationResult({ operation }) {
   const status = complete ? receipt.status :
     receipt.status === 'partial' ? 'partial' :
       operation.phase === 'pending' ? 'pending' : 'unknown';
+  const localOutcome = operation.localOutcome === undefined ? undefined : publicLocalOutcome(operation.localOutcome);
+  const localExit = localOutcome?.kind === 'error'
+    ? new RuntimeError(localOutcome.code.slice('MIDNIGHT-PRODUCT-'.length)).exitCode : 4;
+  // Legacy local failures used a failure receipt too. Without matching observed
+  // identity their provenance cannot be recovered; never invent chain failure.
+  const observedFailure = operation.txId !== undefined && receipt.txId === operation.txId;
   return {
-    operationId: operation.operationId, phase: operation.phase, status,
-    exitCode: complete && status === 'success' ? 0 : complete && status === 'failure' ? 6 : 7,
+    operationId: operation.operationId, phase: operation.phase, status: localOutcome ? 'failure' : status,
+    exitCode: complete && localOutcome ? localExit : complete && status === 'success' ? 0 :
+      complete && status === 'failure' ? (observedFailure ? 6 : 4) : 7,
+    ...(localOutcome ? { localOutcome } : {}),
     ...identities,
     ...(operation.receipt ? { receipt } : {}),
   };

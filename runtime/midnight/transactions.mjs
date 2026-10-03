@@ -1,7 +1,7 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { fail, RuntimeError, withDeadline } from "./config.mjs";
+import { fail, RuntimeError, withDeadline, localTransactionError } from "./config.mjs";
 import {
   createOperation,
   loadOperation,
@@ -141,15 +141,13 @@ async function runLocked({
         ? error
         : new RuntimeError("ENVIRONMENT");
     }
+    const localError = await localTransactionError(error, { preparing });
     await update({
-      phase: "confirmed-failure",
-      receipt: { status: "failure" },
+      phase: "reconciled",
+      localOutcome: { kind: "error", code: localError.code },
     });
-    await update({ phase: "reconciled" });
     await releaseOperation({ stateDirectory, operationId: op.operationId });
-    throw error instanceof RuntimeError
-      ? error
-      : new RuntimeError(preparing ? "REJECT" : "ENVIRONMENT");
+    throw localError;
   }
 }
 /** Observe/reconcile only. This API deliberately has no submission callback. */
@@ -184,10 +182,9 @@ async function reconcileLocked({
     (op = await updateOperation({ stateDirectory, operationId, patch }));
   if (["prepared", "signed"].includes(op.phase)) {
     // No submit boundary was crossed. Cancel the unsent attempt on explicit resume.
-    await update({
-      phase: "confirmed-failure",
-      receipt: { status: "failure" },
-    });
+    await update({ phase: "reconciled", localOutcome: { kind: "cancelled" } });
+    await releaseOperation({ stateDirectory, operationId });
+    return op;
   }
   if (!["confirmed-success", "confirmed-failure"].includes(op.phase)) {
     let result;
@@ -204,12 +201,12 @@ async function reconcileLocked({
     if (result?.status === "success")
       await update({
         phase: "confirmed-success",
-        receipt: publicReceipt(result),
+        receipt: publicReceipt({ ...result, txId: op.txId }),
       });
     else if (result?.status === "failure")
       await update({
         phase: "confirmed-failure",
-        receipt: publicReceipt(result),
+        receipt: publicReceipt({ ...result, txId: op.txId }),
       });
     else
       return update({

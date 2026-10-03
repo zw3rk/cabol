@@ -35,6 +35,39 @@ export function redactError({ error }) {
     exitCode: messages[known][1],
   };
 }
+/** The pinned SDK wraps a Compact assertion in Error -> ContractRuntimeError
+ * -> CompactError. CompactError also describes type/configuration defects, so
+ * only the runtime's assertion form is a contract rejection. No SDK diagnostic
+ * text or cause is copied to the public journal/result. */
+export async function localTransactionError(error, { preparing = false } = {}) {
+  if (error instanceof RuntimeError) {
+    const safe = redactError({ error });
+    return new RuntimeError(
+      safe.exitCode === 6 ? "ENVIRONMENT" : safe.code.slice("MIDNIGHT-PRODUCT-".length),
+    );
+  }
+  if (preparing) {
+    try {
+      const [{ CompactError }, { ContractRuntimeError }] = await Promise.all([
+        import("@midnight-ntwrk/compact-runtime"),
+        import("@midnight-ntwrk/compact-js/effect/ContractRuntimeError"),
+      ]);
+      const cause = error instanceof CompactError
+        ? error
+        : error instanceof Error && error.cause instanceof ContractRuntimeError
+          ? error.cause.cause
+          : null;
+      if (
+        cause instanceof CompactError && typeof cause.message === "string" &&
+        cause.message.startsWith("failed assert: ")
+      ) return new RuntimeError("REJECT");
+    } catch {
+      // Missing SDK or an unrecognized error remains an environment failure.
+    }
+  }
+  return new RuntimeError("ENVIRONMENT");
+}
+
 export function fail(kind) {
   throw new RuntimeError(kind);
 }
