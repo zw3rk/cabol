@@ -478,7 +478,7 @@ let when_credential_is_party ~(out_flds : C.var) ~(party_ref : C.term)
     binds no unused values.  Any other wrapper tag is malformed ledger
     structure and fails the read at that point (TError), never silently
     counts as absent. *)
-let when_output_datum_present ~(head : C.var)
+let when_output_datum_present ~(out_flds : C.var)
     ~(if_carrying : C.term) ~(if_no : C.term) : C.term =
   let od_d = H.fresh_var "dk_od_d" in
   let od_pair = H.fresh_var "dk_od_pair" in
@@ -501,12 +501,12 @@ let when_output_datum_present ~(head : C.var)
   let unpack_od =
     H.bind_primop C.PUnConstrData [ C.TVar od_d ] od_pair tag_bind
   in
-  H.access_field_at head P.TxOut.datum od_d unpack_od
+  H.access_field_at out_flds P.TxOut.datum od_d unpack_od
 
 (** The VALUE dispatch: [if_carrying] runs on the business datum — an inline
     datum takes the wrapper field list's head directly; a datum hash defers
     to [resolve_hash]. *)
-let when_output_datum ~(head : C.var)
+let when_output_datum ~(out_flds : C.var)
     ~(resolve_hash : C.var -> C.term)
     ~(if_carrying : C.var -> C.term)
     ~(if_no : C.term) : C.term =
@@ -548,7 +548,7 @@ let when_output_datum ~(head : C.var)
   let unpack_od =
     H.bind_primop C.PUnConstrData [ C.TVar od_d ] od_pair tag_bind
   in
-  H.access_field_at head P.TxOut.datum od_d unpack_od
+  H.access_field_at out_flds P.TxOut.datum od_d unpack_od
 
 (** The per-output delta for the datum-carrying count: 1 when the output is
     at the party AND carries a datum (inline, or a hash pointer — the hash's
@@ -560,13 +560,13 @@ let datum_count_step ~(party_ref : C.term)
   let new_acc = H.fresh_var "dk_cnt_acc1" in
   let k_add = H.fresh_cont "dk_cnt_k_add" in
   let recurse = walk_tail ~self ~lst ~new_acc in
-  let carrying_one =
-    when_output_datum_present ~head
-      ~if_carrying:(C.TValue (C.VInt 1))
-      ~if_no:(C.TValue (C.VInt 0))
-  in
   let delta_term =
     let out_flds = H.fresh_var "dk_cnt_oflds" in
+    let carrying_one =
+      when_output_datum_present ~out_flds
+        ~if_carrying:(C.TValue (C.VInt 1))
+        ~if_no:(C.TValue (C.VInt 0))
+    in
     H.unpack_constr_fields head out_flds
       (when_credential_is_party ~out_flds ~party_ref
          ~if_match:carrying_one ~if_no:(C.TValue (C.VInt 0)))
@@ -615,7 +615,7 @@ let first_datum_walk ~(party_ref : C.term) ~(k_found : C.cont) : C.term =
     H.unpack_constr_fields head out_flds
       (when_credential_is_party ~out_flds ~party_ref
          ~if_match:
-           (when_output_datum ~head
+           (when_output_datum ~out_flds
               ~resolve_hash:(fun hash -> resolve_datum_hash ~hash ~k_found)
               ~if_carrying:(fun datum -> C.TContApp (k_found, [ C.TVar datum ]))
               ~if_no:skip_to_tail)
