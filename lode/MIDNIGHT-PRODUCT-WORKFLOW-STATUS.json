@@ -85,11 +85,13 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Analyze first85-record numeric preprod measurement; second default-off receive/decode/apply/backlog instrumentation needs verified seams before any allocation hypothesis or fix; no heap/token/readiness/deadline changes.",
-    "Currentcombinedcd9 nativebuildPASS09gd; loadgate then corrected fresh outsideoffline-second.json using existing<outside>/public-tool-cache, not nonexistent evidence/public-tool-cache. Previous setupfail remains preserved; runtime11+singletonPASS.",
-    "fresh combined-source offline12/SDK6/replay18/devnet42 prerequisite chain with exactnewCLIpath/hash; mandatorySDK6 rawlog preserved this time",
-    "actual compatibility/legacy/C07/OX-D03 source gates serialized, enlarged78 acceptance mocks once; no reblessing",
-    "preprod funding verifiedfirst then live acceptance, final109 audit and safe localintegration preserving original work; mainnet remainsunqualified"
+    "Poll implementation agent /root/implement_wallet_pipeline_metrics (isolated worktree, WO H-wallet-pipeline-metrics); no actualmeasurement or allocationfix until committed source + fresh independent ACCEPT. Analystreport bdabcf integrated09c789ead.",
+    "Poll independent /root/audit_product_current_evidence, exact109 source/review/evidence audit at7d9b60b32; no retrospective gate qualification.",
+    "Loadgate below40 then start corrected current09gd outside offline gate (offline-second.json, existing<outside>/public-tool-cache). Native53102 terminalPASS; offline66839 terminalsetupFAIL, no liveheavyexec.",
+    "If currentofflinePASS, mandatorySDK6 with rawstdout archive -> replay18 -> devnet42 fresh exactCLIpath/hash/pins; state/evidence/combined-devnet only, not old evidence.",
+    "Run remaining H-remaining-gates-runbook exact currentcd9 commands serial: full78 mocks once, C0715/OX10 pairs, focusedcompat41selected (deselectednotpasses), Cardano/LSP, CLI6legs, unlowered21invocations, property59/9/56 windows+extra cases; source and tests unchanged.",
+    "Preprod remainsfundingunverified. Measure second default-off numeric pipelines before hypothesize/fix/remeasure; preserve freshall3/defaultheap180/210. Fundingverifiedfirst then compatiblepreprodoffline/replay/livegate. No mainnet qualification.",
+    "Final current109 audit and safe localintegration preserving original branch/untracked301; no pushes, cleanup only task-ownedDocker services at closeout."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -200,14 +202,15 @@
     "cli": "Python matrix passed including blocked compile with invalid profile returnsINPUT2 and supported counterpart returnsENVIRONMENT4; no real keys/providers"
   },
   "capacityHold": {
-    "condition": "schedule new heavy gates only when five-minute host load below recorded40 threshold; serialized controller builds",
-    "latestLoad": "36.46/47.76/49.95 at18:41:16 KST",
-    "thresholdSource": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WORK-ORDER.md:59",
-    "blockedGates": [
-      "new heavy build/compatibility/installed/live measurement while five-minute load>=40"
+    "status": "heavy-gates-held",
+    "fiveMinuteThreshold": 40,
+    "lastObservedLoad": [
+      66.3466796875,
+      51.2255859375,
+      44.37451171875
     ],
-    "sourceWorkStillProgressing": true,
-    "claim": "No root-cause diagnosis for any timeout; no unrelated process signals."
+    "heavyOwnedExecSession": null,
+    "scope": "No new heavy gate while five-minute load >=40. No unrelated processes signaled. Native53102 terminalPASS, offline66839 terminalsetupFAIL, correctedpreflightexit75 did not create outputs."
   },
   "sdkSignalReview": {
     "verdict": "REVISE",
