@@ -14,7 +14,8 @@
       "Three task-owned devnet containers were freshly observed running healthy; no new live qualification claim.",
       "Fresh current replay18 PASS80.243s with3proofs0transactions, productionv2validator accepted and rawreport archived.",
       "Pipeline fix fresh independent ACCEPT;49Node+13Make and independentfault/order/load/epochprobes.",
-      "Combined candidate6b6c merged reviewed developerhelpers anddocs; native/runtime/input filesets byte-identical to currentcd9 qualifications."
+      "Combined candidate6b6c merged reviewed developerhelpers anddocs; native/runtime/input filesets byte-identical to currentcd9 qualifications.",
+      "Prepared controller measurement wrapper fresh independent ACCEPT with106pure/17staticchecks. Actualsecondmeasurement remains unstarted duecapacity; no preprod readiness claim."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -463,6 +464,21 @@
       "exitCode": 0,
       "allThreeRunningHealthy": true,
       "scope": "Status/health only; no current compiler proof/live acceptance."
+    },
+    "numericSnapshot": {
+      "terminalSession": 48657,
+      "exitCode": 0,
+      "cpuPercent": {
+        "proofServer": 0.24,
+        "node": 2.76,
+        "indexer": 0.33
+      },
+      "memoryMiB": {
+        "proofServer": 290.3,
+        "node": 579.6,
+        "indexer": 102.7
+      },
+      "scope": "Single Docker snapshot for three task-owned services only. This does not explain host five-minute load or establish rates."
     }
   },
   "actualDevnet": {
@@ -717,10 +733,17 @@
     "sha256": "2282716716b98e49e47f9524a19638711a4cffedae85a0ac34fff4876712844c"
   },
   "walletPipelineControllerWrapper": {
-    "status": "prepared-not-executed",
+    "status": "independent-ACCEPT-not-executed",
     "publicSource": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py",
     "reviewAgent": "/root/review_pipeline_measurement_wrapper",
-    "pureProbes": "RED2/8 typecoercion failures; corrected GREEN14/14. Private source/reference only, no SDK/network."
+    "pureProbes": "RED2/8 typecoercion failures; corrected GREEN14/14. Private source/reference only, no SDK/network.",
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PIPELINE-MEASUREMENT-WRAPPER-1.json",
+    "reviewSha256": "d559eed8129b4dde5c8cd0d98a2a6262d0abc4cde81ae3700d045bfad117ba36",
+    "sourceSha256": "ce5368d899c0bfa6c5075e544a1ce9d141926b01d0e7e4e90e99fc0f7c85785a",
+    "independentChecks": "106 purePython probes +17 static checks; source hash/syntax/JSON rechecked. No SDK/network or private-file reads.",
+    "nextCommand": "env -i PATH=\"$PATH\" timeout --kill-after=10s 240 python3 -B /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py --execute",
+    "controllerEmergencyCapSeconds": 240,
+    "capMeaning": "Make retains210+10 and operation180. Additional controller emergency bound covers output parsing/publication and owned cleanup; it does not extend the wallet deadline."
   },
   "currentDevnet": {
     "status": "not-started-capacity-hold",
@@ -731,7 +754,7 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 56.1015625,
+    "latestFiveMinuteLoad": 87.1279296875,
     "heavyRunning": false,
     "nextHeavy": "Current installed devnet42, then serial source/mock/compatibility gates and accepted comparable preprod measurement. Check capacity immediately before each start.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
