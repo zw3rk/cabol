@@ -196,8 +196,10 @@ let baseline_interfaces =
     ("cardalog.mli", "a1a9dd061712de8815e15596cc03f2b1");
     ("cardalog_tooling.mli", "68017ace7d92c2ecbb31223b3dc8b602");
     (* Gap-closure 2026-10-03 lanes V-L + R-L merged: digests re-pinned
-       for the merged interfaces (V-L's relations, R-L's constr_redeemer_head). *)
-    ("cardano_relations.mli", "9ab3d030e872451a4459a5875894a711");
+       for the merged interfaces (V-L's relations, R-L's constr_redeemer_head).
+       D-L (gap-closure 2026-10-03): cardano_relations.mli re-pinned again
+       for the output-datum read relations. *)
+    ("cardano_relations.mli", "1dfcf3609267a639c6caac10bd533743");
     ("checked.mli", "74ed10e59e8de16679f554f5d0567b4d");
     ("constr_redeemer_head.mli", "3c9cc851bb3881200b69e1d345ea9d96");
     ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
