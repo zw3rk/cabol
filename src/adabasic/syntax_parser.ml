@@ -851,6 +851,10 @@ and parse_case_binds open_token (bind_tokens : Syntax.token list) :
     (case_bind list, error) result =
   match List.rev bind_tokens with
   | { kind = Punctuation RParen; _ } :: reversed_elements ->
+      (* [reversed_elements] is the bind tokens minus the closing ')' in
+         reverse order; restore forward order, then group with the same
+         prepend-and-reverse idiom as CONSTR field declarations. *)
+      let inner = List.rev reversed_elements in
       let rec group acc current (tokens : Syntax.token list) =
         match tokens with
         | { kind = Punctuation Comma; span = comma_span; _ } :: tail ->
@@ -873,7 +877,7 @@ and parse_case_binds open_token (bind_tokens : Syntax.token list) :
              | Error error -> Error error
              | Ok bind -> parse_groups (bind :: reversed) rest)
       in
-      (match group [] [] reversed_elements with
+      (match group [] [] inner with
        | Error error -> Error error
        | Ok groups -> parse_groups [] groups)
   | token :: _ ->
