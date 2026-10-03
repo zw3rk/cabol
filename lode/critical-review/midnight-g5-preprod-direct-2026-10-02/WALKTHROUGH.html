@@ -49,56 +49,115 @@ footer { margin-top:40px; padding-top:20px; border-top:1px solid var(--rule); }
 </style>
 </head>
 <body><main>
-<p class="eyebrow">CABOL · Midnight preprod · 2026-10-02</p>
+<p class="eyebrow">CABOL · Midnight devnet · installed CLI · 2026-10-03</p>
 <h1>A bulletin board, from source to chain</h1>
-<p class="lead">Compile a CABOL contract, deploy it to Midnight preprod, post a public message,
-read it back, and clear it with the same private author secret.</p>
-<p>Use the repository example and one build folder throughout. Shell blocks run in the same Bash session
-from the repository root. The contract has been exercised on preprod. The manual recipe below records that earlier toolchain; installed CLI acceptance is still pending. See <a href="../../../USAGE.md">current command reference</a> for the implemented interface.</p>
+<p class="lead">Compile a CABOL contract, deploy it to a configured Midnight devnet, post a public
+message, read it back, and clear it with the same private author secret.</p>
+<p>Use the installed <code>cabol</code> command and the repository example. Run the shell blocks in
+one Bash session from the repository root. Keep the bundle and encrypted private state for later calls.</p>
 <nav aria-label="Walkthrough"><ol>
 <li><a href="#contract">Understand the contract</a></li>
-<li><a href="#compile">Compile and generate keys</a></li>
+<li><a href="#compile">Compile and check</a></li>
 <li><a href="#deploy">Deploy and save the address</a></li>
 <li><a href="#interact">Post, read, and clear</a></li>
 </ol></nav>
-<div class="ready">
-<strong>Before you start</strong>
-<ul><li>Nix, Docker, and Node.js 24.</li>
-<li>The prepared Midnight SDK, ZKIR tool, and wallet helpers described below.
-These local <code>build/</code> dependencies are required and are not included in a fresh checkout.</li>
-<li>A synced preprod wallet with spendable DUST. Follow the
-<a href="https://docs.midnight.network/guides/acquire-tokens">wallet funding guide</a> to obtain tNIGHT
-and register it for DUST generation.</li></ul>
-<p>Use preprod wallet credentials here. A browser-wallet recovery phrase is not interchangeable with
-the raw SDK seed expected by these wallet helpers.</p>
-</div>
-<details id="setup"><summary>One-time setup: enter the shell and select the local tools</summary>
-<p>The paths below select the installed SDK and helpers used for the recorded run. If a
-<code>test</code> command fails, prepare the missing dependency before continuing. The package pins are
-listed in <a href="#versions">Toolchain versions</a>. The wallet helper reads its seed from
-<code>build/midnight-testnet-spike/secrets/master-seed.hex</code>; keep that file private.</p>
-<pre data-language="bash" id="setup-commands"><code><span class="tok-c"># Run these commands from the repository root, in Bash.</span>
-nix develop -c bash
-export CABOL_ROOT=<span class="tok-s">&quot;$PWD&quot;</span>
-export BOARD_DIR=<span class="tok-s">&quot;$CABOL_ROOT/build/bulletin-board&quot;</span>
-export MIDNIGHT_SDK_DIR=<span class="tok-s">&quot;$CABOL_ROOT/build/midnight-testnet-spike/dapp&quot;</span>
-export MIDNIGHT_ZKIR=<span class="tok-s">&quot;$CABOL_ROOT/build/midnight-tools/compact-0.31.1/zkir&quot;</span>
-export CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN=<span class="tok-s">&quot;$CABOL_ROOT/build/midnight-direct/parity/pins/serializer-pin.json&quot;</span>
-
-test -r <span class="tok-s">&quot;$MIDNIGHT_SDK_DIR/src/config.mjs&quot;</span>
-test -r <span class="tok-s">&quot;$MIDNIGHT_SDK_DIR/src/wallet.mjs&quot;</span>
-test -d <span class="tok-s">&quot;$MIDNIGHT_SDK_DIR/node_modules&quot;</span>
-test -r <span class="tok-s">&quot;$CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN&quot;</span>
-test -x <span class="tok-s">&quot;$MIDNIGHT_ZKIR&quot;</span>
-mkdir -p <span class="tok-s">&quot;$BOARD_DIR&quot;</span>
-if test ! -e <span class="tok-s">&quot;$BOARD_DIR/node_modules&quot;</span>; then
-  ln -s <span class="tok-s">&quot;$MIDNIGHT_SDK_DIR/node_modules&quot;</span> <span class="tok-s">&quot;$BOARD_DIR/node_modules&quot;</span>
-fi
-printf <span class="tok-s">&#x27;{&quot;type&quot;:&quot;module&quot;}\n&#x27;</span> &gt; <span class="tok-s">&quot;$BOARD_DIR/package.json&quot;</span>
-timeout --kill-after=10s <span class="tok-n">600</span> dune build -j <span class="tok-n">1</span> src/cabol.exe
+<div class="ready"><strong>Before you start</strong>
+<p>Have the installed CABOL product on <code>PATH</code>, a configured devnet with an indexer,
+a matching local proof server, and a synced wallet with spendable DUST. Prepare the profile and
+non-secret witness configuration below. CABOL uses the SDK to prove, balance, sign, submit, and
+query; the commands below are the user interface.</p></div>
+<details id="setup"><summary>One-time setup: installed product, profile, and witness configuration</summary>
+<p>Build the installed product with <code>make build-midnight-product</code>; it is written to
+<code>build/midnight-product-cabol/bin/cabol</code>. Add that directory to <code>PATH</code>.
+The equivalent Nix package is <code>nix build .#cabol</code>. Its wrapper supplies the runtime and
+pinned tools. It does not fund a wallet or start a network or proof server.</p>
+<p>Save a prepared profile as <code>board-profile.json</code>. This complete field-layout template
+needs your private file paths and your network's endpoints. Leave the two ZKIR fields null
+to use the installed wrapper's pinned tool path and SHA-256 (with no development tool overrides). The loopback endpoints are examples; match your running services.
+Do not put seed, password, or endpoint-token contents in
+this file. The wallet seed file contains the raw SDK hexadecimal seed, not a recovery phrase.</p>
+<pre data-language="json" id="profile-template"><code>{
+  &quot;format&quot;: &quot;cabol-midnight-profile&quot;,
+  &quot;version&quot;: 1,
+  &quot;name&quot;: &quot;board-devnet&quot;,
+  &quot;networkId&quot;: &quot;devnet&quot;,
+  &quot;irMinor&quot;: 0,
+  &quot;zkir&quot;: {
+    &quot;path&quot;: null,
+    &quot;version&quot;: &quot;2.1.0&quot;,
+    &quot;sha256&quot;: null
+  },
+  &quot;serializer&quot;: {
+    &quot;kind&quot;: &quot;cabol-ocaml&quot;,
+    &quot;format&quot;: &quot;ir-source-v2&quot;,
+    &quot;major&quot;: 2,
+    &quot;minor&quot;: 0
+  },
+  &quot;runtime&quot;: {
+    &quot;nodeMajor&quot;: 24,
+    &quot;compactRuntime&quot;: &quot;0.16.0&quot;,
+    &quot;compactJs&quot;: &quot;2.5.0&quot;,
+    &quot;midnightJs&quot;: &quot;4.0.4&quot;,
+    &quot;walletFacade&quot;: &quot;3.0.0&quot;,
+    &quot;proofServer&quot;: &quot;8.0.3&quot;
+  },
+  &quot;endpoints&quot;: {
+    &quot;rpc&quot;: &quot;ws://127.0.0.1:9944&quot;,
+    &quot;indexer&quot;: &quot;http://127.0.0.1:8088/api/v4/graphql&quot;,
+    &quot;indexerWS&quot;: &quot;ws://127.0.0.1:8088/api/v4/graphql/ws&quot;,
+    &quot;proofServer&quot;: &quot;http://127.0.0.1:6300&quot;
+  },
+  &quot;wallet&quot;: {
+    &quot;seedFile&quot;: &quot;/absolute/private/path/wallet-seed.hex&quot;,
+    &quot;passwordFile&quot;: &quot;/absolute/private/path/storage-password.txt&quot;
+  },
+  &quot;credentials&quot;: {},
+  &quot;timeouts&quot;: {
+    &quot;toolSeconds&quot;: 600,
+    &quot;walletSyncSeconds&quot;: 1200,
+    &quot;transactionSeconds&quot;: 1800
+  }
+}
 </code></pre>
-<p>The SDK is shared with the generated package so deployment, execution, and wallet code resolve
-one runtime module instance. Keep these environment variables in the shell used for later steps.</p>
+<p>Keep the version pins shown here. The local proof server must match <code>8.0.3</code>.
+The wallet must complete synchronization and have spendable DUST before writes. Protect both secret
+files and keep the same storage password for later sessions. The password must meet the installed
+private-state provider's strength requirements. Do not use a different network's wallet or assume
+that an address identifies a network. The installed fallback profile is preprod; this recipe explicitly
+selects your devnet profile on every network operation.</p>
+<p>Save this non-secret mapping as <code>board-witnesses.json</code>:</p>
+<pre data-language="json" id="witness-config"><code>{
+  &quot;format&quot;: &quot;cabol-midnight-witness-config&quot;,
+  &quot;version&quot;: 1,
+  &quot;callbacks&quot;: {
+    &quot;get_local_witness&quot;: {
+      &quot;kind&quot;: &quot;state-field&quot;,
+      &quot;path&quot;: [
+        &quot;secretKey&quot;
+      ],
+      &quot;type&quot;: {
+        &quot;kind&quot;: &quot;bytes&quot;,
+        &quot;length&quot;: 32
+      },
+      &quot;initialize&quot;: {
+        &quot;kind&quot;: &quot;random-bytes&quot;,
+        &quot;length&quot;: 32
+      }
+    }
+  }
+}
+</code></pre>
+<p>The runtime initializes a missing <code>secretKey</code> with 32 cryptographically random bytes.
+It reuses existing encrypted private state on later CLI processes. The generated author secret is
+separate from the wallet seed. Keep the state directory, password, wallet identity, and bundle;
+creating a new secret will not authorize CLEAR of an existing post.</p>
+<p>Choose a bundle directory for build output and a separate persistent state directory:</p>
+<pre data-language="bash" id="setup-commands"><code>export BOARD_BUNDLE=&quot;$PWD/build/bulletin-board&quot;
+export CABOL_MIDNIGHT_STATE_DIR=&quot;$HOME/.local/state/cabol/board-devnet&quot;
+</code></pre>
+<p>Keep the same <code>CABOL_MIDNIGHT_STATE_DIR</code> in later sessions. An explicit
+<code>--state-dir</code> can select it instead. See <a href="../../../USAGE.md">USAGE</a> for profile
+precedence, credential references, argument types, and development overrides.</p>
 </details>
 
 <h2 id="contract">1. Understand the contract</h2>
@@ -107,7 +166,7 @@ Only someone who supplies the same private author secret can clear it.</p>
 <table>
 <tr><th>Field</th><th>Initial value in this Midnight build</th></tr>
 <tr><td><code>BOARD-STATUS</code></td><td>Unsigned integer <code>0</code>: vacant.</td></tr>
-<tr><td><code>CURRENT-MESSAGE</code></td><td>64 zero bytes, displayed by the client as <code>""</code>.</td></tr>
+<tr><td><code>CURRENT-MESSAGE</code></td><td>64 zero bytes. The CLI preserves them as hexadecimal bytes.</td></tr>
 <tr><td><code>AUTHOR-PUBLIC-KEY</code></td><td>32 zero bytes.</td></tr>
 </table>
 <p><code>01</code> starts a record and <code>05</code> defines its fields. Level <code>88</code> gives a name
@@ -116,7 +175,7 @@ to a condition on the preceding field: <code>STATUS-VACANT</code> tests whether 
 <p class="caption">Current CABOL behavior: <code>SPACES</code> becomes an empty byte value padded with zeros.
 Ordinary COBOL uses space characters. The comments below describe the Midnight output actually tested.</p>
 <p>Compile <a href="../../../examples/midnight/privacy_bulletin_board.cabol">the repository source</a>.
-The complete listing below matches that file exactly. Comments start with <code>*&gt;</code>; declaration clauses are aligned.</p>
+The complete listing below matches that file exactly. Its comment about <code>""</code> describes the historical text client; the installed CLI returns lossless byte JSON. Comments start with <code>*&gt;</code>; declaration clauses are aligned.</p>
 <pre data-language="cobol" id="contract-src"><code>       <span class="tok-c">*&gt; Name the contract.</span>
        <span class="tok-k">IDENTIFICATION</span> <span class="tok-k">DIVISION</span>.
        <span class="tok-k">CONTRACT-ID</span>.                <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
@@ -216,10 +275,10 @@ The complete listing below matches that file exactly. Comments start with <code>
 </code></pre>
 <h3>Where the private secret comes from</h3>
 <p><code>CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY</code> invokes the application's local
-JavaScript callback <code>get_local_witness</code>. It returns the next private state and the 32-byte secret.</p>
+JavaScript callback <code>get_local_witness</code>. It returns the next private state and the 32-byte secret as a <code>Uint8Array</code>. The declarative mapping in setup supplies this callback; you do not need to write a JavaScript client. Its behavior is:</p>
 <pre data-language="javascript" id="witness-example"><code><span class="tok-k">const</span> witnesses = {
   get_local_witness: ({ privateState }) =&gt; [
-    privateState, Buffer.<span class="tok-k">from</span>(privateState.secretKey, <span class="tok-s">&#x27;hex&#x27;</span>),
+    privateState, privateState.secretKey,
   ],
 };
 </code></pre>
@@ -302,417 +361,128 @@ Contract and transaction metadata remain public. This design promises no network
 secret material. A separately retained plaintext author-secret backup remains plaintext. The wallet seed
 controls the wallet; it is a separate secret and is not the board's author secret.</p>
 
-<h2 id="compile">2. Compile and generate keys</h2>
-<p>CABOL's direct Midnight backend is the default, so no backend flag is needed. Compile the example
-into <code>build/bulletin-board/</code>. IR minor <code>0</code> matches the proof server used here.</p>
-<pre data-language="bash" id="compile-command"><code>compile_status=<span class="tok-n">0</span>
-CABOL_MIDNIGHT_IR_MINOR=<span class="tok-n">0</span> timeout <span class="tok-n">120</span> \
-  _build/default/src/cabol.exe compile \
-    examples/midnight/privacy_bulletin_board.cabol \
-    -o <span class="tok-s">&quot;$BOARD_DIR&quot;</span> \
-    &gt; <span class="tok-s">&quot;$BOARD_DIR/compile.stdout&quot;</span> <span class="tok-n">2</span>&gt; <span class="tok-s">&quot;$BOARD_DIR/compile.stderr&quot;</span> \
-  || compile_status=$?
-export BOARD_COMPILE_STATUS=<span class="tok-s">&quot;$compile_status&quot;</span>
+<h2 id="compile">2. Compile and check</h2>
+<p>Check the source, compile the installed product bundle, then check the bundle's integrity:</p>
+<pre data-language="bash" id="compile-command"><code>cabol check examples/midnight/privacy_bulletin_board.cabol
+cabol compile examples/midnight/privacy_bulletin_board.cabol \
+  -o &quot;$BOARD_BUNDLE&quot; --profile board-profile.json
+cabol check &quot;$BOARD_BUNDLE&quot;
 </code></pre>
-<div class="note"><strong>Historical manual recipe.</strong> The earlier prepared environment emits the JavaScript
-package and circuit candidates but reports <code>MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED</code> because
-the automatic tool/replay delegation is incomplete. The next step checks this exact example and finishes
-binary serialization and key generation explicitly. It does not turn the compiler's trust gate green.</div>
-<details id="finish-build" open><summary>Finish this build: validate the output and generate the circuit keys</summary>
-<p>Run this guard first. It permits only the known delegation failure and requires the exact source and
-execution IR used in the verified run. The source hash below covers the current aligned source and comments; its contract tokens are unchanged. Stop on any other error.</p>
-<pre data-language="bash" id="compile-guard"><code>python3 - &lt;&lt;<span class="tok-s">&#x27;PY&#x27;</span>
-import hashlib, json, os
-from pathlib import Path
-out = Path(os.environ[<span class="tok-s">&#x27;BOARD_DIR&#x27;</span>])
-source = Path(<span class="tok-s">&#x27;examples/midnight/privacy_bulletin_board.cabol&#x27;</span>)
-assert hashlib.sha256(source.read_bytes()).hexdigest() == \
-    <span class="tok-s">&#x27;73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f&#x27;</span>, \
-    <span class="tok-s">&#x27;This recipe requires the unchanged bulletin-board example.&#x27;</span>
-status = int(os.environ[<span class="tok-s">&#x27;BOARD_COMPILE_STATUS&#x27;</span>])
-assert status in (<span class="tok-n">0</span>, <span class="tok-n">1</span>), <span class="tok-s">&#x27;Compiler failed or timed out; inspect compile.stderr.&#x27;</span>
-diagnostics = json.loads((out / <span class="tok-s">&#x27;diagnostics.json&#x27;</span>).read_text())[<span class="tok-s">&#x27;diagnostics&#x27;</span>]
-errors = [d for d in diagnostics if d[<span class="tok-s">&#x27;severity&#x27;</span>] == <span class="tok-s">&#x27;error&#x27;</span>]
-if status == <span class="tok-n">1</span>:
-    assert errors and all(d[<span class="tok-s">&#x27;code&#x27;</span>] == <span class="tok-s">&#x27;MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED&#x27;</span>
-                          for d in errors), \
-        <span class="tok-s">&#x27;Unexpected compile error; stop and inspect compile.stderr.&#x27;</span>
-else:
-    assert not errors, <span class="tok-s">&#x27;Compile diagnostics contain errors.&#x27;</span>
-assert hashlib.sha256((out / <span class="tok-s">&#x27;contract.midnight-exec.json&#x27;</span>).read_bytes()).hexdigest() == \
-    <span class="tok-s">&#x27;f745ea5564c5c6f3714c7328a4b44bd11448dbd92bceb7e07f6aefbabfafe98f&#x27;</span>, \
-    <span class="tok-s">&#x27;Execution IR differs from the tested contract.&#x27;</span>
-print(<span class="tok-s">&#x27;Source and execution IR match the verified example.&#x27;</span>)
-PY
-</code></pre>
-<p>Save the following as <code>build/bulletin-board/serialize.mjs</code>. It serializes the newly emitted
-circuit JSON and checks the binary digests against the circuits that were proved on preprod.</p>
-<pre data-language="javascript" id="serializer-source" data-filename="serialize.mjs"><code><span class="tok-k">import</span> { readFileSync, writeFileSync, mkdirSync } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:fs&#x27;</span>;
-<span class="tok-k">import</span> { createHash } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:crypto&#x27;</span>;
-<span class="tok-k">import</span> path <span class="tok-k">from</span> <span class="tok-s">&#x27;node:path&#x27;</span>;
-<span class="tok-k">import</span> { fileURLToPath } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:url&#x27;</span>;
-<span class="tok-k">import</span> { jsonIrToBinary } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/zkir-v2&#x27;</span>;
-
-<span class="tok-k">const</span> directory = path.dirname(fileURLToPath(<span class="tok-k">import</span>.meta.url));
-<span class="tok-k">const</span> expected = {
-  post_message: <span class="tok-s">&#x27;403d464881a9f18a5a09f2c6c78e546883eb2d765e0520648fc56b389a58a03b&#x27;</span>,
-  clear_message: <span class="tok-s">&#x27;88097b3f91b74e78e25d86a6e0c6dba8773870e9f32a018cecc283be0c50b832&#x27;</span>,
-};
-<span class="tok-k">const</span> binaries = Object.entries(expected).map(([circuit, digest]) =&gt; {
-  <span class="tok-k">const</span> input = path.join(directory, <span class="tok-s">&#x27;direct-zkir&#x27;</span>, <span class="tok-s">&#x27;official-text&#x27;</span>,
-    <span class="tok-s">`${circuit}.ir-source-v2.zkir`</span>);
-  <span class="tok-k">const</span> binary = Buffer.<span class="tok-k">from</span>(jsonIrToBinary(readFileSync(input, <span class="tok-s">&#x27;utf8&#x27;</span>)));
-  <span class="tok-k">const</span> actual = createHash(<span class="tok-s">&#x27;sha256&#x27;</span>).update(binary).digest(<span class="tok-s">&#x27;hex&#x27;</span>);
-  <span class="tok-k">if</span> (actual !== digest) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">`${circuit}: circuit differs from the tested binary`</span>);
-  <span class="tok-k">return</span> [circuit, binary];
-});
-mkdirSync(path.join(directory, <span class="tok-s">&#x27;zkir&#x27;</span>), { recursive: <span class="tok-k">true</span> });
-<span class="tok-k">for</span> (<span class="tok-k">const</span> [circuit, binary] <span class="tok-k">of</span> binaries) {
-  writeFileSync(path.join(directory, <span class="tok-s">&#x27;zkir&#x27;</span>, <span class="tok-s">`${circuit}.bzkir`</span>), binary);
-  console.log(<span class="tok-s">`${circuit}: binary matches the verified circuit`</span>);
-}
-</code></pre>
-<p>Generate the keys directly in the same build folder. Each key-generation command has a ten-minute
-timeout and keeps a live log.</p>
-<pre data-language="bash" id="keygen-command"><code>(
-  set -euo pipefail
-  node <span class="tok-s">&quot;$BOARD_DIR/serialize.mjs&quot;</span>
-  mkdir -p <span class="tok-s">&quot;$BOARD_DIR/keys&quot;</span>
-  for circuit in post_message clear_message; do
-    timeout --kill-after=10s <span class="tok-n">600</span> <span class="tok-s">&quot;$MIDNIGHT_ZKIR&quot;</span> compile \
-      <span class="tok-s">&quot;$BOARD_DIR/zkir/$circuit.bzkir&quot;</span> \
-      <span class="tok-s">&quot;$BOARD_DIR/keys/$circuit.prover&quot;</span> \
-      <span class="tok-s">&quot;$BOARD_DIR/keys/$circuit.verifier&quot;</span> \
-      <span class="tok-n">2</span>&gt;&amp;<span class="tok-n">1</span> | tee <span class="tok-s">&quot;$BOARD_DIR/$circuit-keygen.log&quot;</span>
-  done
-)
-</code></pre>
-<p>The client in step 3 checks all six circuit/key hashes before deployment. No artifacts are copied
-from an earlier experiment. These exact-match checks apply to this unchanged example; a modified contract
-needs its own validation.</p>
-</details>
-<pre data-language="text"><code>build/bulletin-board/
-├── contract/index.js           # generated contract executor
-├── zkir/*.bzkir                # binary circuits
-├── keys/*.{prover,verifier}    # proof and verification keys
-└── compiler/contract-info.json # original compiler result
-</code></pre>
-<p>A fully configured compiler can populate this layout automatically. This recipe preserves its original
-metadata and verifies the manually completed assets independently.</p>
+<p>Source check validates syntax, types, and the supported target surface. Compile emits the executor,
+ABI, circuits, proving and verifier keys, and deterministic manifest. Bundle check validates those
+files offline. The checks do not unlock a wallet or run a prover. Successful compilation and package
+integrity do not establish a valid proof or chain acceptance.</p>
 
 <h2 id="deploy">3. Deploy and save the address</h2>
-<p>The manual recipe from 2026-10-02 uses the small Node client below.
-<code>cabol deploy</code> is now implemented; installed-package and fresh live acceptance are still pending.
-This recipe keeps the manual flow until those gates pass. Save the complete client once;
-the same file handles deployment and later reads and writes.</p>
-<details id="client"><summary>Save the complete client as build/bulletin-board/client.mjs</summary>
-<p>This client uses the installed wallet helpers, keeps private state in this build folder, and reconnects
-to the saved contract address on later calls. Its <code>check</code> action runs offline.</p>
-<pre data-language="javascript" id="client-source" data-filename="client.mjs"><code><span class="tok-k">import</span> { readFileSync, writeFileSync, existsSync, mkdirSync } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:fs&#x27;</span>;
-<span class="tok-k">import</span> { createHash } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:crypto&#x27;</span>;
-<span class="tok-k">import</span> path <span class="tok-k">from</span> <span class="tok-s">&#x27;node:path&#x27;</span>;
-<span class="tok-k">import</span> { fileURLToPath, pathToFileURL } <span class="tok-k">from</span> <span class="tok-s">&#x27;node:url&#x27;</span>;
-<span class="tok-k">import</span> { CompiledContract } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/compact-js&#x27;</span>;
-<span class="tok-k">import</span> { deployContract, findDeployedContract } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-contracts&#x27;</span>;
-<span class="tok-k">import</span> { httpClientProofProvider } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-http-client-proof-provider&#x27;</span>;
-<span class="tok-k">import</span> { indexerPublicDataProvider } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-indexer-public-data-provider&#x27;</span>;
-<span class="tok-k">import</span> { levelPrivateStateProvider } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-level-private-state-provider&#x27;</span>;
-<span class="tok-k">import</span> { setNetworkId } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-network-id&#x27;</span>;
-<span class="tok-k">import</span> { NodeZkConfigProvider } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/midnight-js-node-zk-config-provider&#x27;</span>;
-<span class="tok-k">import</span> { createConstructorContext } <span class="tok-k">from</span> <span class="tok-s">&#x27;@midnight-ntwrk/compact-runtime&#x27;</span>;
-<span class="tok-k">import</span> * as contract <span class="tok-k">from</span> <span class="tok-s">&#x27;./contract/index.js&#x27;</span>;
-
-<span class="tok-k">const</span> directory = path.dirname(fileURLToPath(<span class="tok-k">import</span>.meta.url));
-<span class="tok-k">const</span> receiptPath = path.join(directory, <span class="tok-s">&#x27;deployment.json&#x27;</span>);
-<span class="tok-k">const</span> privateStateId = <span class="tok-s">&#x27;bulletin-board-author&#x27;</span>;
-<span class="tok-k">const</span> action = process.argv[<span class="tok-n">2</span>];
-<span class="tok-k">const</span> sha256 = (bytes) =&gt; createHash(<span class="tok-s">&#x27;sha256&#x27;</span>).update(bytes).digest(<span class="tok-s">&#x27;hex&#x27;</span>);
-<span class="tok-k">const</span> json = (value) =&gt; JSON.stringify(value, (_, v) =&gt; typeof v === <span class="tok-s">&#x27;bigint&#x27;</span> ? v.toString() : v, <span class="tok-n">2</span>);
-<span class="tok-k">const</span> readJSON = (file) =&gt; JSON.parse(readFileSync(file, <span class="tok-s">&#x27;utf8&#x27;</span>));
-<span class="tok-k">const</span> writeJSON = (file, value) =&gt; writeFileSync(file, json(value) + <span class="tok-s">&#x27;\n&#x27;</span>, { mode: 0o600 });
-<span class="tok-k">const</span> expectedAssets = {
-  <span class="tok-s">&#x27;zkir/post_message.bzkir&#x27;</span>: <span class="tok-s">&#x27;403d464881a9f18a5a09f2c6c78e546883eb2d765e0520648fc56b389a58a03b&#x27;</span>,
-  <span class="tok-s">&#x27;zkir/clear_message.bzkir&#x27;</span>: <span class="tok-s">&#x27;88097b3f91b74e78e25d86a6e0c6dba8773870e9f32a018cecc283be0c50b832&#x27;</span>,
-  <span class="tok-s">&#x27;keys/post_message.prover&#x27;</span>: <span class="tok-s">&#x27;b14771b33c9fc3a2fef872cced147ac546624613b97a0990164f03f13282ea92&#x27;</span>,
-  <span class="tok-s">&#x27;keys/clear_message.prover&#x27;</span>: <span class="tok-s">&#x27;1a66b822856d3ef42b57da48d2c5dc6db15cf98e64a1b82ec6e0d7e71821acc3&#x27;</span>,
-  <span class="tok-s">&#x27;keys/post_message.verifier&#x27;</span>: <span class="tok-s">&#x27;defe80d0affd00ddf61e88ab8cc0e92daf152dbfbf30a8df84367a7a3a096158&#x27;</span>,
-  <span class="tok-s">&#x27;keys/clear_message.verifier&#x27;</span>: <span class="tok-s">&#x27;91638395418813c216eb351fa6ad60dac5b18c539aa1545223f7c2861903dcd0&#x27;</span>,
-};
-<span class="tok-k">const</span> packageDigest = sha256(readFileSync(path.join(directory, <span class="tok-s">&#x27;contract/index.js&#x27;</span>)));
-<span class="tok-k">const</span> witnesses = {
-  get_local_witness: ({ privateState }) =&gt; [
-    privateState, Buffer.<span class="tok-k">from</span>(privateState.secretKey, <span class="tok-s">&#x27;hex&#x27;</span>),
-  ],
-};
-
-<span class="tok-k">function</span> checkAssets() {
-  <span class="tok-k">const</span> expectedIR = <span class="tok-s">&#x27;f745ea5564c5c6f3714c7328a4b44bd11448dbd92bceb7e07f6aefbabfafe98f&#x27;</span>;
-  <span class="tok-k">const</span> actualIR = sha256(readFileSync(path.join(directory, <span class="tok-s">&#x27;contract.midnight-exec.json&#x27;</span>)));
-  <span class="tok-k">if</span> (actualIR !== expectedIR || contract.execIrDigestSha256 !== expectedIR)
-    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Execution IR differs from the verified example.&#x27;</span>);
-  <span class="tok-k">const</span> info = readJSON(path.join(directory, <span class="tok-s">&#x27;compiler/contract-info.json&#x27;</span>));
-  <span class="tok-k">if</span> (packageDigest !== info.entrypointDigestSha256)
-    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Generated JavaScript differs from its compiler manifest.&#x27;</span>);
-  <span class="tok-k">for</span> (<span class="tok-k">const</span> [file, expected] <span class="tok-k">of</span> Object.entries(expectedAssets)) {
-    <span class="tok-k">if</span> (sha256(readFileSync(path.join(directory, file))) !== expected)
-      <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">`${file}: artifact differs from the verified example`</span>);
-  }
-}
-
-<span class="tok-k">function</span> decodeBoard(state) {
-  <span class="tok-k">if</span> (state == <span class="tok-k">null</span>) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Contract state not found.&#x27;</span>);
-  <span class="tok-k">const</span> board = contract.ledger(state.data);
-  <span class="tok-k">const</span> bytes = Buffer.<span class="tok-k">from</span>(board.current_message);
-  <span class="tok-k">const</span> terminator = bytes.indexOf(<span class="tok-n">0</span>);
-  <span class="tok-k">return</span> {
-    board_status: board.board_status.toString(),
-    current_message: bytes.subarray(<span class="tok-n">0</span>, terminator &lt; <span class="tok-n">0</span> ? bytes.length : terminator).toString(<span class="tok-s">&#x27;utf8&#x27;</span>),
-    author_public_key: Buffer.<span class="tok-k">from</span>(board.author_public_key).toString(<span class="tok-s">&#x27;hex&#x27;</span>),
-  };
-}
-
-<span class="tok-k">function</span> loadReceipt() {
-  <span class="tok-k">const</span> receipt = readJSON(receiptPath);
-  <span class="tok-k">if</span> (receipt.networkId !== <span class="tok-s">&#x27;preprod&#x27;</span> || receipt.packageDigest !== packageDigest)
-    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Deployment receipt belongs to another network or package.&#x27;</span>);
-  <span class="tok-k">return</span> receipt;
-}
-
-<span class="tok-k">async</span> <span class="tok-k">function</span> main() {
-  <span class="tok-k">if</span> (![<span class="tok-s">&#x27;check&#x27;</span>, <span class="tok-s">&#x27;deploy&#x27;</span>, <span class="tok-s">&#x27;read&#x27;</span>, <span class="tok-s">&#x27;post&#x27;</span>, <span class="tok-s">&#x27;clear&#x27;</span>].includes(action))
-    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Usage: node client.mjs check|deploy|read|post &quot;MESSAGE&quot;|clear&#x27;</span>);
-  setNetworkId(<span class="tok-s">&#x27;preprod&#x27;</span>);
-  <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;check&#x27;</span>) {
-    checkAssets();
-    <span class="tok-k">const</span> instance = <span class="tok-k">new</span> contract.Contract(witnesses);
-    <span class="tok-k">const</span> initial = instance.initialState(createConstructorContext({}, <span class="tok-s">&#x27;00&#x27;</span>.repeat(<span class="tok-n">32</span>)));
-    console.log(json({ assets: <span class="tok-s">&#x27;verified&#x27;</span>, initial: decodeBoard(initial.currentContractState) }));
-    <span class="tok-k">return</span>;
-  }
-  <span class="tok-k">const</span> sdk = process.env.MIDNIGHT_SDK_DIR;
-  <span class="tok-k">if</span> (!sdk) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Set MIDNIGHT_SDK_DIR as shown in the walkthrough.&#x27;</span>);
-  <span class="tok-k">const</span> { CONFIG, loadMasterSeed } = <span class="tok-k">await</span> <span class="tok-k">import</span>(pathToFileURL(path.join(sdk, <span class="tok-s">&#x27;src/config.mjs&#x27;</span>)).href);
-  <span class="tok-k">if</span> (CONFIG.networkId !== <span class="tok-s">&#x27;preprod&#x27;</span> || CONFIG.proofServer !== <span class="tok-s">&#x27;http://127.0.0.1:6300&#x27;</span>)
-    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;This client requires the documented preprod configuration.&#x27;</span>);
-  <span class="tok-k">const</span> publicDataProvider = indexerPublicDataProvider(CONFIG.indexer, CONFIG.indexerWS);
-  <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;read&#x27;</span>) {
-    <span class="tok-k">const</span> { contractAddress } = loadReceipt();
-    console.log(json(decodeBoard(<span class="tok-k">await</span> publicDataProvider.queryContractState(contractAddress))));
-    <span class="tok-k">return</span>;
-  }
-  checkAssets();
-  <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;deploy&#x27;</span> &amp;&amp; existsSync(receiptPath))
-    <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;This folder already records a deployment. Use read, post, or clear.&#x27;</span>);
-  <span class="tok-k">const</span> receipt = action === <span class="tok-s">&#x27;deploy&#x27;</span> ? <span class="tok-k">null</span> : loadReceipt();
-  <span class="tok-k">const</span> password = process.env.BOARD_PRIVATE_PASSWORD;
-  <span class="tok-k">if</span> (!password) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Set BOARD_PRIVATE_PASSWORD; use the same password on later runs.&#x27;</span>);
-  <span class="tok-k">let</span> initialPrivateState;
-  <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;deploy&#x27;</span>) {
-    <span class="tok-k">const</span> secretKey = readFileSync(process.env.BOARD_AUTHOR_SECRET_FILE, <span class="tok-s">&#x27;utf8&#x27;</span>).trim();
-    <span class="tok-k">if</span> (!/^[<span class="tok-n">0</span>-9a-f]{<span class="tok-n">64</span>}$/i.test(secretKey)) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Author secret must contain 32 bytes in hex.&#x27;</span>);
-    initialPrivateState = { secretKey };
-  }
-  <span class="tok-k">let</span> message;
-  <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;post&#x27;</span>) {
-    <span class="tok-k">if</span> (process.argv[<span class="tok-n">3</span>] == <span class="tok-k">null</span>) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Supply a message.&#x27;</span>);
-    <span class="tok-k">const</span> input = Buffer.<span class="tok-k">from</span>(process.argv[<span class="tok-n">3</span>], <span class="tok-s">&#x27;utf8&#x27;</span>);
-    <span class="tok-k">if</span> (input.length &gt; <span class="tok-n">64</span> || input.includes(<span class="tok-n">0</span>)) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Message must fit 64 UTF-8 bytes and contain no NUL.&#x27;</span>);
-    message = <span class="tok-k">new</span> Uint8Array(<span class="tok-n">64</span>);
-    message.set(input);
-  }
-  <span class="tok-k">const</span> { buildWallet, waitForUnshieldedAndDust, balances } =
-    <span class="tok-k">await</span> <span class="tok-k">import</span>(pathToFileURL(path.join(sdk, <span class="tok-s">&#x27;src/wallet.mjs&#x27;</span>)).href);
-  <span class="tok-k">const</span> cache = path.join(directory, <span class="tok-s">&#x27;wallet-sync&#x27;</span>);
-  <span class="tok-k">const</span> restored = {};
-  <span class="tok-k">for</span> (<span class="tok-k">const</span> kind <span class="tok-k">of</span> [<span class="tok-s">&#x27;shielded&#x27;</span>, <span class="tok-s">&#x27;dust&#x27;</span>]) {
-    <span class="tok-k">const</span> own = path.join(cache, <span class="tok-s">`${kind}.json`</span>);
-    <span class="tok-k">const</span> original = path.join(CONFIG.secretsDir, <span class="tok-s">&#x27;sync-state&#x27;</span>, <span class="tok-s">`${kind}.json`</span>);
-    <span class="tok-k">const</span> file = existsSync(own) ? own : original;
-    <span class="tok-k">if</span> (existsSync(file)) restored[kind] = readFileSync(file, <span class="tok-s">&#x27;utf8&#x27;</span>);
-  }
-  <span class="tok-k">const</span> ctx = <span class="tok-k">await</span> buildWallet(CONFIG, loadMasterSeed(), restored);
-  <span class="tok-k">try</span> {
-    <span class="tok-k">await</span> waitForUnshieldedAndDust(ctx.wallet, <span class="tok-n">1200000</span>);
-    <span class="tok-k">const</span> funds = <span class="tok-k">await</span> balances(ctx.wallet);
-    <span class="tok-k">if</span> (funds.dustCoins &lt; <span class="tok-n">1</span> || funds.dust &lt;= <span class="tok-n">0n</span>)
-      <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Wallet needs spendable DUST. Complete the wallet funding prerequisite.&#x27;</span>);
-    <span class="tok-k">const</span> walletAddress = ctx.keystore.getBech32Address().asString();
-    <span class="tok-k">if</span> (receipt &amp;&amp; receipt.walletAddress !== walletAddress)
-      <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">&#x27;Use the wallet that created this deployment and private state.&#x27;</span>);
-    <span class="tok-k">const</span> walletProvider = {
-      getCoinPublicKey: () =&gt; ctx.shieldedSecretKeys.coinPublicKey,
-      getEncryptionPublicKey: () =&gt; ctx.shieldedSecretKeys.encryptionPublicKey,
-      <span class="tok-k">async</span> balanceTx(tx, ttl = <span class="tok-k">new</span> Date(Date.now() + <span class="tok-n">3600000</span>)) {
-        <span class="tok-k">const</span> recipe = <span class="tok-k">await</span> ctx.wallet.balanceUnboundTransaction(tx,
-          { shieldedSecretKeys: ctx.shieldedSecretKeys, dustSecretKey: ctx.dustSecretKey }, { ttl });
-        <span class="tok-k">const</span> signed = <span class="tok-k">await</span> ctx.wallet.signRecipe(recipe, payload =&gt; ctx.keystore.signData(payload));
-        <span class="tok-k">return</span> ctx.wallet.finalizeRecipe(signed);
-      },
-      submitTx: tx =&gt; ctx.wallet.submitTransaction(tx),
-    };
-    <span class="tok-k">const</span> zkConfigProvider = <span class="tok-k">new</span> NodeZkConfigProvider(directory);
-    <span class="tok-k">const</span> providers = {
-      privateStateProvider: levelPrivateStateProvider({
-        midnightDbName: path.join(directory, <span class="tok-s">&#x27;private-state&#x27;</span>),
-        privateStateStoreName: <span class="tok-s">&#x27;author&#x27;</span>, signingKeyStoreName: <span class="tok-s">&#x27;maintenance&#x27;</span>,
-        privateStoragePasswordProvider: () =&gt; password,
-        accountId: Buffer.<span class="tok-k">from</span>(ctx.shieldedSecretKeys.coinPublicKey).toString(<span class="tok-s">&#x27;hex&#x27;</span>),
-      }),
-      publicDataProvider, zkConfigProvider,
-      proofProvider: httpClientProofProvider(CONFIG.proofServer, zkConfigProvider),
-      walletProvider, midnightProvider: walletProvider,
-    };
-    <span class="tok-k">const</span> compiledContract = CompiledContract.make(<span class="tok-s">&#x27;BulletinBoard&#x27;</span>, contract.Contract).pipe(
-      CompiledContract.withWitnesses(witnesses),
-      CompiledContract.withCompiledFileAssets(directory),
-    );
-    <span class="tok-k">if</span> (action === <span class="tok-s">&#x27;deploy&#x27;</span>) {
-      <span class="tok-k">const</span> deployed = <span class="tok-k">await</span> deployContract(providers,
-        { compiledContract, privateStateId, initialPrivateState });
-      <span class="tok-k">const</span> result = deployed.deployTxData.public;
-      writeJSON(receiptPath, {
-        networkId: <span class="tok-s">&#x27;preprod&#x27;</span>, contractAddress: result.contractAddress,
-        txId: result.txId, blockHeight: result.blockHeight, status: result.status,
-        packageDigest, walletAddress, assets: expectedAssets,
-      });
-      console.log(result.contractAddress);
-    } <span class="tok-k">else</span> {
-      <span class="tok-k">const</span> deployed = <span class="tok-k">await</span> findDeployedContract(providers, {
-        compiledContract, contractAddress: receipt.contractAddress, privateStateId,
-      });
-      <span class="tok-k">const</span> tx = action === <span class="tok-s">&#x27;post&#x27;</span>
-        ? <span class="tok-k">await</span> deployed.callTx.post_message(message)
-        : <span class="tok-k">await</span> deployed.callTx.clear_message();
-      console.log(json({ status: tx.public.status, txId: tx.public.txId }));
-    }
-  } <span class="tok-k">finally</span> {
-    <span class="tok-k">try</span> {
-      mkdirSync(cache, { recursive: <span class="tok-k">true</span>, mode: 0o700 });
-      writeFileSync(path.join(cache, <span class="tok-s">&#x27;shielded.json&#x27;</span>), <span class="tok-k">await</span> ctx.wallet.shielded.serializeState(), { mode: 0o600 });
-      writeFileSync(path.join(cache, <span class="tok-s">&#x27;dust.json&#x27;</span>), <span class="tok-k">await</span> ctx.wallet.dust.serializeState(), { mode: 0o600 });
-    } <span class="tok-k">finally</span> { <span class="tok-k">await</span> ctx.wallet.stop(); }
-  }
-}
-
-main().<span class="tok-k">catch</span>(error =&gt; { console.error(error.message); process.exitCode = <span class="tok-n">1</span>; });
+<p><code>cabol deploy</code> is now implemented in the installed product. It prints only the confirmed
+contract address to stdout; progress and the recovery operation ID go to stderr. Save that address:</p>
+<pre data-language="bash" id="deploy-command"><code>BOARD_ADDRESS=$(cabol deploy &quot;$BOARD_BUNDLE&quot; --profile board-profile.json \
+  --witness-config board-witnesses.json --timeout 1800) || exit $?
+printf &#x27;%s\n&#x27; &quot;$BOARD_ADDRESS&quot;
 </code></pre>
-</details>
-<p>First check the generated package and all circuit/key files:</p>
-<pre data-language="bash" id="check-command"><code>node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> check
+<p>Use the address only after the command succeeds. CABOL records the network, address, bundle, package
+digest, and receipt in the local registry. It stores private state and recovery material encrypted,
+separately from the build output. Deployment initializes the contract, balances and signs a wallet
+transaction, submits it, and waits for confirmation. Wallet balancing can need proofs; deployment
+itself has no POST/CLEAR circuit proof.</p>
+<p>You can inspect the ABI without opening private providers:</p>
+<pre data-language="bash" id="describe-command"><code>cabol contract &quot;$BOARD_ADDRESS&quot; --describe --package &quot;$BOARD_BUNDLE&quot;
 </code></pre>
-<p>Expect <code>assets: "verified"</code> and a vacant initial board. This is a local file and initialization
-check; the POST and CLEAR below exercise real proving and chain acceptance.</p>
-<details id="author-setup"><summary>Create the author secret and unlock local private-state storage</summary>
-<p>Run the secret-generation block once. It refuses to replace an existing secret. Keep the author secret,
-the private-state database, and its password for later writes. Use a password with at least 16 characters
-and upper/lowercase letters, digits, or symbols from at least three of those groups.</p>
-<pre data-language="bash" id="author-commands"><code>export BOARD_AUTHOR_SECRET_FILE=<span class="tok-s">&quot;$CABOL_ROOT/build/bulletin-board-secrets/author.hex&quot;</span>
-node --input-type=module - &lt;&lt;<span class="tok-s">&#x27;JS&#x27;</span>
-import { randomBytes } from <span class="tok-s">&#x27;node:crypto&#x27;</span>;
-import { mkdirSync, writeFileSync } from <span class="tok-s">&#x27;node:fs&#x27;</span>;
-import path from <span class="tok-s">&#x27;node:path&#x27;</span>;
-const file = process.env.BOARD_AUTHOR_SECRET_FILE;
-mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-writeFileSync(file, randomBytes(<span class="tok-n">32</span>).toString(<span class="tok-s">&#x27;hex&#x27;</span>) + <span class="tok-s">&#x27;\n&#x27;</span>,
-  { mode: 0o600, flag: <span class="tok-s">&#x27;wx&#x27;</span> });
-console.log(<span class="tok-s">&#x27;Created the local author secret.&#x27;</span>);
-JS
-read -r -s -p <span class="tok-s">&#x27;Private-state password: &#x27;</span> BOARD_PRIVATE_PASSWORD
-printf <span class="tok-s">&#x27;\n&#x27;</span>
-export BOARD_PRIVATE_PASSWORD
-</code></pre>
-<p>In a later shell, set the paths again and enter the same password. Do not generate another author secret
-for the existing board. After deployment, the client loads it from encrypted private-state storage.</p>
-</details>
-<p>Start the local proof server if port <code>6300</code> is not already serving the matching version:</p>
-<pre data-language="bash" id="proof-server-command"><code>docker run --detach --name cabol-bulletin-board-proof-server \
-  --publish <span class="tok-n">127</span>.<span class="tok-n">0</span>.<span class="tok-n">0</span>.<span class="tok-n">1</span>:<span class="tok-n">6300</span>:<span class="tok-n">6300</span> --env PORT=<span class="tok-n">6300</span> \
-  midnightntwrk/proof-server:<span class="tok-n">8</span>.<span class="tok-n">0</span>.<span class="tok-n">3</span>@sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab
-timeout <span class="tok-n">180</span> bash -c <span class="tok-s">&#x27;until (echo &gt; /dev/tcp/127.0.0.1/6300) 2&gt;/dev/null; do sleep 2; done&#x27;</span>
-</code></pre>
-<p>Now deploy:</p>
-<pre data-language="bash" id="deploy-command"><code>timeout --kill-after=10s <span class="tok-n">1800</span> node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> deploy
-</code></pre>
-<p>The command prints your new <strong>contract address</strong> after confirmation and saves it with the
-transaction ID, block, and artifact digests in <code>build/bulletin-board/deployment.json</code>.
-The address is the identifier used for subsequent interactions.</p>
-<p>The client assembles a <code>CompiledContract</code> from the generated executor, local witness callback,
-and artifact folder. Midnight.js initializes the ledger state, embeds the verifier keys, creates the
-maintenance authority, balances and signs the transaction, submits it, and waits for confirmation.
-The wallet may need proofs while balancing; deployment itself has no POST/CLEAR circuit proof.</p>
+<p>Description is offline and does not require a wallet, witnesses, or prover. A supplied package is
+also required when the address has no local registry binding. Keep the original bundle: its digest
+and verifier keys must match the deployed contract.</p>
 
 <h2 id="interact">4. Post, read, and clear</h2>
-<p>Use the same build folder and private-state password. Each write uses the saved address; it does not
-deploy another board.</p>
-<h3>Read the empty board</h3>
-<pre data-language="bash" id="read-command"><code>node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> read
-</code></pre><pre data-language="text" id="initial-output"><code>{
-  &quot;board_status&quot;: &quot;0&quot;,
-  &quot;current_message&quot;: &quot;&quot;,
-  &quot;author_public_key&quot;: &quot;0000000000000000000000000000000000000000000000000000000000000000&quot;
-}
+<p>Use the same profile, wallet, state directory, and witness configuration for every write.
+Each command starts a new process and reuses the saved encrypted private state.</p>
+<h3>Read the vacant board</h3>
+<pre data-language="bash" id="read-command"><code>cabol contract &quot;$BOARD_ADDRESS&quot; --read --profile board-profile.json
 </code></pre>
-<p>A read queries the indexer and decodes the public ledger with the generated <code>ledger</code> function.
-It does not unlock the wallet or request a proof.</p>
-<h3>Post a message, then read it back</h3>
-<pre data-language="bash" id="post-command"><code>timeout --kill-after=10s <span class="tok-n">1800</span> node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> post <span class="tok-s">&quot;HELLO FROM CABOL&quot;</span>
-node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> read
+<p>The result contains a <code>ledger</code> array. Each row has <code>sourceName</code>,
+<code>compactName</code>, and a typed <code>value</code>. <code>board_status</code> is
+<code>{"kind":"uint","decimal":"0"}</code>; <code>current_message</code> and
+<code>author_public_key</code> are byte values with <code>hex</code> strings of 128 and 64 zero
+characters. This lossless JSON preserves zeros and large integers. There is no built-in text view.</p>
+<p>Read queries the indexer, checks the deployed verifier keys, and decodes public ledger fields.
+It does not open private providers, unlock a wallet, invoke witnesses, or request a proof.</p>
+<h3>Post a message and read it back</h3>
+<pre data-language="bash" id="post-command"><code>cabol contract &quot;$BOARD_ADDRESS&quot; POST-MESSAGE &quot;HELLO FROM CABOL&quot; \
+  --profile board-profile.json --witness-config board-witnesses.json --timeout 1800
+cabol contract &quot;$BOARD_ADDRESS&quot; --read --profile board-profile.json
 </code></pre>
-<p>Expect <code>SucceedEntirely</code>, then status <code>"1"</code> and your message. The author key is
-a 32-byte hash derived from your secret, so its value differs for each newly generated author secret.</p>
-<p>The client converts the text to UTF-8 and pads it to 64 bytes with zeros. Messages must fit in 64 bytes.
-Midnight.js runs <code>post_message</code> locally, calls the witness, generates a proof, and submits the
-wallet-signed transaction.</p>
-<h3>Try another post while the board is occupied</h3>
-<pre data-language="bash" id="reject-command"><code>timeout --kill-after=10s <span class="tok-n">1800</span> node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> post <span class="tok-s">&quot;SECOND POST&quot;</span>
+<p>After confirmed success, expect status <code>"1"</code>, message bytes beginning
+<code>48454c4c4f2046524f4d204341424f4c</code> and padded to 64 bytes, and a 32-byte derived author key.
+<code>PIC X(64)</code> accepts at most 64 UTF-8 bytes and pads shorter text with zero bytes.
+Longer text is rejected, never truncated. The SDK executes the circuit and witness locally,
+requests the contract proof, then balances, signs, submits, and waits for chain confirmation.</p>
+<h3>Clear as the author and read again</h3>
+<pre data-language="bash" id="clear-command"><code>cabol contract &quot;$BOARD_ADDRESS&quot; CLEAR-MESSAGE \
+  --profile board-profile.json --witness-config board-witnesses.json --timeout 1800
+cabol contract &quot;$BOARD_ADDRESS&quot; --read --profile board-profile.json
 </code></pre>
-<p>Expect <code>BB-POST-001: BOARD IS OCCUPIED</code>. The circuit rejects this attempt before requesting
-a contract proof. The original message remains.</p>
-<h3>Clear as the author, then read again</h3>
-<pre data-language="bash" id="clear-command"><code>timeout --kill-after=10s <span class="tok-n">1800</span> node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> clear
-node <span class="tok-s">&quot;$BOARD_DIR/client.mjs&quot;</span> read
+<p>After confirmed success, the ledger returns to its initial values. CLEAR derives the author key
+from the saved secret and checks it against the public key. A different secret cannot clear the post.
+POST while occupied and CLEAR while vacant are contract rejections (exit 5,
+<code>MIDNIGHT-PRODUCT-REJECT</code>); the CLI redacts the underlying SDK diagnostic.
+Use CABOL commands for writes and decoded reads. A raw HTTP request does not replace the proof,
+witness, wallet-signing, and submission pipeline.</p>
+<details id="troubleshooting"><summary>Recovery and failed steps</summary>
+<p><strong>Timeout or interruption:</strong> the transaction can still be pending. Save the operation ID
+printed on stderr; <code>--json</code> also exposes it in structured results. Reconcile that operation
+before another write. Replace the example value with your saved ID:</p>
+<pre data-language="bash" id="recovery-commands"><code>OPERATION_ID=&#x27;replace-with-the-saved-operation-id&#x27;
+cabol transaction &quot;$OPERATION_ID&quot; status --profile board-profile.json
+cabol transaction &quot;$OPERATION_ID&quot; resume --profile board-profile.json
 </code></pre>
-<p>Expect <code>SucceedEntirely</code>, then the original empty-board output. CLEAR loads the saved author
-secret, derives the key again, and checks it against the public ledger. A different secret is rejected
-with <code>BB-AUTH-001</code>; clearing a vacant board is rejected with <code>BB-CLEAR-001</code>.</p>
-<p>The client uses Midnight.js for writes and decoded reads. <code>curl</code> is useful for raw indexer
-queries, but a write needs the executor, witness, proof, and wallet transaction pipeline.</p>
-<details id="troubleshooting"><summary>If a step fails</summary>
-<p><strong>Missing dependencies:</strong> this guide expects the prepared local SDK and tools. A fresh
-checkout needs those dependencies and wallet setup first. See the <a href="REPORT.html#reproduction-notes">recorded environment</a>.</p>
-<p><strong>Compiler errors:</strong> inspect <code>compile.stderr</code>. The guard permits only the stated
-delegation failure and exact tested source. It rejects every other error or changed execution IR.</p>
-<p><strong>Artifact mismatch:</strong> stop and inspect the circuit/tool versions. The client does not accept
-keys just because files with the right names exist.</p>
-<p><strong>No spendable DUST:</strong> fund and register the preprod wallet using the wallet guide, then wait
-for generation. The client requires an already funded wallet.</p>
-<p><strong>Interrupted submission:</strong> a timed-out SDK call can still be pending on-chain. Check the
-indexer and saved address before retrying; do not assume the timeout means the transaction failed.</p>
-<p><strong>Lost private state:</strong> retain the author secret, database, password, and deployment receipt.
-The database also holds the maintenance signing key. A public read does not require these private values.</p>
-<p>To stop the container started by this guide:</p>
-<pre data-language="bash" id="stop-command"><code>docker stop cabol-bulletin-board-proof-server
-</code></pre>
+<p>Resume observes and reconciles the existing submission; it never submits it again. Unresolved
+operations reserve dependent private state and return exit 7. Public reads remain available. A local
+check or a timeout is not evidence of chain failure.</p>
+<p><strong>Profile or funding failure:</strong> check the selected network, endpoints, tool pins,
+matching local prover, wallet synchronization, and spendable DUST. An invalid explicit profile fails
+without falling back to another network. This walkthrough assumes these services are prepared.</p>
+<p><strong>Invalid package:</strong> run <code>cabol check</code> on the original bundle. Do not replace
+individual key files. The registry and deployed verifier keys must match that bundle.</p>
+<p><strong>Lost state:</strong> restore the same encrypted state directory, storage password, wallet
+identity, and bundle from your protected backups. The address or wallet seed alone cannot recover
+the board author secret. Losing that secret can prevent clearing a posted message. Public reads
+still work with the correct package and network. Keep decrypted backups private.</p>
 </details>
-<details id="versions"><summary>Toolchain versions and references</summary>
-<p>This preprod recipe uses Node.js <code>24.21.0</code>, <code>zkir</code> <code>2.1.0</code>, binary
-serializer <code>@midnight-ntwrk/zkir-v2</code> <code>2.1.1</code>, proof server <code>8.0.3</code>,
-Compact runtime <code>0.16.0</code>, Compact JS <code>2.5.0</code>, Midnight.js <code>4.0.4</code>,
-and wallet facade <code>3.0.0</code>.</p>
-<p>The serializer pin is a JSON compatibility record for the selected upstream format and revision.
-Its environment variable replaces the long CLI option. The historical backend identifier
-<code>official-direct-zkir</code> names the direct route compatible with Midnight's upstream tooling.</p>
+<details id="qualification"><summary>Captured qualification and its limits</summary>
+<p>The captured installed product passed <strong>12 offline</strong> checks, <strong>18 replay</strong>
+checks with real local proofs, and <strong>42 live</strong> devnet checks. The live run recorded
+<strong>five confirmed</strong> transactions and <strong>nine public reads</strong> across this board
+and a separate scalar contract. Those five transactions are not five board transactions: the board
+contributed deploy, POST, and CLEAR; the scalar contract contributed deploy and a state change.
+The controller also recorded <strong>6 mandatory SDK</strong> tests passing.</p>
+<p>This is captured installed-product evidence, not a fresh run of the combined source currently
+being integrated. The reports bind their own source, tool, package, and executable identities.
+Do not relabel them as qualification of a later build. The exact listing above retains the captured
+board source bytes; static checks alone do not qualify a rebuilt product.</p>
+<p>Fresh preprod wallet synchronization ran out of memory; full synchronization and funding remains unverified.
+That attempt did not submit transactions or request proofs. The earlier
+<a href="REPORT.html">historical preprod report</a> remains unchanged and does not qualify this
+installed product on preprod. There is no mainnet compatibility claim.</p>
+<p>Raw evidence:
+<a href="../midnight-product-implementation-2026-10-03/H-installed-offline-devnet-pass.json">offline checks</a>;
+<a href="../midnight-product-implementation-2026-10-03/H-installed-replay-devnet-second-pass.json">real proof replay</a>;
+<a href="../midnight-product-implementation-2026-10-03/H-installed-devnet-first-pass.json">devnet transactions and reads</a>;
+<a href="../midnight-product-implementation-2026-10-03/H-preprod-funding-first-inconclusive.json">preprod limitation</a>.</p>
+</details>
+<details id="versions"><summary>Network identity, version pins, and reference</summary>
 <p>The product profile label <code>devnet</code> maps to the SDK local-ledger identity
 <code>undeployed</code>; <code>preprod</code> maps to <code>preprod</code>. The product labels remain
-the profile and registry network IDs. Each profile requires separate acceptance tests.
-This document does not establish mainnet compilation or deployment compatibility.</p>
-<p>References: <a href="REPORT.html">recorded deployment and proofs</a>;
-<a href="https://docs.midnight.network/guides/deploy-and-operate">Midnight deployment API</a>;
-<a href="https://docs.midnight.network/guides/run-proof-server">local proof server</a>;
-<a href="https://docs.midnight.network/relnotes/network">network endpoints</a>;
-<a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html">COBOL condition names and comments</a>.</p>
+the profile and registry network IDs. Each profile requires separate acceptance.</p>
+<p>The profile pins Node major <code>24</code>, ZKIR <code>2.1.0</code>, Compact runtime
+<code>0.16.0</code>, Compact JS <code>2.5.0</code>, Midnight.js <code>4.0.4</code>, wallet facade
+<code>3.0.0</code>, and proof server <code>8.0.3</code>. CABOL handles serialization and tool identity
+checks. See <a href="../../../USAGE.md">the command reference</a> and
+<a href="../../../docs/DEPLOYMENT.md">deployment guide</a>.</p>
 </details>
-<footer>End-user walkthrough · <a href="REPORT.html">Evidence report</a> ·
-The inline client and shell recipe are documentation examples. See the verification note below for the checks performed.</footer>
-<p class="caption" id="verification-note">Static checks compare the full listing with the source, preserve its contract tokens, parse it with CABOL, check shell syntax, local links and graph accessibility. Desktop/mobile visual QA is unavailable because the authorized preview was blocked; no alternate preview was attempted. External links were not fetched. The manual client has not submitted a fresh deployment or call. The linked report preserves the earlier chain evidence.</p>
+<footer>End-user walkthrough · <a href="REPORT.html">Historical evidence report</a></footer>
+<p class="caption" id="verification-note">Static checks compare the full listing with the source,
+preserve its contract tokens, parse it with an existing CABOL executable, and check shell syntax,
+local links, witness mapping, and graph accessibility. That executable was not rebuilt at this
+documentation commit. These checks do not execute the recipe or establish new live acceptance.
+Desktop/mobile visual QA is unavailable because the authorized preview was blocked; no alternate
+preview was attempted. External links were not fetched.</p>
 </main></body></html>
