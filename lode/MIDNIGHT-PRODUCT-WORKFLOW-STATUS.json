@@ -6,7 +6,7 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: HA-01 report validation integrated and independently accepted; 21 composed tests pass with unchanged deadlines; isolated acceptance profiles/scenarios/services prepared and statically checked; fresh 109-item source-gap audit active; native and live gates remain held under high host load",
+  "previousGoalTurn": "progress: two fresh integration findings fixed with paired source/CLI and durable transaction controls; user-approved five existing-test corrections applied; 83/83 transaction,16/16bridge,6/6source,4/4Make pass. Acceptance v2 and mandatory six-test SDK helper integrated; fresh reviews and compatibility wiring next. Native/default and installed/proof/live gates remain pending under high host load.",
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -37,7 +37,8 @@
       "branch": "midnight/product-runtime-20261003",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-runtime-20261003",
       "workOrder": "lode/midnight-product-work-orders/D-runtime.json",
-      "evidence": "REVIEW-D-E-F-H-3 ACCEPT at e41915b33, closes SDK devnet network mapping. Independent runtime56 + F48 + E23 + H11 =138 tests, zero skips; actual composed SDK deployment/dry-ledger cross-network controls pass. Native/default closure and live proof/chain gates remain pending."
+      "evidence": "REVIEW-D-E-F-H-3 ACCEPT at e41915b33, closes SDK devnet network mapping. Independent runtime56 + F48 + E23 + H11 =138 tests, zero skips; actual composed SDK deployment/dry-ledger cross-network controls pass. Native/default closure and live proof/chain gates remain pending.",
+      "followup": "Local outcome author3be2e5787 and handoff4103ffd1a integrated. User explicitly approved all five proposed old-test corrections; applied in f07ae48c6. Focused composed83/83 pass, zero skips in71.868s. Fresh review required."
     },
     "E": {
       "status": "review-accepted-install-live-pending",
@@ -64,11 +65,12 @@
       "agent": "/root/implement_installed",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-installed-20261003",
       "workOrder": "lode/midnight-product-work-orders/H-installed-runtime.json",
-      "evidence": "Core D/E/F/H composition ACCEPT. REVIEW-H-ACCEPTANCE-2 ACCEPT at2851281b8 closes H-ACCEPTANCE-1: independent 21/21 tests in104.113s; all12 prior malformed reports rejected, complete valid controls pass. Shared v1 validator checks both prerequisite admission and final publication. Author first full-run noisy mock failure remains unexplained; independent full suite passed unchanged. Final native/default closure and actual installed/proof/live gates remain pending."
+      "evidence": "Core D/E/F/H composition ACCEPT. REVIEW-H-ACCEPTANCE-2 ACCEPT at2851281b8 closes H-ACCEPTANCE-1: independent 21/21 tests in104.113s; all12 prior malformed reports rejected, complete valid controls pass. Shared v1 validator checks both prerequisite admission and final publication. Author first full-run noisy mock failure remains unexplained; independent full suite passed unchanged. Final native/default closure and actual installed/proof/live gates remain pending.",
+      "followup": "Version2 acceptance driver e6a9c65dd/c67df9fc2 and six-test mandatory SDK helper9314916f1/7da98886d integrated. Author helper9/9 pass; prior five-test helper composed31-run26pass5errors preserved. No actual installed/SDK gate execution; fresh complete35-test review required."
     }
   },
   "gates": {
-    "unit": "All scoped source reviews accepted. D/E/F/H independently138 tests pass; shared schema30/30 and acceptance-driver/Make21/21 pass with no skipped tests. Full serial product aggregate has not been run.",
+    "unit": "Prior scoped reviews remain accepted at their named pins. New integration fixes and acceptance-v2/SDK gate await fresh review. Controller focused source6/6,bridge16/16,transaction83/83,Make4/4 and PythonCLI pass, zero skips. Full serial product aggregate has not run.",
     "install": "partial only: earlier runtime native/SDK closure passed; final compiler/runtime split closure and outside-checkout command gates pending",
     "replay": "not-run",
     "devnet": "not-run",
@@ -76,10 +78,10 @@
     "mainnet": "not-run"
   },
   "next": [
-    "finish fresh exact109-item audit for remaining source gaps and execution requirements; preserve both raw audits",
-    "schedule final native/default Nix build after host contention drops; no unrelated process signals",
-    "run installed board/scalar offline compile/check, local proof replay, devnet and preprod serially; resolve wallet references and verify funding before live submission",
-    "run focused legacy compatibility gates and final walkthrough recipe after installed/live acceptance; final review and integration without push"
+    "fresh independent review of source eligibility, local outcome bridge/protocol/test corrections and acceptance-v2/SDK/Make integration",
+    "finish explicit small-job focused managed/Midnight/Cardano/LSP compatibility wiring without running heavy gates under current load",
+    "build final native/default Nix closure after host contention drops; run outside-checkout installed offline, SDK, proof, devnet and funding-first preprod gates sequentially",
+    "update supported four-step walkthrough after qualification; exact109 final audit and integrate without push"
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -88,10 +90,10 @@
     "no pushes"
   ],
   "controller": {
-    "status": "source-review-accepted-packaging-gates-pending",
-    "evidence": "REVIEW-B-CONTROLLER-4 ACCEPT at12d6006aa; scoped compiler/package/bridge compatibility tests pass. REVIEW-H-ACCEPTANCE-2 ACCEPT at2851281b8 includes controller Make argument transport and gate wiring. Default Nix derivation evaluated; final native closure, aggregate compatibility and installed/live acceptance remain pending."
+    "status": "followup-source-review-pending",
+    "evidence": "INTEGRATION-01 fixed in64fd0b94e with offline native candidate eligibility and located input diagnostic; INTEGRATION-02 runtime3be2e5787 + bridge/protocolf07ae48c6 preserve local provenance and exits. Fresh independent review required; prior accepted source pins do not qualify these changes."
   },
-  "sourceHead": "2851281b8",
+  "sourceHead": "865ffbd99",
   "schemaExamples": {
     "status": "review-accepted",
     "sourceCommit": "17f2e86fd",
@@ -103,19 +105,58 @@
     "evidence": "Exact A-H taskBaseCommit from branch-creation reflogs, recorded after dispatch with honest provenance. Shared baseline/freeze remain distinct."
   },
   "acceptanceTargets": {
-    "status": "review-accepted-execution-pending",
+    "status": "v2-and-sdk-followup-review-pending",
     "commit": "87bddd35a",
     "evidence": "Self-documenting serial schema/mock/install/replay/devnet/preprod/verify targets with wall deadlines and safe environment path transport. Independent second H review accepts driver and Make wiring, 21/21 tests; complete v1 report validation closes the prerequisite finding. Actual installed/proof/live gates remain pending."
   },
   "nixEvaluation": {
-    "status": "partial",
+    "status": "stale-source-pin-re-evaluation-required",
     "compilerDerivation": "/nix/store/0z4cr120ccpv8l711b8h9nc8x262xkk9-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
-    "evidence": "Full defaultcompiler flakeevaluation offline passed inside120s. Subsequent runtime.dependencies flakeevaluation90s timedout under renewed contention; no build qualification. Parse of cabol/runtime/flake expressions passed."
+    "evidence": "Full defaultcompiler flakeevaluation offline passed inside120s. Subsequent runtime.dependencies flakeevaluation90s timedout under renewed contention; no build qualification. Parse of cabol/runtime/flake expressions passed. Runtime and compiler sources changed after this evaluation; this derivation is not a final source pin."
   },
   "acceptanceSetup": {
     "status": "prepared-static-checks-pass",
     "directory": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003",
     "evidence": "Two profiles match installed ZKIR bytes and runtime profile validation. Witness mappings and scenario structure pass offline checks. Isolated loopback-port compose configuration passes docker compose config --quiet. New directories0700/files0600. Wallet seed references remain unresolved; no wallet sync, proof service, service startup or transaction was performed.",
     "secrets": "Private values remain outside the repository and are not recorded here."
+  },
+  "integrationReview": {
+    "verdict": "REVISE",
+    "sourcePin": "3f4e054dd930ec1de481a0e7f41c9ea00981d316",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-1.json",
+    "sha256": "f960ff123bccc72aa8dc04a5454bfeb754203c2560dde4d7e5db04b6db41b811",
+    "findings": [
+      "INTEGRATION-01",
+      "INTEGRATION-02"
+    ],
+    "status": "fixes implemented; fresh reviews pending"
+  },
+  "checklistAudit2": {
+    "sourcePin": "2851281b8",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-2.json",
+    "sha256": "ee9acacc7dc8752c6a08559fcbeb62e773c890606d0c566fe912dda0ef2d31a9",
+    "counts": {
+      "scopedEvidence": 70,
+      "lateLaneProcess": 2,
+      "requirementsAcrossSevenSourceGaps": 15,
+      "executionOnly": 18,
+      "deferredDocumentation": 2,
+      "conditional": 2
+    },
+    "total": 109,
+    "laterFixesAccepted": false
+  },
+  "verificationFollowup": {
+    "source": {
+      "red": "6 cases,5pass1fail; blocked native source accepted before fix",
+      "green": "6/6 in0.23s with60s outer bound; prior30s attempt timed out without output"
+    },
+    "bridge": {
+      "red": "16cases,15pass1fail in3.01s",
+      "green": "16/16 in2.70s"
+    },
+    "transaction": "83/83,zero skips/failures/cancellations in71.868s; immutable old native SDK closure only scoped source dependency evidence, not final install",
+    "make": "4/4 in5.56s",
+    "cli": "Python matrix passed including blocked compile with invalid profile returnsINPUT2 and supported counterpart returnsENVIRONMENT4; no real keys/providers"
   }
 }

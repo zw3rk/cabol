@@ -90,6 +90,26 @@ full-suite test failure remains unexplained; the independent full suite passed
 with unchanged deadlines. These are source and mock checks, not installed,
 proof, or live-chain acceptance.
 
+A later full integration review (`REVIEW-INTEGRATION-1.json`) found two
+source gaps: native circuit eligibility was absent from source checking, and
+local transaction failures could become chain-failure claims on status/resume.
+The fixes are committed and await fresh independent review. Source eligibility
+has paired blocked/supported/pure controls (6/6) and the CLI checks pass.
+Transaction and recovery checks pass 83/83; bridge checks pass 16/16. The user
+approved the five existing-test corrections before they were applied. Real
+chain failures retain exit 6; unsent cancellation and transport failures use
+exit 4 without a fabricated chain receipt.
+
+The acceptance report is now version 2. Its driver covers bare deployment
+stdout, later-process status/repeated resume, relocation, failed rebuild,
+exact-byte reads, post-proof bundle checking and nonempty rejection. A mandatory
+six-test SDK gate is wired after installed bundle creation. These additions
+await independent review and actual installed execution. The helper's nine
+mock tests and Make's four transport checks pass. An earlier combined mock run
+had five errors; its raw evidence and unchanged deadlines are preserved. The
+109-item second audit remains pinned to its original source and does not accept
+later fixes retroactively.
+
 The walkthrough source listing, naming explanation, and privacy graph are
 present. The four-step product recipe waits for installed and live acceptance;
 its current manual recipe is dated historical evidence. No new deployment
