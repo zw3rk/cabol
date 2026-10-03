@@ -1,10 +1,11 @@
 (library
  (name cabol_cps)
  (public_name cabol.cps)
- (libraries cabol.common cabol.validation str zarith)
+ (libraries cabol.common cabol.validation cabol.family_datums str zarith)
  (modules
   cps_ast
   cps_pp
+  datum_schema
   desugar
   transform
   transform_context
