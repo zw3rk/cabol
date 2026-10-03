@@ -52,6 +52,38 @@ async function boundBytes(root, path) {
   } finally { await file.close(); }
 }
 
+/** SDK-compatible structural provider. The SDK's createProverKey,
+ * createVerifierKey and createZKIR are identity functions over Uint8Array;
+ * keeping this provider structural avoids loading SDKs for offline metadata. */
+function boundZkProvider(bytes, circuits) {
+  const allowed = new Set(circuits.filter((c) => c.class === 'provable').map((c) => c.compactName));
+  const copy = (circuitId, directory, extension) => {
+    if (typeof circuitId !== 'string' || !allowed.has(circuitId)) fail('PACKAGE');
+    const value = bytes.get(`${directory}/${circuitId}.${extension}`);
+    if (!value) fail('PACKAGE');
+    return new Uint8Array(value);
+  };
+  const provider = Object.freeze({
+    async getProverKey(id) { return copy(id, 'keys', 'prover'); },
+    async getVerifierKey(id) { return copy(id, 'keys', 'verifier'); },
+    async getZKIR(id) { return copy(id, 'zkir', 'bzkir'); },
+    async get(id) {
+      return { circuitId: id, proverKey: await provider.getProverKey(id),
+        verifierKey: await provider.getVerifierKey(id), zkir: await provider.getZKIR(id) };
+    },
+    async getVerifierKeys(ids) {
+      if (!Array.isArray(ids)) fail('PACKAGE');
+      return Promise.all(ids.map(async (id) => [id, await provider.getVerifierKey(id)]));
+    },
+    asKeyMaterialProvider() { return provider; },
+  });
+  return provider;
+}
+function freeze(value) {
+  if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); }
+  return value;
+}
+
 /** Only rebind the authoritative OCaml descriptor to exact bytes. The OCaml
  * checker owns semantic acceptance and executor reproduction before this call. */
 export async function loadCheckedContract({ validatedBundle }) {
@@ -59,7 +91,7 @@ export async function loadCheckedContract({ validatedBundle }) {
     const b = structuredClone(validatedBundle);
     if (b?.format !== 'cabol-midnight-validated-bundle' || b.version !== 1 ||
         typeof b.root !== 'string' || !isAbsolute(b.root) ||
-        !/^[a-f0-9]{64}$/.test(b.packageDigest) || !Array.isArray(b.files)) fail('PACKAGE');
+        !/^[a-f0-9]{64}$/.test(b.packageDigest) || !Array.isArray(b.files) || !Array.isArray(b.circuits)) fail('PACKAGE');
     const root = await realpath(b.root);
     if (root !== b.root || !(await lstat(root)).isDirectory()) fail('PACKAGE');
     const manifestBytes = await boundBytes(root, 'manifest.json');
@@ -85,6 +117,7 @@ export async function loadCheckedContract({ validatedBundle }) {
     sources.set(url.href, bytes.get('contract/index.js'));
     let module;
     try { module = await import(url.href); } finally { sources.delete(url.href); }
-    return { module, abi, root, packageDigest: b.packageDigest, circuits: b.circuits };
+    return Object.freeze({ module, abi, root, packageDigest: b.packageDigest,
+      circuits: freeze(b.circuits), zkConfigProvider: boundZkProvider(bytes, b.circuits) });
   } catch { fail('PACKAGE'); }
 }
