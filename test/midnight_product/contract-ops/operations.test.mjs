@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { call, checkedCall, prepareSdkCall } from '../../../runtime/midnight/call.mjs';
 import { read, verifyDeployedIdentity } from '../../../runtime/midnight/read.mjs';
 import { describe } from '../../../runtime/midnight/describe.mjs';
-import { prove, checkScenarios } from '../../../runtime/midnight/prove.mjs';
+import { prove, checkScenarios, assertProofConstructor } from '../../../runtime/midnight/prove.mjs';
 import { createPrivateStore } from '../../../runtime/midnight/private-state.mjs';
 import { reconcileOperation } from '../../../runtime/midnight/transactions.mjs';
 import { fail } from '../../../runtime/midnight/config.mjs';
@@ -195,4 +195,25 @@ test('state-changing real witness is isolated and its actual replay state remain
   assert.equal(replay.initialPrivateState.counter, 0n);
   assert.equal(replay.calls[0].nextPrivateState.counter, 1n);
   assert.equal(replay.calls[1].nextPrivateState.counter, 2n);
+});
+
+
+test('only an isolated constructor with one deploy and zero proof-bearing actions may erase proofs', () => {
+  class ContractDeploy {}
+  const valid = () => ({ intents: new Map([[1, { actions: [new ContractDeploy()] }]]) });
+  assert.doesNotThrow(() => assertProofConstructor({ transaction: valid(), ContractDeploy }));
+  for (const change of [
+    (tx) => tx.intents.get(1).actions.push({ proof: 'call' }),
+    (tx) => { tx.intents.get(1).actions = [{ proof: 'call' }]; },
+    (tx) => tx.intents.set(2, { actions: [new ContractDeploy()] }),
+    (tx) => { tx.guaranteedOffer = {}; },
+    (tx) => { tx.fallibleOffer = new Map([[1, {}]]); },
+    (tx) => { tx.rewards = {}; },
+    (tx) => { tx.intents.get(1).guaranteedUnshieldedOffer = {}; },
+    (tx) => { tx.intents.get(1).fallibleUnshieldedOffer = {}; },
+    (tx) => { tx.intents.get(1).dustActions = {}; },
+  ]) {
+    const transaction = valid(); change(transaction);
+    assert.throws(() => assertProofConstructor({ transaction, ContractDeploy }), { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
+  }
 });

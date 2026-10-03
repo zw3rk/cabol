@@ -39,6 +39,17 @@ export function checkScenarios({ value, loaded }) {
   });
 }
 
+/** Only a constructor with no proof obligations may seed the dry ledger.
+ * Ledger-v8 Transaction.eraseProofs removes binding/proofs. Applying it to a
+ * call would bypass the proof gate, so reject every action except one deploy. */
+export function assertProofConstructor({ transaction, ContractDeploy }) {
+  const intents = [...(transaction.intents?.values() ?? [])];
+  if (transaction.guaranteedOffer || transaction.fallibleOffer?.size || transaction.rewards ||
+      intents.length !== 1 || intents[0].actions.length !== 1 ||
+      !(intents[0].actions[0] instanceof ContractDeploy) ||
+      intents[0].guaranteedUnshieldedOffer || intents[0].fallibleUnshieldedOffer || intents[0].dustActions) fail('PACKAGE');
+}
+
 /** Real public pinned SDK APIs: isolated constructor and sequential calls. The
  * ledger verifies contract proofs; no wallet balancing, signing or submission.
  * Disabling balancing/signatures here is specific to explicit dry proof checks. */
@@ -69,11 +80,7 @@ export async function createProofSession({ loaded, witnesses, initialPrivateStat
     chain = next;
   }
   const constructorTx = deployment.private.unprovenTx;
-  const intents = [...(constructorTx.intents?.values() ?? [])];
-  if (constructorTx.guaranteedOffer || constructorTx.fallibleOffer?.size || constructorTx.rewards ||
-      intents.length !== 1 || intents[0].actions.length !== 1 ||
-      !(intents[0].actions[0] instanceof ledger.ContractDeploy) ||
-      intents[0].guaranteedUnshieldedOffer || intents[0].fallibleUnshieldedOffer || intents[0].dustActions) fail('PACKAGE');
+  assertProofConstructor({ transaction: constructorTx, ContractDeploy: ledger.ContractDeploy });
   // Constructor-only setup has no proof obligations. Erase its absent proofs
   // to install the isolated public state; call proofs are never erased.
   verifyAndApply(constructorTx.eraseProofs());
