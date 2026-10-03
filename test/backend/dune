@@ -170,3 +170,12 @@
  (name reg_D4_tails_to_guard)
  (modules reg_D4_tails_to_guard residual_sc_fragment_testable)
  (libraries cabol.backend cabol.cps cabol.common ounit2))
+
+; S-C gap01: value-level tests for the additive substrate combinators
+; (leaf_term / bound_int_at_least / bound_int_greater_than /
+; bounded_authorized_signer_count_at_least_bound{,_in_context}).
+(test
+ (name test_sc_gap_combinators)
+ (modules test_sc_gap_combinators)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+            ounit2))

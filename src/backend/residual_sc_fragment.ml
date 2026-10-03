@@ -780,6 +780,57 @@ let unit_success ~scope ~site =
       (* A bare unit halt reads no context, so it needs no purpose gate. *)
       decoded_context = None }
 
+(* Whether a supplied term mentions [name] at all. [reserve_term_names]
+   already walks every binder and variable reference a CPS term contains, so
+   collecting its result answers the membership question without a second
+   walker. A let-bound name counts: this predicate only ever decides the
+   fail-closed direction (record the S-02 obligation), and a term that
+   shadows the context variable with its own binder is refused by finalization
+   rather than silently treated as context-free. *)
+let term_mentions_var name (term : C.term) =
+  let reserved = Hashtbl.create 16 in
+  reserve_term_names reserved term;
+  Hashtbl.mem reserved name
+
+(** S-C gap01: the leaf-fragment constructor. Wrap a frontend-lowered
+    predicate leg — a CPS term the language frontend built with its own
+    walkers — into a {!fragment} so it can compose with this module's legs in
+    one program body: hand it as the [success] / [body] result of any other
+    entry point ({!signer_present}, {!validity_starts_at_or_after},
+    {!declare_purpose}, the datum/redeemer binders, ...), or continue it with
+    {!unit_success}. This is the seam the W1 lanes recorded as their mixing
+    wall (V-P: "exposing a fragment-from-term seam ... would let a later lane
+    wire composition"; V-A: "a lane-V-A leaf fragment constructor").
+
+    Contracts:
+
+    - [term] must satisfy the same [No_fields] invariant every composing
+      constructor enforces; it is validated here, before anything composes.
+    - The [site] is retained as source-map evidence for the leg (like
+      {!unit_success}, no generated binder of its own).
+    - The leaf introduces no purpose gate of its own: it is a leg, not a
+      program. If [term] mentions [context_var] the leaf records the S-02
+      context obligation, so finalizing it without any gating leg raises
+      [A4G-E-UNGATED-CONTEXT] at {!term} — a context-reading program with no
+      declared purpose must not emit. Compose the leaf under a leg that
+      records a gate (the outermost guard wins) or under an explicit
+      {!declare_purpose}. A term that reads no context finalizes like
+      {!unit_success}. *)
+let leaf_term ~scope ~context_var ~site ~(term : C.term) =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_no_fields_term term in
+  Ok
+    { scope;
+      body = term;
+      evidence = [ { name = site.stable_name; loc = site.loc; use_site = false } ];
+      generated_names = [];
+      owner = None;
+      spending_guard = None;
+      decoded_context =
+        (if term_mentions_var context_var term then Some context_var else None) }
+
 type signer_present_core_names = {
   signer_null_k : string;
   signer_is_nil : string;
@@ -2896,6 +2947,49 @@ let bound_int_equal ~scope ~context_var ~left_var ~right ~site ~reject ~success 
        (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
           ~equal ~reject ~success C.PEq))
 
+(** S-C gap01 (R-K follow-up): accept iff a bound integer is at least the
+    right operand — [left >= right], where [right] is a residual literal or
+    another bound variable. Neither side is required to be known at compile
+    time, so payload compares like [redeemer amount >= datum minimum] are
+    expressible. Equality accepts. Rejects with [reject] otherwise. *)
+let bound_int_at_least ~scope ~context_var ~left_var ~right ~site ~reject
+    ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_context left_var in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let* at_least_k = fresh b ~role:"bound_int_at_least_k" ~index:0 site in
+  let* at_least = fresh b ~role:"bound_int_at_least" ~index:0 site in
+  (* [left >= right] is [right <= left]; the primop order encodes the flip. *)
+  let right_term =
+    match right with `Literal n -> i sp n | `Bound name -> v sp name
+  in
+  Ok
+    (finish b
+       (compare_bound_core ~sp ~left:right_term ~right:(v sp left_var)
+          ~equal_k:at_least_k ~equal:at_least ~reject ~success C.PLte))
+
+(** S-C gap01 (R-K follow-up): the strict twin of {!bound_int_at_least} —
+    accept iff [left > right]. Equality rejects. *)
+let bound_int_greater_than ~scope ~context_var ~left_var ~right ~site ~reject
+    ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_context left_var in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let* greater_k =
+    fresh b ~role:"bound_int_greater_than_k" ~index:0 site
+  in
+  let* greater = fresh b ~role:"bound_int_greater_than" ~index:0 site in
+  (* [left > right] is [right < left]; the primop order encodes the flip. *)
+  let right_term =
+    match right with `Literal n -> i sp n | `Bound name -> v sp name
+  in
+  Ok
+    (finish b
+       (compare_bound_core ~sp ~left:right_term ~right:(v sp left_var)
+          ~equal_k:greater_k ~equal:greater ~reject ~success C.PLt))
+
 (** Accept iff a bound integer lies inside an inclusive, arbitrary-precision
     range. Keep both comparisons residual: the value is supplied by the
     transaction, while the declared bounds remain exact [Z.t] constants in
@@ -3791,7 +3885,7 @@ type bounded_authorized_signer_count_core_terms = {
 }
 
 let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
-    ~threshold_sp ~overflow_sp ~authorized ~threshold ~bound ~reject
+    ~threshold_sp ~overflow_sp ~authorized ~threshold_term ~bound ~reject
     ~overflow_reject ~success:(success : fragment) ~signatories_data
     (names : bounded_authorized_signer_count_core_names) :
     (bounded_authorized_signer_count_core_terms, error) result =
@@ -3854,7 +3948,7 @@ let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
       (Cps_builder.if_ threshold_sp (v threshold_sp threshold_result)
          success.body (Cps_builder.error threshold_sp reject))
       (Cps_builder.prim threshold_sp C.PLte
-         [ i threshold_sp threshold; v threshold_sp final_count ]
+         [ threshold_term; v threshold_sp final_count ]
          threshold_result_k)
   in
   (* One recursive walk over the authorized axis.  Its inner walk asks
@@ -4251,7 +4345,8 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
     in
     let* core_terms =
       bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp
-        ~sum_sp ~threshold_sp ~overflow_sp ~authorized ~threshold
+        ~sum_sp ~threshold_sp ~overflow_sp ~authorized
+        ~threshold_term:(i threshold_sp threshold)
         ~bound ~reject ~overflow_reject ~success
         ~signatories_data:sig_data names
     in
@@ -4414,7 +4509,8 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
     let* core_terms =
       bounded_authorized_signer_count_at_least_core
         ~loop_sp ~member_sp ~sum_sp ~threshold_sp ~overflow_sp ~authorized
-        ~threshold ~bound ~reject ~overflow_reject ~success
+        ~threshold_term:(i threshold_sp threshold)
+        ~bound ~reject ~overflow_reject ~success
         ~signatories_data:context.raw_signatories names
     in
     let body =
@@ -4422,6 +4518,426 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
         core_terms.threshold_body core_terms.validation
     in
     Ok (finish ~owner:(Some context.owner) b body)
+
+(* S-C gap01: a live CountUnique threshold must not be negative — a negative
+   [threshold <= count] is trivially true and would accept with no authorized
+   signer at all. The same runtime guard the paid-bound legs apply to their
+   live minimum, hoisted before the count walk; a negative live threshold
+   rejects with the leg's own reject message. *)
+let threshold_nonnegative_guard b ~threshold_var ~site ~reject body =
+  let sp = span site in
+  let* nonnegative_k =
+    fresh b ~role:"authorized_threshold_nonnegative_k" ~index:0 site
+  in
+  let* nonnegative =
+    fresh b ~role:"authorized_threshold_nonnegative" ~index:0 site
+  in
+  Ok
+    (Cps_builder.letcont sp nonnegative_k [ nonnegative ]
+       (Cps_builder.if_ sp (v sp nonnegative) body
+          (Cps_builder.error sp reject))
+       (Cps_builder.prim sp C.PLte [ i sp 0; v sp threshold_var ]
+          nonnegative_k))
+
+(** S-C gap01 (R-P follow-up): {!bounded_authorized_signer_count_at_least}
+    with the CountUnique threshold read from a bound variable holding a
+    decoded integer (e.g. a redeemer field), instead of a compile-time
+    constant. One compiled program now enforces whatever threshold the
+    transaction supplies.
+
+    There is no compile-time range to check, so the two live failure modes
+    are handled at run time, fail closed: a negative live threshold rejects
+    with [reject] (a negative [threshold <= count] would be trivially true
+    and accept with no authorized signer present), and a live threshold above
+    the authorized cardinality is simply never satisfied — the count can
+    never exceed {!validate_authorized}'s distinct-key cardinality. *)
+let[@warning "-16"] bounded_authorized_signer_count_at_least_bound ~scope
+    ~context_var ~authorized ~threshold_var ?max_signatories ~loop_site
+    ~membership_site ~sum_site ~threshold_site ~overflow_site ~reject
+    ~overflow_reject ~success =
+  let* () = validate_message "reject" reject in
+  let* () = validate_message "overflow" overflow_reject in
+  let* () = validate_scope scope in
+  let* () = validate_context threshold_var in
+  let* () = validate_authorized authorized in
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
+      ~label:"max_signatories" ~minimum:0 max_signatories
+  in
+  let* b =
+    builder ~scope ~context_var ~success
+      [ loop_site; membership_site; sum_site; threshold_site; overflow_site ]
+  in
+  let loop_sp = span loop_site in
+  let member_sp = span membership_site in
+  let sum_sp = span sum_site in
+  let threshold_sp = span threshold_site in
+  let overflow_sp = span overflow_site in
+  let* signatories = fresh b ~role:"signers_list" ~index:0 loop_site in
+  let* threshold_k =
+    fresh b ~role:"authorized_threshold_k" ~index:0 threshold_site
+  in
+  let* final_count =
+    fresh b ~role:"authorized_final_count" ~index:0 threshold_site
+  in
+  let* threshold_result_k =
+    fresh b ~role:"authorized_threshold_result_k" ~index:0 threshold_site
+  in
+  let* threshold_result =
+    fresh b ~role:"authorized_threshold_result" ~index:0 threshold_site
+  in
+  let* auth_loop = fresh b ~role:"authorized_loop" ~index:0 loop_site in
+  let* auth_self =
+    fresh b ~role:"authorized_loop_self" ~index:0 loop_site
+  in
+  let* auth_xs = fresh b ~role:"authorized_loop_xs" ~index:0 loop_site in
+  let* count = fresh b ~role:"authorized_loop_count" ~index:0 sum_site in
+  let* auth_null_k =
+    fresh b ~role:"authorized_null_k" ~index:0 loop_site
+  in
+  let* auth_nil =
+    fresh b ~role:"authorized_is_nil" ~index:0 loop_site
+  in
+  let* auth_head_k =
+    fresh b ~role:"authorized_head_k" ~index:0 loop_site
+  in
+  let* auth_head_data =
+    fresh b ~role:"authorized_head_data" ~index:0 loop_site
+  in
+  let* needle_k =
+    fresh b ~role:"authorized_unb_k" ~index:0 membership_site
+  in
+  let* needle = fresh b ~role:"authorized_key" ~index:0 membership_site in
+  let* found_k =
+    fresh b ~role:"membership_found_k" ~index:0 membership_site
+  in
+  let* found = fresh b ~role:"membership_found" ~index:0 membership_site in
+  let* add_k =
+    fresh b ~role:"authorized_sum_add_k" ~index:0 sum_site
+  in
+  let* incremented =
+    fresh b ~role:"authorized_sum_incremented" ~index:0 sum_site
+  in
+  let* next_count_k =
+    fresh b ~role:"authorized_sum_next_k" ~index:0 sum_site
+  in
+  let* next_count =
+    fresh b ~role:"authorized_sum_next" ~index:0 sum_site
+  in
+  let* auth_tail_k =
+    fresh b ~role:"authorized_tail_runtime_k" ~index:0 loop_site
+  in
+  let* auth_tail =
+    fresh b ~role:"authorized_tail_runtime" ~index:0 loop_site
+  in
+  let* member_loop =
+    fresh b ~role:"membership_loop" ~index:0 membership_site
+  in
+  let* member_self =
+    fresh b ~role:"membership_loop_self" ~index:0 membership_site
+  in
+  let* member_xs =
+    fresh b ~role:"membership_loop_xs" ~index:0 membership_site
+  in
+  let* member_null_k =
+    fresh b ~role:"membership_null_k" ~index:0 membership_site
+  in
+  let* member_nil =
+    fresh b ~role:"membership_is_nil" ~index:0 membership_site
+  in
+  let* member_head_k =
+    fresh b ~role:"membership_head_k" ~index:0 membership_site
+  in
+  let* member_head_data =
+    fresh b ~role:"membership_head_data" ~index:0 membership_site
+  in
+  let* actual_k =
+    fresh b ~role:"membership_unb_k" ~index:0 membership_site
+  in
+  let* actual =
+    fresh b ~role:"membership_actual" ~index:0 membership_site
+  in
+  let* equal_k =
+    fresh b ~role:"membership_equals_k" ~index:0 membership_site
+  in
+  let* equal =
+    fresh b ~role:"membership_equal" ~index:0 membership_site
+  in
+  let* member_tail_k =
+    fresh b ~role:"membership_tail_k" ~index:0 membership_site
+  in
+  let* member_tail =
+    fresh b ~role:"membership_tail" ~index:0 membership_site
+  in
+  let* authorized_ready_k =
+    fresh b ~role:"authorized_ready_k" ~index:0 loop_site
+  in
+  let* authorized_list =
+    fresh b ~role:"authorized_list" ~index:0 loop_site
+  in
+  let* authorized_axis =
+    allocate_authorized_data_list_names b loop_site authorized ~index:0
+  in
+  let* validate_loop = fresh b ~role:"signer_validate_loop" ~index:0 loop_site in
+  let* validate_self = fresh b ~role:"signer_validate_self" ~index:0 loop_site in
+  let* validate_xs = fresh b ~role:"signer_validate_xs" ~index:0 loop_site in
+  let* remaining_opt =
+    match bound with
+    | Walk_unbounded -> Ok None
+    | Walk_at_most _ ->
+        let* remaining =
+          fresh b ~role:"signer_validate_remaining" ~index:0 loop_site
+        in
+        Ok (Some remaining)
+  in
+  let* validate_null_k = fresh b ~role:"signer_validate_null_k" ~index:0 loop_site in
+  let* validate_nil = fresh b ~role:"signer_validate_is_nil" ~index:0 loop_site in
+  let* overflow_opt =
+    match bound with
+    | Walk_unbounded -> Ok None
+    | Walk_at_most _ ->
+        let* bound_k =
+          fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
+        in
+        let* over_bound =
+          fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
+        in
+        Ok (Some (bound_k, over_bound))
+  in
+  let* validate_head_k = fresh b ~role:"signer_validate_head_k" ~index:0 loop_site in
+  let* validate_head = fresh b ~role:"signer_validate_head" ~index:0 loop_site in
+  let* validate_bytes_k = fresh b ~role:"signer_validate_unb_k" ~index:0 membership_site in
+  let* validate_bytes = fresh b ~role:"signer_validate_bytes" ~index:0 membership_site in
+  let* validate_equal_k = fresh b ~role:"signer_validate_equals_k" ~index:0 membership_site in
+  let* validate_equal = fresh b ~role:"signer_validate_equals" ~index:0 membership_site in
+  let* validate_tail_k = fresh b ~role:"signer_validate_tail_k" ~index:0 loop_site in
+  let* validate_tail = fresh b ~role:"signer_validate_tail" ~index:0 loop_site in
+  let* decrement_opt =
+    match bound with
+    | Walk_unbounded -> Ok None
+    | Walk_at_most _ ->
+        let* decrement_k =
+          fresh b ~role:"signer_validate_decrement_k" ~index:0 loop_site
+        in
+        let* remaining2 =
+          fresh b ~role:"signer_validate_remaining2" ~index:0 loop_site
+        in
+        Ok (Some (decrement_k, remaining2))
+  in
+  let validate_counter =
+    match remaining_opt, overflow_opt, decrement_opt with
+    | None, None, None -> None
+    | ( Some remaining,
+        Some (bound_k, over_bound),
+        Some (decrement_k, remaining2) ) ->
+        Some { remaining; remaining2; decrement_k; bound_k; over_bound }
+    | _ -> None
+  in
+  let* at8_k = fresh b ~role:"signers_at8_k" ~index:0 loop_site in
+  let* at8 = fresh b ~role:"signers_at8" ~index:0 loop_site in
+  let* sig_data_k =
+    fresh b ~role:"signers_data_k" ~index:0 loop_site
+  in
+  let* sig_data = fresh b ~role:"signers_data" ~index:0 loop_site in
+  let* sig_list_k = fresh b ~role:"signers_list_k" ~index:0 loop_site in
+  let* cn = context_names b loop_site in
+  let* after_field =
+    tails b loop_site ~from_var:cn.ti_fields ~n:P.TxInfo.signatories ~k:at8_k
+  in
+  let names =
+    { signatories; threshold_k; final_count; threshold_result_k;
+      threshold_result; auth_loop; auth_self; auth_xs; count; auth_null_k;
+      auth_nil; auth_head_k; auth_head_data; needle_k; needle; found_k;
+      found; add_k; incremented; next_count_k; next_count; auth_tail_k;
+      auth_tail; member_loop; member_self; member_xs; member_null_k;
+      member_nil; member_head_k; member_head_data; actual_k; actual; equal_k;
+      equal; member_tail_k; member_tail; authorized_ready_k; authorized_list;
+      authorized_axis; validate_loop; validate_self; validate_xs;
+      validate_null_k; validate_nil; validate_head_k;
+      validate_head; validate_bytes_k; validate_bytes; validate_equal_k;
+      validate_equal; validate_tail_k; validate_tail; validate_counter;
+      sig_list_k }
+  in
+  let* core_terms =
+    bounded_authorized_signer_count_at_least_core
+      ~loop_sp ~member_sp ~sum_sp ~threshold_sp ~overflow_sp ~authorized
+      ~threshold_term:(v threshold_sp threshold_var)
+      ~bound ~reject ~overflow_reject ~success
+      ~signatories_data:sig_data names
+  in
+  let* guarded =
+    threshold_nonnegative_guard b ~threshold_var ~site:threshold_site
+      ~reject core_terms.validation
+  in
+  let projected_core =
+    Cps_builder.letcont loop_sp at8_k [ at8 ]
+      (Cps_builder.letcont loop_sp sig_data_k [ sig_data ] guarded
+         (Cps_builder.prim loop_sp C.PHeadList
+            [ v loop_sp at8 ] sig_data_k))
+      after_field
+  in
+  let core =
+    Cps_builder.letcont threshold_sp threshold_k [ final_count ]
+      core_terms.threshold_body projected_core
+  in
+  let* body =
+    wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
+  in
+  Ok
+    (finish b body
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = loop_site;
+           guard_reject = reject; guard_purpose = Guard_spending;
+           map_generated_names = false })
+
+let bounded_authorized_signer_count_at_least_bound_in_context ~context
+    ~authorized ~threshold_var ?max_signatories ~loop_site ~membership_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
+    () =
+  let* () = validate_message "reject" reject in
+  let* () = validate_message "overflow" overflow_reject in
+  let* () = validate_context threshold_var in
+  let* () = validate_authorized authorized in
+  let* bound =
+    validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
+      ~label:"max_signatories" ~minimum:0 max_signatories
+  in
+  let* b =
+    in_context_builder context ~success
+      [ loop_site; membership_site; sum_site; threshold_site; overflow_site ]
+  in
+  let loop_sp = span loop_site in
+  let member_sp = span membership_site in
+  let sum_sp = span sum_site in
+  let threshold_sp = span threshold_site in
+  let overflow_sp = span overflow_site in
+  let* signatories = fresh b ~role:"signers_list" ~index:0 loop_site in
+  let* threshold_k = fresh b ~role:"authorized_threshold_k" ~index:0 threshold_site in
+  let* final_count = fresh b ~role:"authorized_final_count" ~index:0 threshold_site in
+  let* threshold_result_k = fresh b ~role:"authorized_threshold_result_k" ~index:0 threshold_site in
+  let* threshold_result = fresh b ~role:"authorized_threshold_result" ~index:0 threshold_site in
+  let* auth_loop = fresh b ~role:"authorized_loop" ~index:0 loop_site in
+  let* auth_self = fresh b ~role:"authorized_loop_self" ~index:0 loop_site in
+  let* auth_xs = fresh b ~role:"authorized_loop_xs" ~index:0 loop_site in
+  let* count = fresh b ~role:"authorized_loop_count" ~index:0 sum_site in
+  let* auth_null_k = fresh b ~role:"authorized_null_k" ~index:0 loop_site in
+  let* auth_nil = fresh b ~role:"authorized_is_nil" ~index:0 loop_site in
+  let* auth_head_k = fresh b ~role:"authorized_head_k" ~index:0 loop_site in
+  let* auth_head_data = fresh b ~role:"authorized_head_data" ~index:0 loop_site in
+  let* needle_k = fresh b ~role:"authorized_unb_k" ~index:0 membership_site in
+  let* needle = fresh b ~role:"authorized_key" ~index:0 membership_site in
+  let* found_k = fresh b ~role:"membership_found_k" ~index:0 membership_site in
+  let* found = fresh b ~role:"membership_found" ~index:0 membership_site in
+  let* add_k = fresh b ~role:"authorized_sum_add_k" ~index:0 sum_site in
+  let* incremented = fresh b ~role:"authorized_sum_incremented" ~index:0 sum_site in
+  let* next_count_k = fresh b ~role:"authorized_sum_next_k" ~index:0 sum_site in
+  let* next_count = fresh b ~role:"authorized_sum_next" ~index:0 sum_site in
+  let* auth_tail_k = fresh b ~role:"authorized_tail_runtime_k" ~index:0 loop_site in
+  let* auth_tail = fresh b ~role:"authorized_tail_runtime" ~index:0 loop_site in
+  let* member_loop = fresh b ~role:"membership_loop" ~index:0 membership_site in
+  let* member_self = fresh b ~role:"membership_loop_self" ~index:0 membership_site in
+  let* member_xs = fresh b ~role:"membership_loop_xs" ~index:0 membership_site in
+  let* member_null_k = fresh b ~role:"membership_null_k" ~index:0 membership_site in
+  let* member_nil = fresh b ~role:"membership_is_nil" ~index:0 membership_site in
+  let* member_head_k = fresh b ~role:"membership_head_k" ~index:0 membership_site in
+  let* member_head_data = fresh b ~role:"membership_head_data" ~index:0 membership_site in
+  let* actual_k = fresh b ~role:"membership_unb_k" ~index:0 membership_site in
+  let* actual = fresh b ~role:"membership_actual" ~index:0 membership_site in
+  let* equal_k = fresh b ~role:"membership_equals_k" ~index:0 membership_site in
+  let* equal = fresh b ~role:"membership_equal" ~index:0 membership_site in
+  let* member_tail_k = fresh b ~role:"membership_tail_k" ~index:0 membership_site in
+  let* member_tail = fresh b ~role:"membership_tail" ~index:0 membership_site in
+  let* authorized_ready_k = fresh b ~role:"authorized_ready_k" ~index:0 loop_site in
+  let* authorized_list = fresh b ~role:"authorized_list" ~index:0 loop_site in
+  let* authorized_axis =
+    allocate_authorized_data_list_names b loop_site authorized ~index:0
+  in
+  let* validate_loop = fresh b ~role:"signer_validate_loop" ~index:0 loop_site in
+  let* validate_self = fresh b ~role:"signer_validate_self" ~index:0 loop_site in
+  let* validate_xs = fresh b ~role:"signer_validate_xs" ~index:0 loop_site in
+  let* remaining_opt =
+    match bound with
+    | Walk_unbounded -> Ok None
+    | Walk_at_most _ ->
+        let* remaining =
+          fresh b ~role:"signer_validate_remaining" ~index:0 loop_site
+        in
+        Ok (Some remaining)
+  in
+  let* validate_null_k = fresh b ~role:"signer_validate_null_k" ~index:0 loop_site in
+  let* validate_nil = fresh b ~role:"signer_validate_is_nil" ~index:0 loop_site in
+  let* overflow_opt =
+    match bound with
+    | Walk_unbounded -> Ok None
+    | Walk_at_most _ ->
+        let* bound_k =
+          fresh b ~role:"signer_overflow_bound_k" ~index:0 overflow_site
+        in
+        let* over_bound =
+          fresh b ~role:"signer_overflow_bound" ~index:0 overflow_site
+        in
+        Ok (Some (bound_k, over_bound))
+  in
+  let* validate_head_k = fresh b ~role:"signer_validate_head_k" ~index:0 loop_site in
+  let* validate_head = fresh b ~role:"signer_validate_head" ~index:0 loop_site in
+  let* validate_bytes_k = fresh b ~role:"signer_validate_unb_k" ~index:0 membership_site in
+  let* validate_bytes = fresh b ~role:"signer_validate_bytes" ~index:0 membership_site in
+  let* validate_equal_k = fresh b ~role:"signer_validate_equals_k" ~index:0 membership_site in
+  let* validate_equal = fresh b ~role:"signer_validate_equals" ~index:0 membership_site in
+  let* validate_tail_k = fresh b ~role:"signer_validate_tail_k" ~index:0 loop_site in
+  let* validate_tail = fresh b ~role:"signer_validate_tail" ~index:0 loop_site in
+  let* decrement_opt =
+    match bound with
+    | Walk_unbounded -> Ok None
+    | Walk_at_most _ ->
+        let* decrement_k =
+          fresh b ~role:"signer_validate_decrement_k" ~index:0 loop_site
+        in
+        let* remaining2 =
+          fresh b ~role:"signer_validate_remaining2" ~index:0 loop_site
+        in
+        Ok (Some (decrement_k, remaining2))
+  in
+  let validate_counter =
+    match remaining_opt, overflow_opt, decrement_opt with
+    | None, None, None -> None
+    | ( Some remaining,
+        Some (bound_k, over_bound),
+        Some (decrement_k, remaining2) ) ->
+        Some { remaining; remaining2; decrement_k; bound_k; over_bound }
+    | _ -> None
+  in
+  let* sig_list_k = fresh b ~role:"signers_list_k" ~index:0 loop_site in
+  let names =
+    { signatories; threshold_k; final_count; threshold_result_k;
+      threshold_result; auth_loop; auth_self; auth_xs; count; auth_null_k;
+      auth_nil; auth_head_k; auth_head_data; needle_k; needle; found_k;
+      found; add_k; incremented; next_count_k; next_count; auth_tail_k;
+      auth_tail; member_loop; member_self; member_xs; member_null_k;
+      member_nil; member_head_k; member_head_data; actual_k; actual; equal_k;
+      equal; member_tail_k; member_tail; authorized_ready_k; authorized_list;
+      authorized_axis; validate_loop; validate_self; validate_xs;
+      validate_null_k; validate_nil; validate_head_k;
+      validate_head; validate_bytes_k; validate_bytes; validate_equal_k;
+      validate_equal; validate_tail_k; validate_tail; validate_counter;
+      sig_list_k }
+  in
+  let* core_terms =
+    bounded_authorized_signer_count_at_least_core
+      ~loop_sp ~member_sp ~sum_sp ~threshold_sp ~overflow_sp ~authorized
+      ~threshold_term:(v threshold_sp threshold_var)
+      ~bound ~reject ~overflow_reject ~success
+      ~signatories_data:context.raw_signatories names
+  in
+  let* guarded =
+    threshold_nonnegative_guard b ~threshold_var ~site:threshold_site
+      ~reject core_terms.validation
+  in
+  let body =
+    Cps_builder.letcont threshold_sp threshold_k [ final_count ]
+      core_terms.threshold_body guarded
+  in
+  Ok (finish ~owner:(Some context.owner) b body)
 
 type validity_private_names = {
   validity_arity_tail1_k : string;

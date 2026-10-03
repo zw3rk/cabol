@@ -85,6 +85,47 @@ val validate_no_fields_term :
     the source-map evidence even though it introduces no CPS binder. *)
 val unit_success : scope:scope -> site:site -> (fragment, error) result
 
+(** {1 Leaf fragments from frontend-lowered terms}
+
+    Every entry point above composes through [success]/[body], which made a
+    leg a frontend could not state inexpressible: two W1 lanes (V-P, V-A)
+    lowered their own value predicates with frontend walkers and then hit the
+    mixing wall — such a leg cannot join a legacy fragment leg in one
+    program, so each frontend refused the mixed body located instead.
+
+    [leaf_term] is the seam they asked for: wrap the frontend-lowered CPS
+    term as a leaf fragment and hand it to any leg's [success]/[body]. The
+    module's own naming law keeps its generator names collision-free against
+    the leaf's binders, so one program can lower some legs here and some in
+    the frontend. *)
+
+(** S-C gap01: the leaf-fragment constructor. Wrap a frontend-lowered
+    predicate leg — a CPS term built with the frontend's own walkers — into a
+    {!fragment} that composes with this module's legs: pass it as the
+    [success] / [body] result of any other entry point, or continue it with
+    {!unit_success}.
+
+    Contracts:
+
+    - [term] must satisfy the same [No_fields] invariant every composing
+      constructor enforces; it is validated here, before anything composes.
+    - The [site] is retained as source-map evidence for the leg (like
+      {!unit_success}, it introduces no generated binder of its own).
+    - The leaf records no purpose gate of its own — it is a leg, not a
+      program. If [term] mentions [context_var], the leaf carries the S-02
+      context obligation: finalizing it without any gating leg raises
+      [A4G-E-UNGATED-CONTEXT] at {!term} instead of emitting a
+      purpose-unguarded validator. Compose it under a leg that records a gate
+      (the outermost explicit guard wins) or under an explicit
+      {!declare_purpose}. A term that reads no context finalizes like
+      {!unit_success}. *)
+val leaf_term :
+  scope:scope ->
+  context_var:string ->
+  site:site ->
+  term:Cabol_cps.Cps_ast.term ->
+  (fragment, error) result
+
 (** Search the live signer list for [pkh] by first-match membership.
 
     The walk is: null → reject; head unBData equalsByteString [pkh] → success;
@@ -356,6 +397,33 @@ val bound_bytes_equal :
   (fragment, error) result
 
 val bound_int_equal :
+  scope:scope ->
+  context_var:string ->
+  left_var:string ->
+  right:[ `Literal of int | `Bound of string ] ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** S-C gap01 (R-K follow-up): accept iff the bound integer in [left_var] is
+    at least the right operand — [left >= right]. [right] is a residual
+    integer literal or another bound variable, so bound-vs-bound payload
+    comparisons (redeemer amount vs datum minimum) are expressible. Equality
+    accepts; anything less rejects with [reject]. *)
+val bound_int_at_least :
+  scope:scope ->
+  context_var:string ->
+  left_var:string ->
+  right:[ `Literal of int | `Bound of string ] ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** S-C gap01 (R-K follow-up): the strict twin of {!bound_int_at_least} —
+    accept iff [left > right]. Equality rejects with [reject]. *)
+val bound_int_greater_than :
   scope:scope ->
   context_var:string ->
   left_var:string ->
@@ -715,6 +783,55 @@ val bounded_authorized_signer_count_at_least_in_context :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
+  (fragment, error) result
+
+(** S-C gap01 (R-P follow-up): {!bounded_authorized_signer_count_at_least}
+    with the CountUnique threshold read from a bound variable holding a
+    decoded integer — e.g. a redeemer field bound through
+    {!with_redeemer_field} — instead of a compile-time constant, so one
+    compiled program enforces whatever threshold the transaction supplies.
+
+    There is no compile-time range to check, so the live failure modes are
+    handled at run time, fail closed: a negative live threshold rejects with
+    [reject] (a negative [threshold <= count] would be trivially true), and a
+    live threshold above the authorized cardinality is simply never
+    satisfied — the count can never exceed the distinct-key cardinality of
+    [authorized]. *)
+val bounded_authorized_signer_count_at_least_bound :
+  scope:scope ->
+  context_var:string ->
+  authorized:bytes list ->
+  threshold_var:string ->
+  ?max_signatories:int ->
+  loop_site:site ->
+  membership_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** {!bounded_authorized_signer_count_at_least_bound} against an already
+    decoded context: the threshold comparison runs over the context's own
+    validated signer list. The trailing [unit] mirrors
+    {!signer_present_bound_in_context}: it lets the optional
+    [max_signatories] erase. *)
+val bounded_authorized_signer_count_at_least_bound_in_context :
+  context:decoded_context ->
+  authorized:bytes list ->
+  threshold_var:string ->
+  ?max_signatories:int ->
+  loop_site:site ->
+  membership_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  unit ->
   (fragment, error) result
 
 val validity_starts_at_or_after :
