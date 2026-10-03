@@ -279,7 +279,17 @@ let computed_for declaration (cardano : Cardano_relations.t) =
       Some (Computed_sum_assets "tx_output_value")
   | "sum_input_asset" when reserved "tx_input_value" ->
       Some (Computed_sum_assets "tx_input_value")
-  | "sum_output_asset" | "sum_input_asset" -> None
+  (* I-L (gap-closure 2026-10-03): the at-script summed relations are
+     computed over their at-script enumeration tables under the same
+     fail-closed registry guard (a sum without its enumeration declaration
+     never reaches this match with a Some). *)
+  | "sum_output_asset_at_script" when reserved "tx_output_value_at_script" ->
+      Some (Computed_sum_assets "tx_output_value_at_script")
+  | "sum_input_asset_at_script" when reserved "tx_input_value_at_script" ->
+      Some (Computed_sum_assets "tx_input_value_at_script")
+  | "sum_output_asset" | "sum_input_asset"
+  | "sum_output_asset_at_script" | "sum_input_asset_at_script" ->
+      None
   | _ -> None
 
 let build_relations cardano =
@@ -314,6 +324,26 @@ let build_relations cardano =
       Some (Cardano_relations.Typed_table cardano.input_assets)
     else if String.equal name "tx_mint" && declaration_is_reserved name then
       Some (Cardano_relations.Typed_table cardano.mint)
+    (* I-L (gap-closure 2026-10-03): own-script identity tables. *)
+    else if String.equal name "own_script_hash" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.own_script_hash)
+    else if String.equal name "tx_output_at_script" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.outputs_at_script)
+    else if
+      String.equal name "tx_output_lovelace_at_script"
+      && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.output_lovelace_at_script)
+    else if
+      String.equal name "tx_output_value_at_script"
+      && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.output_assets_at_script)
+    else if
+      String.equal name "tx_input_value_at_script"
+      && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.input_assets_at_script)
     else None
   in
   let rec loop acc = function
