@@ -190,14 +190,16 @@ let parse_preprocessed preprocessed =
         Error
           (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR"
              position.pos_fname position enhanced_message)
-    | Syntax_helper.Semantic_error (code, message, raw_start, _raw_end) ->
-        (* M8: map the production's transformed-text position back to the
-           physical origin before reporting. *)
-        let position =
-          physical_position Preprocessor.start_origin_at raw_start
-        in
+    | Syntax_helper.Semantic_error (code, message, startpos, _endpos) ->
+        (* FIX3: grammar-action positions are already physical —
+           [next_token] rewrote lex_start_p/lex_curr_p to origins
+           before the parser consumed them, so [$startpos] in actions
+           (which [raise_semantic] captures) must be used directly.
+           Re-mapping here double-maps (origin_at of a column) and
+           lands near file top. Matches the raw-path arms and the
+           [Parser.Error] arm above, which all use positions as-is. *)
         Error
-          (make_error ~diagnostic_code:code position.pos_fname position
+          (make_error ~diagnostic_code:code startpos.pos_fname startpos
              message)
     | Failure message ->
         let position = lexbuf.Lexing.lex_curr_p in

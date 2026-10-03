@@ -59,11 +59,11 @@ sys.exit(0 if ok else 1)
   echo "GATE-FAIL: dossier verdict is not ACCEPT (revise rounds not complete?)" >&2; exit 1
 fi
 
-# 3. merge (no commit yet)
-git merge --no-ff --no-commit "${branch}" >/dev/null
-
+# 3. merge (no commit yet) — the ERR trap must exist BEFORE the merge so a
+# conflict aborts cleanly instead of leaking unmerged paths
 cleanup() { git merge --abort >/dev/null 2>&1 || true; }
 trap cleanup ERR
+git merge --no-ff --no-commit "${branch}" >/dev/null
 
 # 4. build + tests (serialized; retry on build-dir lock contention with the
 #    parallel session — per AGENTS.md, contended runs rerun after contention
@@ -87,7 +87,25 @@ retry_locked() {
   return 1
 }
 retry_locked env DUNE_CACHE=enabled direnv exec . dune build -j 1
-retry_locked env DUNE_CACHE=enabled direnv exec . dune test -j 1
+# Full-suite gate: the repo carries a recorded pre-existing failure set at
+# the campaign base (base-test-failures.txt); the gate demands NO NEW
+# failing signature (suite:case) versus that record.
+if retry_locked env DUNE_CACHE=enabled direnv exec . dune test -j 1 > "/tmp/merge-test-${slug}.log" 2>&1; then
+  echo "dune test: green"
+else
+  python3 - "$root" "/tmp/merge-test-${slug}.log" <<'PY'
+import re, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+base = {l.strip() for l in (root / "lode/language-family/gap-closure-2026-10-03/base-test-failures.txt").read_text().splitlines() if l.strip() and not l.startswith("#")}
+text = open(sys.argv[2], errors="replace").read()
+sigs = {m.group(1) for m in re.finditer(r"^Error: ([^:]+:\d+):", text, re.M)}
+new = sigs - base
+if new:
+    print("GATE-FAIL: new failing signatures vs base record:", ", ".join(sorted(new)), file=sys.stderr)
+    sys.exit(1)
+print(f"dune test: {len(sigs)} failing signatures, all in the recorded base set")
+PY
+fi
 
 # 5. fixture pins
 python3 - "$root" <<'PY'

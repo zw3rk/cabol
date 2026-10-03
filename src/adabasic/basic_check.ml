@@ -34,6 +34,12 @@ let unreachable_statement = "ABAS-E2212"
    evaluator picks the first match (basic_eval), so every later duplicate is
    silently dead. Reported at the duplicate arm. *)
 let duplicate_case_literal = "ABAS-E2252"
+(* R-A redeemer payload binds ([CASE Label (Name AS Type, …)]): a
+   non-label arm inside a redeemer dispatch; more binds than the CONSTR
+   declares fields; two arms dispatching the same CONSTR tag. *)
+let redeemer_select_label = "ABAS-E2253"
+let redeemer_select_arity = "ABAS-E2254"
+let redeemer_select_duplicate_tag = "ABAS-E2255"
 let duplicate_function = "ABAS-E2223"
 let function_name_collision = "ABAS-E2224"
 let duplicate_function_parameter = "ABAS-E2225"
@@ -973,6 +979,7 @@ and check_match_as resolver ~functions ~validator_purpose environment scope_keys
                                    else
                                      let checked_arm =
                                        { Basic_core.constr;
+                                         binds = None;
                                          body = flow.statements;
                                          span = arm.span }
                                      in
@@ -1005,6 +1012,218 @@ and check_match_as resolver ~functions ~validator_purpose environment scope_keys
                               maybe_assigned = default_flow.maybe_assigned;
                               falls_through = false;
                               next_id = default_flow.next_id }))))
+
+(* R-A: SELECT CASE REDEEMER with [CASE Label (Name AS Type, …)] payload
+   binds. Detection is per-statement (an arm carrying binds opts in), so a
+   SELECT whose arms all carry no binds keeps the literal-arm checking above
+   unchanged — additive-only. The checked shape is exactly the MATCH … WHEN
+   AS dispatch: arm labels resolve to declared CONSTR types (tags fix the
+   wire dispatch), binds are positional (zero-based) reads of the declared
+   fields, typed as declared, scoped to the arm body, and CASE ELSE is the
+   required unmatched-redeemer fallback. Non-constructor redeemer shapes and
+   tag misses fail the arm/validator exactly as MATCH does; the residual
+   fragment rejects a malformed redeemer fail-closed. *)
+and check_select_redeemer resolver ~functions ~validator_purpose environment
+    scope_keys assigned maybe_assigned next_id (stmt : Syntax_ast.statement)
+    (scrutinee : Syntax_ast.expr) (cases : case_arm list)
+    (default_arm : default_arm option) =
+  let statement_id = next_id in
+  let body_next_id = next_id + 1 in
+  if not (path_ends_with scrutinee "redeemer") then
+    error_at scrutinee.span narrow_error
+      "SELECT CASE redeemer dispatch requires the script REDEEMER as the \
+       scrutinee"
+  else
+    let checked_path =
+      match scrutinee.node with
+      | Identifier _ ->
+          (* LD-A4's bare-REDEEMER spelling is not an environment name; the
+             dispatch reads the context redeemer directly (the residual
+             fragment ignores the path expression, which only carries the
+             diagnostic span downstream). *)
+          Ok
+            (expr scrutinee.span Basic_core.ScriptContext
+               (Basic_core.Name
+                  { Basic_core.declared_name = "REDEEMER";
+                    typ = Basic_core.ScriptContext;
+                    kind = Basic_core.Parameter;
+                    span = scrutinee.span }))
+      | _ -> check_expr resolver ~functions environment assigned scrutinee
+    in
+    (match checked_path with
+     | Error error -> Error error
+     | Ok checked_path ->
+         let resolve_arm_label (arm : case_arm) =
+           match arm.pattern with
+           | Enum_constructor_literal identifier ->
+               Basic_type_check.find_constr_declaration resolver
+                 { spelling = identifier.spelling; span = identifier.span }
+           | _ ->
+               error_at arm.span redeemer_select_label
+                 "REDEEMER SELECT CASE arms must be constructor labels"
+         in
+         let rec validate_arm_tags seen = function
+           | [] -> Ok ()
+           | (arm : case_arm) :: rest -> (
+               match resolve_arm_label arm with
+               | Error error -> Error error
+               | Ok constr ->
+                   let tag_key = Z.to_string constr.Basic_core.tag in
+                   if String_map.mem tag_key seen then
+                     error_at arm.span redeemer_select_duplicate_tag
+                       (Printf.sprintf
+                          "SELECT CASE arms %S and %S share CONSTR tag %s; \
+                           tags must be distinct within one SELECT"
+                          (String_map.find tag_key seen)
+                          constr.Basic_core.constr_name tag_key)
+                   else
+                     validate_arm_tags
+                       (String_map.add tag_key constr.Basic_core.constr_name
+                          seen)
+                       rest)
+         in
+         (match validate_arm_tags String_map.empty cases with
+          | Error error -> Error error
+          | Ok () -> (
+              match default_arm with
+              | None ->
+                  error_at stmt.span missing_terminal
+                    "SELECT CASE REDEEMER requires CASE ELSE (an unmatched \
+                     redeemer must reject)"
+              | Some default_arm -> (
+                  (* Positional binds of one arm: bind i reads CONSTR field i
+                     (zero-based), typed as declared, scoped to the arm body.
+                     Fewer binds than fields is allowed — the remaining
+                     fields stay unread. *)
+                  let rec check_binds constr arm bind_environment scope_keys
+                      assigned index reversed = function
+                    | [] ->
+                        Ok
+                          ( List.rev reversed, bind_environment, scope_keys,
+                            assigned )
+                    | (bind : case_bind) :: rest -> (
+                        let fields = constr.Basic_core.fields in
+                        if index >= List.length fields then
+                          error_at bind.span redeemer_select_arity
+                            (Printf.sprintf
+                               "CASE %s declares %d bind(s) but CONSTR %s has \
+                                %d field(s)"
+                               constr.Basic_core.constr_name
+                               (List.length arm.Syntax_ast.binds)
+                               constr.Basic_core.constr_name
+                               (List.length fields))
+                        else
+                          let field = List.nth fields index in
+                          match parse_type resolver bind.bind_type with
+                          | Error error -> Error error
+                          | Ok bind_typ -> (
+                              if
+                                not
+                                  (Basic_check_type.same_type bind_typ
+                                     field.Basic_core.typ)
+                              then
+                                error_at bind.span type_mismatch
+                                  (Printf.sprintf
+                                     "CASE bind %S declares %s but CONSTR %s \
+                                      field %d is %s"
+                                     bind.bind_name.spelling
+                                     (Basic_core.typ_name bind_typ)
+                                     constr.Basic_core.constr_name index
+                                     (Basic_core.typ_name field.Basic_core.typ))
+                              else
+                                let binding : Basic_core.binding =
+                                  { Basic_core.declared_name =
+                                      bind.bind_name.spelling;
+                                    typ = field.Basic_core.typ;
+                                    kind = Basic_core.Parameter;
+                                    span = bind.bind_name.span }
+                                in
+                                (match
+                                   add_binding bind_environment scope_keys
+                                     assigned binding bind.span
+                                 with
+                                 | Error error -> Error error
+                                 | Ok (bind_environment, assigned) ->
+                                     check_binds constr arm bind_environment
+                                       (String_set.add
+                                          (key bind.bind_name.spelling)
+                                          scope_keys)
+                                       (String_set.add
+                                          (key bind.bind_name.spelling)
+                                          assigned)
+                                       (index + 1)
+                                       ((binding, index) :: reversed)
+                                       rest)))
+                  in
+                  let rec check_arms next_id reversed = function
+                    | [] -> Ok (List.rev reversed, next_id)
+                    | (arm : case_arm) :: rest -> (
+                        match resolve_arm_label arm with
+                        | Error error -> Error error
+                        | Ok constr -> (
+                            (* Binds are arm-local: the outer environment is
+                               only read for shadow detection, and the arm
+                               body sees exactly the outer bindings plus the
+                               arm's own binds (MATCH arm scoping). *)
+                            match
+                              check_binds constr arm environment
+                                String_set.empty assigned 0 [] arm.binds
+                            with
+                            | Error error -> Error error
+                            | Ok
+                                (bind_entries, arm_environment, _, arm_assigned)
+                              -> (
+                                let arm_maybe =
+                                  String_set.union maybe_assigned arm_assigned
+                                in
+                                match
+                                  check_items resolver ~functions
+                                    ~validator_purpose arm_environment
+                                    (binding_keys arm_environment) arm_assigned
+                                    arm_maybe next_id arm.body.items
+                                with
+                                | Error error -> Error error
+                                | Ok flow ->
+                                    if flow.falls_through then
+                                      error_at arm.span missing_terminal
+                                        "CASE arm must terminate on every path"
+                                    else
+                                      let checked_arm =
+                                        { Basic_core.constr = constr;
+                                          binds = Some bind_entries;
+                                          body = flow.statements;
+                                          span = arm.span }
+                                      in
+                                      check_arms flow.next_id
+                                        (checked_arm :: reversed) rest)))
+                  in
+                  (match check_arms body_next_id [] cases with
+                   | Error error -> Error error
+                   | Ok (checked_arms, next_id) -> (
+                       match
+                         check_items resolver ~functions ~validator_purpose
+                           environment scope_keys assigned maybe_assigned
+                           next_id default_arm.body.items
+                       with
+                       | Error error -> Error error
+                       | Ok default_flow ->
+                           if default_flow.falls_through then
+                             error_at default_arm.span missing_terminal
+                               "CASE ELSE must terminate on every path"
+                           else
+                             let checked =
+                               statement statement_id stmt.span
+                                 (Basic_core.Match_as
+                                    ( checked_path, checked_arms,
+                                      default_flow.statements ))
+                             in
+                             Ok
+                               { statements = [ checked ]; environment;
+                                 scope_keys; assigned = default_flow.assigned;
+                                 maybe_assigned = default_flow.maybe_assigned;
+                                 falls_through = false;
+                                 next_id = default_flow.next_id }))))))
+
 
 and check_statement resolver
     ?(functions : function_environment = String_map.empty)
@@ -1198,6 +1417,15 @@ and check_statement resolver
   (* SELECT without CASE ELSE deliberately remains fall-through; complete
      enum exhaustiveness analysis is deferred. *)
   | Select (scrutinee, cases, default_arm) ->
+      (* R-A: an arm carrying [Name AS Type] payload binds opts the whole
+         SELECT into the redeemer constr dispatch. A SELECT whose arms all
+         carry no binds never takes this path — its checking is unchanged
+         below, byte for byte. *)
+      if List.exists (fun (arm : case_arm) -> arm.binds <> []) cases then
+        check_select_redeemer resolver ~functions ~validator_purpose
+          environment scope_keys assigned maybe_assigned next_id source
+          scrutinee cases default_arm
+      else
       (match check_expr resolver ~functions environment assigned scrutinee with
        | Error error -> Error error
        | Ok scrutinee ->

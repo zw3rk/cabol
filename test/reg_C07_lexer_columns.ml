@@ -605,6 +605,59 @@ let test_zk_shorthand_acceptance_pins _ =
         ~msg:"OCTET-ECTOR still PARSE-004"
   | Ok _ -> assert_failure "OCTET-ECTOR must still fail with PARSE-004"
 
+(* ---- FIX3 (2026-10-03): Semantic_error locations on the preprocessed
+   path ---- *)
+(* M8 double-mapped grammar-action positions on the parse_file path
+   (origin_at of an already-physical column), so PARSE-038 on a real file
+   reported 2:9 for an OCCURS clause at 13:34. These pins go through
+   parse_file (preprocessed, the normal CLI path) and demand the true
+   token location. The raw-path (parse_string) pins above are unchanged. *)
+
+let temp_file prefix content =
+  let path = Filename.concat (Filename.get_temp_dir_name ()) (prefix ^ ".cabol") in
+  let oc = open_out path in
+  output_string oc content;
+  close_out oc;
+  path
+
+let parse_file_result path =
+  match Cabol_parser.Parse.parse_file path with
+  | (Ok _ | Error _) as r -> r
+  | exception e ->
+      assert_failure ("parse_file raised: " ^ Printexc.to_string e)
+
+let assert_preprocessed_located source needle code =
+  let expected_line, expected_col = location_of source needle in
+  let path = temp_file "reg-c07-fix3" source in
+  (match parse_file_result path with
+  | Error err ->
+      assert_equal ~printer:string_of_int expected_line err.line
+        ~msg:(Printf.sprintf "%s: preprocessed line must point at %s" code
+                needle);
+      assert_equal ~printer:string_of_int expected_col err.column
+        ~msg:(Printf.sprintf "%s: preprocessed column must point at %s" code
+                needle);
+      assert_equal
+        ~printer:(function Some c -> c | None -> "<none>")
+        (Some code) err.diagnostic_code
+        ~msg:(Printf.sprintf "%s: code on preprocessed path" code)
+  | Ok _ ->
+      assert_failure
+        (Printf.sprintf "%s: expected a located parse error" code));
+  (try Sys.remove path with Sys_error _ -> ())
+
+let test_fix3_preprocessed_parse038_at_occurs _ =
+  assert_preprocessed_located
+    (midnight_zk_program "WORKING-STORAGE SECTION."
+       "01 KEY-TABLE.\n   05 SLOT OCTET-VECTOR LENGTH 32 OCCURS 4 TIMES.")
+    "OCCURS" "PARSE-038"
+
+let test_fix3_preprocessed_parse004_at_typo _ =
+  assert_preprocessed_located
+    (midnight_zk_program "WORKING-STORAGE SECTION."
+       "01 KEY-TABLE.\n   05 SLOT OCTET-ECTOR LENGTH 32.")
+    "OCTET-ECTOR" "PARSE-004"
+
 let () =
   run_test_tt_main
     ("reg-c07-lexer-columns"
@@ -639,4 +692,8 @@ let () =
            >:: test_zk_field_occurs_named;
            "FIX2: scalar shorthands + PIC/USAGE OCCURS still parse"
            >:: test_zk_shorthand_acceptance_pins;
+           "FIX3: preprocessed PARSE-038 points at OCCURS"
+           >:: test_fix3_preprocessed_parse038_at_occurs;
+           "FIX3: preprocessed PARSE-004 points at typo token"
+           >:: test_fix3_preprocessed_parse004_at_typo;
          ])

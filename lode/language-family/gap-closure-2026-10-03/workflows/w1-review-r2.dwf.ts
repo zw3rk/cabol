@@ -44,7 +44,7 @@ function promptFor(lane: { id: string; slug: string; lang: string }): string {
     ``,
     `Worktree: ${wt} (branch family/${lane.slug}-gap01). Two relevant ranges: the whole lane diff is ${INTEGRATION}..HEAD; the fix round is the commits after the round-1 review dossier commit (find it: git -C ${wt} log --oneline -- lode/critical-review/gap-closure-w1/${lane.slug}/REVIEW.md). Reviewer constraints: read-only except EXACTLY ONE new file (your dossier); run scoped checks and tests in the worktree; never edit code; never push.`,
     ``,
-    `Read first: the round-1 dossier at lode/critical-review/gap-closure-w1/${lane.slug}/REVIEW.md (findings + evidence), the controller rulings embedded in the fix round (the campaign status ledger records them; the fix commits' messages cite them), the updated lane report at ${CAMP}/lanes/${lane.id.replace("-", "")}-REPORT.md, and ${CAMP}/work-orders/COMMON-LAWS.md.`,
+    `Read first: the round-1 dossier at lode/critical-review/gap-closure-w1/${lane.slug}/REVIEW.md (findings + evidence), the controller rulings embedded in the fix round — read them verbatim in the controller repo (read-only) at /Users/angerman/Projects/zw3rk/cabol/lode/language-family/gap-closure-2026-10-03/workflows/w1-revise.dwf.ts (the rulings array; the fix commits also cite them), the updated lane report at ${CAMP}/lanes/${lane.id.replace("-", "")}-REPORT.md, and ${CAMP}/work-orders/COMMON-LAWS.md.`,
     ``,
     `Verify, in order:`,
     `1. EVERY round-1 finding (including minors and any waived-by-ruling items): fixed correctly and really tested (run the new tests yourself — a fix without its demanded test is NOT fixed), or explicitly waived per a controller ruling with the waiver recorded in the report. A silently-dropped finding is REVISE at minimum.`,
@@ -88,7 +88,10 @@ const settled = await Promise.allSettled(
         lane: lane.id, verdict: "REJECT",
         findingVerdicts: ["operational: no fix-round commits found after the round-1 dossier"],
         newFindings: [], evidence: [`dossier-commit lookup exit ${dossierCommit.exitCode}`],
-        dossierPath: "", summary: "Nothing reviewed — the fix round left no commits.",
+        dossierPath: "",
+        summary: fixes === -1
+          ? "Nothing reviewed — the round-1 dossier commit could not be located on the lane branch."
+          : "Nothing reviewed — the fix round left no commits after the round-1 dossier.",
       };
       report({ lane: lane.id, verdict: "REJECT", summary: v.summary }, "r2-board");
       return v;
@@ -101,20 +104,6 @@ const settled = await Promise.allSettled(
         "cite file:line for everything, never edit implementation code, and return ACCEPT | REVISE | REJECT honestly. " +
         "If instructions are impossible to satisfy, escalate rather than soften.",
     }).ask<Verdict>(promptFor(lane));
-    // Deterministic dossier check: the r2 dossier must really be committed.
-    if (v.verdict !== "REJECT" && v.dossierPath !== "") {
-      const rel = v.dossierPath.slice(wt.length + 1);
-      const landed = await world.run("git", ["-C", wt, "log", "--oneline", "-1", "--", rel]);
-      if (landed.exitCode !== 0 || landed.stdout.trim() === "") {
-        const downgraded: Verdict = {
-          ...v, verdict: "REJECT",
-          newFindings: [...v.newFindings, "operational: REVIEW-R2 dossier not committed on the lane branch"],
-          summary: `${v.summary} [downgraded: dossier missing]`,
-        };
-        report({ lane: lane.id, verdict: "REJECT", summary: downgraded.summary }, "r2-board");
-        return downgraded;
-      }
-    }
     report({ lane: lane.id, verdict: v.verdict, summary: v.summary }, "r2-board");
     return { ...v, lane: lane.id };
   }),
@@ -122,16 +111,43 @@ const settled = await Promise.allSettled(
 
 phase("Collect round-2 verdicts and publish the summary");
 
-const verdicts = settled.map((s, i) => {
-  const lane = LANES[i];
-  if (s.status === "fulfilled") return { ...s.value, lane: lane.id };
-  return {
-    lane: lane.id, verdict: "REJECT" as const, findingVerdicts: [],
-    newFindings: [`operational: reviewer session failed — ${String(s.reason)}`],
-    evidence: [], dossierPath: "",
-    summary: "Round-2 reviewer session failed; re-dispatch.",
-  };
-});
+const verdicts = await Promise.all(
+  settled.map(async (s, i) => {
+    const lane = LANES[i];
+    const base: Verdict =
+      s.status === "fulfilled"
+        ? { ...s.value, lane: lane.id }
+        : {
+            lane: lane.id, verdict: "REJECT" as const, findingVerdicts: [],
+            newFindings: [`operational: reviewer session failed — ${String(s.reason)}`],
+            evidence: [], dossierPath: "",
+            summary: "Round-2 reviewer session failed; re-dispatch.",
+          };
+    // Deterministic dossier gate (tail phase): every non-REJECT verdict must
+    // have its REVIEW-R2 dossier committed at the canonical path on the lane
+    // branch — checked by path, never trusting an agent-supplied path; an
+    // empty dossierPath on a non-REJECT verdict is itself a REJECT.
+    if (base.verdict !== "REJECT") {
+      const canonical = `lode/critical-review/gap-closure-w1/${lane.slug}/REVIEW-R2.md`;
+      const landed = await world.run("git", [
+        "-C", worktreeOf(lane.slug), "log", "--oneline", "-1", "--", canonical,
+      ]);
+      const ok = landed.exitCode === 0 && landed.stdout.trim() !== "";
+      if (!ok || base.dossierPath === "") {
+        const downgraded: Verdict = {
+          ...base,
+          verdict: "REJECT",
+          newFindings: [...base.newFindings,
+            ok ? "operational: verdict returned without a dossierPath" : "operational: REVIEW-R2 dossier not committed at the canonical path on the lane branch"],
+          summary: `${base.summary} [downgraded: dossier gate]`,
+        };
+        report({ lane: lane.id, verdict: "REJECT", summary: downgraded.summary }, "r2-board");
+        return downgraded;
+      }
+    }
+    return base;
+  }),
+);
 const accept = verdicts.filter((v) => v.verdict === "ACCEPT").length;
 
 await artifact.markdown(

@@ -94,6 +94,20 @@ let literal = function
   | String_literal value -> quote_string value
   | Enum_constructor_literal identifier -> identifier.spelling
 
+(* R-A: [CASE Label (Name AS Type, …)] payload binds render round-trippable
+   on the CASE line; the plain arm keeps its exact spelling. *)
+let case_binds binds =
+  match binds with
+  | [] -> ""
+  | _ ->
+      " ("
+      ^ String.concat ", "
+          (List.map
+             (fun (bind : case_bind) ->
+               bind.bind_name.spelling ^ " AS " ^ bind.bind_type.spelling)
+             binds)
+      ^ ")"
+
 let type_declaration_lines level (declaration : type_declaration) =
   match declaration.node with
   | Enum (name, constructors) ->
@@ -198,7 +212,8 @@ and statement_lines level (statement : statement) =
       indent level ("SELECT CASE " ^ expression scrutinee)
       :: List.concat_map
            (fun arm ->
-             indent level ("CASE " ^ literal arm.pattern)
+             indent level
+               ("CASE " ^ literal arm.pattern ^ case_binds arm.binds)
              :: block_lines (level + 1) arm.body)
            cases
       @ (match otherwise with

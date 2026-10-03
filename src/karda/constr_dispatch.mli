@@ -16,6 +16,16 @@ type field = {
   reject : string;
 }
 
+(** The non-redeemer side of a {!Payload_eq}: another bound field (the datum
+    side) or a compile-time literal. Built only by {!Constr_case_impl}, which
+    has already checked element agreement — [Datum_field] matches the
+    redeemer field's element, [Int_literal] only follows a [Datum_int]
+    redeemer field, [Bytes_literal] only a [Datum_bytes] one. *)
+type payload_operand =
+  | Datum_field of field
+  | Int_literal of int
+  | Bytes_literal of bytes
+
 type op =
   | Signer_bound of { field : field; site : site; reject : string }
   | Validity_ge of { field : field; site : site; reject : string }
@@ -29,6 +39,14 @@ type op =
   | Sha256_eq of {
       preimage : field;
       digest : field;
+      site : site;
+      reject : string;
+    }
+  | Payload_eq of {
+      redeemer : field;
+          (** Exactly one side of the comparison is the redeemer payload
+              bind; it is normalized into this slot. *)
+      operand : payload_operand;
       site : site;
       reject : string;
     }
