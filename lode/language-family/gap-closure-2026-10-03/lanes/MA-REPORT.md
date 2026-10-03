@@ -28,6 +28,26 @@ fixed in this round:
   The reviewer offered "extend or disclose"; extending was cheap, so it is
   extended, not disclosed.
 
+**Round-3 revision (2026-10-04).** Round-2 review verdict: REVISE
+(`lode/critical-review/gap-closure-w2/ma/REVIEW-R2.md`), one blocking
+finding, fixed in this round:
+
+- **N1 (blocking, additive-only) — fixed** (`024bc29cc`): the round-2
+  "≥1 COMPUTE bind" floor was implemented as "≥1 `Core.Bind` with kind
+  `Let`" — but the pre-lane `LET name = expr` statement elaborates to
+  exactly that same node, so the pure-legacy program P3 (`PARAMETER A AS
+  INT / LET X = A + 1 / REQUIRE X >= A / ACCEPT`) — `ABAS-E2401`-rejected
+  at base — compiled through the plan at the round-2 fix HEAD (verified
+  here: exit 0, 415-byte artifact with `addInteger` +
+  `lessThanEqualsInteger`, binder `adabasic_computed_1_9`). Fix: COMPUTE
+  now elaborates to a distinct `Core.Compute` binding kind (set only by
+  the COMPUTE arm of `basic_check.ml`), and the plan walk requires that
+  kind instead of the generic `Let`. P3 is again exit 1 with
+  `[ABAS-E2401] checked validator body has no supported AdaBasic
+  lowering` (5:1, no artifacts) and is pinned as a test. P1 (E2401) and
+  P2 (base artifact byte-identical, sha `4665940e…c7bd09`) re-verified
+  unchanged at the fix HEAD.
+
 ## 1. Summary
 
 Closed the lowering gap behind adabasic's `arithmetic-beyond-addsub` census
@@ -47,8 +67,11 @@ What shipped:
 - **`COMPUTE <name> AS <Type> = <expr>`** — the typed linear arithmetic
   statement (WO design constraint 1). Soft keyword at statement head; any
   other line starting with `COMPUTE` keeps following assignment rules.
-  Binds an immutable LET-kind local (Core's Bind↔Let/Const discipline);
-  initializer type must equal the declared type.
+  Binds an immutable local of COMPUTE's own Core binding kind (round-3
+  N1: distinct from `Let`, which the legacy `LET` statement elaborates
+  to, so lowering plans can require the new form specifically); the
+  Bind preflight accepts it alongside LET/CONST. Initializer type must
+  equal the declared type.
 - **Check-time division law** — `/` or `MOD` by the *literal* 0 (plain,
   parenthesized, or — round 2 — negated/positive unary spellings like
   `-(0)`, nested included) is a located check error, new code `ABAS-E2262`;
@@ -96,6 +119,8 @@ Commits (on `family/ma-gap01` only, no trailers):
    P1/P2 pin tests
 6. `1474078eb` — round 2, F2: negated literal zeros are check-time literal
    zeros + located test
+7. `024bc29cc` — round 3, N1: COMPUTE gets its own Core binding kind; the
+   plan requires it (legacy LET no longer satisfies the floor) + P3 pin test
 
 ## 2. Semantics table
 
@@ -104,7 +129,7 @@ Commits (on `family/ma-gap01` only, no trailers):
 | Multiply | `a * b` | Integer × Integer | Integer | `multiplyInteger` at UPLC runtime (eval: `Z.mul`) | n/a (total) |
 | Divide | `a / b` | Integer × Integer | Integer | explicit `b=0` check then `(a − (a MOD b)) quotientInteger b` — exact floor quotient (`divideInteger`, Haskell `div`); eval: `Z.fdiv` | `b = 0` (literal): check-time `ABAS-E2262` at the `0` token; dynamic `b = 0`: runtime reject via located error term / evaluator `divide_by_zero` |
 | Modulo | `a MOD b` | Integer × Integer | Integer | explicit `b=0` check then `modInteger` (Haskell `mod`, remainder with the sign of the divisor); eval: `Z.rem` adjusted to divisor sign | as Divide (`MOD by the literal 0` / `integer modulo by zero`) |
-| COMPUTE | `COMPUTE x AS T = expr` | expr type must equal T | binds `x : T` (immutable Let-kind) | computed value bound with a fresh continuation, then in scope as a variable for later legs | initializer type ≠ declared type: `ABAS-E2206` at the initializer; duplicate name: `ABAS-E2202`; literal-zero divisor inside expr: `ABAS-E2262` |
+| COMPUTE | `COMPUTE x AS T = expr` | expr type must equal T | binds `x : T` (immutable, COMPUTE's own Core binding kind) | computed value bound with a fresh continuation, then in scope as a variable for later legs | initializer type ≠ declared type: `ABAS-E2206` at the initializer; duplicate name: `ABAS-E2202`; literal-zero divisor inside expr: `ABAS-E2262` |
 | Comparison REQUIRE | `REQUIRE expr op expr`, op ∈ `< <= > >= = <>` | Integer × Integer | Boolean guard | direct or mirrored `lessThanInteger`/`lessThanEqualsInteger`; `=` `equalsInteger`; `<>` inverted branch; false → located `TError` "AdaBasic arithmetic REQUIRE failed" | guard false → script rejects (on Cardano an evaluation error is a rejection) |
 
 Sign semantics (fixed and tested on BOTH routes): `7/2=3`, `−7/2=−4`,
@@ -114,14 +139,17 @@ Sign semantics (fixed and tested on BOTH routes): `7/2=3`, `−7/2=−4`,
 
 Scope guards honored: integers only (no floats, no exponentiation);
 comparisons not widened beyond the existing check surface; additive-only —
-the plan lands only bodies that use the new COMPUTE form (≥1 bind, pinned
-by the round-2 P1/P2 tests), and the 154-artifact route sweep HOLDs (§4/§6;
-parse-level sweep plus the round-2 compile-level pins).
+the plan lands only bodies that use the new COMPUTE form (round 3: the
+walk requires ≥1 bind of COMPUTE's own elaboration-level `Core.Compute`
+kind, which the legacy `LET` statement does not produce — pinned by the
+P1/P2/P3 tests), and the 154-artifact route sweep HOLDs (§4/§6;
+parse-level sweep plus the round-2/3 compile-level pins).
 
 ## 3. Test evidence
 
-New suite `test/adabasic/test_ma_arith_operators.ml` — 24 cases after
-round 2 (21 round-1 + 3 round-2 pins: P1, P2, negated-zero), both routes:
+New suite `test/adabasic/test_ma_arith_operators.ml` — 25 cases after
+round 3 (21 round-1 + 3 round-2 pins: P1, P2, negated-zero + 1 round-3
+pin: P3), both routes:
 
 - reference (`Basic_check` + `Basic_eval`): full sign matrices for `/` and
   `MOD`, `*` cases, the `a = b·(a/b) + (a MOD b)` invariant, division and
@@ -145,7 +173,11 @@ round 2 (21 round-1 + 3 round-2 pins: P1, P2, negated-zero), both routes:
   nothing with the `[ABAS-E2401]` refusal; P2 (accept-only) keeps the
   legacy structural-accept route — asserted via the route's encoded version
   marker, the purpose-guard branch, a >1000-byte artifact, and runtime
-  proof that a Spending context accepts while a Minting context rejects.
+  proof that a Spending context accepts while a Minting context rejects;
+- round-3 additive-only pin: P3 (arithmetic through the pre-lane legacy
+  `LET` statement, no COMPUTE anywhere) compiles to nothing with the
+  `[ABAS-E2401]` refusal — the round-2 kind-generic floor would have
+  admitted it (finding N1).
 
 Commands run (serialized, `DUNE_CACHE=enabled`, host-load law):
 
@@ -245,6 +277,36 @@ ruling-specific tests. All run in this worktree:
   `sweep-stage0-baseline.jsonl`, `dune exec adabasic -- parse` per entry,
   exit vs recorded): **HOLD=154, REGRESS=0**.
 
+### Round-3 gates (run of record at fix HEAD `024bc29cc`)
+
+Round-2 review N1 demands the same serialized scope. All run in this
+worktree:
+
+- **N1 reproduced before the fix** (round-2 HEAD `a166cd5ee`):
+  `dune exec adabasic -- compile p3.abas` (P3 = `PARAMETER A AS INT /
+  LET X = A + 1 / REQUIRE X >= A / ACCEPT`) → **exit 0**, 415-byte
+  artifact with `addInteger` + `lessThanEqualsInteger`, binder
+  `adabasic_computed_1_9` — the breach, as the reviewer recorded.
+- After the fix, the same probe → **exit 1**,
+  `p3.abas:5:1: error: [ABAS-LOWER] [ABAS-E2401] checked validator body
+  has no supported AdaBasic lowering`, no artifact written.
+- Round-2 probes re-run at the fix HEAD, behavior unchanged: P1 →
+  **exit 1**, `ABAS-E2401`, no artifact; P2 → **exit 0**, 19052 bytes,
+  sha256 `4665940ea40a0452520f117425068f29277af2d766f481beca171cd784c7bd09`,
+  `cmp` vs the round-1 preserved base artifact `/tmp/ma-probe/p2-base.uplc`
+  → **byte-identical**. A COMPUTE-positive program (`COMPUTE X AS INT =
+  A * 2 + 1` + `REQUIRE X >= A`) still routes through the plan (exit 0,
+  `multiplyInteger` in the artifact).
+- `DUNE_CACHE=enabled direnv exec . dune build -j 1` → **exit 0**.
+- `DUNE_CACHE=enabled direnv exec . dune runtest test/adabasic --force
+  -j 1` → **exit 0**; tails: `Ran: 12 tests … OK` / **`Ran: 25 tests …
+  OK`** (24 + the P3 pin) / `Ran: 10 tests … OK`.
+- `DUNE_CACHE=enabled direnv exec . dune runtest test/family --force -j
+  1` → **exit 0** (`Ran: 18/16/31 tests … OK`).
+- Fixture pins: no fixture path touched by the round-3 diff (`git diff
+  --name-only a166cd5ee..024bc29cc` = the 8 src/adabasic + test/adabasic
+  files only); the §4 digests therefore stand as measured at round 2.
+
 ## 4. Fixture pin check
 
 `shasum -a 256 test/family/locked_fc01/family_vesting_claim.{cabol,
@@ -308,9 +370,14 @@ Those census bullets remain gap until the substrate seam exists.
    with the pre-existing `ABAS-E2401` — unchanged behavior, matching the
    additive-only law. **Round-2 correction of this item:** the round-1
    text claimed this while the recognizer actually accepted zero-bind
-   bodies (review finding F1), so the claim was true only at parse level;
-   with the ≥1-COMPUTE-bind floor (`c19f2c796`) it now holds at compile
-   level too, pinned by the P1/P2 tests.
+   bodies (review finding F1), so the claim was true only at parse level.
+   **Round-3 correction of the round-2 correction:** the ≥1-COMPUTE-bind
+   floor (`c19f2c796`) was still not enough — the floor keyed on the
+   generic `Let` bind kind, which the legacy `LET` statement also
+   elaborates to, so a pure-LET arithmetic body flipped
+   rejected→accepted (review finding N1, probe P3). The plan now
+   requires COMPUTE's own elaboration-level `Core.Compute` binding kind
+   (`024bc29cc`), the claim holds at compile level, and P1/P2/P3 pin it.
 3. UPLC `error` carries no payload (`codegen_textual.ml` drops the TError
    message), so the runtime zero-divisor rejection is fail-closed but its
    message/location are not observable in the executed artifact; the
@@ -396,4 +463,8 @@ session-model worker, per the campaign's provider directives). All gates
 in §3–§4 were executed in this worktree during this lane. Round-2 revision
 authored 2026-10-04 by the same lane's fix worker: the §3 round-2 gate
 block, §4 re-run line, and the §6.2 correction were executed and verified
-against fix HEAD `1474078eb` in this worktree.
+against fix HEAD `1474078eb` in this worktree. Round-3 revision authored
+2026-10-04 by the round-2 finding's fix worker: the §2/§6.2 corrections
+and the §3 round-3 gate block (N1 reproduction, P3 rejection, P1/P2
+re-verification, serialized gates) were executed and verified against fix
+HEAD `024bc29cc` in this worktree.
