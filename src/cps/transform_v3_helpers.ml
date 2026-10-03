@@ -4813,3 +4813,793 @@ let read_output_datum_field_lookup ctx
       Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
       (TLet (walker_fn, fix_term,
         TApp (TVar walker_fn, [TVar outs_l]))))
+
+(** {2 V-C gap-closure value probes}
+
+    Per-side value folds, per-value asset enumeration, and
+    runtime-indexed positional asset reads extending the CALL
+    catalogue per work order WO-VC (gap-closure-2026-10-03, lane
+    V-C). These are the substrate targets the four FE lanes
+    (V-P/V-A/V-K/V-L) build their sanctioned predicates on.
+
+    Lowering follows the established walker templates above:
+    bounded [TailList] scans when the side's [OCCURS] bound is
+    declared in LINKAGE, [fix]-combinator folds otherwise; per-side
+    asset reads reuse [value_of_asset_lookup] /
+    [bounded_value_of_asset_lookup] (respecting the declared
+    INPUT/OUTPUT/MINT value-map bounds) and lovelace reads reuse
+    [lovelace_of_value_pairs_lookup]. Missing map keys contribute 0
+    (the established probe semantics); a malformed value shape
+    (e.g. [UnMapData] on a non-Map) still fails closed at runtime,
+    and the runtime-indexed reads error on an out-of-range index. *)
+
+(** True when [txinfo_field] elements are [TxInInfo] wrappers
+    (inputs / reference inputs: [Constr 0 [TxOutRef, TxOut]], the
+    resolved [TxOut] at field 1) rather than bare [TxOut]s
+    (outputs). *)
+let vc_side_is_wrapped = function
+  | f -> f = Cabol_common.Plutus_v3.TxInfo.inputs
+         || f = Cabol_common.Plutus_v3.TxInfo.reference_inputs
+
+(** Project the resolved [TxOut] field list of one side element into
+    [result_var]. For wrapped sides this walks the TxInInfo [Constr]
+    fields and takes field 1; for outputs the element IS the [TxOut]. *)
+let vc_txout_fields_of_element ~side ~prefix elem_var result_var body =
+  if vc_side_is_wrapped side then
+    let in_flds = fresh_var (prefix ^ "iflds") in
+    let txout_d = fresh_var (prefix ^ "txout") in
+    unpack_constr_fields elem_var in_flds
+      (access_field_at in_flds 1 txout_d
+        (unpack_constr_fields txout_d result_var body))
+  else
+    unpack_constr_fields elem_var result_var body
+
+(** Declared inner/outer value-map bounds for a side's [TxOut.value]
+    maps (mint and reference inputs have no declared bound names). *)
+let vc_value_bounds_for side =
+  if side = Cabol_common.Plutus_v3.TxInfo.outputs then
+    fun linkage_records -> output_value_map_bounds linkage_records
+  else if side = Cabol_common.Plutus_v3.TxInfo.inputs then
+    fun linkage_records -> input_value_map_bounds linkage_records
+  else fun _ -> None
+
+(** One element's asset delta: read the element's [TxOut.value] map
+    and look up [(policy, name)] (bounds-aware). *)
+let vc_asset_delta ~prefix ~value_bounds ~policy_ref ~name_ref to_flds =
+  let value_d = fresh_var (prefix ^ "val") in
+  let outer_pairs = fresh_var (prefix ^ "outer") in
+  let amount = fresh_var (prefix ^ "amt") in
+  access_field_at to_flds Cabol_common.Plutus_v3.TxOut.value value_d
+    (bind_primop PUnMapData [TVar value_d] outer_pairs
+      (TLet (amount,
+        (match value_bounds with
+         | Some (policy_limit, token_limit) ->
+             bounded_value_of_asset_lookup
+               ~policy_data_term:policy_ref ~name_data_term:name_ref
+               ~policy_limit ~token_limit (TVar outer_pairs)
+         | None ->
+             value_of_asset_lookup
+               ~policy_data_term:policy_ref ~name_data_term:name_ref
+               (TVar outer_pairs)),
+        TVar amount)))
+
+(** One element's lovelace delta (empty-policy/empty-name read). *)
+let vc_lovelace_delta ~prefix ~ada_data_var to_flds =
+  let value_d = fresh_var (prefix ^ "val") in
+  let outer_pairs = fresh_var (prefix ^ "outer") in
+  let amount = fresh_var (prefix ^ "amt") in
+  access_field_at to_flds Cabol_common.Plutus_v3.TxOut.value value_d
+    (bind_primop PUnMapData [TVar value_d] outer_pairs
+      (TLet (amount,
+        lovelace_of_value_pairs_lookup
+          ~ada_data_term:(TVar ada_data_var) (TVar outer_pairs),
+        TVar amount)))
+
+(** Bounded [TailList] fold over a side's element list: per element
+    compute [delta] (a term over the resolved [TxOut] field list)
+    and accumulate with [PAdd]. Unrolled to [limit] slots like the
+    other bounded scans — no [fix] walker, no attacker-controlled
+    tail walk. *)
+let vc_bounded_side_fold ctx ~prefix ~txinfo_field ~side ~delta limit =
+  let txinfo_var = find_txinfo_var ctx in
+  let side_d = fresh_var (prefix ^ "side_d") in
+  let side_l = fresh_var (prefix ^ "side_l") in
+  let zero_v = fresh_var (prefix ^ "zero") in
+  let rec scan current_list remaining acc_term =
+    if remaining <= 0 then acc_term
+    else
+      let head = fresh_var (prefix ^ "head") in
+      let to_flds = fresh_var (prefix ^ "toflds") in
+      let delta_v = fresh_var (prefix ^ "delta") in
+      let new_acc = fresh_var (prefix ^ "acc1") in
+      let tail_lst = fresh_var (prefix ^ "tail") in
+      let is_empty = fresh_var (prefix ^ "empty") in
+      let k_empty = fresh_cont (prefix ^ "empk") in
+      let k_add = fresh_cont (prefix ^ "addk") in
+      let after_add =
+        if remaining = 1 then TVar new_acc
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc))
+      in
+      let element_delta =
+        vc_txout_fields_of_element ~side ~prefix head to_flds
+          (delta to_flds)
+      in
+      let inspect_head =
+        bind_primop PHeadList [TVar current_list] head element_delta
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty, acc_term,
+          TLet (delta_v, inspect_head,
+            TLetCont (k_add, [new_acc], after_add,
+              TPrimApp (PAdd, [acc_term; TVar delta_v], k_add)))),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  extract_txinfo_field_cached ctx txinfo_var txinfo_field side_d
+    (bind_primop PUnListData [TVar side_d] side_l
+      (TLet (zero_v, mk_value (VInt 0),
+        scan side_l limit (TVar zero_v))))
+
+(** Unbounded [fix]-combinator fold over a side's element list,
+    shaped like [value_spent_of_asset_lookup]: the walker threads
+    (list, accumulator) and recurses on the tail. *)
+let vc_side_fold ctx ~prefix ~txinfo_field ~side ~delta =
+  let txinfo_var = find_txinfo_var ctx in
+  let side_d = fresh_var (prefix ^ "side_d") in
+  let side_l = fresh_var (prefix ^ "side_l") in
+  let walker_fn = fresh_var (prefix ^ "walker") in
+  let self_var = fresh_var (prefix ^ "self") in
+  let lst_var = fresh_var (prefix ^ "lst") in
+  let acc_var = fresh_var (prefix ^ "acc") in
+  let zero_v = fresh_var (prefix ^ "zero") in
+  let head = fresh_var (prefix ^ "head") in
+  let to_flds = fresh_var (prefix ^ "toflds") in
+  let amt_var = fresh_var (prefix ^ "amt") in
+  let new_acc = fresh_var (prefix ^ "acc1") in
+  let tail_lst = fresh_var (prefix ^ "tail") in
+  let is_empty = fresh_var (prefix ^ "empty") in
+  let k_empty = fresh_cont (prefix ^ "empk") in
+  let k_add = fresh_cont (prefix ^ "addk") in
+  let recurse_with acc_term =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst; acc_term]))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head
+      (vc_txout_fields_of_element ~side ~prefix head to_flds
+        (TLet (amt_var, delta to_flds,
+          TLetCont (k_add, [new_acc],
+            recurse_with (TVar new_acc),
+            TPrimApp (PAdd, [TVar acc_var; TVar amt_var], k_add)))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var, inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  extract_txinfo_field_cached ctx txinfo_var txinfo_field side_d
+    (bind_primop PUnListData [TVar side_d] side_l
+      (TLet (walker_fn, fix_term,
+        TLet (zero_v, mk_value (VInt 0),
+          TApp (TVar walker_fn, [TVar side_l; TVar zero_v])))))
+
+(** Dispatch a per-side fold to the bounded scan when the side's
+    [OCCURS] bound is declared, the [fix] walker otherwise. *)
+let vc_side_fold_bounded_aware ctx ~prefix ~txinfo_field ~side ~delta =
+  match txinfo_occurs_bound ctx.linkage_records txinfo_field with
+  | Some limit ->
+      vc_bounded_side_fold ctx ~prefix ~txinfo_field ~side ~delta limit
+  | None ->
+      vc_side_fold ctx ~prefix ~txinfo_field ~side ~delta
+
+(** [sum-output-value-of-asset policy name] — fold over ALL outputs
+    summing the [(policy, name)] amount. The output-side mirror of
+    [value-spent-of-asset]. *)
+let sum_output_value_of_asset_lookup ctx ~policy_data_term
+    ~name_data_term =
+  let side = Cabol_common.Plutus_v3.TxInfo.outputs in
+  let prefix = "svo_" in
+  let policy_var = fresh_var (prefix ^ "policy_b") in
+  let name_var = fresh_var (prefix ^ "name_b") in
+  let value_bounds = vc_value_bounds_for side ctx.linkage_records in
+  let delta to_flds =
+    vc_asset_delta ~prefix ~value_bounds
+      ~policy_ref:(TVar policy_var) ~name_ref:(TVar name_var) to_flds
+  in
+  TLet (policy_var, policy_data_term,
+    TLet (name_var, name_data_term,
+      vc_side_fold_bounded_aware ctx ~prefix ~txinfo_field:side ~side ~delta))
+
+(** [sum-reference-input-value-of-asset policy name] — fold over
+    [txInfo.referenceInputs] summing the [(policy, name)] amount in
+    each resolved value. Reference inputs share the TxInInfo shape
+    but stay on chain (not spent). *)
+let sum_reference_input_value_of_asset_lookup ctx ~policy_data_term
+    ~name_data_term =
+  let side = Cabol_common.Plutus_v3.TxInfo.reference_inputs in
+  let prefix = "svr_" in
+  let policy_var = fresh_var (prefix ^ "policy_b") in
+  let name_var = fresh_var (prefix ^ "name_b") in
+  let value_bounds = vc_value_bounds_for side ctx.linkage_records in
+  let delta to_flds =
+    vc_asset_delta ~prefix ~value_bounds
+      ~policy_ref:(TVar policy_var) ~name_ref:(TVar name_var) to_flds
+  in
+  TLet (policy_var, policy_data_term,
+    TLet (name_var, name_data_term,
+      vc_side_fold_bounded_aware ctx ~prefix ~txinfo_field:side ~side ~delta))
+
+(** [sum-input-lovelace] — fold over ALL inputs summing each
+    resolved value's lovelace quantity. *)
+let sum_input_lovelace_lookup ctx =
+  let side = Cabol_common.Plutus_v3.TxInfo.inputs in
+  let prefix = "sli_" in
+  let ada_data = fresh_var (prefix ^ "ada_data") in
+  let delta to_flds = vc_lovelace_delta ~prefix ~ada_data_var:ada_data to_flds in
+  with_ada_data ctx ada_data
+    (vc_side_fold_bounded_aware ctx ~prefix ~txinfo_field:side ~side ~delta)
+
+(** [sum-output-lovelace] — fold over ALL outputs summing each
+    value's lovelace quantity. *)
+let sum_output_lovelace_lookup ctx =
+  let side = Cabol_common.Plutus_v3.TxInfo.outputs in
+  let prefix = "slo_" in
+  let ada_data = fresh_var (prefix ^ "ada_data") in
+  let delta to_flds = vc_lovelace_delta ~prefix ~ada_data_var:ada_data to_flds in
+  with_ada_data ctx ada_data
+    (vc_side_fold_bounded_aware ctx ~prefix ~txinfo_field:side ~side ~delta)
+
+(** [sum-reference-input-value-of-asset ""] — fold over ALL reference
+    inputs summing each resolved value's lovelace quantity (the
+    empty-key convention of the reference-side asset sum). *)
+let sum_reference_input_lovelace_lookup ctx =
+  let side = Cabol_common.Plutus_v3.TxInfo.reference_inputs in
+  let prefix = "slr_" in
+  let ada_data = fresh_var (prefix ^ "ada_data") in
+  let delta to_flds = vc_lovelace_delta ~prefix ~ada_data_var:ada_data to_flds in
+  with_ada_data ctx ada_data
+    (vc_side_fold_bounded_aware ctx ~prefix ~txinfo_field:side ~side ~delta)
+
+(** Bounded fold over a side counting elements whose payment
+    credential is a [ScriptCredential] matching [hash_data_term]
+    AND whose value carries [(policy, name)] with a quantity > 0.
+    Presence is a quantity comparison ([0 < amount]), the exact
+    probe semantics value equality composes from. *)
+let vc_bounded_count_side_at_script_with_asset ctx ~prefix ~txinfo_field
+    ~side ~hash_data_term ~policy_data_term ~name_data_term limit =
+  let txinfo_var = find_txinfo_var ctx in
+  let value_bounds = vc_value_bounds_for side ctx.linkage_records in
+  let side_d = fresh_var (prefix ^ "side_d") in
+  let side_l = fresh_var (prefix ^ "side_l") in
+  let zero_v = fresh_var (prefix ^ "zero") in
+  let one_v = fresh_var (prefix ^ "one") in
+  let hash_var = fresh_var (prefix ^ "hash_b") in
+  let policy_var = fresh_var (prefix ^ "policy_b") in
+  let name_var = fresh_var (prefix ^ "name_b") in
+  let script_cred = fresh_var (prefix ^ "script_cred") in
+  let rec scan current_list remaining acc_term =
+    if remaining <= 0 then acc_term
+    else
+      let head = fresh_var (prefix ^ "head") in
+      let to_flds = fresh_var (prefix ^ "toflds") in
+      let addr_d = fresh_var (prefix ^ "addr") in
+      let addr_flds = fresh_var (prefix ^ "aflds") in
+      let cred_d = fresh_var (prefix ^ "cred") in
+      let value_d = fresh_var (prefix ^ "val") in
+      let outer_pairs = fresh_var (prefix ^ "outer") in
+      let amount = fresh_var (prefix ^ "amt") in
+      let is_present = fresh_var (prefix ^ "present") in
+      let new_acc = fresh_var (prefix ^ "acc1") in
+      let tail_lst = fresh_var (prefix ^ "tail") in
+      let is_empty = fresh_var (prefix ^ "empty") in
+      let cred_eq = fresh_var (prefix ^ "credeq") in
+      let k_empty = fresh_cont (prefix ^ "empk") in
+      let k_add = fresh_cont (prefix ^ "addk") in
+      let k_pos = fresh_cont (prefix ^ "posk") in
+      let advance acc_next =
+        if remaining = 1 then acc_next
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1) acc_next)
+      in
+      let count_match =
+        TLetCont (k_add, [new_acc], advance (TVar new_acc),
+          TPrimApp (PAdd, [acc_term; TVar one_v], k_add))
+      in
+      let read_amount =
+        access_field_at to_flds Cabol_common.Plutus_v3.TxOut.value value_d
+          (bind_primop PUnMapData [TVar value_d] outer_pairs
+            (TLet (amount,
+              (match value_bounds with
+               | Some (policy_limit, token_limit) ->
+                   bounded_value_of_asset_lookup
+                     ~policy_data_term:(TVar policy_var)
+                     ~name_data_term:(TVar name_var)
+                     ~policy_limit ~token_limit (TVar outer_pairs)
+               | None ->
+                   value_of_asset_lookup
+                     ~policy_data_term:(TVar policy_var)
+                     ~name_data_term:(TVar name_var)
+                     (TVar outer_pairs)),
+              TLetCont (k_pos, [is_present],
+                TIf (TVar is_present, count_match,
+                  advance acc_term),
+                TPrimApp (PLt, [TVar zero_v; TVar amount], k_pos)))))
+      in
+      let check_credential =
+        script_credential_equals cred_d script_cred cred_eq
+          (TIf (TVar cred_eq, read_amount, advance acc_term))
+      in
+      let element =
+        vc_txout_fields_of_element ~side ~prefix head to_flds
+          (access_field_at to_flds
+             Cabol_common.Plutus_v3.TxOut.address addr_d
+            (unpack_constr_fields addr_d addr_flds
+              (access_field_at addr_flds 0 cred_d check_credential)))
+      in
+      let inspect_head =
+        bind_primop PHeadList [TVar current_list] head element
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty, acc_term, inspect_head),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (TLet (policy_var, policy_data_term,
+      TLet (name_var, name_data_term,
+        TLet (one_v, mk_value (VInt 1),
+          extract_txinfo_field_cached ctx txinfo_var txinfo_field side_d
+            (bind_primop PUnListData [TVar side_d] side_l
+              (TLet (zero_v, mk_value (VInt 0),
+                scan side_l limit (TVar zero_v))))))))
+
+(** Unbounded [fix] walker for {vc_bounded_count_side_at_script_with_asset}. *)
+let vc_count_side_at_script_with_asset ctx ~prefix ~txinfo_field ~side
+    ~hash_data_term ~policy_data_term ~name_data_term =
+  let txinfo_var = find_txinfo_var ctx in
+  let value_bounds = vc_value_bounds_for side ctx.linkage_records in
+  let side_d = fresh_var (prefix ^ "side_d") in
+  let side_l = fresh_var (prefix ^ "side_l") in
+  let walker_fn = fresh_var (prefix ^ "walker") in
+  let self_var = fresh_var (prefix ^ "self") in
+  let lst_var = fresh_var (prefix ^ "lst") in
+  let acc_var = fresh_var (prefix ^ "acc") in
+  let zero_v = fresh_var (prefix ^ "zero") in
+  let one_v = fresh_var (prefix ^ "one") in
+  let hash_var = fresh_var (prefix ^ "hash_b") in
+  let policy_var = fresh_var (prefix ^ "policy_b") in
+  let name_var = fresh_var (prefix ^ "name_b") in
+  let script_cred = fresh_var (prefix ^ "script_cred") in
+  let head = fresh_var (prefix ^ "head") in
+  let to_flds = fresh_var (prefix ^ "toflds") in
+  let addr_d = fresh_var (prefix ^ "addr") in
+  let addr_flds = fresh_var (prefix ^ "aflds") in
+  let cred_d = fresh_var (prefix ^ "cred") in
+  let cred_pair = fresh_var (prefix ^ "cpair") in
+  let cred_tag = fresh_var (prefix ^ "ctag") in
+  let cred_flds = fresh_var (prefix ^ "cflds") in
+  let actual_hash = fresh_var (prefix ^ "ahash") in
+  let value_d = fresh_var (prefix ^ "val") in
+  let outer_pairs = fresh_var (prefix ^ "outer") in
+  let amount = fresh_var (prefix ^ "amt") in
+  let is_present = fresh_var (prefix ^ "present") in
+  let new_acc = fresh_var (prefix ^ "acc1") in
+  let tail_lst = fresh_var (prefix ^ "tail") in
+  let is_empty = fresh_var (prefix ^ "empty") in
+  let is_script = fresh_var (prefix ^ "isscr") in
+  let hash_eq = fresh_var (prefix ^ "hashe") in
+  let one_int = fresh_var (prefix ^ "scrone") in
+  let k_empty = fresh_cont (prefix ^ "empk") in
+  let k_isscr = fresh_cont (prefix ^ "iscrk") in
+  let k_match = fresh_cont (prefix ^ "mtk") in
+  let k_add = fresh_cont (prefix ^ "addk") in
+  let k_pos = fresh_cont (prefix ^ "posk") in
+  let recurse_with acc_term =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst; acc_term]))
+  in
+  let count_match =
+    TLetCont (k_add, [new_acc], recurse_with (TVar new_acc),
+      TPrimApp (PAdd, [TVar acc_var; TVar one_v], k_add))
+  in
+  let read_amount =
+    access_field_at to_flds Cabol_common.Plutus_v3.TxOut.value value_d
+      (bind_primop PUnMapData [TVar value_d] outer_pairs
+        (TLet (amount,
+          (match value_bounds with
+           | Some (policy_limit, token_limit) ->
+               bounded_value_of_asset_lookup
+                 ~policy_data_term:(TVar policy_var)
+                 ~name_data_term:(TVar name_var)
+                 ~policy_limit ~token_limit (TVar outer_pairs)
+           | None ->
+               value_of_asset_lookup
+                 ~policy_data_term:(TVar policy_var)
+                 ~name_data_term:(TVar name_var)
+                 (TVar outer_pairs)),
+          TLetCont (k_pos, [is_present],
+            TIf (TVar is_present, count_match,
+              recurse_with (TVar acc_var)),
+            TPrimApp (PLt, [TVar zero_v; TVar amount], k_pos)))))
+  in
+  let check_hash =
+    bind_primop PSndPair [TVar cred_pair] cred_flds
+      (bind_primop PHeadList [TVar cred_flds] actual_hash
+        (TLetCont (k_match, [hash_eq],
+          TIf (TVar hash_eq, read_amount, recurse_with (TVar acc_var)),
+          TPrimApp (PEqualsData,
+            [TVar actual_hash; TVar hash_var], k_match))))
+  in
+  let element =
+    vc_txout_fields_of_element ~side ~prefix head to_flds
+      (access_field_at to_flds
+         Cabol_common.Plutus_v3.TxOut.address addr_d
+        (unpack_constr_fields addr_d addr_flds
+          (access_field_at addr_flds 0 cred_d
+            (bind_primop PUnConstrData [TVar cred_d] cred_pair
+              (bind_primop PFstPair [TVar cred_pair] cred_tag
+                (TLet (one_int, mk_value (VInt 1),
+                  TLetCont (k_isscr, [is_script],
+                    TIf (TVar is_script, check_hash,
+                      recurse_with (TVar acc_var)),
+                    TPrimApp (PEq,
+                      [TVar cred_tag; TVar one_int], k_isscr)))))))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head element
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var, inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (TLet (policy_var, policy_data_term,
+      TLet (name_var, name_data_term,
+        TLet (one_v, mk_value (VInt 1),
+          extract_txinfo_field_cached ctx txinfo_var txinfo_field side_d
+            (bind_primop PUnListData [TVar side_d] side_l
+              (TLet (walker_fn, fix_term,
+                TLet (zero_v, mk_value (VInt 0),
+                  TApp (TVar walker_fn, [TVar side_l; TVar zero_v])))))))))
+
+(** [count-tx-outputs-at-script-with-asset hash policy name] —
+    outputs-side presence census at a script. *)
+let count_outputs_at_script_with_asset_lookup ctx ~hash_data_term
+    ~policy_data_term ~name_data_term =
+  let side = Cabol_common.Plutus_v3.TxInfo.outputs in
+  match txinfo_occurs_bound ctx.linkage_records side with
+  | Some limit ->
+      vc_bounded_count_side_at_script_with_asset ctx
+        ~prefix:"cwa_" ~txinfo_field:side ~side ~hash_data_term
+        ~policy_data_term ~name_data_term limit
+  | None ->
+      vc_count_side_at_script_with_asset ctx
+        ~prefix:"cwa_" ~txinfo_field:side ~side ~hash_data_term
+        ~policy_data_term ~name_data_term
+
+(** [count-tx-inputs-at-script-with-asset hash policy name] —
+    inputs-side presence census at a script. *)
+let count_inputs_at_script_with_asset_lookup ctx ~hash_data_term
+    ~policy_data_term ~name_data_term =
+  let side = Cabol_common.Plutus_v3.TxInfo.inputs in
+  match txinfo_occurs_bound ctx.linkage_records side with
+  | Some limit ->
+      vc_bounded_count_side_at_script_with_asset ctx
+        ~prefix:"cwi_" ~txinfo_field:side ~side ~hash_data_term
+        ~policy_data_term ~name_data_term limit
+  | None ->
+      vc_count_side_at_script_with_asset ctx
+        ~prefix:"cwi_" ~txinfo_field:side ~side ~hash_data_term
+        ~policy_data_term ~name_data_term
+
+(** Bounded distinct-asset census over an already-decoded Value pair
+    list: every (policy, token) entry with a non-empty inner map
+    counts as one asset. Bounded by the declared OUTPUT/INPUT/MINT
+    value-map [OCCURS] bounds. *)
+let vc_bounded_count_value_assets ~prefix ~policy_limit ~token_limit
+    pairs_var =
+  let one_v = fresh_var (prefix ^ "one") in
+  let rec scan_inner current_list remaining acc_term =
+    if remaining <= 0 then acc_term
+    else
+      let is_empty = fresh_var (prefix ^ "tok_empty") in
+      let new_acc = fresh_var (prefix ^ "tok_acc1") in
+      let tail_lst = fresh_var (prefix ^ "tok_tail") in
+      let k_empty = fresh_cont (prefix ^ "tok_empk") in
+      let k_add = fresh_cont (prefix ^ "tok_addk") in
+      let advance acc_next =
+        if remaining = 1 then acc_next
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan_inner tail_lst (remaining - 1) acc_next)
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty, acc_term,
+          TLetCont (k_add, [new_acc], advance (TVar new_acc),
+            TPrimApp (PAdd, [acc_term; TVar one_v], k_add))),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  let rec scan_outer current_list remaining acc_term =
+    if remaining <= 0 then acc_term
+    else
+      let head_p = fresh_var (prefix ^ "pol_head") in
+      let inner_map_d = fresh_var (prefix ^ "inner_m") in
+      let inner_pairs = fresh_var (prefix ^ "inner_p") in
+      let inner_count = fresh_var (prefix ^ "inner_cnt") in
+      let new_acc = fresh_var (prefix ^ "pol_acc1") in
+      let tail_lst = fresh_var (prefix ^ "pol_tail") in
+      let is_empty = fresh_var (prefix ^ "pol_empty") in
+      let k_empty = fresh_cont (prefix ^ "pol_empk") in
+      let k_add = fresh_cont (prefix ^ "pol_addk") in
+      let advance acc_next =
+        if remaining = 1 then acc_next
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan_outer tail_lst (remaining - 1) acc_next)
+      in
+      let read_inner =
+        bind_primop PSndPair [TVar head_p] inner_map_d
+          (bind_primop PUnMapData [TVar inner_map_d] inner_pairs
+            (TLet (inner_count,
+              scan_inner inner_pairs token_limit (mk_value (VInt 0)),
+              TLetCont (k_add, [new_acc], advance (TVar new_acc),
+                TPrimApp (PAdd, [acc_term; TVar inner_count], k_add)))))
+      in
+      let inspect_head =
+        bind_primop PHeadList [TVar current_list] head_p read_inner
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty, acc_term, inspect_head),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  TLet (one_v, mk_value (VInt 1),
+    scan_outer pairs_var policy_limit (mk_value (VInt 0)))
+
+(** Unbounded [fix] walker variant of
+    {vc_bounded_count_value_assets}: an inner walker counts one
+    policy's token entries, an outer walker folds the policies. *)
+let vc_count_value_assets ~prefix pairs_var =
+  let pairs = fresh_var (prefix ^ "pairs") in
+  let inner_walker = fresh_var (prefix ^ "tok_walker") in
+  let inner_self = fresh_var (prefix ^ "tok_self") in
+  let inner_lst = fresh_var (prefix ^ "tok_lst") in
+  let inner_acc = fresh_var (prefix ^ "tok_acc") in
+  let inner_one = fresh_var (prefix ^ "tok_one") in
+  let inner_head = fresh_var (prefix ^ "tok_head") in
+  let inner_new_acc = fresh_var (prefix ^ "tok_acc1") in
+  let inner_tail = fresh_var (prefix ^ "tok_tail") in
+  let inner_empty = fresh_var (prefix ^ "tok_empty") in
+  let k_inner_empty = fresh_cont (prefix ^ "tok_empk") in
+  let k_inner_add = fresh_cont (prefix ^ "tok_addk") in
+  let inner_body =
+    TLetCont (k_inner_empty, [inner_empty],
+      TIf (TVar inner_empty, TVar inner_acc,
+        bind_primop PHeadList [TVar inner_lst] inner_head
+          (TLetCont (k_inner_add, [inner_new_acc],
+            bind_primop PTailList [TVar inner_lst] inner_tail
+              (TApp (TVar inner_self,
+                [TVar inner_tail; TVar inner_new_acc])),
+            TPrimApp (PAdd,
+              [TVar inner_acc; TVar inner_one], k_inner_add)))),
+      TPrimApp (PNullList, [TVar inner_lst], k_inner_empty))
+  in
+  let inner_fix =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar inner_self;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar inner_lst;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar inner_acc;
+            inner_body])])])])
+  in
+  let outer_walker = fresh_var (prefix ^ "pol_walker") in
+  let outer_self = fresh_var (prefix ^ "pol_self") in
+  let outer_lst = fresh_var (prefix ^ "pol_lst") in
+  let outer_acc = fresh_var (prefix ^ "pol_acc") in
+  let outer_zero = fresh_var (prefix ^ "pol_zero") in
+  let outer_head = fresh_var (prefix ^ "pol_head") in
+  let inner_map_d = fresh_var (prefix ^ "inner_m") in
+  let inner_pairs = fresh_var (prefix ^ "inner_p") in
+  let inner_count = fresh_var (prefix ^ "inner_cnt") in
+  let outer_new_acc = fresh_var (prefix ^ "pol_acc1") in
+  let outer_tail = fresh_var (prefix ^ "pol_tail") in
+  let outer_empty = fresh_var (prefix ^ "pol_empty") in
+  let k_outer_empty = fresh_cont (prefix ^ "pol_empk") in
+  let k_outer_add = fresh_cont (prefix ^ "pol_addk") in
+  let outer_body =
+    TLetCont (k_outer_empty, [outer_empty],
+      TIf (TVar outer_empty, TVar outer_acc,
+        bind_primop PHeadList [TVar outer_lst] outer_head
+          (bind_primop PSndPair [TVar outer_head] inner_map_d
+            (bind_primop PUnMapData [TVar inner_map_d] inner_pairs
+              (TLet (inner_count,
+                TApp (TVar inner_walker,
+                  [TVar inner_pairs; TVar outer_zero]),
+                TLetCont (k_outer_add, [outer_new_acc],
+                  bind_primop PTailList [TVar outer_lst] outer_tail
+                    (TApp (TVar outer_self,
+                      [TVar outer_tail; TVar outer_new_acc])),
+                  TPrimApp (PAdd,
+                    [TVar outer_acc; TVar inner_count], k_outer_add))))))),
+      TPrimApp (PNullList, [TVar outer_lst], k_outer_empty))
+  in
+  let outer_fix =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar outer_self;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar outer_lst;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar outer_acc;
+            outer_body])])])])
+  in
+  TLet (pairs, TVar pairs_var,
+    TLet (inner_walker, inner_fix,
+      TLet (outer_walker, outer_fix,
+        TLet (outer_zero, mk_value (VInt 0),
+          TApp (TVar outer_walker,
+            [TVar pairs; TVar outer_zero])))))
+
+(** Count the distinct assets of an already-decoded Value pair list,
+    bounded by the declared value-map bounds when available. *)
+let vc_count_value_assets_bounded_aware ~prefix
+    ~value_map_bounds ~pairs_var =
+  match value_map_bounds with
+  | Some (policy_limit, token_limit) ->
+      vc_bounded_count_value_assets ~prefix ~policy_limit ~token_limit
+        pairs_var
+  | None -> vc_count_value_assets ~prefix pairs_var
+
+(** [count-output-assets N] — number of distinct [(policy, name)]
+    assets carried by [txInfo.outputs[N].value]. *)
+let count_output_assets_lookup ctx n =
+  let prefix = "cao_" in
+  let pairs_var = fresh_var (prefix ^ "pairs") in
+  TLet (pairs_var, outputs_value_pair_list ctx n,
+    vc_count_value_assets_bounded_aware ~prefix
+      ~value_map_bounds:(output_value_map_bounds ctx.linkage_records)
+      ~pairs_var)
+
+(** [count-input-assets N] — number of distinct assets carried by
+    [txInfo.inputs[N].resolved.value]. *)
+let count_input_assets_lookup ctx n =
+  let prefix = "cai_" in
+  let pairs_var = fresh_var (prefix ^ "pairs") in
+  TLet (pairs_var, inputs_value_pair_list ctx n,
+    vc_count_value_assets_bounded_aware ~prefix
+      ~value_map_bounds:(input_value_map_bounds ctx.linkage_records)
+      ~pairs_var)
+
+(** [count-mint-assets] — number of distinct assets carried by
+    [txInfo.mint]. *)
+let count_mint_assets_lookup ctx =
+  let prefix = "cam_" in
+  let pairs_var = fresh_var (prefix ^ "pairs") in
+  TLet (pairs_var, mint_value_pair_list ctx,
+    vc_count_value_assets_bounded_aware ~prefix
+      ~value_map_bounds:(mint_value_map_bounds ctx.linkage_records)
+      ~pairs_var)
+
+(** Runtime-indexed positional asset read: walk the side's element
+    list decrementing [index_term] until it reaches 0, then read the
+    [(policy, name)] amount of that element's value. An exhausted
+    list (index beyond the last element, or negative) errors — the
+    same fail-closed shape as a literal-index [HeadList] past the
+    end. *)
+let vc_nth_side_asset_lookup ctx ~prefix ~txinfo_field ~side
+    ~index_term ~policy_data_term ~name_data_term ~error_msg =
+  let txinfo_var = find_txinfo_var ctx in
+  let value_bounds = vc_value_bounds_for side ctx.linkage_records in
+  let side_d = fresh_var (prefix ^ "side_d") in
+  let side_l = fresh_var (prefix ^ "side_l") in
+  let walker_fn = fresh_var (prefix ^ "walker") in
+  let self_var = fresh_var (prefix ^ "self") in
+  let lst_var = fresh_var (prefix ^ "lst") in
+  let idx_var = fresh_var (prefix ^ "idx") in
+  let policy_var = fresh_var (prefix ^ "policy_b") in
+  let name_var = fresh_var (prefix ^ "name_b") in
+  let idx_zero = fresh_var (prefix ^ "idx_zero") in
+  let head = fresh_var (prefix ^ "head") in
+  let to_flds = fresh_var (prefix ^ "toflds") in
+  let value_d = fresh_var (prefix ^ "val") in
+  let outer_pairs = fresh_var (prefix ^ "outer") in
+  let amount = fresh_var (prefix ^ "amt") in
+  let is_at = fresh_var (prefix ^ "is_at") in
+  let idx_dec = fresh_var (prefix ^ "idx_dec") in
+  let tail_lst = fresh_var (prefix ^ "tail") in
+  let is_empty = fresh_var (prefix ^ "empty") in
+  let k_empty = fresh_cont (prefix ^ "empk") in
+  let k_at = fresh_cont (prefix ^ "atk") in
+  let k_dec = fresh_cont (prefix ^ "deck") in
+  let read_head_amount =
+    vc_txout_fields_of_element ~side ~prefix head to_flds
+      (access_field_at to_flds Cabol_common.Plutus_v3.TxOut.value value_d
+        (bind_primop PUnMapData [TVar value_d] outer_pairs
+          (TLet (amount,
+            (match value_bounds with
+             | Some (policy_limit, token_limit) ->
+                 bounded_value_of_asset_lookup
+                   ~policy_data_term:(TVar policy_var)
+                   ~name_data_term:(TVar name_var)
+                   ~policy_limit ~token_limit (TVar outer_pairs)
+             | None ->
+                 value_of_asset_lookup
+                   ~policy_data_term:(TVar policy_var)
+                   ~name_data_term:(TVar name_var)
+                   (TVar outer_pairs)),
+            TVar amount))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty,
+        mk_error error_msg,
+        bind_primop PHeadList [TVar lst_var] head
+          (TLetCont (k_at, [is_at],
+            TIf (TVar is_at, read_head_amount,
+              TLetCont (k_dec, [idx_dec],
+                bind_primop PTailList [TVar lst_var] tail_lst
+                  (TApp (TVar self_var, [TVar tail_lst; TVar idx_dec])),
+                TPrimApp (PSub,
+                  [TVar idx_var; mk_value (VInt 1)], k_dec))),
+            TPrimApp (PEq, [TVar idx_var; TVar idx_zero], k_at)))),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar idx_var;
+            walker_body])])])])
+  in
+  TLet (policy_var, policy_data_term,
+    TLet (name_var, name_data_term,
+      TLet (idx_var, index_term,
+        extract_txinfo_field_cached ctx txinfo_var txinfo_field side_d
+          (bind_primop PUnListData [TVar side_d] side_l
+            (TLet (idx_zero, mk_value (VInt 0),
+              TLet (walker_fn, fix_term,
+                TApp (TVar walker_fn, [TVar side_l; TVar idx_var]))))))))
+
+(** [value-of-nth-input-asset i policy name] — runtime-indexed
+    [txInfo.inputs] asset read. *)
+let nth_input_asset_lookup ctx ~index_term ~policy_data_term
+    ~name_data_term =
+  let side = Cabol_common.Plutus_v3.TxInfo.inputs in
+  vc_nth_side_asset_lookup ctx ~prefix:"vni_" ~txinfo_field:side ~side
+    ~index_term ~policy_data_term ~name_data_term
+    ~error_msg:"value-of-nth-input-asset: input index out of range"
+
+(** [value-of-nth-output-asset i policy name] — runtime-indexed
+    [txInfo.outputs] asset read. *)
+let nth_output_asset_lookup ctx ~index_term ~policy_data_term
+    ~name_data_term =
+  let side = Cabol_common.Plutus_v3.TxInfo.outputs in
+  vc_nth_side_asset_lookup ctx ~prefix:"vno_" ~txinfo_field:side ~side
+    ~index_term ~policy_data_term ~name_data_term
+    ~error_msg:"value-of-nth-output-asset: output index out of range"
