@@ -65,9 +65,29 @@ git merge --no-ff --no-commit "${branch}" >/dev/null
 cleanup() { git merge --abort >/dev/null 2>&1 || true; }
 trap cleanup ERR
 
-# 4. build + tests (serialized)
-DUNE_CACHE=enabled direnv exec . dune build -j 1
-DUNE_CACHE=enabled direnv exec . dune test -j 1 2>&1 | tail -5
+# 4. build + tests (serialized; retry on build-dir lock contention with the
+#    parallel session — per AGENTS.md, contended runs rerun after contention
+#    drops, never weaken the assertion)
+retry_locked() {
+  local tries=0 out
+  while [ "$tries" -lt 12 ]; do
+    if out=$("$@" 2>&1); then
+      printf '%s\n' "$out" | tail -5
+      return 0
+    fi
+    if printf '%s' "$out" | grep -q "locked the build directory"; then
+      tries=$((tries + 1)); echo "(build dir locked by a parallel session; retry $tries/12 in 60s)" >&2
+      sleep 60
+    else
+      printf '%s\n' "$out" | tail -20
+      return 1
+    fi
+  done
+  echo "GATE-FAIL: build-dir lock contention persisted through 12 retries" >&2
+  return 1
+}
+retry_locked env DUNE_CACHE=enabled direnv exec . dune build -j 1
+retry_locked env DUNE_CACHE=enabled direnv exec . dune test -j 1
 
 # 5. fixture pins
 python3 - "$root" <<'PY'
