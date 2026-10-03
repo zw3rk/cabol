@@ -70,6 +70,9 @@ export function validateRequest(r) {
   if (['deploy', 'call', 'transaction-status', 'transaction-resume'].includes(r.operation) && !r.operationId) fail('INPUT');
   if (['deploy', 'call', 'read', 'describe', 'prove'].includes(r.operation) && !r.validatedBundle) fail('INPUT');
   if (r.operation === 'call' && !r.entrypoint) fail('INPUT');
+  // The product CLI strictly decodes --args through the OCaml ABI and sends
+  // typed arguments. Raw transport files must never be silently ignored.
+  if (r.argumentsFile !== undefined) fail('INPUT');
   if (r.arguments !== undefined) {
     if (!Array.isArray(r.arguments) || r.argumentsFile !== undefined) fail('INPUT');
     for (const arg of r.arguments) {

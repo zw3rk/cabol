@@ -11,7 +11,7 @@ const invoke = (input, args=[]) => spawnSync(process.execPath, [runner,...args],
 test('strict wire parser accepts scalar types and rejects malformed/duplicate/unknown shapes', () => {
   assert.equal(parseRequest(JSON.stringify(base)).operation,'describe');
   assert.equal(parseRequest(JSON.stringify({...base,arguments:[{kind:'uint',decimal:'00042'}]})).arguments[0].decimal,'00042');
-  const bad = [null,[],{...base,version:2},{...base,unknown:true},{...base,operation:'__proto__'},{...base,stateDirectory:'relative'},{...base,arguments:[{kind:'vector',elements:[]}]},{...base,arguments:[{kind:'uint',decimal:18446744073709551615}]},{...base,operation:'deploy'},{...base,arguments:[{kind:'__proto__','[object Object]':true}]}];
+  const bad = [null,[],{...base,version:2},{...base,unknown:true},{...base,operation:'__proto__'},{...base,stateDirectory:'relative'},{...base,arguments:[{kind:'vector',elements:[]}]},{...base,arguments:[{kind:'uint',decimal:18446744073709551615}]},{...base,operation:'deploy'},{...base,argumentsFile:'/tmp/unread-arguments.json'},{...base,arguments:[{kind:'__proto__','[object Object]':true}]}];
   for(const value of bad) assert.throws(()=>parseRequest(JSON.stringify(value)));
   for(const value of ['{"format":1,"for\\u006dat":2}',JSON.stringify(base)+' {}','{"nested":{"x":1,"x":2}}','[1,]','{"x":01}',' '.repeat(8*1024*1024+1)]) assert.throws(()=>parseRequest(value));
 });
