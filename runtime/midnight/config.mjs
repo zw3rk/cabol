@@ -67,6 +67,13 @@ export const runtimePins = Object.freeze({
   proofServer: "8.0.3",
 });
 const serializerRevision = "b3551952593f44e82308ca4802bfb849453ea199";
+/** Public profile/registry labels remain stable; local compose uses the
+ * ledger's undeployed network identity. Only these released targets qualify. */
+export function sdkNetworkId({ profile }) {
+  if (profile?.networkId === "devnet") return "undeployed";
+  if (profile?.networkId === "preprod") return "preprod";
+  fail("ENVIRONMENT");
+}
 export function validateProfile({ profile, network, requireWallet = false }) {
   if (
     !profile ||

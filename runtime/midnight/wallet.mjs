@@ -1,6 +1,7 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
 import {
   validateProfile,
+  sdkNetworkId,
   readSecret,
   credentialHeaders,
   endpointUrl,
@@ -77,7 +78,7 @@ async function buildSdkWallet({
   if (relayURL.protocol === "https:") relayURL.protocol = "wss:";
   if (relayURL.protocol === "http:") relayURL.protocol = "ws:";
   const config = {
-    networkId: profile.networkId,
+    networkId: sdkNetworkId({ profile }),
     indexerClientConnection: {
       indexerHttpUrl: endpoints.indexer,
       indexerWsUrl: endpoints.indexerWS,
@@ -87,7 +88,7 @@ async function buildSdkWallet({
     txHistoryStorage: new unshielded.InMemoryTransactionHistoryStorage(),
     costParameters: { additionalFeeOverhead: 1000n, feeBlocksMargin: 5 },
   };
-  const keystore = unshielded.createKeystore(unshieldedSeed, profile.networkId);
+  const keystore = unshielded.createKeystore(unshieldedSeed, config.networkId);
   const wallet = await facade.WalletFacade.init({
     configuration: config,
     shielded: () => shielded.ShieldedWallet(config).startWithSeed(shieldedSeed),
@@ -313,7 +314,7 @@ export async function createSdkProviders({
       importModule("@midnight-ntwrk/midnight-js-http-client-proof-provider"),
       importModule("@midnight-ntwrk/midnight-js-network-id"),
     ]);
-    network.setNetworkId(profile.networkId);
+    network.setNetworkId(sdkNetworkId({ profile }));
     if (zkConfigProvider === undefined) {
       const zk = await importModule(
         "@midnight-ntwrk/midnight-js-node-zk-config-provider",
