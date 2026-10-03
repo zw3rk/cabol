@@ -460,6 +460,46 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
                 && typ_equal expression.typ Basic_core.Boolean ->
              Ok ()
          | Ok (), Ok () -> bad expression.span "SHA2_256_EQ type is inconsistent")
+    | Basic_core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound }
+      ->
+        (match check beneficiary, check policy, check name, check bound with
+         | Error error, _, _, _ | _, Error error, _, _
+         | _, _, Error error, _ | _, _, _, Error error -> Error error
+         | Ok (), Ok (), Ok (), Ok ()
+           when typ_equal beneficiary.typ Basic_core.PaymentKeyHash
+                && typ_equal policy.typ Basic_core.ByteString
+                && typ_equal name.typ Basic_core.ByteString
+                && typ_equal bound.typ Basic_core.Integer
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok (), Ok (), Ok () ->
+             bad expression.span
+               "OUTPUTS_PAY_ASSET_AT_LEAST type is inconsistent")
+    | Basic_core.Inputs_pay_asset_at_least { policy; name; bound }
+    | Basic_core.Mints_asset_at_least { policy; name; bound } ->
+        (match check policy, check name, check bound with
+         | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+             Error error
+         | Ok (), Ok (), Ok ()
+           when typ_equal policy.typ Basic_core.ByteString
+                && typ_equal name.typ Basic_core.ByteString
+                && typ_equal bound.typ Basic_core.Integer
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok (), Ok () ->
+             bad expression.span "value predicate type is inconsistent")
+    | Basic_core.Output_paid_any_asset { beneficiary; policy; name } ->
+        (match check beneficiary, check policy, check name with
+         | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+             Error error
+         | Ok (), Ok (), Ok ()
+           when typ_equal beneficiary.typ Basic_core.PaymentKeyHash
+                && typ_equal policy.typ Basic_core.ByteString
+                && typ_equal name.typ Basic_core.ByteString
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok (), Ok () ->
+             bad expression.span "OUTPUT_PAID_ANY_ASSET type is inconsistent")
     | Basic_core.Field_projection (receiver, field) ->
         (match check receiver, receiver.typ with
         | Error error, _ -> Error error
