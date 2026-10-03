@@ -766,5 +766,20 @@
     "readOnlyAgent": "/root/refresh_integration_source_second",
     "registrationFixAgent": "/root/fix_adabasic_registration_preservation",
     "registrationFixScope": "Dune registrations +newpairedguard only; no existing test assertion/source/API edits; fresh review required."
+  },
+  "registrationPreservation": {
+    "workOrder": "lode/midnight-product-work-orders/H-adabasic-registration-preservation.json",
+    "source": "0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa",
+    "sourceIntegration": "pending-corrected-guard-review",
+    "restoration": "Exact prior848-line Dune +RA855lines;76whole stanzas,68testnames+1executable. VA actionpreserved. All175existingFEfilesunchanged.",
+    "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-1.json",
+    "rawReviewSha256": "bd7057652a6e0204649bbaf995a5480d2990a2dab889461d2f03f4bac93c3eaf",
+    "verdict": "REVISE guard; Dune restoration separately ACCEPT",
+    "finding": "Guard initiallyrejects legitimate unrelatedadditionalstanzas. Lossprotection and restoration sound.",
+    "revision": "2f6171895b3f14e2c39e785b75dfe2944ebfe62e",
+    "revisionAuthorEvidence": "14 sourceguardsGREEN under30+5;6existingmethods/76pins/Dune/175filesunchanged. No fullfamily gate.",
+    "freshReviewAgent": "/root/review_adabasic_registration_final",
+    "freshReviewStatus": "running-at2f617",
+    "makeGlue": "02eb71375 sourceonlydiscovery; root test/test-adabasic prerequisites. DryrunPASS; actualinvokeafterindependentACCEPT."
   }
 }
