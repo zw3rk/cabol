@@ -589,6 +589,10 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record
   let ops = ref [] in
   let fail span message = Error (error ~code:"KARD-E2626" ~span message) in
   let add op = ops := op :: !ops in
+  (* Source-map names must be unique per arm; an arm may bind several
+     payload equalities, so each op's site name carries the compared
+     redeemer field and its source-order ordinal. *)
+  let payload_eq_seq = ref 0 in
   (* R-K: lower one payload-bind equality ([r`field = d`field|literal]). The
      redeemer side was selected by the caller; element agreement with the
      other side is checked here, so a mismatch is a located source diagnostic
@@ -607,7 +611,13 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record
     match field_of_leaf ~arm_tag path redeemer_leaf with
     | Error msg -> fail span msg
     | Ok redeemer -> (
-        let site = arm_site "payload-eq" span in
+        let site =
+          let seq = !payload_eq_seq in
+          payload_eq_seq := seq + 1;
+          arm_site
+            (Printf.sprintf "%s-payload-eq-%d" redeemer.site.stable_name seq)
+            span
+        in
         let reject = "karda: redeemer payload mismatch" in
         let datum_operand ~wants dleaf =
           match field_of_leaf ~arm_tag path dleaf with
