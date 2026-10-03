@@ -391,6 +391,49 @@ let test_wrong_shape_fails_closed _ctx =
   (* the datum is not a Constr at all (a bare integer) *)
   rejected (U.I (Z.of_int next_stage)) "non-constr-datum"
 
+(** Fail-closed: ledger shapes the read does not recognise — an OutputDatum
+    wrapper tag beyond 0/1/2 or a payment-credential tag beyond
+    pubkey/script — are treated as non-carriers/non-parties (never
+    matched), so the read fails closed through the exactly-one carrier
+    law, not at the dispatch point; an ignored shape can only drive the
+    count toward zero and can never make the read accept a datum it does
+    not carry.  (Ledger-built contexts produce exactly 0/1/2 and 0/1 —
+    these cases pin the defensive behavior.) *)
+let test_unknown_shapes_fail_closed _ctx =
+  let label = "unknown-shapes" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:"dk.karda" (next_state_source next_stage))
+  in
+  let datum = ladder_datum () in
+  (* an unknown OutputDatum wrapper tag (3) at the party is not a carrier:
+     the count is zero and the read fails closed as a missing datum *)
+  assert_reject ~label:(label ^ "-wrapper-tag-3") arts
+    (spending_ctx
+       ~outputs:[
+         txout_at (script_address script_cred) (value_map 5) (constr 3 [ i 9 ]);
+       ]
+       ());
+  (* an unknown payment-credential tag (2) is never a party match, even
+     when the output carries an inline datum *)
+  assert_reject ~label:(label ^ "-credential-tag-2") arts
+    (spending_ctx
+       ~outputs:[
+         txout_at (ledger_address script_cred 2) (value_map 5)
+           (constr P.OutputDatum.inline_datum_tag [ datum ]);
+       ]
+       ());
+  (* the discriminator: an unknown wrapper shape at the party is SKIPPED as
+     absent (counted 0), not read-fatal at the dispatch — the honest
+     carrier keeps the count at exactly one and the read succeeds *)
+  assert_accept ~label:(label ^ "-skipped-not-fatal") arts
+    (spending_ctx
+       ~outputs:[
+         continuation_out datum;
+         txout_at (script_address script_cred) (value_map 1) (constr 3 []);
+       ]
+       ())
+
 (** Views are reads inside a Boolean composition: an unreached datum walk
     cannot reject, a reached one still decides the ladder. *)
 let test_composition_shortcircuit _ctx =
@@ -564,6 +607,8 @@ let suite =
     "ambiguous continuation fails closed" >::
     test_ambiguous_continuation_fails_closed;
     "wrong datum shape fails closed" >:: test_wrong_shape_fails_closed;
+    "unknown ledger shapes fail closed (skipped as absent)" >::
+    test_unknown_shapes_fail_closed;
     "composition and short-circuit" >:: test_composition_shortcircuit;
     "lowered residual structure" >:: test_lowered_structure;
     "check-positive matrix (all datum-view forms)" >::

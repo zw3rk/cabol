@@ -475,9 +475,11 @@ let when_credential_is_party ~(out_flds : C.var) ~(party_ref : C.term)
 (** Dispatch the TxOut datum wrapper (TxOut field 2, OutputDatum: tag 0
     NoDatum, tag 1 DatumHash [B hash], tag 2 Datum [d]) for PRESENCE: the
     branches only learn that the output carries a datum, so the count walk
-    binds no unused values.  Any other wrapper tag is malformed ledger
-    structure and fails the read at that point (TError), never silently
-    counts as absent. *)
+    binds no unused values.  Any other wrapper tag is treated as not
+    carrying a datum — a future ledger shape never matches, so the read
+    then fails closed through the exactly-one carrier law (the ignored
+    shape can only drive the count toward zero); it can never make the
+    read accept a datum this shape does not carry. *)
 let when_output_datum_present ~(out_flds : C.var)
     ~(if_carrying : C.term) ~(if_no : C.term) : C.term =
   let od_d = H.fresh_var "dk_od_d" in
