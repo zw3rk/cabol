@@ -1,0 +1,29 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-adabasic-registration-preservation",
+  "date": "2026-10-03",
+  "candidateBase": "a83b9c44c56d29d066a990a78eb09779717add77",
+  "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+  "protectedRegistrationBase": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-adabasic-midnight-registration-preservation-20261003",
+  "branch": "family/adabasic-midnight-registration-preservation-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "test/adabasic/dune",
+    "test/adabasic/test_dune_registration_inventory.py",
+    "lode/midnight-product-work-orders/H-adabasic-registration-preservation-result.json"
+  ],
+  "objective": "Restore prior AdaBasic test registrations/support stanzas removed by captured upstream merge, retaining new VA and RA registrations once. Preserve all test bodies/assertions and source/API. Fix coverage loss, not program expectations. Separate frontend task worktree required; controller never implements FE tests directly.",
+  "evidence": "Read-only refresh verified captured test/adabasic/dune drops from848 to13lines; merge1e7120d5c removed835lines net. Prior review described additive registration; actual merged file retains onlyVA+RA. Fresh report will preserve exact scope/provenance.",
+  "requirements": [
+    "Read applicable CLAUDE/AGENTS/CONTEXT and exact committed Dune versions plus owning upstream RA review. No controller/original/store/runtime or frontend source modifications. No nested agents/fallback/push.",
+    "Restore all exact prior test/executable/rule/library/alias/helper registration semantics and retain every new captured registration without duplication. Narrow Dune repair only; no test body/fixture/assertion/timeout/skip or API changes. If any existing test failure needs correction, report it and stop that dependent work; do not alter tests.",
+    "Add smallest meaningful paired registration guard: broken captured13-line inventory loses protected registrations versus restored/additive inventory preserves them. Guard whole stanza coverage/support, not only source filenames or counting. Existing test files remain byte-identical to captured678.",
+    "Run only bounded pure source/mock tests <=30+5. Host five-minute load>40 holds Dune/Nix/full family/Heavy gates. Do not build/run FE suite/SDK/network/wallet/private files/environment dump. Record exact registered inventory and sourcehashes statically; full restored AdaBasic build/test gates remain owner/controller-scheduled pending.",
+    "Commit source/new paired guard before any real build. Root central Make glue will be controller-owned if needed; writer proposes exact invocation. Report RED/GREEN, exact covered removed/preserved stanzas and counts, limitations, pins and actual requested provider dispatch provenance. Fresh independent Astraxhigh author-independent review required before integration."
+  ]
+}
