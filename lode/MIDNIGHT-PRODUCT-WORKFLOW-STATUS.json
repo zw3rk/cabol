@@ -19,7 +19,8 @@
       "Currentcaptured678 exactwq devnet61316 terminalPASS:42steps5distinctconfirmedtransactions9reads3laterstatus/resume; no preprod/mainnet qualification.",
       "Fresh inner-helper three-stream read-only observation17134 started under reviewedbelow40 preflight at executionHeadb5; currentdevnet and all native prerequisite gates alreadyterminalPASS.",
       "Actualinner-helper17134 finished numeric observation but walletincomplete;271validrows78paired samples; rootdelta helper shares99.9606%shielded/99.9526%dust in unique activeepochs with matchingcounts; interpretationreviewpending,nooptimizationclaim.",
-      "Currentcandidate770 full81acceptance9744terminalPASS140.321s with0fail/errors/skips under unchanged180+5; all mockfailures are expectednegative controls, not chain/proof claims."
+      "Currentcandidate770 full81acceptance9744terminalPASS140.321s with0fail/errors/skips under unchanged180+5; all mockfailures are expectednegative controls, not chain/proof claims.",
+      "Full195Node54363terminalPASS90407.817958ms,0fail/cancel/skips; full81acceptancealreadyPASS. Actualpackage SDK dependency seams configured, no skipped-case relabeling."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -85,7 +86,7 @@
     }
   },
   "gates": {
-    "unit": "Full81method acceptancePASS140.321s/0fail/0error/0skip. New22Node/3Make inner timer targetPASS. Full195Node and currentcompiled source/compatibility/schema/legacy/property gates remain pending.",
+    "unit": "Full81acceptancePASS140.321s and full195NodePASS90407.817958ms,0fail/errors/cancel/skips. New22Node/3Make inner timer targetPASS. Current compiled source/compatibility/schema/legacy/property gates remain pending.",
     "install": "PASS at captured678/a83 exactwq:11 installed runtime checks,singleton/polling cleanup,12 automaticcompile/bundle steps and6 mandatory SDK composition checks. No skips.",
     "replay": "PASS at captured678/a83 exactwq:18 steps,3 real local proofs,0 transactions.",
     "devnet": "PASS at currentcaptured678/a83 exactwq:42 steps,5 distinct confirmed transactions,9reads,3laterstatus/resume observations. Public preprod/mainnet unqualified.",
@@ -93,7 +94,7 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Inner-helper observed-window interpretationACCEPT. No performancechange. Full81 acceptancePASS;195Node54363running; current source/compatibility/schema/legacy/property gates remain required.",
+    "Inner-helper observed-window interpretationACCEPT. Full81acceptance and195Node PASS. No performancechange. Nextcurrent compiled source/compatibility/schema/legacy/property gates serially.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
@@ -786,8 +787,8 @@
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
     "latestFiveMinuteLoad": 38.35009765625,
-    "heavyRunning": true,
-    "nextHeavy": "After54363terminal and below40preflight: current source/compatibility/schema/legacy/property gates serially.",
+    "heavyRunning": false,
+    "nextHeavy": "Current compiled source C07/OX/CLI/compatibility/schema/legacy/property gates serially, each after below40 preflight.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -1153,14 +1154,28 @@
     "scope": "Complete mock subprocess orchestration,publication,PID/signal/deadline cleanup,SDK/compat result validation and Make transport suite. Zero actual SDK/chain qualification is inferred from its marked mocks. Real installed/proof/devnet gates are separate records."
   },
   "fullNode195": {
-    "status": "running",
+    "format": "cabol-midnight-full-runtime-qualification",
+    "version": 1,
+    "status": "pass",
     "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
     "terminalExecSession": 54363,
+    "exitCode": 0,
+    "tests": 195,
+    "pass": 195,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "durationMs": 90407.817958,
     "startFiveMinuteLoad": 38.35009765625,
     "outerSeconds": 180,
     "killGraceSeconds": 30,
-    "target": "make --no-print-directory -j1 test-midnight-product-node",
+    "innerSeconds": 180,
+    "innerKillGraceSeconds": 10,
+    "command": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=<pinnedvi0> timeout --kill-after=30s 180 make --no-print-directory -j1 test-midnight-product-node",
     "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
-    "scope": "Serialized runtime/ABI/deploy/contract source/unit plus actual pinned SDK/native dependency seams. No proof/live network qualification inferred."
+    "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-node195-first-pass.log",
+    "sha256": "51e6dd1d65994f3ccdb04be574bce48fdae3913238740a390ab258e4db51e995",
+    "scope": "Full serial195 runtime/ABI/deploy/contract unit cases with pinned SDK/native dependency seams and explicit public SDK/native lock roots. No actual proof/live network qualification inferred. Separate new22inner-timer/3Make gate alreadyPASS; not included in195."
   }
 }

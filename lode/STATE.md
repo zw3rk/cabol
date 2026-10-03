@@ -270,8 +270,9 @@ throughout. Independent review accepts the observed-window interpretation.
 These nested elapsed
 spans do not identify CPU or allocation ownership. No performance change or
 cross-run improvement is claimed. The full 81-method acceptance suite passes in 140.321 seconds with no
-failures, errors or skips. The 195-test Node aggregate and current source
-compatibility gates remain pending.
+failures, errors or skips. The 195-test Node aggregate also passes with zero
+failures, cancellations or skips. Current compiled source, schema, compatibility
+and remaining legacy/property gates are pending.
 
 ## Blaster dual-path vocabulary and registry
 
