@@ -204,6 +204,39 @@ let test_every_schema_carries_a_citation _ =
         (String.length s.shape_source >= 10))
     m
 
+(* Round-2 review finding 2: the report's alternate-record numbers are now
+   test-enforced against the data file (the round-1 report prose said 38;
+   the dossier's recount said 39; the file carries 37 across 23 modules —
+   pinned here from the compiled library, cross-checked by two independent
+   escape-aware parses of family_datums_data.ml). *)
+let test_alternates_counts _ =
+  let alts name = List.length (must_find name).alternates in
+  let total = List.fold_left (fun acc s -> acc + List.length s.alternates) 0 m in
+  let modules_with =
+    List.length (List.filter (fun s -> s.alternates <> []) m) in
+  assert_equal ~msg:"total cited alternate records" 37 total
+    ~printer:string_of_int;
+  assert_equal ~msg:"modules carrying cited alternates" 23 modules_with
+    ~printer:string_of_int;
+  (* The report §6 collision enumeration, pinned: *)
+  assert_equal ~msg:"VestingDatumV1 alternates" 6 (alts "VestingDatumV1")
+    ~printer:string_of_int;
+  assert_equal ~msg:"ConfigV1 alternates" 3 (alts "ConfigV1")
+    ~printer:string_of_int;
+  assert_equal ~msg:"PoolDatumV1 alternates" 3 (alts "PoolDatumV1")
+    ~printer:string_of_int;
+  List.iter
+    (fun n ->
+      assert_equal ~msg:(n ^ " alternates") 2 (alts n)
+        ~printer:string_of_int)
+    [ "AuctionDatumV1"; "AuctionStateV1"; "EscrowDatumV1"; "ListingDatumV1";
+      "SwapDatumV1" ];
+  List.iter
+    (fun n ->
+      assert_equal ~msg:(n ^ " alternates") 1 (alts n)
+        ~printer:string_of_int)
+    [ "IdentityDatumV1"; "LotteryDatumV1"; "ProxyDatumV1" ]
+
 (* ------------------------------------------------------------------ *)
 (* Spelling helpers.                                                    *)
 
@@ -270,6 +303,8 @@ let suite =
          "shape-unrecorded modules stay name-resolvable" >::
          test_shape_unrecorded_modules_stay_name_resolvable;
          "every schema carries a citation" >:: test_every_schema_carries_a_citation;
+         "cited-alternate counts (report §1/§6 pinned)" >::
+         test_alternates_counts;
          "snake/camel roundtrip over all modules" >:: test_snake_camel_roundtrip;
          "CALL-spelling resolution" >:: test_call_spelling_resolution;
          "CALL spelling covers all shaped modules" >::

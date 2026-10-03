@@ -128,8 +128,8 @@ let resolve_call_spelling name =
       String.sub name (String.length call_spelling_prefix)
         (String.length name - String.length call_spelling_prefix) in
     let canon s = (s, call_spelling_prefix ^ s.snake_name) in
-    match find rest with
-    | Some s -> Some (canon s)
-    | None -> Option.map canon (find_snake rest)
+    (* One lookup suffices: find already accepts either spelling,
+       case-insensitively (find_snake is the same function). *)
+    Option.map canon (find rest)
 
 let call_spelling_of_module s = call_spelling_prefix ^ s.snake_name
