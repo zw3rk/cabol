@@ -20,7 +20,8 @@
       "Fresh inner-helper three-stream read-only observation17134 started under reviewedbelow40 preflight at executionHeadb5; currentdevnet and all native prerequisite gates alreadyterminalPASS.",
       "Actualinner-helper17134 finished numeric observation but walletincomplete;271validrows78paired samples; rootdelta helper shares99.9606%shielded/99.9526%dust in unique activeepochs with matchingcounts; interpretationreviewpending,nooptimizationclaim.",
       "Currentcandidate770 full81acceptance9744terminalPASS140.321s with0fail/errors/skips under unchanged180+5; all mockfailures are expectednegative controls, not chain/proof claims.",
-      "Full195Node54363terminalPASS90407.817958ms,0fail/cancel/skips; full81acceptancealreadyPASS. Actualpackage SDK dependency seams configured, no skipped-case relabeling."
+      "Full195Node54363terminalPASS90407.817958ms,0fail/cancel/skips; full81acceptancealreadyPASS. Actualpackage SDK dependency seams configured, no skipped-case relabeling.",
+      "Prior goal turn completed currentnative/installed/proof/devnet42 and full81acceptance/full195runtime gates, independent measurement/evidence acceptance, committed all publicraws. This turndispatches exact isolated default-off inner replay instrumentation; source regression commonbuild67527 is confirmedLIVE after below40 preflight."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -94,7 +95,7 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Inner-helper observed-window interpretationACCEPT. Full81acceptance and195Node PASS. No performancechange. Nextcurrent compiled source/compatibility/schema/legacy/property gates serially.",
+    "Source commonbuild67527LIVE, newisolatedinner-replaytimerwriter active. PreservealreadyPASSnative/proof/devnet/81/195; remainingcompiled checks and preprod sync stillrequired.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
@@ -787,9 +788,9 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 43.92822265625,
-    "heavyRunning": false,
-    "nextHeavy": "Current source regression commonbuild was not started: preflight75. Retry only below40; then current source/CLI/schema/compatibility/legacy/property gates.",
+    "latestFiveMinuteLoad": 35.32763671875,
+    "heavyRunning": true,
+    "nextHeavy": "After67527terminal: execute C07/OX10; currentOCamlCLI/schema/compatibility/legacy/property gates serially below40. No duplicate81/195/native/proof/devnet unless justified.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -1180,10 +1181,27 @@
     "scope": "Full serial195 runtime/ABI/deploy/contract unit cases with pinned SDK/native dependency seams and explicit public SDK/native lock roots. No actual proof/live network qualification inferred. Separate new22inner-timer/3Make gate alreadyPASS; not included in195."
   },
   "currentSourceRegressionBuild": {
-    "status": "not-started-capacity-hold",
+    "status": "running",
     "attemptExitCode": 75,
     "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 dune build -j1 src/cabol.exe test/reg_C07_lexer_columns.exe test/test_ox_d03_type_errors.exe",
-    "preflight": "Five-minute load>=40, before log creation or Dune spawn; this was not a compiler/test failure.",
-    "next": "Run smallest common source build below40, then unchanged C07now17 andOX10, current CLI/schema, compatibility,legacy tokens/unlowered andproperties serially. Do not repeat passed81/195/native/proof/devnet without a new change/failure/reason."
+    "preflight": "New successful below40 preflight; earlier exit75attempt nevercreatedlog/startedDune. This is the first actualcommonbuild.",
+    "next": "Run smallest common source build below40, then unchanged C07now17 andOX10, current CLI/schema, compatibility,legacy tokens/unlowered andproperties serially. Do not repeat passed81/195/native/proof/devnet without a new change/failure/reason.",
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "terminalExecSession": 67527,
+    "startFiveMinuteLoad": 35.32763671875,
+    "outerSeconds": 900,
+    "killGraceSeconds": 30,
+    "scope": "Fresh candidate commonbuild of sourceCLI and unchangedC07now17/OX10 executables; no test results or installed qualification inferred."
+  },
+  "walletInnerReplayMetrics": {
+    "status": "isolated-instrumentation-in-progress",
+    "agent": "/root/implement_wallet_inner_replay_metrics",
+    "workOrder": "lode/midnight-product-work-orders/H-wallet-inner-replay-metrics.json",
+    "taskBaseCommit": "7360613be6878fd62d0a5f6907bab895b7d0c80c",
+    "sourceBaseCommit": "262fe44d7733ffe7a9ba981ab3e9e855c39f5851",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-metrics-20261003",
+    "hypothesis": "WALLET-INNER-REPLAY-SHARE-1:>=80% marginal replay/helper elapsed with matchedcounts/pairedbase/uniqueepoch/positivefinite timing; invalid makesinconclusive,belowthresholdfalsifies. No optimization or actualinnerreplaymeasurement.",
+    "scope": "Five public SDKmodule sources hash-guarded only in memory; no cryptographic,SDK/Nix,batch/filter/TTL/scheduling/heap/deadline/readiness/warmstate/transaction changes. Existing71Node/81Python methods/fixtures preserved; newtestfileonly.",
+    "freshReviewRequired": true
   }
 }
