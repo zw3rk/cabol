@@ -26,27 +26,27 @@ const CAMP = "lode/language-family/gap-closure-2026-10-03";
 const INTEGRATION = "integration/corpus-idiomatic-translation-20260917";
 
 const LANE_IDS: Array<{ id: string; slug: string; lang: string; wo: string }> = [
-  { id: "I-P", slug: "ip", lang: "pascard.md", wo: "WO-I-P.md" },
-  { id: "I-A", slug: "ia", lang: "adabasic.md", wo: "WO-I-A.md" },
-  { id: "I-K", slug: "ik", lang: "karda.md", wo: "WO-I-K.md" },
-  { id: "I-L", slug: "il", lang: "cardalog.md", wo: "WO-I-L.md" },
-  { id: "I-C", slug: "ic", lang: "cabol.md", wo: "WO-I-C.md" },
-  { id: "D-P", slug: "dp", lang: "pascard.md", wo: "WO-D-P.md" },
-  { id: "D-A", slug: "da", lang: "adabasic.md", wo: "WO-D-A.md" },
-  { id: "D-K", slug: "dk", lang: "karda.md", wo: "WO-D-K.md" },
-  { id: "D-L", slug: "dl", lang: "cardalog.md", wo: "WO-D-L.md" },
-  { id: "T-P", slug: "tp", lang: "pascard.md", wo: "WO-T-P.md" },
-  { id: "T-A", slug: "ta", lang: "adabasic.md", wo: "WO-T-A.md" },
-  { id: "T-K", slug: "tk", lang: "karda.md", wo: "WO-T-K.md" },
-  { id: "T-L", slug: "tl", lang: "cardalog.md", wo: "WO-T-L.md" },
-  { id: "T-C", slug: "tc", lang: "cabol.md", wo: "WO-T-C.md" },
-  { id: "M-P", slug: "mp", lang: "pascard.md", wo: "WO-M-P.md" },
-  { id: "M-A", slug: "ma", lang: "adabasic.md", wo: "WO-M-A.md" },
-  { id: "M-K", slug: "mk", lang: "karda.md", wo: "WO-M-K.md" },
-  { id: "M-L", slug: "ml", lang: "cardalog.md", wo: "WO-M-L.md" },
-  { id: "M-C", slug: "mc", lang: "cabol.md", wo: "WO-M-C.md" },
-  { id: "S-C", slug: "sc", lang: "cabol.md", wo: "WO-S-C.md" },
-  { id: "D-S", slug: "ds", lang: "cabol.md", wo: "WO-D-S.md" },
+  { id: "I-P", slug: "ip", lang: "pascard", wo: "WO-I-P.md" },
+  { id: "I-A", slug: "ia", lang: "adabasic", wo: "WO-I-A.md" },
+  { id: "I-K", slug: "ik", lang: "karda", wo: "WO-I-K.md" },
+  { id: "I-L", slug: "il", lang: "cardalog", wo: "WO-I-L.md" },
+  { id: "I-C", slug: "ic", lang: "cabol", wo: "WO-I-C.md" },
+  { id: "D-P", slug: "dp", lang: "pascard", wo: "WO-D-P.md" },
+  { id: "D-A", slug: "da", lang: "adabasic", wo: "WO-D-A.md" },
+  { id: "D-K", slug: "dk", lang: "karda", wo: "WO-D-K.md" },
+  { id: "D-L", slug: "dl", lang: "cardalog", wo: "WO-D-L.md" },
+  { id: "T-P", slug: "tp", lang: "pascard", wo: "WO-T-P.md" },
+  { id: "T-A", slug: "ta", lang: "adabasic", wo: "WO-T-A.md" },
+  { id: "T-K", slug: "tk", lang: "karda", wo: "WO-T-K.md" },
+  { id: "T-L", slug: "tl", lang: "cardalog", wo: "WO-T-L.md" },
+  { id: "T-C", slug: "tc", lang: "cabol", wo: "WO-T-C.md" },
+  { id: "M-P", slug: "mp", lang: "pascard", wo: "WO-M-P.md" },
+  { id: "M-A", slug: "ma", lang: "adabasic", wo: "WO-M-A.md" },
+  { id: "M-K", slug: "mk", lang: "karda", wo: "WO-M-K.md" },
+  { id: "M-L", slug: "ml", lang: "cardalog", wo: "WO-M-L.md" },
+  { id: "M-C", slug: "mc", lang: "cabol", wo: "WO-M-C.md" },
+  { id: "S-C", slug: "sc", lang: "cabol", wo: "WO-S-C.md" },
+  { id: "D-S", slug: "ds", lang: "cabol", wo: "WO-D-S.md" },
 ];
 
 function worktreeOf(slug: string): string {
@@ -67,7 +67,7 @@ function reviewPrompt(lane: { id: string; slug: string; wo: string; lang: string
     `4. The style-guide register for context: ${wt}/lode/language-family/corpus-translation-2026-09-17/sections/${lane.lang}.md.`,
     ``,
     `Review dimensions (all four, with evidence):`,
-    `A. Law compliance — the diff touches ONLY the ACL paths (plus the report file and your dossier). ACL amendments: the controller may authorize a scoped out-of-WO path mid-lane via an escalation ruling; the lane's report must carry a clearly marked ACL-amendments entry (section or callout) citing the controller ruling id — verify every such path is listed there, confirm the cited ruling against the controller-side record (the amended work order on the integration branch, readable as git -C <worktree> show integration/corpus-idiomatic-translation-20260917:lode/language-family/gap-closure-2026-10-03/work-orders/WO-RP.md style paths — note the worktree's own WO copy predates mid-lane amendments), and check the diff stays within WO-ACL ∪ documented amendments; anything outside both, or an amendment whose ruling cannot be located controller-side, is a REJECT-grade finding. The five locked fixtures keep their bytes and their recorded route rejections (run the COMMON-LAWS fixture pin check yourself and quote the digests/exits); no attribution trailers in the lane's commits (git log); no push (branch is local); campaign ledgers and corpus paths untouched.`,
+    `A. Law compliance — the diff touches ONLY the ACL paths (plus the report file and your dossier). ACL amendments: the controller may authorize a scoped out-of-WO path mid-lane via an escalation ruling; the lane's report must carry a clearly marked ACL-amendments entry (section or callout) citing the controller ruling id — verify every such path is listed there, confirm the cited ruling against the controller-side record (the amended work order on the integration branch, readable as git -C <worktree> show integration/corpus-idiomatic-translation-20260917:lode/language-family/gap-closure-2026-10-03/work-orders/WO-<id>.md style paths — note the worktree's own WO copy predates mid-lane amendments), and check the diff stays within WO-ACL ∪ documented amendments; anything outside both, or an amendment whose ruling cannot be located controller-side, is a REJECT-grade finding. The five locked fixtures keep their bytes and their recorded route rejections (run the COMMON-LAWS fixture pin check yourself and quote the digests/exits); no attribution trailers in the lane's commits (git log); no push (branch is local); campaign ledgers and corpus paths untouched.`,
     `B. Additive-only — inspect the grammar/parser changes: a program that was rejected before is still rejected unless it uses the new forms; existing forms keep their exact meaning; no positional renumbering. Spot-check by parsing 3-5 pre-existing ${lane.lang} corpus artifacts from ${CTRL}/examples/corpus-idiomatic/cardano-2026-08-29/ (read-only; pick units whose language is ${lane.lang}) and confirming exits match the recorded baseline, which is recorded per unit in that unit's VERIFICATION.md (route behavior unchanged).`,
     `C. Implementation correctness — read the full diff. For each new form: does the lowering do what the report's semantics table claims? Fail-closed on malformed data? Exact-position diagnostics on the error paths the WO demands? Look for silent fallbacks, swallowed errors, weakened existing tests (git diff on test files must show extensions, never reductions).`,
     `D. Test quality — the WO's value-level test requirement: concrete-case semantic assertions (not structural smoke), located-diagnostic tests, goldens where the WO demands them. RUN the lane's language-scoped tests yourself (DUNE_CACHE=enabled direnv exec . dune test -j 1 <scope> in the worktree — find the right scope target from the test files touched) and record the tail output. The controller separately runs the full serialized suite at merge; do not run the whole repo suite.`,
@@ -148,15 +148,18 @@ const verdicts = await Promise.all(
     // Deterministic dossier check: the reviewer claims dossierPath — verify the
     // file really landed on the lane branch (an ACCEPT without a dossier is not
     // an ACCEPT the controller can merge).
-    if (base.verdict !== "REJECT" && base.dossierPath !== "") {
-      const rel = base.dossierPath.slice(worktreeOf(lane.slug).length + 1);
+    if (base.verdict !== "REJECT") {
+      const canonical = `lode/critical-review/gap-closure-w2/${lane.slug}/REVIEW.md`;
       const landed = await world.run("git", [
-        "-C", worktreeOf(lane.slug), "log", "--oneline", "-1", "--", rel,
+        "-C", worktreeOf(lane.slug), "log", "--oneline", "-1", "--", canonical,
       ]);
-      if (landed.exitCode !== 0 || landed.stdout.trim() === "") {
+      const ok = landed.exitCode === 0 && landed.stdout.trim() !== "";
+      if (!ok || base.dossierPath === "") {
         return { ...base, verdict: "REJECT" as const,
-          findings: [...base.findings, "operational: the dossier file was not committed on the lane branch"],
-          summary: `${base.summary} [downgraded: dossier missing on branch]` };
+          findings: [...base.findings, base.dossierPath === ""
+            ? "operational: verdict returned without a dossierPath"
+            : "operational: dossier not committed at the canonical path on the lane branch"],
+          summary: `${base.summary} [downgraded: dossier gate]` };
       }
     }
     return base;
@@ -179,7 +182,7 @@ await artifact.markdown(
   ].join("\n"),
   {
     title: "W2 lane review summary",
-    description: `Independent GLM-5.3 verdicts for the ${LANE_IDS.length} W1 implementation lanes.`,
+    description: `Independent GLM-5.3 verdicts for the ${LANE_IDS.length} W2 implementation lanes.`,
     primary: true,
   },
 );
