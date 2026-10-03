@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -136,6 +137,101 @@ class WalkthroughTests(unittest.TestCase):
                                     text=True, capture_output=True, timeout=10,
                                     env={'PATH': '/usr/bin:/bin'})
             self.assertEqual(result.returncode, 0, block[1] + ': ' + result.stderr)
+
+    def test_installed_recipe_uses_public_commands(self):
+        blocks = self.page.blocks
+        for name, command in [
+            ('compile-command', 'cabol compile'),
+            ('deploy-command', 'cabol deploy'),
+            ('read-command', '--read'),
+            ('post-command', 'POST-MESSAGE'),
+            ('clear-command', 'CLEAR-MESSAGE'),
+            ('describe-command', '--describe'),
+            ('recovery-commands', 'resume'),
+        ]:
+            self.assertIn(command, blocks[name])
+        for name in ['deploy-command', 'post-command', 'clear-command']:
+            self.assertIn('--witness-config board-witnesses.json', blocks[name])
+        for name in ['post-command', 'clear-command']:
+            self.assertIn('--read', blocks[name])
+        self.assertIn('cabol check "$BOARD_BUNDLE"', blocks['compile-command'])
+        commands = '\n'.join(blocks.values())
+        for stale in ['client.mjs', 'serialize.mjs', '_build/default/',
+                      '/nix/store/', '--midnight-backend', 'BOARD_COMPILE_STATUS']:
+            self.assertNotIn(stale, commands)
+
+    def test_setup_and_captured_scope_are_explicit(self):
+        witness = json.loads(self.page.blocks['witness-config'])
+        usage_configs = [json.loads(block) for block in re.findall(
+            r'```json\n(.*?)\n```', (ROOT / 'USAGE.md').read_text(), re.S)]
+        self.assertIn(witness, usage_configs)
+        profile = json.loads(self.page.blocks['profile-template'])
+        self.assertEqual(profile['networkId'], 'devnet')
+        self.assertIsNone(profile['zkir']['path'])
+        self.assertIsNone(profile['zkir']['sha256'])
+        self.assertNotIn('tokenKindsToBalance', profile['wallet'])
+        for key in ['seedFile', 'passwordFile']:
+            self.assertTrue(profile['wallet'][key].startswith('/'))
+        text = re.sub(r'<[^>]+>', '', self.html)
+        for phrase in ['12 offline', '18 replay', '42 live', 'five confirmed',
+                       'nine public reads', '6 mandatory SDK', 'out of memory',
+                       'funding remains unverified', 'no mainnet compatibility claim',
+                       'encrypted private state', 'not a fresh run of the combined source']:
+            self.assertIn(phrase, text)
+
+    @unittest.skipUnless(NODE, 'Node is unavailable for profile validation')
+    def test_documented_profile_configuration(self):
+        # Validate public configuration only; this API opens no providers/files.
+        script = '''
+import assert from 'node:assert/strict';
+import { validateProfile, sdkNetworkId } from './runtime/midnight/config.mjs';
+const profile = PROFILE;
+const validated = validateProfile({ profile, requireWallet: true });
+assert.equal(sdkNetworkId({ profile: validated }), 'undeployed');
+const wrong = structuredClone(profile);
+wrong.wallet.seedFile = null;
+assert.throws(() => validateProfile({ profile: wrong, requireWallet: true }),
+  { code: 'MIDNIGHT-PRODUCT-ENVIRONMENT' });
+'''.replace('PROFILE', self.page.blocks['profile-template'])
+        result = subprocess.run([NODE, '--input-type=module'], input=script,
+                                cwd=ROOT, text=True, capture_output=True, timeout=10,
+                                env={'PATH': '/usr/bin:/bin'})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_markdown_quickstarts_match_walkthrough_commands(self):
+        required = ['compile-command', 'deploy-command', 'describe-command',
+                    'post-command', 'clear-command']
+        for filename in ['USAGE.md', 'docs/DEPLOYMENT.md']:
+            markdown = (ROOT / filename).read_text()
+            for name in required:
+                self.assertIn(self.page.blocks[name].strip(), markdown, filename)
+
+    def test_describe_recipes_select_matching_profile(self):
+        commands = [('WALKTHROUGH.html', self.page.blocks['describe-command'])]
+        for filename in ['USAGE.md', 'docs/DEPLOYMENT.md']:
+            snippets = re.findall(r'```bash\n(.*?)\n```',
+                                  (ROOT / filename).read_text(), re.S)
+            matches = [line for snippet in snippets for line in snippet.splitlines()
+                       if line.startswith('cabol contract ') and '--describe' in line]
+            self.assertEqual(len(matches), 1, filename)
+            commands.append((filename, matches[0]))
+
+        def has_board_profile(tokens):
+            return tokens.count('--profile') == 1 and any(
+                tokens[i:i + 2] == ['--profile', 'board-profile.json']
+                for i in range(len(tokens)))
+
+        for filename, command in commands:
+            with self.subTest(document=filename):
+                tokens = shlex.split(command)
+                omitted = list(tokens)
+                if '--profile' in omitted:
+                    index = omitted.index('--profile')
+                    del omitted[index:index + 2]
+                self.assertFalse(has_board_profile(omitted), 'missing-profile control')
+                self.assertTrue(has_board_profile(
+                    omitted + ['--profile', 'board-profile.json']), 'correct-profile control')
+                self.assertTrue(has_board_profile(tokens), 'published describe selects devnet profile')
 
     @unittest.skipUnless(NODE, 'Node is unavailable for JavaScript syntax checks')
     def test_javascript_syntax(self):

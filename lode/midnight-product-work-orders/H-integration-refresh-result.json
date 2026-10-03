@@ -1,0 +1,352 @@
+{
+  "format": "cabol-midnight-product-integration-refresh",
+  "version": 1,
+  "observedAtUtc": "2026-10-03T08:54:14.346003+00:00",
+  "task": "Read-only integration refresh of committed source; no product/native/live acceptance verdict",
+  "provenance": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "role": "read-only integration analyst; not an implementation author or acceptance runner",
+    "priorReport": "lode/midnight-product-work-orders/H-integration-analysis-result.json"
+  },
+  "analysisWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-integration-refresh-20261003",
+  "analysisBranch": "midnight/product-integration-refresh-20261003",
+  "scope": {
+    "allowedWrite": "lode/midnight-product-work-orders/H-integration-refresh-result.json",
+    "originalControllerCandidateWrites": false,
+    "buildsTestsNixNativeSdkNetworkWalletProofServices": false,
+    "privateFileReads": false,
+    "nestedAgents": false,
+    "pushes": false,
+    "gitInspection": "Exact committed Git objects; merge-tree --trivial-merge is read-only and does not write merged objects, index, worktree or refs. Subsequent snapshots use GIT_OPTIONAL_LOCKS=0."
+  },
+  "instructionsRead": {
+    "repositoryRules": "CLAUDE.md (AGENTS.md points to CLAUDE.md)",
+    "contextFiles": "No CONTEXT.md found along the analysis worktree ancestor/destination path; the captured target tree contains none.",
+    "plan": "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+    "state": "lode/STATE.md; lode/GAPS.md; lode/ROADMAP.md"
+  },
+  "pins": {
+    "analysisBase": "9612909a40c63446f31ba90cdd10d51d75ed0cdc",
+    "previousTarget": "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+    "capturedTarget": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+    "previousCandidate": "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+    "initialProduct": "46c88cca2725688daf2e61284dc4af9d7f7d92c0",
+    "observedOriginal": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+    "observedCandidate": "092113f5654d14648ebf15025e4b826454df4118",
+    "observedProduct": "6fbf47b3365ce315899c87c06e40716d1d5d05e1",
+    "analysisBaseTree": "6ec9dbb1839077fc6f36d2c50e97a2e027352129",
+    "previousTargetTree": "46d41cfd9bea1c54f1c9dfd69bb03ed07129e1fd",
+    "capturedTargetTree": "35ebef77ed7d000508bdd85df8be8bf7dd231d08",
+    "previousCandidateTree": "6488d824822f070ecb538eb7a380cc9389640fcb",
+    "initialProductTree": "d62bfd30e2e4336ea12c356119d145771d98beac",
+    "observedOriginalTree": "35ebef77ed7d000508bdd85df8be8bf7dd231d08",
+    "observedCandidateTree": "60123cbaf5bf5911f73b2ecc4cedece3982ebc97",
+    "observedProductTree": "74a887ae1d8bda118e5b83c483429acbd22fb109"
+  },
+  "committedComparison": {
+    "mergeTrees": {
+      "initialCandidateWithCapturedTarget": {
+        "base": "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+        "left": "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+        "right": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+        "leftChangedPathCount": 200,
+        "rightChangedPathCount": 31,
+        "overlap": [],
+        "command": [
+          "git",
+          "merge-tree",
+          "--trivial-merge",
+          "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+          "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+          "488ce2c7daa20e1ac249b168dbc9d178b95a01b0"
+        ],
+        "exitCode": 0,
+        "stdoutBytes": 196846,
+        "stdoutSha256": "d7568296701903a6e0f16170569697a04fd70a365d2a5bcf1e1b3ebb4526b70b",
+        "stderr": "",
+        "changedInBothBlocks": 0,
+        "removedInBothBlocks": 0,
+        "conflictMarkerLines": []
+      },
+      "initialCandidateWithInitialProduct": {
+        "base": "1aad288996187cc0f6991070d0acfbcc275081d5",
+        "left": "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+        "right": "46c88cca2725688daf2e61284dc4af9d7f7d92c0",
+        "leftChangedPathCount": 55,
+        "rightChangedPathCount": 6,
+        "overlap": [],
+        "command": [
+          "git",
+          "merge-tree",
+          "--trivial-merge",
+          "1aad288996187cc0f6991070d0acfbcc275081d5",
+          "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+          "46c88cca2725688daf2e61284dc4af9d7f7d92c0"
+        ],
+        "exitCode": 0,
+        "stdoutBytes": 105500,
+        "stdoutSha256": "b195e93e45bf568b110620528b8786a40ac9858c73988de639dda1d0ee389e32",
+        "stderr": "",
+        "changedInBothBlocks": 0,
+        "removedInBothBlocks": 0,
+        "conflictMarkerLines": []
+      },
+      "capturedTargetWithInitialProduct": {
+        "base": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
+        "left": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+        "right": "46c88cca2725688daf2e61284dc4af9d7f7d92c0",
+        "leftChangedPathCount": 78,
+        "rightChangedPathCount": 205,
+        "overlap": [],
+        "command": [
+          "git",
+          "merge-tree",
+          "--trivial-merge",
+          "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
+          "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+          "46c88cca2725688daf2e61284dc4af9d7f7d92c0"
+        ],
+        "exitCode": 0,
+        "stdoutBytes": 5006991,
+        "stdoutSha256": "81855ce35c096137d0b7ebec890b7e671761413c61ade52116d3a1548902214e",
+        "stderr": "",
+        "changedInBothBlocks": 0,
+        "removedInBothBlocks": 0,
+        "conflictMarkerLines": []
+      },
+      "currentCandidateWithCurrentProduct": {
+        "base": "1aad288996187cc0f6991070d0acfbcc275081d5",
+        "left": "092113f5654d14648ebf15025e4b826454df4118",
+        "right": "6fbf47b3365ce315899c87c06e40716d1d5d05e1",
+        "leftChangedPathCount": 78,
+        "rightChangedPathCount": 7,
+        "overlap": [],
+        "command": [
+          "git",
+          "merge-tree",
+          "--trivial-merge",
+          "1aad288996187cc0f6991070d0acfbcc275081d5",
+          "092113f5654d14648ebf15025e4b826454df4118",
+          "6fbf47b3365ce315899c87c06e40716d1d5d05e1"
+        ],
+        "exitCode": 0,
+        "stdoutBytes": 110236,
+        "stdoutSha256": "a368c2d8aff566a4673def12ca306e7678501e500219fadc185d4f1df8f2fbc2",
+        "stderr": "",
+        "changedInBothBlocks": 0,
+        "removedInBothBlocks": 0,
+        "conflictMarkerLines": []
+      }
+    },
+    "targetDeltaSincePreviousCapture": [
+      "A\tlode/critical-review/gap-closure-w1/va/REVIEW.md",
+      "M\tlode/language-family/GAP-CLOSURE-STATUS.md",
+      "M\tlode/language-family/gap-closure-2026-10-03/lane-merge.sh",
+      "A\tlode/language-family/gap-closure-2026-10-03/lanes/VA-REPORT.md",
+      "M\tlode/language-family/gap-closure-2026-10-03/work-orders/WO-I-C.md",
+      "M\tlode/language-family/gap-closure-2026-10-03/work-orders/WO-M-C.md",
+      "M\tlode/language-family/gap-closure-2026-10-03/work-orders/WO-T-C.md",
+      "M\tlode/language-family/gap-closure-2026-10-03/work-orders/gen-w2.py",
+      "A\tlode/language-family/gap-closure-2026-10-03/workflows/w1-review-r2.dwf.ts",
+      "A\tlode/language-family/gap-closure-2026-10-03/workflows/w1-revise.dwf.ts",
+      "M\tlode/language-family/gap-closure-2026-10-03/workflows/w2-authoring.dwf.ts",
+      "M\tsrc/adabasic/adabasic_canonical_cli.ml",
+      "M\tsrc/adabasic/basic_check_intrinsic.ml",
+      "M\tsrc/adabasic/basic_core.ml",
+      "M\tsrc/adabasic/basic_core.mli",
+      "M\tsrc/adabasic/basic_core_explain.ml",
+      "M\tsrc/adabasic/basic_core_residual.ml",
+      "M\tsrc/adabasic/basic_eval.ml",
+      "M\tsrc/adabasic/basic_eval_validation.ml",
+      "M\tsrc/adabasic/basic_function_graph.ml",
+      "M\tsrc/adabasic/basic_signer_runtime.ml",
+      "A\tsrc/adabasic/basic_value_residual.ml",
+      "M\tsrc/adabasic/dune",
+      "M\tsrc/midnight/compact_gen.ml",
+      "M\tsrc/parser/parser.mly",
+      "M\ttest/adabasic/dune",
+      "M\ttest/adabasic/test_adabasic.ml",
+      "M\ttest/adabasic/test_adabasic_installed_api.ml",
+      "A\ttest/adabasic/test_va_value_predicates.ml",
+      "M\ttest/reg_C07_lexer_columns.ml",
+      "M\ttest/test_ox_d03_type_errors.ml"
+    ],
+    "targetDeltaCategories": {
+      "lode": 11,
+      "src": 14,
+      "test": 6
+    },
+    "productDeltaSinceInitialCapture": [
+      "M\tlode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+      "M\tlode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-first-pass.json",
+      "A\tlode/midnight-product-work-orders/G-qualified-cli-walkthrough.json"
+    ],
+    "candidateMergeVerification": {
+      "previousCandidate": "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+      "capturedTarget": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+      "observedCandidate": "092113f5654d14648ebf15025e4b826454df4118",
+      "parents": [
+        "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+        "488ce2c7daa20e1ac249b168dbc9d178b95a01b0"
+      ],
+      "expectedTreeRule": "Previous candidate tree with every path changed from previousTarget to capturedTarget replaced by the exact capturedTarget mode/type/object, including deletions. Compare the entire path map.",
+      "mismatchPaths": [],
+      "result": "Exact combined tree"
+    },
+    "conclusion": "No textual/path conflict at the captured committed pins. Legacy merge-tree exit zero alone is not the conflict assertion: classifications, marker lines and disjoint path sets were also checked. Mechanical compatibility is not semantic or release qualification."
+  },
+  "originalPreservation": {
+    "branch": "integration/corpus-idiomatic-translation-20260917",
+    "trackedDirtyPaths": [],
+    "stagedPaths": [],
+    "statusSha256": "ef978f956605fe79dde2fe91c420cf6a3e8c8d1d913da595427eb6507c6eb07e",
+    "untrackedFileCount": 301,
+    "untrackedPathListSha256": "d5c61d4659c4c41f6a961f20573965737136bfcdb3180c9c807425cf0daa3b35",
+    "untrackedTopLevelPaths": [
+      ".zcodeignore",
+      "72---",
+      "72-count---",
+      "lode"
+    ],
+    "incomingVsDirtyOrStagedCollisions": [],
+    "incomingVsUntrackedCollisions": [],
+    "incomingAddedPathsAlreadyPresentIncludingIgnored": [],
+    "incomingParentFileOrSymlinkCollisions": [],
+    "note": "Untracked contents were not read. All original source, untracked and ignored paths remain owned by the original writer. No stage, stash, reset, restore, checkout, clean, commit or file write was performed in original/controller/candidate. Snapshot is not a lock; repeat before landing."
+  },
+  "sourceFilesets": {
+    "compiler": {
+      "definition": "nix/cabol.nix:7-9 includes src, dune-project and cabol.opam; :21 builds only src/cabol.exe with -j 1",
+      "changesSincePreviousTarget": [
+        "src/adabasic/adabasic_canonical_cli.ml",
+        "src/adabasic/basic_check_intrinsic.ml",
+        "src/adabasic/basic_core.ml",
+        "src/adabasic/basic_core.mli",
+        "src/adabasic/basic_core_explain.ml",
+        "src/adabasic/basic_core_residual.ml",
+        "src/adabasic/basic_eval.ml",
+        "src/adabasic/basic_eval_validation.ml",
+        "src/adabasic/basic_function_graph.ml",
+        "src/adabasic/basic_signer_runtime.ml",
+        "src/adabasic/basic_value_residual.ml",
+        "src/adabasic/dune",
+        "src/midnight/compact_gen.ml",
+        "src/parser/parser.mly"
+      ],
+      "finding": "Fourteen source-fileset paths change: parser.mly, compact_gen.ml, and twelve AdaBasic paths including src/adabasic/dune and the new basic_value_residual.ml. All enter the Nix compiler source identity. src/dune:33-43 does not link cabol.adabasic into cabol.exe; distinguish source identity from linked behavior. Parser and Compact generation are linked and change CABOL behavior."
+    },
+    "runtime": {
+      "inputs": [
+        "runtime/midnight",
+        "nix/midnight-runtime.nix"
+      ],
+      "changesSincePreviousTarget": [],
+      "productChangesSincePriorCandidateCommonBase": [],
+      "finding": "Runtime source and package/lock native dependency inputs are unchanged by this refresh. No new runtime/native build or execution is asserted."
+    },
+    "zkirTools": {
+      "inputs": [
+        "nix/midnight-tools.nix",
+        "test/midnight_product/fixtures/protocol-v1.json"
+      ],
+      "changesSincePreviousTarget": [],
+      "finding": "Tool provisioning and frozen protocol profile fixture are unchanged."
+    },
+    "buildAndGateDefinitions": {
+      "inputs": [
+        "nix/cabol.nix",
+        "flake.nix",
+        "flake.lock",
+        "Makefile",
+        "dune-project",
+        "cabol.opam",
+        "scripts/test/midnight_product_acceptance.py",
+        "scripts/test/midnight_product_compatibility.py"
+      ],
+      "changesSincePreviousTarget": [],
+      "note": "src/adabasic/dune is a changed source-fileset build definition; test/adabasic/dune adds the paired predicate suite. Family campaign lane-merge.sh changes contention retry/root/verdict handling but is outside compiler/runtime/tool product filesets."
+    },
+    "previousMapTypeFix": {
+      "source": "src/validation/type_checker.ml",
+      "changedAgainSincePreviousTarget": [],
+      "note": "The previous target MAP-OF classifier change remains in the combined source; it has not changed again. Retain its positive/negative checker cases."
+    }
+  },
+  "buildAndAcceptanceProvenance": {
+    "previousNativeBuild": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-first-pass.json",
+      "sourceCommit": "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+      "capturedTarget": "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+      "output": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product",
+      "scope": "Controller-recorded successful native compiler build only; not rerun here. It does not cover the newer capturedTarget or current candidate."
+    },
+    "unchangedRuntimeRecordedOutput": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "acceptanceRule": "scripts/test/midnight_product_acceptance.py:457-473 requires matching installedCliSha256, installedCli, sources and pins plus evidence age. Keep all old reports at their original identities. Do not rewrite them to a new compiler or weaken admission. A new installed identity needs its own offline/replay/devnet/preprod prerequisite chain; preprod requires preprod offline and replay plus devnet evidence.",
+    "newBuildOrAcceptancePerformed": false
+  },
+  "minimumPairedChecksNotRun": [
+    {
+      "scope": "Parser and installed source-check surface",
+      "negative": "OCTET-VECTOR LENGTH 32 OCCURS 4 TIMES on SLOT or ZK-FIELD-ELEMENT OCCURS 2 TIMES fails at OCCURS with PARSE-038 naming item, kind and count.",
+      "positive": "Scalar OCTET-VECTOR and ZK-FIELD-ELEMENT still parse; general PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES keeps its AST occurrence count. Existing OCTET-ECTOR typo remains PARSE-004.",
+      "evidence": "test/reg_C07_lexer_columns.ml:452-620; src/parser/parser.mly:57-73,421-479",
+      "commands": [
+        "timeout --kill-after=30s 1200 dune build -j 1 src/cabol.exe test/reg_C07_lexer_columns.exe test/test_ox_d03_type_errors.exe",
+        "timeout --kill-after=30s 1200 _build/default/test/reg_C07_lexer_columns.exe -runner sequential"
+      ],
+      "installedSourceExample": "Through the new installed cabol check, pair a scalar-only Midnight contract using 01 COUNTER ZK-FIELD-ELEMENT and GOBACK with the same source adding OCCURS 2 TIMES. Expect source-check success with compileSucceeded/artifactReady false and proofVerified/chainOutcome not-requested versus INPUT exit 2 and the located PARSE-038 diagnostic. This is a recommended execution, not a result."
+    },
+    {
+      "scope": "Compact working-storage table refusal and retained type classifier",
+      "negative": "Existing managed-mode SLOT table loop must exit 1 with MIDNIGHT-WORKING-OCCURS-UNSUPPORTED, SLOT, exact filename:11:6, and no contract.compact.",
+      "positive": "Static NUMS(1..3)=5,8,13 with NUMS(INPUT-IDX) must still emit the conditional (input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)) and no scalar nums name.",
+      "evidence": "test/test_ox_d03_type_errors.ml:499-627; compact_gen.ml:555-626",
+      "commands": [
+        "env CABOL_OX_D03_CLI=\"$PWD/_build/default/src/cabol.exe\" timeout --kill-after=30s 1200 _build/default/test/test_ox_d03_type_errors.exe -runner sequential"
+      ],
+      "retainedPairs": "Same suite retains valid INTEGER-map numeric writes/ADD, DATA-map raw Data and BYTESTRING-map alphanumeric writes; invalid DATA-map arithmetic and alphanumeric-to-INTEGER move remain TYPE003. A CARDANO-UPLC-V3 source-check pair avoids unrelated Midnight backend limitations when testing only MAP-OF checker classification.",
+      "boundary": "The new Compact guard runs in Compact_gen.render. Product check_source uses parse/validate, type checker and direct lowering eligibility, not Compact_gen.render. Do not claim cabol check proves this managed emission guard was exercised."
+    },
+    {
+      "scope": "New AdaBasic value predicates and API/build wiring",
+      "positive": "Each of OUTPUTS_PAY_ASSET_AT_LEAST, INPUTS_PAY_ASSET_AT_LEAST, MINTS_ASSET_AT_LEAST, OUTPUT_PAID_ANY_ASSET parses/checks/compiles on the canonical SPENDING datum-record skeleton. Reference CEK accepts outputs 3+2 >=5, inputs 4+3 >=5, mint9 >=5 and beneficiary quantity1.",
+      "negative": "Same contexts reject bounds6,8,10 and presence quantity0; wrong beneficiary/token, missing assets, arity/type errors, negative literal bound and mixed older CONTEXT body remain fail-closed.",
+      "evidence": "test/adabasic/test_va_value_predicates.ml:41-60,176-362,441-525; test/adabasic/dune:840-849",
+      "commands": [
+        "timeout --kill-after=30s 1200 dune build -j 1 test/adabasic/test_va_value_predicates.exe",
+        "timeout --kill-after=30s 1200 _build/default/test/adabasic/test_va_value_predicates.exe -runner sequential"
+      ],
+      "note": "Run under the owning family lane/controller schedule. This suite uses the local reference CEK, not SDK/network/proof services. The additive Basic_core API digest pin changed upstream; this refresh neither modifies nor independently approves that API/test change. Existing AdaBasic regression and installed-API gates remain owner obligations."
+    }
+  ],
+  "unchangedCompatibilityGatesNotRun": {
+    "commands": [
+      "nix develop -c make test-midnight-product-unit",
+      "nix develop -c make test-midnight-product-compatibility",
+      "nix develop -c make test-midnight-cli-tokens",
+      "nix develop -c make test-midnight-unlowered-guard",
+      "nix develop -c make test-property-midnight"
+    ],
+    "reason": "Parent prohibited all builds/tests here. Run serialized with existing wall-clock limits, -j 1 and sequential OUnit under controller resource scheduling. Compatibility includes managed/replay/serializer checks plus Cardano integration and asserted LSP suites; record passes/skips explicitly. Preserve protected tests, assertions, timeout/cleanup rules and acceptance policy."
+  },
+  "landingRequirements": [
+    "Pin the current product and original target again. This report cannot authorize a merge of later unseen changes.",
+    "Merge exact captured original/product commits only in a clean candidate; preserve both histories and verify full tree scope. Parent already merged capturedTarget into current candidate; the whole-tree comparison above checks that result.",
+    "Rebuild the compiler from the clean refreshed candidate, then run focused pairs and unchanged compatibility/installed gates. Source equality does not prove semantic or live outcomes.",
+    "Run fresh independent integration review and final plan audit under actual provider provenance; this source analysis is not an ACCEPT review.",
+    "Coordinate landing with original writer. Require target HEAD unchanged from qualification, refresh staged/dirty/untracked/ignored collision checks, then use guarded local ff-only without autostash. Never reset/rewind the active original worktree or push."
+  ],
+  "documentationFollowup": "Original lode/GAPS.md still describes MAP-OF and OCCURS defects as wholly open despite committed classifier/parser/Compact changes. The prior warning remains: retain raw dossiers and let the owner reconcile status from verified results. Do not infer duplicate-output-wire or DATA-map lowering closure.",
+  "validationPerformed": [
+    "Read committed source, selected tests, source filesets and acceptance policy.",
+    "Exact git diff/path and legacy merge-tree analyses with output hashes.",
+    "Full mode/type/object tree comparison for the parent-created refreshed candidate.",
+    "Read-only original dirty/staged/untracked and incoming physical-path collision snapshot; no private/untracked contents."
+  ],
+  "overallResult": "Captured commits merge mechanically without conflicts; the parent-created candidate matches the exact combined tree. Fourteen newly captured source-fileset paths require compiler requalification. Runtime/native dependency/tool inputs are unchanged. No build, test, SDK, wallet, proof, network or live acceptance action was run by this lane.",
+  "finishedSnapshotAtUtc": "2026-10-03T08:54:28.491449+00:00",
+  "originalHeadAtFinish": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+  "candidateStatusAtFinish": [],
+  "originalHeadMovedDuringReport": false
+}

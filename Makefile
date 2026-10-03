@@ -7,6 +7,7 @@ MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180
 MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_RUNTIME_OUTPUT ?= build/midnight-product-runtime
 MIDNIGHT_COMPILER_OUTPUT ?= build/midnight-product-cabol
+MIDNIGHT_WALLET_SYNC_SECONDS ?= 180
 MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS ?= 1800
 MIDNIGHT_ACCEPTANCE_TOTAL_TIMEOUT_SECONDS ?= 14400
 MIDNIGHT_ACCEPTANCE_NETWORK ?= devnet
@@ -30,9 +31,11 @@ export MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE 
 export MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG
 export MIDNIGHT_ACCEPTANCE_SCENARIOS MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS
 export MIDNIGHT_RUNTIME_OUTPUT MIDNIGHT_TEST_TIMEOUT_SECONDS MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS
+export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET_SYNC_METRICS_FILE
 
 .PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
 .PHONY: test-midnight-product-compatibility
+.PHONY: midnight-wallet-sync-metrics
 
 define run_midnight_acceptance
 	@test -n "$$MIDNIGHT_ACCEPTANCE_PROFILE" && test -n "$$MIDNIGHT_ACCEPTANCE_STATE_DIR" || { echo "Set MIDNIGHT_ACCEPTANCE_PROFILE and MIDNIGHT_ACCEPTANCE_STATE_DIR (outside a checkout)." >&2; exit 2; }
@@ -50,6 +53,14 @@ endef
 ##@ Midnight product
 build-midnight-runtime: ## Build the pinned SDK and native runtime closure
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#midnight-runtime --out-link "$(MIDNIGHT_RUNTIME_OUTPUT)"
+
+midnight-wallet-sync-metrics: ## Observe fresh wallet sync read-only; metrics stay off unless a private sink is supplied
+	@test -n "$$MIDNIGHT_WALLET_SYNC_PROFILE" || { echo "Set MIDNIGHT_WALLET_SYNC_PROFILE to an absolute profile path." >&2; exit 2; }
+	@test -x "$$MIDNIGHT_RUNTIME_OUTPUT/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 2; }
+	@runtime_output="$$(cd "$$MIDNIGHT_RUNTIME_OUTPUT" && pwd -P)" && \
+	set --; if [ -n "$$MIDNIGHT_WALLET_SYNC_METRICS_FILE" ]; then set -- --metrics "$$MIDNIGHT_WALLET_SYNC_METRICS_FILE"; fi; \
+	env -i PATH="$$PATH" timeout --kill-after=10s 210 "$$runtime_output/share/cabol/midnight/node" \
+	  scripts/test/midnight_wallet_sync_metrics.mjs "$$runtime_output" "$$MIDNIGHT_WALLET_SYNC_PROFILE" "$$MIDNIGHT_WALLET_SYNC_SECONDS" "$$@"
 
 build-midnight-product: ## Build the installed compiler, ZKIR and SDK closure
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#cabol --out-link "$(MIDNIGHT_COMPILER_OUTPUT)"

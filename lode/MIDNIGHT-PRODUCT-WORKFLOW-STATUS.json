@@ -6,7 +6,14 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: native/compiler/unit/offline12/SDK6/replay18threeproofs and devnet42fiveconfirmedtxnineReadsPASS at capturedsource. PublicationfixfreshACCEPT72. ApprovedPIDfixtureexactfixintegrated168e+handoffb1, author74PASS; freshreviewinflight. PreprodreadonlysyncOOM134 beforefullsync/funding, no tx/completefundingreport, nodeabsent; defaultoffinstrumentation/sourceanalysis next. Originaltypechecker requirescleancombinednative/freshprerequisites, originaldirtuntouched. Heavycompat/legacy, finalqualifiedGrecipe, exact109audit andintegration pending.",
+  "previousGoalTurn": {
+    "classification": "progress",
+    "evidence": [
+      "approved PID fix independently accepted74/74",
+      "captured combined28b compiler build completed exit0",
+      "current committed original488 merged cleanly into candidate092113f; new compiler/source acceptance still required"
+    ]
+  },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -70,7 +77,7 @@
     }
   },
   "gates": {
-    "unit": "OCaml/CLI/toolchain/lifecycle, schema30, walkthrough12, Node146, Make6 pass. Fresh full72 once PASS159.476s under unchanged180+5; historical failed72 remainsfailed and older68timeoutinconclusive. Independent publication36 expectations PASS.",
+    "unit": "OCaml/CLI/toolchain/lifecycle, schema30, walkthrough12, Node146, Make6 pass. Fresh independent PID combined74/74 PASS133.306s under unchanged180+5; historical failed72 remainsfailed and older68timeoutinconclusive. Independent publication36 expectations PASS.",
     "install": "final native/compiler builds, installed11+singleton/poll, actual outside offline12 and mandatorySDK6 pass; publication source fix independently accepted",
     "replay": "actual local prover board POST/CLEAR and scalar scenarios pass; all18steps, no transactions",
     "devnet": "PASS42steps/5distinctconfirmedtransactions/3laterprocessobservations, exact public state and deployed verifierchecks",
@@ -78,10 +85,10 @@
     "mainnet": "not-run"
   },
   "next": [
-    "fresh independent review of approved exact PID producer correction at84d/168e; preserve all assertions/deadlines",
-    "default-off wallet sync instrumentation, bounded measurement before hypothesis/fix; preprodfunding remainsunverified and no spenduntilgate",
-    "prepare clean combined candidate including original committedtypechecker; native and fresh prerequisite evidence chain binds new compiler, preserve originaldirt",
-    "run heavy compatibility/legacy gates sequential belowload40; qualified four-step WALKTHROUGH/staticQA; exact109 finalaudit and safe localintegration withoutpush"
+    "review and commit default-off wallet metrics, then bounded fresh preprod measurement before any cause/fix; funding remains unverified",
+    "refresh clean combined candidate for current original committed source; fresh immutable compiler prerequisite chain, preserve unrelated work",
+    "run heavy compatibility and legacy gates serially below five-minute load40",
+    "qualified four-step walkthrough, final requirement audit, safe local integration without push"
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -193,10 +200,12 @@
   },
   "capacityHold": {
     "condition": "schedule new heavy gates only when five-minute host load below recorded40 threshold; serialized controller builds",
-    "latestLoad": "22.64/26.66/54.99",
+    "latestLoad": "76.18/70.38/56.61 at2026-10-03 17:54:31 KST",
     "thresholdSource": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WORK-ORDER.md:59",
     "blockedGates": [
-      "next heavy gate when load rises above threshold"
+      "combined092 native build and focused source/compatibility gates",
+      "fresh combined-source installed prerequisite chain",
+      "actual preprod measurements until five-minute load below40"
     ],
     "sourceWorkStillProgressing": true,
     "claim": "No root-cause diagnosis for any timeout; no unrelated process signals."
@@ -418,11 +427,21 @@
   },
   "pidFixtureCorrection": {
     "finding": "PUBLICATION-REVIEW-FIXTURE-01",
-    "status": "approved fixintegrated168e7e1ab, author74PASS; freshindependentreviewrunning",
+    "status": "approved fix integrated168e7e1ab; fresh independent ACCEPT at84d; 74/74 pass under unchanged180+5 cap",
     "file": "test/midnight_product/acceptance/test_driver_signals.py:68",
     "proposal": "write owned.tmp, close it, rename to owned; every assertion/deadline unchanged",
     "evidence": "deterministic producer-open pause causes unchanged existence reader and teardown int(read_text) ValueError empty; atomicallypublished controlparses; no testedityet",
-    "approval": "Explicit 2026-10-03 reply: Approve the PID-file fixture correction"
+    "approval": "Explicit 2026-10-03 reply: Approve the PID-file fixture correction",
+    "independentReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PID-FINAL-1.json",
+      "sha256": "e88ea3bf803042fce96d6e3e506ab0a8c386b92a4761973f4c68fcb82c00e798",
+      "verdict": "ACCEPT",
+      "testsPassed": 74,
+      "innerSeconds": 133.306,
+      "outerSeconds": 133.796,
+      "expectations": 8,
+      "ownedGroupsAbsent": 16
+    }
   },
   "ownedServices": {
     "containers": [
@@ -453,9 +472,61 @@
     "next": "Source investigation and default-off instrumentation before measured fix; preserve readiness/CLI/test/deadlines."
   },
   "integrationPreparation": {
-    "report": "lode/midnight-product-work-orders/H-integration-analysis-result.json",
-    "originalTarget": "8d4e2a0dd",
+    "report": "lode/midnight-product-work-orders/H-integration-refresh-result.json",
+    "originalTarget": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+    "candidate": "092113f5654d14648ebf15025e4b826454df4118",
+    "trackedTreeMatchesCapturedCombination": true,
     "committedPathOverlap": 0,
-    "qualification": "Original type_checker.ml changes compiler fileset; qualify clean merged candidate with new native installedCLI and fresh prerequisite chain. Original dirtyparser/compactgen/tests stay outside committedcandidate; untouched."
+    "changedCompilerSourcePaths": 14,
+    "runtimeToolsUnchanged": true,
+    "qualification": "Current captured target changes parser, compact_gen and AdaBasic source fileset. Need new native compiler then exact fresh installed/offline/replay/devnet chain. Original untouched, untracked work preserved."
+  },
+  "combinedCompilerBuild": {
+    "format": "cabol-midnight-combined-compiler-build",
+    "version": 1,
+    "status": "pass",
+    "sourceCommit": "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+    "capturedTarget": "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+    "productMerged": "1aad28899",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+    "output": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "exitCode": 0,
+    "scope": "Native compiler build only. Original target has since advanced; no installed/offline/replay/live combined-source acceptance yet. Old native acceptance remains bound to its original compiler.",
+    "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-build-logs/combined-compiler-first.log",
+    "log": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-first-pass.log",
+      "sha256": "dc51607dfb39a427b2dc15b56388dd65aa9957d7632749d00a92e25dafcdda13"
+    }
+  },
+  "combinedEvaluation": {
+    "candidate": "092113f5654d14648ebf15025e4b826454df4118",
+    "command": "env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=5s 30 nix eval --raw .#cabol.outPath",
+    "exitCode": 124,
+    "status": "inconclusive-timeout",
+    "scope": "Evaluation only, no new compiler output or build qualification. Do not infer a source/timeout cause. Further Nix work scheduled after capacity hold."
+  },
+  "walletMetrics": {
+    "source": "b1edec7ba",
+    "handoff": "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json",
+    "status": "fresh independent review found cancellation and phase-accounting defects; raw verdict pending, no live measurement",
+    "authorTests": "14/14 mock tests; fresh reviewer pinned Node24.1 also14/14; independent probes found defects not covered by those tests",
+    "scope": "default-off developer instrumentation only; runtime unchanged. No cause/fix/measurement claim."
+  },
+  "walletMetricsMake": {
+    "target": "midnight-wallet-sync-metrics",
+    "red": "4/4 new guards failed missing target in0.572s",
+    "green": "4/4 pass5.121s; new4 plus existingMake6 all10 pass15.030s under60+10",
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 python3 -m unittest discover -s test/midnight_product/acceptance -p test_make*.py",
+    "outerSeconds": 210,
+    "operationMaxSeconds": 180,
+    "metricsDefault": "off",
+    "scope": "mock argument/env/deadline transport only; no wallet/SDK startup; existing tests untouched"
+  },
+  "qualifiedWalkthrough": {
+    "source": "2ab7f4278",
+    "handoff": "lode/midnight-product-work-orders/G-qualified-walkthrough-result.json",
+    "authorTests": "16/16 static tests, original12 AST-identical, source/REPORT byte-identical; captured native sourcecheck passes",
+    "status": "fresh independent review found missing profile in describe recipe; raw verdict pending, correct recipe before acceptance",
+    "visualQA": "unavailable; no bypass"
   }
 }

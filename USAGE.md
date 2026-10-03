@@ -1,7 +1,7 @@
 # CABOL Compiler Usage
 
-> **Deployment**: For the full compile → serialize → deploy-on-chain
-> workflow, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+> **Deployment**: For Midnight installed CLI and Cardano UPLC deployment
+> workflows, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Basic Commands
 
@@ -49,15 +49,59 @@ cabol compile --no-optimize contract.cabol
 ### Midnight product commands
 
 These commands use a source with `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`.
-The direct backend is the default. The interface below is implemented;
-installed-package and fresh live acceptance remain pending. Build the product
-with `make build-midnight-product`; its output is
-`build/midnight-product-cabol/bin/cabol`. The equivalent Nix entry points are
-`nix build .#cabol` and `nix run .#cabol -- --help`. The
-[bulletin-board walkthrough](lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html)
-retains its earlier manual recipe until those gates pass. Its
-[evidence report](lode/critical-review/midnight-g5-preprod-direct-2026-10-02/REPORT.html)
-records the historical run.
+The direct backend is the default. The captured installed product passed 12
+offline checks, 6 mandatory SDK tests, 18 replay checks with real local proofs,
+and 42 live devnet checks. The devnet run recorded five confirmed transactions
+and nine public reads across the board and scalar contracts. These reports bind
+their captured source, package, tool, and executable identities; they do not
+qualify a later combined-source build. See the
+[installed CLI walkthrough](lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html)
+for the full contract, setup, privacy limits, and linked raw results.
+
+Fresh preprod wallet synchronization ran out of memory; full synchronization
+and funding remain unverified. The
+[historical preprod report](lode/critical-review/midnight-g5-preprod-direct-2026-10-02/REPORT.html)
+records an earlier toolchain, not this installed-product acceptance. There is
+no mainnet compatibility claim.
+
+Build the product with `make build-midnight-product`; its output is
+`build/midnight-product-cabol/bin/cabol`. Put that directory on `PATH`.
+The equivalent Nix entry points are `nix build .#cabol` and
+`nix run .#cabol -- --help`. The wrapper supplies the runtime and pinned tools;
+network services, a matching local proof server, and a funded, synced wallet
+with spendable DUST are prerequisites.
+
+With a prepared `board-profile.json` and the `board-witnesses.json` mapping
+below, use this flow from the repository root in Bash:
+
+```bash
+export BOARD_BUNDLE="$PWD/build/bulletin-board"
+export CABOL_MIDNIGHT_STATE_DIR="$HOME/.local/state/cabol/board-devnet"
+cabol check examples/midnight/privacy_bulletin_board.cabol
+cabol compile examples/midnight/privacy_bulletin_board.cabol \
+  -o "$BOARD_BUNDLE" --profile board-profile.json
+cabol check "$BOARD_BUNDLE"
+BOARD_ADDRESS=$(cabol deploy "$BOARD_BUNDLE" --profile board-profile.json \
+  --witness-config board-witnesses.json --timeout 1800) || exit $?
+printf '%s\n' "$BOARD_ADDRESS"
+cabol contract "$BOARD_ADDRESS" --describe --package "$BOARD_BUNDLE" --profile board-profile.json
+cabol contract "$BOARD_ADDRESS" POST-MESSAGE "HELLO FROM CABOL" \
+  --profile board-profile.json --witness-config board-witnesses.json --timeout 1800
+cabol contract "$BOARD_ADDRESS" --read --profile board-profile.json
+cabol contract "$BOARD_ADDRESS" CLEAR-MESSAGE \
+  --profile board-profile.json --witness-config board-witnesses.json --timeout 1800
+cabol contract "$BOARD_ADDRESS" --read --profile board-profile.json
+```
+
+Keep the same profile, wallet identity, encrypted state directory, password,
+and bundle across CLI processes. POST produces occupied status and a public
+message; CLEAR restores the initial ledger values. Check each write's result
+before proceeding. `--read` returns lossless typed JSON, not decoded text.
+Offline `--describe` still selects a profile through the native CLI. Pass the
+same `board-profile.json` so its network matches the bundle; a prior compile
+or deploy does not persist that selection for later commands.
+
+The supported command grammar is:
 
 ```text
 cabol check SOURCE.cabol [-I DIR] [--json]
@@ -122,10 +166,14 @@ The state directory is `--state-dir`, then `CABOL_MIDNIGHT_STATE_DIR`, then
 
 The profile format is `cabol-midnight-profile`, version 1. The
 [protocol fixture](test/midnight_product/fixtures/protocol-v1.json) contains
-its field layout and pinned versions. Its null tool and secret paths are
-unresolved placeholders, not a working profile. A prepared profile needs the
-validated ZKIR path and SHA-256, runtime pins, network endpoints, serializer
-identity, and positive timeouts. Wallet writes need absolute `wallet.seedFile`
+its field layout and pinned versions. With the installed wrapper, null
+`zkir.path` and `zkir.sha256` resolve from the installed tools manifest unless
+development overrides are present. Explicit profile tool values override that
+fallback and must identify the matching tool. Null wallet secret references
+are unresolved: writes require real private file paths. A prepared profile
+also needs runtime pins, matching network endpoints, serializer identity,
+and positive timeouts. The walkthrough has a complete devnet profile template.
+Wallet writes need absolute `wallet.seedFile`
 and `wallet.passwordFile` paths. Store private file references, not secret
 contents, in the profile. The seed file contains the raw SDK hexadecimal seed,
 not a wallet recovery phrase. Optional endpoint credentials use a `tokenFile`
@@ -143,7 +191,7 @@ Development tool overrides use `CABOL_MIDNIGHT_ZKIR` and
 `devnet` maps to the SDK local-ledger identity `undeployed`; `preprod` maps to
 the SDK identity `preprod`. The product labels remain the profile and registry
 network IDs. These are distinct profiles that require separate acceptance
-tests; a passing preprod run does not qualify devnet or mainnet.
+tests; the captured devnet result does not qualify preprod or mainnet.
 
 #### Arguments and witness setup
 
@@ -167,7 +215,8 @@ must fit their ABI types. `PIC X` accepts UTF-8 text up to its byte limit and
 pads shorter text with zero bytes. Text is never truncated. `hex:` positional
 values and typed byte JSON must have the exact ABI length. `OCTET-VECTOR`
 requires exact bytes. Read output preserves byte values as hex, including
-zero bytes; the old manual walkthrough client instead displays decoded text.
+zero bytes. There is no built-in text view. The historical manual client
+displayed decoded text instead.
 Composite boundary values are not supported.
 
 For this board, save the following non-secret configuration as

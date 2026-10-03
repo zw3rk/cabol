@@ -1,0 +1,25 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-metrics-revise",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-metrics-revise-20261003",
+  "branch": "midnight/product-wallet-metrics-revise-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-metrics-revise-result.json"
+  ],
+  "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-METRICS-1.json",
+  "rawReviewSha256": "0788785391d8c97136805f97d4568d12cd03811376f1b903a9fe8fe4f9376331",
+  "objective": "Correct both independently verified instrumentation defects: cancellation during cleanup must fail/no success terminal; context phase must describe actual context outcome once and never become false because close fails.",
+  "constraints": [
+    "Read preserved raw review before edits. New isolated worktree only; no source runtime/SDK/Make/profile/bridge/schema/docs/other tests edits, no providers/network/build/actual SDK/private files/nestedagents/fallback/push. Root owns metricsMake integration.",
+    "TDD new paired cases before/with smallest fix, preserve all14 existing test bodies/assertions/deadlines. Cover defaultoff/enabled cancel duringclose including CLI SIGTERM controlled mock case; successful cleanup control, exactlyone context.afterStart success whencontext resolvedevenifclosefails, failedcontext negative once, no success terminal oncancel/failure.",
+    "Preserve phase definition context.afterStart = facade.start completed until createWalletContext resolves/rejects. Cleanupphase distinct. No cause/optimization claim. Do not weaken180 operation/210outer/2stop timeout/readiness/alltoken checks, error redaction, privateboundedfile, observer/descriptor cleanup.",
+    "Run focused pinnedNode24.1 source/mock tests under90+10 and root new4+existing6Make mocks under60+10 only if needed. No actual SDKimports; sourceverifyinstalledAPI allowed. Source/tests commit before any live measurement; separate handoff exactRED/GREEN/scope. Freshnon-authorre-review required."
+  ]
+}
