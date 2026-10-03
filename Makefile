@@ -165,7 +165,7 @@ lsp: build-lsp ## Run the CABOL LSP server
 	@echo "Starting CABOL LSP server..."
 	@dune exec cabol-lsp
 
-test: ## Run all tests, example compiles, and published artifact identity gates
+test: test-adabasic-registration-inventory ## Run all tests, example compiles, and published artifact identity gates
 	@echo "Running tests..."
 	@$(MAKE) --no-print-directory test-locked-fc01-sources
 	@$(MAKE) --no-print-directory test-locked-surface-migration-ledger
@@ -556,7 +556,12 @@ examples-adabasic: ## Compile every examples/adabasic/*.abas via adabasic CLI
 
 test-adabasic-examples: examples-adabasic ## Gate: examples/adabasic compile (depends on examples-adabasic)
 
-test-adabasic: ## Run cabol.adabasic prototype smoke + examples (Gate 4)
+.PHONY: test-adabasic-registration-inventory
+
+test-adabasic-registration-inventory: ## Verify complete AdaBasic test registrations without building
+	@env -i PATH="$$PATH" timeout --kill-after=5s 30 python3 -B test/adabasic/test_dune_registration_inventory.py
+
+test-adabasic: test-adabasic-registration-inventory ## Run cabol.adabasic prototype smoke + examples (Gate 4)
 	@echo "Running AdaBasic smoke tests (test/adabasic)..."
 	@OUNIT_RUNNER=sequential dune build -j 1 @test/adabasic/runtest --force
 	@$(MAKE) --no-print-directory examples-adabasic
