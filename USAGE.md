@@ -140,6 +140,11 @@ For a development build, the prepared runtime runner must be an absolute executa
 Development tool overrides use `CABOL_MIDNIGHT_ZKIR` and
 `CABOL_MIDNIGHT_ZKIR_SHA256`; the resolver validates their identity.
 
+`devnet` maps to the SDK local-ledger identity `undeployed`; `preprod` maps to
+the SDK identity `preprod`. The product labels remain the profile and registry
+network IDs. These are distinct profiles that require separate acceptance
+tests; a passing preprod run does not qualify devnet or mainnet.
+
 #### Arguments and witness setup
 
 Positional arguments follow ABI order. `--args` accepts a JSON array or an
@@ -221,11 +226,17 @@ dependent private state until their outcome can be resolved.
 `direct-zkir` is the canonical backend name; `official-direct-zkir` remains
 an input alias. `--midnight-serializer-pin` is canonical;
 `--midnight-official-serializer-pin` remains a provenance-input alias.
-Ordinary product compile uses CABOL's OCaml serializer. Explicit legacy
-proof-runner/replay environment configuration or `--midnight-summary-json`
-selects the frozen audit/replay compile route. Use `--json` for product
-compile output. The old route's proof gate and historical manual repair
-recipe do not define the product command's readiness split.
+Ordinary product compile uses CABOL's OCaml serializer. For the direct
+backend, ambient legacy proof-runner/replay variables select frozen audit
+only when no product selection is present. Product selection means a common
+`--json`, `--profile`, `--network`, `--state-dir`, or `--timeout` option;
+`CABOL_MIDNIGHT_PROFILE`, `CABOL_MIDNIGHT_DEFAULT_PROFILE`, or
+`CABOL_MIDNIGHT_STATE_DIR` being set; or an active profile file. These take
+precedence over ambient legacy runner/replay variables.
+`--midnight-summary-json` explicitly selects the frozen audit route even
+with product selection. Use `--json` for product compile output. The audit
+route retains its proof gate; product compilation does not claim proof
+verification or chain acceptance.
 
 ### Compile + evaluate with pluc
 ```bash

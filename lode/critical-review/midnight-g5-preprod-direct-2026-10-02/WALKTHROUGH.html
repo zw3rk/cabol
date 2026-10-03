@@ -401,8 +401,10 @@ needs its own validation.</p>
 metadata and verifies the manually completed assets independently.</p>
 
 <h2 id="deploy">3. Deploy and save the address</h2>
-<p>Use the small Node client below. CABOL currently has no <code>deploy</code> command.
-Save the complete client once; the same file handles deployment and later reads and writes.</p>
+<p>The manual recipe from 2026-10-02 uses the small Node client below.
+<code>cabol deploy</code> is now implemented; installed-package and fresh live acceptance are still pending.
+This recipe keeps the manual flow until those gates pass. Save the complete client once;
+the same file handles deployment and later reads and writes.</p>
 <details id="client"><summary>Save the complete client as build/bulletin-board/client.mjs</summary>
 <p>This client uses the installed wallet helpers, keeps private state in this build folder, and reconnects
 to the saved contract address on later calls. Its <code>check</code> action runs offline.</p>
@@ -700,7 +702,10 @@ and wallet facade <code>3.0.0</code>.</p>
 <p>The serializer pin is a JSON compatibility record for the selected upstream format and revision.
 Its environment variable replaces the long CLI option. The historical backend identifier
 <code>official-direct-zkir</code> names the direct route compatible with Midnight's upstream tooling.</p>
-<p>The product profiles support devnet and preprod. This document does not establish mainnet compilation or deployment compatibility.</p>
+<p>The product profile label <code>devnet</code> maps to the SDK local-ledger identity
+<code>undeployed</code>; <code>preprod</code> maps to <code>preprod</code>. The product labels remain
+the profile and registry network IDs. Each profile requires separate acceptance tests.
+This document does not establish mainnet compilation or deployment compatibility.</p>
 <p>References: <a href="REPORT.html">recorded deployment and proofs</a>;
 <a href="https://docs.midnight.network/guides/deploy-and-operate">Midnight deployment API</a>;
 <a href="https://docs.midnight.network/guides/run-proof-server">local proof server</a>;

@@ -121,6 +121,15 @@ class WalkthroughTests(unittest.TestCase):
                        'transaction history', 'network anonymity']:
             self.assertIn(phrase, text)
 
+    def test_current_product_and_historical_recipe_are_distinct(self):
+        text = re.sub(r'<[^>]+>', '', self.html)
+        self.assertNotIn('CABOL currently has no deploy command', text)
+        self.assertIn('cabol deploy is now implemented', text)
+        usage = (ROOT / 'USAGE.md').read_text()
+        self.assertIn('only when no product selection is present', usage)
+        self.assertIn('`--midnight-summary-json` explicitly selects', usage)
+        self.assertIn('`devnet` maps to the SDK local-ledger identity `undeployed`', usage)
+
     def test_shell_syntax(self):
         for block in re.finditer(r'<pre data-language="bash" id="([^"]+)"', self.html):
             result = subprocess.run(['/bin/bash', '-n'], input=self.page.blocks[block[1]],
