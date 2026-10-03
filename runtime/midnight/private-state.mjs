@@ -89,6 +89,28 @@ export async function createPrivateStore({
         revision: c.revision,
         state: structuredClone(c.state),
       })),
+    // Bootstrap witnesses run only when authenticated recovery is absent. This
+    // reserves no application revision: only complete transaction success may
+    // call commitOperation and install nextPrivateState as application state.
+    ensureRecovery: (options) =>
+      access(options, async (c, save) => {
+        validOperation(options.operationId);
+        if (Object.hasOwn(c.recovery, options.operationId))
+          return structuredClone(c.recovery[options.operationId]);
+        if (c.commits[options.operationId] !== undefined) fail("REVISION");
+        if (typeof options.initialize !== "function") fail("INPUT");
+        const recovery = await options.initialize();
+        if (
+          !recovery ||
+          typeof recovery !== "object" ||
+          Array.isArray(recovery) ||
+          !Object.hasOwn(recovery, "nextPrivateState")
+        )
+          fail("ENVIRONMENT");
+        c.recovery[options.operationId] = structuredClone(recovery);
+        await save();
+        return structuredClone(c.recovery[options.operationId]);
+      }),
     stageRecovery: (options) =>
       access(options, async (c, save) => {
         validOperation(options.operationId);

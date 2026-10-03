@@ -36,6 +36,11 @@ export async function registerDeployment({ stateDirectory, deployment }) {
         identifier(x);
       if (!/^[a-f0-9]{64}$/.test(packageDigest) || !isAbsolute(bundleRoot))
         fail("INPUT");
+      if (
+        deployment.bindingKind !== undefined &&
+        deployment.bindingKind !== "attached"
+      )
+        fail("INPUT");
       publicReceipt({ contractAddress });
       const record = {
         format: "cabol-midnight-deployment",
@@ -48,6 +53,9 @@ export async function registerDeployment({ stateDirectory, deployment }) {
         privateStateId,
         accountId,
         receipt: publicReceipt(deployment.receipt),
+        ...(deployment.bindingKind === "attached"
+          ? { bindingKind: "attached" }
+          : {}),
       };
       await mkdir(join(stateDirectory, "deployments"), {
         recursive: true,
@@ -70,6 +78,7 @@ export async function resolveDeployment({
   stateDirectory,
   networkId,
   contractAddress,
+  allowMissing = false,
 }) {
   identifier(networkId);
   publicReceipt({ contractAddress });
@@ -87,8 +96,21 @@ export async function resolveDeployment({
       record.contractAddress !== contractAddress
     )
       fail("PACKAGE");
+    for (const field of ["operationId", "privateStateId", "accountId"])
+      identifier(record[field]);
+    if (
+      !/^[a-f0-9]{64}$/.test(record.packageDigest) ||
+      !isAbsolute(record.bundleRoot) ||
+      (record.bindingKind !== undefined && record.bindingKind !== "attached") ||
+      !record.receipt ||
+      typeof record.receipt !== "object" ||
+      Array.isArray(record.receipt)
+    )
+      fail("PACKAGE");
+    publicReceipt(record.receipt);
     return record;
-  } catch {
+  } catch (error) {
+    if (allowMissing === true && error.code === "ENOENT") return null;
     fail("PACKAGE");
   }
 }
