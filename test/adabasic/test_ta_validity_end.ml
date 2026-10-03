@@ -15,6 +15,12 @@
      noninterference).
    - signer legs: mixed signer+fence bodies (the campaign's FC01 shape),
      keyhash-literal signers, complete-list MAX 8 bound before membership.
+   - additive-only route pins (round-2 review F1): a body that uses no new
+     form keeps its base route — a signer-only body (bare or wrapped datum
+     WITH) is never adopted by the lane route; the bare shape is owned only
+     once it carries a fence leg.
+   - TxInfo exact shape (round-2 review F2): the lane route validates the
+     exact 16-field Conway TxInfo like the sibling routes.
    - located diagnostics: exact error code + 1-based line/column for the
      mirrored spelling (ABAS-E2262), a non-PosixTime bound (ABAS-E2263),
      a bare projection condition (ABAS-E2208), an unknown context field,
@@ -25,6 +31,8 @@ open OUnit2
 module Canonical = Cabol_adabasic.Adabasic_canonical_cli
 module Parser = Cabol_adabasic.Syntax_parser
 module Syntax = Cabol_adabasic.Syntax
+module Check = Cabol_adabasic.Basic_check
+module Ctx = Cabol_adabasic.Basic_context_residual
 module Diagnostic = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
 module Arts = Cabol_backend.Backend_artifacts
@@ -70,6 +78,27 @@ let source_lines legs =
 let source legs = source_lines legs
 
 let fence_line comparison = "Ctx.ValidityEnd " ^ comparison ^ " Close"
+
+(* The bare single-level WITH DATUM shape (no purpose narrow). At base this
+   shape is refused by the CONTEXT residual's parse_nest; the lane owns it
+   only when the legs carry a fence (round-2 F1). *)
+let bare_source legs =
+  String.concat "\n"
+    ([ "CONTRACT VEGate";               (*  1 *)
+       "TARGET Cardano.PlutusV3";       (*  2 *)
+       "TYPE VEDatum AS RECORD";        (*  3 *)
+       "  Owner AS PaymentKeyHash";     (*  4 *)
+       "  Close AS PosixTime";          (*  5 *)
+       "END TYPE";                      (*  6 *)
+       "VALIDATOR Claim SPENDING";      (*  7 *)
+       "CONTEXT Ctx AS SCRIPTCONTEXT";  (*  8 *)
+       "WITH DATUM AS VEDatum" ]        (*  9 *)
+    @ List.map (fun leg -> "  REQUIRE " ^ leg) legs
+    @ [ "  ACCEPT";
+        "END WITH";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "" ])
 
 let contains ~needle text =
   let needle_length = String.length needle in
@@ -148,6 +177,28 @@ let with_txinfo_field index value ctx =
       assert_failure
         "expected ScriptContext Constr [TxInfo; Redeemer; ScriptInfo]"
 
+(* Patch the whole TxInfo field list (exact-shape pins, round-2 F2). *)
+let with_txinfo_fields fields ctx =
+  match (ctx : U.data) with
+  | U.Constr (tag, [ txinfo; redeemer; script_info ]) -> (
+      match txinfo with
+      | U.Constr (t, _) when Z.equal t (Z.of_int P.TxInfo.constr_tag) ->
+          U.Constr (tag, [ U.Constr (t, fields); redeemer; script_info ])
+      | _ -> assert_failure "expected TxInfo Constr")
+  | _ ->
+      assert_failure
+        "expected ScriptContext Constr [TxInfo; Redeemer; ScriptInfo]"
+
+let txinfo_fields_of ctx =
+  match (ctx : U.data) with
+  | U.Constr (_, [ txinfo; _; _ ]) -> (
+      match txinfo with
+      | U.Constr (_, fields) -> fields
+      | _ -> assert_failure "expected TxInfo Constr")
+  | _ ->
+      assert_failure
+        "expected ScriptContext Constr [TxInfo; Redeemer; ScriptInfo]"
+
 (* A context with the given validity-range Interval Data. *)
 let ctx_with_validity ~signatories ~datum interval =
   base_context ~signatories
@@ -194,8 +245,10 @@ let test_parse_positive _ =
       "TRANSACTION_SIGNED_BY(Owner)" ]
 
 let test_check_positive_and_route _ =
-  (* check accepts each form and the canonical dispatch routes the body to
-     the lane T-A residual (a real, non-empty UPLC artifact). *)
+  (* check accepts each form and the canonical dispatch routes a
+     fence-carrying body to the lane T-A residual (a real, non-empty UPLC
+     artifact). Signer-only bodies are deliberately absent here: they are
+     NOT lane-routed (additive-only), see the base-route pins below. *)
   List.iter
     (fun line ->
       let arts = compile_artifacts ~label:line (source [ line ]) in
@@ -204,9 +257,7 @@ let test_check_positive_and_route _ =
     [ fence_line "<=";
       fence_line "<";
       "Ctx.ValidityEnd <= 9000";
-      "Ctx.ValidityEnd < 9000";
-      "TRANSACTION_SIGNED_BY(Owner)";
-      "TRANSACTION_SIGNED_BY(\"" ^ owner_hex ^ "\")" ]
+      "Ctx.ValidityEnd < 9000" ]
 
 (* ------------------------------------------------------------------ *)
 (* Boundary ticks: non-strict fence [Ctx.ValidityEnd <= Close]         *)
@@ -347,6 +398,27 @@ let test_malformed_shapes_fail_closed _ =
     (ctx_with_validity ~signatories:[] ~datum:datum_v
        (d_constr P.Interval.constr_tag [ bound (ext_finite 0) ~closed:true ]))
 
+let test_txinfo_exact_field_count _ =
+  (* Round-2 review F2: the lane route validates the exact 16-field Conway
+     TxInfo shape like the sibling routes — a surplus field is malformed
+     Data exactly like a missing one (both reject; the routes no longer
+     disagree on a surplus-field TxInfo). *)
+  let arts =
+    compile_artifacts ~label:"ve-txinfo-shape" (source [ fence_line "<=" ])
+  in
+  let timely =
+    ctx_with_validity ~signatories:[]
+      ~datum:(datum ~owner ~close:close_ms)
+      (interval ~lower:0 ~lower_closed:true
+         (bound (ext_finite 9001) ~closed:false))
+  in
+  let fields = txinfo_fields_of timely in
+  assert_accept ~label:"exact 16 fields (sanity)" arts timely;
+  assert_reject ~label:"17-field TxInfo rejects" arts
+    (with_txinfo_fields (fields @ [ d_i 0 ]) timely);
+  assert_reject ~label:"15-field TxInfo rejects" arts
+    (with_txinfo_fields (List.rev (List.tl (List.rev fields))) timely)
+
 let test_lower_bound_noninterference _ =
   (* The fence reads the interval's UPPER half only: the lower bound's
      closure must not change any verdict. *)
@@ -402,8 +474,13 @@ let test_signer_keyhash_literal _ =
 
 let test_signer_list_bound_before_membership _ =
   (* ABA-15 law: the complete signatory list is bounded (MAX 8) BEFORE
-     membership, so nine signatories reject even when the first matches. *)
-  let src = source [ "TRANSACTION_SIGNED_BY(Owner)" ] in
+     membership, so nine signatories reject even when the first matches.
+     The body carries a fence leg: a signer-only body stays on the base
+     CONTEXT route (round-2 F1), and this pin is about the lane route's
+     signer walk. *)
+  let src =
+    source [ "TRANSACTION_SIGNED_BY(Owner)"; fence_line "<=" ]
+  in
   let arts = compile_artifacts ~label:"ve-signer-bound" src in
   let nine = owner :: List.init 8 (fun i -> String.make 28 (Char.chr (65 + i))) in
   assert_reject ~label:"nine signatories overflow (first matches)" arts
@@ -414,6 +491,101 @@ let test_signer_list_bound_before_membership _ =
     (ctx_with_validity ~signatories:eight
        ~datum:(datum ~owner ~close:close_ms)
        (interval ~lower:0 ~lower_closed:true (bound (ext_finite 9001) ~closed:false)))
+
+(* ------------------------------------------------------------------ *)
+(* Additive-only route pins (round-2 review F1): a body that uses no    *)
+(* new form keeps its base route — signer-only bodies are never         *)
+(* lane-routed, whatever datum shape wraps them.                        *)
+
+let assert_refused_with ~needle ~label source =
+  let outcome = Canonical.compile_source ~filename:"ve_validity.abas" source in
+  match outcome.Compile.artifacts with
+  | Some _ ->
+      assert_failure (label ^ ": expected a compile refusal, got artifacts")
+  | None -> (
+      match outcome.diagnostics with
+      | d :: _ ->
+          assert_equal ~msg:(label ^ ": envelope code") "ABAS-LOWER"
+            d.Diagnostic.code;
+          assert_bool (label ^ ": base route names its reason")
+            (contains ~needle d.Diagnostic.message)
+      | [] -> assert_failure (label ^ ": expected a diagnostic"))
+
+let test_bare_datum_signer_only_rejects_as_base _ =
+  (* Pin (a): a bare single-level WITH DATUM body with only a signer leg
+     uses no new form — the base CONTEXT residual's parse_nest refuses the
+     shape, and the lane must not adopt it. *)
+  assert_refused_with
+    ~needle:"CONTEXT validator body must be WITH"
+    ~label:"bare datum signer-only"
+    (bare_source [ "TRANSACTION_SIGNED_BY(Owner)" ])
+
+let test_bare_datum_with_fence_is_lane_routed _ =
+  (* The same bare datum shape IS owned once it uses the new form (the
+     base-reject -> accept flip is additive-only-legal): the fence gates on
+     the datum deadline over the real Interval Data. *)
+  let arts =
+    compile_artifacts ~label:"bare datum + fence"
+      (bare_source [ fence_line "<=" ])
+  in
+  assert_accept ~label:"bare datum: timely" arts
+    (ctx_with_validity ~signatories:[] ~datum:(datum ~owner ~close:close_ms)
+       (interval ~lower:0 ~lower_closed:true
+          (bound (ext_finite 9001) ~closed:false)));
+  assert_reject ~label:"bare datum: expired" arts
+    (ctx_with_validity ~signatories:[] ~datum:(datum ~owner ~close:close_ms)
+       (interval ~lower:0 ~lower_closed:true
+          (bound (ext_finite 9002) ~closed:false)))
+
+let test_wrapped_signer_only_keeps_base_route _ =
+  (* Pin (b): the FC07 port.abas shape (wrapped WITH SCRIPT + signer-only
+     body) compiled at base via the CONTEXT residual route and must keep
+     exactly that route and artifact — the canonical dispatch's artifact is
+     byte-identical to the CONTEXT residual's own compilation of the same
+     checked contract. *)
+  let src = source [ "TRANSACTION_SIGNED_BY(Owner)" ] in
+  let arts = compile_artifacts ~label:"wrapped signer-only" src in
+  let checked =
+    match Parser.parse ~filename:"ve_validity.abas" src with
+    | Error error -> assert_failure (Syntax.error_to_string error)
+    | Ok program -> (
+        match Check.check_program program with
+        | Error error -> assert_failure (Syntax.error_to_string error)
+        | Ok contract -> contract)
+  in
+  let base_outcome =
+    Ctx.compile_source_for_output ~output_file:"ve_validity.abas.uplc"
+      ~filename:"ve_validity.abas" ~source:src checked
+  in
+  match base_outcome with
+  | Error error -> assert_failure (Syntax.error_to_string error)
+  | Ok outcome -> (
+      match outcome.Compile.artifacts with
+      | None -> assert_failure "CONTEXT route refused its own signer shape"
+      | Some base_arts ->
+          assert_equal ~msg:"wrapped signer-only keeps the base artifact"
+            base_arts.Arts.uplc_text arts.Arts.uplc_text);
+  (* And the kept artifact behaves like the base route's: owner signs ->
+     accept; wrong signer -> reject. *)
+  let mk_ctx signers =
+    ctx_with_validity ~signatories:signers
+      ~datum:(datum ~owner ~close:close_ms)
+      (interval ~lower:0 ~lower_closed:true
+         (bound (ext_finite 9001) ~closed:false))
+  in
+  assert_accept ~label:"wrapped signer-only: owner signs" arts
+    (mk_ctx [ owner ]);
+  assert_reject ~label:"wrapped signer-only: wrong signer" arts
+    (mk_ctx [ other_party ])
+
+let test_wrapped_keyhash_signer_only_rejects_as_base _ =
+  (* A keyhash-literal signer in a signer-only body was refused at base by
+     the CONTEXT residual's lower_require (non-Name signer); the lane must
+     not adopt it (round-2 F1). *)
+  assert_refused_with
+    ~needle:"TRANSACTION_SIGNED_BY must name a visible binding"
+    ~label:"wrapped keyhash signer-only"
+    (source [ "TRANSACTION_SIGNED_BY(\"" ^ owner_hex ^ "\")" ])
 
 let test_fence_only_ignores_signatories _ =
   (* A fence-only policy reads no signatories: an empty list accepts a
@@ -516,11 +688,20 @@ let suite =
          "literal_bounds" >:: test_literal_bounds;
          "infinite_upper_fails_closed" >:: test_infinite_upper_fails_closed;
          "malformed_shapes_fail_closed" >:: test_malformed_shapes_fail_closed;
+         "txinfo_exact_field_count" >:: test_txinfo_exact_field_count;
          "lower_bound_noninterference" >:: test_lower_bound_noninterference;
          "mixed_signer_and_fence" >:: test_mixed_signer_and_fence;
          "signer_keyhash_literal" >:: test_signer_keyhash_literal;
          "signer_list_bound_before_membership"
          >:: test_signer_list_bound_before_membership;
+         "bare_datum_signer_only_rejects_as_base"
+         >:: test_bare_datum_signer_only_rejects_as_base;
+         "bare_datum_with_fence_is_lane_routed"
+         >:: test_bare_datum_with_fence_is_lane_routed;
+         "wrapped_signer_only_keeps_base_route"
+         >:: test_wrapped_signer_only_keeps_base_route;
+         "wrapped_keyhash_signer_only_rejects_as_base"
+         >:: test_wrapped_keyhash_signer_only_rejects_as_base;
          "fence_only_ignores_signatories" >:: test_fence_only_ignores_signatories;
          "mirrored_spelling_located" >:: test_mirrored_spelling_located;
          "wrong_bound_type_located" >:: test_wrong_bound_type_located;
