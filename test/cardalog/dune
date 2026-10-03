@@ -511,9 +511,11 @@
 
 ; R-L (gap-closure 2026-10-03) — constr_redeemer redeemer-payload clause
 ; schema: check-positive head shapes, the semantic eval matrix, located
-; diagnostics, and the unmarked-program regression.
+; diagnostics, and the unmarked-program regression. The CLI-level refusal
+; test shells out to cardalog_main.exe (review F2, round 2).
 (test
  (name test_constr_redeemer_head)
  (modules test_constr_redeemer_head)
- (libraries cabol.cardalog cabol.backend cabol.common cabol.uplc ounit2 str zarith)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.uplc ounit2 str unix zarith)
+ (deps ../../src/cardalog/cardalog_main.exe)
  (package cabol))

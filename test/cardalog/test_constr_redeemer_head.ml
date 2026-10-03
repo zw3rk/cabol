@@ -510,6 +510,96 @@ let test_canonical_plan_shapes _ =
             (List.length clause.R.fields))
         plan.R.clauses
 
+(** {1 CLI: the located route refusal reaches the default compile route}
+
+    The route's diagnostics must surface through the product CLI, not only
+    at [build_plan] level: [cardalog compile FILE] on a marked-but-malformed
+    program must report the located CLOG-E29xx refusal (the
+    bounded-auth miss falls through to the family route, whose located
+    code is the failure — review F2, gap-closure 2026-10-03). *)
+
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
+let cardalog_exe =
+  Filename.concat project_root "_build/default/src/cardalog/cardalog_main.exe"
+
+let contains_substring needle text =
+  let needle_length = String.length needle in
+  let rec loop index =
+    index + needle_length <= String.length text
+    && (String.sub text index needle_length = needle || loop (index + 1))
+  in
+  needle_length = 0 || loop 0
+
+let status_code = function
+  | Unix.WEXITED code -> code
+  | Unix.WSIGNALED signal -> 128 + signal
+  | Unix.WSTOPPED signal -> 128 + signal
+
+type cli_result = { cli_stdout : string; cli_stderr : string; cli_status : int }
+
+let run_cardalog_cli args =
+  let argv = Array.of_list (cardalog_exe :: args) in
+  let stdout_channel, stdin_channel, stderr_channel =
+    Unix.open_process_args_full cardalog_exe argv (Unix.environment ())
+  in
+  close_out stdin_channel;
+  let read_all channel =
+    let buffer = Buffer.create 1024 in
+    (try while true do Buffer.add_channel buffer channel 4096 done
+     with End_of_file -> ());
+    Buffer.contents buffer
+  in
+  let cli_stdout = read_all stdout_channel in
+  let cli_stderr = read_all stderr_channel in
+  let cli_status =
+    status_code (Unix.close_process_full (stdout_channel, stdin_channel, stderr_channel))
+  in
+  { cli_stdout; cli_stderr; cli_status }
+
+let test_cli_compile_surfaces_located_route_refusal _ =
+  skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
+  let source =
+    String.concat "\n"
+      [ "pred constr_redeemer(integer::in, integer::out) is semidet.";
+        "pred claim(integer::out) is semidet.";
+        "claim(N) :- constr_redeemer(-1, N)." ]
+  in
+  let input_file = Filename.temp_file "rl_cli_negtag_" ".clog" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove input_file with _ -> ())
+    (fun () ->
+      let channel = open_out_bin input_file in
+      output_string channel source;
+      close_out channel;
+      let out_uplc = Filename.temp_file "rl_cli_negtag_out_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () -> try Sys.remove out_uplc with _ -> ())
+        (fun () ->
+           let result =
+             run_cardalog_cli
+               [ "compile"; input_file; "-o"; out_uplc; "--source-map" ]
+           in
+           assert_equal ~msg:"CLI compile exit" 1 result.cli_status;
+           assert_bool
+             "stderr surfaces the located route refusal CLOG-E2902"
+             (contains_substring "CLOG-E2902" result.cli_stderr);
+           assert_bool
+             "the refusal is located at the offending clause line"
+             (contains_substring
+                (Filename.basename input_file ^ ":3:") result.cli_stderr);
+           assert_bool
+             "the stale unlocated bounded-auth envelope is replaced"
+             (not (contains_substring "CLOG-LC2-E-SIGNATORY" result.cli_stderr))))
+
 let suite =
   "constr_redeemer payload clause schema (R-L)"
   >::: [
@@ -540,6 +630,8 @@ let suite =
          test_artifacts_carry_a_source_map_named_by_the_input;
          "unmarked programs still route as before" >::
          test_unmarked_programs_still_route_as_before;
+         "CLI compile surfaces the located route refusal" >::
+         test_cli_compile_surfaces_located_route_refusal;
          "canonical plan shapes" >:: test_canonical_plan_shapes;
        ]
 

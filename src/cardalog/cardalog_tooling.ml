@@ -1749,7 +1749,13 @@ let compile_bounded_auth_structured ~input_file =
                       && String.sub code 0 6 = "CLOG-E"
                       &&
                       match String.sub code 6 2 with
-                      | "27" | "28" -> true
+                      (* "29" = route-local family-FE ranges such as the
+                         constr_redeemer head's CLOG-E2900..E2909 (R-L,
+                         gap-closure 2026-10-03): their located refusals
+                         surface on the default compile route instead of
+                         being replaced by the stale bounded-auth
+                         envelope. *)
+                      | "27" | "28" | "29" -> true
                       | _ -> false
                     in
                     if is_family_fe surface_failure.code then
