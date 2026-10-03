@@ -742,6 +742,113 @@ END CONTRACT IC-IDENTITY-WRONG-PURPOSE.
   | Error err ->
       assert_failure (Cabol_parser.Parse.format_error err)
 
+(* T-C gap-closure (WO-T-C): parse-shape guards for the validity
+   upper-bound surface. The new inclusive fence spelling desugars in
+   the parser to the validate-time-at-or-before CALL primitive (the
+   shared validate_type ADT is outside the lane ACL); the pre-existing
+   strict spelling must keep its ValidateStmt shape (additive-only). *)
+let test_tc_at_or_before_desugars_to_fence_call _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TCDesugar.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-EXPIRY PIC S9(18) USAGE COMP-5 VALUE 1000.
+
+PROCEDURE DIVISION.
+MAIN.
+    VALIDATE TIME-RANGE IS AT OR BEFORE WS-EXPIRY.
+    ACCEPT.
+
+END CONTRACT TCDesugar.
+|} in
+  match Cabol_parser.Parse.parse_string
+          ~filename:"tc_desugar.cabol" source with
+  | Ok ast ->
+      let proc = ast.procedure.node in
+      let stmts =
+        let open Ast in
+        List.concat
+          (List.concat_map (fun p -> p.node.sentences) proc.paragraphs)
+      in
+      let fences =
+        List.filter_map
+          (fun s ->
+             match s.Ast.node with
+             | Ast.CallStmt { call_target = Ast.CallLiteral name;
+                              using_params; returning } ->
+                 Some (name, using_params, returning, s.Ast.loc)
+             | _ -> None)
+          stmts
+      in
+      assert_equal ~printer:string_of_int
+        ~msg:"the inclusive fence spelling desugars to one CALL primitive"
+        1 (List.length fences);
+      (match fences with
+       | [ (name, using_params, returning, loc) ] ->
+           assert_equal ~printer:(fun s -> s)
+             "validate-time-at-or-before" name;
+           assert_equal ~printer:string_of_int 1 (List.length using_params);
+           assert_bool "no RETURNING on a fence"
+             (Option.is_none returning);
+           assert_bool "fence node located at its statement line"
+             (loc.Ast.line_start > 0)
+       | _ -> assert_failure "unexpected fence list")
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
+let test_tc_strict_before_keeps_validate_stmt_shape _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TCStrictShape.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-EXPIRY PIC S9(18) USAGE COMP-5 VALUE 1000.
+
+PROCEDURE DIVISION.
+MAIN.
+    VALIDATE TIME-RANGE IS BEFORE WS-EXPIRY.
+    ACCEPT.
+
+END CONTRACT TCStrictShape.
+|} in
+  match Cabol_parser.Parse.parse_string
+          ~filename:"tc_strict_shape.cabol" source with
+  | Ok ast ->
+      let proc = ast.procedure.node in
+      let stmts =
+        let open Ast in
+        List.concat
+          (List.concat_map (fun p -> p.node.sentences) proc.paragraphs)
+      in
+      let stricts =
+        List.filter_map
+          (fun s ->
+             match s.Ast.node with
+             | Ast.ValidateStmt (Ast.ValidateTimeBefore id) -> Some id
+             | _ -> None)
+          stmts
+      in
+      assert_equal ~printer:(fun s -> s)
+        ~msg:"IS BEFORE keeps its ValidateTimeBefore AST shape (additive-only)"
+        "WS-EXPIRY"
+        (match stricts with [ id ] -> id | _ -> "<missing>")
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
@@ -775,6 +882,10 @@ let suite =
     >:: test_ic_own_script_identity_surface_compiles;
     "I-C own-script identity rejects unsupported purpose, located"
     >:: test_ic_own_script_identity_purpose_reject_located;
+    "T-C inclusive fence desugars to the fence CALL primitive"
+    >:: test_tc_at_or_before_desugars_to_fence_call;
+    "T-C strict IS BEFORE keeps its ValidateStmt shape"
+    >:: test_tc_strict_before_keeps_validate_stmt_shape;
   ]
 
 let () = run_test_tt_main suite

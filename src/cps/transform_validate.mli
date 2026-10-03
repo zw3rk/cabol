@@ -46,6 +46,17 @@ val bounded_list_contains :
 val transform_validate :
   Transform_context.context ->
   Cabol_common.Ast.validate_type -> Cps_ast.term
+
+(** [validate_time_at_or_before_fence ctx bound_op] — lowering of the
+    inclusive upper-bound fence [VALIDATE TIME-RANGE IS AT OR BEFORE
+    <operand>] (desugared by the parser to the
+    [validate-time-at-or-before] CALL-registry primitive). Accepts iff
+    the tx validity range's effective inclusive upper endpoint is
+    <= [bound_op]; a non-finite (NegInf / PosInf) upper bound fails
+    closed via [TError] at the statement location. *)
+val validate_time_at_or_before_fence :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cps_ast.term
 val lift_identifier_to_data :
   Transform_context.context ->
   Cabol_common.Ast.identifier ->

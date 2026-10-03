@@ -1897,6 +1897,23 @@ validate_statement:
     { mk_node (ValidateStmt (ValidateTimeAfter id)) $startpos $endpos }
   | VALIDATE TIME_RANGE IS BEFORE id = IDENTIFIER
     { mk_node (ValidateStmt (ValidateTimeBefore id)) $startpos $endpos }
+  | VALIDATE TIME_RANGE IS AT OR BEFORE bound = operand
+    {
+      (* T-C gap-closure 2026-10-03: the inclusive upper-bound fence.
+         The shared validate_type ADT lives in src/common/ast.ml, which
+         is outside this lane's ACL, so the new spelling desugars into
+         the [validate-time-at-or-before] fence primitive of the CALL
+         registry (src/cps/transform.ml). Semantics (WO-T-C): the tx
+         validity range's effective inclusive upper endpoint must be
+         <= the bound; a non-finite (NegInf / PosInf) upper bound makes
+         the fence FALSE — fail-closed, never a wall clock, never a
+         sentinel integer. The strict mirror [IS BEFORE] keeps its
+         existing ValidateTimeBefore lowering unchanged. *)
+      mk_node
+        (CallStmt { call_target = CallLiteral "validate-time-at-or-before";
+                    using_params = [ bound ];
+                    returning = None })
+        $startpos $endpos }
   | VALIDATE validity_range = IDENTIFIER end_kw IS AFTER id = IDENTIFIER
     {
       expect_keyword ~startpos:$startpos ~endpos:$endpos "VALIDITY-RANGE" validity_range;
