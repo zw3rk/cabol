@@ -84,7 +84,7 @@ artifact.board("lanes", {
   ],
 });
 
-phase(`Dispatch the ${LANES.length} W1 implementation lanes in parallel (value algebra + redeemer binding)`);
+phase("Dispatch the nine W1 implementation lanes in parallel (value algebra + redeemer binding)");
 
 // Anchor the evidence predicate: record each worktree's dispatch-time HEAD and
 // the controller repo's status now, so commit counts and the "no worker wrote
@@ -158,7 +158,7 @@ const outcomes = settled.map((s, i) => {
   };
 });
 
-phase(`Verify controller-repo integrity and lane branches, then publish the batch summary`);
+phase("Verify controller-repo integrity and lane branches, then publish the batch summary");
 
 const ctrlStatusAfter = await world.run("git", ["-C", CTRL, "status", "--porcelain"]);
 const ctrlUntouched =
