@@ -60,6 +60,33 @@
   all-Green as of 2026-09-30 (R12/R13; condensed status + readiness record
   below).
 
+## Midnight product integration (2026-10-03)
+
+The product workflow is being assembled on
+`midnight/product-controller-20261003`; it has not passed the installed-build,
+real-proof, or live-chain acceptance gates. The detailed current record is
+`lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json`. Earlier spike receipts below
+retain their original scope and names.
+
+The canonical default backend is `direct-zkir`. The old selector
+`official-direct-zkir` and serializer flag remain deprecated input aliases.
+Ordinary product compilation publishes an immutable checked bundle and reports
+`proofVerified: not-requested`; the explicit legacy audit route retains its
+strong proof-success gate. Source and bundle checks are offline. Deploy,
+contract call/read/describe, and operation status/resume are implemented.
+
+Fresh independent source review accepts the runtime, deployment, contract
+operations, and installed runner at `e41915b33` (138 tests, no skips, plus
+SDK network-composition probes). Final compiler validation and CLI fixes at
+`12d6006aa` pass focused paired tests and are under fresh review. Native
+dependency builds are held during high host load after a bounded inconclusive
+attempt. Mainnet remains unqualified and the product profile rejects it.
+
+The walkthrough source listing, naming explanation, and privacy graph are
+present. The four-step product recipe waits for installed and live acceptance;
+its current manual recipe is dated historical evidence. No new deployment
+claim follows from source review alone.
+
 ## Blaster dual-path vocabulary and registry
 
 > - **product-closed** — Make/product gates prove generated
