@@ -6,7 +6,7 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: approved five test corrections applied and independently accepted; final integrated59 mocks pass163.441s unchanged180deadline, reviewer probing reproducible acceptance-driver signal gap. Third exact109 source audit preserved. Final runtime Nix build passes after scheduling at load5min39.89; compiler/outside-checkout/proof/live still pending.",
+  "previousGoalTurn": "progress: final runtime/compiler Nix builds pass, installed11+singleton/poll smoke pass, OCaml/CLI/schema30/walkthrough12 pass; Node initially145+1skip, SDK config paired fix now146/146 zero skips. Acceptance signal fix integrated with original59 and combined67 author pass. Fresh final68 source review next; outside-checkout/keygen/SDK6/proof/live/compatibility still pending.",
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -70,16 +70,16 @@
     }
   },
   "gates": {
-    "unit": "Scoped integration fixes independently accepted at865ffbd99. H acceptancev2/source35/35 passes but source review REVISE for external SIGTERM orphan. New signal helper+compatibility author58/58 passes127.686s; rootMake5/5 passes7.875s. Final integrated59-case review and full serial product aggregate pending.",
-    "install": "final runtime closure/native install checks pass at a918992b5; final compiler/default closure and outside-checkout SDK/bundle gates pending",
+    "unit": "OCaml/CLI/toolchain/lifecycle, schema30, walkthrough12 and configured Node146 pass. Acceptance author67passes; rootMake6passes. Final integrated68 fresh review pending.",
+    "install": "final runtime/compiler builds and installed11+SDK singleton/poll smoke pass; actual outside-checkout compile/bundle and mandatorySDK6 pending",
     "replay": "not-run",
     "devnet": "not-run",
     "preprod": "not-run",
     "mainnet": "not-run"
   },
   "next": [
-    "preserve final gate review; remediate reproduced acceptance-driver signal leak with paired tests and fresh review",
-    "final compiler/default Nix build serially after runtime pass and five-minute load below40",
+    "fresh independent68-test review of acceptance signal cleanup/publication and Make installed SDK unit path fix",
+    "outside-checkout installed board/scalar offline compile/check then mandatorySDK6, proofs and live gates serially",
     "outside-checkout installed offline compile/check then mandatorySDK, actual local proof, isolated devnet and funding-first preprod gates serially",
     "actual focused compatibility and strong legacy gates; four-step walkthrough replacement after installed/live qualification; exact109 final audit and integrate without push"
   ],
@@ -93,7 +93,7 @@
     "status": "integration-source-findings-accepted-final-gates-followup-review-pending",
     "evidence": "REVIEW-SOURCE-ELIGIBILITY-1 ACCEPT:6source tests,publicCLI,15independent commands; REVIEW-LOCAL-OUTCOME-1 ACCEPT:93Node,16bridge and paired receiptidentity probe,zero skips. Both at865ffbd99. New controller compatibility/Make privacy and signal helper changes require fresh combined review; no installed/proof/live qualification."
   },
-  "sourceHead": "73b9bd0cb",
+  "sourceHead": "a64a1fc54",
   "schemaExamples": {
     "status": "review-accepted",
     "sourceCommit": "17f2e86fd",
@@ -267,5 +267,67 @@
     "tests": "59/59 once in163.441s; zero skips; unchanged180s outer",
     "signalEvidence": "Four paired external TERM/INT mock groups survive acceptance driver spawn/cleanup; reviewer stopped only captured groups and confirmed absence. Matched normal control clean.",
     "status": "raw preserved; separate bounded author work order dispatched next"
+  },
+  "finalCompilerBuild": {
+    "status": "pass",
+    "sourcePin": "a918992b5",
+    "derivation": "/nix/store/hf1s800kyafinqnx6v54yi42lx8xlfza-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "output": "/nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "command": "env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol",
+    "exitCode": 0,
+    "log": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-final-compiler-pass.log",
+      "sha256": "ac037fa24e6689a8d6deb0c3ebe3a67c4deb365df3f9a3b042ff6620c720de13"
+    },
+    "limits": "Installed build only; outside-checkout compile/SDK/proof/live qualification remains pending."
+  },
+  "installedSmoke": {
+    "command": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=build/midnight-product-runtime make --no-print-directory test-midnight-product-installed",
+    "exitCode": 0,
+    "tests": "11/11 zero skips,761.389834ms; installed singleton runtime and pinned SDK HTTP polling cleanup PASS",
+    "sourceComparison": "19 installed runtime/package/lock files exactly match current source; installed module file set equal, Node and node_modules resolve in Nix store",
+    "limits": "No actual bundle keygen/proof/wallet/chain."
+  },
+  "unitExecution": {
+    "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential MIDNIGHT_RUNTIME_OUTPUT=build/midnight-product-runtime timeout --kill-after=30s 900 make --no-print-directory test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-walkthrough",
+    "initial": {
+      "exitCode": 0,
+      "ocamlCliToolchainLifecycle": "pass; raw complete checks retained",
+      "schema": "30/30 zero skips,505.865ms",
+      "walkthrough": "12/12,.984s",
+      "node": "145pass1skip/146,22.203s; SDK snapshot test unconfigured, NOT qualified"
+    },
+    "nodeConfigurationFix": {
+      "source": "a64a1fc54",
+      "red": "new Make guard1test fails1 in1.024s: CABOL_MIDNIGHT_SDK_ROOT absent",
+      "green": "all6Make guards pass5.952s; public physical SDK/lock/root paths retained with spaces, synthetic ambient token excluded",
+      "rerunCommand": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=build/midnight-product-runtime timeout --kill-after=30s 180 make --no-print-directory test-midnight-product-node",
+      "rerun": "146/146 zero failures/skips/cancellations in52.500719s; previously skipped actual SDK snapshot case executes"
+    },
+    "logs": {
+      "compiler-final-a918992b5.log": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-final-compiler-pass.log",
+        "sha256": "ac037fa24e6689a8d6deb0c3ebe3a67c4deb365df3f9a3b042ff6620c720de13"
+      },
+      "unit-final-a918992b5.log": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-unit-final-initial-sdk-skip.log",
+        "sha256": "6dd3508148fbf4b38f0aca5690fa35a3160bc33960e61dc35aa390d9e641e23d"
+      },
+      "node-unit-final-sdk-configured.log": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-node-unit-final-sdk-pass.log",
+        "sha256": "4cc6c0cb05499a00e14298e54dade91c9b927526927262c411be9b6d6ba6b697"
+      }
+    },
+    "limits": "Source/unit plus actual SDK/native dependency seams only. Actual outside-checkout board/scalar bundle, SDK6, proof/live/compatibility gates pending."
+  },
+  "acceptanceDriverSignalFix": {
+    "source": "291b94aeb",
+    "handoff": "7a6d42f9d",
+    "authorSource": "b7f0ddd67",
+    "authorHandoff": "bedc01d55",
+    "workOrder": "lode/midnight-product-work-orders/H-acceptance-signals.json",
+    "finding": "GATES-FINAL-01",
+    "status": "implemented-independent-review-pending",
+    "authorEvidence": "Original59 unchanged pass62.716s; new8tests/20pairedcases pass8.440s; final67pass74.800s unchanged180 outer. Full initial harness errors and RED leaks/handler/publication failures preserved in result JSON. Root adds sixth Make guard after author snapshot, final68 awaits independent review."
   }
 }

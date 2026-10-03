@@ -1,0 +1,258 @@
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.990s
+
+OK
+lifecycle: serializer minors, keygen failure/missing/empty, repeat/removal, physical destination, lock, interruption, pure and mixed publication passed
+witness-only package: local execution class without proving assets passed
+publication negatives: foreign symlink preservation and malformed source passed
+publication: missing destination parents created and checked
+publication: parsed execution IR has stable canonical bytes and identity
+runtime/termination publication: valid unit bodies accepted; invalid runtime and fallthrough refused before publication
+publication: deadline signal deferred until rename and commit; complete generation preserved
+publication: pre-rename exception preserves old generation and cleans failed stage
+expression parity publication: supported pad/operator cases ready; narrowing and malformed selectors refused before visibility
+package checks: scalar/board, tamper and rehash, side-effect sentinel, missing/empty, symlink/escape, versions, stale keys, relocation, external evidence passed
+execution checker: scalar matrix, lossless integer metadata, argument sets, duplicate/unbound wires, and missing returns passed
+package negatives: missing prover, duplicate keys, managed-mode mismatch passed
+execution negatives: input overwrite and return descriptor mismatch passed
+package metadata: forged proof asset availability rejected
+executor rendering: harmless comments and formatting cannot cross the JSON boundary
+offline check: rehashed raw comments rejected; canonical regeneration accepted
+runtime/termination checker: valid unit terminals accepted; runtime mismatch and fallthrough rejected directly and after complete rehash
+expression parity: equal/widening pads and exact nullish operator matrix accepted; narrowing/malformed selectors rejected directly and after full rehash
+................
+Ran: 16 tests in: 1.94 seconds.
+OK
+entry hyphen/underscore: name rejection=true; error count=1
+declaration hyphen/underscore: name rejection=true; error count=1
+punctuation callback: name rejection=true; error count=1
+keyword callback: name rejection=true; error count=1
+group flattening: name rejection=true; error count=1
+Midnight source collision and ABI alias tests passed
+......
+Ran: 6 tests in: 0.11 seconds.
+OK
+error: [CABOL-FILE-ERROR] /missing source.cabol:0:0
+/missing source.cabol:0:0: File error: /missing source.cabol: No such file or directory
+/tmp/cabol source merge 37ea33.cabol:19:0: error: [MIDNIGHT-SOURCE-UNSUPPORTED] Circuit RUN cannot be lowered by direct-zkir: source-mutable-branch-state-merge-not-lowered
+error: [CABOL-SYNTAX-ERROR] /tmp/cabol source 3368ae.cabol:1:3
+/tmp/cabol source 3368ae.cabol:1:3: /tmp/cabol source 3368ae.cabol:1:3: Syntax error
+
+   1 | not valid source
+     |   ^
+
+Error: Unexpected token or missing punctuation
+
+Possible issues:
+  - Missing period (.) at end of statement
+  - Missing keyword (DIVISION, SECTION, etc.)
+  - Incorrect syntax structure
+
+
+   1 | not valid source
+     |   ^
+
+...........
+Ran: 11 tests in: 0.09 seconds.
+OK
+toolchain positive/negative tests passed
+product CLI: offline checks, fixed errors, literal paths, legacy parse, compile deadline and cleanup passed
+✔ source, runtime, and mixed-case aliases bind the emitted property exactly (2.691167ms)
+✔ old schema, malformed declarations, composite inputs fail before runtime use (0.578791ms)
+✔ hyphen, punctuation, keyword, and group-flattening collisions are refused (0.835792ms)
+✔ grouped fields preserve distinct runtime aliases (0.454167ms)
+✔ resolveEntry never chooses first of ambiguous caller-supplied rows (0.298792ms)
+✔ ABI integer arguments must use executor-supported byte widths (0.368167ms)
+✔ Uint64 and field boundaries preserve every digit (4.605ms)
+✔ PIC X counts UTF-8 bytes and pads without truncation (1.646666ms)
+✔ OCTET-VECTOR and typed hex require exact byte lengths (0.625417ms)
+✔ boolean and unit have exact wire shapes and runtime representations (0.335584ms)
+✔ positional and named arguments use only ABI aliases and reject duplicate aliases (0.831625ms)
+✔ ambiguous grouped source aliases require distinct emitted names (0.232ms)
+✔ frozen wire fixture scalars decode; unsafe integer and composite fail (9.517459ms)
+✔ invalid inputs never appear in boundary error messages (0.244125ms)
+✔ compact integer widths match the executor byte boundaries (0.163084ms)
+✔ declarative integer widths match the executor byte boundaries (0.148209ms)
+✔ scalar call preserves all scalar types, commits only after success, and reuses saved identity (264.825375ms)
+✔ call failure does not commit private state (237.407083ms)
+✔ call pending does not commit private state (175.415667ms)
+✔ call partial does not commit private state (178.070875ms)
+✔ reject unknown before private providers (15.500709ms)
+✔ reject pure before private providers (15.68675ms)
+✔ reject witness-runtime before private providers (27.6385ms)
+✔ reject unsupported before private providers (13.271709ms)
+✔ reject count before private providers (7.028542ms)
+✔ reject type before private providers (5.825625ms)
+✔ reject raw-string before private providers (6.573083ms)
+✔ reject network before private providers (4.7095ms)
+✔ reject digest before private providers (6.428417ms)
+✔ reject keys before private providers (5.033958ms)
+✔ reject missing-package before private providers (4.057417ms)
+✔ read returns complete typed public ledger and describe is offline without profile (5.202416ms)
+✔ deployed verifier check uses exact emitted names and public SDK check (7.098666ms)
+✔ dry proof records opaque public evidence and encrypted input/proofs; application state is untouched (28.883458ms)
+✔ dry empty cannot attest success (6.866041ms)
+✔ dry no-calls cannot attest success (8.408584ms)
+✔ dry replay cannot attest success (8.295958ms)
+✔ dry proof cannot attest success (8.3515ms)
+✔ dry verification cannot attest success (6.739875ms)
+✔ state-changing real witness is isolated and its actual replay state remains encrypted (23.862667ms)
+✔ only an isolated constructor with one deploy and zero proof-bearing actions may erase proofs (0.865166ms)
+✔ ambiguous emitted aliases are refused before wallet even with an injected loader (6.030959ms)
+✔ a different wallet account cannot open the saved contract private store (8.939541ms)
+✔ public read excludes working, linkage and witness declarations even if a decoder exposes them (4.2075ms)
+✔ external scalar attaches after identity check, commits only on chain success and reconnects later (258.988458ms)
+✔ external mismatched-key rejects before wallet and attachment (7.781375ms)
+✔ external missing-witness-config rejects before wallet and attachment (5.530625ms)
+✔ explicit witness bootstrap survives local rejection without changing application state (242.846417ms)
+✔ attached pending preserves bootstrap, blocks writes and reconciles exactly once (180.725041ms)
+✔ attached lost-ack preserves bootstrap, blocks writes and reconciles exactly once (187.931ms)
+✔ attachment survives interruption before bootstrap and does not overwrite a different account (145.729875ms)
+✔ interruption after encrypted bootstrap reuses the configured secret without advancing application revision (148.975542ms)
+✔ concurrent external first use selects one durable account binding and one bootstrap (133.722458ms)
+✔ a corrupt registry record is not mistaken for an absent external binding (7.399334ms)
+✔ dry proof attestation retains the public devnet profile label (16.335625ms)
+✔ bound valid package describes without profile, wallet or network (24.275542ms)
+✔ real checked loader rejects tamper before wallet (15.805917ms)
+✔ real checked loader rejects missing-key before wallet (9.732416ms)
+✔ real checked loader rejects schema before wallet (13.895625ms)
+﹣ deployed identity and SDK asset reads use the loaded byte snapshot after source replacement (0.21875ms) # requires explicit installed SDK path
+✔ deployment persists before send and registers complete success; status is public-only (241.000167ms)
+✔ reject tamper before wallet and witnesses (11.240458ms)
+✔ reject missing-key before wallet and witnesses (13.45ms)
+✔ reject pure before wallet and witnesses (5.395708ms)
+✔ reject network before wallet and witnesses (5.335583ms)
+✔ reject profile before wallet and witnesses (4.784583ms)
+✔ chain failure retains correct result and barriers (153.571708ms)
+✔ chain pending retains correct result and barriers (124.175958ms)
+✔ chain partial retains correct result and barriers (149.099875ms)
+✔ insufficient DUST aborts before send and closes wallet with a redacted error (97.51125ms)
+✔ lost acknowledgement resumes from cached recovery after original deletion, never resends (235.023417ms)
+✔ interruption before registry save resumes idempotently (418.201917ms)
+✔ interruption after registry save resumes idempotently (354.591959ms)
+✔ pinned SDK preparation uses initializer, verifier assets and private constructor output (0.873833ms)
+✔ a missing or expired transaction stays unknown across bounded resumes (1205.810042ms)
+✔ partial outcome cannot commit state or signing authority on repeated resume (251.050167ms)
+✔ resume refuses another network before public or private providers (220.817709ms)
+✔ conflicting stored signing authority is never overwritten (324.024041ms)
+✔ interrupted unsent preparation is cancelled by resume without submit or observation (59.572167ms)
+✔ resume releases a reconciled journal barrier left by an interrupted release (168.52875ms)
+✔ deployment uses supplied bound proof assets without a path provider (373.123375ms)
+✔ deployment rejects malformed bound proof assets without a path provider (41.841709ms)
+✔ bootstrap initializes once under concurrent access, clones recovery, and leaves application state uncommitted (111.475584ms)
+✔ bootstrap authentication and initializer failures do not persist recovery or change revision (16.449416ms)
+✔ optional registry lookup distinguishes absent records from corrupt schema and IO failures (58.175292ms)
+✔ attached registry bindings are immutable across account and binding changes; deployed bytes stay unchanged (73.287959ms)
+✔ encrypted bootstrap survives process death and wrong-password retry cannot overwrite it (3078.460375ms)
+✔ SIGKILL at prepared preserves the operation and safe resume (283.43925ms)
+✔ SIGKILL at signed preserves the operation and safe resume (289.830083ms)
+✔ SIGKILL at submitting preserves the operation and safe resume (821.649834ms)
+✔ SIGKILL at pending preserves the operation and safe resume (257.040125ms)
+✔ SIGKILL at unknown preserves the operation and safe resume (446.557875ms)
+✔ SIGKILL at confirmed-success preserves the operation and safe resume (382.286084ms)
+✔ SIGKILL at confirmed-failure preserves the operation and safe resume (316.507166ms)
+✔ SIGKILL at reconciled preserves the operation and safe resume (669.5145ms)
+✔ dead process lock owner cannot leave a permanent write lock (98.320417ms)
+✔ contract rejection remains local across later-process status and repeated resume (198.685791ms)
+✔ environment failure remains local across later-process status and repeated resume (242.111291ms)
+✔ transport failure remains local across later-process status and repeated resume (222.634791ms)
+✔ unknown error remains local across later-process status and repeated resume (375.439583ms)
+✔ local chain-shaped error remains local across later-process status and repeated resume (258.755792ms)
+✔ resume cancels unsent prepared idempotently without a chain receipt (319.151791ms)
+✔ resume cancels unsent signed idempotently without a chain receipt (218.822958ms)
+✔ observed chain failure retains definitive outcome (326.100416ms)
+✔ observed chain success retains definitive outcome (442.834083ms)
+✔ legacy failure without observed transaction identity is not asserted to be on-chain (0.371125ms)
+✔ pre-send balance failure releases staged operation and does not commit or send (115.750375ms)
+✔ revision conflict remains revision conflict across resume without submission (276.334375ms)
+✔ local provenance is allowlisted and cannot mutate into chain failure (49.190542ms)
+✔ post-send uncertainty cannot be replaced with a local outcome or resubmitted (109.244834ms)
+✔ D-03 stale legacy tickets with reused live PID cannot block kernel lock ownership (21.62375ms)
+✔ D-03 a genuine live owner is never stolen, and release preserves the lock inode (204.827916ms)
+✔ D-03 canonical aliases contend, callback failure unlocks, and symlink lockfiles reject (113.082459ms)
+✔ D-03 four separate processes grant only one durable wallet reservation (202.328209ms)
+✔ SDK network mapping is closed and preserves public profile identity (2.447125ms)
+✔ SDK provider network selection uses ledger identity without changing profile or registry labels (67.789167ms)
+✔ real pinned ledger accepts mapped local network and rejects the public devnet label against local state (168.812459ms)
+✔ profile explicit invalid is fatal, network mismatch and unresolved wallet refs rejected (14.039833ms)
+✔ wallet adapter closes after sync timeout and does not expose raw provider errors (32.3295ms)
+✔ registry isolates networks and strips unknown private receipt fields (106.269917ms)
+✔ public reads create no wallet/proof provider and explicit token kinds fail closed (1.129708ms)
+✔ bundle cache copies exactly validated bytes, detects tampering and rejects path escapes (101.698458ms)
+✔ wallet adapter exposes only public account and bounded provider methods (0.944833ms)
+✔ bundle cache returns a physical root for canonical and symlinked state directories (55.728834ms)
+✔ checked proof providers use immutable supplied assets without importing a path provider (8.624833ms)
+✔ explicit malformed proof asset providers fail closed without path fallback (0.787125ms)
+✔ D-02 unsupported wallet proof transport fails before seed, credentials, or SDK access (3.957583ms)
+✔ D-04 fast sync does not shorten the transaction TTL, even after sync budget passes (78.883042ms)
+✔ D-04 wallet sync timeout still closes the wallet within the shorter sync budget (1003.452125ms)
+✔ D-05 exact serializer format is part of profile validation (0.818791ms)
+✔ D-02 proof-only providers retain supported credentials without initializing a wallet (58.659709ms)
+✔ profile serializer revision defaults to the released pin and rejects explicit contradictions (0.902ms)
+✔ profile environment precedence preserves canonical and legacy overrides before installed default (19.155833ms)
+✔ durable reservation blocks another process-shaped invocation and pending release (227.065209ms)
+✔ private state CAS is atomic and operation application is idempotent (10.079875ms)
+✔ send timeout retains barrier, restart reconciliation commits once and never sends (268.7935ms)
+✔ local rejection contacts no prover, and partial success retains reservations (126.670334ms)
+✔ redaction never forwards arbitrary provider diagnostics (0.922666ms)
+✔ parallel reservations allow exactly one writer (176.24775ms)
+✔ success-save interruption remains reserved and repeated resume repairs the hook (189.706041ms)
+✔ mismatched chain identity never commits private state (86.879875ms)
+✔ no witnesses needs no config and no secret provisioning (3.168416ms)
+✔ explicit declarative initialization and result copied with correct bytes (31.736208ms)
+✔ missing mapping, extra names, wrong bytes and async module are rejected without mutation (2.202917ms)
+✔ synchronous computed callbacks validate arguments and executor unit results (0.716375ms)
+✔ a returned rejected Promise is rejected and cannot leak through unhandled rejection (1.032708ms)
+ℹ tests 146
+ℹ suites 0
+ℹ pass 145
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 22203.828167
+✔ shared examples agree with the frozen v1 public shapes (1.752416ms)
+✔ bridge: complete request is accepted without opening unresolved references (1.046833ms)
+✔ bridge: unknown-version fails before profile, secret or provider startup (1.321083ms)
+✔ bridge: relative-state-directory fails before profile, secret or provider startup (0.455041ms)
+✔ bridge: missing-operation-id fails before profile, secret or provider startup (0.494917ms)
+✔ bridge: unsafe-uint-number fails before profile, secret or provider startup (0.431916ms)
+✔ bridge: composite-vector fails before profile, secret or provider startup (0.246291ms)
+✔ profile: schema-only positive permits offline use but is not wallet-ready (15.405791ms)
+✔ profile: unknown-version is rejected by production validation (0.425666ms)
+✔ profile: runtime-pin-mismatch is rejected by production validation (0.17275ms)
+✔ profile: zero-timeout is rejected by production validation (0.120167ms)
+✔ profile: relative-credential-reference is rejected by production validation (0.081125ms)
+✔ registry: complete public record round trips and receipt projection omits private/unknown fields (29.34625ms)
+✔ registry: invalid-tx-id cannot be persisted (9.356041ms)
+✔ registry: invalid-status cannot be persisted (8.83375ms)
+✔ registry: negative-block-height cannot be persisted (7.861416ms)
+✔ registry: unsupported version in a persisted record fails on resolution (10.078542ms)
+✔ journal: constructor creates complete v1 record and valid transition survives reload (32.76025ms)
+✔ journal: negative-revision creates no operation or reservation (5.164375ms)
+✔ journal: invalid phase transition leaves the persisted prepared record unchanged (20.148833ms)
+✔ witness: exact compact name and zero arguments return copied Bytes<32> (4.914542ms)
+✔ witness: hyphenated-alias fails before initialization or module loading (0.261208ms)
+✔ witness: extra-callback fails before initialization or module loading (0.088042ms)
+✔ witness: unknown-version fails before initialization or module loading (0.07375ms)
+✔ witness: declarative mapping rejects nonzero ABI or supplied arguments (0.380125ms)
+✔ witness: 31-byte result and malformed tuple fail without mutating caller state (0.477625ms)
+✔ witness: explicit local module accepts a synchronous two-element tuple (0.499ms)
+▶ manifest: actual canonical pure bundle and fully rehashed invalid examples
+  ✔ unknown-version (26.747791ms)
+  ✔ arbitrary-executor-with-all-hashes-recomputed (42.184833ms)
+✔ manifest: actual canonical pure bundle and fully rehashed invalid examples (224.498208ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 505.865
+............
+----------------------------------------------------------------------
+Ran 12 tests in 0.984s
+
+OK
