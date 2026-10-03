@@ -10,7 +10,7 @@ const base = {format:'cabol-midnight-product-request',version:1,operation:'descr
 const invoke = (input, args=[]) => spawnSync(process.execPath, [runner,...args], {cwd:tmpdir(), input, encoding:'utf8', timeout:3000,env:{PATH:'/usr/bin:/bin'}});
 test('strict wire parser accepts scalar types and rejects malformed/duplicate/unknown shapes', () => {
   assert.equal(parseRequest(JSON.stringify(base)).operation,'describe');
-  const bad = [null,[],{...base,version:2},{...base,unknown:true},{...base,operation:'__proto__'},{...base,stateDirectory:'relative'},{...base,arguments:[{kind:'vector',elements:[]}]},{...base,arguments:[{kind:'uint',decimal:18446744073709551615}]},{...base,operation:'deploy'}];
+  const bad = [null,[],{...base,version:2},{...base,unknown:true},{...base,operation:'__proto__'},{...base,stateDirectory:'relative'},{...base,arguments:[{kind:'vector',elements:[]}]},{...base,arguments:[{kind:'uint',decimal:18446744073709551615}]},{...base,operation:'deploy'},{...base,arguments:[{kind:'__proto__','[object Object]':true}]}];
   for(const value of bad) assert.throws(()=>parseRequest(JSON.stringify(value)));
   for(const value of ['{"format":1,"for\\u006dat":2}',JSON.stringify(base)+' {}','{"nested":{"x":1,"x":2}}','[1,]','{"x":01}',' '.repeat(8*1024*1024+1)]) assert.throws(()=>parseRequest(value));
 });
@@ -20,6 +20,7 @@ test('UUID utility works outside checkout without SDK or state/profile', () => {
 test('malformed request emits exactly one redacted result',()=>{
   const r=invoke('{"secret":"CANARY","secret":1}');assert.equal(r.status,2);assert.equal(r.stdout.trim().split('\n').length,1);assert.equal(JSON.parse(r.stdout).error.code,'MIDNIGHT-PRODUCT-INPUT');assert.ok(!r.stderr.includes('CANARY'));
 });
+test('invalid UTF-8 is an input error',()=>{assert.equal(invoke(Buffer.from([0xff])).status,2);});
 test('expired deadline runs before providers or imports',()=>{
   const r=invoke(JSON.stringify({...base,deadlineEpochMs:1}));assert.equal(r.status,7);assert.equal(JSON.parse(r.stdout).error.code,'MIDNIGHT-PRODUCT-PENDING');
 });

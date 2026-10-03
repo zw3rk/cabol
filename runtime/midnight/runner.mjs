@@ -73,7 +73,9 @@ export function validateRequest(r) {
   if (r.arguments !== undefined) {
     if (!Array.isArray(r.arguments) || r.argumentsFile !== undefined) fail('INPUT');
     for (const arg of r.arguments) {
-      const field = {uint:'decimal', field:'decimal', bytes:'hex', boolean:'value'}[arg?.kind];
+      const fields = {uint:'decimal', field:'decimal', bytes:'hex', boolean:'value'};
+      if (!arg || typeof arg !== 'object' || !Object.hasOwn(fields, arg.kind)) fail('INPUT');
+      const field = fields[arg.kind];
       if (!field || Object.keys(arg).length !== 2 || !Object.hasOwn(arg, field)) fail('INPUT');
       if (field === 'decimal' ? typeof arg[field] !== 'string' || !/^(0|[1-9][0-9]*)$/.test(arg[field]) :
           field === 'hex' ? typeof arg[field] !== 'string' || !/^(?:[a-fA-F0-9]{2})*$/.test(arg[field]) : typeof arg[field] !== 'boolean') fail('INPUT');
@@ -126,7 +128,9 @@ export async function runOneShot({ input = process.stdin, output = process.stdou
     }
     clearTimeout(inputTimer);
     if (completed) return;
-    const request = parseRequest(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)); } catch { fail('INPUT'); }
+    const request = parseRequest(text);
     // SDK console diagnostics must not reach protocol stdout or leak raw values.
     const discard = (_chunk, encoding, callback) => { if (typeof encoding === 'function') encoding(); else callback?.(); return true; };
     if (output === process.stdout) process.stdout.write = discard;
