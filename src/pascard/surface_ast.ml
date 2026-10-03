@@ -93,6 +93,27 @@ type expr =
       action_type : ident;
       span : span;
     }
+  (** R-P (2026-10-03): typed Constr redeemer field reads — dotted
+      [Context.Redeemer.] accessors usable as predicate operands.
+      [index] is the zero-based field index within the redeemer Constr
+      (never the tag). *)
+  | Redeemer_int_field of {
+      context : ident;
+      index : Z.t;
+      index_span : span;
+      span : span;
+    }
+  | Redeemer_bytes_field of {
+      context : ident;
+      index : Z.t;
+      index_span : span;
+      span : span;
+    }
+  (** The redeemer Constr tag itself, read as an Integer. *)
+  | Redeemer_tag of {
+      context : ident;
+      span : span;
+    }
 
 type requirement =
   | Signed_by of {
@@ -319,6 +340,9 @@ let span_of_expr = function
   | String_literal { span; _ } | Datum_field_ref { span; _ } -> span
   | Identifier { span; _ } -> span
   | Context_redeemer { span; _ } -> span
+  | Redeemer_int_field { span; _ }
+  | Redeemer_bytes_field { span; _ }
+  | Redeemer_tag { span; _ } -> span
 
 let span_of_requirement = function
   | Signed_by { span; _ }

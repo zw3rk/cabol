@@ -151,14 +151,20 @@ type pkh_constant = {
 (** [Bytes_lit (value, use_span)] pairs decoded or teaching bytes with the
     exact reference/use span (not the enclosing predicate span).
     [Bytes_datum] keeps the Datum field spelling; family residuals map that
-    name to a Constr index from the declared record's field order. *)
+    name to a Constr index from the declared record's field order.
+    [Bytes_redeemer_field] (R-P, 2026-10-03) reads that zero-based field
+    index of the redeemer Constr at run time, decoded as bytes. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
+  | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
 
 type int_operand =
   | Int_lit of Z.t
   | Int_datum of string
+  | Int_redeemer_field of { index : int; index_span : Surface_ast.span }
+  (** The redeemer Constr tag itself, read as an Integer (R-P, 2026-10-03). *)
+  | Int_redeemer_tag of Surface_ast.span
 
 type v2_predicate =
   | V2_signed_by of {
