@@ -1,12 +1,12 @@
 # WORK ORDER — Lane V-C (cabol value/multi-asset CALL catalogue)
 
 Stage W1 (P0). Worktree `/Users/angerman/Projects/zw3rk/cabol-vc-gap01`,
-branch `family/vc-gap01`, base `28895d532`.
+branch `family/vc-gap01`, branch point `15406823b` (diff base for pre-existing breakage: `28895d532`).
 Common laws: `work-orders/COMMON-LAWS.md` (binding).
 
 ## Mission
 
-Close the #1 gap class — **value/multi-asset access** (GAP-ANALYSIS §1;
+Close the #1 gap class — **value/multi-asset access** (gap-closure census `../census-stage0.json`;
 cabol column 91 limitation-bullet hits) — by extending cabol's documented
 `CALL` builtin catalogue with per-asset value probes, per the GAP §9 P0
 item: "Value/multi-asset read+fold+compare probes (all languages; cabol

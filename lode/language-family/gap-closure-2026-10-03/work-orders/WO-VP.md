@@ -1,13 +1,13 @@
 # WORK ORDER — Lane V-P (pascard value/token predicates)
 
 Stage W1 (P0). Worktree `/Users/angerman/Projects/zw3rk/cabol-vp-gap01`,
-branch `family/vp-gap01`, base `28895d532`.
+branch `family/vp-gap01`, branch point `15406823b` (diff base for pre-existing breakage: `28895d532`).
 Common laws: `work-orders/COMMON-LAWS.md` (binding).
 
 ## Mission
 
 Close the pascard half of the **value/multi-asset access** gap class
-(GAP-ANALYSIS §1; pascard 74 limitation-bullet hits; PAS-15(12) register
+(gap-closure census `../census-stage0.json`: pascard 74 limitation-bullet hits; PAS-15(12) register
 row "Value operations — does not exist"). Give the locked pascard surface
 sanctioned token-membership and value-read predicates, in the language's
 own idiom, so W4/W7-class AMM/lending rows can compare fees, reserves and

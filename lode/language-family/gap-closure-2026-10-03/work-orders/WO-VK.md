@@ -1,13 +1,13 @@
 # WORK ORDER — Lane V-K (karda checked value views)
 
 Stage W1 (P0). Worktree `/Users/angerman/Projects/zw3rk/cabol-vk-gap01`,
-branch `family/vk-gap01`, base `28895d532`.
+branch `family/vk-gap01`, branch point `15406823b` (diff base for pre-existing breakage: `28895d532`).
 Common laws: `work-orders/COMMON-LAWS.md` (binding).
 
 ## Mission
 
 Close the karda half of the **value/multi-asset access** gap class
-(GAP-ANALYSIS §1; karda 57 limitation-bullet hits; KRD-15(5)/(6) register
+(gap-closure census `../census-stage0.json`: karda 57 limitation-bullet hits; KRD-15(5)/(6) register
 rows "ledger traversal views — pre-lock only"). Give the locked karda
 surface sanctioned checked TxInfo value views in the `tx[…]` idiom.
 
@@ -19,7 +19,7 @@ surface sanctioned checked TxInfo value views in the `tx[…]` idiom.
    `tx[`<domain>;`<key>…]` returning an integer comparable with the
    attested comparison set, consumable in `require`. Backtick keys
    lowercase; no new glyph/Unicode syntax (KRD-13), no table algebra
-   (KRD-13), no loops (KRD-15(7)).
+   (KRD-13), no loops (outside the KRD-15 preamble's sanctioned set).
 2. **Minimum view set** (semantics fixed; key spellings to fit the
    register):
    - output-side sums: total lovelace / total (cs,tn) paid across tx
@@ -32,7 +32,8 @@ surface sanctioned checked TxInfo value views in the `tx[…]` idiom.
    - presence/count: number of outputs at the running script
      (bounded), existence of an asset anywhere in outputs.
 3. **Comparisons**: only the attested operator set may consume the views
-   (KRD-15(8) — arithmetic beyond it stays closed; that is lane M-*). The
+   (arithmetic beyond the KRD-15 preamble's attested operator set stays
+closed; that is lane M-*). The
    views themselves are reads, not folds exposed to user code.
 4. **Own-script identity**: views keyed "at script" need the running
    script's credential. If karda's surface machinery lacks it, ship the

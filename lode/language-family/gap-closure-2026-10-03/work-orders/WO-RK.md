@@ -1,13 +1,13 @@
 # WORK ORDER — Lane R-K (karda redeemer dispatch/payload binding)
 
 Stage W1 (P0). Worktree `/Users/angerman/Projects/zw3rk/cabol-rk-gap01`,
-branch `family/rk-gap01`, base `28895d532`.
+branch `family/rk-gap01`, branch point `15406823b` (diff base for pre-existing breakage: `28895d532`).
 Common laws: `work-orders/COMMON-LAWS.md` (binding).
 
 ## Mission
 
-Close the karda half of the **redeemer payload binding** gap (GAP §1; GAP
-§2 karda register KRD-15(4) "in-policy constructor dispatch — pre-lock
+Close the karda half of the **redeemer payload binding** gap (gap-closure census
+`../census-stage0.json`: karda 27 limitation-bullet hits; karda register KRD-15(4) "in-policy constructor dispatch — pre-lock
 route only"; karda redeemer-blind `0b`/`1b` bodies are the recorded
 workaround). Give the locked karda surface a sanctioned in-policy
 constructor dispatch with payload binds, so multi-field redeemers
@@ -31,7 +31,7 @@ constructor dispatch with payload binds, so multi-field redeemers
    rejects (fail-closed, `reject "…"` message); field index out of range
    or type mismatch rejects; non-Constr redeemer rejects. Payload binds
    are consumable by `require` comparisons and views (the attested
-   operator set only — KRD-15(8) stays closed).
+   operator set only — the KRD-15 preamble's set stays closed).
 3. **Separate-artifacts idiom unchanged**: the family rule "separate
    artifacts per decision path" remains valid; your form is an
    *additional* sanctioned option, not a replacement (record this in the

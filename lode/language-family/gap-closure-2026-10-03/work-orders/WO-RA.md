@@ -1,12 +1,12 @@
 # WORK ORDER — Lane R-A (adabasic redeemer payload binding)
 
 Stage W1 (P0). Worktree `/Users/angerman/Projects/zw3rk/cabol-ra-gap01`,
-branch `family/ra-gap01`, base `28895d532`.
+branch `family/ra-gap01`, branch point `15406823b` (diff base for pre-existing breakage: `28895d532`).
 Common laws: `work-orders/COMMON-LAWS.md` (binding).
 
 ## Mission
 
-Close the adabasic half of the **redeemer payload binding** gap (GAP §1;
+Close the adabasic half of the **redeemer payload binding** gap (gap-closure census `../census-stage0.json`:
 adabasic 74 limitation-bullet hits; ABA-20 row "Redeemer binding beyond
 LD-A4's bare REDEEMER in SELECT CASE — unattested"). Extend `SELECT CASE
 REDEEMER` so CASE arms bind typed redeemer fields into named locals.

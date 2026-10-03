@@ -1,13 +1,13 @@
 # WORK ORDER — Lane V-A (adabasic value/payment predicates)
 
 Stage W1 (P0). Worktree `/Users/angerman/Projects/zw3rk/cabol-va-gap01`,
-branch `family/va-gap01`, base `28895d532`.
+branch `family/va-gap01`, branch point `15406823b` (diff base for pre-existing breakage: `28895d532`).
 Common laws: `work-orders/COMMON-LAWS.md` (binding).
 
 ## Mission
 
 Close the adabasic half of the **value/multi-asset access** gap class
-(GAP-ANALYSIS §1; adabasic 85 limitation-bullet hits; ABA-20 register rows
+(gap-closure census `../census-stage0.json`: adabasic 85 limitation-bullet hits; ABA-20 register rows
 "Value/payment predicates — pre-lock only, gap"). Give the locked adabasic
 surface sanctioned typed value predicates in REQUIRE position.
 
@@ -42,7 +42,9 @@ surface sanctioned typed value predicates in REQUIRE position.
    (pre-lock surface). Your forms must parse via
    `dune exec adabasic -- parse` additively — mirror how `Ctx.Signers`
    membership and `SELECT CASE REDEEMER` are implemented
-   (src/adabasic syntax/check modules; grep for `ValidityStart`).
+   (src/adabasic syntax/check modules; the implementation spells the
+   validity projection `Validity_starts_at_or_after` — see
+   `src/adabasic/basic_fc01_residual.ml` and grep that spelling).
 
 ## ACL (write only)
 

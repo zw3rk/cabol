@@ -1,12 +1,12 @@
 # WORK ORDER — Lane R-L (cardalog redeemer-payload clause heads)
 
 Stage W1 (P0). Worktree `/Users/angerman/Projects/zw3rk/cabol-rl-gap01`,
-branch `family/rl-gap01`, base `28895d532`.
+branch `family/rl-gap01`, branch point `15406823b` (diff base for pre-existing breakage: `28895d532`).
 Common laws: `work-orders/COMMON-LAWS.md` (binding).
 
 ## Mission
 
-Close the cardalog half of the **redeemer payload binding** gap (GAP §1;
+Close the cardalog half of the **redeemer payload binding** gap (gap-closure census `../census-stage0.json`:
 cardalog 85 limitation-bullet hits; CLG-15 register row
 "redeemer-pattern clause heads — locked fixture ignores the redeemer;
 only tag-dispatch over pre-lock relations is attested"). Let the exported

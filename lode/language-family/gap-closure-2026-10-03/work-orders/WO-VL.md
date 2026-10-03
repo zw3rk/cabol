@@ -1,13 +1,13 @@
 # WORK ORDER — Lane V-L (cardalog value relations)
 
 Stage W1 (P0). Worktree `/Users/angerman/Projects/zw3rk/cabol-vl-gap01`,
-branch `family/vl-gap01`, base `28895d532`.
+branch `family/vl-gap01`, branch point `15406823b` (diff base for pre-existing breakage: `28895d532`).
 Common laws: `work-orders/COMMON-LAWS.md` (binding).
 
 ## Mission
 
 Close the cardalog half of the **value/multi-asset access** gap class
-(GAP-ANALYSIS §1; cardalog 57 limitation-bullet hits; CLG-15 register row
+(gap-closure census `../census-stage0.json`: cardalog 57 limitation-bullet hits; CLG-15 register row
 "no input/own-output/value relations"). Extend the imported
 `cardano_plutus_v3` relation set with bounded value relations, following
 the `tx_output/2` precedent (pkh+lovelace only today).

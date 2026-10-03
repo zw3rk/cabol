@@ -1,14 +1,15 @@
 # WORK ORDER — Lane R-P (pascard redeemer payload binding)
 
 Stage W1 (P0). Worktree `/Users/angerman/Projects/zw3rk/cabol-rp-gap01`,
-branch `family/rp-gap01`, base `28895d532`.
+branch `family/rp-gap01`, branch point `15406823b` (diff base for pre-existing breakage: `28895d532`).
 Common laws: `work-orders/COMMON-LAWS.md` (binding).
 
 ## Mission
 
-Close the pascard half of the **redeemer payload binding** gap (GAP §1;
+Close the pascard half of the **redeemer payload binding** gap (gap-closure census `../census-stage0.json`:
 pascard 88 limitation-bullet hits — its largest single class; PAS-13
-register: only `Context.Redeemer.Sha256` exists, no field reads). Let a
+register: hash/message views exist (`Context.Redeemer.Sha256`,
+`Context.Redeemer.Message`) but no typed field reads). Let a
 policy read typed Constr redeemer fields (indices, amounts, choices)
 beyond the constructor tag.
 
