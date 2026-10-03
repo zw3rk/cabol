@@ -1,0 +1,203 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-wallet-inner-replay-metrics",
+  "status": "implemented-offline-gates-pass-independent-review-required",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-metrics-20261003",
+  "branch": "midnight/wallet-inner-replay-metrics-20261003",
+  "taskBaseCommit": "7360613be6878fd62d0a5f6907bab895b7d0c80c",
+  "sourceBaseCommit": "262fe44d7733ffe7a9ba981ab3e9e855c39f5851",
+  "implementationCommit": "84c5fb65c0c0c82d707f18a397f38d23e253dd6b",
+  "authoritativeWorkOrder": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-inner-replay-metrics.json",
+    "sha256": "5a82f378ed202dda2274eaa9a323176d36d0a6e9533b3549feadba37211be3ef",
+    "note": "Controller copy updated before dispatch at8512cb2d0; local creation snapshot is historical. Exact task base is7360613be; scoped source/test bytes at task base equal sourceBase262fe44d."
+  },
+  "summary": "Default-off --replay-metrics records only the synchronous wallet.state.replayEvents span in the two full-hash-pinned original CoreWallet modules. Original receiver/property/argument order and single evaluation precede the start clock. DUST processTtls getter/call and all remaining helper work remain outside this span. Both streams are nested elapsed spans, not exclusive CPU attribution.",
+  "changes": [
+    "Optional trailing --replay-metrics requires all three existing sinks and four distinct normalized absolute paths; absent-option parsed shapes and helper import path are preserved.",
+    "All five original full sources and exact unique anchors validate in memory before hook registration or SDK preload. Only original CoreWallet replay call expressions are rewritten; no store source is written.",
+    "New replay-header version1 binds the original three SOURCE_PINS followed by both REPLAY_SOURCE_PINS; old three schemas and hashes stay unchanged.",
+    "Fixed two-lane scalar replayCalls/replaySucceeded/replayFailed/replayTotalMs/replayMaxMs records are sampled by the original base pulse using original baseElapsedMs. No per-event records or added timer.",
+    "Modules capture their recorder owner at module evaluation. Disposed owners and callbacks cannot write into or invalidate a later owner. Cache/load probes fail closed.",
+    "Replay clocks validate finite safe nonnegative values including constructor and final-only reads. A clock fault invalidates completion but does not replace the original replay result or thrown object.",
+    "Sink write/header/close, import/cache/hook and cancellation failures remain fixed diagnostics. Stream terminals are provisional; final CLI diagnostic after cleanup is sole authority."
+  ],
+  "verification": {
+    "red": {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/wallet-replay-metrics.test.mjs",
+      "exit": 1,
+      "tests": 9,
+      "passed": 0,
+      "failed": 9,
+      "durationMs": 692.710042,
+      "outcome": "Expected RED before source edits: parser rejected new flag and new replay module did not exist. A preceding test-scaffold syntax error was corrected before this meaningful RED run."
+    },
+    "green": [
+      {
+        "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/wallet-replay-metrics.test.mjs",
+        "exit": 0,
+        "tests": 12,
+        "passed": 12,
+        "failed": 0,
+        "durationMs": 4499.513834
+      },
+      {
+        "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-sync-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs test/midnight_product/metrics/wallet-apply-metrics.test.mjs test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs test/midnight_product/metrics/wallet-replay-metrics.test.mjs",
+        "exit": 0,
+        "tests": 83,
+        "passed": 83,
+        "failed": 0,
+        "durationMs": 15980.752333,
+        "outcome": "All71 existing Node methods plus12 new methods; zero cancelled, skipped or todo."
+      },
+      {
+        "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+        "exit": 0,
+        "tests": 13,
+        "passed": 13,
+        "durationSeconds": 10.015
+      },
+      {
+        "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_make*.py' -v",
+        "exit": 0,
+        "tests": 3,
+        "passed": 3,
+        "durationSeconds": 2.612
+      },
+      {
+        "command": "git diff --check",
+        "exit": 0
+      },
+      {
+        "command": "git diff --exit-code 7360613be6878fd62d0a5f6907bab895b7d0c80c -- Makefile runtime test/midnight_product/runtime test/midnight_product/acceptance test/midnight_product/metrics/wallet-apply-metrics.test.mjs test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs test/midnight_product/metrics/test_make_wallet_apply.py lode/critical-review",
+        "exit": 0
+      }
+    ],
+    "coverage": "12 new methods include32 lane/fault whole-method original/transformed comparisons,8 clock-fault result/error identity cases,27 mocked CLI cases with real private temporary sinks and denied SDK imports, fixed burst storage, all-five pin/hash guards, constructor/owner/load/import/hook/close/abort faults, final-clock faults, first-active-epoch call pairing and single shared base pulse.",
+    "preservationAudit": {
+      "filesComparedByteForByte": 206,
+      "paths": [
+        "test/midnight_product",
+        "runtime/midnight",
+        "lode/critical-review/midnight-product-implementation-2026-10-03",
+        "Makefile",
+        "scripts/test/midnight_wallet_apply_metrics.mjs"
+      ],
+      "base": "7360613be6878fd62d0a5f6907bab895b7d0c80c",
+      "sortedKeyCompactJsonManifestSha256": "c89dc0aee30ccb3f3b34d3a52f35bb84d454c17767fe2051ca628592f49876e4",
+      "manifestDefinition": "git ls-tree -r --name-only BASE for first three paths, then Makefile and apply source; list of {path,sha256} in that order; json.dumps(sort_keys=True,separators=(comma,colon)).",
+      "pythonAcceptanceMethodsUnchanged": 81
+    },
+    "notRun": "All81 Python acceptance methods were byte-preserved and counted by AST; only the13 relevant Make methods were executed. Unrelated acceptance orchestration was not rerun for these helper-only changes. No actual SDK import/execution, wallet, profile/private read, network, native stderr capture, environment dump, heavy build, Nix, services, nested agent/provider fallback or push. No actual measurement or performance improvement claim."
+  },
+  "preservedFiles": [
+    {
+      "path": "Makefile",
+      "sha256": "145b77d5e1f04bbcf18736309813601936e01068c077c479d679252558588c86",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "runtime/midnight/wallet.mjs",
+      "sha256": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "scripts/test/midnight_wallet_apply_metrics.mjs",
+      "sha256": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "sha256": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+      "sha256": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs",
+      "sha256": "30699495174ef94bdd55f7698179cd88665df49dc88327ea8000d19c1a9a2924",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-order.test.mjs",
+      "sha256": "0122790a77a31df555ae68698032b0e81565b57c3ad008a353f4b040c375ffe8",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+      "sha256": "99c14739f6361ce24b5adc738adc040bf27a2c7e0e1188eafe949a18e4772736",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs",
+      "sha256": "04ce5e27b1ba1a7fd031b8b222ad7bd33db97f4ced7cf168ee131817e86d89a6",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_compatibility_gate.py",
+      "sha256": "193d18ffa6e8277a744b22f26377820f8fb04e56cd06c72b9ea94fc149b25c42",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_driver.py",
+      "sha256": "71e45ca36f86e24bc22b5072286cc229822ebb07e825e50ae6a015336610a81a",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_driver_publication.py",
+      "sha256": "7e075cd85a3a2a32374afad19641b34971c9a6ef60f2557eb5bcbbd7ea25f166",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_driver_signals.py",
+      "sha256": "0f84325f73016bf7911d84460c7f3cd5b3a03fab866b25c01e0480cd487b6a8c",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_targets.py",
+      "sha256": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_wallet_metrics.py",
+      "sha256": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+      "sha256": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_pid_publication.py",
+      "sha256": "856cfe53635fc69b66da310b6a2b2efa8860d27ef8d4c6575ad4dcf6ea311363",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_sdk_gate.py",
+      "sha256": "01ee05a15c97b1fd7ea9d19439a60bceba5874504db7140519651b10e36b082d",
+      "unchangedFromTaskBase": true
+    },
+    {
+      "path": "test/midnight_product/metrics/test_make_wallet_apply.py",
+      "sha256": "dbc62070805f748ebec1b5f101dddb3b863204949f4e64ee46319c97adc5e308",
+      "unchangedFromTaskBase": true
+    }
+  ],
+  "sourceSha256": {
+    "scripts/test/midnight_wallet_replay_metrics.mjs": "6c92ad02e5c92facc34fa0452fa8c373adcf9d24ba10f74b03bcd1e8e5720e82",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs": "222d1adbd19ccc4d75f5be7b97594387d8d3e0b7ce7c258fa7167c52c0bee194",
+    "scripts/test/midnight_wallet_sync_metrics.mjs": "46b15692d8818aeade0f4692d9931d99f979810f65a4aaa1a3c8d50c3a8ac0b4",
+    "test/midnight_product/metrics/wallet-replay-metrics.test.mjs": "a815d34085faf06a80dea9fa7b989897974480ea1f9790761406931d77ab6e3c"
+  },
+  "constraints": "No cryptographic code/algorithm/library, runtime adapter, SDK/store, Nix, custom DUST, batching/scheduling/filter/backpressure, readiness, heap/deadline, warm state, funding/proof/sign/submission or transaction changes. Original operation cap180 and Make outer210+10 retained. Controller owns Make and capture-wrapper changes. All existing fixtures/results remain unchanged.",
+  "review": {
+    "required": "Fresh author-independent gpt-6-astra xhigh ACCEPT | REVISE | REJECT with evidence.",
+    "diff": "git diff 7360613be6878fd62d0a5f6907bab895b7d0c80c..84c5fb65c0c0c82d707f18a397f38d23e253dd6b -- scripts/test/midnight_wallet_replay_metrics.mjs scripts/test/midnight_wallet_pipeline_metrics.mjs scripts/test/midnight_wallet_sync_metrics.mjs test/midnight_product/metrics/wallet-replay-metrics.test.mjs",
+    "nextUsefulCheck": "Independent review; controller-owned Make/four-stream wrapper qualification before any bounded observation. No hypothesis verdict exists yet."
+  }
+}
