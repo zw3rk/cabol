@@ -53,6 +53,7 @@
   parse_checked
   product_compile
   route_capability
+  value_predicates
   lexer
   parser)
  ; Seal teaching/datum cores into public facades (backend pluc_process pattern).
