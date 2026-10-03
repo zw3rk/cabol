@@ -43,15 +43,18 @@ Files touched (all inside the ACL):
   `audit_expr` arm, host `evaluate` arm (same truncating pair, fail-closed
   `KARD-E2108` on zero divisors), display arms.
 - `src/karda/value_view.ml` — fusion accepts arithmetic over integer
-  literals / names bound to literals / integer views; folds constants;
-  emits `PMul` / `PQuotient` / `PRemainder` behind an explicit zero-divisor
-  guard whose failure is a located `TError`.
+  literals / names bound to literals / integer views (literals gated on
+  the host `int` domain — round 2); folds constants (folded results
+  re-checked against the same domain — round 2); emits `PMul` /
+  `PQuotient` / `PRemainder` behind an explicit zero-divisor guard whose
+  failure is a located `TError`.
 - tree-scan consumers taught the new constructors without behavior change:
   `family_policy_impl.ml`, `narrowing_impl.ml`, `script_argument_impl.ml`,
   `semantic_specialization.ml`, `compatibility.ml`, `audit_plan.ml`,
   `surface.ml`; test harnesses `test_k1a_serializer_core.ml`,
   `test_karda.ml`, `test_fc03_residual.ml`.
-- `test/karda/test_kar_arith_mk.ml` (new, 12 suites, value-level);
+- `test/karda/test_kar_arith_mk.ml` (new, 13 suites after round 2 — 12
+  round-1 suites + the host-domain pin suite; value-level);
   `test/karda/dune`; `test/karda/installed_api_baseline.json` (digests for
   the three changed `.mli` files, per the W1 fl-w2 merge-gate law).
 
@@ -63,6 +66,15 @@ Commits (on `family/mk-gap01`, no attribution trailers):
    manifest digests.
 3. `f2424b600` — karda arithmetic: a line-opening slash keeps the locked
    baseline lex error (regression caught by the fixture pin check; see F2).
+
+Round-2 commits (the round-1 review, verdict REVISE, is committed on the
+branch as `f5c8e9b86` — reviewer-authored dossier, not lane work):
+
+4. `cb676e909` — karda arithmetic: view-route literal bounds keep the
+   host-int domain guard (review F1, blocking): the `Z.fits_int` guard
+   restored in the route's literal acceptance, the same narrowing law
+   applied to constants that only leave the host domain by folding, and
+   the host-domain pin suite. See §6 finding 9.
 
 ## 2. Semantics table
 
@@ -97,6 +109,28 @@ no unit", extended to constant trees, which only exist through the new
 forms, so strictly additive). A computed NON-constant Integer (`+/ …`
 sums) still refuses `KARD-E2013` against a Lovelace projection — KRD-09's
 unit law unchanged.
+
+Host-domain narrowing (the additive-only corner the round-1 review
+caught): a comparison's constant bound narrows to a host `int` at
+lowering, so a bound outside the host integer domain refuses
+`KARD-E2704` located — never a full-precision residual constant. A
+literal beyond the domain refuses at the literal's own span with exactly
+the pre-arithmetic refusal (`paid >= 99999999999999999999999999999999`
+is rejected: "this bound is neither"), a name bound to one likewise, and
+a constant that only leaves the domain by folding
+(`5000000000000 * 5000000000000`, two in-domain factors) refuses at the
+comparison's own span — on either side of the comparison. **Disclosure
+(review F1, blocking, fixed in round 2 `cb676e909`):** the first cut of
+this lane dropped the `Z.fits_int` guard while generalizing literal
+acceptance into `arith_of`, so that exact class flipped from the base
+located refusal to a full-precision `VInteger` emission — a
+reject→accept change on a pre-arithmetic program shape, and at the time
+undisclosed below (the §2/§3 claims of "no behavior change for existing
+programs" were false for it). Round 2 restores the guard byte-identically
+to base and extends the same refusal to folded out-of-domain constants
+(controller ruling: the liberalization is not authorized), pinned by the
+new host-domain test suite. With the guard restored, the "no behavior
+change for existing programs" claims in this section hold again.
 
 Where arithmetic lands: the **value-view route** (a require whose
 comparison's read side carries a tx[...] view). Arithmetic with no view
@@ -183,6 +217,40 @@ flushed (F1).
   fixtures (accept = unit success, reject = failure), the gen-5 house
   pattern.
 
+Round-2 (review REVISE → fix `cb676e909`) gates, all serialized in the
+lane worktree:
+
+- `DUNE_CACHE=enabled direnv exec . dune build -j 1` — exit 0.
+- `DUNE_CACHE=enabled direnv exec . dune exec
+  test/karda/test_kar_arith_mk.exe` — `Ran: 13 tests in: 0.18 seconds.
+  OK` (the 12 round-1 suites + the new host-domain pin suite; one
+  intermediate run failed on a mis-pinned span in the new test itself —
+  `column 14…51` from a `require["x"]` probe vs the fixture's
+  `require["short"]` — corrected to the actual `column 18…55`, not a
+  product change).
+- `DUNE_CACHE=enabled direnv exec . dune test -j 1 test/karda/` — exit 0
+  (green; final suite line `Ran: 26 tests … OK`, plus the single-test
+  suites).
+- `DUNE_CACHE=enabled direnv exec . dune test -j 1` (full tree, at
+  `cb676e909`) — exit 1 with **exactly the pre-existing 11-case set**
+  this report already documents at round-1 HEAD: `constant
+  provenance:6` and `:7`, `CPS producer seams:0/1/10/11/12/13` (6),
+  `flagship-envelope:5`, `test_blaster_theorem_keywords:2`,
+  `threshold-v2:15` — 11 cases across 5 suite executables, none karda
+  (log re-enumerated line-by-line this round). Zero new failures.
+- CLI probes re-run at the fixed tree: `dune exec karda -- check` on the
+  reviewer's round-1 probe (`paid >= 99999999999999999999999999999999`)
+  → **exit 1**, `KARD-E2704 line 3, column 22-line 3, column 54: a
+  tx[...] view compares against an integer literal (or a name bound to
+  one); this bound is neither` — byte-identical to the base `ac04a625e`
+  refusal the reviewer recorded (at round-1 HEAD the same probe exited
+  0 `ok:`, re-verified before the fix this round). Name-bound probe
+  (`bound: 99999…` → `paid >= bound`) → exit 1 at the literal's span;
+  folded probes (`paid >= 5000000000000 * 5000000000000` and
+  `5000000000000 * 5000000000000 * paid >= 0`) → exit 1 with the
+  folded-constant refusal on either side; in-range control
+  (`paid >= 5000000000000 * 500`) → exit 0.
+
 ## 4. Fixture pin check
 
 `shasum -a 256` before (at `ac04a625e`, pre-change) and after (at HEAD
@@ -196,6 +264,13 @@ empty):
 | `family_vesting_claim.abas` | `964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9` |
 | `family_vesting_claim.karda` | `ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153` |
 | `family_vesting_claim.clog` | `a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5` |
+
+Round 2 re-check: `shasum -a 256` before the round-2 edit (at round-1
+HEAD `f5c8e9b86^`, i.e. `0aaaf64fd`'s tree — same bytes) and after (at
+`cb676e909`) — diff of the two runs empty, all five digests identical to
+the table above; all five route exits re-run, exit 1 with the same
+recorded baseline diagnostics (`karda` again byte-identical
+`unexpected character`).
 
 Route exits — all five exit 1 before and after (the recorded baseline):
 
@@ -315,6 +390,60 @@ languages). Register rows: the KRD-15 preamble's attested-operator set
    outside karda, so `make test-golden-uplc` / `make compile-examples`
    were not run; the karda-only change cannot touch cabol goldens.
 
+Round-2 findings (the round-1 review, verdict REVISE, dossier
+`lode/critical-review/gap-closure-w2/mk/REVIEW.md`; controller rulings
+binding):
+
+9. **F1 (blocking) — the round-1 cut dropped the route's host-domain
+   literal guard; restored.** `arith_of`'s generalization of literal
+   acceptance (replacing the base `integer_literal`, which required
+   `Z.fits_int n` and refused the rest with a located `KARD-E2704`)
+   accepted any literal and `emit_arith` lowered it as a full-precision
+   `VInteger` — so `paid >= 99999999999999999999999999999999`, refused at
+   base, compiled at round-1 HEAD. That was a reject→accept flip on a
+   pre-arithmetic program shape (an additive-only breach) and it was not
+   disclosed in this report's round-1 text — the honesty failure the
+   review grades blocking. Fix (commit `cb676e909`): the guard restored
+   in `arith_of` (out-of-domain literal → the byte-identical base
+   refusal at the literal's own span), and — per the controller ruling
+   that the liberalization is not authorized even for folded constants —
+   `view_atom` now checks the FOLDED trees on both comparison sides and
+   refuses (`KARD-E2704` at the comparison's span) when a constant only
+   leaves the host domain by folding (`5000000000000 * 5000000000000`);
+   `emit_arith`'s `ALit` arm only ever sees in-domain constants now.
+   Pinned by the new `host-domain narrowing pins` suite (reviewer's
+   probe reproduces the base refusal byte-for-byte; name-bound literal;
+   folded overflow on both sides; in-range folded control). The
+   typed-level narrowing law comment (`typed.ml` "narrowing … guarded by
+   fits_int") now holds for every view-route emission path.
+10. **F2 (recorded only, per ruling — no code change): existing-program
+    artifacts are alpha-drifted, not byte-identical.** A pre-existing
+    `tx[...] >= 5000` program compiles to alpha-equivalent residuals with
+    fresh-variable renames (`vv_sc_pair_107_1863` → `…108_…` — the new
+    `ALit` let-binding consumes one fresh name before the walk) and the
+    atom-level `locate` at the comparison's span instead of the view's
+    span. Semantics unchanged; no test pins that text (karda scope green,
+    no karda `.uplc` goldens — finding 8). Recorded so merge-time
+    golden/manifest checks are not surprised; a future lane may restore
+    the exact emission only if a controller-authorized reason emerges.
+11. **F3 (recorded only, per ruling — no code change): a line-opening
+    `*` changed its rejection diagnostic (rejection preserved).** `*`
+    tokenizes unconditionally (`syntax.ml`), without the infix-position
+    guard `/` received: a line-opening `*` was a lex error at base and is
+    now a parse refusal (`expected a binding name` at the same position).
+    Still rejected — the additive-only law holds — and nothing pins that
+    diagnostic (the locked fixture opens with `/`, which KEEPS the
+    byte-identical base lex error). The asymmetry stands as recorded;
+    symmetrizing would change `/`'s parse-refusal class and was ruled
+    unnecessary.
+12. **F4 (recorded only, per ruling — no code change): negative-divisor
+    sign combinations are untested.** The pinned sign tests cover the
+    discriminating dividend-sign cases (`-7 / 2 = -3`, `-7 mod 2 = -1`);
+    `-7 / -2 = 3` and `-7 mod -2 = -1` are unpinned (the identity
+    `(a / b) * b + a mod b = a` still constrains them). A coverage
+    suggestion per the review, not a defect; recorded rather than added
+    so the round-2 diff stays exactly the ruled fix.
+
 ## 7. REGISTER PROPOSAL
 
 Verbatim, ready to paste into
@@ -347,14 +476,20 @@ A Lovelace width scales or divides by an integer and stays Lovelace;
 `%` is NOT a modulo spelling (it is the canonical line comment, KRD-02's
 comment law on the canonical lexer) — modulo spells the keyword `mod`, and
 a `/` that opens a line is the q-slash comment header, not an operator.
+A comparison's constant bound narrows to a host integer: a literal (or
+name bound to one) outside the host integer domain, or a constant that
+only exceeds it by folding (`5000000000000 * 5000000000000`), refuses
+`KARD-E2704` located instead of compiling at full precision.
 Constant zero divisors are refused at check time (`KARD-E2031`, located
 at the divisor); a divisor known only at execution is guarded at runtime
 and rejects the transaction — never a default, never a partial program.
 DON'T: multiply or divide two Lovelace amounts (no unit — `KARD-E2030`),
 do PosixTime arithmetic, exponentiate, widen the comparison set, expect
-`%` to divide (it comments out the rest of the line), or fold a
+`%` to divide (it comments out the rest of the line), fold a
 non-constant bound (`+/ …` sums are another route's fold and refuse
-`KARD-E2704` in view arithmetic).
+`KARD-E2704` in view arithmetic), or bound a comparison beyond the host
+integer domain — a 10^32 literal or a folded 2.5e25 product refuses
+`KARD-E2704`, it does not widen the comparison's range.
 
 **Amendment to the KRD-15 preamble** (attested-operator set): the locked
 surface's sanctioned expression set now additionally includes the KRD-21
