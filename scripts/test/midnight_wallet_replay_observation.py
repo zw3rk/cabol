@@ -188,7 +188,10 @@ def read_stream(path, stream):
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
         return [], True
-    with os.fdopen(fd, 'rb') as source:
+    with ExitStack() as resources:
+        # Keep descriptor ownership even if fdopen or context entry fails.
+        resources.callback(os.close, fd)
+        source = resources.enter_context(os.fdopen(fd, 'rb', closefd=False))
         info = os.fstat(source.fileno())
         require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and
                 info.st_mode & 0o777 == 0o600 and info.st_size <= MAX_BYTES)
@@ -253,19 +256,33 @@ def hypothesis(streams, disturbed):
                 if epoch is None:
                     epoch = p['latestEpoch']
                 require(p['latestEpoch'] == epoch)
+                # Replay is one successful batch class, not every SDK notification.
+                counts = tuple(p[key] for key in ('replayBatches', 'emptyBatches',
+                    'progressOnlyBatches', 'applyCalls', 'applySucceeded', 'applyFailed',
+                    'decodeFailed', 'offerSynchronousThrows')) + (
+                    a['helperCalls'], a['helperSucceeded'], a['helperFailed'],
+                    r['replayCalls'], r['replaySucceeded'], r['replayFailed'])
+                require(all(type(value) is int and 0 <= value <= 9007199254740991
+                            for value in counts))
                 require(p['applyFailed'] == p['decodeFailed'] == p['offerSynchronousThrows'] ==
                         a['helperFailed'] == r['replayFailed'] == 0)
-                require(all(type(value) is int for value in (p['applyCalls'], p['applySucceeded'],
-                    a['helperCalls'], a['helperSucceeded'], r['replayCalls'], r['replaySucceeded'])))
-                require(p['applyCalls'] == p['applySucceeded'] == a['helperCalls'] ==
+                require(p['applyCalls'] == p['applySucceeded'] + p['applyFailed'])
+                require(p['applySucceeded'] ==
+                        p['emptyBatches'] + p['progressOnlyBatches'] + p['replayBatches'])
+                require(p['replayBatches'] == a['helperCalls'] ==
                         a['helperSucceeded'] == r['replayCalls'] == r['replaySucceeded'])
                 for value in (p['applyTotalMs'], a['helperTotalMs'], r['replayTotalMs']):
                     numeric(value)
                 require(r['replayTotalMs'] <= a['helperTotalMs'] <= p['applyTotalMs'])
-                totals.append((p['applySucceeded'], p['applyTotalMs'], a['helperTotalMs'], r['replayTotalMs']))
-            require(all(all(left <= right for left, right in zip(first, last))
-                        for first, last in zip(totals, totals[1:])))
-            count, pipeline_ms, helper_ms, replay_ms = [last - first for first, last in zip(totals[0], totals[-1])]
+                totals.append((*counts, p['applyTotalMs'], a['helperTotalMs'], r['replayTotalMs']))
+            for first, last in zip(totals, totals[1:]):
+                require(all(left <= right for left, right in zip(first, last)))
+                pipeline_ms, helper_ms, replay_ms = [right - left for left, right in zip(first[-3:], last[-3:])]
+                require(0 <= replay_ms <= helper_ms <= pipeline_ms)
+            # Index zero is the replay batch count; each adjacent interval above
+            # must be valid before the full-window elapsed share can be used.
+            count = totals[-1][0] - totals[0][0]
+            pipeline_ms, helper_ms, replay_ms = [last - first for first, last in zip(totals[0][-3:], totals[-1][-3:])]
             require(count > 0 and 0 < helper_ms <= pipeline_ms and 0 <= replay_ms <= helper_ms)
             item['ratio'] = replay_ms / helper_ms
             item['verdict'] = 'supported' if item['ratio'] >= 0.8 else 'falsified'
@@ -312,6 +329,7 @@ def execute(cleanup, paths, env, head, helper_hashes):
     captured = bytearray()
     start = time.monotonic()
     process = None
+    owned_pid = owned_pgid = None
     ended = failure = stopped = False
     with ExitStack() as resources:
         try:
@@ -328,6 +346,12 @@ def execute(cleanup, paths, env, head, helper_hashes):
                     process = subprocess.Popen(['make', '--no-print-directory', '-j1', 'midnight-wallet-sync-metrics'],
                         cwd=REPO, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                         stderr=stderr_fd, start_new_session=True)
+                    # start_new_session makes this PID the owned process-group ID.
+                    # Publish before any checkpoint/wait; even publication failure
+                    # remains inside the production ownership cleanup scope.
+                    owned_pid = owned_pgid = process.pid
+                    print(json.dumps({'measurement': 'preprod-replay-first',
+                        'ownedPid': owned_pid, 'ownedPgid': owned_pgid}), flush=True)
                     deadline = start + CONTROLLER_SECONDS
                     next_progress = start + 10
                     with selectors.DefaultSelector() as selector:
@@ -386,6 +410,7 @@ def execute(cleanup, paths, env, head, helper_hashes):
             'outerKillAfterSeconds': 10, 'controllerSeconds': 225, 'externalSeconds': 240,
             'elapsedSeconds': round(time.monotonic() - start, 3), 'makeExitCode': exit_code,
             'finished': ended, 'controllerFailure': failure, 'ownedGroupAbsent': stopped,
+            'ownedPid': owned_pid, 'ownedPgid': owned_pgid,
             'nativeOomSignature': oom, 'numericStreamsValid': valid, 'pairingValid': pairing_valid,
             'diagnosticOutcome': 'COMPLETE' if cli_complete(diagnostic) else 'UNCONFIRMED',
             'complete': complete,
@@ -395,7 +420,7 @@ def execute(cleanup, paths, env, head, helper_hashes):
             **{name + 'Records': streams[name] for name in STREAMS}}
         publish(observation, record)
         print(json.dumps({key: record[key] for key in ('makeExitCode', 'elapsedSeconds',
-            'ownedGroupAbsent', 'nativeOomSignature', 'numericStreamsValid', 'complete')}), flush=True)
+            'ownedPid', 'ownedPgid', 'ownedGroupAbsent', 'nativeOomSignature', 'numericStreamsValid', 'complete')}), flush=True)
         return record
 
 
