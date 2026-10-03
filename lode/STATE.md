@@ -185,6 +185,11 @@ The unchanged bounded retry succeeds, with an 8-minute 43-second build phase,
 producing installed compiler `09gd4m95h780nk06rncmzidxa0fz50wy`. This qualifies
 the native build only. Fresh installed prerequisite evidence must bind this
 compiler before proof or chain qualification.
+The new installed compiler passes its own outside-checkout 12-step offline
+gate in 34.595 seconds, all 11 runtime checks, singleton/polling cleanup and
+all six mandatory SDK composition checks with zero skips. New current packages
+and exact compiler identity are recorded separately. Current proof, devnet,
+compatibility and preprod qualification remain pending.
 Original work and untracked files remain untouched. Old evidence keeps its
 original scope.
 
@@ -208,6 +213,11 @@ and with Make exit 2 after 220.967 seconds. No native OOM signature is recorded
 in this run. These whole-process metrics do not identify allocation ownership
 or receive/decode/apply backlog. Funding and preprod acceptance remain
 unverified. The prior native OOM remains a separate preserved result.
+The deeper pipeline probes are committed with 44 source/mock tests and 13 Make
+guards. Fresh review requires two corrections before any live use: consistent
+completion publication on finalization failure and exact decoder evaluation
+order. A separate writer is adding paired regressions. The enlarged full
+acceptance suite now contains 81 methods and has not yet run.
 
 ## Blaster dual-path vocabulary and registry
 

@@ -9,9 +9,11 @@
   "previousGoalTurn": {
     "classification": "progress",
     "evidence": [
-      "fresh independent ACCEPT of17 walkthrough tests and25 walletmetrics tests plus20probes/10Makeguards",
-      "first actual default-off preprod measurement preserved85numericrecords, incomplete; no allocationcause claim",
-      "current combinedcd9 native retry running under unchanged900+30 cap below loadgate"
+      "currentcombined09gd nativebuildPASS",
+      "currentoutsideoffline12PASS34.595s and installed11+singleton/pollPASS",
+      "actualcurrentSDK6PASS0skips afterauthoritativechecks",
+      "instrumentationREVISEconcreteWPM1/2 preserved + isolatedfixlane started",
+      "exact109 audit4 committedwitholdscopes preserved"
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -85,13 +87,12 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Poll implementation agent /root/implement_wallet_pipeline_metrics (isolated worktree, WO H-wallet-pipeline-metrics); no actualmeasurement or allocationfix until committed source + fresh independent ACCEPT. Analystreport bdabcf integrated09c789ead.",
-    "Poll independent /root/audit_product_current_evidence, exact109 source/review/evidence audit at7d9b60b32; no retrospective gate qualification.",
-    "Loadgate below40 then start corrected current09gd outside offline gate (offline-second.json, existing<outside>/public-tool-cache). Native53102 terminalPASS; offline66839 terminalsetupFAIL, no liveheavyexec.",
-    "If currentofflinePASS, mandatorySDK6 with rawstdout archive -> replay18 -> devnet42 fresh exactCLIpath/hash/pins; state/evidence/combined-devnet only, not old evidence.",
-    "Run remaining H-remaining-gates-runbook exact currentcd9 commands serial: full78 mocks once, C0715/OX10 pairs, focusedcompat41selected (deselectednotpasses), Cardano/LSP, CLI6legs, unlowered21invocations, property59/9/56 windows+extra cases; source and tests unchanged.",
-    "Preprod remainsfundingunverified. Measure second default-off numeric pipelines before hypothesize/fix/remeasure; preserve freshall3/defaultheap180/210. Fundingverifiedfirst then compatiblepreprodoffline/replay/livegate. No mainnet qualification.",
-    "Final current109 audit and safe localintegration preserving original branch/untracked301; no pushes, cleanup only task-ownedDocker services at closeout."
+    "Poll /root/fix_wallet_pipeline_metrics exactWO WPM1/2; newpairedregressions andpreserve44tests13guards, then freshindependentAstraxhighreview before anypipelineSDKrun.",
+    "Loadgate then capture currentSDKNodeTAP privately via prepared<outside>/diagnostics/capture-current-sdk.py; normalhelper6PASSalreadyarchived, do not relabel helperlog asNodeTAP.",
+    "Current09gd offline12/SDK6 arePASS. Loadgate then currentreplay18 (requiresoffline-second.json) andcurrentdevnet42 (freshreplay+offline); exactCLIhash/packages pinned. No re-runjustbecauseoldauditcutoff.",
+    "Run H-remaining-gates-runbook source/regression/compatibility/CLI/unlowered/property serial; full now81mocks once (old78+new3) unchanged180+5. Neither81 nor190Nodeaggregate hasrun.",
+    "Preprod remainsfundingunverified. AfterindependentpipelineACCEPT makeonefreshreadonlycomparable180/210all3/defaultheap measure. Onlymeasureddata->hypothesis->fix->remeasure. Fundingverifiedfirst beforepreprodoffline/replay/live; no mainnet.",
+    "Finalcurrent109auditand safeintegrationpreservingoriginalwork; visual/mainnetconditional, no pushes, cleanup onlytask-ownedservices atcloseout."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -205,12 +206,12 @@
     "status": "heavy-gates-held",
     "fiveMinuteThreshold": 40,
     "lastObservedLoad": [
-      66.3466796875,
-      51.2255859375,
-      44.37451171875
+      62.20361328125,
+      72.22119140625,
+      57.5849609375
     ],
     "heavyOwnedExecSession": null,
-    "scope": "No new heavy gate while five-minute load >=40. No unrelated processes signaled. Native53102 terminalPASS, offline66839 terminalsetupFAIL, correctedpreflightexit75 did not create outputs."
+    "scope": "All currentheavyhandles terminal: native53102PASS, offline53443PASS, SDK33788PASS. Capturefollowuppreflightexit75 beforestartup. Holdnewheavygates when5minute>=40, no unrelated signals."
   },
   "sdkSignalReview": {
     "verdict": "REVISE",
@@ -607,14 +608,69 @@
     "result": "unshieldedstrict10.811s; shielded/dustnon-strict at181.327s; sampledheap3978127520bytes; no nativeOOMsignature; ownership/receive/decode/apply/backlogunmeasured; ownedgroup38985absent"
   },
   "currentInstalledOffline": {
-    "status": "setup-fail-corrected-retry-held-capacity",
-    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-installed-offline-setup-observation.json",
-    "sha256": "0751e2d691336e8c931793e044ddb09c727cdb22fe4e2244594ca5265897024f",
+    "status": "pass",
     "source": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-offline-sdk-qualification.json",
+    "sha256": "58703054632a8a20320f79117f551ddcb0ffd513c8f71d6b65fbba2ffc42aa76",
+    "steps": 12,
+    "elapsedSeconds": 34.595,
+    "installedCli": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "installedCliSha256": "f4ad5c0e6f4432bc37b8b4941f85a2ef07f5429859618c00bcc0de65949c0413",
     "runtimeSmoke": "11/11 no skips + singleton/pollPASS",
-    "steps": 0,
-    "makeExitCode": 2,
-    "correctedCache": "<outside>/public-tool-cache",
-    "retryStarted": false
+    "previousFailedSetupPreserved": true,
+    "raw": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-installed-offline-pass.json",
+      "sha256": "6f0967eda4ce8695adbc8a1c32412a6a76aecf80ea5bcaf3c589faef51d58624"
+    }
+  },
+  "currentMandatorySdk": {
+    "status": "pass",
+    "tests": 6,
+    "failed": 0,
+    "skipped": 0,
+    "exitCode": 0,
+    "terminalSession": 33788,
+    "target": "make --no-print-directory -j1 test-midnight-product-sdk",
+    "outerSeconds": 180,
+    "killGraceSeconds": 10,
+    "log": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-mandatory-sdk-helper-pass.log",
+      "sha256": "587c3b9dda31ba69f5ac7cf250d30bae9d8e179fdde0080a97e6030024e347a9"
+    },
+    "scope": "Actual SDK composition after two authoritative currentCLI bundlechecks. Zero wallet/proof/submission. This is raw helper stdout; underlying Node TAP remains privately discarded by the unchanged production helper. A controller-only bounded capture follow-up is prepared but not started because capacity preflight exit75. Do not call this log raw Node TAP."
+  },
+  "walletPipelineMetrics": {
+    "source": "2f0e55931",
+    "authorTests": "44/44 (19new+25existingunchanged) pinnedNode24.1 under90+10; no SDK/network",
+    "makeSource": "e21767751",
+    "makeRed": "3 tests1pass2fail3.013s",
+    "makeGreen": "new3/3 pass2.548s; all13guardsPASS13.111s under60+5",
+    "fullAcceptanceMethods": 81,
+    "fullAcceptanceRun": false,
+    "review": {
+      "verdict": "REVISE",
+      "sourcePin": "e21767751",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-1.json",
+      "sha256": "261c5278ddc24c588595c93e9275b1dca6bef3f3ef20891d4eef8a94d0dd995f",
+      "findings": [
+        "WPM-1",
+        "WPM-2"
+      ],
+      "scope": "Source/mock review only; no actual pipeline SDK/network measurement. Finalization and exactdecoderorder need fixes before rootmeasurement."
+    },
+    "fixWorkOrder": "lode/midnight-product-work-orders/H-wallet-pipeline-revise.json",
+    "fixAgent": "/root/fix_wallet_pipeline_metrics"
+  },
+  "checklistAudit4": {
+    "sourcePin": "7d9b60b32",
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-4.json",
+    "sha256": "ef66c28a6137af3c6d0647cf1666f14a407dd515d2f2169fab30e007a55b8e9c",
+    "counts": {
+      "scopedEvidence": 82,
+      "lateProcessDeviations": 2,
+      "executionPendingAtCutoff": 23,
+      "conditional": 2
+    },
+    "scope": "109 exactitems at originalcutoff. Latercurrentoffline12/SDK6/source2/walkthrough17 observations distinct; no retroactive acceptance."
   }
 }
