@@ -82,6 +82,14 @@ SDK network-composition probes). Final compiler validation and CLI fixes at
 dependency builds are held during high host load after a bounded inconclusive
 attempt. Mainnet remains unqualified and the product profile rejects it.
 
+The six shared schema example families passed independent review (30 tests,
+no skips). The installed acceptance driver and Make argument transport also
+passed review at `2851281b8` (21 tests). Its shared report validator now rejects
+all 12 incomplete reports found in the first review. The author's earlier
+full-suite test failure remains unexplained; the independent full suite passed
+with unchanged deadlines. These are source and mock checks, not installed,
+proof, or live-chain acceptance.
+
 The walkthrough source listing, naming explanation, and privacy graph are
 present. The four-step product recipe waits for installed and live acceptance;
 its current manual recipe is dated historical evidence. No new deployment

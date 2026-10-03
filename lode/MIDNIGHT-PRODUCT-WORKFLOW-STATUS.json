@@ -6,7 +6,7 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: B/controller4 and G2 source reviews accepted; shared schema examples + task-base provenance completed; acceptance driver and bounded Make targets integrated, independent H driver review found incomplete prerequisite validation and requires revision; heavy gates held under renewed host load",
+  "previousGoalTurn": "progress: HA-01 report validation integrated and independently accepted; 21 composed tests pass with unchanged deadlines; isolated acceptance profiles/scenarios/services prepared and statically checked; fresh 109-item source-gap audit active; native and live gates remain held under high host load",
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -60,15 +60,15 @@
       "evidence": "REVIEW-G-2 ACCEPT at e41915b33; G01/G02 closed,12static tests/source229tokens/historicalREPORT unchanged. Four-step replacement waits installed/proof/live acceptance; visual unavailable/no bypass."
     },
     "H": {
-      "status": "acceptance-driver-review-revise",
+      "status": "review-accepted-installed-gates-pending",
       "agent": "/root/implement_installed",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-installed-20261003",
       "workOrder": "lode/midnight-product-work-orders/H-installed-runtime.json",
-      "evidence": "CoreD/E/F/Hsource composition ACCEPT. REVIEW-H-ACCEPTANCE-1 REVISE at87bddd35a despite16/16unitpasses: positivefullreport plus12incompletesemantic mutations accepted,5negativecontrols rejected. Cleanup andMake args accepted. Exactmode step/exitmap/readfamily/address/proof/receipt rules recorded; originalauthor remediation pending. Finalnative/defaultclosure and actualinstalled/proof/live pending."
+      "evidence": "Core D/E/F/H composition ACCEPT. REVIEW-H-ACCEPTANCE-2 ACCEPT at2851281b8 closes H-ACCEPTANCE-1: independent 21/21 tests in104.113s; all12 prior malformed reports rejected, complete valid controls pass. Shared v1 validator checks both prerequisite admission and final publication. Author first full-run noisy mock failure remains unexplained; independent full suite passed unchanged. Final native/default closure and actual installed/proof/live gates remain pending."
     }
   },
   "gates": {
-    "unit": "A/C/B/controller/G scoped reviews accepted; D/E/F/H independently138tests pass; schema independently30/30 and Hdriver16/16 pass, but H prerequisite validation finding must be fixed/re-reviewed.",
+    "unit": "All scoped source reviews accepted. D/E/F/H independently138 tests pass; shared schema30/30 and acceptance-driver/Make21/21 pass with no skipped tests. Full serial product aggregate has not been run.",
     "install": "partial only: earlier runtime native/SDK closure passed; final compiler/runtime split closure and outside-checkout command gates pending",
     "replay": "not-run",
     "devnet": "not-run",
@@ -76,11 +76,10 @@
     "mainnet": "not-run"
   },
   "next": [
-    "preserve H driver rawREVISE and remediate incomplete local prerequisite-report validation with pairedtests; independentfreshre-review",
-    "record sharedschema review and update exact109-checklist evidence without rewriting earlierrawaudit",
-    "schedule finalnative/defaultNix build only after host contention drops; no unrelated process signals",
-    "execute installedboard/scalar offlinecompile/check, localproofreplay, devnet and preprod cycles serially; preserve bounded logs/public evidence",
-    "rerun focused legacycompatibility gates and finalG recipe after installed/live acceptance; finalreview/integration without push"
+    "finish fresh exact109-item audit for remaining source gaps and execution requirements; preserve both raw audits",
+    "schedule final native/default Nix build after host contention drops; no unrelated process signals",
+    "run installed board/scalar offline compile/check, local proof replay, devnet and preprod serially; resolve wallet references and verify funding before live submission",
+    "run focused legacy compatibility gates and final walkthrough recipe after installed/live acceptance; final review and integration without push"
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -90,9 +89,9 @@
   ],
   "controller": {
     "status": "source-review-accepted-packaging-gates-pending",
-    "evidence": "REVIEW-B-CONTROLLER-4 ACCEPT at12d6006aa; sourceofflining/readiness/deadline/error/legacyproof contracts accepted with strictpairedtests. Make/driver87bdddreviewactive. DefaultNixdrv evaluated, nativeclosure/install/live acceptance pending."
+    "evidence": "REVIEW-B-CONTROLLER-4 ACCEPT at12d6006aa; scoped compiler/package/bridge compatibility tests pass. REVIEW-H-ACCEPTANCE-2 ACCEPT at2851281b8 includes controller Make argument transport and gate wiring. Default Nix derivation evaluated; final native closure, aggregate compatibility and installed/live acceptance remain pending."
   },
-  "sourceHead": "17f2e86fd",
+  "sourceHead": "2851281b8",
   "schemaExamples": {
     "status": "review-accepted",
     "sourceCommit": "17f2e86fd",
@@ -104,13 +103,19 @@
     "evidence": "Exact A-H taskBaseCommit from branch-creation reflogs, recorded after dispatch with honest provenance. Shared baseline/freeze remain distinct."
   },
   "acceptanceTargets": {
-    "status": "integrated-review-pending",
+    "status": "review-accepted-execution-pending",
     "commit": "87bddd35a",
-    "evidence": "Self-documenting serialschema/mock/install/replay/devnet/preprod/verifytargets with wall deadlines and safeenvironmentpath transport. IndependentHreview accepts Make argv/mode wiring andcleanup; local prerequisitereport semantics require revision, actual gates pending."
+    "evidence": "Self-documenting serial schema/mock/install/replay/devnet/preprod/verify targets with wall deadlines and safe environment path transport. Independent second H review accepts driver and Make wiring, 21/21 tests; complete v1 report validation closes the prerequisite finding. Actual installed/proof/live gates remain pending."
   },
   "nixEvaluation": {
     "status": "partial",
     "compilerDerivation": "/nix/store/0z4cr120ccpv8l711b8h9nc8x262xkk9-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
     "evidence": "Full defaultcompiler flakeevaluation offline passed inside120s. Subsequent runtime.dependencies flakeevaluation90s timedout under renewed contention; no build qualification. Parse of cabol/runtime/flake expressions passed."
+  },
+  "acceptanceSetup": {
+    "status": "prepared-static-checks-pass",
+    "directory": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003",
+    "evidence": "Two profiles match installed ZKIR bytes and runtime profile validation. Witness mappings and scenario structure pass offline checks. Isolated loopback-port compose configuration passes docker compose config --quiet. New directories0700/files0600. Wallet seed references remain unresolved; no wallet sync, proof service, service startup or transaction was performed.",
+    "secrets": "Private values remain outside the repository and are not recorded here."
   }
 }

@@ -1,0 +1,202 @@
+{
+  "format": "cabol-independent-implementation-review",
+  "version": 1,
+  "review": "H acceptance driver HA-01 remediation and composed Make gates second review",
+  "date": "2026-10-03",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true,
+    "forkTurns": "none",
+    "author": false,
+    "subagents": false,
+    "dispatchProvenance": "Parent explicitly confirmed model=gpt-6-astra, reasoning_effort=xhigh, fork_turns=none in this fresh task. Recorded as controller-confirmed dispatch metadata, not a runtime self-identification probe."
+  },
+  "reviewedCommit": "2851281b8a4845d587e35c04ab7a02a364746f1c",
+  "headAtReport": "2851281b8a4845d587e35c04ab7a02a364746f1c",
+  "sourceCommits": [
+    "608b385e8193c9e31103d098f91cad934cd4178e",
+    "35cae75e21f2e23451cfa2876ca764787b639e58"
+  ],
+  "integrationCommits": [
+    "fd4c13a7bff464ab9e9462cc752a435ddf4ebad7",
+    "2851281b8a4845d587e35c04ab7a02a364746f1c"
+  ],
+  "verdict": "ACCEPT",
+  "verdicts": {
+    "acceptanceDriverHA01Remediation": "ACCEPT",
+    "controllerMakeAcceptanceArgumentTransportAndModeWiring": "ACCEPT",
+    "composed21TestPythonSuite": "ACCEPT"
+  },
+  "summary": "The shared v1 validator closes H-ACCEPTANCE-1. All 21 composed Python tests passed at the exact pin with unchanged deadlines. The original twelve independent mutation cases now reject; complete valid reports and prior rejection controls behave correctly. No essential revision remains in this source/mock review scope. This does not qualify installed compilation, native artifacts, actual replay proofs or live chain execution.",
+  "scope": {
+    "authorityRead": [
+      "User-supplied global/project AGENTS instructions",
+      "AGENTS.md (tracked symlink to CLAUDE.md)",
+      "CLAUDE.md",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-1.json",
+      "lode/midnight-product-work-orders/H-acceptance-driver-result.json",
+      "Relevant Midnight sections of lode/STATE.md, lode/GAPS.md and lode/ROADMAP.md"
+    ],
+    "contextFiles": "No tracked CONTEXT.md or additional AGENTS.md/CLAUDE.md exists under the scoped working paths; no applicable CONTEXT.md was found in checked repository ancestry.",
+    "files": [
+      "scripts/test/midnight_product_acceptance.py",
+      "test/midnight_product/acceptance/test_driver.py",
+      "test/midnight_product/acceptance/mock_cli.py",
+      "test/midnight_product/acceptance/test_make_targets.py",
+      "Makefile"
+    ],
+    "productionSeamsRead": [
+      "src/midnight_product_commands.ml",
+      "src/midnight_product_config.ml",
+      "src/midnight/direct_toolchain.ml",
+      "src/midnight/direct_package_check.ml",
+      "src/midnight/direct_executor_template.ml",
+      "src/common/cip171.ml",
+      "src/midnight/midnight_js_package.ml",
+      "runtime/midnight/prove.mjs",
+      "runtime/midnight/read.mjs",
+      "runtime/midnight/deploy.mjs",
+      "runtime/midnight/call.mjs",
+      "runtime/midnight/runner.mjs"
+    ],
+    "method": "Read exact controller pin and remediation diff. Extract scoped files with git archive into a disposable directory, adding an empty .git directory solely for the checkout-refusal test. Run unchanged driver/Make tests under env -i with only PATH retained. Independently replay the original reviewer mutation functions after extending only their valid baseline to the new complete v1 schema. No tracked source or test changes.",
+    "excluded": [
+      "Heavyweight/Nix/Dune/native builds, SDK execution, key generation, proof server, Docker, wallet/seed/credential reads, network requests, downloads, pushes and subagents",
+      "Full product unit/install/verify aggregate execution; shared schema implementation review; actual installed/proof/live gate qualification"
+    ]
+  },
+  "sourcePins": [
+    {
+      "path": "scripts/test/midnight_product_acceptance.py",
+      "sha256": "391810d62b646b1d96cc59359f5d85649d2c175f62b5f858bf5e6f7e1954f5dc"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_driver.py",
+      "sha256": "61261191b8c8892fc5d5596879c899bab7542b976a248962a40cce6138bd1210"
+    },
+    {
+      "path": "test/midnight_product/acceptance/mock_cli.py",
+      "sha256": "17fbf185e8e96d90fb9fe971bab86a091e66de677cb6e6f5f13398adb066e9a1"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_targets.py",
+      "sha256": "d4e12fbc2db2c0ffe464024f2a8983de6e7d7004ff606628ade07c2afcfa86e3"
+    },
+    {
+      "path": "Makefile",
+      "sha256": "a60421e94547a5d3b697242b4c77a67016aa61491c5bfea19987ffbec4386c34"
+    }
+  ],
+  "findings": [],
+  "resolvedFindings": [
+    {
+      "id": "H-ACCEPTANCE-1",
+      "remediation": "HA-01",
+      "status": "closed for reviewed source pin",
+      "evidence": "validate_gate_report() at lines 125-216 enforces the complete mode-specific report. prerequisites() at lines 364-380 calls it before admission and preserves compiler path/hash, sources, pins, network, age and mock refusal checks. run() at lines 589-608 uses the same validator before publishing pass. All twelve prior reviewer mutations are rejected independently and by paired regression tests."
+    }
+  ],
+  "acceptedObservations": [
+    {
+      "area": "Mandatory command semantics",
+      "evidence": "gate_steps_v1() and index_rows() require the exact 9/12/33 step sets with one row per command, fixed integer expected/actual exits, passed=true and ownedProcessGroupStopped=true. Missing, duplicate and unknown steps, booleans used as exit codes, and wrong-secret exit zero reject."
+    },
+    {
+      "area": "Proof completeness and runtime composition",
+      "evidence": "Exactly board/scalar rows are required for replay/live modes, with exact unique circuit sets, positive integer scenario counts, sufficient safe-integer proof counts, bound family package digests and unique canonical UUID evidence references. runtime/midnight/prove.mjs:33-40 requires nonempty calls in each nonempty scenario, so scenarioCount <= proofCount matches real runtime output. Its lines 155-158 emit the fields read by the driver. Offline mode requires empty proof evidence."
+    },
+    {
+      "area": "Receipts and operation identifiers",
+      "evidence": "Exactly five sequential family/step receipts are required. IDs/hashes are pairwise unique case-insensitively, operation IDs are unique canonical UUIDs and match command rows, call addresses match each family deployment, and heights are nondecreasing nonnegative safe integers. Equal heights/shared block hashes and an equal txId/txHash within one receipt remain valid. src/midnight_product_commands.ml:87-103 prints its generated operation ID on stderr and passes that same ID to the runtime; deploy.mjs:82-96 returns it in operationResult(). The mock now mirrors that production contract."
+    },
+    {
+      "area": "Public reads",
+      "evidence": "All nine unique step/family read pairs are required, with family package/address bindings and true ledgerAssertionsPassed, verifierKeysCheckedByInstalledRead and privateProvidersUnavailable flags. Missing/duplicate rows, wrong family/address and false verifier flags reject. Existing actual orchestration retains exact typed board/scalar state assertions and the absent-private-provider profile."
+    },
+    {
+      "area": "Compiler, executor, profile and package identities",
+      "evidence": "Complete SHA256 source/package identities and public compatibility pins are required. Artifact compiler/executor names, versions, executor digest and public-profile digest must be complete and equal across both families within each gate. Real Direct_package_check.public_profile at lines 52-59 depends on the selected tool profile, not contract family; Direct_executor_template.identity at lines 25-29 hashes global executor template sources, not the family-specific generated module. Thus the new within-gate equality requirement matches production output. bundle() obtains identities from freshly checked manifest bytes; proof/read/receipt rows bind to that gate family package."
+    },
+    {
+      "area": "Prerequisite semantics and trust boundary",
+      "evidence": "Replay requires same-network offline evidence; devnet requires offline/devnet and replay/devnet; preprod requires offline/preprod, replay/preprod and devnet/devnet. Admission compares installed immutable CLI path/hash, source hashes and tool/runtime/serializer pins and enforces age. It validates the complete earlier report and records its file digest. It does not require package/public-profile digest equality across gates or networks, authenticate local files, or recursively reopen prerequisite ancestry. This matches the stated trusted controller-local progression contract: each gate freshly compiles, and replay/live modes prove their own fresh bundles. No signature or custom crypto is introduced."
+    },
+    {
+      "area": "Make composition",
+      "evidence": "Makefile:33-44 expands acceptance paths as quoted exported shell variables and bounds the invocation. Lines 83-99 select offline/replay/devnet/preprod, pass 0/1/2/3 prerequisite reports, and place --live only in live targets. The two composed Make tests pass for literal dollar-parenthesis/backtick argument transport, exact modes/networks/prerequisite counts, public-cache forwarding and missing-configuration refusal. Aggregate recipes at lines 76-110 serialize their submakes; live modes remain explicit. Full compiler/runtime aggregates were not executed."
+    },
+    {
+      "area": "Final publication and mock refusal",
+      "evidence": "A successful execute() is insufficient to publish pass: the candidate must satisfy the same shared report validator. The paired publication test accepts a complete mock fixture only under its explicit mock evidence kind and refuses an incomplete fixture. Default prerequisite validation rejects mock-orchestration evidence."
+    }
+  ],
+  "verification": [
+    {
+      "kind": "Exact-pin composed mock suite",
+      "cwd": "/tmp/midnight-h2-review-2851281b8-rc_w4eav",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py' > review-unit.log 2>&1",
+      "exitCode": 0,
+      "result": "21 tests passed in 104.113 seconds: 19 driver and 2 Make tests. No skips.",
+      "deadlines": "Unchanged suite timeout 180s, mock command timeout 2s and per-gate total timeout 30s; existing dedicated timeout tests keep their 1s command timeout.",
+      "logSha256": "bccc6d4fc62a77a48df30446b05e5a53331c3a9a8af2cb7936d748605dc2d7c7",
+      "rawLog": "test_install_path_and_live_opt_in_fail_before_subprocess (test_driver.DriverTests.test_install_path_and_live_opt_in_fail_before_subprocess) ... ok\ntest_ledger_match_is_lossless_and_requires_all_fields (test_driver.DriverTests.test_ledger_match_is_lossless_and_requires_all_fields) ... ok\ntest_live_same_generic_calls_and_ledger_assertions (test_driver.DriverTests.test_live_same_generic_calls_and_ledger_assertions) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial passed\nacceptance: board-vacant-clear started\nacceptance: board-vacant-clear passed\nacceptance: board-after-vacant-rejection started\nacceptance: board-after-vacant-rejection passed\nacceptance: board-post started\nacceptance: board-post passed\nacceptance: board-posted started\nacceptance: board-posted passed\nacceptance: board-occupied-post started\nacceptance: board-occupied-post passed\nacceptance: board-wrong-secret started\nacceptance: board-wrong-secret passed\nacceptance: board-after-rejections started\nacceptance: board-after-rejections passed\nacceptance: board-clear started\nacceptance: board-clear passed\nacceptance: board-cleared started\nacceptance: board-cleared passed\nacceptance: board-unknown-entry started\nacceptance: board-unknown-entry passed\nacceptance: board-after-unknown started\nacceptance: board-after-unknown passed\nacceptance: scalar-deploy started\nacceptance: scalar-deploy passed\nacceptance: scalar-describe started\nacceptance: scalar-describe passed\nacceptance: scalar-initial started\nacceptance: scalar-initial passed\nacceptance: scalar-set started\nacceptance: scalar-set passed\nacceptance: scalar-updated started\nacceptance: scalar-updated passed\nacceptance: scalar-bad-argument started\nacceptance: scalar-bad-argument passed\nacceptance: scalar-after-rejection started\nacceptance: scalar-after-rejection passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_malformed_profile_and_duplicate_result_do_not_leak (test_driver.DriverTests.test_malformed_profile_and_duplicate_result_do_not_leak) ... acceptance: board-source-check started\nacceptance: board-source-check failed\nok\ntest_mock_evidence_cannot_qualify_real_prerequisite (test_driver.DriverTests.test_mock_evidence_cannot_qualify_real_prerequisite) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_no_raw_output_or_inherited_environment_in_evidence (test_driver.DriverTests.test_no_raw_output_or_inherited_environment_in_evidence) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial passed\nacceptance: board-vacant-clear started\nacceptance: board-vacant-clear passed\nacceptance: board-after-vacant-rejection started\nacceptance: board-after-vacant-rejection passed\nacceptance: board-post started\nacceptance: board-post passed\nacceptance: board-posted started\nacceptance: board-posted passed\nacceptance: board-occupied-post started\nacceptance: board-occupied-post passed\nacceptance: board-wrong-secret started\nacceptance: board-wrong-secret passed\nacceptance: board-after-rejections started\nacceptance: board-after-rejections passed\nacceptance: board-clear started\nacceptance: board-clear passed\nacceptance: board-cleared started\nacceptance: board-cleared passed\nacceptance: board-unknown-entry started\nacceptance: board-unknown-entry passed\nacceptance: board-after-unknown started\nacceptance: board-after-unknown passed\nacceptance: scalar-deploy started\nacceptance: scalar-deploy passed\nacceptance: scalar-describe started\nacceptance: scalar-describe passed\nacceptance: scalar-initial started\nacceptance: scalar-initial passed\nacceptance: scalar-set started\nacceptance: scalar-set passed\nacceptance: scalar-updated started\nacceptance: scalar-updated passed\nacceptance: scalar-bad-argument started\nacceptance: scalar-bad-argument passed\nacceptance: scalar-after-rejection started\nacceptance: scalar-after-rejection passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_offline_compiles_repeats_checks_and_tampers_without_deploy (test_driver.DriverTests.test_offline_compiles_repeats_checks_and_tampers_without_deploy) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_prerequisites_bind_source_pins_network_age_and_complete_steps (test_driver.DriverTests.test_prerequisites_bind_source_pins_network_age_and_complete_steps) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_public_tool_cache_is_explicit_and_outside_checkout (test_driver.DriverTests.test_public_tool_cache_is_explicit_and_outside_checkout) ... ok\ntest_rejects_unexpected_success_for_negative (test_driver.DriverTests.test_rejects_unexpected_success_for_negative) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected failed\nok\ntest_rejects_wrong_ledger_and_unconfirmed_receipt (test_driver.DriverTests.test_rejects_wrong_ledger_and_unconfirmed_receipt) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nok\ntest_replay_checks_both_proofs_without_submission (test_driver.DriverTests.test_replay_checks_both_proofs_without_submission) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_timeout_also_stops_same_group_orphan (test_driver.DriverTests.test_timeout_also_stops_same_group_orphan) ... acceptance: board-source-check started\nacceptance: board-source-check failed\nok\ntest_timeout_is_bounded_and_records_failure (test_driver.DriverTests.test_timeout_is_bounded_and_records_failure) ... acceptance: board-source-check started\nacceptance: board-source-check failed\nok\ntest_all_report_modes_and_protocol_allowed_equal_block_heights (test_driver.PrerequisiteTests.test_all_report_modes_and_protocol_allowed_equal_block_heights) ... ok\ntest_final_publication_uses_the_same_validator (test_driver.PrerequisiteTests.test_final_publication_uses_the_same_validator) ... ok\ntest_incomplete_identities_counts_modes_and_bindings_rejected (test_driver.PrerequisiteTests.test_incomplete_identities_counts_modes_and_bindings_rejected) ... ok\ntest_twelve_review_mutations_rejected_individually (test_driver.PrerequisiteTests.test_twelve_review_mutations_rejected_individually) ... ok\ntest_valid_complete_reports_for_each_admission_mode (test_driver.PrerequisiteTests.test_valid_complete_reports_for_each_admission_mode) ... ok\ntest_gate_flags_networks_and_literal_paths (test_make_targets.MakeTargets.test_gate_flags_networks_and_literal_paths) ... ok\ntest_missing_configuration_stops_before_driver (test_make_targets.MakeTargets.test_missing_configuration_stops_before_driver) ... ok\n\n----------------------------------------------------------------------\nRan 21 tests in 104.113s\n\nOK\n",
+      "meaning": "Source/mock orchestration and validator evidence only; no product gate receipt was created."
+    },
+    {
+      "kind": "Original twelve-mutation independent reproducer",
+      "cwd": "/tmp/midnight-h2-review-2851281b8-rc_w4eav",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 20 python3 -B reproduce_original_twelve.py > review-original-twelve.json",
+      "exitCode": 0,
+      "scriptSha256": "19818550a56548613157b5540da918c056159ddbf82ef68c2471f56cbef40e8a",
+      "resultSha256": "0370f8458709eee7afb67dbee2d36fcbcb5625e59ff8b35243ded1c490aa1306",
+      "result": {
+        "controls_rejected": {
+          "evidenceKind": true,
+          "finishedEpochSeconds": true,
+          "networkId": true,
+          "pins": true,
+          "sources": true
+        },
+        "invalid_accepted": {
+          "decreasing_block_height": false,
+          "duplicate_initial_reads_no_scalar": false,
+          "duplicate_step": false,
+          "duplicate_transaction_hash": false,
+          "duplicate_transaction_id": false,
+          "empty_board_circuit_coverage": false,
+          "missing_live_command_steps": false,
+          "negative_command_claims_exit_zero": false,
+          "one_proof_for_two_board_circuits": false,
+          "wrong_read_address": false,
+          "wrong_transaction_family_address": false,
+          "zero_scenario_count": false
+        },
+        "valid_complete_reports_accepted": true
+      },
+      "adaptation": "Use the exact original reviewer mutation functions and controls. Add only newly required positive-baseline metadata: valid pins, run/timestamps, both artifact identities, prerequisite summaries and matching command operation IDs. Reverse the old defect assertion to require no invalid fixture admitted. No prepare(), execute(), run(), product process, secret or provider is called.",
+      "python": "\"\"\"Synthetic validator-only fixtures: no product, provider, secret, or network.\"\"\"\nimport copy\nimport importlib.util\nimport json\nfrom pathlib import Path\nimport tempfile\nimport time\n\nroot = Path.cwd()\nspec = importlib.util.spec_from_file_location('acceptance', root / 'scripts/test/midnight_product_acceptance.py')\ndriver = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(driver)\nidentities = {'installedCliSha256': 'a' * 64, 'installedCli': '/nix/store/fixture/bin/cabol',\n              'sources': {'board': 'b' * 64, 'scalar': 'c' * 64}, 'pins': {'public': 'fixture'}}\npackages = {'board': 'd' * 64, 'scalar': 'e' * 64}\naddresses = {'board': '1' * 64, 'scalar': '2' * 64}\nreads = {'board-initial': 'board', 'board-after-vacant-rejection': 'board',\n         'board-posted': 'board', 'board-after-rejections': 'board',\n         'board-cleared': 'board', 'board-after-unknown': 'board',\n         'scalar-initial': 'scalar', 'scalar-updated': 'scalar', 'scalar-after-rejection': 'scalar'}\noperations = [('board', 'deploy'), ('board', 'post'), ('board', 'clear'), ('scalar', 'deploy'), ('scalar', 'set')]\nbase_steps = {f + '-' + s: 0 for f in ('board', 'scalar') for s in ('source-check', 'compile', 'recompile', 'bundle-check')}\nbase_steps['scalar-tamper'] = 3\nproof_steps = {'empty-replay-rejected': 2, 'board-prove': 0, 'scalar-prove': 0}\nlive_steps = {**{f + '-' + s: 0 for f, s in operations}, **{s: 0 for s in reads},\n              'board-describe': 0, 'scalar-describe': 0, 'board-vacant-clear': 5,\n              'board-occupied-post': 5, 'board-wrong-secret': 5, 'board-unknown-entry': 2, 'scalar-bad-argument': 2}\n\ndef report(mode, network):\n    steps = dict(base_steps)\n    value = {**identities, 'format': driver.FORMAT, 'version': 1, 'status': 'pass',\n             'evidenceKind': 'installed-product', 'mode': mode, 'networkId': network,\n             'finishedEpochSeconds': int(time.time()), 'packages': packages.copy(),\n             'proofs': [], 'transactions': [], 'reads': []}\n    if mode != 'offline':\n        steps.update(proof_steps)\n        value['proofs'] = [{'family': f, 'proofVerified': True, 'packageDigest': packages[f],\n                           'proofCount': 2 if f == 'board' else 1, 'scenarioCount': 1,\n                           'circuits': ['post_message', 'clear_message'] if f == 'board' else ['set_counter'],\n                           'evidenceRef': str(driver.uuid.uuid4())} for f in packages]\n    if mode == 'devnet':\n        steps.update(live_steps)\n        value['transactions'] = [{'family': f, 'step': s, 'status': 'success', 'blockHeight': i,\n                                  'contractAddress': addresses[f], 'packageDigest': packages[f],\n                                  'operationId': str(driver.uuid.uuid4()), 'txId': f'{i + 1:064x}',\n                                  'txHash': f'{i + 101:064x}', 'blockHash': 'f' * 64}\n                                 for i, (f, s) in enumerate(operations)]\n        value['reads'] = [{'family': f, 'step': s, 'contractAddress': addresses[f], 'packageDigest': packages[f],\n                          'ledgerAssertionsPassed': True, 'verifierKeysCheckedByInstalledRead': True,\n                          'privateProvidersUnavailable': True} for s, f in reads.items()]\n    value['steps'] = [{'step': s, 'passed': True, 'exitCode': code, 'expectedExitCode': code,\n                       'ownedProcessGroupStopped': True} for s, code in steps.items()]\n    return value\n\n\n# Adapt only the positive baseline to the complete v1 report contract.\n# All twelve original mutation functions and existing negative controls remain.\nidentities['pins'] = {'runtime': driver.PINS.copy(), 'zkirVersion': '2.1.0',\n                     'zkirSha256': 'f' * 64, 'irMinor': 0, 'serializer': driver.SERIALIZER.copy()}\noriginal_report = report\ndef report(mode, network):\n    value = original_report(mode, network)\n    value.update(runId=str(driver.uuid.uuid4()), startedEpochSeconds=int(time.time())-1, elapsedSeconds=1)\n    value['artifacts'] = {family: {'compilerName': 'CABOL', 'compilerVersion': 'cabol-0.1.0',\n        'executorName': 'cabol-compact-executor', 'executorVersion': '0.1.0',\n        'executorSha256': '7' * 64, 'publicProfileSha256': ('8' if network == 'devnet' else '9') * 64}\n        for family in packages}\n    required = {'offline': [], 'replay': [('offline', network)],\n                'devnet': [('offline', 'devnet'), ('replay', 'devnet')],\n                'preprod': [('offline', 'preprod'), ('replay', 'preprod'), ('devnet', 'devnet')]}\n    value['prerequisites'] = [{'mode': m, 'networkId': n, 'sha256': 'a' * 64} for m,n in required[mode]]\n    for row in value['transactions']:\n        next(step for step in value['steps'] if step['step'] == row['family']+'-'+row['step'])['operationId'] = row['operationId']\n    return value\n\nfixtures = [report('offline', 'preprod'), report('replay', 'preprod'), report('devnet', 'devnet')]\nwith tempfile.TemporaryDirectory(prefix='midnight-review-validator-only-') as td:\n    paths = [Path(td) / str(i) for i in range(3)]\n    args = driver.parser().parse_args(['--mode', 'preprod', '--live', '--network', 'preprod',\n                                      '--installed-cli', 'unused', '--profile', 'unused', '--state-dir', 'unused',\n                                      '--board-source', 'unused', '--scalar-source', 'unused', '--output', 'unused'])\n    args.prerequisite = [str(p) for p in paths]\n    def accepts(reports):\n        for p, value in zip(paths, reports):\n            p.write_text(json.dumps(value))\n        gate = driver.Acceptance(args, mocked=True)\n        gate.report.update(identities)\n        try:\n            gate.prerequisites()\n            return True\n        except driver.GateError:\n            return False\n    results = {'valid_complete_reports_accepted': accepts(fixtures), 'invalid_accepted': {}, 'controls_rejected': {}}\n    mutations = {\n        'empty_board_circuit_coverage': lambda r: r[1]['proofs'][0].update(circuits=[]),\n        'zero_scenario_count': lambda r: r[1]['proofs'][0].update(scenarioCount=0),\n        'one_proof_for_two_board_circuits': lambda r: r[1]['proofs'][0].update(proofCount=1),\n        'duplicate_transaction_id': lambda r: r[2]['transactions'][1].update(txId=r[2]['transactions'][0]['txId']),\n        'duplicate_transaction_hash': lambda r: r[2]['transactions'][1].update(txHash=r[2]['transactions'][0]['txHash']),\n        'decreasing_block_height': lambda r: r[2]['transactions'][1].update(blockHeight=0),\n        'wrong_transaction_family_address': lambda r: r[2]['transactions'][1].update(contractAddress=addresses['scalar']),\n        'duplicate_initial_reads_no_scalar': lambda r: r[2].update(reads=[copy.deepcopy(r[2]['reads'][0]) for _ in range(9)]),\n        'wrong_read_address': lambda r: r[2]['reads'][0].update(contractAddress=addresses['scalar']),\n        'missing_live_command_steps': lambda r: r[2].update(steps=[s for s in r[2]['steps'] if s['step'] not in {f + '-' + s for f, s in operations} | set(reads) | {'board-describe', 'scalar-describe'}]),\n        'negative_command_claims_exit_zero': lambda r: next(s for s in r[2]['steps'] if s['step'] == 'board-wrong-secret').update(exitCode=0, expectedExitCode=0),\n        'duplicate_step': lambda r: r[0]['steps'].append(copy.deepcopy(r[0]['steps'][0])),\n    }\n    # Heights begin at zero: raise the previous receipt before reversing order.\n    mutations['decreasing_block_height'] = lambda r: r[2]['transactions'][0].update(blockHeight=999)\n    for name, mutate in mutations.items():\n        changed = copy.deepcopy(fixtures); mutate(changed)\n        results['invalid_accepted'][name] = accepts(changed)\n    for key, value in [('evidenceKind', 'mock-orchestration'), ('sources', {}), ('pins', {}),\n                       ('finishedEpochSeconds', 1), ('networkId', 'devnet')]:\n        changed = copy.deepcopy(fixtures); changed[0][key] = value\n        results['controls_rejected'][key] = not accepts(changed)\n    print(json.dumps(results, indent=2, sort_keys=True))\n    assert results['valid_complete_reports_accepted']\n    assert not any(results['invalid_accepted'].values())\n    assert all(results['controls_rejected'].values())\n"
+    },
+    {
+      "kind": "Pinned source stability",
+      "command": "git diff --quiet 2851281b8 -- scripts/test/midnight_product_acceptance.py test/midnight_product/acceptance Makefile src/midnight_product_commands.ml src/midnight/direct_package_check.ml src/midnight/direct_executor_template.ml runtime/midnight/prove.mjs",
+      "exitCode": 0,
+      "result": "Inspected working-tree source matches the review pin."
+    }
+  ],
+  "priorFailureDisposition": {
+    "authorObservation": "The author recorded 18/19 tests passing in 141.034s, with the noisy live mock failing during scalar-updated and its original assertion omitting the failure reason. The unchanged focused test later passed in 25.298s.",
+    "independentObservation": "This exact-pin full composed suite passes 21/21, including the noisy live mock, with unchanged deadlines and assertions.",
+    "conclusion": "The earlier failure remains unexplained. The passing run establishes current composed verification, not the earlier cause or a guarantee against future timing-sensitive failures. No failure is attributed to host load, no test fragility is asserted as proven, and no assertion or deadline was weakened."
+  },
+  "limits": [
+    "Reports are trusted controller-local evidence, not independently authenticated attestations.",
+    "No installed binary/native compilation, real local proof replay, devnet or preprod execution occurred. Those gates remain pending under controller scheduling and authorized scope.",
+    "No acceptance follows later unreviewed changes. This verdict is pinned to 2851281b8a4845d587e35c04ab7a02a364746f1c and the listed source hashes.",
+    "The earlier author-run failure remains an unresolved historical observation; this review preserves its stated evidence without inventing a root cause."
+  ],
+  "repositoryWrites": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-2.json"
+  ]
+}
