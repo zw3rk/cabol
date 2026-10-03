@@ -21,7 +21,8 @@
       "Actualinner-helper17134 finished numeric observation but walletincomplete;271validrows78paired samples; rootdelta helper shares99.9606%shielded/99.9526%dust in unique activeepochs with matchingcounts; interpretationreviewpending,nooptimizationclaim.",
       "Currentcandidate770 full81acceptance9744terminalPASS140.321s with0fail/errors/skips under unchanged180+5; all mockfailures are expectednegative controls, not chain/proof claims.",
       "Full195Node54363terminalPASS90407.817958ms,0fail/cancel/skips; full81acceptancealreadyPASS. Actualpackage SDK dependency seams configured, no skipped-case relabeling.",
-      "Prior goal turn completed currentnative/installed/proof/devnet42 and full81acceptance/full195runtime gates, independent measurement/evidence acceptance, committed all publicraws. This turndispatches exact isolated default-off inner replay instrumentation; source regression commonbuild67527 is confirmedLIVE after below40 preflight."
+      "Prior goal turn completed currentnative/installed/proof/devnet42 and full81acceptance/full195runtime gates, independent measurement/evidence acceptance, committed all publicraws. This turndispatches exact isolated default-off inner replay instrumentation; source regression commonbuild67527 is confirmedLIVE after below40 preflight.",
+      "Status-request continuation: independent four-stream diagnostic review REVISE with four verified findings; corrections dispatched to new isolated worktree without existing-test edits. Narrow current-summary/scheduling review ACCEPT integrated; heavy load 70.109375 prevents actual compiled or live measurement invocation."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -87,7 +88,7 @@
     }
   },
   "gates": {
-    "unit": "Full81acceptancePASS140.321s and full195NodePASS90407.817958ms,0fail/errors/cancel/skips. New22Node/3Make inner timer targetPASS. Current compiled source/compatibility/schema/legacy/property gates remain pending.",
+    "unit": "Full 81 acceptance and 195 Node aggregate PASS at captured 770, zero failures/errors/cancels/skips; later diagnostics scoped separately. Current source C07 17/OX 10/schema 30 PASS. Remaining product OCaml, compatibility, legacy/property gates pending; final aggregate refresh after final diagnostic integration.",
     "install": "PASS at captured678/a83 exactwq:11 installed runtime checks,singleton/polling cleanup,12 automaticcompile/bundle steps and6 mandatory SDK composition checks. No skips.",
     "replay": "PASS at captured678/a83 exactwq:18 steps,3 real local proofs,0 transactions.",
     "devnet": "PASS at currentcaptured678/a83 exactwq:42 steps,5 distinct confirmed transactions,9reads,3laterstatus/resume observations. Public preprod/mainnet unqualified.",
@@ -95,13 +96,13 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Source C0717/OX10/schema30 PASS. Public Nix environment transport independentlyACCEPT+integrated+13mocktargetPASS. Heavy jobs held atfive-minute61.0288. Fourthstream wrapper isolatedauthor active; no actualinnerreplaymeasurement.",
+    "Source C07 17/OX 10/schema 30 PASS; public Nix environment transport ACCEPT/integrated. Remaining compiled gates held: five-minute load 70.109375 exceeds threshold 40. No heavyweight invocation running.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "CurrentOCaml/compatibility,CLI tokens/unlowered/property remainpending, serialbelow40 withreviewedpublicenv. Accepted newinstrumentation changes affectmetrics only; final aggregate refresh after finalsource changes require actualnewpin, preserve prior195/81 evidence.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
     "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional.",
-    "Newfourstreamdiagnosticwrapper independentREVISE: correctreplayclasscounts/adjacenttiming/fdopen ownership/PID provenance with NEWpairedguards. Existingfixturecorrection proposedonly, explicitapproval beforeedit. No integration/actualmeasurement untilfreshACCEPT; no crypto/heap/deadline/readiness changes."
+    "Correct four diagnostic findings in isolated task worktree, preserving existing tests. Prepare precise fixture patch for explicit approval; fresh independent ACCEPT before integration and actual inner-replay measurement."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -790,10 +791,11 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 62.44091796875,
+    "latestFiveMinuteLoad": 70.109375,
     "heavyRunning": false,
     "nextHeavy": "Public env correction now ACCEPT+integrated; refresh clean candidate then pending productOCaml/compatibility/CLI tokens/unlowered/property serially below40. No actualsourcejob running; preserve currentC07/OX/schema/native/live results.",
-    "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
+    "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals.",
+    "latestObservationUtc": "2026-10-03T15:46:12.053609+00:00"
   },
   "newCapturedIntegration": {
     "status": "native-installed-offline-sdk-replay-devnet-qualified",
@@ -941,7 +943,7 @@
       "analysisReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MEASUREMENT-1.json",
       "analysisSha256": "0531909bb610e2a51fbde924d76db6722b773927ef909df80b555e9872e13d79",
       "analysisControls": "12100 explicitinvariants and39validatorcontrols;271rows78pairs/sourcepins/counts/epochs/delta shares verified",
-      "nextFalsifiableExperiment": "Accepted+integrated inner state.replayEvents instrumentation. New fourthstream source677830aab authored; fresh independent Make/wrapper review required before actualmeasurement."
+      "nextFalsifiableExperiment": "Inner replay instrumentation ACCEPT/integrated; fourth-stream wrapper REVISE with four verified diagnostic defects. Isolated source/NEW-guard correction active; no actual inner-replay measurement authorized until fresh source acceptance."
     }
   },
   "captured678InstalledProof": {
@@ -1347,6 +1349,14 @@
       "path": "test/midnight_product/metrics/test_wallet_replay_observation.py",
       "change": "Append replayBatches=count in shared pipeline fixture; currently0 despite positivehelper/innercalls. Assertions and all other fields unchanged. Explicit user approval required before applying.",
       "next": "Prepare source fixes+NEWpairedguards+preciseproposedpatch before asking user to approve concrete existingfixture correction."
+    },
+    "correction": {
+      "status": "isolated-author-active-existing-fixture-unmodified",
+      "agent": "/root/fix_wallet_replay_observation",
+      "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-observation-revise.json",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-revise-20261004",
+      "base": "cbfdbbe79a8d487057f5f4d17f0db90622a5c512",
+      "scope": "Four source defects with NEW paired guards and proposed one-field fixture patch only. Explicit approval before existing fixture edit; fresh independent review before integration or live measurement."
     }
   },
   "candidateRefresh04": {
@@ -1365,5 +1375,18 @@
     ],
     "changes": "Accepted public test environment transport, accepted default-off inner replay diagnostics/newpairedtests, reviews/publicrecords/current scheduling docs. Native compiler/runtime sources byte-preserved; historical gate identities remain exact originalpins.",
     "next": "Run pending currentOCaml/compatibility/legacy/property in clean candidate below40. Fourthstream glue still isolatedauthor, no actualmeasurement. After final diagnostic/Make source integration, qualify affected combined guards and final aggregate once at exactnewpin."
+  },
+  "currentSummaryReview": {
+    "status": "independent-ACCEPT-integrated-narrow-documentation-scope",
+    "reviewedHead": "540d3bdc1a743b530cbf17fbb99a3520ad2cd3f8",
+    "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-SUMMARY-CORRECTION-1.json",
+    "sha256": "0eb6019bbf52f27981e2dfe233e09522cb338ed99c139158e29473c87248676e",
+    "reviewCommit": "69be3d8ac1595f3ff87bac723349ddbc03e9717e",
+    "integratedCommit": "e692b8820",
+    "closedFindings": [
+      "AUDIT5-DOC-01",
+      "AUDIT5-RUNBOOK-01"
+    ],
+    "scope": "Current summaries and scheduling supplement only. 214 historical hashes and 114 preserved dossier files verified. No full checklist repeat, tests, builds or wallet execution; remaining compiled gates, preprod and final integration stay open."
   }
 }
