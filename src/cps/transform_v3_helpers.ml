@@ -5283,10 +5283,10 @@ let vc_count_side_at_script_with_asset ctx ~prefix ~txinfo_field ~side
     (TLet (policy_var, policy_data_term,
       TLet (name_var, name_data_term,
         TLet (one_v, mk_value (VInt 1),
-          extract_txinfo_field_cached ctx txinfo_var txinfo_field side_d
-            (bind_primop PUnListData [TVar side_d] side_l
-              (TLet (walker_fn, fix_term,
-                TLet (zero_v, mk_value (VInt 0),
+          TLet (zero_v, mk_value (VInt 0),
+            extract_txinfo_field_cached ctx txinfo_var txinfo_field side_d
+              (bind_primop PUnListData [TVar side_d] side_l
+                (TLet (walker_fn, fix_term,
                   TApp (TVar walker_fn, [TVar side_l; TVar zero_v])))))))))
 
 (** [count-tx-outputs-at-script-with-asset hash policy name] —
@@ -5461,12 +5461,19 @@ let vc_count_value_assets ~prefix pairs_var =
             TVar outer_acc;
             outer_body])])])])
   in
+  (* Loop constants referenced inside the fix bodies ([inner_one] by
+     the inner walker, [outer_zero] as the outer seed accumulator)
+     must be bound BEFORE the fix terms — the
+     [count_outputs_at_script_lookup] idiom; binding them after the
+     walker leaves them free and the backend rejects the term with
+     [BE-CPS-WF] Free variable in CPS. *)
   TLet (pairs, TVar pairs_var,
-    TLet (inner_walker, inner_fix,
-      TLet (outer_walker, outer_fix,
-        TLet (outer_zero, mk_value (VInt 0),
-          TApp (TVar outer_walker,
-            [TVar pairs; TVar outer_zero])))))
+    TLet (inner_one, mk_value (VInt 1),
+      TLet (outer_zero, mk_value (VInt 0),
+        TLet (inner_walker, inner_fix,
+          TLet (outer_walker, outer_fix,
+            TApp (TVar outer_walker,
+              [TVar pairs; TVar outer_zero]))))))
 
 (** Count the distinct assets of an already-decoded Value pair list,
     bounded by the declared value-map bounds when available. *)
