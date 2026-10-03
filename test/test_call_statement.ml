@@ -111,11 +111,90 @@ END CONTRACT test-call-noparam.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+(** V-C gap-closure value probes (WO-VC): the new CALL spellings
+    parse with their expected targets, USING arities, and RETURNING
+    targets. Lowering shape is asserted in test_call_cps.ml. *)
+let test_call_vc_value_probe_spellings _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-call-vc-probes.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-A PIC S9(18) USAGE COMP-5.
+01 WS-B PIC S9(18) USAGE COMP-5.
+01 WS-C PIC S9(18) USAGE COMP-5.
+01 WS-D PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-of-asset" USING WS-A WS-B RETURNING WS-D.
+        CALL "sum-reference-input-value-of-asset" USING WS-A WS-B RETURNING WS-D.
+        CALL "sum-input-lovelace" RETURNING WS-D.
+        CALL "sum-output-lovelace" RETURNING WS-D.
+        CALL "count-tx-outputs-at-script-with-asset" USING WS-A WS-B WS-C RETURNING WS-D.
+        CALL "count-tx-inputs-at-script-with-asset" USING WS-A WS-B WS-C RETURNING WS-D.
+        CALL "count-output-assets" USING 0 RETURNING WS-D.
+        CALL "count-input-assets" USING 1 RETURNING WS-D.
+        CALL "count-mint-assets" RETURNING WS-D.
+        CALL "value-of-nth-input-asset" USING WS-C WS-A WS-B RETURNING WS-D.
+        CALL "value-of-nth-output-asset" USING WS-C WS-A WS-B RETURNING WS-D.
+        GO-BACK.
+
+END CONTRACT test-call-vc-probes.
+|} in
+  match Parse.parse_string ~filename:"test_call_vc_probes.cabol" code with
+  | Ok prog ->
+      let proc = prog.procedure.node in
+      let stmts = List.concat (List.concat_map (fun p -> p.node.sentences) proc.paragraphs) in
+      let expected =
+        [ "sum-output-value-of-asset", 2;
+          "sum-reference-input-value-of-asset", 2;
+          "sum-input-lovelace", 0;
+          "sum-output-lovelace", 0;
+          "count-tx-outputs-at-script-with-asset", 3;
+          "count-tx-inputs-at-script-with-asset", 3;
+          "count-output-assets", 1;
+          "count-input-assets", 1;
+          "count-mint-assets", 0;
+          "value-of-nth-input-asset", 3;
+          "value-of-nth-output-asset", 3 ]
+      in
+      let calls =
+        List.filter_map
+          (fun stmt ->
+             match stmt.node with
+             | CallStmt { call_target = CallLiteral name;
+                          using_params; returning } ->
+                 Some (name, List.length using_params, returning)
+             | _ -> None)
+          stmts
+      in
+      assert_equal
+        ~printer:(string_of_int)
+        ~msg:"all eleven V-C probe CALLs should parse"
+        11 (List.length calls);
+      List.iter2
+        (fun (name, arity) (actual_name, actual_arity, returning) ->
+           assert_equal ~printer:(fun s -> s) name actual_name;
+           assert_equal ~printer:string_of_int arity actual_arity;
+           assert_equal ~printer:(fun o -> Option.value o ~default:"none")
+             (Some "WS-D") returning)
+        expected calls
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement Tests" >::: [
     "test_call_basic" >:: test_call_basic;
     "test_call_identifier" >:: test_call_identifier;
     "test_call_no_params" >:: test_call_no_params;
+    "test_call_vc_value_probe_spellings" >:: test_call_vc_value_probe_spellings;
   ]
 
 let () =
