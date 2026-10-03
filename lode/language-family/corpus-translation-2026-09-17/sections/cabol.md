@@ -372,3 +372,104 @@ the `TO_BE_FILLED_BY_COMPILER` + `VALUE SPACES` spelling: DO (CU-084
 with the banner note that the compiler rejects a VALUE literal narrower than
 the PIC width, so SPACES defers initialization to deployment. DON'T:
 fabricate a source value, or leave the parameter undeclared.
+
+
+---
+
+## Gap-closure W1 stage additions (2026-10-03)
+
+Applied verbatim from lane VC's REGISTER PROPOSAL (review-ACCEPTed;
+full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/VC-REPORT.md`).
+
+Cite as an amendment to the cabol register
+(`corpus-translation-2026-09-17/sections/cabol.md`). CBL-25's CALL
+sentence and CBL-26 are unchanged; the sanctioned spellings are added
+to the CALL catalogue CBL-25 already documents (LD-C4). Proposal:
+append the following block after CBL-30 (numbering continues
+CBL-31..CBL-32; the CBL-25 CALL bullet gains the pointer sentence
+quoted in CBL-31).
+
+---
+
+**CBL-31 — Value probes are CALL spellings, not invented syntax.**
+Per-side value reads, folds, presence censuses, and distinct-asset
+enumerations are spelled as documented CALL builtins (LD-C4; CBL-25
+CALL sentence): `sum-output-value-of-asset`,
+`sum-reference-input-value-of-asset`, `sum-input-lovelace`,
+`sum-output-lovelace`, `count-tx-outputs-at-script-with-asset`,
+`count-tx-inputs-at-script-with-asset`, `count-output-assets`,
+`count-input-assets`, `count-mint-assets`,
+`value-of-nth-input-asset`, `value-of-nth-output-asset`. The
+input-side fold and the mint quantity keep their existing names
+`value-spent-of-asset` and `value-of-mint-asset` — prefer the
+existing spelling. An empty-string policy AND name pair reads the
+side's lovelace (`sum-output-value-of-asset "" ""`), the same
+convention the at-script sums already use. Value-level equality is a
+quantity comparison: for each contract-relevant asset, compare the
+side sums; assert the expected asset-shape with the count probes;
+never write a "value equals value" verb — it does not exist. DO
+(AMM reserve check, FC-shaped):
+
+```cobol
+       PROCEDURE DIVISION.
+           MAIN.
+               CALL "sum-input-value-at-script"
+                    USING POOL-SCRIPT POOL-POLICY POOL-NAME
+                    RETURNING WS-RESERVES.
+               CALL "sum-output-value-at-script"
+                    USING POOL-SCRIPT POOL-POLICY POOL-NAME
+                    RETURNING WS-PAYOUT.
+               IF WS-RESERVES IS NOT EQUAL TO WS-PAYOUT
+                  REJECT BECAUSE "pool token not conserved"
+               END-IF.
+               CALL "count-tx-outputs-at-script-with-asset"
+                    USING POOL-SCRIPT POOL-POLICY POOL-NAME
+                    RETURNING WS-CARRIED.
+               IF WS-CARRIED IS LESS THAN 1
+                  REJECT BECAUSE "continuing output carries no pool token"
+               END-IF.
+               ACCEPT.
+```
+
+DON'T: `IF OUTPUT-VALUE OF TX IS EQUAL TO INPUT-VALUE OF TX`
+(whole-value equality verb — does not exist; enumerate the relevant
+assets through the probes instead), or a runtime-index read without
+an out-of-range guard when the index comes from datum/redeemer data —
+the probe fails closed, so spell the accept path assuming the index
+is in range only after the count guard:
+
+```cobol
+      * DON'T: unguarded datum-supplied index into positional read
+               CALL "value-of-nth-output-asset"
+                    USING WS-DATUM-INDEX POOL-POLICY POOL-NAME
+                    RETURNING WS-AMOUNT.
+```
+
+**CBL-32 — Runtime-indexed positional reads fail closed; guard the
+index first.** `value-of-nth-{input,output}-asset i` walks to the
+i-th element at runtime; an index past the last element (or negative)
+errors the script. When `i` originates from datum or redeemer data,
+guard it with a count or occurs bound before the read. DO:
+
+```cobol
+               CALL "count-tx-inputs-at-script"
+                    USING POOL-SCRIPT
+                    RETURNING WS-POOL-INPUTS.
+               IF WS-POOL-INPUTS IS LESS THAN WS-REQUESTED-INDEX
+                  REJECT BECAUSE "requested input index out of range"
+               END-IF.
+               CALL "value-of-nth-input-asset"
+                    USING WS-REQUESTED-INDEX POOL-POLICY POOL-NAME
+                    RETURNING WS-AMOUNT.
+```
+
+DON'T: reading `value-of-nth-*` with an unguarded datum index and
+treating the failure as a zero amount — the probe never substitutes 0
+for an absent position.
+
+---
+
+*Checks run for this report: §3 records the round-2 commands verbatim
+(including the compile-gate regression check against the pre-fix
+helpers) and §4 the round-2 digests + route exits; the round-1 record
+is retained beneath each as history.*
