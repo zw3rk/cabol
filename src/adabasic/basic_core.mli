@@ -180,6 +180,25 @@ and expr_node =
   | Inputs_pay_asset_at_least of { policy : expr; name : expr; bound : expr }
   | Mints_asset_at_least of { policy : expr; name : expr; bound : expr }
   | Output_paid_any_asset of { beneficiary : expr; policy : expr; name : expr }
+  (* Gap-closure 2026-10-03 lane D-A: output-datum / continuation reads.
+     [tag]/[arity]/[field] are checked compile-time literals (non-negative,
+     [field] < [arity]) declaring the inline datum shape the predicate
+     reads; [party]/[bound]/[own] are typed operands (checked at
+     Basic_check_intrinsic, resolved at Basic_datum_residual). *)
+  | Continuation_datum_int_at_least of {
+      party : expr;
+      tag : Z.t;
+      arity : int;
+      field : int;
+      bound : expr;
+    }
+  | Continuation_datum_bytes_equal of {
+      party : expr;
+      tag : Z.t;
+      arity : int;
+      field : int;
+      own : expr;
+    }
   | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field

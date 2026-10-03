@@ -500,6 +500,22 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
              Ok ()
          | Ok (), Ok (), Ok () ->
              bad expression.span "OUTPUT_PAID_ANY_ASSET type is inconsistent")
+    | Basic_core.Continuation_datum_int_at_least { party; bound; _ }
+    | Basic_core.Continuation_datum_bytes_equal { party; own = bound; _ } ->
+        (match check party, check bound with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (), Ok ()
+           when typ_equal party.typ Basic_core.PaymentKeyHash
+                && (typ_equal bound.typ Basic_core.Integer
+                   || typ_equal bound.typ Basic_core.PosixTime
+                   || typ_equal bound.typ Basic_core.PaymentKeyHash
+                   || typ_equal bound.typ Basic_core.TxId
+                   || typ_equal bound.typ Basic_core.ByteString)
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok () ->
+             bad expression.span
+               "CONTINUATION_DATUM operand type is inconsistent")
     | Basic_core.Field_projection (receiver, field) ->
         (match check receiver, receiver.typ with
         | Error error, _ -> Error error
