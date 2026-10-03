@@ -1,0 +1,80 @@
+import { readFile } from 'node:fs/promises';
+import { inputError, scalarType } from './values.mjs';
+
+const fail = (message) => { throw inputError(message); };
+const fold = (name) => name.replace(/[a-z]/g, (ch) => ch.toUpperCase());
+const aliases = (row) => [row.sourceName, row.compactName];
+const matches = (row, name) => aliases(row).some((alias) => typeof alias === 'string' && fold(alias) === fold(name));
+function names(rows, role, allowRepeatedSource = false) {
+  const seen = new Map();
+  for (const row of rows) {
+    if (!row || typeof row.sourceName !== 'string' || !row.sourceName || typeof row.compactName !== 'string' || !/^[A-Za-z_][A-Za-z_0-9]*$/.test(row.compactName)) fail(`Invalid ${role} names`);
+    const key = fold(row.compactName);
+    if (seen.has(key)) fail(`Ambiguous ${role} runtime name`);
+    seen.set(key, row);
+  }
+  if (!allowRepeatedSource) {
+    for (const row of rows) for (const alias of aliases(row)) {
+      if (rows.filter((other) => matches(other, alias)).length !== 1) fail(`Ambiguous ${role} alias`);
+    }
+  }
+}
+function checkValue(type, allowUnit = false) {
+  if (scalarType({ type }).kind === 'unit' && !allowUnit) fail('Unit inputs are unsupported');
+}
+function freeze(value) {
+  if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); }
+  return value;
+}
+
+/** Load schema 3 metadata only. Package trust remains the OCaml validator's job. */
+export async function loadAbi({ abi, path } = {}) {
+  if ((abi === undefined) === (path === undefined)) fail('Supply one ABI object or file');
+  if (path !== undefined) {
+    try { abi = JSON.parse(await readFile(path, 'utf8')); }
+    catch { fail('Cannot read ABI JSON'); }
+  }
+  // Snapshot caller-owned objects so later mutation cannot retarget a resolved name.
+  try { abi = structuredClone(abi); } catch { fail('Invalid ABI object'); }
+  if (abi?.format !== 'cabol-midnight-abi' || abi.version !== 1 || abi.abiSchemaVersion !== 3 || abi.declarationAbi?.version !== 3) fail('Unsupported ABI schema');
+  const { entries, witnessCallbacks, storage } = abi.declarationAbi;
+  if (![entries, witnessCallbacks, storage].every(Array.isArray)) fail('Missing ABI declarations');
+  names(entries, 'entrypoint'); names(witnessCallbacks, 'witness'); names(storage, 'storage', true);
+  for (const entry of entries) {
+    if (!Array.isArray(entry.publicArgs)) fail('Missing public argument declarations');
+    names(entry.publicArgs, 'argument', true);
+    entry.publicArgs.forEach((type) => checkValue(type));
+    checkValue(entry, true);
+  }
+  for (const callback of witnessCallbacks) {
+    if (!Array.isArray(callback.arguments)) fail('Missing witness argument declarations');
+    callback.arguments.forEach((type) => checkValue(type));
+    checkValue(callback, true);
+  }
+  storage.forEach((type) => checkValue(type));
+  return freeze({ raw: abi, entries, witnessCallbacks, storage });
+}
+
+/** Case-insensitive match of emitted aliases only; never reconstruct runtime names. */
+export function resolveEntry({ abi, name }) {
+  if (typeof name !== 'string' || !name || !Array.isArray(abi?.entries)) fail('Missing entrypoint');
+  const candidates = abi.entries.filter((entry) => matches(entry, name));
+  if (candidates.length !== 1) fail(candidates.length ? 'Ambiguous entrypoint name' : 'Unknown entrypoint name');
+  return candidates[0];
+}
+
+/** Public metadata. No wallet, witnesses, or proof services are initialized. */
+export function describeAbi({ abi }) {
+  if (!Array.isArray(abi?.entries)) fail('Missing ABI');
+  const surfaces = abi.raw.inputAdapterContract?.circuits ?? [];
+  return {
+    contract: abi.raw.contract,
+    abiSchemaVersion: 3,
+    entries: abi.entries.map((entry) => ({
+      ...entry,
+      proofSurface: surfaces.find((row) => row.compactName === entry.compactName)?.proofSurface ?? null,
+    })),
+    witnessCallbacks: abi.witnessCallbacks,
+    storage: abi.storage,
+  };
+}
