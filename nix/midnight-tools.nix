@@ -10,8 +10,9 @@ let
     x86_64-linux = { platform = "x86_64-unknown-linux-musl"; sha256 = "e291b4bab4d4e857707008f8b1c25c2b8e0c843f6c737d0ee6c0d9ac69a6bbfb"; };
   };
   release = releases.${stdenv.hostPlatform.system} or (throw "Unsupported Midnight ZKIR platform");
-  protocol = builtins.fromJSON (builtins.readFile ../test/midnight_product/fixtures/protocol-v1.json);
-  profileTemplate = builtins.toFile "midnight-profile.json" (builtins.toJSON protocol.profile);
+  # The protocol also contains deliberately invalid Uint64-number examples,
+  # which Nix cannot parse. Select the profile with jq during the build.
+  profileTemplate = ../test/midnight_product/fixtures/protocol-v1.json;
 in stdenv.mkDerivation {
   pname = "cabol-midnight-tools";
   version = "2.1.0-compact-0.31.1";
@@ -38,7 +39,7 @@ in stdenv.mkDerivation {
       '{format:"cabol-midnight-installed-tools",version:1,path:$path,sha256:$sha256,zkirVersion:"2.1.0",serializerRevision:"b3551952593f44e82308ca4802bfb849453ea199"}' \
       > "$out/share/cabol/midnight/tools.json"
     jq --arg path "$out/bin/zkir" --arg sha256 "$zkir_digest" \
-      '.zkir.path=$path | .zkir.sha256=$sha256' ${profileTemplate} \
+      '.profile | .zkir.path=$path | .zkir.sha256=$sha256' ${profileTemplate} \
       > "$out/share/cabol/midnight/profiles/preprod.json"
     runHook postInstall
   '';

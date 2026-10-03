@@ -88,9 +88,9 @@ let file_sha256 path = guard(fun () ->
         loop Digestif.SHA256.empty))
 let unwrap = function Ok x -> x | Error e -> raise(Invalid e)
 
-(* Private raw output is used only for the version probe. Public execution
-   exposes identities and fixed diagnostics, so tool failures cannot echo seed,
-   witness or token values inherited from environment or command arguments. *)
+(* Raw stdout is private transport for version probes and the JSON bridge.
+   Normal tool execution exposes only identities and fixed diagnostics, so
+   failures cannot echo seed, witness or token values from argv/environment. *)
 let execute ?(on_diagnostic=fun _ -> ()) ?(stdin="") ?environment ~timeout_seconds ~executable ~args () = guard(fun () ->
     if not (Float.is_finite timeout_seconds) || timeout_seconds <= 0. || timeout_seconds > 86400. then fail "configuration-invalid" "Tool timeout must be in (0,86400]";
     check_path executable;
