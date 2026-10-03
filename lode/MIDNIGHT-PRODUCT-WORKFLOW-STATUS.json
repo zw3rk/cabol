@@ -504,5 +504,29 @@
     "exitCode": 124,
     "status": "inconclusive-timeout",
     "scope": "Evaluation only, no new compiler output or build qualification. Do not infer a source/timeout cause. Further Nix work scheduled after capacity hold."
+  },
+  "walletMetrics": {
+    "source": "b1edec7ba",
+    "handoff": "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json",
+    "status": "fresh independent review found cancellation and phase-accounting defects; raw verdict pending, no live measurement",
+    "authorTests": "14/14 mock tests; fresh reviewer pinned Node24.1 also14/14; independent probes found defects not covered by those tests",
+    "scope": "default-off developer instrumentation only; runtime unchanged. No cause/fix/measurement claim."
+  },
+  "walletMetricsMake": {
+    "target": "midnight-wallet-sync-metrics",
+    "red": "4/4 new guards failed missing target in0.572s",
+    "green": "4/4 pass5.121s; new4 plus existingMake6 all10 pass15.030s under60+10",
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 python3 -m unittest discover -s test/midnight_product/acceptance -p test_make*.py",
+    "outerSeconds": 210,
+    "operationMaxSeconds": 180,
+    "metricsDefault": "off",
+    "scope": "mock argument/env/deadline transport only; no wallet/SDK startup; existing tests untouched"
+  },
+  "qualifiedWalkthrough": {
+    "source": "2ab7f4278",
+    "handoff": "lode/midnight-product-work-orders/G-qualified-walkthrough-result.json",
+    "authorTests": "16/16 static tests, original12 AST-identical, source/REPORT byte-identical; captured native sourcecheck passes",
+    "status": "fresh independent review found missing profile in describe recipe; raw verdict pending, correct recipe before acceptance",
+    "visualQA": "unavailable; no bypass"
   }
 }
