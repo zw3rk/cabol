@@ -4,6 +4,7 @@ LOCKED_SURFACE_OCCURRENCE_TIMEOUT_SECONDS ?= 1800
 
 MIDNIGHT_BUILD_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180
+MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_RUNTIME_OUTPUT ?= build/midnight-product-runtime
 MIDNIGHT_COMPILER_OUTPUT ?= build/midnight-product-cabol
 MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS ?= 1800
@@ -28,9 +29,10 @@ export MIDNIGHT_ACCEPTANCE_OUTPUT_DIR MIDNIGHT_ACCEPTANCE_OUTPUT
 export MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE MIDNIGHT_ACCEPTANCE_DEVNET_EVIDENCE
 export MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG
 export MIDNIGHT_ACCEPTANCE_SCENARIOS MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS
-export MIDNIGHT_RUNTIME_OUTPUT MIDNIGHT_TEST_TIMEOUT_SECONDS
+export MIDNIGHT_RUNTIME_OUTPUT MIDNIGHT_TEST_TIMEOUT_SECONDS MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS
 
 .PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
+.PHONY: test-midnight-product-compatibility
 
 define run_midnight_acceptance
 	@test -n "$$MIDNIGHT_ACCEPTANCE_PROFILE" && test -n "$$MIDNIGHT_ACCEPTANCE_STATE_DIR" || { echo "Set MIDNIGHT_ACCEPTANCE_PROFILE and MIDNIGHT_ACCEPTANCE_STATE_DIR (outside a checkout)." >&2; exit 2; }
@@ -111,10 +113,16 @@ test-midnight-product: ## Run serialized offline product checks and installed SD
 	@$(MAKE) --no-print-directory test-midnight-product-unit
 	@$(MAKE) --no-print-directory test-midnight-product-installed
 
+test-midnight-product-compatibility: ## Run focused managed/replay/serializer, Cardano and asserted LSP compatibility gates
+	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/test_midnight.exe
+	@env -i PATH="$$PATH" timeout --kill-after=10s "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS" python3 scripts/test/midnight_product_compatibility.py --timeout "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS"
+	@env -i PATH="$$PATH" OUNIT_RUNNER=sequential timeout --kill-after=30s "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS" dune runtest -j1 --force test/integration test/lsp
+
 verify-midnight-product: ## Run serial unit/install/compatibility gates; live network gates remain explicit
 	@$(MAKE) --no-print-directory test-midnight-product-unit
 	@$(MAKE) --no-print-directory test-midnight-product-install
 	@$(MAKE) --no-print-directory test-midnight-product-sdk
+	@$(MAKE) --no-print-directory test-midnight-product-compatibility
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-midnight-cli-tokens
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-midnight-unlowered-guard
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-property-midnight
@@ -332,7 +340,7 @@ PROPERTY_SHRINK_LIMIT ?= 0
 PROPERTY_REPLAY_ROOT ?= $(CURDIR)/_build/property-replays
 PROPERTY_RUN_ID := $(shell date -u +%Y%m%dT%H%M%SZ)
 PROPERTY_REPLAY_DIR ?= $(PROPERTY_REPLAY_ROOT)/$(PROPERTY_RUN_ID)
-GENERATED_PROPERTY = dune exec test/property/test_generated_properties.exe --
+GENERATED_PROPERTY = dune exec -j1 test/property/test_generated_properties.exe --
 GENERATED_PROPERTY_BASE_FLAGS = --seed $(PROPERTY_SEED) --shrink-limit $(PROPERTY_SHRINK_LIMIT) --target $(PROPERTY_TARGET) --backend-mode $(PROPERTY_BACKEND)
 
 test-property: ## Run the fast deterministic property profile
@@ -374,13 +382,13 @@ test-property-midnight: ## Run Midnight artifact/privacy property checks and ret
 	@mkdir -p "$(PROPERTY_REPLAY_DIR)/proof-runner" "$(PROPERTY_REPLAY_DIR)/direct-comparison" "$(PROPERTY_REPLAY_DIR)/invalid"
 	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_MIDNIGHT_COUNT) --property midnight-proof-runner-replay-schema --replay-output "$(PROPERTY_REPLAY_DIR)/proof-runner"
 	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --property midnight-proof-runner-replay-file --replay-input "$(PROPERTY_REPLAY_DIR)/proof-runner"
-	@dune exec src/cabol.exe -- replay --replay-json "$(PROPERTY_REPLAY_DIR)/proof-runner"
+	@dune exec -j1 src/cabol.exe -- replay --replay-json "$(PROPERTY_REPLAY_DIR)/proof-runner"
 	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_DIRECT_COUNT) --property midnight-direct-comparison-machine-schema --replay-output "$(PROPERTY_REPLAY_DIR)/direct-comparison"
 	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --property midnight-direct-comparison-replay-file --replay-input "$(PROPERTY_REPLAY_DIR)/direct-comparison"
-	@dune exec src/cabol.exe -- replay --replay-json "$(PROPERTY_REPLAY_DIR)/direct-comparison"
+	@dune exec -j1 src/cabol.exe -- replay --replay-json "$(PROPERTY_REPLAY_DIR)/direct-comparison"
 	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_INVALID_COUNT) --property generated-model-invalid-replays --replay-output "$(PROPERTY_REPLAY_DIR)/invalid"
 	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --property generated-model-invalid-replay-file --replay-input "$(PROPERTY_REPLAY_DIR)/invalid"
-	@dune exec src/cabol.exe -- replay --replay-json "$(PROPERTY_REPLAY_DIR)/invalid"
+	@dune exec -j1 src/cabol.exe -- replay --replay-json "$(PROPERTY_REPLAY_DIR)/invalid"
 
 test-property-long: ## Run the high-count local/nightly property profile and retain replay files
 	@echo "Running long property profile..."
