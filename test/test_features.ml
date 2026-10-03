@@ -3,6 +3,7 @@
 open OUnit2
 open Cabol_cps.Cps_ast
 module Ast = Cabol_common.Ast
+module Uplc_ast = Cabol_uplc.Uplc_ast
 
 let rec count_primop target = function
   | TLocated (_, term) -> count_primop target term
@@ -636,6 +637,128 @@ MAIN.
 END CONTRACT FILLER-TXINFO-TIME.
 |}
 
+(* ------------------------------------------------------------------ *)
+(* M-C gap-closure codegen probes (WO-M-C): the arithmetic operators   *)
+(* reach the UPLC builtin layer.                                       *)
+(*                                                                     *)
+(* Each probe compiles a minimal contract through parse -> CPS ->      *)
+(* generate_validator_program_with_field_info (the direct codegen      *)
+(* entry) and walks the term for the expected builtin:                 *)
+(*   *  -> multiplyInteger   /  -> quotientInteger   MOD -> modInteger *)
+(* (Sign semantics and the zero-divisor fail-closed law are pinned on  *)
+(* the CEK in test_call_cps.ml; the parse-level checks are in          *)
+(* test_call_statement.ml.)                                            *)
+(* ------------------------------------------------------------------ *)
+
+let contains_builtin target term =
+  let rec walk = function
+    | Uplc_ast.TLocated (_, t) -> walk t
+    | Uplc_ast.Builtin b -> b = target
+    | Uplc_ast.Var _ | Uplc_ast.Constant _ | Uplc_ast.Error -> false
+    | Uplc_ast.Delay t | Uplc_ast.Force t -> walk t
+    | Uplc_ast.Lambda (_, t) -> walk t
+    | Uplc_ast.Apply (f, x) -> walk f || walk x
+  in
+  walk term
+
+let mc_codegen_builtin target computation =
+  let source =
+    Printf.sprintf
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MC-ARITH-CODEGEN.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 D-N PIC S9(18) USAGE COMP-5.
+   15 D-D PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    COMPUTE WS-OUT = %s.
+    ACCEPT.
+
+END CONTRACT MC-ARITH-CODEGEN.
+|}
+      computation
+  in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      let cps = Cabol_cps.Transform.transform_program ast in
+      let field_info = Cabol_cps.Field_analysis.collect_field_info ast in
+      let program =
+        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
+          field_info cps.params cps.body
+      in
+      assert_bool
+        (Printf.sprintf "COMPUTE WS-OUT = %s should emit the expected builtin"
+           computation)
+        (contains_builtin target program.term)
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+
+let test_mc_multiply_glyph_codegen _ =
+  mc_codegen_builtin Uplc_ast.MultiplyInteger "D-N * D-D"
+
+let test_mc_divide_glyph_codegen _ =
+  mc_codegen_builtin Uplc_ast.QuotientInteger "D-N / D-D"
+
+let test_mc_word_mod_codegen _ =
+  mc_codegen_builtin Uplc_ast.ModInteger "D-N MOD D-D"
+
+(* The word form must reach codegen from inside an IF condition too. *)
+let test_mc_word_mod_in_condition_codegen _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MC-MOD-COND.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 D-N PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF D-N MOD 2 IS NOT EQUAL TO 0
+       REJECT BECAUSE "odd"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT MC-MOD-COND.
+|}
+  in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      let cps = Cabol_cps.Transform.transform_program ast in
+      let field_info = Cabol_cps.Field_analysis.collect_field_info ast in
+      let program =
+        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
+          field_info cps.params cps.body
+      in
+      assert_bool "IF D-N MOD 2 condition should emit modInteger"
+        (contains_builtin Uplc_ast.ModInteger program.term)
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
@@ -665,6 +788,11 @@ let suite =
     >:: test_cps_optimizer_preserves_select_binding;
     "FILLER TxInfo still binds VALIDATE TIME-RANGE"
     >:: test_filler_txinfo_time_range_compiles;
+    "M-C multiply glyph emits multiplyInteger" >:: test_mc_multiply_glyph_codegen;
+    "M-C divide glyph emits quotientInteger" >:: test_mc_divide_glyph_codegen;
+    "M-C word MOD emits modInteger" >:: test_mc_word_mod_codegen;
+    "M-C word MOD in IF condition emits modInteger"
+    >:: test_mc_word_mod_in_condition_codegen;
   ]
 
 let () = run_test_tt_main suite
