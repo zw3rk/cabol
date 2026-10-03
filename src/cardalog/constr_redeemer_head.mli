@@ -13,6 +13,18 @@ val string_of_error : error -> string
 val schema_name : string
 (** The reserved relation name [constr_redeemer]. *)
 
+(* The route-owned located diagnostic codes CLOG-E2900..E2909, exposed for
+   the tests. *)
+val code_schema : string  (* CLOG-E2900 *)
+val code_first_goal : string  (* CLOG-E2901 *)
+val code_tag : string  (* CLOG-E2902 *)
+val code_fields : string  (* CLOG-E2903 *)
+val code_body : string  (* CLOG-E2904 *)
+val code_inventory : string  (* CLOG-E2905 *)
+val code_entry : string  (* CLOG-E2906 *)
+val code_external : string  (* CLOG-E2907 *)
+val code_validity_shape : string  (* CLOG-E2909 *)
+
 val is_constr_redeemer_port : Checked.program -> bool
 (** Does the checked program carry the route marker — a [constr_redeemer]
     declaration used by at least one clause? Without the marker the

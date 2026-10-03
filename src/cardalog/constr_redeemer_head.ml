@@ -294,7 +294,8 @@ let field_table (schema : schema) (arguments : Checked.term list) span :
 let field_index name table = List.assoc_opt name table
 
 (** Resolve the deadline operand of a validity comparison: an integer field
-    variable of this clause, or an integer literal. *)
+    variable of this clause, or an integer literal. [None] leaves the cause
+    to [validity_leg_error]. *)
 let deadline_operand table (term : Checked.term) =
   match variable_name term with
   | Some name -> (
@@ -302,6 +303,34 @@ let deadline_operand table (term : Checked.term) =
       | Some (_, Int_field) -> Some (`Field name)
       | _ -> Option.map (fun literal -> `Literal literal) (int_literal term))
   | None -> Option.map (fun literal -> `Literal literal) (int_literal term)
+
+(** The CLG-07 grounding refusal for a comparison deadline operand that is a
+    variable neither bound by the clause's redeemer pattern nor a literal.
+    The declarative checker does not schedule goals, so this route owns the
+    located grounding diagnostic. *)
+let validity_leg_error table (term : Checked.term) span =
+  let named_unbound =
+    match variable_name term with
+    | Some name -> (
+        match field_index name table with
+        | Some _ -> None
+        | None ->
+            if String.length name > 0 && name.[0] = '_' then None else Some (name, term.span))
+    | None -> None
+  in
+  match named_unbound with
+  | Some (name, operand_span) ->
+      error code_validity_shape operand_span
+        (Printf.sprintf
+           "comparison input variable `%s` is not ground before this goal: it \
+            is neither a redeemer field of this clause nor an integer literal \
+            (a field binds when the constr_redeemer goal consumes it; CLG-07 \
+            grounds before comparing)" name)
+  | None ->
+      error code_validity_shape span
+        "spell the validity leg as `tx_validity_lower(L), L >= Field` (or \
+         `Field <= L`); the deadline side is an integer redeemer field or an \
+         integer literal"
 
 let is_validity_variable validity_name (term : Checked.term) =
   match variable_name term with
@@ -355,39 +384,31 @@ let rec legs_of_goals table pending_validity (goals : Checked.goal list) :
           let right = comparison.right in
           let* leg =
             if is_validity_variable (Some name) left then
-              match
-                (deadline_operand table right, comparison.operator)
-              with
-              | Some (`Field field), Syntax.Greater_equal ->
-                  Ok
-                    (Validity_at_least_field
-                       { comparison_span = goal.span; field })
-              | Some (`Literal deadline), Syntax.Greater_equal ->
-                  Ok
-                    (Validity_at_least_literal
-                       { comparison_span = goal.span; deadline })
-              | _ ->
-                  error code_validity_shape comparison.span
-                    "spell the validity leg as `tx_validity_lower(L), L >= \
-                     Field` (or `Field <= L`); the deadline side is an integer \
-                     redeemer field or an integer literal"
+              if comparison.operator = Syntax.Greater_equal then
+                (match deadline_operand table right with
+                 | Some (`Field field) ->
+                     Ok (Validity_at_least_field { comparison_span = goal.span; field })
+                 | Some (`Literal deadline) ->
+                     Ok
+                       (Validity_at_least_literal
+                          { comparison_span = goal.span; deadline })
+                 | None -> validity_leg_error table right comparison.span)
+              else
+                error code_validity_shape comparison.span
+                  "the validity lower bound only raises the bar: spell `L >=                    Field` (or `Field <= L`), not `L <= Field`"
             else if is_validity_variable (Some name) right then
-              match
-                (deadline_operand table left, comparison.operator)
-              with
-              | Some (`Field field), Syntax.Less_equal ->
-                  Ok
-                    (Validity_at_least_field
-                       { comparison_span = goal.span; field })
-              | Some (`Literal deadline), Syntax.Less_equal ->
-                  Ok
-                    (Validity_at_least_literal
-                       { comparison_span = goal.span; deadline })
-              | _ ->
-                  error code_validity_shape comparison.span
-                    "spell the validity leg as `tx_validity_lower(L), L >= \
-                     Field` (or `Field <= L`); the deadline side is an integer \
-                     redeemer field or an integer literal"
+              if comparison.operator = Syntax.Less_equal then
+                (match deadline_operand table left with
+                 | Some (`Field field) ->
+                     Ok (Validity_at_least_field { comparison_span = goal.span; field })
+                 | Some (`Literal deadline) ->
+                     Ok
+                       (Validity_at_least_literal
+                          { comparison_span = goal.span; deadline })
+                 | None -> validity_leg_error table left comparison.span)
+              else
+                error code_validity_shape comparison.span
+                  "the validity lower bound only raises the bar: spell `L >=                    Field` (or `Field <= L`), not `Field >= L`"
             else
               error code_validity_shape goal.span
                 "the comparison after tx_validity_lower must pair its variable"
@@ -587,11 +608,9 @@ let build_plan ~(filename : string) (program : Checked.program) :
   in
   let uses_signer = List.exists clause_uses_tx_signatory clauses in
   let uses_validity = List.exists clause_uses_validity clauses in
-  let allowed =
-    [ schema_name; entry ]
-    @ (if uses_signer then [ "tx_signatory" ] else [])
-    @ (if uses_validity then [ "tx_validity_lower" ] else [])
-  in
+  (* The two external relations are boilerplate: they may be declared even
+     when no clause consumes them, but nothing else may be declared. *)
+  let allowed = [ schema_name; entry; "tx_signatory"; "tx_validity_lower" ] in
   let* () =
     let extras =
       List.filter (fun name -> not (List.mem name allowed))
@@ -602,10 +621,9 @@ let build_plan ~(filename : string) (program : Checked.program) :
       error code_inventory (default_span filename)
         (Printf.sprintf
            "unrelated predicate declaration `%s` in the constr_redeemer route \
-            (allowed: the constr_redeemer schema, the entry predicate%s%s)"
-           (List.hd extras)
-           (if uses_signer then ", tx_signatory" else "")
-           (if uses_validity then ", tx_validity_lower" else ""))
+            (allowed: the constr_redeemer schema, the entry predicate, \
+            tx_signatory, tx_validity_lower)"
+           (List.hd extras))
   in
   let* () =
     if
@@ -675,17 +693,20 @@ let fragment_of_clause ~scope (clause : clause) :
       ~site:
         (site (Printf.sprintf "rl_c%d_finish" clause_index) clause.rule_span)
   in
-  let field_binder ~index =
-    Fragment.redeemer_field_binder ~scope
-      ~site:
-        (site
-           (Printf.sprintf "rl_c%d_field%d" clause_index index)
-           clause.rule_span)
-      ~index
+  (* The binder for field [index] is derived from the SAME site the
+     projection passes to [with_redeemer_field]: the backend reserves and
+     binds the name at that exact site, so a pre-computed binder under a
+     different site would dangle as a free CPS variable. *)
+  let projection_site_of index =
+    site
+      (Printf.sprintf "rl_c%d_project%d" clause_index index)
+      clause.rule_span
   in
   let field_binder_of name =
     match field_index_of clause name with
-    | Some index -> field_binder ~index
+    | Some index ->
+        Fragment.redeemer_field_binder ~scope ~site:(projection_site_of index)
+          ~index
     | None -> invalid_arg "constr_redeemer: field name lost from its clause"
   in
   let post_legs acc legs =
@@ -749,10 +770,7 @@ let fragment_of_clause ~scope (clause : clause) :
       in
       Fragment.with_redeemer_field ~purpose:Fragment.Guard_spending ~scope
         ~context_var:"ctx" ~index ~element
-        ~site:
-          (site
-             (Printf.sprintf "rl_c%d_project%d" clause_index index)
-             clause.rule_span)
+        ~site:(projection_site_of index)
         ~reject:
           (Printf.sprintf
              "%s: redeemer field %d does not decode at its declared schema \

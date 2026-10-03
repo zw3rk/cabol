@@ -508,3 +508,12 @@
    ../../test/family/frozen_semantic_cases.json
    (glob_files ../../examples/family/contracts/*/cardalog/*.clog))
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; R-L (gap-closure 2026-10-03) — constr_redeemer redeemer-payload clause
+; schema: check-positive head shapes, the semantic eval matrix, located
+; diagnostics, and the unmarked-program regression.
+(test
+ (name test_constr_redeemer_head)
+ (modules test_constr_redeemer_head)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.uplc ounit2 str zarith)
+ (package cabol))
