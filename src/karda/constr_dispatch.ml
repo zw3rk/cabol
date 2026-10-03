@@ -23,6 +23,14 @@ type field = {
   reject : string;
 }
 
+(** The non-redeemer side of a [Payload_eq]. Element agreement against the
+    redeemer field is checked by the plan builder ({!Constr_case_impl});
+    lowering trusts it the way it trusts every op index. *)
+type payload_operand =
+  | Datum_field of field
+  | Int_literal of int
+  | Bytes_literal of bytes
+
 type op =
   | Signer_bound of { field : field; site : site; reject : string }
   | Validity_ge of { field : field; site : site; reject : string }
@@ -36,6 +44,14 @@ type op =
   | Sha256_eq of {
       preimage : field; (* redeemer field *)
       digest : field; (* datum field *)
+      site : site;
+      reject : string;
+    }
+  | Payload_eq of {
+      redeemer : field;
+          (** Exactly one side of the comparison is the redeemer payload
+              bind; the source's operand order is normalized away here. *)
+      operand : payload_operand;
       site : site;
       reject : string;
     }
@@ -152,6 +168,41 @@ let rec lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success =
       in
       F.sha2_256_bound_equals ~scope ~context_var ~preimage_var ~digest_var
         ~site ~reject ~success:inner
+  | Payload_eq { redeemer; operand; site; reject } :: rest ->
+      let* inner =
+        lower_ops ~scope ~context_var ~redeemer_binders ~datum_binders success
+          rest
+      in
+      let left_var =
+        binder_of ~role:"redeemer" ~index:redeemer.index redeemer_binders
+      in
+      (* The element agreement between [redeemer] and [operand] is a plan
+         invariant owned by the builder; a miss here is the same class of
+         internal breakage as an unbound op index (DEF-J-05), not a source
+         diagnostic. *)
+      match (redeemer.element, operand) with
+      | Datum_int, Datum_field other ->
+          let right_var =
+            binder_of ~role:"datum" ~index:other.index datum_binders
+          in
+          F.bound_int_equal ~scope ~context_var ~left_var
+            ~right:(`Bound right_var) ~site ~reject ~success:inner
+      | Datum_int, Int_literal n ->
+          F.bound_int_equal ~scope ~context_var ~left_var ~right:(`Literal n)
+            ~site ~reject ~success:inner
+      | Datum_bytes, Datum_field other ->
+          let right_var =
+            binder_of ~role:"datum" ~index:other.index datum_binders
+          in
+          F.bound_bytes_equal ~scope ~context_var ~left_var
+            ~right:(`Bound right_var) ~site ~reject ~success:inner
+      | Datum_bytes, Bytes_literal b ->
+          F.bound_bytes_equal ~scope ~context_var ~left_var
+            ~right:(`Literal b) ~site ~reject ~success:inner
+      | (Datum_int, Bytes_literal _ | Datum_bytes, Int_literal _) ->
+          invalid_arg
+            "karda constr-dispatch: Payload_eq operand element disagrees with \
+             the redeemer field element (internal plan invariant broken)"
 
 let rec bind_redeemer_fields ~scope ~context_var ~purpose fields body =
   match fields with
@@ -187,7 +238,9 @@ let datum_fields_used (arm : arm) =
           add acc field
       | Paid_bound { beneficiary; minimum; _ } ->
           add (add acc beneficiary) minimum
-      | Sha256_eq { digest; _ } -> add acc digest)
+      | Sha256_eq { digest; _ } -> add acc digest
+      | Payload_eq { operand = Datum_field f; _ } -> add acc f
+      | Payload_eq { operand = Int_literal _ | Bytes_literal _; _ } -> acc)
     [] arm.ops
   |> List.sort (fun (a : field) b -> compare a.index b.index)
 
