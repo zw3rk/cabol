@@ -259,7 +259,7 @@ let test_reference_executor_external_typed_witness _ =
           assert_equal Z.zero fixture_index;
           assert_equal (redeemer_row result.E.cardano_analysis).R.id row_id
       | E.Source_fact _ | E.External_signatory _ | E.Negative_absence _
-      | E.Rule_application _ ->
+      | E.Rule_application _ | E.Computed_sum _ ->
           assert_failure "redeemer proof was not generic External_typed")
   | Ok _ -> assert_failure "expected one selected rule witness"
 

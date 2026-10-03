@@ -195,8 +195,8 @@ let baseline_interfaces =
     ("bounded_auth_plan.mli", "d9863f224156881010c892b8f16c81ee");
     ("cardalog.mli", "a1a9dd061712de8815e15596cc03f2b1");
     ("cardalog_tooling.mli", "68017ace7d92c2ecbb31223b3dc8b602");
-    ("cardano_relations.mli", "35c5b91ecbd84373e85780a610bc69f5");
-    ("checked.mli", "f1cd809dc174f38f7b40fca6ad84aa33");
+    ("cardano_relations.mli", "9ab3d030e872451a4459a5875894a711");
+    ("checked.mli", "74ed10e59e8de16679f554f5d0567b4d");
     ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
     ("fc01_live_cps.mli", "143a78aaf4b94f830860472962930dea");
     ("fc01_live_plan.mli", "724adfc0aeedf0cf0380a7b7c9a71c73");
@@ -280,8 +280,8 @@ let baseline_inferred_interfaces =
     ("planner_schedule.ml", "2e45338948a2cd0cb117622c6342b107");
     ("planner_types.ml", "499777f7697077d827534032d6146d06");
     ("reference_aggregate.ml", "8e1f99c508d652d2137c235d19eafaba");
-    ("reference_runtime.ml", "34ce55c80fe9f92c482ceba67a56242d");
-    ("reference_types.ml", "144e87834321ac3681ebc56ef4420e8e");
+    ("reference_runtime.ml", "a4f3e2bdbff990844b20f7d0bc4a2525");
+    ("reference_types.ml", "7749854305f45c40d0edbee7dc25ec89");
     ("relcore.ml", "63f391e4fbf5490cec91aaf0e018a581");
     ("residual_sc.ml", "647050cf74d7fb4e3a33575977965bbe");
     ("residual_sc_narrowing.ml", "53b626daa1c6be3d44e27841c830a2d2");

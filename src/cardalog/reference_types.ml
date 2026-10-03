@@ -38,6 +38,17 @@ type proof =
       rule_span : Syntax.span;
       goals : goal_witness list;
     }
+  (* V-L (gap-closure 2026-10-03): provenance of a computed summed-asset
+     row. The row is not fixture-materialized; it is derived at call time
+     by summing the enumeration table over the ground key, so its
+     provenance names the summing relation, the enumeration it walked, the
+     key, and the total. *)
+  | Computed_sum of {
+      relation : string;
+      enumeration : string;
+      key : Fact_catalog.tuple;
+      total : Z.t;
+    }
 
 and goal_witness = {
   scheduled_index : int;
@@ -83,7 +94,16 @@ type row = {
 type relation = {
   declaration : Checked.declaration;
   rows : row list;
+  (* V-L: a computed relation carries no extensional rows; its solutions
+     are derived at call time from the named enumeration relation.
+     [Computed_sum_assets enumeration] yields exactly one det solution per
+     ground key: the sum of that enumeration's quantities for the key, with
+     absent assets totaling zero (fail-closed law: the enumeration table
+     itself was fail-closed materialized). *)
+  computed : computed_semantics option;
 }
+
+and computed_semantics = Computed_sum_assets of string
 
 type semantic_status = Supported | Deferred
 

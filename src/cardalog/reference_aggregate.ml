@@ -167,6 +167,12 @@ let observed_ordinary_call relations (scheduled : Planner.scheduled_goal)
           "ordinary goal in Count rule refers to a missing relation"
   in
   let* key = goal_in_key substitution scheduled.goal relation.declaration in
+  let* candidate_rows =
+    match relation.computed with
+    | Some _ ->
+        Runtime.computed_sum_rows relations relation scheduled.goal substitution
+    | None -> Ok relation.rows
+  in
   let rec count_matches count = function
     | [] -> Ok count
     | (row : Runtime.row) :: rows ->
@@ -176,7 +182,11 @@ let observed_ordinary_call relations (scheduled : Planner.scheduled_goal)
         in
         count_matches count rows
   in
-  let* match_count = count_matches Z.zero relation.rows in
+  let* match_count =
+    match relation.computed with
+    | Some _ -> Ok Z.one
+    | None -> count_matches Z.zero candidate_rows
+  in
   let passed = determinism_passes relation.declaration.determinism match_count in
   let check =
     {
@@ -252,6 +262,16 @@ let validate_evidence analysis
       error "CLOG-E2617" scheduled.goal.atom.span
         "Count evidence declaration or multiplicity does not match runtime relation"
   in
+  let* () =
+    match relation.computed with
+    | Some _ ->
+        error "CLOG-E2617" scheduled.goal.atom.span
+          (Printf.sprintf
+             "computed relation `%s` is not a Count aggregate target; it \
+              already yields its own exactly-one det solution"
+             relation.declaration.name)
+    | None -> Ok ()
+  in
   let* predicate_plan =
     match Runtime.plan_for analysis evidence.counted_relation with
     | Some predicate -> Ok predicate
@@ -305,7 +325,7 @@ let validate_evidence analysis
                  match row.proof with
                  | Rule_application _ -> true
                  | Source_fact _ | External_signatory _ | External_typed _
-                 | Negative_absence _ -> false)
+                 | Negative_absence _ | Computed_sum _ -> false)
                relation.rows
   then
     error "CLOG-E2619" scheduled.goal.atom.span
@@ -406,7 +426,9 @@ let validate_sum_row_origin span relation_name (row : Runtime.row) =
     | External_typed { relation; row_id; _ } ->
         String.equal relation relation_name && String.equal row_id row.id
     | Rule_application { predicate; _ } -> String.equal predicate relation_name
-    | Negative_absence _ -> false
+    (* V-L: computed rows never extend a relation's rows, so a computed
+       proof here would be forged evidence. *)
+    | Negative_absence _ | Computed_sum _ -> false
   in
   if String.equal row.predicate relation_name && valid_proof then Ok ()
   else
@@ -566,6 +588,16 @@ let validate_sum_evidence analysis
       "Sum evidence does not match the authoritative declaration or predicate plan"
   in
   let* () =
+    match relation.computed with
+    | Some _ ->
+        error "CLOG-E2617" scheduled.goal.atom.span
+          (Printf.sprintf
+             "computed relation `%s` is not a Sum aggregate target; it \
+              already yields its own summed det solution"
+             relation.declaration.name)
+    | None -> Ok ()
+  in
+  let* () =
     match result.source with
     | Syntax.Variable name when String.equal name evidence.result_name
       && not (String.equal name value_name) -> Ok ()
@@ -604,7 +636,7 @@ let validate_sum_evidence analysis
           (fun (row : Runtime.row) ->
             match row.proof with Rule_application _ -> true
             | Source_fact _ | External_signatory _ | External_typed _
-            | Negative_absence _ -> false)
+            | Negative_absence _ | Computed_sum _ -> false)
           relation.rows
   then error "CLOG-E2619" scheduled.goal.atom.span
       "derived Bag Sum targets are outside the planner-certified subset"
@@ -682,6 +714,13 @@ let run_goal relations analysis
             let* relation, _, check =
               observed_ordinary_call relations scheduled substitution
             in
+            let* candidate_rows =
+              match relation.computed with
+              | Some _ ->
+                  Runtime.computed_sum_rows relations relation scheduled.goal
+                    substitution
+              | None -> Ok relation.rows
+            in
             let rec rows_for acc = function
               | [] -> Ok (List.rev acc)
               | (row : Runtime.row) :: rows ->
@@ -711,7 +750,7 @@ let run_goal relations analysis
                         ((next_substitution, witness :: witnesses) :: acc)
                         rows)
             in
-            let* matched = rows_for [] relation.rows in
+            let* matched = rows_for [] candidate_rows in
             states_for (List.rev_append matched acc) (check :: checks) remaining
       in
       let* states, checks, call_checks, comparisons = states_for [] [] states in

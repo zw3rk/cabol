@@ -58,7 +58,10 @@ let test_external_lookup_and_proof _ =
       match row.proof with
       | E.External_signatory { fixture_index; _ } ->
           assert_bool "external index is exact" (Z.geq fixture_index Z.zero)
-      | E.Source_fact _ | E.External_typed _ | E.Negative_absence _ | E.Rule_application _ ->
+      | E.Computed_sum _ ->
+          assert_failure "external lookup returned a computed proof"
+      | E.Source_fact _ | E.External_typed _ | E.Negative_absence _
+      | E.Rule_application _ ->
           assert_failure "external lookup returned a source proof")
     rows
 
@@ -229,10 +232,12 @@ let test_negation_witness_and_planner_reordering _ =
                     (List.map (fun (row : E.row) -> row.id) (relation first "blocked").rows)
                     inspected_row_ids
               | E.Source_fact _ | E.External_signatory _ | E.External_typed _
-              | E.Rule_application _ -> assert_failure "absence witness was not explicit")
+              | E.Rule_application _ | E.Computed_sum _ ->
+                assert_failure "absence witness was not explicit")
           | _ -> assert_failure "safe proof has the wrong witness count")
       | E.Source_fact _ | E.External_signatory _ | E.External_typed _
-      | E.Negative_absence _ -> assert_failure "safe row lacks a rule proof")
+      | E.Negative_absence _ | E.Computed_sum _ ->
+        assert_failure "safe row lacks a rule proof")
   | rows -> assert_failure (Printf.sprintf "expected one safe row, found %d" (List.length rows))
 
 let rec json_negative_absence = function
@@ -354,7 +359,8 @@ let test_negation_empty_and_typed_ground_membership _ =
                 (List.map (fun (row : E.row) -> row.id) (relation result "pair").rows)
                 inspected_row_ids
           | E.Source_fact _ | E.External_signatory _ | E.External_typed _
-          | E.Rule_application _ -> assert_failure "typed absence witness missing")
+          | E.Rule_application _ | E.Computed_sum _ ->
+            assert_failure "typed absence witness missing")
       | _ -> assert_failure "typed safe proof has the wrong shape")
   | _ -> assert_failure "typed safe row missing");
   (match (relation result "empty_safe").rows with
@@ -365,7 +371,8 @@ let test_negation_empty_and_typed_ground_membership _ =
           | E.Negative_absence { inspected_row_ids = []; _ } -> ()
           | E.Negative_absence _ -> assert_failure "empty relation inspected unexpected rows"
           | E.Source_fact _ | E.External_signatory _ | E.External_typed _
-          | E.Rule_application _ -> assert_failure "empty absence witness missing")
+          | E.Rule_application _ | E.Computed_sum _ ->
+            assert_failure "empty absence witness missing")
       | _ -> assert_failure "empty relation proof has the wrong shape")
   | _ -> assert_failure "empty relation witness row missing")
 
@@ -506,10 +513,11 @@ let test_signatory_consumer_rule _ =
               assert_equal 0 goal.source_index;
               (match goal.proof with
               | E.External_signatory _ -> ()
-              | E.Source_fact _ | E.External_typed _ | E.Negative_absence _ | E.Rule_application _ ->
-                  assert_failure "signer witness is not externally proven")
+              | E.Source_fact _ | E.External_typed _ | E.Negative_absence _
+              | E.Rule_application _ | E.Computed_sum _ ->
+                assert_failure "signer witness is not externally proven")
           | _ -> assert_failure "signer rule has the wrong witness count")
-      | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ ->
+      | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ | E.Computed_sum _ ->
           assert_failure "signer row is not rule-derived")
     signer.rows
 
@@ -534,8 +542,9 @@ let test_planner_order_drives_execution _ =
       assert_equal [ 1; 0 ] (List.map (fun goal -> goal.E.source_index) goals);
       assert_equal [ "produce"; "consume" ]
         (List.map (fun (goal : E.goal_witness) -> goal.predicate) goals)
-  | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ ->
-      assert_failure "result row did not use its rule proof")
+  | E.Source_fact _ | E.External_signatory _ | E.External_typed _
+  | E.Negative_absence _ | E.Computed_sum _ ->
+    assert_failure "result row did not use its rule proof")
   | _ -> assert_failure "result relation has the wrong row count"
 
 let test_exact_tagged_values_do_not_collide _ =
@@ -588,8 +597,9 @@ let test_identical_rules_retain_one_primary_and_one_discard _ =
       (match goals with
       | [ goal ] -> assert_equal "seed" goal.predicate
       | _ -> assert_failure "primary proof has the wrong witness count")
-  | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ ->
-      assert_failure "primary proof was not the first rule proof");
+  | E.Source_fact _ | E.External_signatory _ | E.External_typed _
+  | E.Negative_absence _ | E.Computed_sum _ ->
+    assert_failure "primary proof was not the first rule proof");
   assert_equal (E.explain first) (E.explain second);
   assert_equal 1
     (List.length
@@ -650,10 +660,11 @@ let test_multiple_rules_and_provenance _ =
               | [ goal ] ->
                   (match goal.proof with
                   | E.Source_fact _ -> ()
-                  | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ | E.Rule_application _ ->
-                      assert_failure "derived provenance was not source fact")
+                  | E.External_signatory _ | E.External_typed _ | E.Negative_absence _
+                  | E.Rule_application _ | E.Computed_sum _ ->
+                    assert_failure "derived provenance was not source fact")
               | _ -> assert_failure "derived rule has the wrong witness count")
-          | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ ->
+          | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ | E.Computed_sum _ ->
               assert_failure "derived relation row has no rule proof")
         rows)
     [ "left"; "right" ]
@@ -1201,10 +1212,11 @@ let test_fixed_point_consumer_waits_for_producer _ =
                   assert_equal "source" producer_goal.predicate;
                   (match producer_goal.proof with
                   | E.Source_fact _ -> ()
-                  | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ | E.Rule_application _ ->
-                      assert_failure "producer proof did not reach the source fact")
+                  | E.External_signatory _ | E.External_typed _ | E.Negative_absence _
+                  | E.Rule_application _ | E.Computed_sum _ ->
+                    assert_failure "producer proof did not reach the source fact")
               | _ -> assert_failure "producer witness is missing")
-          | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ ->
+          | E.Source_fact _ | E.External_signatory _ | E.External_typed _ | E.Negative_absence _ | E.Computed_sum _ ->
               assert_failure "consumer witness was not producer-derived")
       | _ -> assert_failure "consumer witness is missing")
   | _ -> assert_failure "fixed-point consumer row or proof is missing"
