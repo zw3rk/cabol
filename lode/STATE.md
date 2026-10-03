@@ -207,7 +207,11 @@ replay inputs are byte-identical to the qualified `cd9c65c6e` scope. Devnet, sou
 that cutoff. The original campaign then advanced to captured `678d6bbb2`;
 candidate `a83b9c44c` includes those changes, with 12 compiler-fileset paths
 changed and a linked parser diagnostic-location correction. It needs a new
-native compiler and prerequisite chain. C07 now has 17 registered cases;
+native compiler and prerequisite chain at that cutoff. The new exact `wq`
+compiler now passes its native build, 11 installed checks, 12 offline steps,
+six SDK composition checks, 18 replay steps with three proofs, and the fresh
+42-step devnet cycle with five distinct confirmed transactions, nine reads
+and three later status/resume observations. C07 now has 17 registered cases;
 OX-D03 remains 10. Runtime, tools and protocol inputs are unchanged. The
 existing `09gd` results retain their `cd9`/captured-`488` scope.
 

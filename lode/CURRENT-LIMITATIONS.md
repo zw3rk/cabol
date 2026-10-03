@@ -23,9 +23,10 @@ build timeout is preserved; its cause remains unknown. The earlier 42-step
 devnet cycle and five confirmed transactions qualify the older installed
 compiler. The original campaign subsequently advanced to captured
 `678d6bbb2`. Its prepared merge changes 12 compiler-fileset source paths,
-including parser diagnostic locations, so the new source needs fresh native
-and installed prerequisite qualification. Existing results retain their exact
-older source scope. Devnet, compatibility and preprod gates remain pending.
+including parser diagnostic locations. Its new native, installed, offline,
+SDK, replay and devnet gates now pass, as recorded above. Existing results
+retain their exact older source scope. Compatibility and preprod gates remain
+pending.
 Mainnet is unqualified and rejected by the supported profiles.
 
 That captured upstream merge also removed 66 existing AdaBasic test

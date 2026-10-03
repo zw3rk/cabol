@@ -16,7 +16,8 @@
       "This continuation: final sourceguard independentlyACCEPTED/integrated/rootMake24PASS; new native derivation evaluated641files exact; pipeline numeric interpretation ACCEPTED and narrow inner-timer writer dispatched.",
       "Fresh captured678 compiler native build80127 terminalPASS, immutablewq output; newMake3 and unchanged13 source guardsPASS. Inner helper review found a final-duration numeric defect; isolated additive repair is running. No current proof/live or wallet completion claim.",
       "Fresh captured678 installed11/offline12/SDK6/replay18 with3realproofs allPASS; new22Node/3Makecentral targetPASS after independentlyaccepted clock fix integration. Currentnewcompiler devnet61316 nowLIVE.",
-      "Currentcaptured678 exactwq devnet61316 terminalPASS:42steps5distinctconfirmedtransactions9reads3laterstatus/resume; no preprod/mainnet qualification."
+      "Currentcaptured678 exactwq devnet61316 terminalPASS:42steps5distinctconfirmedtransactions9reads3laterstatus/resume; no preprod/mainnet qualification.",
+      "Fresh inner-helper three-stream read-only observation17134 started under reviewedbelow40 preflight at executionHeadb5; currentdevnet and all native prerequisite gates alreadyterminalPASS."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -783,18 +784,18 @@
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
     "latestFiveMinuteLoad": 31.8759765625,
-    "heavyRunning": false,
-    "nextHeavy": "At below40preflight: fresh accepted inner-helper measurement, full81acceptance/full195Node and currentsource/compatibility/legacy/property gates serially.",
+    "heavyRunning": true,
+    "nextHeavy": "After owned wallet observation17134 terminal and below40 capacity preflight: full81acceptance/full195Node and current source/compatibility/legacy/property gates serially.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
-    "status": "native-build-pass-installed-prerequisites-pending",
+    "status": "native-installed-offline-sdk-replay-devnet-qualified",
     "candidate": "a83b9c44c56d29d066a990a78eb09779717add77",
     "original": "678d6bbb2ff4495ca927bf784960ac5e96821786",
     "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-second.json",
     "recordSha256": "7a237ed46aafa5e737487bd0d53ae9705310d190bfdcd47dd70e4ce19dbfe4b0",
     "compilerSourcePathsChanged": 12,
-    "newNativeRequired": true,
+    "newNativeRequired": false,
     "runtimeUnchanged": true,
     "readOnlyAgent": "/root/refresh_integration_source_second",
     "registrationFixAgent": "/root/fix_adabasic_registration_preservation",
@@ -817,7 +818,8 @@
       "exitCode": 0,
       "candidateAtLaunch": "d9a560b342931e928188ba52fb27308b25a5bd6f",
       "scope": "Current captured source native build only. Fresh installed, offline, SDK, proof, chain and compatibility gates remain pending. Older qualified results keep their prior compiler identity."
-    }
+    },
+    "newNativeSatisfiedBy": 80127
   },
   "registrationPreservation": {
     "workOrder": "lode/midnight-product-work-orders/H-adabasic-registration-preservation.json",
@@ -900,6 +902,17 @@
       "reviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-WRAPPER-1.json",
       "reviewSha256": "42ae93ff17648e7e19757bcf5d19512a4d9feb14084668d9b843b9082f936dc5",
       "independentChecks": 254
+    },
+    "actualMeasurement": {
+      "status": "running",
+      "executionSourceHead": "b5a6603d05a2e5b3a19cbd743517bb01adf4b821",
+      "ownedExecSession": 17134,
+      "ownedGroup": 83911,
+      "operationSeconds": 180,
+      "outerSeconds": 210,
+      "controllerEmergencyCapSeconds": 240,
+      "loadPreflight": "New reviewed wrapper enforces five-minute load below40 before file creation/process spawn; exact launch value was not printed or captured.",
+      "scope": "Fresh read-only all-three preprod wallet synchronization with three default-off numeric streams. No proof,balance,sign,funding,submission or performance-fix claim."
     }
   },
   "captured678InstalledProof": {
