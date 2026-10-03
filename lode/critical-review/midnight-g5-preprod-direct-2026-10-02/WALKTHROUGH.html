@@ -386,11 +386,13 @@ separately from the build output. Deployment initializes the contract, balances 
 transaction, submits it, and waits for confirmation. Wallet balancing can need proofs; deployment
 itself has no POST/CLEAR circuit proof.</p>
 <p>You can inspect the ABI without opening private providers:</p>
-<pre data-language="bash" id="describe-command"><code>cabol contract &quot;$BOARD_ADDRESS&quot; --describe --package &quot;$BOARD_BUNDLE&quot;
+<pre data-language="bash" id="describe-command"><code>cabol contract &quot;$BOARD_ADDRESS&quot; --describe --package &quot;$BOARD_BUNDLE&quot; --profile board-profile.json
 </code></pre>
-<p>Description is offline and does not require a wallet, witnesses, or prover. A supplied package is
-also required when the address has no local registry binding. Keep the original bundle: its digest
-and verifier keys must match the deployed contract.</p>
+<p>Description is offline and does not require a wallet, witnesses, or prover. The native CLI still
+selects a profile and checks that its network matches the bundle. Pass the same
+<code>board-profile.json</code>; compile and deploy do not make that profile active for later commands.
+A supplied package is also required when the address has no local registry binding. Keep the original
+bundle: its digest and verifier keys must match the deployed contract.</p>
 
 <h2 id="interact">4. Post, read, and clear</h2>
 <p>Use the same profile, wallet, state directory, and witness configuration for every write.

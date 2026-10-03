@@ -33,7 +33,7 @@ cabol check "$BOARD_BUNDLE"
 BOARD_ADDRESS=$(cabol deploy "$BOARD_BUNDLE" --profile board-profile.json \
   --witness-config board-witnesses.json --timeout 1800) || exit $?
 printf '%s\n' "$BOARD_ADDRESS"
-cabol contract "$BOARD_ADDRESS" --describe --package "$BOARD_BUNDLE"
+cabol contract "$BOARD_ADDRESS" --describe --package "$BOARD_BUNDLE" --profile board-profile.json
 cabol contract "$BOARD_ADDRESS" POST-MESSAGE "HELLO FROM CABOL" \
   --profile board-profile.json --witness-config board-witnesses.json --timeout 1800
 cabol contract "$BOARD_ADDRESS" --read --profile board-profile.json
@@ -49,9 +49,12 @@ storage password across sessions. Witness initialization creates the author
 secret once using the runtime's secure random source; later processes reuse
 that encrypted state. It is separate from the wallet seed.
 
-`--describe` is offline. `--read` queries the indexer and returns lossless
-JSON with typed ledger values. Neither opens private providers. POST and
-CLEAR use SDK execution, witnesses, proving, balancing, signing, submission,
+`--describe` is offline, but the native CLI still selects a profile and checks
+that its network matches the bundle. Pass the same `board-profile.json`; the
+profile from a prior compile or deploy is not selected automatically.
+`--read` queries the indexer and returns lossless JSON with typed ledger values.
+Neither opens private providers. POST and CLEAR use SDK execution, witnesses,
+proving, balancing, signing, submission,
 and confirmation. Successful source/package checks do not prove chain
 acceptance. If a write times out, use `cabol transaction OPERATION-ID status`
 or `resume` with the same profile and state directory; resume reconciles the

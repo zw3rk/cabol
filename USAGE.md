@@ -84,7 +84,7 @@ cabol check "$BOARD_BUNDLE"
 BOARD_ADDRESS=$(cabol deploy "$BOARD_BUNDLE" --profile board-profile.json \
   --witness-config board-witnesses.json --timeout 1800) || exit $?
 printf '%s\n' "$BOARD_ADDRESS"
-cabol contract "$BOARD_ADDRESS" --describe --package "$BOARD_BUNDLE"
+cabol contract "$BOARD_ADDRESS" --describe --package "$BOARD_BUNDLE" --profile board-profile.json
 cabol contract "$BOARD_ADDRESS" POST-MESSAGE "HELLO FROM CABOL" \
   --profile board-profile.json --witness-config board-witnesses.json --timeout 1800
 cabol contract "$BOARD_ADDRESS" --read --profile board-profile.json
@@ -97,6 +97,9 @@ Keep the same profile, wallet identity, encrypted state directory, password,
 and bundle across CLI processes. POST produces occupied status and a public
 message; CLEAR restores the initial ledger values. Check each write's result
 before proceeding. `--read` returns lossless typed JSON, not decoded text.
+Offline `--describe` still selects a profile through the native CLI. Pass the
+same `board-profile.json` so its network matches the bundle; a prior compile
+or deploy does not persist that selection for later commands.
 
 The supported command grammar is:
 

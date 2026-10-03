@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -204,6 +205,33 @@ assert.throws(() => validateProfile({ profile: wrong, requireWallet: true }),
             markdown = (ROOT / filename).read_text()
             for name in required:
                 self.assertIn(self.page.blocks[name].strip(), markdown, filename)
+
+    def test_describe_recipes_select_matching_profile(self):
+        commands = [('WALKTHROUGH.html', self.page.blocks['describe-command'])]
+        for filename in ['USAGE.md', 'docs/DEPLOYMENT.md']:
+            snippets = re.findall(r'```bash\n(.*?)\n```',
+                                  (ROOT / filename).read_text(), re.S)
+            matches = [line for snippet in snippets for line in snippet.splitlines()
+                       if line.startswith('cabol contract ') and '--describe' in line]
+            self.assertEqual(len(matches), 1, filename)
+            commands.append((filename, matches[0]))
+
+        def has_board_profile(tokens):
+            return tokens.count('--profile') == 1 and any(
+                tokens[i:i + 2] == ['--profile', 'board-profile.json']
+                for i in range(len(tokens)))
+
+        for filename, command in commands:
+            with self.subTest(document=filename):
+                tokens = shlex.split(command)
+                omitted = list(tokens)
+                if '--profile' in omitted:
+                    index = omitted.index('--profile')
+                    del omitted[index:index + 2]
+                self.assertFalse(has_board_profile(omitted), 'missing-profile control')
+                self.assertTrue(has_board_profile(
+                    omitted + ['--profile', 'board-profile.json']), 'correct-profile control')
+                self.assertTrue(has_board_profile(tokens), 'published describe selects devnet profile')
 
     @unittest.skipUnless(NODE, 'Node is unavailable for JavaScript syntax checks')
     def test_javascript_syntax(self):
