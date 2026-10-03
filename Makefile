@@ -6,8 +6,42 @@ MIDNIGHT_BUILD_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180
 MIDNIGHT_RUNTIME_OUTPUT ?= build/midnight-product-runtime
 MIDNIGHT_COMPILER_OUTPUT ?= build/midnight-product-cabol
+MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS ?= 1800
+MIDNIGHT_ACCEPTANCE_TOTAL_TIMEOUT_SECONDS ?= 14400
+MIDNIGHT_ACCEPTANCE_NETWORK ?= devnet
+MIDNIGHT_ACCEPTANCE_INSTALLED_CLI ?= $(MIDNIGHT_COMPILER_OUTPUT)/bin/cabol
+MIDNIGHT_ACCEPTANCE_BOARD_SOURCE ?= $(CURDIR)/examples/midnight/privacy_bulletin_board.cabol
+MIDNIGHT_ACCEPTANCE_SCALAR_SOURCE ?= $(CURDIR)/test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol
+MIDNIGHT_ACCEPTANCE_OUTPUT_DIR ?= $(CURDIR)/build/midnight-product-evidence/$(MIDNIGHT_ACCEPTANCE_NETWORK)
+MIDNIGHT_ACCEPTANCE_OUTPUT ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/$(MIDNIGHT_ACCEPTANCE_MODE).json
+MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/offline.json
+MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/replay.json
+MIDNIGHT_ACCEPTANCE_DEVNET_EVIDENCE ?= $(CURDIR)/build/midnight-product-evidence/devnet/devnet.json
 
-.PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-install test-midnight-product-installed test-midnight-product-walkthrough
+# Expand user paths from the environment in the shell, never as command text.
+export MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS MIDNIGHT_ACCEPTANCE_TOTAL_TIMEOUT_SECONDS
+export MIDNIGHT_ACCEPTANCE_NETWORK MIDNIGHT_ACCEPTANCE_INSTALLED_CLI
+export MIDNIGHT_ACCEPTANCE_BOARD_SOURCE MIDNIGHT_ACCEPTANCE_SCALAR_SOURCE
+export MIDNIGHT_ACCEPTANCE_PROFILE MIDNIGHT_ACCEPTANCE_STATE_DIR MIDNIGHT_ACCEPTANCE_PUBLIC_TOOL_CACHE
+export MIDNIGHT_ACCEPTANCE_OUTPUT_DIR MIDNIGHT_ACCEPTANCE_OUTPUT
+export MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE MIDNIGHT_ACCEPTANCE_DEVNET_EVIDENCE
+export MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG
+export MIDNIGHT_ACCEPTANCE_SCENARIOS MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS
+
+.PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
+
+define run_midnight_acceptance
+	@test -n "$$MIDNIGHT_ACCEPTANCE_PROFILE" && test -n "$$MIDNIGHT_ACCEPTANCE_STATE_DIR" || { echo "Set MIDNIGHT_ACCEPTANCE_PROFILE and MIDNIGHT_ACCEPTANCE_STATE_DIR (outside a checkout)." >&2; exit 2; }
+	@mkdir -p "$$(dirname "$$MIDNIGHT_ACCEPTANCE_OUTPUT")"
+	@set --; \
+	if [ -n "$$MIDNIGHT_ACCEPTANCE_PUBLIC_TOOL_CACHE" ]; then set -- "$$@" --public-tool-cache "$$MIDNIGHT_ACCEPTANCE_PUBLIC_TOOL_CACHE"; fi; \
+	timeout --kill-after=30s "$$MIDNIGHT_ACCEPTANCE_TOTAL_TIMEOUT_SECONDS" python3 scripts/test/midnight_product_acceptance.py \
+	  --mode $(1) --installed-cli "$$MIDNIGHT_ACCEPTANCE_INSTALLED_CLI" \
+	  --profile "$$MIDNIGHT_ACCEPTANCE_PROFILE" --state-dir "$$MIDNIGHT_ACCEPTANCE_STATE_DIR" \
+	  --network "$$MIDNIGHT_ACCEPTANCE_NETWORK" --board-source "$$MIDNIGHT_ACCEPTANCE_BOARD_SOURCE" \
+	  --scalar-source "$$MIDNIGHT_ACCEPTANCE_SCALAR_SOURCE" --output "$$MIDNIGHT_ACCEPTANCE_OUTPUT" \
+	  --command-timeout "$$MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS" --total-timeout "$$MIDNIGHT_ACCEPTANCE_TOTAL_TIMEOUT_SECONDS" "$$@" $(2)
+endef
 
 ##@ Midnight product
 build-midnight-runtime: ## Build the pinned SDK and native runtime closure
@@ -25,6 +59,13 @@ test-midnight-product-node: ## Run runtime unit checks with the pinned installed
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
 	@env -i PATH="$$PATH" CABOL_TEST_SDK_ROOT="$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))/share/cabol/midnight/node_modules" CABOL_TEST_LOCK_MODULE="$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/abi/*.test.mjs test/midnight_product/runtime/*.test.mjs test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs test/midnight_product/contract-ops/package-boundary.test.mjs
 
+test-midnight-product-schema: ## Validate frozen positive/negative schemas through production seams offline
+	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
+	@env -i PATH="$$PATH" CABOL_TEST_COMPILER="$(abspath _build/default/src/cabol.exe)" CABOL_TEST_LOCK_MODULE="$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/schema/*.test.mjs
+
+test-midnight-product-acceptance-driver: ## Check installed/live gate orchestration with marked mock subprocesses
+	@env -i PATH="$$PATH" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'
+
 test-midnight-product-installed: ## Check installed SDK singleton and bounded polling cleanup outside the checkout
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
 	@env -i PATH="$$PATH" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) bash scripts/test/midnight_product_installed.sh "$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))"
@@ -35,13 +76,38 @@ test-midnight-product-walkthrough: ## Check full source listing, naming, privacy
 test-midnight-product-unit: ## Run serialized compiler, CLI, runtime and documentation unit checks
 	@$(MAKE) --no-print-directory test-midnight-product-ocaml
 	@$(MAKE) --no-print-directory test-midnight-product-node
+	@$(MAKE) --no-print-directory test-midnight-product-schema
+	@$(MAKE) --no-print-directory test-midnight-product-acceptance-driver
 	@$(MAKE) --no-print-directory test-midnight-product-walkthrough
 
-test-midnight-product-install: test-midnight-product-installed ## Run the installed runtime checks
+test-midnight-product-install: export MIDNIGHT_ACCEPTANCE_MODE := offline
+test-midnight-product-install: test-midnight-product-installed ## Compile/check installed board and scalar bundles outside the checkout
+	$(call run_midnight_acceptance,offline,)
+
+test-midnight-product-replay: export MIDNIGHT_ACCEPTANCE_MODE := replay
+test-midnight-product-replay: ## Verify explicit board/scalar scenarios with a local prover; requires offline evidence
+	$(call run_midnight_acceptance,replay,--witness-config "$$MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG" --scenarios "$$MIDNIGHT_ACCEPTANCE_SCENARIOS" --scalar-scenarios "$$MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS" --prerequisite "$$MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE")
+
+test-midnight-product-devnet: export MIDNIGHT_ACCEPTANCE_MODE := devnet
+test-midnight-product-devnet: MIDNIGHT_ACCEPTANCE_NETWORK := devnet
+test-midnight-product-devnet: ## Run live devnet board/scalar cycles; requires offline and replay evidence
+	$(call run_midnight_acceptance,devnet,--live --witness-config "$$MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG" --wrong-witness-config "$$MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG" --scenarios "$$MIDNIGHT_ACCEPTANCE_SCENARIOS" --scalar-scenarios "$$MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS" --prerequisite "$$MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE" --prerequisite "$$MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE")
+
+test-midnight-product-preprod: export MIDNIGHT_ACCEPTANCE_MODE := preprod
+test-midnight-product-preprod: MIDNIGHT_ACCEPTANCE_NETWORK := preprod
+test-midnight-product-preprod: ## Run live preprod smoke; requires preprod offline/replay and devnet evidence
+	$(call run_midnight_acceptance,preprod,--live --witness-config "$$MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG" --wrong-witness-config "$$MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG" --scenarios "$$MIDNIGHT_ACCEPTANCE_SCENARIOS" --scalar-scenarios "$$MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS" --prerequisite "$$MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE" --prerequisite "$$MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE" --prerequisite "$$MIDNIGHT_ACCEPTANCE_DEVNET_EVIDENCE")
 
 test-midnight-product: ## Run serialized offline product checks and installed SDK checks
 	@$(MAKE) --no-print-directory test-midnight-product-unit
 	@$(MAKE) --no-print-directory test-midnight-product-installed
+
+verify-midnight-product: ## Run serial unit/install/compatibility gates; live network gates remain explicit
+	@$(MAKE) --no-print-directory test-midnight-product-unit
+	@$(MAKE) --no-print-directory test-midnight-product-install
+	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-midnight-cli-tokens
+	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-midnight-unlowered-guard
+	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-property-midnight
 
 # Default target
 help: ## Show this help message
