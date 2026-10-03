@@ -1,0 +1,164 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-ocaml-public-environment",
+  "date": "2026-10-03",
+  "actualBase": "881b9271397ea71ca29f2153d9f141de6178df14",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-ocaml-public-env-20261003",
+  "branch": "midnight/ocaml-public-env-20261003",
+  "workOrderPath": "lode/midnight-product-work-orders/H-ocaml-public-environment.json",
+  "commits": {
+    "testsRed": "d117c27a99b49ea8a2f004bdf61586c2e717e0ec",
+    "fixAndMakeLiteralRegression": "2616a99da65077dc3fbada3f99cf12998f4b3df4"
+  },
+  "change": "A Bash 3.2-compatible exec wrapper passes only the four existing public keys, NIX_LDFLAGS, NIX_CFLAGS_COMPILE and valid NIX_CC_WRAPPER_TARGET_(BUILD|HOST|TARGET)_platform markers equal to 1. Only four Dune recipes use it, through /bin/bash -p to suppress startup hooks. A bounded pure mock target runs first in the serialized offline unit driver.",
+  "verification": [
+    {
+      "phase": "red",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/toolchain -p 'test_ocaml_environment.py'",
+      "exitCode": 1,
+      "testMethods": 13,
+      "failureEntries": 13,
+      "failingMethods": 12,
+      "passingMethods": 1,
+      "seconds": 3.506,
+      "evidence": "Absent wrapper and pure target; both actual Make mock targets lose NIX_LDFLAGS. One failing method has two failing target subtests. Existing stop-after-failed-Dune behavior passes."
+    },
+    {
+      "phase": "green",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/toolchain -p 'test_ocaml_environment.py'",
+      "exitCode": 0,
+      "testMethods": 13,
+      "seconds": 5.456
+    },
+    {
+      "phase": "unchanged-make-guards",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py'",
+      "exitCode": 0,
+      "testMethods": 13,
+      "seconds": 9.533
+    },
+    {
+      "phase": "final-pure-make-target",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 make --no-print-directory test-midnight-product-ocaml-environment",
+      "exitCode": 0,
+      "testMethods": 13,
+      "seconds": 6.258,
+      "evidence": "Includes additional literal Nix flags through actual Make execution; inner target is also bounded at 60 seconds plus 10-second kill grace."
+    },
+    {
+      "phase": "whitespace",
+      "command": "git diff --check",
+      "exitCode": 0
+    }
+  ],
+  "coverage": [
+    "Positive flags plus host/build/target role preservation across platform spellings",
+    "Negative absent/invalid role values and malformed names",
+    "Unrelated synthetic secrets, wrapper FLAGS_SET/debug and startup variables excluded",
+    "Spaces, quotes, dollars, backticks and newlines remain literal; marker files stay absent",
+    "Sequential OUnit runner forced",
+    "Empty argument and argument ordering preserved",
+    "PID, nonzero exit and signal termination preserved by exec",
+    "Missing command fails closed",
+    "Actual Make mocked Dune/Python sequence, exact argv, deadlines and kill grace preserved",
+    "Make stops at first Dune failure; Python helper rows retain only prior public PATH"
+  ],
+  "preservation": {
+    "base": "881b9271397ea71ca29f2153d9f141de6178df14",
+    "acceptanceFiles": [
+      {
+        "path": "test/midnight_product/acceptance/mock_cli.py",
+        "sha256": "8131fe7f4a347e9396101653ca55f6fd2033c72e2ccaaabeaed4694d2db2c444",
+        "testMethods": 0
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_compatibility_gate.py",
+        "sha256": "193d18ffa6e8277a744b22f26377820f8fb04e56cd06c72b9ea94fc149b25c42",
+        "testMethods": 19
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_driver.py",
+        "sha256": "71e45ca36f86e24bc22b5072286cc229822ebb07e825e50ae6a015336610a81a",
+        "testMethods": 22
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_driver_publication.py",
+        "sha256": "7e075cd85a3a2a32374afad19641b34971c9a6ef60f2557eb5bcbbd7ea25f166",
+        "testMethods": 4
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_driver_signals.py",
+        "sha256": "0f84325f73016bf7911d84460c7f3cd5b3a03fab866b25c01e0480cd487b6a8c",
+        "testMethods": 8
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_make_targets.py",
+        "sha256": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+        "testMethods": 6
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_make_wallet_metrics.py",
+        "sha256": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+        "testMethods": 4
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+        "sha256": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f",
+        "testMethods": 3
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_pid_publication.py",
+        "sha256": "856cfe53635fc69b66da310b6a2b2efa8860d27ef8d4c6575ad4dcf6ea311363",
+        "testMethods": 2
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_sdk_gate.py",
+        "sha256": "01ee05a15c97b1fd7ea9d19439a60bceba5874504db7140519651b10e36b082d",
+        "testMethods": 13
+      }
+    ],
+    "acceptanceTestMethods": 81,
+    "makeGuardMethods": 13,
+    "byteIdentical": true,
+    "duneCommandSuffixes": [
+      "timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe",
+      "timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j1 test/midnight_product/cli test/midnight_product/abi test/midnight_product/toolchain test/midnight_product/lifecycle",
+      "timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/test_midnight.exe",
+      "timeout --kill-after=30s \"$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS\" dune runtest -j1 --force test/integration test/lsp"
+    ],
+    "duneCommandSuffixesIdentical": true,
+    "existingPythonRecipesByteIdentical": true,
+    "changedCodePaths": [
+      "Makefile",
+      "scripts/test/midnight_ocaml_env.sh",
+      "test/midnight_product/toolchain/test_ocaml_environment.py"
+    ],
+    "otherTrackedPathsUnchanged": true
+  },
+  "cleanState": {
+    "codeHead": "2616a99da65077dc3fbada3f99cf12998f4b3df4",
+    "statusBeforeWritingResult": "clean; git status --porcelain empty",
+    "finalResultCommit": "Recorded by final report after this evidence file is committed."
+  },
+  "independentReview": {
+    "status": "pending controller dispatch",
+    "requiredModel": "gpt-6-astra",
+    "requiredReasoning": "xhigh",
+    "authorCannotReview": true
+  },
+  "actualCompilerLinkGate": "Not run here. Controller owns actual C/link/OCaml gates and their separate provenance.",
+  "notRun": [
+    "Dune",
+    "Nix",
+    "SDK",
+    "network",
+    "wallet",
+    "private-data reads",
+    "environment dumps",
+    "model-provider dispatch",
+    "nested agents",
+    "push"
+  ],
+  "pushPerformed": false
+}
