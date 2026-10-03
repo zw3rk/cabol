@@ -4790,10 +4790,10 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_bound ~scope
            guard_reject = reject; guard_purpose = Guard_spending;
            map_generated_names = false })
 
-let[@warning "-16"] bounded_authorized_signer_count_at_least_bound_in_context
-    ~context ~authorized ~threshold_var ?max_signatories ~loop_site
-    ~membership_site ~sum_site ~threshold_site ~overflow_site ~reject
-    ~overflow_reject ~success =
+let bounded_authorized_signer_count_at_least_bound_in_context ~context
+    ~authorized ~threshold_var ?max_signatories ~loop_site ~membership_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
+    () =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_context threshold_var in

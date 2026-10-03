@@ -815,7 +815,9 @@ val bounded_authorized_signer_count_at_least_bound :
 
 (** {!bounded_authorized_signer_count_at_least_bound} against an already
     decoded context: the threshold comparison runs over the context's own
-    validated signer list. *)
+    validated signer list. The trailing [unit] mirrors
+    {!signer_present_bound_in_context}: it lets the optional
+    [max_signatories] erase. *)
 val bounded_authorized_signer_count_at_least_bound_in_context :
   context:decoded_context ->
   authorized:bytes list ->
@@ -829,6 +831,7 @@ val bounded_authorized_signer_count_at_least_bound_in_context :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
+  unit ->
   (fragment, error) result
 
 val validity_starts_at_or_after :
