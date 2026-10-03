@@ -1,0 +1,173 @@
+{
+  "format": "cabol-independent-lane-review",
+  "version": 1,
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "independent": true,
+    "author": false
+  },
+  "reviewedSnapshot": "c75185460b45a60e412891f48290494f1c9f1e8e",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "scope": {
+    "A": [
+      "a4870d1a5207a862ae4a114072624c9bf6973ad4",
+      "7f1ca81b53f7b2de3b49beafd33b80d77d093d12",
+      "a47ade4bf86406da1875f9c9c1d2b8488141de94"
+    ],
+    "C": [
+      "2f5c2225bcea1b9350631ea2e3ac77b1f4ccd109",
+      "b6a33b9e4448efe3485132dda1639981c598e6bb",
+      "b02e4e978bb9208777dd7b7c75db6add1a5a6bdf"
+    ],
+    "excluded": [
+      "Controller CLI/emitter changes and shared registration",
+      "Unimplemented product package validation",
+      "Other product lanes"
+    ]
+  },
+  "laneVerdicts": {
+    "A": {
+      "verdict": "ACCEPT",
+      "blockers": [],
+      "assessment": [
+        "Resolution selects tool path and digest in documented CLI, profile, environment, installed order. Invalid selected paths and digests fail closed.",
+        "Profile parsing restricts network, serializer format, IR minor, ZKIR version and runtime version declarations to the frozen compatibility set. Mainnet is refused.",
+        "Tool validation hashes the executable before running its exact version probe. Installed ZKIR identity was independently checked through the optional real-tool test.",
+        "Processes execute argv directly, receive bounded stdin, concurrently drain bounded stdout/stderr, report typed results and expose sanitized diagnostics. Existing tests verify timeout cleanup, interruption cleanup, cleanup after successful leader exit, failed exit, excess output and simultaneous stdin/output transport.",
+        "All four Nix archive hashes match the upstream release API metadata. The installed profile binds the immutable ZKIR path and executable digest."
+      ],
+      "references": [
+        "src/midnight/direct_toolchain.ml:38",
+        "src/midnight/direct_toolchain.ml:61",
+        "src/midnight/direct_toolchain.ml:94",
+        "src/midnight/direct_toolchain.ml:127",
+        "src/midnight/direct_toolchain.ml:179",
+        "nix/midnight-tools.nix:6",
+        "nix/midnight-tools.nix:33",
+        "scripts/midnight/provision-tools.sh:19",
+        "test/midnight_product/toolchain/test_toolchain.ml:44"
+      ],
+      "limits": [
+        "Acceptance covers this lane's resolver, process runner and ZKIR provisioning. It does not establish that the complete installed SDK/runtime/proof-server closure works coherently.",
+        "Only the supplied aarch64-darwin installation was exercised. The other three archive hashes were verified against release metadata, but those platform builds were not tested.",
+        "No new Nix build or key generation was run during review.",
+        "The interruption test signals after 100 ms. Cancellation during the narrow startup windows before the OCaml signal handlers are installed, or before Python Popen assigns its process variable, was not stress-tested. No startup-race failure was reproduced.",
+        "Cleanup operates on the owned process group; this review does not establish containment of descendants that deliberately create another session.",
+        "The synchronous signal-handler limitation documented in direct_toolchain.mli remains applicable."
+      ],
+      "pinProvenance": {
+        "source": "[Compact compiler v0.31.1 release](https://github.com/midnightntwrk/compact/releases/tag/compactc-v0.31.1)",
+        "verification": "GitHub release API was fetched with Python urllib using a 20-second request timeout after the web tool could not open the API endpoint. All four asset digests matched nix/midnight-tools.nix.",
+        "installedTool": "/nix/store/spaqb04pspinjw2ckqrjcd6hnykm3jrw-cabol-midnight-tools-2.1.0-compact-0.31.1/bin/zkir",
+        "version": "2.1.0",
+        "sha256": "38977b5859daba242c23630548828176167035a251540166c59cb56b96388db5"
+      }
+    },
+    "C": {
+      "verdict": "REVISE",
+      "blockers": [
+        {
+          "id": "C-01",
+          "priority": "P2",
+          "title": "Reject integer widths that the executor cannot represent",
+          "primaryReference": "runtime/midnight/values.mjs:29",
+          "supportingReferences": [
+            "runtime/midnight/values.mjs:21",
+            "runtime/midnight/abi.mjs:46",
+            "src/midnight/exec_ir_emit.ml:298",
+            "src/midnight/midnight_js_package.ml:39"
+          ],
+          "finding": "scalarType accepts every integer width from 1 through 64, so loadAbi and argument conversion accept Uint<7>. The executor emitter only supports positive widths divisible by eight. Its JavaScript descriptor construction passes bits / 8 to CompactTypeUnsignedInteger, and the installed compact-runtime 0.16.0 records that value directly as a byte length.",
+          "reproduction": {
+            "input": {
+              "sourceName": "ARG",
+              "compactName": "arg",
+              "compactType": "Uint<7>"
+            },
+            "observed": {
+              "loadAbiAccepted": true,
+              "maximumArgumentAccepted": true,
+              "runtimeDescriptorByteLength": 0.875,
+              "executorEmitterAcceptsWidth": false
+            },
+            "positiveControls": [
+              {
+                "bits": 8,
+                "runtimeDescriptorByteLength": 1,
+                "executorEmitterAcceptsWidth": true
+              },
+              {
+                "bits": 64,
+                "runtimeDescriptorByteLength": 8,
+                "executorEmitterAcceptsWidth": true
+              }
+            ]
+          },
+          "impact": "Unsupported integer boundaries pass the ABI/value preflight instead of being rejected before runtime or provider startup. This violates the lane's requirement to enforce the executor's supported type matrix.",
+          "requiredChange": "Require byte-aligned widths in scalarType, unless the executor and frozen matrix are deliberately extended together. Cover both compactType and declarative kind/bits inputs.",
+          "requiredTests": [
+            "Negative: loadAbi rejects an argument declared as Uint<7>.",
+            "Negative: scalarType or toRuntimeValue rejects {kind:'uint', bits:7}.",
+            "Positive: Uint<8> and declarative 8-bit uint preserve valid values.",
+            "Retain the existing Uint64 extrema and lossless round-trip tests."
+          ]
+        }
+      ],
+      "acceptedAspects": [
+        "Source/runtime aliases are matched through ABI declarations without another identifier sanitizer. Ambiguous entry selection refuses first-match behavior.",
+        "Compiler collision checks cover declarations, entrypoints and callbacks. Tests reproduce hyphen/underscore, punctuation, keyword and group-flattening collisions while retaining distinct qualified fields and repeated use of one callback.",
+        "Typed decimal values retain precision; unsafe number inputs and out-of-range integers/fields fail.",
+        "The field modulus equals MAX_FIELD + 1 from installed compact-runtime 0.16.0.",
+        "PIC X text is measured in UTF-8 bytes, rejects malformed Unicode and overflow, and pads without truncation.",
+        "Exact byte inputs reject malformed or incomplete hex and wrong lengths. Output preserves every byte, including embedded NUL and invalid UTF-8.",
+        "Named arguments reject unknown, ambiguous and duplicate aliases. Scalar errors do not echo supplied values.",
+        "Unit results preserve the generated executor's empty-array representation and encode as null."
+      ]
+    }
+  },
+  "checks": [
+    {
+      "command": "node --test test/midnight_product/abi/abi.test.mjs test/midnight_product/abi/values.test.mjs",
+      "runtime": "Node v24.21.0",
+      "result": "PASS: 13 tests, zero failures"
+    },
+    {
+      "command": "python3 test/midnight_product/toolchain/test_provision.py",
+      "result": "PASS: 2 tests, zero failures"
+    },
+    {
+      "command": "./test_toolchain.exe",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-toolchain-20261003/_build/default/test/midnight_product/toolchain",
+      "bound": "Python parent, new session, 30-second timeout and process-group kill on timeout",
+      "result": "PASS: exit 0",
+      "sourceCheck": "Built direct_toolchain.ml differs from reviewed source only in its line-91 comment."
+    },
+    {
+      "command": "./test_names.exe",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-abi-20261003/_build/default/test/midnight_product/abi",
+      "bound": "Python parent, new session, 30-second timeout and process-group kill on timeout",
+      "result": "PASS: all five collision cases rejected; positive and alias controls passed; exit 0",
+      "sourceCheck": "Built midnight_ir.ml, input_adapter.ml and test_names.ml match reviewed sources."
+    },
+    {
+      "command": "CABOL_TEST_INSTALLED_TOOLS=/nix/store/spaqb04pspinjw2ckqrjcd6hnykm3jrw-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/tools.json ./test_toolchain.exe",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-toolchain-20261003/_build/default/test/midnight_product/toolchain",
+      "bound": "30 seconds",
+      "result": "PASS: process tests and real ZKIR digest/version/--help gate; exit 0"
+    },
+    {
+      "command": "node --input-type=module with loadAbi, scalarType, toRuntimeValue and installed compact-runtime 0.16.0",
+      "result": "CONFIRMED C-01: Uint<7> accepted with descriptor length 0.875; Uint<8>/Uint<64> controls valid; field modulus matches installed runtime"
+    }
+  ],
+  "reviewSafety": {
+    "repositoryEdits": false,
+    "additionalAgents": false,
+    "duneBuilds": false,
+    "nixBuilds": false,
+    "keyGeneration": false,
+    "credentialAccess": false,
+    "transactionSubmission": false
+  }
+}
