@@ -101,7 +101,7 @@
     "CurrentOCaml/compatibility,CLI tokens/unlowered/property remainpending, serialbelow40 withreviewedpublicenv. Accepted newinstrumentation changes affectmetrics only; final aggregate refresh after finalsource changes require actualnewpin, preserve prior195/81 evidence.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
     "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional.",
-    "Inner helper observed-window interpretation and inner state.replayEvents instrumentation both independentlyACCEPT. Fourthstream Make/closednumericwrapper isolatedauthor source677830aab passes34newpure/13unchangedMake/3applyMake, awaiting fresh independent review. No actualinnerreplaymeasurement or crypto/heap/deadline/readiness/warmcache changes."
+    "Newfourstreamdiagnosticwrapper independentREVISE: correctreplayclasscounts/adjacenttiming/fdopen ownership/PID provenance with NEWpairedguards. Existingfixturecorrection proposedonly, explicitapproval beforeedit. No integration/actualmeasurement untilfreshACCEPT; no crypto/heap/deadline/readiness changes."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -487,7 +487,8 @@
         "indexer": 102.7
       },
       "scope": "Single Docker snapshot for three task-owned services only. This does not explain host five-minute load or establish rates."
-    }
+    },
+    "healthRecheck": "2026-10-04: exacttaskownedproof-server/node/indexer runninghealthy via bounded readonly Docker inspect; no container mutation."
   },
   "actualDevnet": {
     "status": "pass",
@@ -789,7 +790,7 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 65.2119140625,
+    "latestFiveMinuteLoad": 62.44091796875,
     "heavyRunning": false,
     "nextHeavy": "Public env correction now ACCEPT+integrated; refresh clean candidate then pending productOCaml/compatibility/CLI tokens/unlowered/property serially below40. No actualsourcejob running; preserve currentC07/OX/schema/native/live results.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
@@ -1320,14 +1321,33 @@
   },
   "currentSchedulingSupplement": "lode/midnight-product-work-orders/H-remaining-gates-current.json",
   "walletReplayObservationGlue": {
-    "status": "isolated-authored-result-and-independent-review-pending",
+    "status": "independent-REVISE-not-integrated-not-executed",
     "agent": "/root/implement_wallet_replay_observation_glue",
     "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-observation-glue.json",
     "taskBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
     "scope": "New fourstream Make transport/closednumericwrapper plusNEWpairedpuretests only; original3streamwrapper and takenfiles remain untouched. Fresh independentreview then root execution required.",
-    "sourceCommit": "677830aab",
+    "sourceCommit": "677830aabde536a17c50711e9cc97cd371abee34",
     "authorChecks": "34newpuretests/13unchangedMake/3applyMake PASS;38existingfiles+4metrichelpers byte-preserved;81oldPythonmethods preserved;6priorvalidatorfunctions AST-identical.",
-    "freshReviewRequired": true
+    "freshReviewRequired": true,
+    "resultCommit": "001eeb5dc98be177ab8a14b14ccc492162f5d80a",
+    "review": {
+      "verdict": "REVISE",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-1.json",
+      "sha256": "9364da98834a4a95d8572455f2553a741fb1a1cbac4d093f036077f17a93449a",
+      "findings": [
+        "R1 replayclassification/counters",
+        "R2 intermediate nested duration deltas",
+        "R3 stream fdopen descriptor leak",
+        "R4 PID/PGID provenance"
+      ],
+      "checks": "34new+13unchangedMake+3applyMake;69independent schema controls+2synthetic signal probes. All old38files81methods/helper4/priorwrapper preserved."
+    },
+    "fixtureCorrection": {
+      "status": "proposed-only-no-approval-requested-yet",
+      "path": "test/midnight_product/metrics/test_wallet_replay_observation.py",
+      "change": "Append replayBatches=count in shared pipeline fixture; currently0 despite positivehelper/innercalls. Assertions and all other fields unchanged. Explicit user approval required before applying.",
+      "next": "Prepare source fixes+NEWpairedguards+preciseproposedpatch before asking user to approve concrete existingfixture correction."
+    }
   },
   "candidateRefresh04": {
     "status": "clean-fast-forward-source-preserved",
