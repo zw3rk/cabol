@@ -44,6 +44,10 @@ beyond the constructor tag.
 
 - `src/pascard/`
 - `test/pascard/`
+- `src/backend/residual_sc_fragment.ml` + `.mli` (**ACL amendment
+  dwfq-a796225f-1, 2026-10-03**: exactly the additive
+  `with_redeemer_tag`-style combinator + export, mirroring
+  `with_redeemer_field`; its own commit; no other substrate files)
 - `lode/language-family/gap-closure-2026-10-03/lanes/RP-REPORT.md`
 
 ## Exemplars to study first
