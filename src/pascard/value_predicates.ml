@@ -400,6 +400,26 @@ let value_qty b ~value ~cs_term_term ~tn_term_term ~reject
 (* Operand terms                                                       *)
 (* ------------------------------------------------------------------ *)
 
+(* V-P x R-P integration (2026-10-03): R-P added the typed Constr redeemer
+   reads to [P.bytes_operand] / [P.int_operand]. The value predicates route
+   has no mixed lowering for them — the lanes' composition posture is that a
+   value predicate consuming a redeemer operand is not yet supported and
+   refuses (R-P's PASC-P5-E022 "unsupported teaching lowering" posture;
+   substrate composition is W2's S-C lane). The message travels each site's
+   existing diagnostic channel: the builders' Error string, wrapped located
+   by [operand_bytes] / [operand_int], and the check-time
+   [check_datum_operands] list. *)
+let unsupported_redeemer ~(field : int option) : string =
+  match field with
+  | Some index ->
+      Printf.sprintf
+        "redeemer field %d is unsupported in this position: value predicates \
+         cannot consume redeemer operands (unsupported teaching lowering)"
+        index
+  | None ->
+      "the redeemer tag is unsupported in this position: value predicates \
+       cannot consume redeemer operands (unsupported teaching lowering)"
+
 type bytes_term = B_lit of string | B_var of string
 
 let bytes_operand_term ~bytes_vars (op : P.bytes_operand) :
@@ -410,6 +430,8 @@ let bytes_operand_term ~bytes_vars (op : P.bytes_operand) :
       match List.assoc_opt field bytes_vars with
       | Some var -> Ok (B_var var)
       | None -> Error (Printf.sprintf "datum field %S was not decoded" field))
+  | P.Bytes_redeemer_field { index; _ } ->
+      Error (unsupported_redeemer ~field:(Some index))
 
 let bytes_term_of b = function
   | B_lit value -> byts b value
@@ -425,6 +447,9 @@ let int_operand_term ~int_vars (op : P.int_operand) :
       match List.assoc_opt field int_vars with
       | Some var -> Ok (I_var var)
       | None -> Error (Printf.sprintf "datum field %S was not decoded" field))
+  | P.Int_redeemer_field { index; _ } ->
+      Error (unsupported_redeemer ~field:(Some index))
+  | P.Int_redeemer_tag _ -> Error (unsupported_redeemer ~field:None)
 
 let int_term_of b = function
   | I_lit value -> z b value
@@ -1116,10 +1141,15 @@ let datum_needs (body : (P.v2_predicate * S.span) list) :
       let bytes_op = function
         | P.Bytes_lit _ -> ()
         | P.Bytes_datum field -> bytes_fields := add !bytes_fields field
+        (* R-P redeemer reads decode from the redeemer, not the datum
+           prologue — no datum slot. Their refusal is
+           [check_datum_operands]'s, at check time. *)
+        | P.Bytes_redeemer_field _ -> ()
       in
       let int_op = function
         | P.Int_lit _ -> ()
         | P.Int_datum field -> int_fields := add !int_fields field
+        | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
       in
       match pred with
       | P.V2_output_pays_asset_at_least { party; symbol; token; quantity; _ }
@@ -1162,6 +1192,9 @@ let check_datum_operands ~records (body : (P.v2_predicate * S.span) list) :
             | Error message ->
                 [ located_diagnostic ~code:placement_code ~span ~message ])
         | P.Bytes_lit _ -> []
+        | P.Bytes_redeemer_field { index; index_span; _ } ->
+            [ located_diagnostic ~code:placement_code ~span:index_span
+                ~message:(unsupported_redeemer ~field:(Some index)) ]
       in
       let check_int (op : P.int_operand) =
         match op with
@@ -1171,6 +1204,12 @@ let check_datum_operands ~records (body : (P.v2_predicate * S.span) list) :
             | Error message ->
                 [ located_diagnostic ~code:placement_code ~span ~message ])
         | P.Int_lit _ -> []
+        | P.Int_redeemer_field { index; index_span; _ } ->
+            [ located_diagnostic ~code:placement_code ~span:index_span
+                ~message:(unsupported_redeemer ~field:(Some index)) ]
+        | P.Int_redeemer_tag index_span ->
+            [ located_diagnostic ~code:placement_code ~span:index_span
+                ~message:(unsupported_redeemer ~field:None) ]
       in
       match pred with
       | P.V2_output_pays_asset_at_least { party; symbol; token; quantity; _ }
