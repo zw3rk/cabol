@@ -2176,6 +2176,7 @@ let rec expr_mentions_minting_array (expression : Syntax.expr Syntax.located) =
   | Syntax.Boolean_or (a, b) -> go a || go b
   | Syntax.Alignment { left; right; on; missing } ->
       go left || go right || go on || go missing
+  | Syntax.Value_view _ -> false
   | Syntax.Lookup (a, b, None) -> go a || go b
   | Syntax.Lookup (a, b, Some c) -> go a || go b || go c
 

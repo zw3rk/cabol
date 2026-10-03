@@ -104,6 +104,9 @@ let rec map_operation f operation =
         I.Boolean_and (map_operation f left, map_operation f right)
     | I.Boolean_or (left, right) ->
         I.Boolean_or (map_operation f left, map_operation f right)
+    | I.Greater_than (left, right) ->
+        I.Greater_than (map_operation f left, map_operation f right)
+    | I.Value_view _ -> I.node operation
     | I.Require (message, predicate) ->
         I.Require (message, map_operation f predicate)
   in

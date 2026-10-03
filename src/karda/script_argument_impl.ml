@@ -830,6 +830,7 @@ let rec argument_projections (e : S.expr S.located) : (string list * S.span) lis
   | S.Greater_equal (l, r) | S.Greater_than (l, r)
   | S.Boolean_and (l, r) | S.Boolean_or (l, r) ->
       argument_projections l @ argument_projections r
+  | S.Value_view _ -> []
   | S.Lookup (source, key, default) ->
       argument_projections source @ argument_projections key
       @ Option.fold ~none:[] ~some:argument_projections default

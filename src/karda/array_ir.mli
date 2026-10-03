@@ -16,6 +16,12 @@ type node =
   | Bool_to_int_each of operation
   | Sum of operation
   | Greater_equal of operation * operation
+  | Greater_than of operation * operation
+      (** Strict-after; produced only from [Checked_greater_than] (a value
+          view operand) and consumed only by the value-view route. *)
+  | Value_view of Typed.resolved_view
+      (** A checked TxInfo value view. Lowered only by the value-view route;
+          the host IR evaluator refuses it. *)
   | Boolean_and of operation * operation
   | Boolean_or of operation * operation
   | Require of string * operation
