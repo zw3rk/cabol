@@ -95,10 +95,10 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Current unchanged C0717/OX10/schema30 PASS; allheavy sourcejobs held above40. Publicenv fix independentlyreviewing; acceptedinnerreplayinstrumentation integrated, fourthstream glue isolatedauthor active.",
+    "Source C0717/OX10/schema30 PASS. Public Nix environment transport independentlyACCEPT+integrated+13mocktargetPASS. Heavy jobs held atfive-minute61.0288. Fourthstream wrapper isolatedauthor active; no actualinnerreplaymeasurement.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
-    "Run unchanged source C07now17/OX10, current CLI/schema, focused compatibility, legacy tokens/unlowered and property checks serially. Full81acceptance and195Node alreadyPASS; no duplicate run without new source/failure/concern.",
+    "CurrentOCaml/compatibility,CLI tokens/unlowered/property remainpending, serialbelow40 withreviewedpublicenv. Accepted newinstrumentation changes affectmetrics only; final aggregate refresh after finalsource changes require actualnewpin, preserve prior195/81 evidence.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
     "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional.",
     "Inner helper observed-window interpretation independentlyACCEPT; new inner state.replayEvents instrumentation awaits independent review, Make glue and wrapper qualification before measurement. No crypto/heap/deadline/readiness/warmcache changes."
@@ -788,9 +788,9 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 45.5234375,
+    "latestFiveMinuteLoad": 61.02880859375,
     "heavyRunning": false,
-    "nextHeavy": "CLI tokens preflight exit75 at42.9409; no Dune/log/tests started. Retry below40; unlowered/property follow serially, OCaml/compatibility await reviewed environment helper.",
+    "nextHeavy": "Public env correction now ACCEPT+integrated; refresh clean candidate then pending productOCaml/compatibility/CLI tokens/unlowered/property serially below40. No actualsourcejob running; preserve currentC07/OX/schema/native/live results.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -1181,7 +1181,7 @@
     "scope": "Full serial195 runtime/ABI/deploy/contract unit cases with pinned SDK/native dependency seams and explicit public SDK/native lock roots. No actual proof/live network qualification inferred. Separate new22inner-timer/3Make gate alreadyPASS; not included in195."
   },
   "currentSourceRegressionBuild": {
-    "status": "C07-17-OX-10-PASS-public-env-fix-reviewed-pending",
+    "status": "C07-17-OX-10-PASS-public-env-transport-independent-ACCEPT",
     "attemptExitCode": 75,
     "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 dune build -j1 src/cabol.exe test/reg_C07_lexer_columns.exe test/test_ox_d03_type_errors.exe",
     "preflight": "New successful below40 preflight; earlier exit75attempt nevercreatedlog/startedDune. This is the first actualcommonbuild.",
@@ -1264,16 +1264,32 @@
     "scope": "Frozen schema checks through actual current compiled CLI plus native lock seam; no new installed, proof or chain claim."
   },
   "ocamlPublicEnvironment": {
-    "status": "isolated-authored-independent-review-running",
+    "status": "independent-ACCEPT-integrated-pure-target-PASS",
     "workOrder": "lode/midnight-product-work-orders/H-ocaml-public-environment.json",
     "agent": "/root/implement_ocaml_public_environment",
     "taskBase": "881b9271397ea71ca29f2153d9f141de6178df14",
-    "freshReviewRequired": true,
+    "freshReviewRequired": false,
     "scope": "Only four Dune public-env recipes, new small shell transport and paired pure tests; old81 acceptance/13Make untouched; no compiler/runtime/flake change.",
     "authorHead": "854e56b31cd759a385f5872b5c4a505e44a29b4c",
     "checks": "NEW13tests and13unchangedMake guards PASS;81oldacceptancemethods byte-preserved",
     "reviewAgent": "/root/review_ocaml_public_environment",
-    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-ocaml-public-env-review-20261003"
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-ocaml-public-env-review-20261003",
+    "integratedFix": "71db649e0",
+    "review": {
+      "verdict": "ACCEPT",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-OCAML-PUBLIC-ENVIRONMENT-1.json",
+      "sha256": "d9c885cb7f8ab2ff8d16bc0782cb55b06815a89fecf93f9c3b9adf6b50c7f49d",
+      "checks": "13new+13unchangedMake+13target;25static9behavioral probes. Existing81methods10files preserved;fourDune suffixes unchanged."
+    },
+    "integratedTarget": {
+      "command": "timeout --kill-after=10s 80 env -i PATH=\"$PATH\" make --no-print-directory -j1 test-midnight-product-ocaml-environment",
+      "terminalSession": 95504,
+      "exitCode": 0,
+      "tests": 13,
+      "testSeconds": 5.467,
+      "source": "a11edd20db2f7a847d55be41f8088cd4be0b85f6",
+      "scope": "Pure public transport mocks only; current compiled C0717/OX10 already qualified separately, no broader OCaml/compatibility gate inferred."
+    }
   },
   "currentCliTokens": {
     "status": "capacity-preflight-only-not-executed",

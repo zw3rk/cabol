@@ -276,7 +276,8 @@ failures, cancellations or skips. The current compiled C07 source-location check
 type-error checks pass all 10 cases. All 30 frozen schema checks pass through
 the current compiled CLI. The remaining OCaml/CLI, compatibility and legacy/
 property gates are pending. The public Nix environment transport correction
-is under independent review.
+has independent acceptance. Its integrated pure Make target passes 13 checks;
+remaining heavyweight jobs await the required host-load limit.
 
 ## Blaster dual-path vocabulary and registry
 
