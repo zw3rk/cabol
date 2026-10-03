@@ -123,6 +123,18 @@ type resolved_view =
   | View_asset_anywhere of Bytes.t * Bytes.t
   | View_mint_asset of Bytes.t * Bytes.t
   | View_count_at of view_side * view_party
+  | View_validity_from
+  (** `` tx[`validity;`from] `` — the effective *finite* lower validity
+      bound in POSIX ms (KRD-06/KRD-09): a closed bound [t] reads as [t],
+      an open bound [t] reads as [t+1]. An infinite (NegInf/PosInf) or
+      malformed bound rejects on access, mirroring the documented view. *)
+  | View_validity_to
+  (** `` tx[`validity;`to] `` — the effective *finite* upper validity
+      bound in POSIX ms: a closed bound [t] ("valid through [t]") reads
+      as [t], an open bound [t] ("valid before [t]") reads as [t-1]. When
+      the interval's upper bound is infinite there is no readable value:
+      every fence over the view is FALSE — fail-closed, never wall-clock,
+      never a sentinel. A malformed interval fails at the CEK. *)
 
 type checked_expr = {
   source : Syntax.expr Syntax.located;

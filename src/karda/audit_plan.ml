@@ -198,7 +198,9 @@ let rec operation_text operation =
              (Bytes.to_string tn)
        | T.View_count_at (side, party) ->
            Printf.sprintf "view:count_at:%s:%s"
-             (string_of_side side) (Bytes.to_string party.T.party_bytes))
+             (string_of_side side) (Bytes.to_string party.T.party_bytes)
+       | T.View_validity_from -> "view:validity:from"
+       | T.View_validity_to -> "view:validity:to")
   | I.Boolean_and (left, right) ->
       "(" ^ operation_text left ^ " & " ^ operation_text right ^ ")"
   | I.Boolean_or (left, right) ->

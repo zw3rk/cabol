@@ -25,6 +25,13 @@ type resolved_view =
   | View_mint_asset of Bytes.t * Bytes.t
       (** (cs, tn) minted quantity (negative when burned). *)
   | View_count_at of view_side * view_party
+  | View_validity_from
+      (** `` tx[`validity;`from] `` — effective finite lower bound: closed
+          t→t, open t→t+1 ms; infinite/malformed rejected on access. *)
+  | View_validity_to
+      (** `` tx[`validity;`to] `` — effective finite upper bound: closed
+          t→t, open t→t−1 ms; an infinite upper bound has no readable
+          value, so every fence over it fails closed. *)
 
 type checked_expr = {
   source : Syntax.expr Syntax.located;
@@ -273,6 +280,22 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
           (Printf.sprintf
              "unknown checked-view key `%s` for `mint`; the sanctioned key is `asset` — unknown keys fail checking, there is no fallback (KRD-06)"
              key)
+    (* Gap-closure T-K: the validity endpoints as checked views. `` from ``
+       is the documented KRD-06/KRD-09 view (closed t→t, open t→t+1,
+       infinite/malformed rejected on access); `` to `` is its mirror
+       (closed t→t, open t→t−1; an infinite upper bound has no readable
+       value, so every fence over it fails closed). No arguments: the
+       endpoints take none. *)
+    | None, "from" when domain = "validity" ->
+        if List.length args = 0 then scalar Posix_time View_validity_from
+        else arity_error 0
+    | None, "to" when domain = "validity" ->
+        if args = [] then scalar Posix_time View_validity_to else arity_error 0
+    | None, _ when domain = "validity" ->
+        refuse "KARD-E2700" view.view_key.Syntax.span
+          (Printf.sprintf
+             "unknown checked-view key `%s` for `validity`; the sanctioned keys are `from`, `to` — unknown keys fail checking, there is no fallback (KRD-06)"
+             key)
     | Some _, _ ->
         refuse "KARD-E2700" view.view_key.Syntax.span
           (Printf.sprintf
@@ -282,7 +305,7 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
     | None, _ ->
         refuse "KARD-E2700" view.view_domain.Syntax.span
           (Printf.sprintf
-             "unknown checked-view domain `%s`; sanctioned domains are `outputs`, `inputs`, `mint` — unknown keys fail checking, there is no fallback (KRD-06)"
+             "unknown checked-view domain `%s`; sanctioned domains are `outputs`, `inputs`, `mint`, `validity` — unknown keys fail checking, there is no fallback (KRD-06)"
              domain)
 
 let rec infer ?(names = []) ?resolve_name schema expression =
