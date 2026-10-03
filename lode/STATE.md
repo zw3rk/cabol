@@ -181,8 +181,10 @@ The clean combined candidate includes the captured original branch at
 Its compiler source fileset differs from the qualified product compiler.
 The new Nix build at candidate `cd9c65c6e` reached its 900-second timeout
 without a qualified output. Its cause is unknown and the raw log is retained.
-A later successful build and new installed prerequisite evidence must bind
-the resulting compiler identity.
+The unchanged bounded retry succeeds, with an 8-minute 43-second build phase,
+producing installed compiler `09gd4m95h780nk06rncmzidxa0fz50wy`. This qualifies
+the native build only. Fresh installed prerequisite evidence must bind this
+compiler before proof or chain qualification.
 Original work and untracked files remain untouched. Old evidence keeps its
 original scope.
 
