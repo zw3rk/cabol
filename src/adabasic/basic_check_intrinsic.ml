@@ -79,6 +79,12 @@ let output_paid_any_asset_policy_type = "ABAS-E2255"
 let output_paid_any_asset_name_type = "ABAS-E2256"
 let value_bound_negative = "ABAS-E2261"
 
+(* Gap-closure 2026-10-03 lane T-A: validity-interval UPPER bound. Codes
+   continue the ABAS-E2xxx register (next free after V-A's E2261). *)
+let validity_end_fence_operator = "ABAS-E2262"
+let validity_end_bound_type = "ABAS-E2263"
+let validity_end_field_name = "validityend"
+
 let error_at span code message = Error { code; message; span }
 
 let is_signer_present (callee : identifier) =
@@ -566,6 +572,44 @@ let check_output_paid_any_asset (check : check_expr)
         (Printf.sprintf
            "%s expects exactly 3 arguments (beneficiary, policy, name), got %d"
            intrinsic (List.length arguments))
+
+(* Gap-closure 2026-10-03 lane T-A: the validity-end fence shape. The caller
+   (Basic_check's ordering-comparison branch) has already checked both
+   operands and found the LEFT one to be the Ctx.ValidityEnd projection; this
+   pins the bound side. The bound is a PosixTime-typed operand, or an integer
+   literal at the PosixTime position (the VALIDITY deadline precedent —
+   posix-ms). Anything else is a located ABAS-E2263. Strictness is fixed by
+   the source operator: < is strict, <= is non-strict. *)
+let validity_end_fence (source : Syntax_ast.expr)
+    ~(checked_right : Core.expr) ~strict =
+  let fence bound =
+    Ok
+      ({ Core.node =
+           (if strict then Core.Validity_ends_before { bound }
+            else Core.Validity_ends_at_or_before { bound });
+         typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  in
+  if checked_right.Core.typ = Core.PosixTime then fence checked_right
+  else
+    match checked_right.Core.node with
+    | Core.Int ms ->
+        fence
+          { Core.node = Core.Time ms; typ = Core.PosixTime;
+            span = checked_right.Core.span }
+    | _ ->
+        error_at checked_right.Core.span validity_end_bound_type
+          (Printf.sprintf
+             "the validity-end fence bound must be PosixTime (a datum field \
+              read or a posix-ms integer literal), got %s"
+             (Core.typ_name checked_right.Core.typ))
+
+(* The mirrored spellings — [REQUIRE bound > Ctx.ValidityEnd] and its
+   non-strict twin — are rejected with the sanctioned shape named, so the
+   helper-pinned strictness (ABA-21) is visible at the error site. *)
+let validity_end_mirrored (source : Syntax_ast.expr) =
+  error_at source.span validity_end_fence_operator
+    "the validity-end fence must read `REQUIRE Ctx.ValidityEnd < bound` (strict) or `REQUIRE Ctx.ValidityEnd <= bound` (valid through); the projection takes the left operand"
 
 let check_call (check : check_expr) (source : Syntax_ast.expr)
     (callee : Syntax_ast.identifier) (arguments : Syntax_ast.expr list) =

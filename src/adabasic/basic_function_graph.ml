@@ -17,6 +17,12 @@ let rec function_calls (expression : Basic_core.expr) =
       function_calls signers @ function_calls signer
   | Basic_core.Validity_starts_at_or_after { validity_lower; deadline } ->
       function_calls validity_lower @ function_calls deadline
+  (* Gap-closure 2026-10-03 lane T-A: a fence bound may name a FUNCTION
+     (unfolded before lowering); walk it for the call graph. *)
+  | Basic_core.Validity_ends_at_or_before { bound }
+  | Basic_core.Validity_ends_before { bound } ->
+      function_calls bound
+  | Basic_core.Context_validity_end -> []
   | Basic_core.Output_paid_to { output; beneficiary } ->
       function_calls output @ function_calls beneficiary
   | Basic_core.Transaction_signed_by { signer } -> function_calls signer

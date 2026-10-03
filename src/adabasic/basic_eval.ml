@@ -398,6 +398,16 @@ let execute ?context declarations function_index (validator : Basic_core.validat
         | Basic_core.Output_paid_any_asset _ ->
             fail trace e.span malformed_core
               "CONTEXT residual intrinsics are not evaluated by Basic_eval"
+        (* Gap-closure 2026-10-03 lane T-A: the validity-end projection and
+           fences lower only through Basic_validity_end_residual, which the
+           teaching eval route does not model (its transaction context
+           carries no validity upper bound). Compile the validator and
+           evaluate the residual artifact instead. *)
+        | Basic_core.Context_validity_end
+        | Basic_core.Validity_ends_at_or_before _
+        | Basic_core.Validity_ends_before _ ->
+            fail trace e.span malformed_core
+              "the validity-end fence is not evaluated by Basic_eval (compile and evaluate the residual artifact)"
         | Basic_core.Transaction_outputs { max_outputs; _ } ->
             (match context with
              | None -> fail trace e.span malformed_core

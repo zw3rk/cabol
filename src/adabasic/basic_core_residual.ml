@@ -855,6 +855,13 @@ let map_expr f (expression : Core.expr) =
         Core.Transaction_validity_starts_at_or_after { deadline = f deadline }
     | Core.Transaction_validity_starts_after { deadline } ->
         Core.Transaction_validity_starts_after { deadline = f deadline }
+    (* Gap-closure 2026-10-03 lane T-A: the fence bound maps (it may name a
+       FUNCTION before the unfold); the projection is a leaf. *)
+    | Core.Validity_ends_at_or_before { bound } ->
+        Core.Validity_ends_at_or_before { bound = f bound }
+    | Core.Validity_ends_before { bound } ->
+        Core.Validity_ends_before { bound = f bound }
+    | Core.Context_validity_end -> Core.Context_validity_end
     | Core.Value_paid_to_at_least { beneficiary; minimum } ->
         Core.Value_paid_to_at_least
           { beneficiary = f beneficiary; minimum = f minimum }
