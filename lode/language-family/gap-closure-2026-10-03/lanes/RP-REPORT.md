@@ -42,6 +42,16 @@ and field 0 reserves two names). It landed as its own commit
 | `56ca3bacd` | substrate — `with_redeemer_tag` combinator (ACL amendment dwfq-a796225f-1); additive-only, own commit |
 | `172e0dae0` | pascard surface: parse (surface_bridge), typing (surface_resolve, pascore), lowering (canonical_v2), teaching-route refusals, 17-case value-level test suite |
 
+**Round 2 (REVISE disposition, controller rulings F1–F3 on the round-1
+review dossier `lode/critical-review/gap-closure-w1/rp/REVIEW.md`):**
+F1 — §3.6 PC-03 note and the cwd-sensitivity explanation corrected
+(report accuracy only; **PC-03 re-pinning is surfaced to the controller
+for a deliberate re-pin at merge** — the controller re-pins after round
+2); F2 — Tag-only-arm arity-0 pinning added to the §2 semantics table
+and the §7 PAS-22 proposal; F3 — the mixed `ValuePaidToAtLeast` combo
+assert test added (`PASC-P5-E022`, lane suite now 18 cases). No
+substrate or lowering change: the implementation was judged sound.
+
 Files touched: `src/backend/residual_sc_fragment.{ml,mli}` (ruling-scoped);
 `src/pascard/{surface_ast,surface_ast.mli,surface_bridge,surface_resolve,
 pascore,pascore.mli,canonical_v2,v2_teaching,v2_teaching_core}.ml*`;
@@ -95,11 +105,12 @@ indices).
 
 All commands serialized (`-j 1`, `DUNE_CACHE=enabled`, `OUNIT_RUNNER=sequential`).
 
-1. **Lane suite, 17/17 green** —
+1. **Lane suite, 18/18 green** (17 round-1 cases + the round-2
+   mixed-combo case) —
    `OUNIT_RUNNER=sequential DUNE_CACHE=enabled direnv exec . dune exec test/pascard/test_rp_redeemer_fields.exe -j 1`:
    ```
-   .................
-   Ran: 17 tests in: 5.57 seconds.
+   ..................
+   Ran: 18 tests in: 1.17 seconds.
    OK
    ```
    Covers (a) PAS-17 shell-2 parse+compile per accessor; (b) value-level
@@ -113,7 +124,9 @@ All commands serialized (`-j 1`, `DUNE_CACHE=enabled`, `OUNIT_RUNNER=sequential`
    diagnostics with pinned `line:col` (bytes-in-int-slot `PASC-P5-E005`
    8:46, bare-require `PASC-P5-E010` 5:28, negative index `PASC-P5-E010`
    8:50, unknown context `PASC-P5-E002` 8:33, digest slot `PASC-P5-E010`
-   8:37); (d) prior `Sha256` accept/reject pair unchanged.
+   8:37, round 2: mixed `ValuePaidToAtLeast` combo — literal beneficiary
+   + `IntField` amount — `PASC-P5-E022` 8:5); (d) prior `Sha256`
+   accept/reject pair unchanged.
 
 2. **Full build** — `DUNE_CACHE=enabled direnv exec . dune build -j 1`:
    evidence in item 6 below.
@@ -151,9 +164,8 @@ All commands serialized (`-j 1`, `DUNE_CACHE=enabled`, `OUNIT_RUNNER=sequential`
    under the same `dune test` harness (demonstrated with a clean
    `git archive 0de2afb39` checkout in `/tmp/rp-base-check` built with
    the same shared dune cache; per COMMON-LAWS this is the recorded
-   pre-existing breakage evidence — the failures are cwd-sensitive
-   exact-baseline tests that pass under `dune exec` from the repo root
-   and fail under `dune test`'s suite cwd on BOTH trees):
+   pre-existing breakage evidence — no suite that passes at base fails
+   on this tree):
 
    | Failing suite (`dune test` harness) | base `0de2afb39` | this tree |
    |---|---|---|
@@ -174,13 +186,72 @@ All commands serialized (`-j 1`, `DUNE_CACHE=enabled`, `OUNIT_RUNNER=sequential`
    `/tmp/rp-base-rest.log`, `/tmp/rp-base-backend.log`,
    `/tmp/rp-head-driver2.log`, `/tmp/rp-base-driver2.log`.
 
-   Pascard-specific note on `pascard-pc03-installed-api:0`: the pinned
-   PC-03 CMI digests (`test_pc03_installed_api.ml:35-37`) still hold on
-   this tree when the suite is invoked from the repo root —
-   `dune exec _build/default/test/pascard/test_pc03_installed_api.exe`
-   exits 0 on this tree, i.e. the lane's additive changes did not move
-   any pinned CRC; the `dune test`-cwd failure is the spurious
-   cwd-relative reading present at base too.
+   **Round-2 correction (review finding 1, controller ruling F1) — the
+   round-1 PC-03 note is withdrawn.** Round 1 claimed the suite "exits 0
+   on this tree" from the repo root and concluded "the lane's additive
+   changes did not move any pinned CRC". Neither replicates. Verified
+   this round, from the repo root:
+   `DUNE_CACHE=enabled direnv exec . dune exec _build/default/test/pascard/test_pc03_installed_api.exe`
+   **exits 1** on this tree — failure
+   `Cabol_pascard__Pascard CMI digest must match PC-03`, actual digest
+   `36b0dff901737f89c42335556bed8e1d` against pin
+   `a8385346fa3c737060b969b63be266b9`
+   (`test/pascard/test_pc03_installed_api.ml:36`); the suite also exits 1
+   at base (actual `7114a270757872d3988eabebd0edaf1e`; clean base
+   checkout `/tmp/rp-rev-base`, round-1 review dossier check 7) — the
+   pin was **already red at base** (red→red: no new failing suite), but
+   the lane's `.mli` growth (`pascore.mli`, `surface_ast.mli`) **did
+   move** the `Cabol_pascard__Pascard` CMI CRC (`7114a270…` →
+   `36b0dff9…`). The other two PC-03 cases (installed source-client
+   compile; old exhaustive matcher non-exhaustive) pass on this tree.
+   **PC-03 re-pinning is surfaced to the controller for a deliberate
+   re-pin at merge** (the controller re-pins after round 2); this lane
+   does not touch the pins.
+
+   **Round-2 correction (same ruling) — the round-1 cwd-sensitivity
+   explanation is withdrawn.** The parenthetical above claimed the
+   failures "pass under `dune exec` from the repo root and fail under
+   `dune test`'s suite cwd on BOTH trees". That mechanism does not
+   replicate: all three pascard-scope failures **also exit 1 under
+   `dune exec` from the repo root on this tree** (re-run this round —
+   `threshold-v2:15` "FC03 FC03-v2: pretty finite envelope";
+   `flagship-envelope:5` "FC01 pretty ceiling status changed … exceeded
+   245323 > 30000"; `pc03:0` CMI digest mismatch — same assertion sites
+   as the `dune test` runs). The FAIL/FAIL base comparison in the table
+   stands; only the proposed cwd mechanism was wrong (§6.7 updated
+   accordingly).
+
+7. **Round-2 gate re-run** (same serialized invocations, after the
+   round-2 commits — test + report only, no `src/` change, so no
+   codegen-impact targets this round):
+   - `DUNE_CACHE=enabled direnv exec . dune build -j 1` — **exit 0**.
+   - `DUNE_CACHE=enabled direnv exec . dune test -j 1 test/pascard` —
+     exit 1 with **exactly the three pre-existing failures**
+     (`threshold-v2:15`, `flagship-envelope:5`,
+     `pascard-pc03-installed-api:0`, same assertion sites as round 1);
+     the lane suite re-ran green inside the scope (`Ran: 18 tests …
+     OK`). Log `/tmp/rp-r2-pascard-scope.log`.
+   - `DUNE_CACHE=enabled direnv exec . dune test -j 1` (full repo) —
+     exit 1 with **exactly the round-1 seven-suite family** and no
+     other failure: `constant provenance:6,7`, `CPS producer
+     seams:0,1,10–13` (test/backend), `threshold-v2:15`,
+     `flagship-envelope:5`, `pascard-pc03-installed-api:0`,
+     `a4g-fc05-residual:12` (test/adabasic),
+     `test_blaster_theorem_keywords:2`; `driver-d2`/`d3` green at load
+     ≈ 60. Log `/tmp/rp-r2-full-test.log`.
+   - PC-03 root-run evidence for the correction above:
+     `DUNE_CACHE=enabled direnv exec . dune exec
+     _build/default/test/pascard/test_pc03_installed_api.exe` → exit 1,
+     `Cabol_pascard__Pascard CMI digest must match PC-03` (actual
+     `36b0dff901737f89c42335556bed8e1d` vs pin
+     `a8385346fa3c737060b969b63be266b9`).
+   - Fixture pins re-verified (§4, `/tmp/rp-r2-pin-after.txt`).
+   - Mixed-combo probe behind the new 18th case (reviewer's probe
+     replicated before writing the test):
+     `dune exec pascard -- check /tmp/rp-r2-probe/mixed.pascard` →
+     `…mixed.pascard:8:5: error: [PASC-P5-E022] unsupported teaching
+     lowering: this checked require combination has no correct residual
+     lowerer`, exit 1.
 
 ## 4. Fixture pin check
 
@@ -205,6 +276,11 @@ exit=1 adabasic
 exit=1 karda
 exit=1 cardalog
 ```
+
+Round 2 re-verification (`/tmp/rp-r2-pin-after.txt`): the five digests
+are byte-identical again (empty `diff` against the round-1 before-file)
+and all five route exits re-ran to `exit=1` — unchanged by the round-2
+commits (test + report only).
 
 ## 5. GAP-class retirement claim
 
@@ -272,14 +348,16 @@ pascard (recorded honestly):
    string-error paths (v2_teaching_core / v2_teaching extended
    additively for exhaustiveness).
 7. **Pre-existing breakage (demonstrated, not fixed)**: the full-repo
-   `dune test -j 1` failure family (§3.6) fails identically at base —
-   cwd-sensitive exact-baseline tests (they pass under `dune exec` from
-   the repo root on both trees; fail under `dune test`'s suite cwd on
-   both trees). Per COMMON-LAWS this is recorded with the base-commit
-   evidence and left untouched inside the lane. `driver-d2`/`d3` route
-   1-second timing assertions flaked only while another lane's forced
-   full suite ran concurrently; both trees are green in the same load
-   window otherwise.
+   `dune test -j 1` failure family (§3.6) fails identically at base
+   (clean base-checkout round-trip, replicated by the round-1 reviewer).
+   The round-1 cwd-sensitivity explanation attached here ("they pass
+   under `dune exec` from the repo root on both trees") was **wrong and
+   is withdrawn** — the pascard-scope failures exit 1 from the repo root
+   too (see the round-2 correction in §3.6). Per COMMON-LAWS this is
+   recorded with the base-commit evidence and left untouched inside the
+   lane. `driver-d2`/`d3` route 1-second timing assertions flaked only
+   while another lane's forced full suite ran concurrently; both trees
+   are green in the same load window otherwise.
 8. **Design alternatives rejected**: (a) `Context.Redeemer.Tag(n)` as a
    predicate via `dispatch_redeemer_constr` — would enforce exact arity 0
    and reject fielded Constrs (wrong semantics); (b) parse-only nested
