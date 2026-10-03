@@ -479,6 +479,26 @@ let validate_registry (program : Checked.program) =
                 | None -> validate_all rest)
           in
           let* () = validate_all declarations in
+          (* V-L: a summed-asset relation is computed over its enumeration
+             table, so declaring it without that enumeration's exact
+             declaration is a located registry error, never a
+             silently-empty sum. *)
+          let* () =
+            match find Sum_output_asset, find Tx_output_value with
+            | Some sum, None ->
+                error "CLOG-E2586" sum.declaration.span
+                  "sum_output_asset requires the exact `tx_output_value` \
+                   declaration it sums over"
+            | _ -> Ok ()
+          in
+          let* () =
+            match find Sum_input_asset, find Tx_input_value with
+            | Some sum, None ->
+                error "CLOG-E2587" sum.declaration.span
+                  "sum_input_asset requires the exact `tx_input_value` \
+                   declaration it sums over"
+            | _ -> Ok ()
+          in
           Ok
             {
               signatory;
@@ -541,6 +561,15 @@ let validate_hex ~span ~relation_name ~kind value =
   if exact && String.for_all Checked.is_hex_digit value then Ok ()
   else error "CLOG-E2513" span message
 
+(* Quoted currency_symbol/token_name literals are hex spellings of bytes,
+   and the checked/execution literal paths decode them; the fixture rows
+   must canonicalize to the same decoded bytes so a quoted-literal join
+   matches the fixture row exactly (atoms stay the opaque-atom contract). *)
+let decode_asset_atom kind text =
+  match kind with
+  | `Policy_id -> Checked.decode_hex_nominal_literal "currency_symbol" text
+  | `Token_name -> Checked.decode_hex_nominal_literal "token_name" text
+
 let asset_fixture_tuple kind (party, currency_symbol, token_name, quantity) =
   let name = relation_name kind in
   let* () =
@@ -551,11 +580,21 @@ let asset_fixture_tuple kind (party, currency_symbol, token_name, quantity) =
     validate_hex ~span:default_span ~relation_name:name ~kind:`Token_name
       token_name
   in
+  let* policy =
+    match decode_asset_atom `Policy_id currency_symbol with
+    | Ok policy -> Ok policy
+    | Error message -> error "CLOG-E2513" default_span message
+  in
+  let* token =
+    match decode_asset_atom `Token_name token_name with
+    | Ok token -> Ok token
+    | Error message -> error "CLOG-E2513" default_span message
+  in
   Ok
     [
       value_for party;
-      Fact_catalog.Named { type_name = "currency_symbol"; atom = currency_symbol };
-      Fact_catalog.Named { type_name = "token_name"; atom = token_name };
+      Fact_catalog.Named { type_name = "currency_symbol"; atom = policy };
+      Fact_catalog.Named { type_name = "token_name"; atom = token };
       Fact_catalog.Integer quantity;
     ]
 
@@ -568,10 +607,20 @@ let mint_fixture_tuple (currency_symbol, token_name, quantity) =
     validate_hex ~span:default_span ~relation_name:"tx_mint" ~kind:`Token_name
       token_name
   in
+  let* policy =
+    match decode_asset_atom `Policy_id currency_symbol with
+    | Ok policy -> Ok policy
+    | Error message -> error "CLOG-E2513" default_span message
+  in
+  let* token =
+    match decode_asset_atom `Token_name token_name with
+    | Ok token -> Ok token
+    | Error message -> error "CLOG-E2513" default_span message
+  in
   Ok
     [
-      Fact_catalog.Named { type_name = "currency_symbol"; atom = currency_symbol };
-      Fact_catalog.Named { type_name = "token_name"; atom = token_name };
+      Fact_catalog.Named { type_name = "currency_symbol"; atom = policy };
+      Fact_catalog.Named { type_name = "token_name"; atom = token };
       Fact_catalog.Integer quantity;
     ]
 
@@ -1268,23 +1317,7 @@ let validate_external_tables analysis =
         in
         find_duplicate [] analysis.mint.rows)
   in
-  (* V-L: a summed-asset relation is computed over its enumeration table, so
-     declaring it without that enumeration's exact declaration is a located
-     registry error, never a silently-empty sum. *)
-  let* () =
-    match registry.sum_output, registry.output_value with
-    | Some sum, None ->
-        error "CLOG-E2586" sum.declaration.span
-          "sum_output_asset requires the exact `tx_output_value` declaration \
-           it sums over"
-    | _ -> Ok ()
-  in
-  match registry.sum_input, registry.input_value with
-  | Some sum, None ->
-      error "CLOG-E2587" sum.declaration.span
-        "sum_input_asset requires the exact `tx_input_value` declaration it \
-         sums over"
-  | _ -> Ok ()
+  Ok ()
 
 let status_name = function Supported -> "Supported" | Deferred -> "Deferred"
 
