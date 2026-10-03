@@ -388,3 +388,14 @@ test('a corrupt registry record is not mistaken for an absent external binding',
   assert.equal(f.counts.wallet, 0);
   assert.equal(await readFile(path, 'utf8'), '{invalid');
 });
+
+
+test('dry proof attestation retains the public devnet profile label', async (t) => {
+  const f = await proofFixture(t);
+  f.profile.networkId = 'devnet';
+  const result = await prove(f.options);
+  assert.equal(result.networkId, 'devnet');
+  assert.equal(f.profile.networkId, 'devnet');
+  const stored = JSON.parse(await readFile(join(f.stateDirectory, 'evidence', `${result.evidenceRef}.json`)));
+  assert.equal(stored.networkId, 'devnet');
+});

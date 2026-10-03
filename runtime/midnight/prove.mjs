@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { checkedContract } from './describe.mjs';
 import { checkedCall, compileContract } from './call.mjs';
 import { decodeValue } from './values.mjs';
-import { fail, RuntimeError, readSecret, withDeadline } from './config.mjs';
+import { fail, RuntimeError, readSecret, withDeadline, sdkNetworkId } from './config.mjs';
 import { prepareWitnesses } from './witnesses.mjs';
 import { createSdkProviders } from './wallet.mjs';
 import { createPrivateStore } from './private-state.mjs';
@@ -55,6 +55,7 @@ export function assertProofConstructor({ transaction, ContractDeploy }) {
  * Disabling balancing/signatures here is specific to explicit dry proof checks. */
 export async function createProofSession({ loaded, witnesses, initialPrivateState, providers, profile,
   importModule = (s) => import(s) }) {
+  const networkId = sdkNetworkId({ profile });
   const [sdk, ledger, runtime] = await Promise.all([
     importModule('@midnight-ntwrk/midnight-js-contracts'), importModule('@midnight-ntwrk/ledger-v8'),
     importModule('@midnight-ntwrk/compact-runtime'),
@@ -63,7 +64,7 @@ export async function createProofSession({ loaded, witnesses, initialPrivateStat
   const coinPublicKey = '00'.repeat(32), encryptionPublicKey = '00'.repeat(32);
   const deployment = await sdk.createUnprovenDeployTxFromVerifierKeys(providers.zkConfigProvider, coinPublicKey,
     { compiledContract, initialPrivateState }, encryptionPublicKey);
-  let chain = ledger.LedgerState.blank(profile.networkId);
+  let chain = ledger.LedgerState.blank(networkId);
   const strictness = new ledger.WellFormedStrictness();
   strictness.enforceBalancing = false;
   strictness.verifySignatures = false;

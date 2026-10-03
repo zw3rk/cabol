@@ -158,3 +158,39 @@ test('real scalar SDK preparation uses a checked snapshot after original executo
       assert.equal(hash(proving.zkir), files.find((f) => f.path === 'zkir/set_counter.bzkir').sha256);
     } finally { hook.deregister(); }
   });
+
+test('real SDK dry constructors and replay map devnet to undeployed, preserve preprod and reject a mismatched network',
+  { skip: !(sdkRoot && bundleRoot) && 'requires explicit pinned SDK and generated fixture paths' }, async () => {
+    const anchor = pathToFileURL(join(sdkRoot, 'offline-probe.mjs')).href;
+    const hook = registerHooks({ resolve(specifier, context, next) {
+      if (specifier === '@midnight-ntwrk/compact-runtime')
+        return next(new URL('node_modules/@midnight-ntwrk/compact-runtime/dist/index.js', anchor).href, context);
+      if (specifier.startsWith('@midnight-ntwrk/')) return next(specifier, { ...context, parentURL: anchor });
+      return next(specifier, context);
+    } });
+    try {
+      const { NodeZkConfigProvider } = await import('@midnight-ntwrk/midnight-js-node-zk-config-provider');
+      const { setNetworkId } = await import('@midnight-ntwrk/midnight-js-network-id');
+      const abi = await loadAbi({ path: join(bundleRoot, 'contract.midnight-abi.json') });
+      const loaded = { root: assetsRoot, abi, module: await import(pathToFileURL(join(bundleRoot, 'contract/index.js'))),
+        circuits: [{ compactName: 'set_counter', class: 'provable' }] };
+      const providers = { zkConfigProvider: new NodeZkConfigProvider(assetsRoot) };
+      const invocation = checkedCall({ loaded, entrypoint: 'SET-COUNTER', arguments: [{ kind: 'uint', decimal: '17' }] });
+      for (const [productNetwork, actualNetwork] of [['devnet', 'undeployed'], ['preprod', 'preprod']]) {
+        setNetworkId(actualNetwork);
+        const profile = { networkId: productNetwork };
+        // createProofSession executes the constructor transaction through the
+        // real ledger's wellFormed + apply before exposing replay preparation.
+        const session = await createProofSession({ loaded, witnesses: {}, initialPrivateState: {}, providers, profile });
+        const prepared = await session.prepare(invocation);
+        assert(prepared.private.unprovenTx.serialize().length > 0);
+        assert.equal(profile.networkId, productNetwork);
+      }
+      setNetworkId('preprod');
+      await assert.rejects(createProofSession({ loaded, witnesses: {}, initialPrivateState: {}, providers,
+        profile: { networkId: 'devnet' } }), /invalid network ID/);
+      setNetworkId('devnet');
+      await assert.rejects(createProofSession({ loaded, witnesses: {}, initialPrivateState: {}, providers,
+        profile: { networkId: 'devnet' } }), /invalid network ID/);
+    } finally { hook.deregister(); }
+  });
