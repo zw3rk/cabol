@@ -109,6 +109,7 @@ export async function loadCheckedContract({ validatedBundle }) {
     }
     if (!bytes.has('contract/index.js') || !bytes.has('contract.midnight-abi.json')) fail('PACKAGE');
     const abi = await loadAbi({ abi: JSON.parse(bytes.get('contract.midnight-abi.json')) });
+    const circuits = freeze(b.circuits), zkConfigProvider = boundZkProvider(bytes, circuits);
     installRuntimeResolver();
     const url = pathToFileURL(join(root, 'contract/index.js'));
     url.searchParams.set('cabolPackage', b.packageDigest);
@@ -117,7 +118,6 @@ export async function loadCheckedContract({ validatedBundle }) {
     sources.set(url.href, bytes.get('contract/index.js'));
     let module;
     try { module = await import(url.href); } finally { sources.delete(url.href); }
-    return Object.freeze({ module, abi, root, packageDigest: b.packageDigest,
-      circuits: freeze(b.circuits), zkConfigProvider: boundZkProvider(bytes, b.circuits) });
+    return Object.freeze({ module, abi, root, packageDigest: b.packageDigest, circuits, zkConfigProvider });
   } catch { fail('PACKAGE'); }
 }
