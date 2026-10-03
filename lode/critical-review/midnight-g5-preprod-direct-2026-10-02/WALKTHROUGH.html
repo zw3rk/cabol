@@ -8,6 +8,13 @@
 :root { --ink:#202830; --muted:#586575; --rule:#d7dfe7; --panel:#f5f7fa; --blue:#185b91; }
 * { box-sizing:border-box; }
 html { scroll-behavior:smooth; }
+:focus-visible { outline:3px solid var(--blue); outline-offset:4px; }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+figure { margin:24px 0; }
+.graph-scroll { overflow:auto; border:1px solid var(--rule); border-radius:8px; }
+.privacy-graph { display:block; width:100%; min-width:760px; height:auto; font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+.privacy-graph .box { fill:#fff; stroke:#586575; }
+.privacy-graph .arrow { stroke:#586575; stroke-width:2; fill:none; marker-end:url(#arrow); }
 body { margin:0; color:var(--ink); background:#fff; font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
 main { max-width:1060px; margin:auto; padding:48px 24px 64px; }
 h1 { font-size:2.3rem; line-height:1.18; margin:0 0 16px; letter-spacing:-.025em; }
@@ -47,7 +54,7 @@ footer { margin-top:40px; padding-top:20px; border-top:1px solid var(--rule); }
 <p class="lead">Compile a CABOL contract, deploy it to Midnight preprod, post a public message,
 read it back, and clear it with the same private author secret.</p>
 <p>Use the repository example and one build folder throughout. Shell blocks run in the same Bash session
-from the repository root. The contract has been exercised on preprod; this guide uses that tested toolchain.</p>
+from the repository root. The contract has been exercised on preprod. The manual recipe below records that earlier toolchain; installed CLI acceptance is still pending. See <a href="../../../USAGE.md">current command reference</a> for the implemented interface.</p>
 <nav aria-label="Walkthrough"><ol>
 <li><a href="#contract">Understand the contract</a></li>
 <li><a href="#compile">Compile and generate keys</a></li>
@@ -99,60 +106,60 @@ one runtime module instance. Keep these environment variables in the shell used 
 Only someone who supplies the same private author secret can clear it.</p>
 <table>
 <tr><th>Field</th><th>Initial value in this Midnight build</th></tr>
-<tr><td><code>BOARD-STATUS</code></td><td>Numeric <code>0</code>: vacant.</td></tr>
+<tr><td><code>BOARD-STATUS</code></td><td>Unsigned integer <code>0</code>: vacant.</td></tr>
 <tr><td><code>CURRENT-MESSAGE</code></td><td>64 zero bytes, displayed by the client as <code>""</code>.</td></tr>
 <tr><td><code>AUTHOR-PUBLIC-KEY</code></td><td>32 zero bytes.</td></tr>
 </table>
 <p><code>01</code> starts a record and <code>05</code> defines its fields. Level <code>88</code> gives a name
 to a condition on the preceding field: <code>STATUS-VACANT</code> tests whether <code>BOARD-STATUS = 0</code>;
-<code>STATUS-OCCUPIED</code> tests whether it equals <code>1</code>. These names add no ledger storage.</p>
+<code>STATUS-OCCUPIED</code> tests whether it equals <code>1</code>. Both predicates share that parent value. They are not separate booleans and add no ledger storage.</p>
 <p class="caption">Current CABOL behavior: <code>SPACES</code> becomes an empty byte value padded with zeros.
 Ordinary COBOL uses space characters. The comments below describe the Midnight output actually tested.</p>
 <p>Compile <a href="../../../examples/midnight/privacy_bulletin_board.cabol">the repository source</a>.
-The full listing below adds comments with <code>*</code> in column 7 and aligns declaration clauses at column 36.</p>
-<pre data-language="cobol" id="contract-src"><code><span class="tok-c">      * Name the contract.</span>
+The complete listing below matches that file exactly. Comments start with <code>*&gt;</code>; declaration clauses are aligned.</p>
+<pre data-language="cobol" id="contract-src"><code>       <span class="tok-c">*&gt; Name the contract.</span>
        <span class="tok-k">IDENTIFICATION</span> <span class="tok-k">DIVISION</span>.
        <span class="tok-k">CONTRACT-ID</span>.                <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
 
-<span class="tok-c">      * Select the Midnight zero-knowledge backend.</span>
+       <span class="tok-c">*&gt; Select the Midnight zero-knowledge backend.</span>
        <span class="tok-k">ENVIRONMENT</span> <span class="tok-k">DIVISION</span>.
        <span class="tok-k">CONFIGURATION</span> <span class="tok-k">SECTION</span>.
        <span class="tok-k">COMPILER-TARGET</span>.            <span class="tok-d">MIDNIGHT-ZKIR-V1</span>.
 
        <span class="tok-k">DATA</span> <span class="tok-k">DIVISION</span>.
 
-<span class="tok-c">      * Scope the author-key hash with a fixed domain tag.</span>
+       <span class="tok-c">*&gt; Scope the author-key hash with a fixed domain tag.</span>
        <span class="tok-k">WORKING-STORAGE</span> <span class="tok-k">SECTION</span>.
-       <span class="tok-n">01</span>  <span class="tok-d">DOMAIN-SEPARATOR</span>        <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">10</span>
-                                   <span class="tok-k">VALUE</span> <span class="tok-s">&quot;bboard:pk:&quot;</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">DOMAIN-SEPARATOR</span>         <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">10</span>
+                                    <span class="tok-k">VALUE</span> <span class="tok-s">&quot;bboard:pk:&quot;</span>.
 
-<span class="tok-c">      * Public state: board status, message, and derived author key.</span>
+       <span class="tok-c">*&gt; Public state: board status, message, and derived author key.</span>
        <span class="tok-k">LEDGER-STORAGE</span> <span class="tok-k">SECTION</span>.
        <span class="tok-n">01</span>  <span class="tok-d">BOARD-PUBLIC-STATE</span>.
-<span class="tok-c">      * Start at 0: vacant is true, occupied is false.</span>
-           <span class="tok-n">05</span>  <span class="tok-d">BOARD-STATUS</span>        <span class="tok-k">PIC</span> <span class="tok-n">9</span> <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
-<span class="tok-c">      * Level 88 names tests of BOARD-STATUS; no extra storage.</span>
-               <span class="tok-n">88</span>  <span class="tok-d">STATUS-VACANT</span>   <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
-               <span class="tok-n">88</span>  <span class="tok-d">STATUS-OCCUPIED</span> <span class="tok-k">VALUE</span> <span class="tok-n">1</span>.
-<span class="tok-c">      * Current Midnight representation: 64 zero bytes; shown as &quot;&quot;.</span>
-           <span class="tok-n">05</span>  <span class="tok-d">CURRENT-MESSAGE</span>     <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>) <span class="tok-k">VALUE</span> <span class="tok-k">SPACES</span>.
-<span class="tok-c">      * Start with 32 zero bytes: no author has posted.</span>
-           <span class="tok-n">05</span>  <span class="tok-d">AUTHOR-PUBLIC-KEY</span>   <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span> <span class="tok-k">VALUE</span> <span class="tok-k">LOW-VALUES</span>.
+       <span class="tok-c">*&gt; Start at 0: vacant is true, occupied is false.</span>
+           <span class="tok-n">05</span>  <span class="tok-d">BOARD-STATUS</span>         <span class="tok-k">PIC</span> <span class="tok-n">9</span> <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+       <span class="tok-c">*&gt; Level 88 names tests of BOARD-STATUS; no extra storage.</span>
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-VACANT</span>    <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-OCCUPIED</span>  <span class="tok-k">VALUE</span> <span class="tok-n">1</span>.
+       <span class="tok-c">*&gt; Current Midnight representation: 64 zero bytes; shown as &quot;&quot;.</span>
+           <span class="tok-n">05</span>  <span class="tok-d">CURRENT-MESSAGE</span>      <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>) <span class="tok-k">VALUE</span> <span class="tok-k">SPACES</span>.
+       <span class="tok-c">*&gt; Start with 32 zero bytes: no author has posted.</span>
+           <span class="tok-n">05</span>  <span class="tok-d">AUTHOR-PUBLIC-KEY</span>    <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span> <span class="tok-k">VALUE</span> <span class="tok-k">LOW-VALUES</span>.
 
-<span class="tok-c">      * Private values: the local author secret and its derived key.</span>
+       <span class="tok-c">*&gt; Witness working values; DERIVED-KEY is later made public.</span>
        <span class="tok-k">WITNESS-STORAGE</span> <span class="tok-k">SECTION</span>.
        <span class="tok-n">01</span>  <span class="tok-d">LOCAL-USER-SECRETS</span>.
-           <span class="tok-n">05</span>  <span class="tok-d">SECRET-KEY</span>          <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
-           <span class="tok-n">05</span>  <span class="tok-d">DERIVED-KEY</span>         <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">SECRET-KEY</span>           <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">DERIVED-KEY</span>          <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
 
-<span class="tok-c">      * The caller supplies a message of up to 64 bytes.</span>
+       <span class="tok-c">*&gt; The caller supplies a message of up to 64 bytes.</span>
        <span class="tok-k">LINKAGE</span> <span class="tok-k">SECTION</span>.
        <span class="tok-n">01</span>  <span class="tok-d">POST-INPUTS</span>.
-           <span class="tok-n">05</span>  <span class="tok-d">PASSING-MESSAGE</span>     <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>).
+           <span class="tok-n">05</span>  <span class="tok-d">PASSING-MESSAGE</span>      <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>).
 
        <span class="tok-k">PROCEDURE</span> <span class="tok-k">DIVISION</span>.
 
-<span class="tok-c">      * Post only when the board is vacant.</span>
+       <span class="tok-c">*&gt; Post only when the board is vacant.</span>
        <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">POST-MESSAGE</span> <span class="tok-k">USING</span> <span class="tok-d">PASSING-MESSAGE</span>.
            <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-VACANT</span>
                <span class="tok-k">REJECT-TRANSACTION</span>
@@ -160,22 +167,22 @@ The full listing below adds comments with <code>*</code> in column 7 and aligns 
                    <span class="tok-k">CODE</span> <span class="tok-s">&quot;BB-POST-001&quot;</span>
            <span class="tok-k">END-IF</span>.
 
-<span class="tok-c">      * Ask the local JavaScript callback for the author secret.</span>
+       <span class="tok-c">*&gt; Ask the local JavaScript callback for the author secret.</span>
            <span class="tok-k">CALL</span> <span class="tok-s">&quot;GET-LOCAL-WITNESS&quot;</span>
                <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
 
-<span class="tok-c">      * Derive the author key without disclosing the secret.</span>
+       <span class="tok-c">*&gt; Hash the domain and secret; the local prover sees the secret.</span>
            <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
                <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
 
-<span class="tok-c">      * Publish the message, occupied status, and derived author key.</span>
+       <span class="tok-c">*&gt; Publish the message, occupied status, and derived author key.</span>
            <span class="tok-k">MOVE</span> <span class="tok-n">1</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
            <span class="tok-k">MOVE</span> <span class="tok-d">PASSING-MESSAGE</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
            <span class="tok-k">MOVE</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
 
            <span class="tok-k">EXIT-CIRCUIT</span>.
 
-<span class="tok-c">      * Clear only when the board is occupied.</span>
+       <span class="tok-c">*&gt; Clear only when the board is occupied.</span>
        <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">CLEAR-MESSAGE</span>.
            <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-OCCUPIED</span>
                <span class="tok-k">REJECT-TRANSACTION</span>
@@ -183,22 +190,22 @@ The full listing below adds comments with <code>*</code> in column 7 and aligns 
                    <span class="tok-k">CODE</span> <span class="tok-s">&quot;BB-CLEAR-001&quot;</span>
            <span class="tok-k">END-IF</span>.
 
-<span class="tok-c">      * Ask the local JavaScript callback for the author secret.</span>
+       <span class="tok-c">*&gt; Ask the local JavaScript callback for the author secret.</span>
            <span class="tok-k">CALL</span> <span class="tok-s">&quot;GET-LOCAL-WITNESS&quot;</span>
                <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
 
-<span class="tok-c">      * Derive the author key without disclosing the secret.</span>
+       <span class="tok-c">*&gt; Hash the domain and secret; the local prover sees the secret.</span>
            <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
                <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
 
-<span class="tok-c">      * Require the same derived key as the original author.</span>
+       <span class="tok-c">*&gt; Require the same derived key as the original author.</span>
            <span class="tok-k">IF</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">NOT</span> <span class="tok-k">EQUAL</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span>
                <span class="tok-k">REJECT-TRANSACTION</span>
                    <span class="tok-k">BECAUSE</span> <span class="tok-s">&quot;NOT THE AUTHOR&quot;</span>
                    <span class="tok-k">CODE</span> <span class="tok-s">&quot;BB-AUTH-001&quot;</span>
            <span class="tok-k">END-IF</span>.
 
-<span class="tok-c">      * Reset the public board to its initial state.</span>
+       <span class="tok-c">*&gt; Reset the public board to its initial state.</span>
            <span class="tok-k">MOVE</span> <span class="tok-n">0</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
            <span class="tok-k">MOVE</span> <span class="tok-k">SPACES</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
            <span class="tok-k">MOVE</span> <span class="tok-k">LOW-VALUES</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
@@ -216,10 +223,84 @@ JavaScript callback <code>get_local_witness</code>. It returns the next private 
   ],
 };
 </code></pre>
-<p class="flow">Local author secret → callback → hash with the domain tag → derived author key.</p>
-<p>POST discloses the derived key. CLEAR proves that the caller can derive that same key.
-The chain receives the proof, not the secret. The local proof server does receive private proving inputs.
-This secret is separate from the wallet's signing keys.</p>
+<p>CABOL maps <code>GET-LOCAL-WITNESS</code> to <code>get_local_witness</code> and
+<code>POST-MESSAGE</code> to <code>post_message</code>. The generated executor requests the exact
+<code>compactName</code> recorded in the ABI. JavaScript itself does not rename properties:
+<code>"GET-LOCAL-WITNESS"</code> is a legal quoted property, but it does not satisfy this callback lookup.
+The product CLI accepts the ABI's source or Compact entrypoint alias, ignoring ASCII letter case.</p>
+<details id="naming"><summary>Complete Compact name rule</summary>
+<p>ASCII uppercase letters become lowercase. Lowercase letters, digits, and underscores stay unchanged.
+Hyphens and spaces become underscores. Other characters are dropped. An empty result becomes
+<code>unnamed</code>. An initial character other than a lowercase letter or underscore gets the prefix
+<code>x_</code>. Compiler-listed Compact keywords get a trailing underscore:</p>
+<p><code>as assert circuit const constructor disclose else export false for if import ledger return true witness</code>.</p>
+<p>The compiler can qualify storage fields to distinguish repeated field names. Always use emitted ABI
+names for runtime lookup; do not reconstruct them in JavaScript. Ambiguous entrypoint aliases are rejected.</p>
+</details>
+<h3 id="privacy">Which data stays local, and which becomes public?</h3>
+<figure>
+<div class="graph-scroll" tabindex="0" role="region" aria-label="Privacy diagram; scroll horizontally on small screens">
+<svg class="privacy-graph" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 690" role="img" aria-labelledby="privacy-title privacy-description">
+<title id="privacy-title">Bulletin board privacy boundaries</title>
+<desc id="privacy-description">The storage password unlocks encrypted local state containing the author secret.
+The witness returns the secret to the client circuit and local prover. The circuit hashes it with a fixed domain.
+Separate wallet seed and keys sign the transaction. The chain verifies the proof and publishes the message,
+board status, derived author key and metadata. The indexer exposes public state and history. The chain does
+not receive the author secret, but the local prover does.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#586575"/></marker></defs>
+<rect x="12" y="12" width="616" height="660" rx="12" fill="#f0f6fb" stroke="#185b91"/>
+<rect x="650" y="12" width="318" height="660" rx="12" fill="#f5f7fa" stroke="#586575"/>
+<text x="32" y="43" font-weight="700">LOCAL — client and trusted local services</text>
+<text x="670" y="43" font-weight="700">PUBLIC — network and ledger</text>
+<rect class="box" x="32" y="66" width="248" height="64" rx="6"/>
+<text x="48" y="92">Storage password</text><text x="48" y="115">Unlocks the database</text>
+<rect class="box" x="342" y="66" width="266" height="64" rx="6"/>
+<text x="358" y="92">Encrypted local database</text><text x="358" y="115">Private state at rest</text>
+<path class="arrow" d="M280 98 H340"/>
+<rect class="box" x="342" y="167" width="266" height="72" rx="6"/>
+<text x="358" y="194">Decrypted client state</text><text x="358" y="219">32-byte author secret</text>
+<path class="arrow" d="M475 130 V165"/>
+<rect class="box" x="32" y="167" width="248" height="72" rx="6"/>
+<text x="48" y="194">Local witness callback</text><text x="48" y="219">get_local_witness</text>
+<path class="arrow" d="M342 203 H282"/>
+<rect class="box" x="32" y="279" width="576" height="82" rx="6"/>
+<text x="48" y="306">Client circuit: hash(fixed domain, author secret)</text>
+<text x="48" y="333">POST publishes derived key; CLEAR checks the same key</text>
+<path class="arrow" d="M156 239 V277"/>
+<rect class="box" x="32" y="404" width="266" height="76" rx="6"/>
+<text x="48" y="432">Local prover</text><text x="48" y="458">Processes secret → creates proof</text>
+<path class="arrow" d="M165 361 V402"/>
+<rect class="box" x="342" y="404" width="266" height="76" rx="6"/>
+<text x="358" y="432">Wallet seed / signing keys</text><text x="358" y="458">Separate from author secret</text>
+<rect class="box" x="162" y="526" width="356" height="66" rx="6"/>
+<text x="178" y="553">Signed transaction + proof</text><text x="178" y="577">Public outputs; no author secret</text>
+<path class="arrow" d="M165 480 V504 H250 V524"/>
+<path class="arrow" d="M475 480 V504 H425 V524"/>
+<rect class="box" x="670" y="84" width="278" height="170" rx="6"/>
+<text x="686" y="112" font-weight="700">Chain proof verification</text>
+<text x="686" y="142">Public message</text><text x="686" y="167">Public board status</text>
+<text x="686" y="192">Public derived author key</text><text x="686" y="223">Contract / transaction metadata</text>
+<path class="arrow" d="M518 559 H639 V169 H668"/>
+<rect class="box" x="670" y="312" width="278" height="104" rx="6"/>
+<text x="686" y="340" font-weight="700">Indexer / readers</text>
+<text x="686" y="369">Public state and transaction history</text><text x="686" y="396">Messages can be copied</text>
+<path class="arrow" d="M809 254 V310"/>
+<text x="32" y="630">DB encryption does not encrypt a plaintext secret backup.</text>
+<text x="670" y="469">CLEAR resets current state.</text>
+<text x="670" y="494">History and copies remain.</text>
+</svg>
+</div>
+<figcaption class="caption">The local prover is inside the secret boundary. Sending proving inputs to another
+proof service gives that service the same access. The chain verifies the proof without receiving the author secret.</figcaption>
+</figure>
+<p>POST makes the message, occupied status, and derived author key public. A hash is not encryption:
+it derives an identifier, not a hidden message. Reusing the same secret with this fixed domain produces
+the same key, so those posts can be linked, including across boards using this domain.</p>
+<p>CLEAR resets current state. It cannot erase transaction history or copies of the message.
+Contract and transaction metadata remain public. This design promises no network anonymity.</p>
+<p>The password protects the local database at rest. The running client and local prover handle decrypted
+secret material. A separately retained plaintext author-secret backup remains plaintext. The wallet seed
+controls the wallet; it is a separate secret and is not the board's author secret.</p>
 
 <h2 id="compile">2. Compile and generate keys</h2>
 <p>CABOL's direct Midnight backend is the default, so no backend flag is needed. Compile the example
@@ -233,20 +314,20 @@ CABOL_MIDNIGHT_IR_MINOR=<span class="tok-n">0</span> timeout <span class="tok-n"
   || compile_status=$?
 export BOARD_COMPILE_STATUS=<span class="tok-s">&quot;$compile_status&quot;</span>
 </code></pre>
-<div class="note"><strong>Current compiler limitation.</strong> The prepared environment emits the JavaScript
+<div class="note"><strong>Historical manual recipe.</strong> The earlier prepared environment emits the JavaScript
 package and circuit candidates but reports <code>MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED</code> because
 the automatic tool/replay delegation is incomplete. The next step checks this exact example and finishes
 binary serialization and key generation explicitly. It does not turn the compiler's trust gate green.</div>
 <details id="finish-build" open><summary>Finish this build: validate the output and generate the circuit keys</summary>
 <p>Run this guard first. It permits only the known delegation failure and requires the exact source and
-execution IR used in the verified run. Stop on any other error.</p>
+execution IR used in the verified run. The source hash below covers the current aligned source and comments; its contract tokens are unchanged. Stop on any other error.</p>
 <pre data-language="bash" id="compile-guard"><code>python3 - &lt;&lt;<span class="tok-s">&#x27;PY&#x27;</span>
 import hashlib, json, os
 from pathlib import Path
 out = Path(os.environ[<span class="tok-s">&#x27;BOARD_DIR&#x27;</span>])
 source = Path(<span class="tok-s">&#x27;examples/midnight/privacy_bulletin_board.cabol&#x27;</span>)
 assert hashlib.sha256(source.read_bytes()).hexdigest() == \
-    <span class="tok-s">&#x27;cf03713dd50d196aac6dfbe90e47cf662dfcdb560e4122243a1304e30fea6ac2&#x27;</span>, \
+    <span class="tok-s">&#x27;73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f&#x27;</span>, \
     <span class="tok-s">&#x27;This recipe requires the unchanged bulletin-board example.&#x27;</span>
 status = int(os.environ[<span class="tok-s">&#x27;BOARD_COMPILE_STATUS&#x27;</span>])
 assert status in (<span class="tok-n">0</span>, <span class="tok-n">1</span>), <span class="tok-s">&#x27;Compiler failed or timed out; inspect compile.stderr.&#x27;</span>
@@ -617,12 +698,9 @@ serializer <code>@midnight-ntwrk/zkir-v2</code> <code>2.1.1</code>, proof server
 Compact runtime <code>0.16.0</code>, Compact JS <code>2.5.0</code>, Midnight.js <code>4.0.4</code>,
 and wallet facade <code>3.0.0</code>.</p>
 <p>The serializer pin is a JSON compatibility record for the selected upstream format and revision.
-Its environment variable replaces the long CLI option. The internal backend identifier
+Its environment variable replaces the long CLI option. The historical backend identifier
 <code>official-direct-zkir</code> names the direct route compatible with Midnight's upstream tooling.</p>
-<p>For a mainnet wallet, use the SDK with <code>networkId: "mainnet"</code> or follow
-<a href="https://www.lace.io/faq?question=how-do-i-create-a-midnight-wallet-in-lace">Lace's wallet guide</a>.
-Mainnet uses a separate wallet, funding, endpoint configuration, and compatible toolchain. The preprod
-client above enforces its tested network; this document does not establish mainnet deployment compatibility.</p>
+<p>The product profiles support devnet and preprod. This document does not establish mainnet compilation or deployment compatibility.</p>
 <p>References: <a href="REPORT.html">recorded deployment and proofs</a>;
 <a href="https://docs.midnight.network/guides/deploy-and-operate">Midnight deployment API</a>;
 <a href="https://docs.midnight.network/guides/run-proof-server">local proof server</a>;
@@ -631,8 +709,5 @@ client above enforces its tested network; this document does not establish mainn
 </details>
 <footer>End-user walkthrough · <a href="REPORT.html">Evidence report</a> ·
 The inline client and shell recipe are documentation examples. See the verification note below for the checks performed.</footer>
-<p class="caption" id="verification-note">Documentation validation: annotated source parses with the same result as the repository example;
-shell and JavaScript syntax is checked; binary serialization matches the verified circuit hashes;
-the client is checked offline against the preserved assets. This new client has not been used to submit
-a fresh deployment or call. On-chain behavior is supported by the linked recorded run.</p>
+<p class="caption" id="verification-note">Static checks compare the full listing with the source, preserve its contract tokens, parse it with CABOL, check shell syntax, local links and graph accessibility. Desktop/mobile visual QA is unavailable because the authorized preview was blocked; no alternate preview was attempted. External links were not fetched. The manual client has not submitted a fresh deployment or call. The linked report preserves the earlier chain evidence.</p>
 </main></body></html>
