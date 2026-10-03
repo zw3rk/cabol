@@ -50,10 +50,10 @@
       "title": "Reconcile replay-batch counts without equating all apply calls to helper calls",
       "path": "scripts/test/midnight_wallet_replay_observation.py",
       "line": 258,
-      "evidence": "Lines 258-261 compare applyCalls=applySucceeded=helperCalls=helperSucceeded=replayCalls=replaySucceeded and never inspect replayBatches, emptyBatches or progressOnlyBatches. A schema-valid second sample with replayBatches changed from 2 to 0 still yields supported, ratio 0.85. Conversely, adding one successful empty batch before the first measured snapshot (applyCalls/applySucceeded +1; emptyBatches=1 at both points; replayBatches/helper/replay unchanged) yields inconclusive for an otherwise valid 0.85 replay/helper window.",
+      "evidence": "Lines 258-261 compare applyCalls=applySucceeded=helperCalls=helperSucceeded=replayCalls=replaySucceeded and never inspect replayBatches, emptyBatches or progressOnlyBatches. A schema-valid second sample with replayBatches changed from 2 to 0 still yields supported, ratio 0.85. Conversely, adding one successful empty batch before the first measured snapshot (applyCalls/applySucceeded +1; emptyBatches=1 at both points; replayBatches/helper/replay unchanged) yields inconclusive for an otherwise valid 0.85 replay/helper window. The existing fixture() in test_wallet_replay_observation.py itself leaves replayBatches at the zero-filled default while setting apply/helper/replay counts to count>0. Correct production reconciliation will expose that fixture inconsistency.",
       "counterMeaning": "Pipeline op 5 counts each apply call; successful op 6 classifies it as exactly one empty, progress-only or replay batch. The apply helper timer wraps only the replay branch, and the new timer wraps the inner state.replayEvents call. In a failure-free associated window replayBatches must reconcile with helper/replay successes. The old 271-row observation happened to have zero empty/progress-only batches; its equality of all four counters is not an SDK invariant.",
       "impact": "Inconsistent counts can authorize a timing verdict, while legitimate non-replay notifications can suppress a valid verdict. Both conflict with the work-order matching-count requirement.",
-      "requestedChange": "Validate integer/nonnegative/monotone relevant counts and the successful-batch decomposition, and reconcile replayBatches with helper/replay counts and successes. Keep apply call/success checks separate. Add new positive tests for valid empty/progress-only batches and negative tests for replayBatches mismatches/resets; preserve all existing test bytes.",
+      "requestedChange": "Validate integer/nonnegative/monotone relevant counts and the successful-batch decomposition, and reconcile replayBatches with helper/replay counts and successes. Keep apply call/success checks separate. Add new positive tests for valid empty/progress-only batches and negative tests for replayBatches mismatches/resets. Preserve existing assertions and all other fixture fields. Do not apply the minimal existing-fixture correction documented below until the controller obtains explicit user approval under AGENTS.",
       "validation": "Independent findingProbe below parses every mutated row through the production stream schemas before evaluating the hypothesis. Both the invalid-count acceptance and valid-empty-batch rejection are reproduced."
     },
     {
@@ -248,10 +248,20 @@
     "pythonScope": "Requested34new+13unchangedMake+3unchangedApplyMake methods executed; full81method acceptance suite was not rerun for this pure wrapper review."
   },
   "nextSteps": [
-    "Author fixes only R1-R4 with additive paired tests in the isolated author task lane; preserve all prior tests, helpers, wrapper and evidence.",
+    "Author fixes only R1-R4 with additive paired tests in the isolated author task lane. Preserve all existing assertions, helpers, prior wrapper and evidence. Prepare but do not apply proposedFixtureCorrection until the controller obtains explicit user approval.",
     "Obtain fresh independent review of the revised source and new tests before integration or any four-stream execution.",
     "At controller integration, combine with the separately accepted public-environment Make changes at controller540d... and rerun the affected13new environment guards separately, as directed. This review tree does not contain that integration.",
     "Any future ACCEPT is limited to Make/wrapper source and pure qualification. Actual measurement, elapsed-hypothesis interpretation, independent live cleanup verification and the whole goal remain separate."
   ],
-  "restrictions": "Only this new review JSON is a persistent review-worktree write. All synthetic temporary files and children were cleaned; the deliberately exposed read_stream descriptor was closed by the probe. No fixes, existing-test edits, actual wallet execution, unrelated signals, cross-worktree mutation or push."
+  "restrictions": "Only this new review JSON is a persistent review-worktree write. All synthetic temporary files and children were cleaned; the deliberately exposed read_stream descriptor was closed by the probe. No fixes, existing-test edits, actual wallet execution, unrelated signals, cross-worktree mutation or push.",
+  "proposedFixtureCorrection": {
+    "status": "PROPOSED ONLY; NOT APPLIED",
+    "requires": "Explicit user approval before editing the existing fixture, per the supplied AGENTS rule. Controller has stated it will obtain that approval.",
+    "path": "test/midnight_product/metrics/test_wallet_replay_observation.py",
+    "function": "fixture",
+    "reason": "The pipeline dictionary starts every PIPE_LANE field at0. It sets applyCalls=applySucceeded=count but leaves emptyBatches=progressOnlyBatches=replayBatches=0. The helper and replay fixtures each have count successful calls, so this synthetic successful-replay scenario requires replayBatches=count. All existing assertions and other fields remain unchanged.",
+    "smallestPatch": "--- a/test/midnight_product/metrics/test_wallet_replay_observation.py\n+++ b/test/midnight_product/metrics/test_wallet_replay_observation.py\n@@\n-                        occupancyAvailable=1, applySucceeded=count, applyCalls=count,\n+                        occupancyAvailable=1, applySucceeded=count, applyCalls=count, replayBatches=count,\n",
+    "permittedBeforeApproval": "Author may implement the production correction, add new paired regression tests using their own coherent fixtures, and prepare this proposed patch without applying it. Qualification must report failures caused by the old inconsistent fixture honestly; do not waive or alter assertions.",
+    "approvalBoundary": "The review does not grant approval to alter the existing fixture. Its proposed one-field change is not a relaxation of any assertion."
+  }
 }
