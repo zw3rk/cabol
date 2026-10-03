@@ -44,6 +44,50 @@ with tempfile.TemporaryDirectory(prefix="cabol literal $() CLI ") as tmp:
     invoke(["compile", str(malformed)], 1)
     invoke(["compile", "/missing source.cabol"], 1)
     invoke(["compile", board, "--timeout", "private-needle"], 2)
+    merge = root / "working merge.cabol"
+    merge_source = """IDENTIFICATION DIVISION.
+CONTRACT-ID. WORKING-MERGE.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-A PIC 9 VALUE 0.
+01 RESULT-B PIC 9 VALUE 0.
+LEDGER-STORAGE SECTION.
+01 COUNTER PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 MODE-IN PIC 9.
+    05 THEN-VALUE PIC 9.
+    05 ELSE-VALUE PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING MODE-IN THEN-VALUE ELSE-VALUE.
+    EVALUATE MODE-IN
+        WHEN 1
+            MOVE RESULT-B TO RESULT-A
+            MOVE THEN-VALUE TO RESULT-B
+        WHEN OTHER
+            MOVE ELSE-VALUE TO RESULT-A
+            MOVE RESULT-A TO RESULT-B
+    END-EVALUATE.
+    MOVE RESULT-A TO COUNTER WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+END CONTRACT WORKING-MERGE.
+"""
+    merge.write_text(merge_source)
+    rejected = invoke(["check", str(merge), "--json"], 2)
+    assert "MIDNIGHT-SOURCE-UNSUPPORTED" in rejected.stderr
+    assert "Circuit RUN" in rejected.stderr and "official" not in rejected.stderr
+    # Source eligibility must precede even opening an explicitly invalid profile.
+    output = root / "blocked bundle"
+    invoke(["compile", str(merge), "-o", str(output),
+            "--profile", "/missing profile.json", "--json"], 2)
+    assert not output.exists()
+    merge.write_text(merge_source.replace("MOVE RESULT-B TO RESULT-A", "MOVE THEN-VALUE TO RESULT-A")
+                     .replace("MOVE RESULT-A TO RESULT-B", "MOVE ELSE-VALUE TO RESULT-B"))
+    invoke(["check", str(merge), "--json"], 0)
+    invoke(["compile", str(merge), "--profile", "/missing profile.json", "--json"], 4)
     # The fixture is an identified fake tool for cleanup testing. It never
     # creates assets and cannot provide a successful compilation.
     tool = root / "fake key tool"

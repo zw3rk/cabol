@@ -32,6 +32,40 @@ let lowered program =
   let exec = Cabol_midnight.Exec_ir_emit.to_yojson ir in
   let circuits = match Cabol_midnight.Direct_executor_template.validate ~abi ~exec with
     | Ok circuits -> circuits | Error _ -> fail "INPUT" in
+  let provable = List.filter (fun (c:Cabol_midnight.Direct_executor_template.circuit) ->
+    c.classification = "provable") circuits in
+  if provable <> [] then begin
+    (* Native eligibility is a source restriction. Check the same ready
+       candidates used by compilation, without resolving tools or generating
+       keys. Pure and witness-runtime circuits need no native candidate. *)
+    let rows = Yojson.Safe.Util.(
+      Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_minor:0 ir
+      |> member "circuits" |> to_list) in
+    let ready = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_file_rows rows
+      |> List.map (fun (name, _, _) -> name) in
+    let blocked = List.filter (fun (c:Cabol_midnight.Direct_executor_template.circuit) ->
+      not (List.mem c.compact_name ready)) provable in
+    List.iter (fun (c:Cabol_midnight.Direct_executor_template.circuit) ->
+      let reasons = List.find_opt (fun row ->
+        Yojson.Safe.Util.member "compactName" row = `String c.compact_name) rows
+        |> Option.map (fun row -> Yojson.Safe.Util.(row
+          |> member "officialIrSourceJsonCandidateBlockers" |> to_list |> List.map to_string))
+        |> Option.value ~default:["native-candidate-unavailable"]
+        |> List.map (fun reason ->
+          let prefix = "official-irsource-" in
+          if String.starts_with ~prefix reason then
+            String.sub reason (String.length prefix) (String.length reason - String.length prefix)
+          else reason) in
+      let circuit = List.find_opt (fun (entry:Cabol_midnight.Midnight_ir.circuit) ->
+        entry.compact_name = c.compact_name) ir.circuits in
+      let location = match circuit with
+        | Some entry -> Printf.sprintf "%s:%d:%d" entry.loc.filename
+            entry.loc.line_start entry.loc.col_start
+        | None -> "<source>" in
+      Printf.eprintf "%s: error: [MIDNIGHT-SOURCE-UNSUPPORTED] Circuit %s cannot be lowered by direct-zkir: %s\n%!"
+        location c.source_name (String.concat ", " reasons)) blocked;
+    if blocked <> [] then fail "INPUT"
+  end;
   ir, abi_text, circuits
 let check_source ~copy_dirs path =
   match Cabol_parser.Parse.parse_and_validate_file ~copy_dirs path with
