@@ -189,12 +189,81 @@ END CONTRACT test-call-vc-probes.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+(* I-C gap-closure own-script identity (WO-I-C, gap-closure-2026-10-03):
+   the new CALL spellings parse with their expected targets, USING
+   arities, and RETURNING targets. Lowering shape is asserted in
+   test_call_cps.ml. *)
+let test_call_ic_identity_spellings _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-call-ic-identity.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+77 WS-OWN-HASH PIC X(56).
+77 WS-IS-MINE PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-CONTINUE-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-PAID PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        CALL "script-credential-equals" USING WS-OWN-CRED WS-OWN-CRED RETURNING WS-IS-MINE.
+        CALL "count-tx-outputs-at-own-script" RETURNING WS-CONTINUE-COUNT.
+        CALL "value-paid-to-own-script" USING "aa" "bb" RETURNING WS-PAID.
+        GO-BACK.
+
+END CONTRACT test-call-ic-identity.
+|} in
+  match Parse.parse_string ~filename:"test_call_ic_identity.cabol" code with
+  | Ok prog ->
+      let proc = prog.procedure.node in
+      let stmts = List.concat (List.concat_map (fun p -> p.node.sentences) proc.paragraphs) in
+      let expected =
+        [ ("own-script-credential", 0, "WS-OWN-CRED");
+          ("own-script-hash", 0, "WS-OWN-HASH");
+          ("script-credential-equals", 2, "WS-IS-MINE");
+          ("count-tx-outputs-at-own-script", 0, "WS-CONTINUE-COUNT");
+          ("value-paid-to-own-script", 2, "WS-PAID") ]
+      in
+      let calls =
+        List.filter_map
+          (fun stmt ->
+             match stmt.node with
+             | CallStmt { call_target = CallLiteral name;
+                          using_params; returning } ->
+                 Some (name, List.length using_params, returning)
+             | _ -> None)
+          stmts
+      in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"all five I-C identity CALLs should parse"
+        5 (List.length calls);
+      List.iter2
+        (fun (name, arity, result_name) (actual_name, actual_arity, returning) ->
+           assert_equal ~printer:(fun s -> s) name actual_name;
+           assert_equal ~printer:string_of_int arity actual_arity;
+           assert_equal ~printer:(fun o -> Option.value o ~default:"none")
+             (Some result_name) returning)
+        expected calls
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement Tests" >::: [
     "test_call_basic" >:: test_call_basic;
     "test_call_identifier" >:: test_call_identifier;
     "test_call_no_params" >:: test_call_no_params;
     "test_call_vc_value_probe_spellings" >:: test_call_vc_value_probe_spellings;
+    "test_call_ic_identity_spellings" >:: test_call_ic_identity_spellings;
   ]
 
 let () =

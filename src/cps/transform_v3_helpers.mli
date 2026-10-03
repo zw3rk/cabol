@@ -466,3 +466,33 @@ val nth_output_asset_lookup :
   name_data_term:Cps_ast.term -> Cps_ast.term
 val sum_reference_input_lovelace_lookup :
   Transform_context.context -> Cps_ast.term
+
+(** {2 I-C gap-closure own-script identity (WO-I-C, gap-closure-2026-10-03)}
+
+    The running validator's own Plutus credential, always derived
+    from the transaction context — never from a source literal. *)
+
+val own_spending_credential_lookup :
+  Transform_context.context ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val own_script_credential_lookup :
+  Transform_context.context ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val own_script_hash_data_lookup :
+  Transform_context.context ->
+  prefix:string ->
+  (Cps_ast.term -> Cps_ast.term) -> Cps_ast.term
+
+val own_script_hash_bytes_lookup :
+  Transform_context.context ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val script_credential_hash_payload :
+  prefix:string ->
+  Cps_ast.var -> (Cps_ast.term -> Cps_ast.term) -> Cps_ast.term
+
+val script_credentials_equal_lookup :
+  cred_a_term:Cps_ast.term ->
+  cred_b_term:Cps_ast.term -> Cps_ast.term

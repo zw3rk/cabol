@@ -3097,6 +3097,133 @@ and count_tx_outputs_at_script ctx call =
         "count-tx-outputs-at-script requires (script-hash) and a \
          RETURNING variable")
 
+(** {2 I-C gap-closure own-script identity (WO-I-C, gap-closure-2026-10-03)}
+
+    The running validator's own Plutus credential, always derived
+    from the transaction context — never a literal, never a label
+    hash (FAM-2 family law).  ScriptInfo carries the own credential
+    only for Spending (via the spent input's payment credential),
+    Minting (the currency symbol) and Rewarding (the ScriptInfo
+    credential itself); the other purposes are compile-time rejects
+    with located diagnostics. *)
+
+and ic_purpose_spelling = function
+  | Spending -> "SPENDING"
+  | Minting -> "MINTING"
+  | Certifying -> "CERTIFYING"
+  | Rewarding -> "REWARDING"
+  | Voting -> "VOTING"
+  | Proposing -> "PROPOSING"
+
+and ic_require_own_identity_purpose form_name ctx =
+  match ctx.script_purpose with
+  | Spending | Minting | Rewarding -> ()
+  | Certifying | Voting | Proposing ->
+      Error.raise_located !Utils.current_stmt_loc
+        (Printf.sprintf
+           "%s requires a purpose whose ScriptInfo carries the running \
+            script's own credential (SPENDING, MINTING or REWARDING); \
+            %s ScriptInfo carries no own credential"
+           form_name (ic_purpose_spelling ctx.script_purpose))
+
+(** [own-script-credential] — RETURNING var binds the running
+    validator's own Credential Data (Constr 0 [B pkh] pubkey /
+    Constr 1 [B script-hash] script credential).  The result is
+    Data-typed: subsequent uses as CALL arguments are not re-wrapped. *)
+and own_script_credential ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      ic_require_own_identity_purpose "own-script-credential" ctx;
+      Utils.mark_data_bound result;
+      Transform_v3_helpers.own_script_credential_lookup ctx result
+        (mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "own-script-credential takes no USING params and requires a \
+         RETURNING variable"
+
+(** [own-script-hash] — RETURNING var binds the running validator's
+    own script hash as a raw bytestring, so it compares against
+    PIC X(n) datum fields with plain bytestring equality (same
+    typed-value contract as read-*-datum-field-bytes).  Minting
+    yields the currency symbol. *)
+and own_script_hash ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      ic_require_own_identity_purpose "own-script-hash" ctx;
+      Transform_v3_helpers.own_script_hash_bytes_lookup ctx result
+        (mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "own-script-hash takes no USING params and requires a \
+         RETURNING variable"
+
+(** [script-credential-equals declared context] — 1 when the two
+    Credential Data values are equal, 0 otherwise.  Equality is
+    tag-sensitive and bytewise on the credential payload
+    (UnBData + EqualsByteString); a malformed credential shape
+    faults the UPLC machine — fail-closed.  This is the role-token
+    shape: declared side from the datum, context side typically
+    [own-script-credential]. *)
+and script_credential_equals ctx call =
+  match call.using_params, call.returning with
+  | [declared_op; context_op], Some result ->
+      let declared_term =
+        Transform_expr.lift_operand_to_data ctx declared_op in
+      let context_term =
+        Transform_expr.lift_operand_to_data ctx context_op in
+      TLet (result,
+        Transform_v3_helpers.script_credentials_equal_lookup
+          ~cred_a_term:declared_term ~cred_b_term:context_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "script-credential-equals requires (declared-credential, \
+         context-credential) and a RETURNING variable"
+
+(** [count-tx-outputs-at-own-script] — the own-identity party-keyed
+    form of [count-tx-outputs-at-script]: counts outputs whose
+    payment credential equals the running validator's own
+    ScriptCredential.  No SELECT SCRIPT-HASH literal is involved. *)
+and count_tx_outputs_at_own_script ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      ic_require_own_identity_purpose
+        "count-tx-outputs-at-own-script" ctx;
+      TLet (result,
+        Transform_v3_helpers.own_script_hash_data_lookup ctx ~prefix:"ic_cto_"
+          (fun hash_data_term ->
+             Transform_v3_helpers.count_outputs_at_script_lookup ctx
+               ~hash_data_term),
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-outputs-at-own-script takes no USING params and \
+         requires a RETURNING variable"
+
+(** [value-paid-to-own-script policy name] — the own-identity
+    party-keyed form of [value-paid-to-pubkey]: aggregates the
+    [(policy, name)] asset amount across every output paid to the
+    running validator's own script credential. *)
+and value_paid_to_own_script ctx call =
+  match call.using_params, call.returning with
+  | [policy_op; name_op], Some result ->
+      ic_require_own_identity_purpose "value-paid-to-own-script" ctx;
+      let policy_data_term =
+        Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term =
+        Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.own_script_hash_data_lookup ctx ~prefix:"ic_vpo_"
+          (fun hash_data_term ->
+             Transform_v3_helpers.sum_output_value_at_script_lookup ctx
+               ~hash_data_term ~policy_data_term ~name_data_term),
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "value-paid-to-own-script requires (policy, name) and a \
+         RETURNING variable"
+
 (** [count-tx-outputs-at-address-with-lovelace-at-least address min] —
     folds over [txInfo.outputs] counting entries whose full Address
     equals [address] and whose lovelace quantity is >= [min]. This is
@@ -3881,6 +4008,15 @@ and transform_call_stmt ctx call =
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);
     ("count-tx-outputs-at-script",  count_tx_outputs_at_script);
+    (* I-C gap-closure own-script identity (WO-I-C): the running
+       validator's own credential/hash from the transaction context,
+       credential equality, and own-script-keyed output probes. *)
+    ("own-script-credential",       own_script_credential);
+    ("own-script-hash",             own_script_hash);
+    ("script-credential-equals",    script_credential_equals);
+    ("count-tx-outputs-at-own-script",
+     count_tx_outputs_at_own_script);
+    ("value-paid-to-own-script",    value_paid_to_own_script);
     ("count-tx-outputs-at-address-with-lovelace-at-least",
      count_tx_outputs_at_address_lovelace_at_least);
     ("count-tx-inputs-at-address-with-lovelace-at-least",

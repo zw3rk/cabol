@@ -636,6 +636,112 @@ MAIN.
 END CONTRACT FILLER-TXINFO-TIME.
 |}
 
+(* I-C gap-closure own-script identity (WO-I-C, gap-closure-2026-10-03):
+   the whole identity surface must survive parse → CPS → UPLC codegen,
+   and unsupported purposes must be rejected with a located
+   (file:line:col) diagnostic, not a silent mislowering. *)
+let test_ic_own_script_identity_surface_compiles _ =
+  assert_compiles {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. IC-IDENTITY-SURFACE.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+77 WS-OWN-HASH PIC X(56).
+77 WS-IS-MINE PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-CONTINUE-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-PAID PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 ROLE-CREDENTIAL USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        IF WS-IS-MINE IS NOT EQUAL TO 1
+           REJECT BECAUSE "output not at this script"
+        END-IF.
+        CALL "script-credential-equals"
+             USING ROLE-CREDENTIAL OF SPEND-DATUM WS-OWN-CRED
+             RETURNING WS-IS-MINE.
+        CALL "count-tx-outputs-at-own-script" RETURNING WS-CONTINUE-COUNT.
+        IF WS-CONTINUE-COUNT IS LESS THAN 1
+           REJECT BECAUSE "no continuing output at own script"
+        END-IF.
+        CALL "value-paid-to-own-script"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-PAID.
+        ACCEPT.
+
+END CONTRACT IC-IDENTITY-SURFACE.
+|}
+
+let test_ic_own_script_identity_purpose_reject_located _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. IC-IDENTITY-WRONG-PURPOSE.
+SCRIPT-PURPOSE. CERTIFYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        ACCEPT.
+
+END CONTRACT IC-IDENTITY-WRONG-PURPOSE.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      (try
+         ignore (Cabol_cps.Transform.transform_program ast);
+         assert_failure
+           "own-script-credential under CERTIFYING must be a compile-time reject"
+       with
+       | Cabol_cps.Transform_error.Error
+           (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
+           assert_bool
+             "the purpose reject must point at the CALL statement line"
+             (loc.Ast.line_start = 16);
+           assert_bool
+             "the purpose reject must point at the CALL statement column"
+             (loc.Ast.col_start = 8);
+           assert_bool
+             "the purpose reject must name the purpose"
+             (try
+                ignore (Str.search_forward
+                          (Str.regexp_string "CERTIFYING ScriptInfo carries no own credential")
+                          msg 0);
+                true
+              with Not_found -> false)
+       | Cabol_cps.Transform_error.Error other ->
+           assert_failure
+             ("expected a Located error, got: "
+              ^ Cabol_cps.Transform_error.to_string other))
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
@@ -665,6 +771,10 @@ let suite =
     >:: test_cps_optimizer_preserves_select_binding;
     "FILLER TxInfo still binds VALIDATE TIME-RANGE"
     >:: test_filler_txinfo_time_range_compiles;
+    "I-C own-script identity surface compiles"
+    >:: test_ic_own_script_identity_surface_compiles;
+    "I-C own-script identity rejects unsupported purpose, located"
+    >:: test_ic_own_script_identity_purpose_reject_located;
   ]
 
 let () = run_test_tt_main suite
