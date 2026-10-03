@@ -1,0 +1,978 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "task": "H-wallet-pipeline-measurement-review",
+  "verdict": "ACCEPT",
+  "summary": "Accept the qualified evidence interpretation, not wallet readiness. All three archived digests and all 70 paired samples verify. Received-but-not-decoded input counts accumulate; shielded later drains slowly while DUST continues growing. Apply spans dominate the measured decode/apply timer sum. Exact queue size, offer settlements, retained allocation ownership and the cause of incomplete sync remain unknown. No performance fix or controlled remeasurement has occurred.",
+  "reviewer": {
+    "requestedModel": "gpt-6-astra",
+    "requestedReasoning": "xhigh",
+    "taskName": "review_wallet_pipeline_measurement",
+    "forkTurns": "none",
+    "dispatchProvenance": "Controller confirmed the actual collaboration.spawn_agent request: model gpt-6-astra, reasoning_effort xhigh, fork_turns none. This is controller-reported dispatch metadata, not independent provider attestation.",
+    "author": false,
+    "freshContext": true,
+    "nestedAgents": 0,
+    "providerFallbacks": 0
+  },
+  "provenance": {
+    "reviewedHead": "84d42b10e4f8b0515e9a5dfcab0f4a5aedda33cf",
+    "branch": "midnight/product-pipeline-measurement-review-20261003",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-pipeline-measurement-review-20261003",
+    "workOrderPath": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-pipeline-measurement-review.json",
+    "workOrderCommit": "55fe347a1f5396249870d1ffbcf59e0f5f2c6d51",
+    "workOrderSha256": "6e9b7296ffa5f47b26e5c773c9f1dce0fcacb47276159a69a00494b4130d0039",
+    "workOrderFileMatchesCommittedCopy": true,
+    "observationSourceHead": "c0c28027a34cfb046eb467be148bdc83b7e9b038",
+    "qualificationSha256": "858367c035ec1126df743a4311c9a09412066ee82ee37989daee0a8cb787d1c3",
+    "initialWorktreeStatus": "clean",
+    "helpersMatchObservedHashes": true
+  },
+  "scope": {
+    "onlyWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-MEASUREMENT-1.json",
+    "instructions": "Read AGENTS.md / identical CLAUDE.md and supplied global rules; checked root and each reviewed lode/scripts/runtime path for CONTEXT.md and subordinate AGENTS.md (none present). Read relevant workflow plan and STATE/GAPS/ROADMAP excerpts. Public prior numeric records supersede stale STATE narrative about whether pipeline measurement has run.",
+    "evidence": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-qualification.json",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-observation.json",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-base.jsonl",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-pipeline.jsonl",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-wallet-metrics-first-inconclusive.json",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-wallet-metrics-first-inconclusive.jsonl",
+      "lode/midnight-product-work-orders/H-wallet-sync-measurement-analysis-result.json",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-1.json",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-2.json"
+    ],
+    "notPerformed": [
+      "Runtime or test changes",
+      "SDK module import/execution, wallet/network/proof/signing/submission operations",
+      "Private profile, seed, wallet, credential, endpoint-value, native stderr, or environment-value reads",
+      "Nix/Dune/native builds or services",
+      "Other-worktree writes, nested agents, provider fallback or push"
+    ]
+  },
+  "findings": [],
+  "outcome": {
+    "status": "incomplete",
+    "makeExitCode": 2,
+    "controllerPublicationExitCode": 0,
+    "elapsedSeconds": 215.103,
+    "operationCapSeconds": 180,
+    "makeOuterSeconds": 210,
+    "makeKillGraceSeconds": 10,
+    "controllerEmergencyCapSeconds": 240,
+    "freshWallet": true,
+    "defaultHeap": true,
+    "ownedGroupAbsent": true,
+    "nativeOomSignature": false,
+    "proofRequests": 0,
+    "transactions": 0,
+    "fundingVerified": false,
+    "productReadiness": false,
+    "authority": "The qualification's exitCode 0 certifies controller evidence publication. It is not the Make or wallet exit. Neither stream contains a terminal. V2 terminals, even if present, are provisional complete:0. Only same-invocation final fixed CLI completion and exit 0 after cleanup could certify success (sync helper:269-301); this invocation did not satisfy that contract.",
+    "bounds": "215.103 seconds is controller elapsed time including preparation and cleanup, consistent with the configured 210+10 outer envelope. It is not an expanded sync allowance. The 180-second anchor precedes pipeline preparation (sync helper:282-290). Make exit 2 does not identify the exact native child exit or which timer/signal determined termination.",
+    "provenanceLimit": "Owned-group absence and no native OOM signature are controller observations in the qualified public archive. This reviewer did not read native stderr or inspect live process groups. A sampled heap below the limit and no recorded OOM signature do not establish an allocation fix or disprove the earlier separate OOM."
+  },
+  "archiveVerification": [
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-observation.json",
+      "sha256": "4fda2e6f094afe385d80de9afb27d095ca95ab79ed989af9ffeff704f7342897",
+      "bytes": 303097,
+      "verified": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-base.jsonl",
+      "sha256": "698bcb1cbe3dd1aa7755bec5f700fe7db2d4ab04a11defd247982846e20e9c3e",
+      "bytes": 82311,
+      "verified": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-pipeline.jsonl",
+      "sha256": "85ab5c01ef48e02099e050ebb031e456d2552a12638ee33454f73b3037b94264",
+      "bytes": 112417,
+      "verified": true
+    }
+  ],
+  "numericVerification": {
+    "baseRows": 104,
+    "baseSamples": 70,
+    "pipelineRows": 72,
+    "pipelineSamples": 70,
+    "basePhases": 33,
+    "terminals": 0,
+    "pairedBy": "For each index, pipeline.baseElapsedMs exactly equals base.elapsedMs; embedded observation arrays exactly equal both JSONLs. Qualification counts, final lane objects, final times and peak heap exactly match.",
+    "epochStatus": "Every sampled lane has epochs=1, activeEpochs=1, associationValid=1, occupancyAvailable=1; shielded latestEpoch=1, DUST latestEpoch=2. Closed epochs, late callbacks, failed decodes/applies and synchronous offer throws are all zero. All cumulative counters/timers are nondecreasing. These statements stop at the final sample; they do not establish the epoch state during cleanup.",
+    "counterEqualities": "At every sample, receivedPayloads=offeredCalls; decodeStarted=decodeSucceeded; applyInputStarted=applyInputCompleted=replayEventInputs; applyCalls=applySucceeded=replayBatches. Empty/progress-only batch counts are zero. Pending differences equal their stated subtraction formulas. All offer settlement fields remain null."
+  },
+  "counterAndClockSemantics": [
+    {
+      "source": "scripts/test/midnight_wallet_pipeline_metrics.mjs:31-45,86-148; SDK WsSubscriptionClient.js:24-42",
+      "meaning": "receivedPayloads counts GraphQL next callbacks without data.errors, after WebSocket/GraphQL parsing. offeredCalls counts attempts immediately before emit.single, not successful queue insertion. No promise reaction measures settlement. Counts have event-input units at these callbacks, not network bytes, transactions, distinct ledger cursors, or retained object counts."
+    },
+    {
+      "source": "pipeline helper:47-81,119-132; shielded Sync.js:93,99-119; DUST Sync.js:108-138",
+      "meaning": "decodeStarted/succeeded count one schema-decoder invocation/result per incoming update. Decoder duration includes its probes/adapter lookup and schema/hex/ledger decode, but excludes decoder factory/wrapper construction. Apply calls count batches; applyInputStarted/Completed count update-array entries, not batches or cursor steps. Apply duration wraps the whole synchronous capability body. replayEventInputs counts entries sent to CoreWallet; DUST filters null events before counting them."
+    },
+    {
+      "source": "pipeline helper:108-147; header queueOccupancyAvailable=0",
+      "meaning": "pendingDecodeInputs=receivedPayloads-decodeStarted and pendingApplyInputs=decodeSucceeded-applyInputStarted are valid boundary differences only in the verified unique first active epoch. The per-lane occupancyAvailable field does not override the header's exact-queue-occupancy unavailable flag. Retry, close, overlap, orphan work, decode/apply failure or synchronous offer throw invalidates these associations. Neither subtraction is Queue.size or pending offer promises."
+    },
+    {
+      "source": "scripts/test/midnight_wallet_sync_metrics.mjs:101-143",
+      "meaning": "Base appliedIndex/appliedId values are progress cursors. ratePerSecond is a delta of those cursors over the actual sample span; emissions count state-observable emissions. Neither is an apply-event count. CPU samples are already per-interval deltas; sum them to obtain process totals, not a cumulative-rate calculation."
+    },
+    {
+      "source": "pipeline helper:95-149,187-204; sync helper:125-144,282-290",
+      "meaning": "Pipeline and base clocks have different origins. Pipeline preparation duration is 1245.413 ms, while base imports also have their own envelope. Pair samples by baseElapsedMs, not raw elapsedMs equality. The recorded pipeline-minus-base elapsed range is 1248.741–1268.210 ms, including sequential sample/write delay. Use each stream's actual delta for its own rates; paired rows are nearby snapshots, not one atomic timestamp."
+    }
+  ],
+  "measuredFindings": [
+    {
+      "id": "M1",
+      "finding": "The earlier receive/decode/apply question is resolved for sampled boundary counts: substantial input accumulation precedes schema decode; no growing sampled decoded-before-apply-start count appears after startup.",
+      "evidence": "At final base 178.180043 s / pipeline 179.433587 s, shielded received 35,716 and decoded 4,623, leaving 31,093 not yet decode-started; DUST received 105,108 and decoded 4,622, leaving 100,486. Shielded pending-decode peaks at 34,773 at base 36.952 s, then falls to 31,093 as received stays 35,716. DUST pending-decode rises to 100,486. Both pending-apply counts equal 21 from sample 2 onward.",
+      "boundary": "This establishes observed boundary accumulation. It does not count retained payloads, identify which Effect queue/fiber holds work, establish backpressure failure, or identify memory ownership. Shielded receipt cessation is measured, but its cause is unknown."
+    },
+    {
+      "id": "M2",
+      "finding": "Measured apply spans dominate measured decode spans.",
+      "evidence": "Shielded decode 7.484642 s / apply 64.223522 s; DUST decode 1.425718 s / apply 61.426801 s. Apply is 125.650323 of 134.560683 summed measured stage seconds (93.378%). The remaining 6.622% is decode.",
+      "boundary": "This denominator includes only these two instrumented stages. It is not a partition of total elapsed time or CPU. Timers are monotonic elapsed spans with possible preemption/GC/observer effects; nested phase timers must not be added. No exclusive per-stage CPU or ledger/native breakdown was measured. Whole-process sampled CPU is 66.757753 user + 9.683460 system seconds, which is a different quantity."
+    },
+    {
+      "id": "M3",
+      "finding": "Late event-input throughput falls despite shielded cursor jumps; cursor arithmetic must not be substituted for event-input throughput.",
+      "evidence": "In base 59.917–90.238 s, each lane decodes/applies 1,050 inputs at 34.630 inputs/s on the pipeline clock. In 148.951–178.180 s, each decodes/applies 540 inputs at 18.473 inputs/s. Over that last window the shielded cursor jumps 8,250 units (282.258 index units/s) while DUST jumps 540 (18.475 index units/s). These are different units, not conflicting measurements.",
+      "boundary": "The fresh replay prefix and host conditions change during the run. This is not a stationary service rate or a completion-time prediction."
+    },
+    {
+      "id": "M4",
+      "finding": "Batches require input-count accounting, including partial startup batches and unfinished tail work.",
+      "evidence": "Shielded completes 4,602 inputs in 462 batches (9.961 inputs/call); DUST 4,601 in 461 (9.980 inputs/call). At sample 2 these are 82 inputs / 10 calls and 81 / 9, not exactly ten inputs per call. The final 21 decoded-but-not-apply-started inputs per lane remain unfinished in sampled evidence.",
+      "boundary": "The archive has aggregate counts, not per-batch lengths. It cannot reconstruct the precise first/final batch distribution or establish that any residual batch was flushed. Mean decode/apply values are ratios of measured sums and counts, not pure per-event execution costs."
+    },
+    {
+      "id": "M5",
+      "finding": "Unshielded becomes strict; shielded and DUST never become strict in sampled evidence.",
+      "evidence": "Unshielded firstStrictMs=5161.8925 and is strict from sample 2 onward. Final shielded appliedIndex=30955 versus highestRelevantWalletIndex=1584051; DUST appliedIndex=5491 versus 1584075. Their strict fields are zero throughout.",
+      "boundary": "Cursor differences are not a number of remaining events. No funding, proof or transaction acceptance follows from unshielded readiness."
+    },
+    {
+      "id": "M6",
+      "finding": "Cleanup settlement is visible in phase rows after the last samples.",
+      "evidence": "First facade.stop begins at base 179060.250791 ms and settles after 33980.550875 ms. Nested shielded.stop takes 32997.474458 ms; DUST.stop takes 33977.885500 ms; unshielded.stop takes 63.272250 ms. context fails at 213041.346208 ms. A second facade.stop near 213056.646791 ms settles in 0.837542 ms.",
+      "boundary": "Do not add nested/concurrent stop spans, call these 33 seconds of CPU, or infer a cleanup root cause. They measure wrapper-observed invocation-to-settlement callbacks. No memory/pipeline sample covers this interval; counters ending with activeEpochs=1 do not imply a process leak. Host scheduling, event-loop delay, GC, pending producers and SDK teardown work are not separated. Owned-group cleanup is a separate controller observation."
+    }
+  ],
+  "numericAnalysis": {
+    "marginalWindowSelection": "Zero-based sample 0, samples nearest base 30/60/90/120/150 seconds, and final sample; indices [0,12,23,36,48,58,69]. No interpolation. Each counter rate is (B-A)/(pipeline elapsed B-A); index rates and heap differences use the paired base samples. Startup and final windows remain explicitly partial.",
+    "marginalWindows": [
+      {
+        "sampleIndexes": [
+          0,
+          12
+        ],
+        "baseSeconds": [
+          2.9751453749999994,
+          31.027829958
+        ],
+        "pipelineDurationSeconds": 28.052388291,
+        "baseDurationSeconds": 28.052684583,
+        "heapDeltaBytes": 201625648,
+        "lanes": [
+          {
+            "lane": "shielded",
+            "delta": {
+              "receivedPayloads": 31130,
+              "decodeSucceeded": 823,
+              "applyCalls": 82,
+              "applyInputCompleted": 802,
+              "pendingDecodeInputs": 30307,
+              "pendingApplyInputs": 21,
+              "decodeTotalMs": 981.3022130000982,
+              "applyTotalMs": 8854.461703000014
+            },
+            "perSecond": {
+              "receivedPayloads": 1109.7094363971635,
+              "decodeSucceeded": 29.337965504492953,
+              "applyCalls": 2.923102273837694,
+              "applyInputCompleted": 28.58936614168086
+            },
+            "appliedIndexDelta": 3944,
+            "indexUnitsPerSecond": 140.59260490135316
+          },
+          {
+            "lane": "dust",
+            "delta": {
+              "receivedPayloads": 19125,
+              "decodeSucceeded": 822,
+              "applyCalls": 81,
+              "applyInputCompleted": 801,
+              "pendingDecodeInputs": 18303,
+              "pendingApplyInputs": 21,
+              "decodeTotalMs": 236.51025400000617,
+              "applyTotalMs": 8722.169661999978
+            },
+            "perSecond": {
+              "receivedPayloads": 681.7601339895841,
+              "decodeSucceeded": 29.302317915787615,
+              "applyCalls": 2.887454685132356,
+              "applyInputCompleted": 28.55371855297552
+            },
+            "appliedIndexDelta": 926,
+            "indexUnitsPerSecond": 33.00931849357328
+          }
+        ]
+      },
+      {
+        "sampleIndexes": [
+          12,
+          23
+        ],
+        "baseSeconds": [
+          31.027829958,
+          59.91724925
+        ],
+        "pipelineDurationSeconds": 28.889251834000003,
+        "baseDurationSeconds": 28.889419292,
+        "heapDeltaBytes": 218254680,
+        "lanes": [
+          {
+            "lane": "shielded",
+            "delta": {
+              "receivedPayloads": 4586,
+              "decodeSucceeded": 660,
+              "applyCalls": 66,
+              "applyInputCompleted": 660,
+              "pendingDecodeInputs": 3926,
+              "pendingApplyInputs": 0,
+              "decodeTotalMs": 1116.5396229999678,
+              "applyTotalMs": 10290.348835999985
+            },
+            "perSecond": {
+              "receivedPayloads": 158.7441594663486,
+              "decodeSucceeded": 22.845866822457495,
+              "applyCalls": 2.2845866822457497,
+              "applyInputCompleted": 22.845866822457495
+            },
+            "appliedIndexDelta": 12016,
+            "indexUnitsPerSecond": 415.9308250037219
+          },
+          {
+            "lane": "dust",
+            "delta": {
+              "receivedPayloads": 22673,
+              "decodeSucceeded": 660,
+              "applyCalls": 66,
+              "applyInputCompleted": 660,
+              "pendingDecodeInputs": 22013,
+              "pendingApplyInputs": 0,
+              "decodeTotalMs": 230.94721399993796,
+              "applyTotalMs": 10841.383376000023
+            },
+            "perSecond": {
+              "receivedPayloads": 784.8247552508769,
+              "decodeSucceeded": 22.845866822457495,
+              "applyCalls": 2.2845866822457497,
+              "applyInputCompleted": 22.845866822457495
+            },
+            "appliedIndexDelta": 663,
+            "indexUnitsPerSecond": 22.949578643264616
+          }
+        ]
+      },
+      {
+        "sampleIndexes": [
+          23,
+          36
+        ],
+        "baseSeconds": [
+          59.91724925,
+          90.2382615
+        ],
+        "pipelineDurationSeconds": 30.32092254100001,
+        "baseDurationSeconds": 30.321012249999992,
+        "heapDeltaBytes": 227239736,
+        "lanes": [
+          {
+            "lane": "shielded",
+            "delta": {
+              "receivedPayloads": 0,
+              "decodeSucceeded": 1050,
+              "applyCalls": 105,
+              "applyInputCompleted": 1050,
+              "pendingDecodeInputs": -1050,
+              "pendingApplyInputs": 0,
+              "decodeTotalMs": 1567.7099729998808,
+              "applyTotalMs": 12471.793206000068
+            },
+            "perSecond": {
+              "receivedPayloads": 0,
+              "decodeSucceeded": 34.62955319318494,
+              "applyCalls": 3.462955319318494,
+              "applyInputCompleted": 34.62955319318494
+            },
+            "appliedIndexDelta": 2707,
+            "indexUnitsPerSecond": 89.27802204228854
+          },
+          {
+            "lane": "dust",
+            "delta": {
+              "receivedPayloads": 23820,
+              "decodeSucceeded": 1050,
+              "applyCalls": 105,
+              "applyInputCompleted": 1050,
+              "pendingDecodeInputs": 22770,
+              "pendingApplyInputs": 0,
+              "decodeTotalMs": 208.952790000003,
+              "applyTotalMs": 11908.402242000033
+            },
+            "perSecond": {
+              "receivedPayloads": 785.5961495825383,
+              "decodeSucceeded": 34.62955319318494,
+              "applyCalls": 3.462955319318494,
+              "applyInputCompleted": 34.62955319318494
+            },
+            "appliedIndexDelta": 1295,
+            "indexUnitsPerSecond": 42.70965590866777
+          }
+        ]
+      },
+      {
+        "sampleIndexes": [
+          36,
+          48
+        ],
+        "baseSeconds": [
+          90.2382615,
+          119.07096566599999
+        ],
+        "pipelineDurationSeconds": 28.8329675,
+        "baseDurationSeconds": 28.832704165999996,
+        "heapDeltaBytes": 121165152,
+        "lanes": [
+          {
+            "lane": "shielded",
+            "delta": {
+              "receivedPayloads": 0,
+              "decodeSucceeded": 980,
+              "applyCalls": 98,
+              "applyInputCompleted": 980,
+              "pendingDecodeInputs": -980,
+              "pendingApplyInputs": 0,
+              "decodeTotalMs": 1797.4803829999728,
+              "applyTotalMs": 12287.888123999932
+            },
+            "perSecond": {
+              "receivedPayloads": 0,
+              "decodeSucceeded": 33.988870552432736,
+              "applyCalls": 3.3988870552432733,
+              "applyInputCompleted": 33.988870552432736
+            },
+            "appliedIndexDelta": 2804,
+            "indexUnitsPerSecond": 97.25067700401559
+          },
+          {
+            "lane": "dust",
+            "delta": {
+              "receivedPayloads": 14939,
+              "decodeSucceeded": 980,
+              "applyCalls": 98,
+              "applyInputCompleted": 980,
+              "pendingDecodeInputs": 13959,
+              "pendingApplyInputs": 0,
+              "decodeTotalMs": 208.15156999995816,
+              "applyTotalMs": 9747.178335000124
+            },
+            "perSecond": {
+              "receivedPayloads": 518.122180798768,
+              "decodeSucceeded": 33.988870552432736,
+              "applyCalls": 3.3988870552432733,
+              "applyInputCompleted": 33.988870552432736
+            },
+            "appliedIndexDelta": 1485,
+            "indexUnitsPerSecond": 51.50401403386702
+          }
+        ]
+      },
+      {
+        "sampleIndexes": [
+          48,
+          58
+        ],
+        "baseSeconds": [
+          119.07096566599999,
+          148.951458541
+        ],
+        "pipelineDurationSeconds": 29.882058208999997,
+        "baseDurationSeconds": 29.880492875000012,
+        "heapDeltaBytes": -5436752,
+        "lanes": [
+          {
+            "lane": "shielded",
+            "delta": {
+              "receivedPayloads": 0,
+              "decodeSucceeded": 570,
+              "applyCalls": 57,
+              "applyInputCompleted": 570,
+              "pendingDecodeInputs": -570,
+              "pendingApplyInputs": 0,
+              "decodeTotalMs": 1019.4414600000164,
+              "applyTotalMs": 9565.873043999993
+            },
+            "perSecond": {
+              "receivedPayloads": 0,
+              "decodeSucceeded": 19.074991287859987,
+              "applyCalls": 1.9074991287859988,
+              "applyInputCompleted": 19.074991287859987
+            },
+            "appliedIndexDelta": 1234,
+            "indexUnitsPerSecond": 41.29784622905085
+          },
+          {
+            "lane": "dust",
+            "delta": {
+              "receivedPayloads": 13093,
+              "decodeSucceeded": 570,
+              "applyCalls": 57,
+              "applyInputCompleted": 570,
+              "pendingDecodeInputs": 12523,
+              "pendingApplyInputs": 0,
+              "decodeTotalMs": 228.02441699971678,
+              "applyTotalMs": 9447.021583000096
+            },
+            "perSecond": {
+              "receivedPayloads": 438.1558963718436,
+              "decodeSucceeded": 19.074991287859987,
+              "applyCalls": 1.9074991287859988,
+              "applyInputCompleted": 19.074991287859987
+            },
+            "appliedIndexDelta": 582,
+            "indexUnitsPerSecond": 19.47759036086515
+          }
+        ]
+      },
+      {
+        "sampleIndexes": [
+          58,
+          69
+        ],
+        "baseSeconds": [
+          148.951458541,
+          178.180043416
+        ],
+        "pipelineDurationSeconds": 29.231529540999997,
+        "baseDurationSeconds": 29.228584875,
+        "heapDeltaBytes": 104831264,
+        "lanes": [
+          {
+            "lane": "shielded",
+            "delta": {
+              "receivedPayloads": 0,
+              "decodeSucceeded": 540,
+              "applyCalls": 54,
+              "applyInputCompleted": 540,
+              "pendingDecodeInputs": -540,
+              "pendingApplyInputs": 0,
+              "decodeTotalMs": 1002.1681319998752,
+              "applyTotalMs": 10753.157252000092
+            },
+            "perSecond": {
+              "receivedPayloads": 0,
+              "decodeSucceeded": 18.4732037111708,
+              "applyCalls": 1.84732037111708,
+              "applyInputCompleted": 18.4732037111708
+            },
+            "appliedIndexDelta": 8250,
+            "indexUnitsPerSecond": 282.25793466506303
+          },
+          {
+            "lane": "dust",
+            "delta": {
+              "receivedPayloads": 11458,
+              "decodeSucceeded": 540,
+              "applyCalls": 54,
+              "applyInputCompleted": 540,
+              "pendingDecodeInputs": 10918,
+              "pendingApplyInputs": 0,
+              "decodeTotalMs": 313.13203899981454,
+              "applyTotalMs": 10760.645879999909
+            },
+            "perSecond": {
+              "receivedPayloads": 391.9740150418426,
+              "decodeSucceeded": 18.4732037111708,
+              "applyCalls": 1.84732037111708,
+              "applyInputCompleted": 18.4732037111708
+            },
+            "appliedIndexDelta": 540,
+            "indexUnitsPerSecond": 18.47506481444049
+          }
+        ]
+      }
+    ],
+    "timing": {
+      "decodeMs": 8910.360067999249,
+      "applyMs": 125650.32324300025,
+      "totalMeasuredStageMs": 134560.6833109995,
+      "applyShareOfMeasuredStageTimers": 0.9337818458649958,
+      "decodeShareOfMeasuredStageTimers": 0.06621815413500418,
+      "byLane": {
+        "shielded": {
+          "decodeMs": 7484.641783999811,
+          "applyMs": 64223.52216500008,
+          "decodeMsPerCompletedInput": 1.61900103482583,
+          "applyMsPerCall": 139.0119527380954,
+          "applyMsPerInput": 13.955567615167336,
+          "inputsPerCall": 9.96103896103896
+        },
+        "dust": {
+          "decodeMs": 1425.7182839994366,
+          "applyMs": 61426.801078000164,
+          "decodeMsPerCompletedInput": 0.30846349718724286,
+          "applyMsPerCall": 133.24685700216955,
+          "applyMsPerInput": 13.350750071288886,
+          "inputsPerCall": 9.980477223427332
+        }
+      }
+    },
+    "processSamples": {
+      "heapMinBytes": 114180616,
+      "heapPeakBytes": 1138531352,
+      "heapSizeLimitBytes": 4496293888,
+      "cpuUserSeconds": 66.757753,
+      "cpuSystemSeconds": 9.68346,
+      "postFirstSampleIntervalsMs": {
+        "min": 2043.6406660000002,
+        "median": 2395.0484159999905,
+        "max": 5383.1837090000045
+      },
+      "observerCalls": 301986,
+      "observerTotalMs": 80.04802899625975,
+      "pipelineMinusBaseElapsedMsRange": [
+        1248.7413330000127,
+        1268.209916999971
+      ]
+    },
+    "lastBaseSample": {
+      "type": "sample",
+      "elapsedMs": 178180.043416,
+      "intervalMs": 2371.649875000003,
+      "delayMs": 371.6498750000028,
+      "rssBytes": 177782784,
+      "heapUsedBytes": 1138531352,
+      "heapTotalBytes": 1244364800,
+      "externalBytes": 58318143,
+      "arrayBuffersBytes": 2019827,
+      "heapSizeLimitBytes": 4496293888,
+      "cpuUserMicros": 875539,
+      "cpuSystemMicros": 52339,
+      "lanes": [
+        {
+          "lane": "shielded",
+          "emissions": 463,
+          "firstStateMs": 2908.273125,
+          "firstStrictMs": null,
+          "sinceProgressMs": 23.2064160000009,
+          "appliedIndex": 30955,
+          "highestRelevantWalletIndex": 1584051,
+          "highestIndex": 0,
+          "highestRelevantIndex": 0,
+          "connected": 1,
+          "strict": 0,
+          "ratePerSecond": 40.05650285963896,
+          "reset": 0
+        },
+        {
+          "lane": "unshielded",
+          "emissions": 9,
+          "firstStateMs": 2922.4343750000003,
+          "firstStrictMs": 5161.8925,
+          "sinceProgressMs": 173018.150916,
+          "appliedId": 632929,
+          "highestTransactionId": 632929,
+          "connected": 1,
+          "strict": 1,
+          "ratePerSecond": 0,
+          "reset": 0
+        },
+        {
+          "lane": "dust",
+          "emissions": 462,
+          "firstStateMs": 2928.741291,
+          "firstStrictMs": null,
+          "sinceProgressMs": 351.7996249999851,
+          "appliedIndex": 5491,
+          "highestRelevantWalletIndex": 1584075,
+          "highestIndex": 0,
+          "highestRelevantIndex": 0,
+          "connected": 1,
+          "strict": 0,
+          "ratePerSecond": 29.51531789657608,
+          "reset": 0
+        }
+      ]
+    },
+    "lastPipelineSample": {
+      "type": "pipeline-sample",
+      "elapsedMs": 179433.586958,
+      "baseElapsedMs": 178180.043416,
+      "intervalMs": 2376.2467910000123,
+      "observerCalls": 301986,
+      "observerTotalMs": 80.04802899625975,
+      "lanes": [
+        {
+          "lane": "shielded",
+          "epochs": 1,
+          "activeEpochs": 1,
+          "latestEpoch": 1,
+          "closedEpochs": 0,
+          "lateCallbacks": 0,
+          "associationValid": 1,
+          "receivedPayloads": 35716,
+          "offeredCalls": 35716,
+          "offerSynchronousThrows": 0,
+          "decodeStarted": 4623,
+          "decodeSucceeded": 4623,
+          "decodeFailed": 0,
+          "decodeTotalMs": 7484.641783999811,
+          "decodeMaxMs": 116.16449999999895,
+          "applyCalls": 462,
+          "applyInputStarted": 4602,
+          "applySucceeded": 462,
+          "applyFailed": 0,
+          "applyInputCompleted": 4602,
+          "emptyBatches": 0,
+          "progressOnlyBatches": 0,
+          "replayBatches": 462,
+          "replayEventInputs": 4602,
+          "applyTotalMs": 64223.52216500008,
+          "applyMaxMs": 598.8314590000082,
+          "occupancyAvailable": 1,
+          "pendingDecodeInputs": 31093,
+          "pendingApplyInputs": 21,
+          "offerPending": null,
+          "offerSettled": null,
+          "offerRejected": null
+        },
+        {
+          "lane": "dust",
+          "epochs": 1,
+          "activeEpochs": 1,
+          "latestEpoch": 2,
+          "closedEpochs": 0,
+          "lateCallbacks": 0,
+          "associationValid": 1,
+          "receivedPayloads": 105108,
+          "offeredCalls": 105108,
+          "offerSynchronousThrows": 0,
+          "decodeStarted": 4622,
+          "decodeSucceeded": 4622,
+          "decodeFailed": 0,
+          "decodeTotalMs": 1425.7182839994366,
+          "decodeMaxMs": 27.699709000007715,
+          "applyCalls": 461,
+          "applyInputStarted": 4601,
+          "applySucceeded": 461,
+          "applyFailed": 0,
+          "applyInputCompleted": 4601,
+          "emptyBatches": 0,
+          "progressOnlyBatches": 0,
+          "replayBatches": 461,
+          "replayEventInputs": 4601,
+          "applyTotalMs": 61426.801078000164,
+          "applyMaxMs": 780.4213750000054,
+          "occupancyAvailable": 1,
+          "pendingDecodeInputs": 100486,
+          "pendingApplyInputs": 21,
+          "offerPending": null,
+          "offerSettled": null,
+          "offerRejected": null
+        }
+      ]
+    }
+  },
+  "priorComparison": {
+    "priorMetadataSha256": "3841807cc7ce7c0f592cdd8992cfadd22a7f50271399a11d0d36fe723657ea7a",
+    "priorJsonlSha256": "87dbb98cdd4ee33beab52ca16f79c04bee15526c16331f870e6620e95ba276b0",
+    "prior": {
+      "samples": 60,
+      "makeExitCode": 2,
+      "elapsedSeconds": 220.967,
+      "lastSampleMs": 181327.32995900002,
+      "peakHeapUsedBytes": 3978127520,
+      "lastLanes": [
+        {
+          "lane": "shielded",
+          "emissions": 385,
+          "firstStateMs": 8587.969374999999,
+          "firstStrictMs": null,
+          "sinceProgressMs": 1075.0258750000212,
+          "appliedIndex": 22192,
+          "highestRelevantWalletIndex": 1583285,
+          "highestIndex": 0,
+          "highestRelevantIndex": 0,
+          "connected": 1,
+          "strict": 0,
+          "ratePerSecond": 27.336904166916607,
+          "reset": 0
+        },
+        {
+          "lane": "unshielded",
+          "emissions": 9,
+          "firstStateMs": 8601.180459,
+          "firstStrictMs": 10810.3775,
+          "sinceProgressMs": 170516.95245900002,
+          "appliedId": 632929,
+          "highestTransactionId": 632929,
+          "connected": 1,
+          "strict": 1,
+          "ratePerSecond": 0,
+          "reset": 0
+        },
+        {
+          "lane": "dust",
+          "emissions": 385,
+          "firstStateMs": 8687.310749999999,
+          "firstStrictMs": null,
+          "sinceProgressMs": 1171.0681250000198,
+          "appliedIndex": 4714,
+          "highestRelevantWalletIndex": 1583291,
+          "highestIndex": 0,
+          "highestRelevantIndex": 0,
+          "connected": 1,
+          "strict": 0,
+          "ratePerSecond": 11.885610507355047,
+          "reset": 0
+        }
+      ]
+    },
+    "current": {
+      "samples": 70,
+      "makeExitCode": 2,
+      "elapsedSeconds": 215.103,
+      "lastSampleMs": 178180.043416,
+      "peakHeapUsedBytes": 1138531352,
+      "lastLanes": [
+        {
+          "lane": "shielded",
+          "emissions": 463,
+          "firstStateMs": 2908.273125,
+          "firstStrictMs": null,
+          "sinceProgressMs": 23.2064160000009,
+          "appliedIndex": 30955,
+          "highestRelevantWalletIndex": 1584051,
+          "highestIndex": 0,
+          "highestRelevantIndex": 0,
+          "connected": 1,
+          "strict": 0,
+          "ratePerSecond": 40.05650285963896,
+          "reset": 0
+        },
+        {
+          "lane": "unshielded",
+          "emissions": 9,
+          "firstStateMs": 2922.4343750000003,
+          "firstStrictMs": 5161.8925,
+          "sinceProgressMs": 173018.150916,
+          "appliedId": 632929,
+          "highestTransactionId": 632929,
+          "connected": 1,
+          "strict": 1,
+          "ratePerSecond": 0,
+          "reset": 0
+        },
+        {
+          "lane": "dust",
+          "emissions": 462,
+          "firstStateMs": 2928.741291,
+          "firstStrictMs": null,
+          "sinceProgressMs": 351.7996249999851,
+          "appliedIndex": 5491,
+          "highestRelevantWalletIndex": 1584075,
+          "highestIndex": 0,
+          "highestRelevantIndex": 0,
+          "connected": 1,
+          "strict": 0,
+          "ratePerSecond": 29.51531789657608,
+          "reset": 0
+        }
+      ]
+    },
+    "interpretation": "Both are fresh/default-heap bounded observations with Make 2, incomplete shielded/DUST sync and no reported native OOM signature. The phase-only sampled heap peak is 3,978,127,520 bytes versus 1,138,531,352 now; final cursors are 22,192/4,714 versus 30,955/5,491 at different final times. These are descriptive differences only. Host contention was not controlled or matched, instrumentation differs, and pipeline preloading moves SDK import work to an earlier phase. Current base import envelope 2.620 s cannot be compared as an optimization with the previous 7.602 s without accounting for preparation and run conditions. No intervention intended as a performance fix occurred, and neither run reaches settled all-three sync. No causal speedup, memory reduction or leak-fix claim is supported."
+  },
+  "sourceInterpretation": {
+    "receiver": "Installed wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js:24-42 calls Stream.async without a buffer option and ignores the emit.single return promise. Effect internal/stream.js:173-208 defaults to Queue.bounded(16) and runs an asynchronous Queue.offer through a promise. This source makes it possible for receive-minus-decode to span queued and outstanding producer work; it does not measure the count in either category. A gap over 16 does not contradict the queue capacity and cannot be reported as Queue.size.",
+    "apply": "Installed shielded Sync.js:99-119 and DUST Sync.js:118-138 enclose core replay/application and progress update in each capability. CoreWallet.js shielded:109-122 wraps state.replayEvents plus coin-hash processing and object/progress updates. DUST CoreWallet.js:51-59,80-88 includes state.replayEvents, processTtls, nonce collection, pendingDust filtering and progress updates. These are static call boundaries, not evidence that any inner operation is the root cause.",
+    "observationOverhead": "observerTotalMs=80.048029 over 301986 calls measures only recorder.observe's internal body. It excludes injected call/clock/factory-wrapper overhead, source preloading and sample sink writes. It is not a full instrumentation overhead bound or proof of an unaffected workload."
+  },
+  "publicBatchingApi": {
+    "question": "Can a bounded larger replay batch be supplied for both stock wallet constructors through a supported API at these pins?",
+    "answer": "Not through a verified common configuration/constructor seam. Shielded has a supported batch-size option. DUST's default fixes ten and its stock constructor accepts no builder.",
+    "shielded": {
+      "api": "@midnight-ntwrk/wallet-sdk-shielded: ShieldedWallet({ ...configuration, batchSize: N }); or CustomShieldedWallet(configuration, builder), with /v1 V1Builder.withDefaults().withSync(serviceFactory, capabilityFactory).",
+      "evidence": "dist/v1/Sync.d.ts:18-21 declares batchSize?:number. dist/v1/V1Builder.d.ts:18 includes DefaultSyncConfiguration. dist/ShieldedWallet.js:66-73 and V1Builder.js:53-61,141-156 route configuration into makeEventsSyncService. dist/v1/Sync.js:92-93 consumes batchSize ?? 10. Root and /v1 export maps and index files expose these names.",
+      "limit": "Raising the configured maximum does not guarantee larger delivered batches: groupedWithin also flushes after 1 ms. Do not infer an amortization benefit from the default of ten or call count."
+    },
+    "dust": {
+      "api": "@midnight-ntwrk/wallet-sdk-dust-wallet/v1 exports V1Builder.withSync and SyncService.makeIndexerSyncService/makeDefaultSyncService/makeDefaultSyncCapability.",
+      "evidence": "dist/v1/index.js:17,20; V1Builder.js:46-55; Sync.d.ts:26-29,56-63. However dist/DustWallet.js:71-74 always installs new V1Builder().withDefaults(); DustWallet.d.ts:61 declares only DustWallet(configuration). DefaultSyncConfiguration has no batchSize field and Sync.js:69-72 hardcodes 10.",
+      "limit": "There is no CustomDustWallet export or builder argument at this pin. Passing batchSize to stock DustWallet cannot change its default grouping. Exporting /v1 V1Builder alone does not connect a replacement service to that stock constructor."
+    },
+    "lowerLevelComposition": "wallet-sdk-runtime WalletBuilder.init().withVariant(...).build(...) is a supported wallet-like composition API (WalletBuilder.d.ts:14-26; .js:42-108). It could be a building block for a new DUST integration, but that is not a verified drop-in batching override. Equivalence of the DustWallet public state/seed/serialization/start/stop/blockData/timestamp behavior and facade integration is unproved. Do not silently replace the stock wallet, monkey-patch a prototype/namespace, or rewrite SDK batching under an observation-only work order.",
+    "disposition": "No two-lane batching change is recommended by this review. Any DUST extension or pinned upstream change requires a separate bounded design/implementation scope and independent semantic review."
+  },
+  "nextInvestigation": {
+    "priority": 1,
+    "status": "proposed; not implemented or executed",
+    "hypothesis": "For each lane, the existing CoreWallet replay/application helper accounts for at least 80% of measured synchronous apply elapsed spans in valid post-start sample windows; the remaining outer capability/progress work accounts for less than 20%. This is a proposed test threshold, not a current finding or a claim about native ledger CPU.",
+    "whyNarrow": "The new evidence identifies apply as the largest measured stage but does not split it. The exact existing shielded CoreWallet.replayEvents call and DUST CoreWallet.applyEvents call inside the two already pinned Sync modules are smaller numeric-only timing seams. This preserves both default constructors and batching.",
+    "instrumentation": "Add default-off scalar start/finish/failure/count/total/max timers around those original helper invocations inside the exact hash-guarded in-memory Sync rewrites. Preserve original property lookup, receiver, argument order, result/error identity and evaluation order; time the invoked helper after original argument evaluation. Retain outer apply counters and use nested interval arithmetic. Record sums only; no arguments, keys, payloads, state, arrays of events or object identities cross the observer boundary. No new promise reactions. The helpers themselves contain several operations; do not relabel their duration as raw ledger.replayEvents or allocation ownership.",
+    "validationBeforeAnyLiveRun": "Require paired source-expression mock tests for normal and throwing helper calls, getter/argument order, receiver/result/error identity, empty/progress-only branches, finalization/abort, and no change to original batch/update ordering. Preserve existing tests and source pins; fresh independent review first. No such new tests were run here.",
+    "falsification": "Evaluate each lane separately over preselected valid post-start windows and the observed aggregate. Retract the >=80% helper-share hypothesis for a lane if reliable measurements fall below 80%. Missing epochs, incomplete nesting/count correspondence, significant observer disturbance or unmatched contention make the result inconclusive. A high helper share only localizes a future probe; it still does not prove which inner operation or allocation is responsible.",
+    "invariants": "Use the same fresh start, pinned runtime, default heap, all-three strict readiness, 180-second operation anchor including preparation, 210+10 Make envelope, owned-group cleanup, provisional JSONL and final CLI authority. Keep no-proof/no-transaction scope. Do not use this report as execution authorization."
+  },
+  "conditionalBatchExperiment": {
+    "status": "Secondary hypothesis only; no behavior change or live experiment performed. Source-supported for shielded only; no approved two-lane drop-in plan.",
+    "hypothesis": "If a separately authorized shielded batchSize=20 experiment actually increases delivered batch sizes, amortizing per-batch replay/application overhead may reduce apply elapsed milliseconds per completed input versus batchSize=10. The current measurements do not establish a fixed per-batch cost or predict the outcome.",
+    "measurementPlan": "Use the same instrumentation in both arms, fresh wallets in both, unchanged pins/default heap/1 ms group timeout/4 ms spacing/all-three strict readiness/deadlines/cleanup. Serialize runs under comparable host contention and alternate control/variant after the instrumentation is accepted. Compare matched fresh replay prefixes and report differing high-water marks/workload and run-to-run variation. First confirm the manipulation via applyInputCompleted/applyCalls and decoded counts; a nominal max increase alone is not evidence that batch sizes increased.",
+    "falsificationAndLimits": [
+      "If delivered batches do not grow, the batch-size mechanism was not exercised; reject that configuration as an effective experiment rather than claiming replay amortization was disproved.",
+      "If larger delivered batches do not reduce apply elapsed ms per completed input by a preregistered meaningful margin (suggested 10%) across comparable repeats, retract the amortization hypothesis for the measured workload. Report mixed outcomes as inconclusive.",
+      "Report marginal applied-input throughput, receive-minus-decode growth, decoded-minus-apply-start differences, sampled heap/RSS, maximum apply spans, timer lateness, and cleanup duration alongside the per-input ratio. New sync errors, worse memory/backlog, deadline/cleanup regressions or less DUST progress invalidate a product improvement claim even if one shielded ratio improves.",
+      "Overall success still requires actual strict synchronization of shielded, unshielded and DUST plus authoritative CLI success within unchanged bounds. If either arm remains incomplete, report only partial progress/cost findings; do not extrapolate a completion time or claim preprod acceptance.",
+      "A shielded-only experiment cannot establish DUST batching benefit or locate memory ownership. No DUST batchSize property, duplicate dropping, input truncation, relaxed readiness, longer deadline, larger heap, or new custom wallet is implied."
+    ]
+  },
+  "verification": {
+    "numericProbe": {
+      "command": "python3 - <<'PY'\nimport pathlib,json,hashlib,signal,statistics,subprocess\nsignal.alarm(30)\nroot=pathlib.Path('.')\ndossier=root/'lode/critical-review/midnight-product-implementation-2026-10-03'\nread=lambda name:json.loads((dossier/name).read_text())\nq=read('H-wallet-pipeline-first-qualification.json');o=read('H-wallet-pipeline-first-observation.json')\npins=[]\nfor entry in q['raw']:\n    data=pathlib.Path(entry['path']).read_bytes()\n    assert hashlib.sha256(data).hexdigest()==entry['sha256']\n    assert len(data)==entry['bytes']\n    pins.append({**entry,'verified':True})\nrows=lambda name:[json.loads(line) for line in (dossier/name).read_text().splitlines()]\nbr=rows('H-wallet-pipeline-first-base.jsonl');pr=rows('H-wallet-pipeline-first-pipeline.jsonl')\nassert br==o['baseRecords'] and pr==o['pipelineRecords']\nbs=[x for x in br if x['type']=='sample'];ps=[x for x in pr if x['type']=='pipeline-sample']\nassert len(bs)==len(ps)==q['baseSamples']==q['pipelineSamples']==70\nassert len(br)==q['baseRows']==104 and len(pr)==q['pipelineRows']==72\nassert all(x['elapsedMs']==y['baseElapsedMs'] for x,y in zip(bs,ps))\nassert ps[-1]['lanes']==q['lastPipelineLanes']\nassert not any(x['type'].endswith('terminal') for x in br+pr)\nassert max(x['heapUsedBytes'] for x in bs)==q['heapPeakBytes']\nassert bs[-1]['elapsedMs']==q['lastBaseElapsedMs'] and ps[-1]['elapsedMs']==q['lastPipelineElapsedMs']\nfor lane in range(2):\n    counters=['receivedPayloads','offeredCalls','decodeStarted','decodeSucceeded','applyCalls','applyInputStarted','applySucceeded','applyInputCompleted','decodeTotalMs','applyTotalMs']\n    for a,b in zip(ps,ps[1:]):\n        assert b['elapsedMs']>a['elapsedMs']\n        assert all(b['lanes'][lane][k]>=a['lanes'][lane][k] for k in counters)\n    for x in ps:\n        s=x['lanes'][lane]\n        assert all(s[k]==1 for k in ['epochs','activeEpochs','associationValid','occupancyAvailable'])\n        assert s['latestEpoch']==lane+1\n        assert all(s[k]==0 for k in ['closedEpochs','lateCallbacks','decodeFailed','applyFailed','offerSynchronousThrows','emptyBatches','progressOnlyBatches'])\n        assert all(s[k] is None for k in ['offerPending','offerSettled','offerRejected'])\n        assert s['pendingDecodeInputs']==s['receivedPayloads']-s['decodeStarted']\n        assert s['pendingApplyInputs']==s['decodeSucceeded']-s['applyInputStarted']\n        assert s['decodeStarted']==s['decodeSucceeded']\n        assert s['applyInputStarted']==s['applyInputCompleted']==s['replayEventInputs']\n        assert s['applyCalls']==s['applySucceeded']==s['replayBatches']\n        assert s['offeredCalls']==s['receivedPayloads']\n    assert all(x['lanes'][lane]['pendingApplyInputs']==21 for x in ps[2:])\nassert all(x['lanes'][0]['strict']==x['lanes'][2]['strict']==0 for x in bs)\nassert all(x['lanes'][1]['strict']==1 for x in bs[2:])\nassert all(x['heapSizeLimitBytes']==4496293888 for x in bs)\nfor f,h in o['helperSha256'].items():assert hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()==h\nsdk=pathlib.Path(o['runtime'])/'share/cabol/midnight'\nsdkFiles=['node_modules/@midnight-ntwrk/wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js','node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/v1/Sync.js','node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/Sync.js','node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/v1/CoreWallet.js','node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/CoreWallet.js','node_modules/effect/dist/esm/internal/stream.js','wallet.mjs']\nsdkHashes=[{'path':str(sdk/f),'sha256':hashlib.sha256((sdk/f).read_bytes()).hexdigest()} for f in sdkFiles]\nassert [x['sha256'] for x in sdkHashes[:3]]==o['sourceHashes']==pr[0]['sourceHashes']\nprior=read('H-preprod-wallet-metrics-first-inconclusive.json')\npriorRows=rows('H-preprod-wallet-metrics-first-inconclusive.jsonl')\npriorSamples=[x for x in priorRows if x['type']=='sample']\nassert hashlib.sha256((dossier/'H-preprod-wallet-metrics-first-inconclusive.jsonl').read_bytes()).hexdigest()==prior['metrics']['raw']['sha256']\nassert len(priorSamples)==prior['metrics']['samples']==60\nassert max(x['heapUsedBytes'] for x in priorSamples)==prior['metrics']['peakHeapUsedBytes']\ninds=[0]+[min(range(len(bs)),key=lambda i:abs(bs[i]['elapsedMs']-t*1000)) for t in [30,60,90,120,150]]+[len(bs)-1]\nwindows=[]\nfor a,b in zip(inds,inds[1:]):\n    duration=(ps[b]['elapsedMs']-ps[a]['elapsedMs'])/1000\n    baseDuration=(bs[b]['elapsedMs']-bs[a]['elapsedMs'])/1000\n    row={'sampleIndexes':[a,b],'baseSeconds':[bs[a]['elapsedMs']/1000,bs[b]['elapsedMs']/1000],'pipelineDurationSeconds':duration,'baseDurationSeconds':baseDuration,'heapDeltaBytes':bs[b]['heapUsedBytes']-bs[a]['heapUsedBytes'],'lanes':[]}\n    for lane in [0,1]:\n        x,y=ps[a]['lanes'][lane],ps[b]['lanes'][lane]\n        keys=['receivedPayloads','decodeSucceeded','applyCalls','applyInputCompleted','pendingDecodeInputs','pendingApplyInputs','decodeTotalMs','applyTotalMs']\n        z={'lane':x['lane'],'delta':{k:y[k]-x[k] for k in keys},'perSecond':{k:(y[k]-x[k])/duration for k in keys[:4]}}\n        j=[0,2][lane]\n        z['appliedIndexDelta']=bs[b]['lanes'][j]['appliedIndex']-bs[a]['lanes'][j]['appliedIndex']\n        z['indexUnitsPerSecond']=z['appliedIndexDelta']/baseDuration\n        row['lanes'].append(z)\n    windows.append(row)\nlast=ps[-1];decode=sum(x['decodeTotalMs'] for x in last['lanes']);apply=sum(x['applyTotalMs'] for x in last['lanes'])\nphases=[x for x in br if x['type']=='phase']\nhelperHashes={f:hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest() for f in ['scripts/test/midnight_wallet_pipeline_metrics.mjs','scripts/test/midnight_wallet_sync_metrics.mjs','Makefile','runtime/midnight/wallet.mjs']}\nanalysis={\n 'archiveVerification':pins,\n 'sourceHashes':helperHashes,'installedPublicSourceHashes':sdkHashes,\n 'sampleCounts':{'baseRows':len(br),'baseSamples':len(bs),'pipelineRows':len(pr),'pipelineSamples':len(ps),'basePhases':len(phases),'terminals':0},\n 'windowSelectionIndexes':inds,'marginalWindows':windows,\n 'lastBaseSample':bs[-1],'lastPipelineSample':ps[-1],\n 'timing':{'decodeMs':decode,'applyMs':apply,'totalMeasuredStageMs':decode+apply,'applyShareOfMeasuredStageTimers':apply/(decode+apply),'decodeShareOfMeasuredStageTimers':decode/(decode+apply),'byLane':{x['lane']:{'decodeMs':x['decodeTotalMs'],'applyMs':x['applyTotalMs'],'decodeMsPerCompletedInput':x['decodeTotalMs']/x['decodeSucceeded'],'applyMsPerCall':x['applyTotalMs']/x['applyCalls'],'applyMsPerInput':x['applyTotalMs']/x['applyInputCompleted'],'inputsPerCall':x['applyInputCompleted']/x['applyCalls']} for x in last['lanes']}},\n 'processSamples':{'heapMinBytes':min(x['heapUsedBytes'] for x in bs),'heapPeakBytes':max(x['heapUsedBytes'] for x in bs),'heapSizeLimitBytes':bs[-1]['heapSizeLimitBytes'],'cpuUserSeconds':sum(x['cpuUserMicros'] for x in bs)/1e6,'cpuSystemSeconds':sum(x['cpuSystemMicros'] for x in bs)/1e6,'postFirstSampleIntervalsMs':{'min':min(x['intervalMs'] for x in bs[1:]),'median':statistics.median(x['intervalMs'] for x in bs[1:]),'max':max(x['intervalMs'] for x in bs[1:])},'observerCalls':last['observerCalls'],'observerTotalMs':last['observerTotalMs'],'pipelineMinusBaseElapsedMsRange':[min(y['elapsedMs']-x['elapsedMs'] for x,y in zip(bs,ps)),max(y['elapsedMs']-x['elapsedMs'] for x,y in zip(bs,ps))]},\n 'phases':phases,\n 'priorComparison':{'priorMetadataSha256':hashlib.sha256((dossier/'H-preprod-wallet-metrics-first-inconclusive.json').read_bytes()).hexdigest(),'priorJsonlSha256':prior['metrics']['raw']['sha256'],'prior':{'samples':len(priorSamples),'makeExitCode':prior['makeExitCode'],'elapsedSeconds':prior['elapsedSeconds'],'lastSampleMs':priorSamples[-1]['elapsedMs'],'peakHeapUsedBytes':max(x['heapUsedBytes'] for x in priorSamples),'lastLanes':priorSamples[-1]['lanes']},'current':{'samples':len(bs),'makeExitCode':q['makeExitCode'],'elapsedSeconds':q['elapsedSeconds'],'lastSampleMs':bs[-1]['elapsedMs'],'peakHeapUsedBytes':max(x['heapUsedBytes'] for x in bs),'lastLanes':bs[-1]['lanes']}}\n}\nprint(json.dumps(analysis))\nPY",
+      "exitCode": 0,
+      "outcome": "PASS: all archived digests/bytes, exact JSONL/embedded equality, 70 pairings, qualification final values, unique epochs, counter equalities, monotonic counters, strict statuses, source hashes, prior JSONL digest and derived deltas/timings. Pure Python file reads/arithmetic; signal.alarm(30); no SDK import."
+    },
+    "apiProbe": {
+      "command": "python3 - <<'PY'\nimport pathlib,json,signal,hashlib\nsignal.alarm(30)\nr=pathlib.Path('/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules')\nfiles=['@midnight-ntwrk/wallet-sdk-shielded/dist/ShieldedWallet.js','@midnight-ntwrk/wallet-sdk-shielded/dist/ShieldedWallet.d.ts','@midnight-ntwrk/wallet-sdk-shielded/dist/v1/V1Builder.js','@midnight-ntwrk/wallet-sdk-shielded/dist/v1/V1Builder.d.ts','@midnight-ntwrk/wallet-sdk-shielded/dist/v1/Sync.d.ts','@midnight-ntwrk/wallet-sdk-shielded/dist/index.js','@midnight-ntwrk/wallet-sdk-shielded/dist/v1/index.js','@midnight-ntwrk/wallet-sdk-shielded/package.json','@midnight-ntwrk/wallet-sdk-dust-wallet/dist/DustWallet.js','@midnight-ntwrk/wallet-sdk-dust-wallet/dist/DustWallet.d.ts','@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/V1Builder.js','@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/V1Builder.d.ts','@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/Sync.d.ts','@midnight-ntwrk/wallet-sdk-dust-wallet/dist/index.js','@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/index.js','@midnight-ntwrk/wallet-sdk-dust-wallet/package.json','@midnight-ntwrk/wallet-sdk-runtime/dist/WalletBuilder.js','@midnight-ntwrk/wallet-sdk-runtime/dist/WalletBuilder.d.ts']\nsources={f:(r/f).read_text() for f in files}\ns='@midnight-ntwrk/wallet-sdk-shielded/';d='@midnight-ntwrk/wallet-sdk-dust-wallet/'\nassert 'batchSize?: number;' in sources[s+'dist/v1/Sync.d.ts']\nassert 'DefaultSyncConfiguration' in sources[s+'dist/v1/V1Builder.d.ts'].split('export type DefaultV1Configuration =',1)[1].split(';',1)[0]\nassert 'export function CustomShieldedWallet(configuration, builder)' in sources[s+'dist/ShieldedWallet.js']\nassert 'new V1Builder().withDefaults()' in sources[d+'dist/DustWallet.js']\nassert 'export declare function DustWallet(configuration: DefaultDustConfiguration): DustWalletClass;' in sources[d+'dist/DustWallet.d.ts']\nassert 'batchSize' not in sources[d+'dist/v1/Sync.d.ts']\nassert 'CustomDustWallet' not in sources[d+'dist/DustWallet.js']\nassert 'withSync(syncService, syncCapability)' in sources[d+'dist/v1/V1Builder.js']\nassert \"export * as SyncService from './Sync.js'\" in sources[d+'dist/v1/index.js']\nassert \"export * as Sync from './Sync.js'\" in sources[s+'dist/v1/index.js']\nfor prefix in [s,d]:\n    assert './v1' in json.loads(sources[prefix+'package.json'])['exports']\nassert 'withVariant' in sources['@midnight-ntwrk/wallet-sdk-runtime/dist/WalletBuilder.d.ts']\nprint(json.dumps({'status':'PASS','method':'Static file reads and text assertions only; no module execution or semantic equivalence proof','files':[{'path':str(r/f),'sha256':hashlib.sha256((r/f).read_bytes()).hexdigest()} for f in files]}))\nPY",
+      "exitCode": 0,
+      "outcome": "PASS: static public source/type/export assertions and 18 file digests. signal.alarm(30); no SDK import, no claimed runtime semantic-equivalence validation."
+    },
+    "otherChecks": "git status initially clean; exact worktree head/branch and WO committed copy verified using git read-only commands with subprocess timeouts. Source reads used Python signal.alarm(30), after an initial fast read/inventory command. No heavyweight or live checks were appropriate for this report-only review.",
+    "skipped": "No full project tests, mock runtime suites, builds or actual SDK runs were executed; their results belong to the prior instrumentation review and are not re-certified here.",
+    "smallestNextCheck": "Bounded offline paired tests for the proposed inner apply timers, followed by independent instrumentation review; or a separate explicit shielded-only batching experiment work order with matched control instrumentation and preserved invariants."
+  },
+  "reviewSourceSha256": {
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs": "be6f89f7da2027024b9bf43203ef4f77b4e06719931469a2df64becfdb5a6354",
+    "scripts/test/midnight_wallet_sync_metrics.mjs": "649b745e4a2baa417690638dface9a84c7ddf691931fb4c048c38821f738bb0b",
+    "Makefile": "6f15e02d92ce1351a03cd0e5d2bb3239c57dd8255e98ec70c8f4228c81ef3231",
+    "runtime/midnight/wallet.mjs": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15"
+  },
+  "installedPublicSourceSha256": [
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js",
+      "sha256": "49a9ef852f1714669d18134bcae885526948acf483a8a42268664e5181a94a2c"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/v1/Sync.js",
+      "sha256": "aed823dedc6bc885badfc7c86ae69f87ff5845231d81f868399078097e0fb0ca"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/Sync.js",
+      "sha256": "deffa9157d9eb70fc5dd5e86157146f885b5758b604726fe622cb8429dad6ed9"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/v1/CoreWallet.js",
+      "sha256": "326a1b38e94048d8414dd364efe1a5bd2ef75a9c7690a50d69d8deb167646b84"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/CoreWallet.js",
+      "sha256": "93d9dba83755bf1d082d449223a65413bb10cfa99f6a87abb1ba48e169546128"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/effect/dist/esm/internal/stream.js",
+      "sha256": "e5b9d4132a698144e4265ecacc5908038ce39de8840911119ca783af514875b3"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/wallet.mjs",
+      "sha256": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/ShieldedWallet.js",
+      "sha256": "b4ead3b4487d9e51cd815fb32c30c0453f9ee1eb85adaca681da1445a67b6802"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/ShieldedWallet.d.ts",
+      "sha256": "0b77065d5ac419651b0e774c509a159730c527c042e612b1d7bbfe41d02d16b0"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/v1/V1Builder.js",
+      "sha256": "8c3ad9bd2b40f7d5e54914b5c5b851425dbbeab50f40898c10d0dda54e9b733a"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/v1/V1Builder.d.ts",
+      "sha256": "807e1b996c98b6da7d833507b761d8d476456727bb4e5703e0e9b5b94724fc19"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/v1/Sync.d.ts",
+      "sha256": "996bf73a5f8d9779ad483be08378f5044cb300160eb94e1ced9cdc0149560621"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/index.js",
+      "sha256": "5a9f52a34027961dd9ee6b770b035827e0a658402291a8851006d625ff764446"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/v1/index.js",
+      "sha256": "ab7b66469dc9170a98750b9e9cab8b93e7a1b5b8194c6735be370d6d05e80daa"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/package.json",
+      "sha256": "a9cb98779a87bbf866a3707a73e1c0f48af1ef3ecedc9cc2d0a7984bac3b1add"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/DustWallet.js",
+      "sha256": "08768eac70917b1610952967a18e81a1fa98e1ed06b827e882402fb0d0dc2040"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/DustWallet.d.ts",
+      "sha256": "8a52fd650a8a79f4849b42ee9380b0e84a578a7397640aa32d680583fe407633"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/V1Builder.js",
+      "sha256": "6ef94ab724572fa6469bc2202e9ceaaf7f7b2d0127c58f131e65af7680c01050"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/V1Builder.d.ts",
+      "sha256": "ab053e44b598300bed9da577b5223c033cb6bd11b505f3219c1497d8309cd927"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/Sync.d.ts",
+      "sha256": "0afa350b46b7f0d30cd54bf16f17568d3178866e8b661c9f2a292d751d5ffdbe"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/index.js",
+      "sha256": "d23ba13db86c96244620d0b717cd1271086223c6edd119cc956e857a5d476d03"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/index.js",
+      "sha256": "c713268ef354ea13f81fd0345e0fa33b6ea930c840383f149db6800239b1388a"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/package.json",
+      "sha256": "aeeaa29200e227fbb9e396dca56c42faeb9091a23c6446db730b99a36bd82cbb"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-runtime/dist/WalletBuilder.js",
+      "sha256": "63ac09c5e3b1b9b2336bda18e7d8fcce600cbea4932c7306d03186181df496e3"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-runtime/dist/WalletBuilder.d.ts",
+      "sha256": "fd5b0ca67b7509456d53016dc38f103dad80999c1a80c05d2b05c3e04f4bb7b1"
+    }
+  ],
+  "limits": [
+    "Only public archived numeric evidence was reprocessed. The reviewer did not repeat the actual run or independently validate private controller diagnostic classification.",
+    "Periodic samples miss unsampled extrema and all later cleanup memory/counter behavior. The two streams have different origins and sequential sample/write timing.",
+    "Boundary input differences, finite queue capacity, and ignored return promises do not establish exact queue size, offer settlements, discarded-event counts, or retained allocation ownership.",
+    "Summed stage and phase elapsed timers are not a nonoverlapping wall-clock budget or thread CPU profile. Nested/concurrent phase spans and observation overhead require separate accounting.",
+    "One incomplete phase-only run versus one incomplete deeper-instrumented run under uncontrolled host contention is not an optimization experiment.",
+    "Public source inspection establishes available signatures and lexical routing at the exact pins. It does not validate a new custom DUST wallet, a larger batch's semantic equivalence, or its production benefit."
+  ],
+  "disposition": "ACCEPT the interpretation and archive integrity at this pin. Keep wallet synchronization, funding and preprod readiness unqualified. Controller may use the reported findings to scope the next measurement; no performance fix, source rewrite, new SDK configuration, live run, proof/transaction action or push was performed or authorized by this report."
+}
