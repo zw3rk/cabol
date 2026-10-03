@@ -11,7 +11,10 @@
     "evidence": [
       "Current combined compiler build, installed offline12, SDK6, source2 and walkthrough17 passes are archived with exact identities.",
       "Both independently reproduced pipeline findings have committed paired fixes; fresh non-author Astra xhigh review is running.",
-      "Three task-owned devnet containers were freshly observed running healthy; no new live qualification claim."
+      "Three task-owned devnet containers were freshly observed running healthy; no new live qualification claim.",
+      "Fresh current replay18 PASS80.243s with3proofs0transactions, productionv2validator accepted and rawreport archived.",
+      "Pipeline fix fresh independent ACCEPT;49Node+13Make and independentfault/order/load/epochprobes.",
+      "Combined candidate6b6c merged reviewed developerhelpers anddocs; native/runtime/input filesets byte-identical to currentcd9 qualifications."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -486,7 +489,14 @@
     "committedPathOverlap": 0,
     "changedCompilerSourcePaths": 14,
     "runtimeToolsUnchanged": true,
-    "qualification": "Current captured target changes parser, compact_gen and AdaBasic source fileset. Need new native compiler then exact fresh installed/offline/replay/devnet chain. Original untouched, untracked work preserved."
+    "qualification": "Current captured target changes parser, compact_gen and AdaBasic source fileset. Need new native compiler then exact fresh installed/offline/replay/devnet chain. Original untouched, untracked work preserved.",
+    "currentCandidate": "6b6c1d25bda4286880b56ec2c5be2f426be0d3cc",
+    "controllerMerged": "f1d61ea7a",
+    "currentIdentityGuard": {
+      "compilerRuntimeNixFilesets": "git diff --exit-code cd9c65c6 -- src dune-project cabol.opam nix/cabol.nix flake.nix flake.lock runtime/midnight nix/midnight-runtime.nix: exit0",
+      "replaySdkSources": "git diff --quiet cd9c65c6 -- scripts/test/midnight_product_acceptance.py scripts/test/midnight_product_sdk.py examples/midnight/privacy_bulletin_board.cabol test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol: exit0",
+      "scope": "Reviewed developer helpers, Make and reports merged. Exact09gd compiler/runtime and replay inputs unchanged; current proof/native scope preserved. Original working tree untouched."
+    }
   },
   "combinedCompilerBuild": {
     "format": "cabol-midnight-combined-compiler-build",
@@ -716,6 +726,14 @@
     "status": "not-started-capacity-hold",
     "prerequisites": "current12offline+18replay pass at exact09gd",
     "attempt": "read-only preflight exit75 before commands/files; five-minute load43.41455 >=40",
-    "scope": "No new current installed live qualification. Historical42/5 remains old compiler scope."
+    "scope": "No new current installed live qualification. Historical42/5 remains old compiler scope.",
+    "executionCandidate": "6b6c1d25bda4286880b56ec2c5be2f426be0d3cc"
+  },
+  "capacityScheduling": {
+    "fiveMinuteThreshold": 40,
+    "latestFiveMinuteLoad": 56.1015625,
+    "heavyRunning": false,
+    "nextHeavy": "Current installed devnet42, then serial source/mock/compatibility gates and accepted comparable preprod measurement. Check capacity immediately before each start.",
+    "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   }
 }
