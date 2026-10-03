@@ -26,6 +26,14 @@ type resolved_view =
       (** (cs, tn) minted quantity (negative when burned). *)
   | View_count_at of view_side * view_party
 
+(** WO-M-K arithmetic kinds. [Mul] spells `` * ``; [Div] spells `` / `` and
+    truncates toward zero (UPLC ``quotientInteger``); [Mod] spells
+    `` left mod right `` and carries the left operand's sign (UPLC
+    ``remainderInteger``) — the pair satisfies
+    ``(a / b) * b + a mod b = a`` for every sign combination. The percent
+    sign is the canonical line comment, so `%` is not a spelling. *)
+type arith = Mul | Div | Mod
+
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
@@ -52,6 +60,11 @@ and checked_form =
       (** Strict-after, typed only when a value view is an operand: the
           value-view route lowers it (PLt); every other route keeps refusing
           [>] with KARD-E2511, so this form is unreachable there. *)
+  | Checked_arith of arith * checked_expr * checked_expr
+      (** [Mul]/[Div]/[Mod] over scalar integer widths ([Integer], and
+          [Lovelace] where the unit table keeps the result a width). The
+          value-view route lowers these in require comparisons; every other
+          route refuses them at its own idiom gate. *)
   | Checked_boolean_and of checked_expr * checked_expr
   | Checked_boolean_or of checked_expr * checked_expr
   | Checked_value_view of resolved_view
@@ -108,9 +121,43 @@ let shape_of_type = function
   | Array (_, axis) -> Some { axis; bound = Unbounded }
   | Scalar _ | Keyed_array _ | Option _ -> None
 
+(** [const_value ~names checked] folds a compile-time-constant integer
+    expression: an integer literal, a name bound (transitively) to one, or
+    WO-M-K arithmetic over those (division and modulo fold with the
+    surface's documented truncating semantics; a constant zero divisor
+    folds to [None] — the zero check refuses it before folding matters).
+    GEN-3 admitted literals; WO-M-K extends the same "carries no unit"
+    property to constant arithmetic trees, which only exist through the new
+    `` * `` / `` / `` / `` mod `` forms, so no previously rejected program
+    becomes accepted except through the new forms. *)
+let rec const_value ~names (checked : checked_expr) : Z.t option =
+  match checked.form with
+  | Checked_integer_literal value -> Some value
+  | Checked_name name -> (
+      match List.assoc_opt name names with
+      | Some bound -> const_value ~names bound
+      | None -> None)
+  | Checked_arith (op, left, right) -> (
+      match const_value ~names left, const_value ~names right with
+      | Some left_value, Some right_value -> (
+          match op with
+          | Mul -> Some (Z.mul left_value right_value)
+          | Div ->
+              if Z.sign right_value = 0 then None
+              else Some (Z.div left_value right_value)
+          | Mod ->
+              if Z.sign right_value = 0 then None
+              else Some (Z.rem left_value right_value))
+      | _ -> None)
+  | _ -> None
+
 (** GEN-3: an integer literal — or a name bound (transitively) to one — may
     take the unit of the other comparison operand. Shared by the
-    greater-equal and view greater-than rules. *)
+    greater-equal and view greater-than rules. WO-M-K: a constant
+    arithmetic tree over those (`` price * qty ``) has the same property —
+    its value is fixed at compile time from literals — so it carries no
+    unit either. A constant zero divisor is refused by the arithmetic rule
+    before any comparison sees the tree. *)
 let rec is_unit_literal ~names expression =
   match expression.Syntax.node with
   | Syntax.Integer_literal _ -> true
@@ -120,22 +167,36 @@ let rec is_unit_literal ~names expression =
           match bound.form with
           | Checked_integer_literal _ -> true
           | Checked_name _ -> is_unit_literal ~names bound.source
+          | Checked_arith (_, left, right) ->
+              is_unit_literal ~names left.source
+              && is_unit_literal ~names right.source
           | _ -> false)
       | None -> false)
+  | Syntax.Mul (left, right) | Syntax.Div (left, right)
+  | Syntax.Mod (left, right) ->
+      is_unit_literal ~names left && is_unit_literal ~names right
   | _ -> false
 
-(** [true] when the expression is a checked TxInfo value view — directly or
-    through a name bound to one — the only operand kind whose strict [>] the
-    typing layer admits (the value-view route lowers it; KRD-16 attests
-    strict-after over checked views). *)
-let is_view_operand ~names expression =
+(** [true] when the expression is a checked TxInfo value view — directly,
+    through a name bound to one, or inside WO-M-K arithmetic — the only
+    operand kind whose strict [>] the typing layer admits (the value-view
+    route lowers it; KRD-16 attests strict-after over checked views). *)
+let rec is_view_operand ~names expression =
   match expression.Syntax.node with
   | Syntax.Value_view _ -> true
   | Syntax.Name name -> (
       match List.assoc_opt name names with
       | Some bound -> (
-          match bound.form with Checked_value_view _ -> true | _ -> false)
+          match bound.form with
+          | Checked_value_view _ -> true
+          | Checked_arith (_, left, right) ->
+              is_view_operand ~names left.source
+              || is_view_operand ~names right.source
+          | _ -> false)
       | None -> false)
+  | Syntax.Mul (left, right) | Syntax.Div (left, right)
+  | Syntax.Mod (left, right) ->
+      is_view_operand ~names left || is_view_operand ~names right
   | _ -> false
 
 (** KRD-E2700..2705 — checked-at-access resolution of one TxInfo value view.
@@ -568,6 +629,84 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                  (Printf.sprintf
                     "boolean reduction requires a Boolean array, got %s"
                     (string_of_type typ))))
+  | Syntax.Mul (left_source, right_source)
+  | Syntax.Div (left_source, right_source)
+  | Syntax.Mod (left_source, right_source) ->
+      (* WO-M-K integer-width arithmetic. Units (KRD-09's law): a Lovelace
+         width scales and divides by an Integer and stays Lovelace; two
+         Lovelace operands have no sanctioned result (lovelace-squared is
+         not a width, a lovelace ratio would widen the comparison surface).
+         PosixTime never multiplies or divides. Division and modulo by a
+         CONSTANT zero divisor are refused at check time (KARD-E2031) — the
+         runtime keeps a fail-closed guard for divisors only known at
+         execution. *)
+      let op : arith =
+        match expression.Syntax.node with
+        | Syntax.Mul _ -> Mul
+        | Syntax.Div _ -> Div
+        | _ -> Mod
+      in
+      (match infer ~names ?resolve_name schema left_source,
+             infer ~names ?resolve_name schema right_source with
+       | Error error, _ | _, Error error -> Error error
+       | Ok left, Ok right ->
+           let refuse_zero_divisor () =
+             match const_value ~names right with
+             | Some divisor when Z.sign divisor = 0 ->
+                 Some
+                   { code = "KARD-E2031";
+                     span = right_source.Syntax.span;
+                     message =
+                       Printf.sprintf
+                         "the divisor of `%s` is the constant 0; division by \
+                          zero rejects the transaction at runtime \
+                          (fail-closed), so a constant zero divisor is \
+                          refused here"
+                         (match op with Mul -> "*" | Div -> "/" | Mod -> "mod")
+                   }
+             | _ -> None
+           in
+           let scalar_width (checked : checked_expr) =
+             match checked.typ with
+             | Scalar Integer -> Some `Integer
+             | Scalar Lovelace -> Some `Lovelace
+             | _ -> None
+           in
+           let refuse_units () =
+             error ~code:"KARD-E2030" expression
+               (match op, scalar_width left, scalar_width right with
+                | Mul, Some `Lovelace, Some `Lovelace ->
+                    "multiplying two Lovelace amounts has no unit; `*` scales \
+                     an integer width by an integer, it does not square one"
+                | Div, Some `Lovelace, Some `Lovelace ->
+                    "dividing a Lovelace by a Lovelace is not sanctioned; `/` \
+                     truncating-divides an integer width by an integer (a \
+                     unit ratio would widen the attested comparison set)"
+                | _ ->
+                    Printf.sprintf
+                      "%s requires scalar Integer operands, or a Lovelace \
+                       width combined with an Integer; got %s and %s"
+                      (match op with Mul -> "*" | Div -> "/" | Mod -> "mod")
+                      (string_of_type left.typ) (string_of_type right.typ))
+           in
+           let result : (typ, unit) result =
+             match (op, scalar_width left, scalar_width right) with
+             | (Mul | Div | Mod), Some `Integer, Some `Integer -> Ok (Scalar Integer)
+             | (Mul | Div | Mod), Some `Lovelace, Some `Integer ->
+                 Ok (Scalar Lovelace)
+             | Mul, Some `Integer, Some `Lovelace -> Ok (Scalar Lovelace)
+             | _ -> Error ()
+           in
+           match result with
+           | Error () -> refuse_units ()
+           | Ok typ -> (
+               (match op with
+                | Mul -> None
+                | Div | Mod -> refuse_zero_divisor ())
+               |> function
+               | Some error -> Error error
+               | None ->
+                   Ok { source; typ; form = Checked_arith (op, left, right) }))
   | Syntax.Generic_each (name, _) ->
       (* M36: the form parses, but no route can lower it. Say so precisely
          and name the enrolled replacements instead of a vague "not
@@ -715,19 +854,6 @@ let rec infer ?(names = []) ?resolve_name schema expression =
               fits_int with a located "outside the host integer domain" error,
               so an out-of-range literal is refused with a diagnostic rather
               than wrapping. *)
-           let rec is_literal expression =
-             match expression.Syntax.node with
-             | Syntax.Integer_literal _ -> true
-             | Syntax.Name name -> (
-                 match List.assoc_opt name names with
-                 | Some bound -> (
-                     match bound.form with
-                     | Checked_integer_literal _ -> true
-                     | Checked_name _ -> is_literal bound.source
-                     | _ -> false)
-                 | None -> false)
-             | _ -> false
-           in
            let compatible =
              match (left.typ, right.typ) with
              | Scalar Integer, Scalar Integer
@@ -735,9 +861,9 @@ let rec infer ?(names = []) ?resolve_name schema expression =
              | Scalar Posix_time, Scalar Posix_time ->
                  true
              | Scalar Integer, Scalar (Lovelace | Posix_time) ->
-                 is_literal left_source
+                 is_unit_literal ~names left_source
              | Scalar (Lovelace | Posix_time), Scalar Integer ->
-                 is_literal right_source
+                 is_unit_literal ~names right_source
              | _ -> false
            in
            if compatible then
@@ -939,6 +1065,9 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
           | Syntax.Mask_where (l, r)
           | Syntax.Greater_equal (l, r)
           | Syntax.Greater_than (l, r)
+          | Syntax.Mul (l, r)
+          | Syntax.Div (l, r)
+          | Syntax.Mod (l, r)
           | Syntax.Boolean_and (l, r)
           | Syntax.Boolean_or (l, r) ->
               expr_mentions_view l || expr_mentions_view r
@@ -998,7 +1127,10 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Syntax.Equality_each (left, right)
         | Syntax.Mask_where (left, right)
         | Syntax.Greater_equal (left, right)
-        | Syntax.Greater_than (left, right) ->
+        | Syntax.Greater_than (left, right)
+        | Syntax.Mul (left, right)
+        | Syntax.Div (left, right)
+        | Syntax.Mod (left, right) ->
             references left @ references right
         | Syntax.Boolean_and (left, right) ->
             references left @ references right

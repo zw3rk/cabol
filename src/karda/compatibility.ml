@@ -219,6 +219,7 @@ let rec visit_expr state (checked : Typed.checked_expr) =
   | Typed.Checked_membership (left, right)
   | Typed.Checked_greater_equal (left, right)
   | Typed.Checked_greater_than (left, right)
+  | Typed.Checked_arith (_, left, right)
   | Typed.Checked_boolean_and (left, right)
   | Typed.Checked_boolean_or (left, right) ->
       visit_expr (visit_expr state left) right

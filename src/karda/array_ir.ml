@@ -21,6 +21,12 @@ and node =
   | Greater_than of operation * operation
       (** Strict-after; produced only from [Checked_greater_than] (a value
           view operand) and consumed only by the value-view route. *)
+  | Arith of Typed.arith * operation * operation
+      (** WO-M-K integer-width arithmetic ([Mul] / [Div] / [Mod]). Lowered
+          only by the value-view route inside require comparisons (the host
+          evaluator below runs the same truncating semantics for teaching
+          evaluation); the minting-array fusion refuses it with its own
+          idiom diagnostic. *)
   | Value_view of Typed.resolved_view
       (** A checked TxInfo value view. Lowered only by the value-view route;
           the host IR evaluator refuses it. *)
@@ -109,6 +115,11 @@ let rec lower_expr (checked : Typed.checked_expr) =
        | Ok left, Ok right ->
            Ok (make (Greater_than (left, right)) checked.typ span)
        | Error error, _ | _, Error error -> Error error)
+  | Typed.Checked_arith (op, left, right) ->
+      (match lower_expr left, lower_expr right with
+       | Ok left, Ok right ->
+           Ok (make (Arith (op, left, right)) checked.typ span)
+       | Error error, _ | _, Error error -> Error error)
   | Typed.Checked_value_view resolved ->
       (* Carried into the IR for the value-view route; every other route
          refuses it in {!audit_lowerable} before reaching here. *)
@@ -177,6 +188,7 @@ let rec audit_expr (checked : Typed.checked_expr) : (unit, Typed.error) result =
   | Typed.Checked_mask_where (left, right)
   | Typed.Checked_membership (left, right)
   | Typed.Checked_greater_equal (left, right)
+  | Typed.Checked_arith (_, left, right)
   | Typed.Checked_boolean_and (left, right)
   | Typed.Checked_boolean_or (left, right) -> (
       match audit_expr left with
@@ -405,6 +417,9 @@ let operation_sequence plan =
              | Sum _ -> "sum"
              | Greater_equal _ -> "greater-equal"
              | Greater_than _ -> "greater-than"
+             | Arith (Typed.Mul, _, _) -> "mul"
+             | Arith (Typed.Div, _, _) -> "div"
+             | Arith (Typed.Mod, _, _) -> "mod"
              | Value_view _ -> "value-view"
              | Boolean_and _ -> "boolean-and"
              | Boolean_or _ -> "boolean-or"
@@ -422,6 +437,9 @@ let operation_sequence plan =
       | Sum _ -> "sum"
       | Greater_equal _ -> "greater-equal"
       | Greater_than _ -> "greater-than"
+      | Arith (Typed.Mul, _, _) -> "mul"
+      | Arith (Typed.Div, _, _) -> "div"
+      | Arith (Typed.Mod, _, _) -> "mod"
       | Value_view _ -> "value-view"
       | Boolean_and _ -> "boolean-and"
       | Boolean_or _ -> "boolean-or"
@@ -461,6 +479,13 @@ let rec string_of_operation operation =
       ^ string_of_operation right ^ ")" ^ suffix
   | Greater_than (left, right) ->
       "greater-than(" ^ string_of_operation left ^ ","
+      ^ string_of_operation right ^ ")" ^ suffix
+  | Arith (op, left, right) ->
+      (match op with
+       | Typed.Mul -> "mul("
+       | Typed.Div -> "div("
+       | Typed.Mod -> "mod(")
+      ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
   | Value_view _ -> "value-view" ^ suffix
   | Boolean_and (left, right) ->
@@ -670,6 +695,65 @@ let evaluate environment plan =
          | Ok (left, _), Ok (right, _) ->
              ir_error operation "KARD-E2013"
                (Printf.sprintf "comparison got %s and %s"
+                  (Reference.string_of_runtime left)
+                  (Reference.string_of_runtime right)))
+    | Arith (op, left, right) ->
+        (* WO-M-K host semantics — the same truncating pair the UPLC
+           residual uses: `/` is [quotientInteger] (zarith [Z.div],
+           truncates toward zero), `mod` is [remainderInteger] (zarith
+           [Z.rem], sign of the dividend), so
+           [(a / b) * b + a mod b = a] for every sign combination. A zero
+           divisor is a fail-closed runtime rejection, never a default. *)
+        let arith_z a b =
+          match op with
+          | Typed.Mul -> Ok (Z.mul a b)
+          | Typed.Div ->
+              if Z.sign b = 0 then
+                Error "arithmetic: division by zero at runtime (fail-closed)"
+              else Ok (Z.div a b)
+          | Typed.Mod ->
+              if Z.sign b = 0 then
+                Error "arithmetic: modulo by zero at runtime (fail-closed)"
+              else Ok (Z.rem a b)
+        in
+        let width_of = function
+          | Reference.Integer value -> Some (`Integer, value)
+          | Reference.Lovelace value ->
+              Some (`Lovelace, Cabol_kernel.Types.Lovelace.to_z value)
+          | _ -> None
+        in
+        (match eval_value local left, eval_value local right with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (Reference.Scalar left_value, extended),
+           Ok (Reference.Scalar right_value, _) -> (
+             match width_of left_value, width_of right_value with
+             | Some (kind, a), Some (`Integer, b)
+               when kind = `Integer || kind = `Lovelace -> (
+                 match arith_z a b with
+                 | Error message -> ir_error operation "KARD-E2108" message
+                 | Ok value ->
+                     Ok
+                       (Reference.Scalar
+                          (match kind with
+                           | `Integer -> Reference.Integer value
+                           | `Lovelace ->
+                               Reference.Lovelace
+                                 (Cabol_kernel.Types.Lovelace.of_z value)),
+                        extended))
+             | Some (`Integer, a), Some (`Lovelace, b) when op = Typed.Mul ->
+                 Ok
+                   (Reference.Scalar
+                      (Reference.Lovelace
+                         (Cabol_kernel.Types.Lovelace.of_z (Z.mul a b))),
+                    extended)
+             | _ ->
+                 ir_error operation "KARD-E2030"
+                   (Printf.sprintf "arithmetic got %s and %s"
+                      (Reference.string_of_scalar left_value)
+                      (Reference.string_of_scalar right_value)))
+         | Ok (left, _), Ok (right, _) ->
+             ir_error operation "KARD-E2030"
+               (Printf.sprintf "arithmetic got %s and %s"
                   (Reference.string_of_runtime left)
                   (Reference.string_of_runtime right)))
     | Value_view _ ->

@@ -124,6 +124,12 @@ type resolved_view =
   | View_mint_asset of Bytes.t * Bytes.t
   | View_count_at of view_side * view_party
 
+(** WO-M-K arithmetic kind: [Mul] (`` * ``), [Div] (`` / ``, truncating
+    toward zero), [Mod] (`` mod ``, remainder with the dividend's sign).
+    The percent sign is the canonical line comment, so `%` is not a
+    spelling. *)
+type arith = Mul | Div | Mod
+
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
@@ -149,6 +155,10 @@ and checked_form =
   | Checked_greater_than of checked_expr * checked_expr
       (** Strict-after with a value view as an operand; lowered only by the
           value-view route (other routes keep KARD-E2511 for [>]). *)
+  | Checked_arith of arith * checked_expr * checked_expr
+      (** [Mul]/[Div]/[Mod] over scalar Integer widths (and Lovelace where
+          the unit table keeps the result a width); lowered in require
+          comparisons by the value-view route. *)
   | Checked_boolean_and of checked_expr * checked_expr
   | Checked_boolean_or of checked_expr * checked_expr
   | Checked_value_view of resolved_view

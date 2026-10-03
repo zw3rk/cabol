@@ -31,6 +31,9 @@ type sexpr =
   | Alignment of sexpr * sexpr * sexpr * sexpr
   | Greater_equal of sexpr * sexpr
   | Greater_than of sexpr * sexpr
+  | Mul of sexpr * sexpr
+  | Div of sexpr * sexpr
+  | Mod of sexpr * sexpr
   | Boolean_and of sexpr * sexpr
   | Boolean_or of sexpr * sexpr
   | Lookup of sexpr * sexpr * sexpr option
@@ -66,6 +69,9 @@ let rec semantic expression =
       Alignment (semantic left, semantic right, semantic on, semantic missing)
   | S.Greater_equal (left, right) -> Greater_equal (semantic left, semantic right)
   | S.Greater_than (left, right) -> Greater_than (semantic left, semantic right)
+  | S.Mul (left, right) -> Mul (semantic left, semantic right)
+  | S.Div (left, right) -> Div (semantic left, semantic right)
+  | S.Mod (left, right) -> Mod (semantic left, semantic right)
   | S.Boolean_and (left, right) -> Boolean_and (semantic left, semantic right)
   | S.Boolean_or (left, right) -> Boolean_or (semantic left, semantic right)
   | S.Value_view view ->

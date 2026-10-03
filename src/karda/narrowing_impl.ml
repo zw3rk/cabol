@@ -1858,6 +1858,7 @@ let rec check_expr env bindings (e : S.expr S.located) : unit =
       check_expr env bindings a.S.missing
   | S.Membership (l, r) | S.Equality_each (l, r) | S.Mask_where (l, r)
   | S.Greater_equal (l, r) | S.Greater_than (l, r)
+  | S.Mul (l, r) | S.Div (l, r) | S.Mod (l, r)
   | S.Boolean_and (l, r) | S.Boolean_or (l, r) ->
       check_expr env bindings l;
       check_expr env bindings r

@@ -15,9 +15,11 @@
      tx[`inputs;`count_at("pkh56")]            Scalar Integer
 
    A view is a READ, not a fold exposed to user code: the only attested
-   consumption is a require comparison against an integer literal (>=, or
-   the attested strict `>` of KRD-16), composed with `&` / `|`. Anything
-   else is a located KARD-E2704 refusal.
+   consumption is a require comparison whose left side is (arithmetic over)
+   an integer view and whose right side is an integer bound — a literal, a
+   name bound to one, or WO-M-K `*` / `/` / `mod` arithmetic over literals
+   and integer views (>=, or the attested strict `>` of KRD-16), composed
+   with `&` / `|`. Anything else is a located KARD-E2704 refusal.
 
    Lowering: the predicate tree fuses into one residual program of ledger
    walks over the ScriptContext (Plutus V3 Data shapes, the same teaching
@@ -54,11 +56,25 @@ let code_backend = "KARD-E2706"
 let txinfo_var = "v3txInfo"
 
 type atom = {
-  view : T.resolved_view;
+  left : arith;   (* the read side: carries the tx[...] view *)
   strict : bool;  (* false = >=, true = > *)
-  bound : Z.t;
-  view_span : S.span;
+  right : arith;  (* the computed bound *)
+  span : S.span;  (* the comparison's own span *)
 }
+
+(** WO-M-K integer-width arithmetic over view-route operands: compile-time
+    integer constants ([ALit], from literals and names bound to them —
+    folded), integer-typed tx[...] views ([AView]), and `` * `` / `` / `` /
+    `` mod `` over those. `` / `` truncates toward zero and `` mod `` keeps
+    the dividend's sign (UPLC ``quotientInteger`` / ``remainderInteger``);
+    a runtime zero divisor fails the transaction through the guard below —
+    constant zero divisors never reach here (typing refuses them). *)
+and arith =
+  | ALit of Z.t
+  | AView of T.resolved_view * S.span
+  | AMul of arith * arith * S.span
+  | ADiv of arith * arith * S.span
+  | AMod of arith * arith * S.span
 
 type predicate =
   | Atom of atom
@@ -97,6 +113,9 @@ let rec expr_mentions_view (expression : S.expr S.located) =
   | S.Mask_where (l, r)
   | S.Greater_equal (l, r)
   | S.Greater_than (l, r)
+  | S.Mul (l, r)
+  | S.Div (l, r)
+  | S.Mod (l, r)
   | S.Boolean_and (l, r)
   | S.Boolean_or (l, r) -> expr_mentions_view l || expr_mentions_view r
   | S.Lookup (source, key, default) ->
@@ -137,14 +156,58 @@ let rec resolve env (op : I.operation) =
       | None -> op)
   | _ -> op
 
-let integer_literal (op : I.operation) =
-  match I.node op with
+let rec arith_of env (op : I.operation) : (arith, T.error) result =
+  match I.node (resolve env op) with
   | I.Constant checked -> (
       match checked.T.form with
-      | T.Checked_integer_literal n when Z.fits_int n ->
-          Some (n, checked.T.source.S.span)
-      | _ -> None)
-  | _ -> None
+      | T.Checked_integer_literal n -> Ok (ALit n)
+      | _ ->
+          make_error code_not_comparison (I.span op)
+            "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
+  | I.Value_view view -> Ok (AView (view, I.span op))
+  | I.Arith (T.Mul, left, right) ->
+      (match arith_of env left, arith_of env right with
+       | Ok left, Ok right -> Ok (AMul (left, right, I.span op))
+       | Error e, _ | _, Error e -> Error e)
+  | I.Arith (T.Div, left, right) ->
+      (match arith_of env left, arith_of env right with
+       | Ok left, Ok right -> Ok (ADiv (left, right, I.span op))
+       | Error e, _ | _, Error e -> Error e)
+  | I.Arith (T.Mod, left, right) ->
+      (match arith_of env left, arith_of env right with
+       | Ok left, Ok right -> Ok (AMod (left, right, I.span op))
+       | Error e, _ | _, Error e -> Error e)
+  | _ ->
+      make_error code_not_comparison (I.span op)
+        "a tx[...] view bound is an integer literal, a name bound to one, an integer tx[...] view, or `*` / `/` / `mod` arithmetic over those; this operand is none of those"
+
+(** Fold constant arithmetic at fusion time: a bound spelled from literals
+    and names bound to literals keeps the residual identical to the
+    pre-arithmetic spelling (the constant is a compile-time value, so the
+    fold is semantically transparent). Constant zero divisors cannot reach
+    here — typing refuses them with KARD-E2031 — so the fold's zero-divisor
+    guard is a structural safety net, not a semantic path. *)
+let rec fold_arith (a : arith) : arith =
+  match a with
+  | AMul (x, y, span) -> (
+      match fold_arith x, fold_arith y with
+      | ALit a, ALit b -> ALit (Z.mul a b)
+      | x, y -> AMul (x, y, span))
+  | ADiv (x, y, span) -> (
+      match fold_arith x, fold_arith y with
+      | ALit a, ALit b when Z.sign b <> 0 -> ALit (Z.div a b)
+      | x, y -> ADiv (x, y, span))
+  | AMod (x, y, span) -> (
+      match fold_arith x, fold_arith y with
+      | ALit a, ALit b when Z.sign b <> 0 -> ALit (Z.rem a b)
+      | x, y -> AMod (x, y, span))
+  | leaf -> leaf
+
+let rec arith_mentions_view = function
+  | ALit _ -> false
+  | AView _ -> true
+  | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) ->
+      arith_mentions_view x || arith_mentions_view y
 
 let rec fuse env (op : I.operation) : (predicate, T.error) result =
   match I.node (resolve env op) with
@@ -164,20 +227,22 @@ let rec fuse env (op : I.operation) : (predicate, T.error) result =
 
 and view_atom env op l r strict =
   let l = resolve env l and r = resolve env r in
-  match I.node l, I.node r with
-  | I.Value_view view, I.Constant _ -> (
-      match integer_literal r with
-      | Some (bound, _bound_span) ->
-          Ok (Atom { view; strict; bound; view_span = I.span l })
-      | None ->
-          make_error code_not_comparison (I.span r)
-            "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
-  | I.Value_view _, _ | _, I.Value_view _ ->
-      make_error code_not_comparison (I.span op)
-        "a tx[...] view comparison is `tx[...] >= literal` (view on the left, integer literal on the right)"
-  | _ ->
-      make_error code_not_comparison (I.span op)
-        "this comparison has no tx[...] view; the value-view route only lowers view comparisons"
+  let right_is_view =
+    match I.node r with I.Value_view _ -> true | _ -> false
+  in
+  if right_is_view then
+    make_error code_not_comparison (I.span op)
+      "a tx[...] view comparison is `tx[...] >= literal` (view on the left, integer literal on the right)"
+  else
+    match arith_of env l, arith_of env r with
+    | Error e, _ | _, Error e -> Error e
+    | Ok left, Ok right ->
+        if not (arith_mentions_view left) then
+          make_error code_not_comparison (I.span op)
+            "this comparison has no tx[...] view; the value-view route only lowers view comparisons"
+        else
+          Ok (Atom { left = fold_arith left; strict; right = fold_arith right;
+                     span = I.span op })
 
 let fuse_plan (plan : I.plan) : (predicate * string * S.span, T.error) result
     =
@@ -472,15 +537,67 @@ let build_program ~(path : string) ~(require_message : string)
   let fail = C.TError require_message in
   let k_out = H.fresh_cont "vv_k_out" in
   let result_b = H.fresh_var "vv_result" in
+  (* WO-M-K: emit an integer-width arithmetic tree. Operands evaluate
+     left-to-right; `` / `` lowers to [PQuotient] (UPLC ``quotientInteger``,
+     truncation toward zero) and `` mod `` to [PRemainder]
+     (``remainderInteger``, the dividend's sign), each behind an explicit
+     zero-divisor guard whose failure is a located [TError] — the
+     transaction rejects, it never returns a default (midnight DIVIDE
+     house law). Constant subtrees are already folded at fusion. *)
+  let rec emit_arith (a : arith) ~(k : C.var -> C.term) : C.term =
+    match a with
+    | ALit n ->
+        let v = H.fresh_var "vv_arith_lit" in
+        C.TLet (v, C.TValue (C.VInteger n), k v)
+    | AView (view, view_span) -> locate view_span (view_amount view ~bind:k)
+    | AMul (x, y, span) ->
+        emit_arith x ~k:(fun xv ->
+            emit_arith y ~k:(fun yv ->
+                let product = H.fresh_var "vv_arith_prod" in
+                locate span
+                  (H.bind_primop C.PMul [ C.TVar xv; C.TVar yv ] product
+                     (k product))))
+    | ADiv (x, y, span) ->
+        emit_divmod x ~y ~span ~prim:C.PQuotient ~what:"division" ~k
+    | AMod (x, y, span) ->
+        emit_divmod x ~y ~span ~prim:C.PRemainder ~what:"modulo" ~k
+
+  and emit_divmod (x : arith) ~(y : arith) ~(span : S.span)
+      ~(prim : C.primop) ~(what : string) ~(k : C.var -> C.term) : C.term =
+    emit_arith x ~k:(fun xv ->
+        emit_arith y ~k:(fun yv ->
+            let is_zero = H.fresh_var "vv_arith_zero" in
+            let k_zero = H.fresh_cont "vv_k_zero" in
+            let quotient = H.fresh_var "vv_arith_quot" in
+            locate span
+              (C.TLetCont
+                 ( k_zero,
+                   [ is_zero ],
+                   C.TIf
+                     ( C.TVar is_zero,
+                       C.TError
+                         (Printf.sprintf
+                            "karda %s by zero at runtime: the transaction \
+                             rejects (fail-closed)"
+                            what),
+                       H.bind_primop prim
+                         [ C.TVar xv; C.TVar yv ]
+                         quotient (k quotient) ),
+                     C.TPrimApp
+                       ( C.PEq,
+                         [ C.TVar yv; C.TValue (C.VInt 0) ],
+                         k_zero )))))
+  in
   let rec emit (pred : predicate) ~(k_target : C.cont) : C.term =
     match pred with
     | Atom a ->
-        locate a.view_span
-          (view_amount a.view ~bind:(fun amt ->
-               C.TPrimApp
-                 ( (if a.strict then C.PLt else C.PLte),
-                   [ C.TValue (C.VInt (Z.to_int a.bound)); C.TVar amt ],
-                   k_target )))
+        locate a.span
+          (emit_arith a.left ~k:(fun lv ->
+               emit_arith a.right ~k:(fun rv ->
+                   C.TPrimApp
+                     ( (if a.strict then C.PLt else C.PLte),
+                       [ C.TVar rv; C.TVar lv ],
+                       k_target ))))
     | And (left, right) ->
         let left_b = H.fresh_var "vv_and_l" in
         let k_left = H.fresh_cont "vv_k_and_l" in

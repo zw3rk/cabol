@@ -113,6 +113,11 @@ let rec checked_expr_text (checked : T.checked_expr) =
       "(" ^ checked_expr_text left ^ " >= " ^ checked_expr_text right ^ ")"
   | T.Checked_greater_than (left, right) ->
       "(" ^ checked_expr_text left ^ " > " ^ checked_expr_text right ^ ")"
+  | T.Checked_arith (op, left, right) ->
+      let spelling =
+        match op with T.Mul -> " * " | T.Div -> " / " | T.Mod -> " mod "
+      in
+      "(" ^ checked_expr_text left ^ spelling ^ checked_expr_text right ^ ")"
   | T.Checked_value_view _ ->
       (* The source spelling, so audit rows stay paste-back-able. *)
       (match checked.T.source.Syntax.node with
@@ -154,6 +159,9 @@ let constructor = function
   | I.Sum _ -> "sum"
   | I.Greater_equal _ -> "greater-equal"
   | I.Greater_than _ -> "greater-than"
+  | I.Arith (T.Mul, _, _) -> "mul"
+  | I.Arith (T.Div, _, _) -> "div"
+  | I.Arith (T.Mod, _, _) -> "mod"
   | I.Value_view _ -> "value-view"
   | I.Boolean_and _ -> "boolean-and"
   | I.Boolean_or _ -> "boolean-or"
@@ -181,6 +189,11 @@ let rec operation_text operation =
       "(" ^ operation_text left ^ " >= " ^ operation_text right ^ ")"
   | I.Greater_than (left, right) ->
       "(" ^ operation_text left ^ " > " ^ operation_text right ^ ")"
+  | I.Arith (op, left, right) ->
+      let spelling =
+        match op with T.Mul -> " * " | T.Div -> " / " | T.Mod -> " mod "
+      in
+      "(" ^ operation_text left ^ spelling ^ operation_text right ^ ")"
   | I.Value_view resolved ->
       (match resolved with
        | T.View_lovelace_at (side, party) ->
@@ -378,6 +391,7 @@ let operation_children operation =
   | I.Membership_each (left, right) | I.Equality_each (left, right)
   | I.Equality (left, right) | I.Mask_where (left, right)
   | I.Greater_equal (left, right) | I.Greater_than (left, right)
+  | I.Arith (_, left, right)
   | I.Boolean_and (left, right)
   | I.Boolean_or (left, right) -> [ left; right ]
   | I.Value_view _ -> []
