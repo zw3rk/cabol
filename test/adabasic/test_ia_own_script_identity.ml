@@ -305,6 +305,66 @@ let test_own_credential_fail_closed_paths _ =
        (script_credential own_hash))
 
 (* ------------------------------------------------------------------ *)
+(* Own-input spoofing: same output index, different txid (review F1/F2) *)
+
+(* A foreign SCRIPT-locked input whose TxOutRef shares the own output
+   index but carries a different txid. Input ordering in a Cardano
+   transaction is chosen by its author, so this candidate must never be
+   adopted as the own input: the walk matches only when BOTH TxOutRef
+   components hold (bytewise txid AND index). *)
+let spoofer_input =
+  d_txin ~tx_id:"spoof-tx" ~index:own_index
+    ~txout:(d_script_txout ~script_hash:other_hash ~lovelace:2_000_000 [])
+
+let test_own_input_spoof_same_index_rejected _ =
+  let predicates =
+    [ "OWN_SCRIPT_CREDENTIAL_EQ(Self)";
+      "OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT(Role, TokenName)";
+      "OUTPUTS_PAY_ASSET_AT_LEAST_TO_OWN_SCRIPT(Role, TokenName, Min)" ]
+  in
+  (* Attacker-flavored context: the datum credential and the paid output
+     are aimed at the spoofer's script — exactly the shape the index-only
+     walk wrongly accepted. *)
+  let spoof_ctx ~inputs =
+    base_context ~signatories:[]
+    |> with_datum
+         (datum ~role:policy_id ~token:token_name ~min:1
+            ~self:(script_credential other_hash))
+    |> with_inputs inputs
+    |> with_outputs
+         [ d_script_txout ~script_hash:other_hash ~lovelace:1_000_000
+             [ (policy_id, token_name, 5) ] ]
+  in
+  let honest_ctx inputs =
+    base_context ~signatories:[]
+    |> with_datum
+         (datum ~role:policy_id ~token:token_name ~min:1
+            ~self:(script_credential own_hash))
+    |> with_inputs inputs
+    |> with_outputs
+         [ d_script_txout ~script_hash:own_hash ~lovelace:1_000_000
+             [ (policy_id, token_name, 1) ] ]
+  in
+  List.iter
+    (fun predicate ->
+      let arts =
+        compile_artifacts ~label:(predicate ^ " spoof") (source predicate)
+      in
+      (* The spoofer precedes the true own input: must reject. *)
+      assert_reject
+        ~label:(predicate ^ ": same-index/different-txid spoofer ahead")
+        arts (spoof_ctx ~inputs:[ spoofer_input; own_input ~assets:[] ]);
+      (* The spoofer replaces the true own input: must reject. *)
+      assert_reject
+        ~label:(predicate ^ ": same-index/different-txid spoofer replaces")
+        arts (spoof_ctx ~inputs:[ spoofer_input ]);
+      (* The honest input is still matched when the spoofer precedes it. *)
+      assert_accept
+        ~label:(predicate ^ ": spoofer does not derail the true own input")
+        arts (honest_ctx [ spoofer_input; own_input ~assets:[] ]))
+    predicates
+
+(* ------------------------------------------------------------------ *)
 (* Semantics: OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT                      *)
 
 let test_presence_own_script_semantics _ =
@@ -681,6 +741,8 @@ let suite =
          >:: test_own_script_credential_eq_semantics;
          "own-credential fail-closed paths (missing/pubkey own input)"
          >:: test_own_credential_fail_closed_paths;
+         "same-index/different-txid spoofer never becomes the own input"
+         >:: test_own_input_spoof_same_index_rejected;
          "OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT concrete semantics"
          >:: test_presence_own_script_semantics;
          "OUTPUTS_PAY_ASSET_AT_LEAST_TO_OWN_SCRIPT concrete semantics"
