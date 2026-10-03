@@ -417,6 +417,7 @@ let rec expr_mentions_projection path (expression : S.expr S.located) =
   | S.Alignment { left; right; on; missing } ->
       expr_mentions_projection path left || expr_mentions_projection path right
       || expr_mentions_projection path on || expr_mentions_projection path missing
+  | S.Value_view _ -> false
   | S.Lookup (a, b, None) ->
       expr_mentions_projection path a || expr_mentions_projection path b
   | S.Lookup (a, b, Some c) ->
@@ -550,6 +551,10 @@ let rec normalize_expr aliases (expression : T.checked_expr) =
     | T.Checked_greater_equal (left, right) ->
         T.Checked_greater_equal
           (normalize_expr aliases left, normalize_expr aliases right)
+    | T.Checked_greater_than (left, right) ->
+        T.Checked_greater_than
+          (normalize_expr aliases left, normalize_expr aliases right)
+    | T.Checked_value_view _ -> expression.T.form
     | T.Checked_boolean_and (left, right) ->
         T.Checked_boolean_and
           (normalize_expr aliases left, normalize_expr aliases right)

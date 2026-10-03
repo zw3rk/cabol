@@ -209,7 +209,7 @@ let (_ : Surface.vector_sc_legs) =
 
 let (_ : Surface.canonical_route) =
   match (`Fc03 : Surface.canonical_route) with
-  | `Fc01 | `Fc03 | `Fc05 | `Array_live | `Unsupported as r -> r
+  | `Fc01 | `Fc03 | `Fc05 | `Array_live | `Value_view | `Unsupported as r -> r
 
 (* ---- Array_live public vals (334beefb2 mli; fatal w8) ---- *)
 

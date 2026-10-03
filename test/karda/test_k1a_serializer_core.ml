@@ -34,6 +34,7 @@ type sexpr =
   | Boolean_and of sexpr * sexpr
   | Boolean_or of sexpr * sexpr
   | Lookup of sexpr * sexpr * sexpr option
+  | View of string * string * string list
 
 type sstatement =
   | Purpose of string
@@ -67,6 +68,16 @@ let rec semantic expression =
   | S.Greater_than (left, right) -> Greater_than (semantic left, semantic right)
   | S.Boolean_and (left, right) -> Boolean_and (semantic left, semantic right)
   | S.Boolean_or (left, right) -> Boolean_or (semantic left, semantic right)
+  | S.Value_view view ->
+      View
+        ( view.S.view_domain.S.node,
+          view.S.view_key.S.node,
+          List.map
+            (fun (arg : S.view_arg S.located) ->
+               match arg.node with
+               | S.View_script_symbol -> "`script"
+               | S.View_hex_arg (value, _) -> value)
+            view.S.view_args )
   | S.Lookup (source, key, default) ->
       Lookup (semantic source, semantic key, Option.map semantic default)
 

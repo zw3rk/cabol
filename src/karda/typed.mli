@@ -101,6 +101,29 @@ val fc05_schema :
   unit ->
   (schema, schema_error) result
 
+(** {1 Checked TxInfo value views} *)
+
+(** Which TxInfo list a view walks. *)
+type view_side =
+  | View_outputs
+  | View_inputs
+
+(** A party resolved from a view argument: a 28-byte payment credential with
+    its argument span.  The symbolic [`` `script ``] party never reaches here —
+    it is refused at typing (KARD-E2705) until own-script identity lands. *)
+type view_party = {
+  party_bytes : Bytes.t;
+  party_span : Syntax.span;
+}
+
+(** A fully resolved view: spellings checked, identities width-decoded. *)
+type resolved_view =
+  | View_lovelace_at of view_side * view_party
+  | View_asset_at of view_side * view_party * Bytes.t * Bytes.t
+  | View_asset_anywhere of Bytes.t * Bytes.t
+  | View_mint_asset of Bytes.t * Bytes.t
+  | View_count_at of view_side * view_party
+
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
@@ -123,8 +146,12 @@ and checked_form =
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
   | Checked_greater_equal of checked_expr * checked_expr
+  | Checked_greater_than of checked_expr * checked_expr
+      (** Strict-after with a value view as an operand; lowered only by the
+          value-view route (other routes keep KARD-E2511 for [>]). *)
   | Checked_boolean_and of checked_expr * checked_expr
   | Checked_boolean_or of checked_expr * checked_expr
+  | Checked_value_view of resolved_view
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
 
 type checked_binding = {

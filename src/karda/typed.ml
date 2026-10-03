@@ -1,5 +1,31 @@
 include Typed_schema
 
+(** {1 Checked TxInfo value views} *)
+
+(** Which TxInfo list a view walks. *)
+type view_side = View_outputs | View_inputs
+
+(** A party resolved from a view argument.  The symbolic [`` `script ``] party
+    never reaches here: it is refused at typing until the own-script
+    credential substrate (the I-star lane) exposes the running script's
+    identity — never approximated. *)
+type view_party = {
+  party_bytes : Bytes.t;  (** 28-byte payment credential. *)
+  party_span : Syntax.span;
+}
+
+(** A fully resolved view: domain/key spellings checked, identity arguments
+    width-decoded.  This value is what the lowering consumes. *)
+type resolved_view =
+  | View_lovelace_at of view_side * view_party
+  | View_asset_at of view_side * view_party * Bytes.t * Bytes.t
+      (** Outputs/inputs (cs, tn) sum at a party credential. *)
+  | View_asset_anywhere of Bytes.t * Bytes.t
+      (** Outputs (cs, tn) sum across every output, no address filter. *)
+  | View_mint_asset of Bytes.t * Bytes.t
+      (** (cs, tn) minted quantity (negative when burned). *)
+  | View_count_at of view_side * view_party
+
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
@@ -22,8 +48,13 @@ and checked_form =
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
   | Checked_greater_equal of checked_expr * checked_expr
+  | Checked_greater_than of checked_expr * checked_expr
+      (** Strict-after, typed only when a value view is an operand: the
+          value-view route lowers it (PLt); every other route keeps refusing
+          [>] with KARD-E2511, so this form is unreachable there. *)
   | Checked_boolean_and of checked_expr * checked_expr
   | Checked_boolean_or of checked_expr * checked_expr
+  | Checked_value_view of resolved_view
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
 
 type checked_binding = {
@@ -76,6 +107,183 @@ let shape_of_type = function
   | Shaped_array (_, shape) | Option_array (_, shape) -> Some shape
   | Array (_, axis) -> Some { axis; bound = Unbounded }
   | Scalar _ | Keyed_array _ | Option _ -> None
+
+(** GEN-3: an integer literal — or a name bound (transitively) to one — may
+    take the unit of the other comparison operand. Shared by the
+    greater-equal and view greater-than rules. *)
+let rec is_unit_literal ~names expression =
+  match expression.Syntax.node with
+  | Syntax.Integer_literal _ -> true
+  | Syntax.Name name -> (
+      match List.assoc_opt name names with
+      | Some bound -> (
+          match bound.form with
+          | Checked_integer_literal _ -> true
+          | Checked_name _ -> is_unit_literal ~names bound.source
+          | _ -> false)
+      | None -> false)
+  | _ -> false
+
+(** [true] when the expression is a checked TxInfo value view — directly or
+    through a name bound to one — the only operand kind whose strict [>] the
+    typing layer admits (the value-view route lowers it; KRD-16 attests
+    strict-after over checked views). *)
+let is_view_operand ~names expression =
+  match expression.Syntax.node with
+  | Syntax.Value_view _ -> true
+  | Syntax.Name name -> (
+      match List.assoc_opt name names with
+      | Some bound -> (
+          match bound.form with Checked_value_view _ -> true | _ -> false)
+      | None -> false)
+  | _ -> false
+
+(** KRD-E2700..2705 — checked-at-access resolution of one TxInfo value view.
+    Unknown domain/key spellings, wrong argument arities, and malformed
+    identity literals are located refusals at the view's own spans, mirroring
+    how the validity view rejects malformed bounds on access (KRD-06).
+    Absent-ledger-asset semantics (quantity 0) belong to the lowering; a
+    malformed identity never reaches it. *)
+let check_value_view ~names (expression : Syntax.expr Syntax.located)
+    (view : Syntax.value_view) : (checked_expr, error) result =
+  let refuse code span message = Error { code; span; message } in
+  if List.mem_assoc "tx" names then
+    refuse "KARD-E2703" view.view_domain.Syntax.span
+      "`tx` is a bound name in this scope; the checked view tx[...] reads the transaction context and requires `tx` unbound — rename the binding"
+  else
+    let domain = view.view_domain.Syntax.node in
+    let key = view.view_key.Syntax.node in
+    let args = view.view_args in
+    let hex_alphabet_ok value =
+      String.for_all
+        (function
+          | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+          | _ -> false)
+        value
+    in
+    let decode_bytes ~what ~width ~arg_span value =
+      let len = String.length value in
+      if len = width * 2 && hex_alphabet_ok value then
+        match Cabol_backend.Residual_line_dsl.decode_hex value with
+        | Some bytes -> Ok bytes
+        | None ->
+            refuse "KARD-E2702" arg_span
+              (Printf.sprintf "checked-view %s must be %d-hex, got %S" what
+                 (width * 2) value)
+      else
+        refuse "KARD-E2702" arg_span
+          (Printf.sprintf
+             "checked-view %s must be exactly %d hexadecimal characters (%d bytes), got %d characters"
+             what (width * 2) width len)
+    in
+    let script_party_error arg_span =
+      refuse "KARD-E2705" arg_span
+        "the `script party needs the running script's own credential, which the karda surface does not expose yet (own-script identity is the I-* substrate lane); use a quoted 56-hex payment-credential party and record the gap (KRD-15)"
+    in
+    let expect_party (arg : Syntax.view_arg Syntax.located) =
+      match arg.node with
+      | Syntax.View_script_symbol -> script_party_error arg.Syntax.span
+      | Syntax.View_hex_arg (value, _) ->
+          Result.map
+            (fun bytes -> { party_bytes = bytes; party_span = arg.Syntax.span })
+            (decode_bytes ~what:"party credential" ~width:28
+               ~arg_span:arg.Syntax.span value)
+    in
+    let expect_cs (arg : Syntax.view_arg Syntax.located) =
+      match arg.node with
+      | Syntax.View_script_symbol ->
+          refuse "KARD-E2701" arg.Syntax.span
+            "this view argument is a currency symbol (quoted 56-hex), not a party"
+      | Syntax.View_hex_arg (value, _) ->
+          decode_bytes ~what:"currency symbol" ~width:28
+            ~arg_span:arg.Syntax.span value
+    in
+    let expect_tn (arg : Syntax.view_arg Syntax.located) =
+      match arg.node with
+      | Syntax.View_script_symbol ->
+          refuse "KARD-E2701" arg.Syntax.span
+            "this view argument is a token name (quoted even-length hex, 1..32 bytes), not a party"
+      | Syntax.View_hex_arg (value, _) ->
+          let len = String.length value in
+          if len >= 2 && len <= 64 && len mod 2 = 0 && hex_alphabet_ok value then
+            (match Cabol_backend.Residual_line_dsl.decode_hex value with
+             | Some bytes -> Ok bytes
+             | None ->
+                 refuse "KARD-E2702" arg.Syntax.span
+                   (Printf.sprintf "checked-view token name must be even-length hex, got %S"
+                      value))
+          else
+            refuse "KARD-E2702" arg.Syntax.span
+              (Printf.sprintf
+                 "checked-view token name must be even-length hex of 1..32 bytes (2..64 characters), got %d characters"
+                 len)
+    in
+    let side_of = function
+      | "outputs" -> Some View_outputs
+      | "inputs" -> Some View_inputs
+      | _ -> None
+    in
+    let arity_error expected =
+      refuse "KARD-E2701" view.view_key.Syntax.span
+        (Printf.sprintf
+           "checked view `%s;%s takes %d argument%s, got %d"
+           domain key expected
+           (if expected = 1 then "" else "s")
+           (List.length args))
+    in
+    let arg n = List.nth args n in
+    let scalar typ resolved =
+      Ok { source = expression; typ = Scalar typ;
+           form = Checked_value_view resolved }
+    in
+    match side_of domain, key with
+    | Some side, "lovelace_at" ->
+        if List.length args = 1 then
+          (match expect_party (arg 0) with
+           | Error _ as e -> e
+           | Ok party -> scalar Lovelace (View_lovelace_at (side, party)))
+        else arity_error 1
+    | Some side, "asset_at" ->
+        if List.length args = 3 then
+          (match expect_party (arg 0), expect_cs (arg 1), expect_tn (arg 2) with
+           | Error e, _, _ | _, Error e, _ | _, _, Error e -> Error e
+           | Ok party, Ok cs, Ok tn ->
+               scalar Integer (View_asset_at (side, party, cs, tn)))
+        else arity_error 3
+    | Some side, "count_at" ->
+        if List.length args = 1 then
+          (match expect_party (arg 0) with
+           | Error _ as e -> e
+           | Ok party -> scalar Integer (View_count_at (side, party)))
+        else arity_error 1
+    | Some View_outputs, "asset" ->
+        if List.length args = 2 then
+          (match expect_cs (arg 0), expect_tn (arg 1) with
+           | Error e, _ | _, Error e -> Error e
+           | Ok cs, Ok tn -> scalar Integer (View_asset_anywhere (cs, tn)))
+        else arity_error 2
+    | None, "asset" when domain = "mint" ->
+        if List.length args = 2 then
+          (match expect_cs (arg 0), expect_tn (arg 1) with
+           | Error e, _ | _, Error e -> Error e
+           | Ok cs, Ok tn -> scalar Integer (View_mint_asset (cs, tn)))
+        else arity_error 2
+    | None, _ when domain = "mint" ->
+        refuse "KARD-E2700" view.view_key.Syntax.span
+          (Printf.sprintf
+             "unknown checked-view key `%s` for `mint`; the sanctioned key is `asset` — unknown keys fail checking, there is no fallback (KRD-06)"
+             key)
+    | Some _, _ ->
+        refuse "KARD-E2700" view.view_key.Syntax.span
+          (Printf.sprintf
+             "unknown checked-view key `%s` for `%s`; sanctioned keys are `lovelace_at`, `asset_at`, `count_at`%s — unknown keys fail checking, there is no fallback (KRD-06)"
+             key domain
+             (if domain = "outputs" then ", `asset`" else ""))
+    | None, _ ->
+        refuse "KARD-E2700" view.view_domain.Syntax.span
+          (Printf.sprintf
+             "unknown checked-view domain `%s`; sanctioned domains are `outputs`, `inputs`, `mint` — unknown keys fail checking, there is no fallback (KRD-06)"
+             domain)
 
 let rec infer ?(names = []) ?resolve_name schema expression =
   let source = expression in
@@ -373,6 +581,8 @@ let rec infer ?(names = []) ?resolve_name schema expression =
   | Syntax.Alignment _ ->
       error ~code:"KARD-E2213" expression
         "align[...] is parsed but not lowerable on the canonical route; use a `where` mask or membership `in` to align arrays"
+  | Syntax.Value_view view ->
+      check_value_view ~names expression view
   | Syntax.Membership (literal, projection) ->
       (* GEN-2: any [datum.<ident>] used as a signatories needle is a
          PaymentKeyHash, unless the schema already assigned that path (so
@@ -425,6 +635,35 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                   (Printf.sprintf
                      "membership requires String in PaymentKeyHash[signer], got %s in %s"
                      (string_of_type left) (string_of_type right))))
+  | Syntax.Greater_than (left_source, right_source)
+    when is_view_operand ~names left_source || is_view_operand ~names right_source -> (
+      (* KRD-16 attests strict-after comparisons over checked views (the
+         vodka valid_after mapping spells `>` over the effective validity
+         view). The value-view route lowers Checked_greater_than with PLt;
+         every route that does not lower views keeps refusing `>` below, so
+         admission here changes no existing rejection. *)
+      match infer ~names ?resolve_name schema left_source,
+             infer ~names ?resolve_name schema right_source with
+      | Error error, _ | _, Error error -> Error error
+      | Ok left, Ok right ->
+          let compatible =
+            match left.typ, right.typ with
+            | Scalar Integer, Scalar Integer
+            | Scalar Lovelace, Scalar Lovelace
+            | Scalar Posix_time, Scalar Posix_time ->
+                true
+            | Scalar Integer, Scalar (Lovelace | Posix_time) ->
+                is_unit_literal ~names left_source
+            | Scalar (Lovelace | Posix_time), Scalar Integer ->
+                is_unit_literal ~names right_source
+            | _ -> false
+          in
+          if compatible then
+            Ok { source; typ = Scalar Boolean;
+                 form = Checked_greater_than (left, right) }
+          else
+            error ~code:"KARD-E2013" expression
+              "greater-than requires matching scalar Integer, Lovelace, or PosixTime operands (an integer literal may take the unit of the other operand)")
   | Syntax.Greater_than _ ->
       (* Never rewrite `>` as `>=`. Routes that cannot lower strict-after
          (including Typed.check_program consumers) refuse here. Constr-case
@@ -676,6 +915,63 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
           Error { code = "KARD-E2007"; span = message.span;
                   message = "duplicate binding check encountered a require statement" })
   | None ->
+      (* WO-VK: a binding named `tx` shadows the context the checked views
+         read. The view itself names no `tx` dependency, so the per-view
+         name check in {!check_value_view} cannot see the shadowing — this
+         program-level pass can. *)
+      let shadowing_error =
+        let rec expr_mentions_view (e : Syntax.expr Syntax.located) =
+          match e.Syntax.node with
+          | Syntax.Value_view _ -> true
+          | Syntax.Array_literal values | Syntax.Generic_each (_, values) ->
+              List.exists expr_mentions_view values
+          | Syntax.Int_each value
+          | Syntax.Credential_each value
+          | Syntax.Lovelace_of value
+          | Syntax.Sha256_of value
+          | Syntax.Reduction (_, value)
+          | Syntax.Scan value -> expr_mentions_view value
+          | Syntax.Alignment { left; right; on; missing } ->
+              expr_mentions_view left || expr_mentions_view right
+              || expr_mentions_view on || expr_mentions_view missing
+          | Syntax.Membership (l, r)
+          | Syntax.Equality_each (l, r)
+          | Syntax.Mask_where (l, r)
+          | Syntax.Greater_equal (l, r)
+          | Syntax.Greater_than (l, r)
+          | Syntax.Boolean_and (l, r)
+          | Syntax.Boolean_or (l, r) ->
+              expr_mentions_view l || expr_mentions_view r
+          | Syntax.Lookup (source, key, default) ->
+              expr_mentions_view source || expr_mentions_view key
+              || Option.fold ~none:false ~some:expr_mentions_view default
+          | Syntax.String_literal _ | Syntax.Integer_literal _
+          | Syntax.Name _ | Syntax.Projection _ -> false
+        in
+        if List.exists (fun (name, _) -> String.equal name "tx") binding_statements
+        then
+          let rec first_view = function
+            | [] -> None
+            | (statement : Syntax.statement Syntax.located) :: rest -> (
+                match statement.node with
+                | Syntax.Binding binding when expr_mentions_view binding.value ->
+                    Some binding.value.Syntax.span
+                | Syntax.Require require when expr_mentions_view require.predicate ->
+                    Some require.predicate.Syntax.span
+                | _ -> first_view rest)
+          in
+          Option.map
+            (fun span ->
+               { code = "KARD-E2703";
+                 span;
+                 message =
+                   "`tx` is a bound name in this scope; the checked view tx[...] reads the transaction context and requires `tx` unbound — rename the binding" })
+            (first_view program)
+        else None
+      in
+      (match shadowing_error with
+       | Some error -> Error error
+       | None ->
       let initial = { states = []; values = [] } in
       let statement_for name =
         List.assoc_opt name binding_statements
@@ -685,7 +981,8 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Syntax.Name name -> [ (name, expression) ]
         | Syntax.String_literal _
         | Syntax.Integer_literal _
-        | Syntax.Projection _ -> []
+        | Syntax.Projection _
+        | Syntax.Value_view _ -> []
         | Syntax.Array_literal values ->
             List.concat_map references values
         | Syntax.Int_each value
@@ -864,7 +1161,7 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
       in
       (match check_statements initial [] program with
        | Error error -> Error error
-       | Ok checked -> Ok checked)
+       | Ok checked -> Ok checked))
 
 let fc03_schema ~guard_id ~source ?maximum () =
   match maximum with
