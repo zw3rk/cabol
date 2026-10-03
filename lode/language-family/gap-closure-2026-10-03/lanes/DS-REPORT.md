@@ -3,6 +3,9 @@
 Gap-closure 2026-10-03, Stage W2. Worktree `cabol-ds-gap01`, branch
 `family/ds-gap01`, branch point `ac04a625ecd12eba89f9ddd314b8e6dce8824bee`.
 Work order: `work-orders/WO-D-S.md`; common laws: `work-orders/COMMON-LAWS.md`.
+Round 2 (fix round, 2026-10-04): all four round-1 review findings fixed —
+see §8 for per-finding dispositions; sections 1–7 are updated to the fixed
+tree.
 
 ## 1. Summary
 
@@ -34,7 +37,9 @@ Everything is **mined, never invented** (WO design constraint 1):
   recorded shapes (a recorded corpus phenomenon, e.g. `vesting_datum_v1`
   at six different field lists), the canonical shape follows the
   majority / fixture-attested record and every divergent shape is kept as
-  a **cited alternate** — 38 alternate records in total.
+  a **cited alternate** — 37 alternate records in total across 23 modules
+  (count pinned by the suite; round-1 prose said 38, an over-count — see
+  §6 and §8).
 
 Files touched:
 
@@ -42,7 +47,8 @@ Files touched:
 - `src/cps/{datum_schema.mli,datum_schema.ml}` — new minimal hook module.
 - `src/cps/transform.ml` — the hook wiring: one branch in the static-CALL dispatch (the pre-existing `InvalidCallUsage` fallback is preserved verbatim for non-family names).
 - `src/cps/dune` — added the `datum_schema` module and the `cabol.family_datums` dependency.
-- `test/family_datums/{dune,test_family_datums.ml,test_datum_schema_hook.ml}` — new suites (28 cases total).
+- `test/family_datums/{dune,test_family_datums.ml,test_datum_schema_hook.ml}` — new suites (31 cases total after round 2).
+- `test/contracts/datum_schema_call.cabol` + `test/golden/datum_schema_call.uplc` — the golden `.uplc` pair for the new CALL form (round 2, review finding 3).
 - `lode/language-family/gap-closure-2026-10-03/lanes/DS-REPORT.md` — this report.
 
 Commits (on `family/ds-gap01`, in order):
@@ -51,6 +57,9 @@ Commits (on `family/ds-gap01`, in order):
 2. `gap-closure(ds): cabol CALL hook — datum-schema-<module> resolves at check time`
 3. `gap-closure(ds): test/family_datums — library suite + cabol hook suite`
 4. `gap-closure(ds): lane report — DS-REPORT (census, evidence, register proposal)`
+5. `gap-closure(ds,r2): unknown-module diagnostic really names near-miss spellings` (review finding 1)
+6. `gap-closure(ds,r2): drop dead find_snake re-try; pin cited-alternate counts` (findings 4 + 2-test)
+7. `gap-closure(ds,r2): golden .uplc for the datum-schema CALL form` (finding 3)
 
 **Public interface for the consuming lanes (D-P/D-A/D-K/D-L)** — everything
 below is exported from `src/family_datums/family_datums.mli`:
@@ -104,13 +113,13 @@ Library + hook suites — `DUNE_CACHE=enabled direnv exec . dune runtest
 session identical):
 
 ```
-Ran: 18 tests in: 0.05 seconds.
+Ran: 19 tests in: 0.15 seconds.
 OK
-Ran: 10 tests in: 0.14 seconds.
+Ran: 12 tests in: 0.14 seconds.
 OK
 ```
 
-- `test_family_datums` (18 cases): census stats pinned to the artifact
+- `test_family_datums` (19 cases): census stats pinned to the artifact
   greps (310 / 124 / 135 and the per-language 123/90/97 split), every
   census row resolves, loader deterministic (`load () = load ()`) and
   total over the census, ≥ 10 real corpus module names resolve in both
@@ -123,8 +132,10 @@ OK
   the 8 shape-unrecorded modules stay name-resolvable with disclosed
   notes, every schema carries a ≥ 10-char citation, snake/camel
   roundtrip over all 135 modules, CALL-spelling resolution incl. case
-  insensitivity and unknown-module `None`.
-- `test_datum_schema_hook` (10 cases, through parse → CPS transform →
+  insensitivity and unknown-module `None` — plus the round-2
+  cited-alternate-count pin (37 records / 23 modules, and the §6
+  per-module enumeration, value-level; see §8).
+- `test_datum_schema_hook` (12 cases, through parse → CPS transform →
   UPLC backend): resolves **7 real corpus module names**
   (`VestingDatumV1`, `PoolDatumV1`, `MarloweDataV1`, `TimeLockDatumV1`,
   `CampaignDatumV1`, `EscrowStateV1`, `ZkLoginDatumV1`) with value-level
@@ -132,9 +143,26 @@ OK
   tag constant (fixture starts WS-TAG at −1 so a stale zero cannot
   pass); CamelCase spelling; end-to-end compile produces UPLC text;
   located `datum_schema_hook.cabol:<line>:<col>:` diagnostics for
-  unknown module (plus a known-spelling suggestion), USING misuse,
+  unknown module (plus a known-spelling suggestion, and — round 2 — the
+  near-miss suggestion asserted for both the snake unknown
+  `vesting_datum_v2` and the CamelCase unknown `VestingDatumV2`, each of
+  which must name `datum-schema-vesting_datum_v1`), USING misuse,
   missing RETURNING, and shape-unrecorded module; the non-family CALL
   refusal asserted byte-identical.
+
+The round-2 unknown-module diagnostic, through the real CLI route
+(`dune exec -- cabol compile` on a probe spelling `vesting_datum_v2`):
+
+```
+CPS transformation error: /tmp/ds_probe_r2.cabol:20:11: unknown
+datum-schema module 'vesting_datum_v2': not a mined corpus datum module
+(known spellings include datum-schema-vesting_config_v1,
+datum-schema-vesting_datum_v1, datum-schema-vesting_params_v1,
+datum-schema-vesting_v1)
+```
+
+i.e. the near-miss family, not an arbitrary first module (round 1
+suggested `account_datum_v1` here — review finding 1, fixed).
 
 Full-suite gate (whole workspace, serialized): see §7 tail —
 `DUNE_CACHE=enabled direnv exec . dune test -j 1`.
@@ -215,14 +243,20 @@ reads) remains the D-lanes' work.
   recorded rather than resolved: `vesting_datum_v1` carries six divergent
   unit shapes (CU-041/112/117/164/204/211/233 records; canonical =
   the fixture-attested two-field `beneficiary, deadline` shape that
-  CU-233's banner cites to authority lines 947-953); `ConfigV1` four;
+  CU-233's banner cites to authority lines 947-953); `ConfigV1` three;
   `PoolDatumV1` three; `AuctionDatumV1`/`AuctionStateV1`/
-  `IdentityDatumV1`/`LotteryDatumV1`/`ProxyDatumV1`/`EscrowDatumV1` two
-  each. The FE lanes should treat the canonical shape as the module's
-  ABI and consult `alternates` when checking a specific unit's artifact.
-  Controller call: whether a follow-up lane should re-pin unit-level
-  module names (the corpus reviews anticipated "controller
-  reconciliation when schema products land").
+  `EscrowDatumV1`/`ListingDatumV1`/`SwapDatumV1` two each;
+  `IdentityDatumV1`/`LotteryDatumV1`/`ProxyDatumV1` and twelve further
+  modules one each — 37 alternate records across 23 modules in total
+  (round-1 prose said 38 and mis-enumerated `ConfigV1` as four and
+  `IdentityDatumV1`/`LotteryDatumV1`/`ProxyDatumV1` as two each; the
+  corrected numbers are pinned value-level by
+  `test_alternates_counts` — see §8). The FE lanes should treat the
+  canonical shape as the module's ABI and consult `alternates` when
+  checking a specific unit's artifact. Controller call: whether a
+  follow-up lane should re-pin unit-level module names (the corpus
+  reviews anticipated "controller reconciliation when schema products
+  land").
 - **Types are record-derived.** Field types map the records' own words
   (PubKeyHash/payment-key hash → `T_pub_key_hash`, POSIX-ms time →
   `T_posix_time`, BigInt/arbitrary-precision/lovelace integer →
@@ -259,51 +293,59 @@ reads) remains the D-lanes' work.
   one-file addition outside the corpus (recorded as an offer, not done —
   the ACL's write surface did not include a scripts/ home).
 
-## 7. Full-suite gate + fixture re-pin (recorded output)
+## 7. Full-suite gate + fixture re-pin (recorded output — round-2 runs)
 
 ```
 $ DUNE_CACHE=enabled direnv exec . dune test -j 1        # whole workspace
 …………
-..........                       <- test_datum_schema_hook (10) OK
-Ran: 10 tests in: 0.13 seconds.
+..................                        <- test_family_datums (19) OK
+Ran: 19 tests in: 0.13 seconds.
 OK
-..................
-Ran: 18 tests in: 0.16 seconds.  <- test_family_datums (18) OK
+............                              <- test_datum_schema_hook (12) OK
+Ran: 12 tests in: 0.05 seconds.
 OK
 …………
 FULL_TEST_RC=1
 ```
 
 `dune test -j 1` exits 1 on the pre-existing failure set. Signature
-census at HEAD (13): `constant provenance:{6,7}`, `CPS producer
-seams:{0,1,10,11,12,13}`, `flagship-envelope:5`,
+census at the round-2 HEAD (13 entries): `constant provenance:{6,7}`,
+`CPS producer seams:{0,1,10,11,12,13}`, `flagship-envelope:5`,
 `pascard-pc03-installed-api:0`, `test_blaster_theorem_keywords:2`,
-`threshold-v2:15`, `reg-c07-lexer-columns`. Against the recorded base
+`threshold-v2:15`, `reg-c07-lexer-columns:16`. Against the recorded base
 set (`lode/language-family/gap-closure-2026-10-03/base-test-failures.txt`,
 13 signatures at the campaign base): everything matches except (a)
-`a4g-fc05-residual:12` from the record now passes, and (b)
-`reg-c07-lexer-columns` fails — **demonstrated pre-existing at this
-lane's base commit `ac04a625e`**: the suite fails there too, and the
-failing case flips nondeterministically between
-`…:15:FIX3: preprocessed PARSE-038 points at OCCURS` and
-`…:16:FIX3: preprocessed PARSE-004 points at typo token` with mirrored
-expected/got values (34/11 vs 11/34) — six runs across base and HEAD
-produced 15,16,15,15,16,15/16 in varying order (full log retained in the
-session; signature-level: same suite, no new suite-level failure, and
-the flake is in COPY-preprocess diagnostic ordering this lane never
-touches). My two new suites are green in the same run.
+`a4g-fc05-residual:12` from the record now passes (as at round-1 HEAD),
+and (b) `reg-c07-lexer-columns` fails at `:16` this run — the documented
+nondeterministic flip between `:15:FIX3 … PARSE-038` and
+`:16:FIX3 … PARSE-004`, demonstrated pre-existing at this lane's base
+commit `ac04a625e` in round 1 (6 runs across base and HEAD). Same suite,
+no new failing signature. My two suites are green in the same run.
 
 ```
 $ DUNE_CACHE=enabled direnv exec . make test-golden-uplc
-FAIL always_accept - UPLC differs from golden   (1 of the corpus)
+SKIP aiken_multisig - no matching .cabol source
+SKIP aiken_vesting   - no matching .cabol source
+FAIL always_accept - UPLC differs from golden
+  source: test/contracts/always_accept.cabol
+  golden: test/golden/always_accept.uplc
+  (diff follows; the script's `set -euo pipefail` aborts here, before
+   reaching datum_schema_call alphabetically)
 make: *** [Makefile:602: test-golden-uplc] Error 1
 ```
 
-Pre-existing, demonstrated at the branch base (fresh worktree at
-`ac04a625e`): the identical single failure (`always_accept` — an artifact
-with no CALL statement; the V3-preamble lowering has drifted since the
-goldens were last regenerated at `4da9135cc`, before the W1 merges).
-Every other golden passes; my hook changes no existing lowering.
+Pre-existing, demonstrated at the branch base in round 1 (fresh worktree
+at `ac04a625e`, identical single failure — an artifact with no CALL
+statement; the V3-preamble lowering has drifted since the goldens were
+last regenerated at `4da9135cc`, before the W1 merges). Round 2 adds the
+115th golden (`test/golden/datum_schema_call.uplc`, review finding 3);
+the gate aborts at `always_accept` before reaching it, so its pass is
+demonstrated by the gate's own mechanism scoped to that name: the same
+binary and invocation the gate uses
+(`_build/default/src/cabol.exe compile -I copybooks -o <tmp>
+test/contracts/datum_schema_call.cabol`) exits 0, the output is
+deterministic (two fresh compiles `diff`-identical), and
+`diff -q` against the installed golden reports no difference.
 
 ```
 $ DUNE_CACHE=enabled direnv exec . make compile-examples
@@ -311,9 +353,11 @@ examples: 92 passed, 160 failed
 ```
 
 The 160 are the locked-surface corpus artifacts (pre-lock rejections,
-expected A6) plus the midnight r7 set. The failure list is **byte-identical
-at base and HEAD** (diff of the sorted `✗` lists: empty; both runs report
-92 passed / 160 failed).
+expected A6 — 154 `corpus-idiomatic` hits) plus the midnight r7 set (6).
+Same totals as round 1; the sorted `✗` list digests to
+`e9d30fa49e04cc1ebcae91a482b96fab40fde00b5befe84aa6baac6790e78610` at
+the round-2 HEAD. No example uses the `datum-schema-` family (0 hits in
+`examples/`), so this gate cannot move with the lane.
 
 Fixture re-pin after (byte-identical to §4):
 
@@ -331,6 +375,74 @@ $ direnv exec . dune exec adabasic -- parse …  -> exit 1 ([ABAS-E2101] at 2:1,
 $ direnv exec . dune exec karda    -- check …  -> exit 1 (syntax 1:1 unexpected character, unchanged)
 $ direnv exec . dune exec cardalog -- check …  -> exit 1 (CLOG-LC2-E-PARSE 1:33 invalid character '[', unchanged)
 ```
+
+## 8. Round-2 fix round (review dispositions)
+
+Reviewer dossier:
+`lode/critical-review/gap-closure-w2/ds/REVIEW.md` (GLM-5.3, verdict
+REVISE, 4 findings). All four findings are fixed; none waived.
+
+1. **Finding 1 (blocking — unknown-module suggestion was dead code;
+   shipped claims asserted behavior the compiler did not have): FIXED.**
+   `src/cps/datum_schema.ml` compared the unknown's normalized
+   (CamelCase) three-letter prefix against modules' lowercase
+   `snake_name` prefixes, so the filter never matched and every unknown
+   fell back to the alphabetically-first module — demonstrated live at
+   the round-1 HEAD: `dune exec -- cabol compile` on
+   `CALL "datum-schema-vesting_datum_v2"` suggested
+   `datum-schema-account_datum_v1`. The comparison is now snake-vs-snake
+   (the unknown is `snake_of_camel`+lowercased before the prefix
+   compare), so `vesting_datum_v2` and `VestingDatumV2` both produce the
+   near-miss family
+   (`vesting_config_v1, vesting_datum_v1, vesting_params_v1,
+   vesting_v1`) at the same located position
+   (`/tmp/ds_probe_r2.cabol:20:11`). `datum_schema.mli` ("lists the
+   nearest known module spellings"), the §2 semantics table, and the
+   CBL-31 register text are now true as written — no rewording needed.
+   Tests: two new route-driven assertions
+   (`test_unknown_module_suggests_near_miss` snake,
+   `…_near_miss_camel` CamelCase) each requiring the diagnostic to name
+   `datum-schema-vesting_datum_v1`; the pre-existing fallback test
+   (`not_a_module` → some known spelling) is kept. Hook suite 12/12.
+2. **Finding 2 (minor — report count inaccuracy): FIXED — the file
+   carries 37, not the dossier's 39 nor the report's 38.** Recounted two
+   independent ways: (a) escape-aware parses of
+   `src/family_datums/family_datums_data.ml` (two parser variants agree:
+   37 alternate strings across 23 modules; per-module
+   6/3/3/2×5/1×15), and (b) the compiled library via the new
+   `test_alternates_counts` value-level pin (37/23 and the per-module
+   enumeration). §1 and §6 are corrected accordingly, including §6's
+   mis-enumeration (round 1 said `ConfigV1` four — it is three — and
+   counted `IdentityDatumV1`/`LotteryDatumV1`/`ProxyDatumV1` among the
+   two-alternate modules — each carries one).
+3. **Finding 3 (minor — no golden `.uplc` for the new CALL form, and the
+   omission was not disclosed): FIXED — the golden now exists.**
+   `test/contracts/datum_schema_call.cabol` +
+   `test/golden/datum_schema_call.uplc` (115th golden). Generated
+   through the golden gate's own pipeline (same binary and
+   `compile -I copybooks -o` invocation as
+   `scripts/check_golden_uplc.sh`) scoped to this one contract — the
+   full-corpus `CABOL_GOLDEN_UPDATE=1` run would also have rewritten the
+   pre-existing `always_accept` drift, which is not this lane's to
+   absorb. The contract reads WS-TAG after the CALL
+   (`IF WS-TAG < 0 … END-IF`) so the resolved Constr-tag constant is
+   live in the emitted UPLC
+   (`(builtin lessThanInteger) (con integer 0) (con integer 0)`); a dead
+   binding would have been optimized away and pinned nothing. See §7
+   for the gate record (gate still red at the pre-existing
+   `always_accept` drift, unchanged; new golden byte-identical to a
+   fresh compile).
+4. **Finding 4 (nit — dead fallback): FIXED.**
+   `src/family_datums/family_datums.ml` `resolve_call_spelling` re-tried
+   `find_snake` after `find` returned `None`, but `find_snake = find`;
+   the branch could never succeed. Dropped (single lookup remains);
+   `find_snake` itself stays in the public mli (consumed by tests and
+   available to the D-P/D-A/D-K/D-L lanes).
+
+No waiver entries. Nothing from the round-1 verified-sound work was
+refactored beyond the findings: the census/library data, the hook
+wiring in `src/cps/transform.ml`, the additivity surface, and the
+original test cases are untouched (the two suites only gained cases).
 
 ## REGISTER PROPOSAL
 
