@@ -3295,6 +3295,60 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
              guard_reject = reject; guard_purpose = purpose;
              map_generated_names = false })
 
+(** Binder role for {!with_redeemer_tag}. Distinct from
+    [redeemer_binder_role] so an arm that reads both the tag and field 0
+    reserves two different binder names at the same site instead of
+    colliding on one. *)
+let redeemer_tag_binder_role = "redeemer_tag_value"
+
+(** Bind the Constr tag of a record redeemer, as an integer variable.
+
+    {!dispatch_redeemer_constr} compares exactly this half of the
+    UnConstrData pair to dispatch; this entry point binds it instead, so a
+    policy can read the tag where a decoded integer is consumed (the same
+    contract the [*_bound] consumers document). UnConstrData yields
+    (tag, fields) and the tag half is already a plain integer in the CPS
+    term language, so no UnIData step applies. A redeemer that is not a
+    Constr fails closed at UnConstrData. *)
+let with_redeemer_tag ~purpose ~scope ~context_var ~site ~reject ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  let bound =
+    binder_name ~scope ~site ~role:redeemer_tag_binder_role ~index:0
+  in
+  let* success = body bound in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let n role = fresh b ~role:("redeemer_bind_" ^ role) ~index:0 site in
+  let* raw, wrap = redeemer_prelude b ~sp ~context_var n in
+  let* r_uc_k = n "rd_uc_k" in
+  let* r_pair = n "rd_pair" in
+  let* tag_k = n "rd_tag_k" in
+  let* value_name =
+    bind_downstream_name b ~role:redeemer_tag_binder_role ~index:0 site
+  in
+  let* () =
+    if String.equal value_name bound then Ok ()
+    else
+      error ~code:"A4G-E-REDEEMER-BINDER"
+        "redeemer binder name disagreed with the reserved name"
+  in
+  let body_term =
+    wrap
+      (Cps_builder.letcont sp r_uc_k [ r_pair ]
+         (Cps_builder.letcont sp tag_k [ value_name ] success.body
+            (Cps_builder.prim sp C.PFstPair [ v sp r_pair ] tag_k))
+         (Cps_builder.prim sp C.PUnConstrData [ v sp raw ] r_uc_k))
+  in
+  Ok
+    (finish b body_term
+       ~spending_guard:
+         { guard_context_var = context_var; guard_site = site;
+           guard_reject = reject; guard_purpose = purpose;
+           map_generated_names = false })
+
 let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
     ~first_branch_site ~(first_branch : fragment) ~second_tag
     ~second_branch_site ~(second_branch : fragment) ~dispatch_site ~reject =

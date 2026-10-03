@@ -155,20 +155,119 @@ let v2_atom ~filename cursor =
       let* ident = v2_ident token in
       match rest with
       | { token = Parser.DOT; _ } :: field_token :: rest2 ->
-          let* field = v2_ident field_token in
-          if String.equal (String.lowercase_ascii ident.S.spelling) "datum" then
+          (* "Redeemer" is a keyword, so the middle component arrives as
+             the REDEEMER token; [v2_ident] refuses it and the accessor
+             branch below recovers on the raw token. *)
+          let field_is_redeemer =
+            match field_token.token with
+            | Parser.REDEEMER -> true
+            | Parser.IDENT spelling ->
+                String.equal (String.lowercase_ascii spelling) "redeemer"
+            | _ -> false
+          in
+          let datum_ref () =
+            let* field = v2_ident field_token in
             Ok
               ( S.Datum_field_ref
-                  { record = ident; field;
+                  { record = ident;
+                    field;
                     span =
                       { S.filename = ident.S.span.filename;
                         start_pos = ident.S.span.start_pos;
                         end_pos = field.S.span.end_pos } },
                 rest2 )
+          in
+          if String.equal (String.lowercase_ascii ident.S.spelling) "datum" then
+            datum_ref ()
+          else if field_is_redeemer then
+            (* R-P (2026-10-03): typed Constr redeemer reads usable as
+               predicate operands — [Ctx.Redeemer.IntField(n)],
+               [Ctx.Redeemer.BytesField(n)], [Ctx.Redeemer.Tag]. Any other
+               [Redeemer.…] shape keeps a located error; the message names
+               the accessor grammar rather than the Datum-only one. *)
+            let span_to (end_ident : S.ident) =
+              { S.filename = ident.S.span.filename;
+                start_pos = ident.S.span.start_pos;
+                end_pos = end_ident.S.span.end_pos }
+            in
+            let accessor_error span message =
+              Error (v2_error ~code:"PASC-P5-E010" span message)
+            in
+            match rest2 with
+            | { token = Parser.DOT; _ } :: method_token :: rest3 -> (
+                let* method_name = v2_ident method_token in
+                let field_expr index index_span close_span =
+                  let full =
+                    { S.filename = ident.S.span.filename;
+                      start_pos = ident.S.span.start_pos;
+                      end_pos = close_span.S.end_pos }
+                  in
+                  if String.equal
+                       (String.lowercase_ascii method_name.S.spelling)
+                       "intfield" then
+                    S.Redeemer_int_field
+                      { context = ident; index; index_span; span = full }
+                  else
+                    S.Redeemer_bytes_field
+                      { context = ident; index; index_span; span = full }
+                in
+                match
+                  String.lowercase_ascii method_name.S.spelling,
+                  rest3
+                with
+                | ("intfield" | "bytesfield"),
+                  { token = Parser.LPAREN; _ } :: rest4 -> (
+                    match rest4 with
+                    | { token = Parser.INT value; span = index_span } ::
+                      { token = Parser.RPAREN; span = close_span } :: rest5 ->
+                        Ok
+                          (field_expr (Z.of_int value) index_span close_span,
+                           rest5)
+                    | { token = Parser.V2_INT lexeme; span = index_span } ::
+                      { token = Parser.RPAREN; span = close_span } :: rest5 -> (
+                        match
+                          (try Some (Z.of_string lexeme)
+                           with Failure _ | Invalid_argument _ -> None)
+                        with
+                        | Some index ->
+                            Ok (field_expr index index_span close_span, rest5)
+                        | None ->
+                            accessor_error index_span
+                              "invalid integer literal in redeemer field \
+                               index")
+                    | _ ->
+                        accessor_error method_name.S.span
+                          (Printf.sprintf
+                             "%s expects a non-negative integer field index: \
+                              %s.Redeemer.%s(<index>)"
+                             method_name.S.spelling ident.S.spelling
+                             method_name.S.spelling))
+                | "tag", _ ->
+                    Ok
+                      ( S.Redeemer_tag
+                          { context = ident; span = span_to method_name },
+                        rest3 )
+                | _ ->
+                    accessor_error method_name.S.span
+                      (Printf.sprintf
+                         "unknown redeemer accessor %s.Redeemer.%s (forms: \
+                          %s.Redeemer.Tag | %s.Redeemer.IntField(<index>) | \
+                          %s.Redeemer.BytesField(<index>))"
+                         ident.S.spelling method_name.S.spelling
+                         ident.S.spelling ident.S.spelling ident.S.spelling))
+            | _ ->
+                accessor_error field_token.span
+                  (Printf.sprintf
+                     "%s.Redeemer needs an accessor: Tag, IntField(<index>), \
+                      or BytesField(<index>)"
+                     ident.S.spelling)
           else
-            Error
-              (v2_error ~code:"PASC-P5-E010" field.S.span
-                 "only Datum.<field> references are supported here")
+            (match v2_ident field_token with
+             | Ok _ ->
+                 Error
+                   (v2_error ~code:"PASC-P5-E010" field_token.span
+                      "only Datum.<field> references are supported here")
+             | Error err -> Error err)
       | _ ->
           Ok
             ( S.Payment_key_hash_literal
@@ -195,6 +294,23 @@ let v2_context_requirement ~filename context cursor start_token =
   let* second, cursor = v2_take_ident ~filename ~what:"a context path component" cursor in
   let* _, cursor = v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor in
   let* third, cursor = v2_take_ident ~filename ~what:"a context operation" cursor in
+  let* () =
+    if
+      String.equal (String.lowercase_ascii second.S.spelling) "redeemer"
+      && List.mem
+           (String.lowercase_ascii third.S.spelling)
+           [ "tag"; "intfield"; "bytesfield" ]
+    then
+      Error
+        (v2_error ~code:"PASC-P5-E010" third.S.span
+           (Printf.sprintf
+              "%s.%s.%s is a typed read, not a policy by itself — use it as \
+               a predicate operand (SignedBy, Validity bounds, \
+               ValuePaidToAtLeast); no Boolean-typed redeemer read exists, \
+               so a require needs a predicate form around it"
+              context.S.spelling second.S.spelling third.S.spelling))
+    else Ok ()
+  in
   let* _, cursor = v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor in
   match String.lowercase_ascii second.S.spelling, String.lowercase_ascii third.S.spelling with
   | "tx", "signedby" ->

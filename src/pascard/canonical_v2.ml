@@ -56,6 +56,12 @@ let expr_text = function
   | S.String_literal { value; _ } -> value
   | S.Datum_field_ref { record; field; _ } ->
       record.S.spelling ^ ".Datum." ^ field.S.spelling
+  | S.Redeemer_int_field { context; index; _ } ->
+      context.S.spelling ^ ".Redeemer.IntField(" ^ Z.to_string index ^ ")"
+  | S.Redeemer_bytes_field { context; index; _ } ->
+      context.S.spelling ^ ".Redeemer.BytesField(" ^ Z.to_string index ^ ")"
+  | S.Redeemer_tag { context; _ } ->
+      context.S.spelling ^ ".Redeemer.Tag"
 
 let path3 context tx field =
   context.S.spelling ^ "." ^ tx.S.spelling ^ "." ^ field.S.spelling
@@ -1318,6 +1324,103 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
             (F.redeemer_hash_is ~scope ~context_var ~digest:digest_bytes
                ~site:(case_site ~tag ~role:"sha256" span)
                ~reject:"pascard: redeemer sha256 mismatch" ~success))
+  (* R-P (2026-10-03): typed Constr redeemer reads as predicate operands.
+     Each read walks ScriptContext -> redeemer -> UnConstrData and fails
+     closed on a non-Constr redeemer, an out-of-range index, or a payload
+     of the wrong type (UnIData / UnBData), so every new diagnostic is a
+     runtime reject, never an accept. *)
+  | P.V2_signed_by
+      { signer = P.Bytes_redeemer_field { index; index_span };
+        span = use_span; _ } ->
+      of_frag
+        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+           ~index ~element:F.Datum_bytes
+           ~site:(case_site ~tag ~role:"signer.redeemer" index_span)
+           ~reject:"pascard: redeemer signer unreadable"
+           ~body:(fun pkh_var ->
+             E.signer_present_bound ~bounds:E.bounds
+               ~overflow_site:(case_site ~tag ~role:"signer.overflow" span)
+               ~overflow_reject:"pascard: too many signatories" ~scope
+               ~context_var ~pkh_var
+               ~site:(case_site ~tag ~role:"signer" use_span)
+               ~reject:"pascard: required signer missing" ~success))
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_redeemer_field { index; index_span };
+        span = use_span; _ } ->
+      of_frag
+        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+           ~index ~element:F.Datum_int
+           ~site:(case_site ~tag ~role:"validity.redeemer" index_span)
+           ~reject:"pascard: redeemer deadline unreadable"
+           ~body:(fun deadline_var ->
+             F.validity_starts_at_or_after_bound ~scope ~context_var
+               ~deadline_var
+               ~site:(case_site ~tag ~role:"validity" use_span)
+               ~reject:"pascard: validity lower bound not met" ~success))
+  | P.V2_validity_starts_after
+      { deadline = P.Int_redeemer_field { index; index_span };
+        span = use_span; _ } ->
+      of_frag
+        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+           ~index ~element:F.Datum_int
+           ~site:(case_site ~tag ~role:"validity.redeemer" index_span)
+           ~reject:"pascard: redeemer deadline unreadable"
+           ~body:(fun deadline_var ->
+             F.validity_starts_after_bound ~scope ~context_var ~deadline_var
+               ~site:(case_site ~tag ~role:"validity" use_span)
+               ~reject:"pascard: validity lower bound not met" ~success))
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_redeemer_tag tag_span; span = use_span; _ } ->
+      of_frag
+        (F.with_redeemer_tag ~purpose:F.Guard_spending ~scope ~context_var
+           ~site:(case_site ~tag ~role:"tag" tag_span)
+           ~reject:"pascard: redeemer tag unreadable"
+           ~body:(fun tag_var ->
+             F.validity_starts_at_or_after_bound ~scope ~context_var
+               ~deadline_var:tag_var
+               ~site:(case_site ~tag ~role:"validity" use_span)
+               ~reject:"pascard: validity lower bound not met" ~success))
+  | P.V2_validity_starts_after
+      { deadline = P.Int_redeemer_tag tag_span; span = use_span; _ } ->
+      of_frag
+        (F.with_redeemer_tag ~purpose:F.Guard_spending ~scope ~context_var
+           ~site:(case_site ~tag ~role:"tag" tag_span)
+           ~reject:"pascard: redeemer tag unreadable"
+           ~body:(fun tag_var ->
+             F.validity_starts_after_bound ~scope ~context_var
+               ~deadline_var:tag_var
+               ~site:(case_site ~tag ~role:"validity" use_span)
+               ~reject:"pascard: validity lower bound not met" ~success))
+  | P.V2_value_paid_to_at_least
+      { beneficiary = P.Bytes_redeemer_field
+          { index = beneficiary_index; index_span = beneficiary_span };
+        amount = P.Int_redeemer_field
+          { index = minimum_index; index_span = minimum_span };
+        span = paid_span; _ } ->
+      of_frag
+        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+           ~index:beneficiary_index ~element:F.Datum_bytes
+           ~site:
+             (case_site ~tag ~role:"paid.beneficiary.redeemer"
+                beneficiary_span)
+           ~reject:"pascard: paid beneficiary unreadable"
+           ~body:(fun paid_var ->
+             F.with_redeemer_field ~purpose:F.Guard_spending ~scope
+               ~context_var ~index:minimum_index ~element:F.Datum_int
+               ~site:
+                 (case_site ~tag ~role:"paid.minimum.redeemer" minimum_span)
+               ~reject:"pascard: paid minimum unreadable"
+               ~body:(fun min_var ->
+                 E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds ~scope
+                   ~context_var ~beneficiary_var:paid_var ~minimum_var:min_var
+                   ~loop_site:(case_site ~tag ~role:"paid.loop" span)
+                   ~projection_site:(case_site ~tag ~role:"paid.projection" span)
+                   ~filter_site:(case_site ~tag ~role:"paid.filter" paid_span)
+                   ~sum_site:(case_site ~tag ~role:"paid.sum" span)
+                   ~threshold_site:(case_site ~tag ~role:"paid.threshold" span)
+                   ~overflow_site:(case_site ~tag ~role:"paid.overflow" span)
+                   ~reject:"pascard: value paid below minimum"
+                   ~overflow_reject:"pascard: too many paid outputs" ~success)))
   | _ -> Error (`Shape general_unsupported_error)
 
 let compose_general_arm ~scope ~context_var ~datum_index (arm : P.v2_case_arm) =
@@ -1350,14 +1453,26 @@ let first_unsupported_span (arm : P.v2_case_arm) =
           match pred with
           | P.V2_signed_by { signer = P.Bytes_lit _; _ }
           | P.V2_signed_by { signer = P.Bytes_datum _; _ }
+          | P.V2_signed_by { signer = P.Bytes_redeemer_field _; _ }
           | P.V2_validity_starts_at_or_after { deadline = P.Int_lit _; _ }
           | P.V2_validity_starts_at_or_after { deadline = P.Int_datum _; _ }
+          | P.V2_validity_starts_at_or_after
+              { deadline = P.Int_redeemer_field _; _ }
+          | P.V2_validity_starts_at_or_after
+              { deadline = P.Int_redeemer_tag _; _ }
           | P.V2_validity_starts_after { deadline = P.Int_datum _; _ }
+          | P.V2_validity_starts_after
+              { deadline = P.Int_redeemer_field _; _ }
+          | P.V2_validity_starts_after
+              { deadline = P.Int_redeemer_tag _; _ }
           | P.V2_validity_datum_deadline _
           | P.V2_value_paid_to_at_least
               { beneficiary = P.Bytes_lit _; amount = P.Int_lit _; _ }
           | P.V2_value_paid_to_at_least
               { beneficiary = P.Bytes_datum _; amount = P.Int_datum _; _ }
+          | P.V2_value_paid_to_at_least
+              { beneficiary = P.Bytes_redeemer_field _;
+                amount = P.Int_redeemer_field _; _ }
           | P.V2_redeemer_sha256 { digest = P.Bytes_lit _; _ } ->
               None
           | _ -> Some span)
@@ -1399,6 +1514,38 @@ let general_unsupported_diagnostic span =
     ~primary:(diagnostic_loc_of_span span) ~origin:B.Diagnostic.Lowering
     ~language_id:"pascard" ()
 
+(** R-P (2026-10-03): the highest zero-based redeemer field index an arm
+    reads, if any. Only the typed field reads count — [Int_redeemer_tag]
+    reads the tag, not a field, so it does not widen the arm's declared
+    arity. *)
+let arm_max_redeemer_index (arm : P.v2_case_arm) : int option =
+  let of_bytes = function
+    | P.Bytes_redeemer_field { index; _ } -> index
+    | _ -> -1
+  in
+  let of_int = function
+    | P.Int_redeemer_field { index; _ } -> index
+    | _ -> -1
+  in
+  let step acc stmt =
+    match stmt with
+    | P.V2_require (pred, _) ->
+        let candidate =
+          match pred with
+          | P.V2_signed_by { signer; _ } -> of_bytes signer
+          | P.V2_validity_starts_at_or_after { deadline; _ }
+          | P.V2_validity_starts_after { deadline; _ } -> of_int deadline
+          | P.V2_value_paid_to_at_least { beneficiary; amount; _ } ->
+              max (of_bytes beneficiary) (of_int amount)
+          | _ -> -1
+        in
+        if candidate > acc then candidate else acc
+    | _ -> acc
+  in
+  match List.fold_left step (-1) arm.P.body with
+  | -1 -> None
+  | max_index -> Some max_index
+
 let try_general_case_fragment ~scope (program : P.v2_program) :
     family_fragment_attempt option =
   match program.P.parameters, program.P.body with
@@ -1432,9 +1579,22 @@ let try_general_case_fragment ~scope (program : P.v2_program) :
                         ~default:arm.P.span))
             | Error (`Shape err) -> Error (`Frag err)
             | Ok branch_body ->
+                (* R-P (2026-10-03): an arm that reads redeemer fields
+                   declares the exact field count of its tag's Constr — the
+                   highest index read plus one. Field-less arms keep the
+                   bare-action ABI (arity 0). The dispatch's exact-list gate
+                   then rejects shorter AND longer field lists for that tag
+                   before any read runs, so every read inside the arm is
+                   in-range by construction and the remaining runtime
+                   failure mode is the payload decode (UnIData / UnBData). *)
+                let constr_arity =
+                  match arm_max_redeemer_index arm with
+                  | None -> 0
+                  | Some max_index -> max_index + 1
+                in
                 let branch =
                   { F.constr_tag = arm.P.constructor.P.tag;
-                    constr_arity = 0;
+                    constr_arity;
                     constr_site =
                       case_site ~tag:arm.P.constructor.P.tag ~role:"label"
                         arm.P.constructor.P.span;
