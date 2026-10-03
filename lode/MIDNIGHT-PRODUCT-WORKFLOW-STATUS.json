@@ -86,7 +86,7 @@
   },
   "next": [
     "Analyze first85-record numeric preprod measurement; second default-off receive/decode/apply/backlog instrumentation needs verified seams before any allocation hypothesis or fix; no heap/token/readiness/deadline changes.",
-    "Currentcombinedcd9 nativebuildPASS; fresh installed/offline12/SDK6/replay18/devnet42 exact09gd identity chain next, keep old scopes.",
+    "Currentcombinedcd9 nativebuildPASS09gd; loadgate then corrected fresh outsideoffline-second.json using existing<outside>/public-tool-cache, not nonexistent evidence/public-tool-cache. Previous setupfail remains preserved; runtime11+singletonPASS.",
     "fresh combined-source offline12/SDK6/replay18/devnet42 prerequisite chain with exactnewCLIpath/hash; mandatorySDK6 rawlog preserved this time",
     "actual compatibility/legacy/C07/OX-D03 source gates serialized, enlarged78 acceptance mocks once; no reblessing",
     "preprod funding verifiedfirst then live acceptance, final109 audit and safe localintegration preserving original work; mainnet remainsunqualified"
@@ -602,5 +602,16 @@
     "elapsedSeconds": 220.967,
     "scope": "Fresh read-only preprod wallet synchronization. No proof, balance, sign, funding or submission requests; funding remains unverified.",
     "result": "unshieldedstrict10.811s; shielded/dustnon-strict at181.327s; sampledheap3978127520bytes; no nativeOOMsignature; ownership/receive/decode/apply/backlogunmeasured; ownedgroup38985absent"
+  },
+  "currentInstalledOffline": {
+    "status": "setup-fail-corrected-retry-held-capacity",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-installed-offline-setup-observation.json",
+    "sha256": "0751e2d691336e8c931793e044ddb09c727cdb22fe4e2244594ca5265897024f",
+    "source": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "runtimeSmoke": "11/11 no skips + singleton/pollPASS",
+    "steps": 0,
+    "makeExitCode": 2,
+    "correctedCache": "<outside>/public-tool-cache",
+    "retryStarted": false
   }
 }
