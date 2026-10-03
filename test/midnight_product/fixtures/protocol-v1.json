@@ -387,5 +387,31 @@
         "elements": []
       }
     }
-  ]
+  ],
+  "proofScenarios": {
+    "format": "cabol-midnight-proof-scenarios",
+    "version": 1,
+    "scenarios": [
+      {
+        "privateState": {},
+        "calls": [
+          {
+            "entrypoint": "POST-MESSAGE",
+            "arguments": [
+              {
+                "kind": "bytes",
+                "hex": "00"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "rules": [
+      "Nonempty scenarios and calls; each scenario starts with checked contract constructor and executes calls sequentially in isolated memory",
+      "Private state recursively uses typed scalars, objects and arrays; input values and proof bytes stay encrypted in a separate evidence namespace",
+      "All calls must prove and pass ledger wellFormed with contract proof verification enabled; dry proof disables balancing and signature checks only",
+      "Public attestation contains packageDigest, circuit names/count and opaque UUID evidenceRef; no application private state commit and no guessed-input digests"
+    ]
+  }
 }
