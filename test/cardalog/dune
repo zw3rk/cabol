@@ -70,6 +70,15 @@
        (modules test_own_script_identity)
        (package cabol))
 
+; M-L (gap-closure 2026-10-03): integer arithmetic evaluation builtins
+; (mul/div/mod) — positive semantics incl. sign tables, the two halves of
+; the division-by-zero law, and located diagnostics.
+(test
+       (name test_arithmetic)
+       (libraries cabol.cardalog ounit2 str zarith)
+       (modules test_arithmetic)
+       (package cabol))
+
 (test
        (name test_c4g_extensional)
        (libraries cabol.cardalog ounit2 str)

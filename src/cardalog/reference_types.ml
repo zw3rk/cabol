@@ -14,6 +14,22 @@ type comparison_check = {
   passed : bool;
 }
 
+(* M-L (gap-closure 2026-10-03): observed evidence of one executed integer
+   arithmetic evaluation goal. Unlike a comparison, an arithmetic goal never
+   "fails": either it computes the result and binds it (this record), or the
+   execution errors fail-closed (division/modulo by zero → CLOG-E2918), so
+   there is no [passed] flag. *)
+type arithmetic_check = {
+  operator : Syntax.arithmetic_operator;
+  left : Z.t;
+  right : Z.t;
+  result : Z.t;
+  result_name : string;
+  goal_span : Syntax.span;
+  arithmetic_span : Syntax.span;
+  source_index : int;
+}
+
 type proof =
   | Source_fact of { predicate : string; row_id : string; span : Syntax.span }
   | External_signatory of { row_id : string; fixture_index : Z.t }
@@ -59,6 +75,7 @@ and goal_witness = {
   proof : proof;
   count_observation : aggregate_check option;
   comparison_observation : comparison_check option;
+  arithmetic_observation : arithmetic_check option;
 }
 
 and count_match = {

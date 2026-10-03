@@ -72,11 +72,26 @@ type comparison = {
   operator : comparison_operator located;
   right : term located;
 }
+(* M-L (gap-closure 2026-10-03): the reserved integer arithmetic evaluation
+   builtins [mul/3], [div/3], [mod/3]. Functional arithmetic after grounding
+   (CLG-07): [mul(Left, Right, Product)] binds the fresh [Result] variable to
+   [Left * Right] (resp. truncating division, remainder-with-dividend-sign),
+   so fee/price/bond math derives a value that a later [>=]/[<=] comparison
+   consumes. No Prolog `is/2` import: the form is a checked evaluation goal,
+   not an expression evaluator. *)
+type arithmetic_operator = Mul | Div | Mod
+type arithmetic = {
+  left : term located;
+  operator : arithmetic_operator located;
+  right : term located;
+  result : term located;
+}
 type goal = {
   negated : bool;
   atom : atom located;
   aggregate : aggregate located option;
   comparison : comparison located option;
+  arithmetic : arithmetic located option;
 }
 type predicate_decl = {
   name : string located;
@@ -606,7 +621,8 @@ let parse_aggregate_goal parser ~negated ~start_span =
     { start_pos = start_span.start_pos; end_pos = close_tok.span.end_pos }
   in
   located
-    { negated; atom = relation; aggregate = Some aggregate; comparison = None }
+    { negated; atom = relation; aggregate = Some aggregate; comparison = None;
+      arithmetic = None }
     goal_span
 let looks_like_aggregate parser =
   match (token_at parser 0, token_at parser 1, token_at parser 2, token_at parser 3) with
@@ -634,6 +650,77 @@ let looks_like_compound_comparison parser =
   | _ -> false
 let comparison_placeholder span =
   located { predicate = located "<comparison>" span; arguments = [] } span
+let arithmetic_placeholder span =
+  located { predicate = located "<arithmetic>" span; arguments = [] } span
+(* M-L: [looks_like_arithmetic] mirrors [looks_like_aggregate] — a reserved
+   builtin name applied with an argument list in goal position. The three
+   comma-separated terms are parsed generically afterwards; wrong arity is a
+   located parse error naming the exact form. *)
+let looks_like_arithmetic parser =
+  match (token_at parser 0, token_at parser 1) with
+  | Some (Ident ("mul" | "div" | "mod")), Some Left_paren -> true
+  | _ -> false
+let parse_arithmetic_goal parser ~negated ~start_span =
+  let operator_tok =
+    expect parser
+      (function Ident ("mul" | "div" | "mod") -> true | _ -> false)
+      "arithmetic evaluation builtin `mul`, `div`, or `mod`"
+  in
+  let operator : arithmetic_operator =
+    match operator_tok.kind with
+    | Ident "mul" -> Mul
+    | Ident "div" -> Div
+    | Ident "mod" -> Mod
+    | _ ->
+        fail operator_tok.span
+          "expected arithmetic evaluation builtin `mul`, `div`, or `mod`"
+  in
+  let name = match operator with Mul -> "mul" | Div -> "div" | Mod -> "mod" in
+  let _open =
+    expect parser (function Left_paren -> true | _ -> false)
+      (Printf.sprintf "`(` after the arithmetic builtin `%s`" name)
+  in
+  let left = parse_term parser in
+  let _comma1 =
+    expect parser (function Comma -> true | _ -> false)
+      (Printf.sprintf
+         "`,` after the left operand: `%s(Left, Right, Result)` takes exactly \
+          three arguments"
+         name)
+  in
+  let right = parse_term parser in
+  let _comma2 =
+    expect parser (function Comma -> true | _ -> false)
+      (Printf.sprintf
+         "`,` after the right operand: `%s(Left, Right, Result)` takes exactly \
+          three arguments"
+         name)
+  in
+  let result = parse_term parser in
+  let close_tok =
+    expect parser (function Right_paren -> true | _ -> false)
+      (Printf.sprintf "`)` closing the `%s(Left, Right, Result)` arguments" name)
+  in
+  let arithmetic_span =
+    { start_pos = operator_tok.span.start_pos; end_pos = close_tok.span.end_pos }
+  in
+  let arithmetic =
+    located
+      { left; operator = located operator operator_tok.span; right; result }
+      arithmetic_span
+  in
+  let goal_span =
+    { start_pos = start_span.start_pos; end_pos = arithmetic_span.end_pos }
+  in
+  located
+    {
+      negated;
+      atom = arithmetic_placeholder goal_span;
+      aggregate = None;
+      comparison = None;
+      arithmetic = Some arithmetic;
+    }
+    goal_span
 let parse_comparison_goal parser ~negated ~start_span =
   let left = parse_term parser in
   let operator_tok =
@@ -669,6 +756,7 @@ let parse_comparison_goal parser ~negated ~start_span =
       atom = comparison_placeholder goal_span;
       aggregate = None;
       comparison = Some comparison;
+      arithmetic = None;
     }
     goal_span
 let parse_goal parser =
@@ -683,6 +771,8 @@ let parse_goal parser =
   match (current parser).kind with
   | Ident ("count" | "sum") when looks_like_aggregate parser ->
       parse_aggregate_goal parser ~negated ~start_span
+  | _ when looks_like_arithmetic parser ->
+      parse_arithmetic_goal parser ~negated ~start_span
   | _ when looks_like_relation_goal parser
            && not (looks_like_compound_comparison parser) ->
       let atom = parse_atom parser in
@@ -691,7 +781,9 @@ let parse_goal parser =
           { start_pos = start_span.start_pos; end_pos = atom.span.end_pos }
         else atom.span
       in
-      located { negated; atom; aggregate = None; comparison = None } span
+      located
+        { negated; atom; aggregate = None; comparison = None; arithmetic = None }
+        span
   | Ident name
     when is_lower_identifier name
          && (match token_at parser 1 with
@@ -703,7 +795,9 @@ let parse_goal parser =
           { start_pos = start_span.start_pos; end_pos = atom.span.end_pos }
         else atom.span
       in
-      located { negated; atom; aggregate = None; comparison = None } span
+      located
+        { negated; atom; aggregate = None; comparison = None; arithmetic = None }
+        span
   | _ -> parse_comparison_goal parser ~negated ~start_span
 
 let parse_goals_after_first parser first =
@@ -732,7 +826,8 @@ let parse_goals parser =
 
 let goal_of_atom (atom : atom located) : goal located =
   located
-    { negated = false; atom; aggregate = None; comparison = None }
+    { negated = false; atom; aggregate = None; comparison = None;
+      arithmetic = None }
     atom.span
 
 let finish_goal_list parser context fallback_span =
@@ -1003,7 +1098,9 @@ let validate_program program =
     conflict atom.node.predicate.span name (List.length atom.node.arguments)
   in
   let check_goal goal =
-    match goal.node.comparison with Some _ -> () | None -> check_atom goal.node.atom
+    match goal.node.comparison, goal.node.arithmetic with
+    | Some _, _ | _, Some _ -> ()
+    | None, None -> check_atom goal.node.atom
   in
   let check_statement statement =
     match statement.node with
@@ -1069,6 +1166,8 @@ let string_of_comparison_operator (operator : comparison_operator) =
   match operator with
   | Greater_equal -> ">="
   | Less_equal -> "<="
+let string_of_arithmetic_operator (operator : arithmetic_operator) =
+  match operator with Mul -> "mul" | Div -> "div" | Mod -> "mod"
 let rec string_of_term term =
   match term.node with
   | Atom name -> name
@@ -1090,15 +1189,22 @@ let string_of_goal goal =
       Printf.sprintf "%s%s %s %s" prefix (string_of_term left)
         (string_of_comparison_operator operator.node) (string_of_term right)
   | None -> (
-      match goal.node.aggregate with
-      | None -> prefix ^ string_of_atom goal.node.atom
-      | Some { node = Count { name; result }; _ } ->
-          Printf.sprintf "%s%s(%s, %s)" prefix name.node
-            (string_of_atom goal.node.atom) (string_of_term result)
-      | Some { node = Sum { name; value; result }; _ } ->
-          Printf.sprintf "%s%s(%s, %s, %s)" prefix name.node
-            (string_of_atom goal.node.atom) (string_of_term value)
-            (string_of_term result))
+      match goal.node.arithmetic with
+      | Some { node = { operator; left; right; result }; _ } ->
+          Printf.sprintf "%s%s(%s, %s, %s)" prefix
+            (string_of_arithmetic_operator operator.node)
+            (string_of_term left) (string_of_term right)
+            (string_of_term result)
+      | None -> (
+          match goal.node.aggregate with
+          | None -> prefix ^ string_of_atom goal.node.atom
+          | Some { node = Count { name; result }; _ } ->
+              Printf.sprintf "%s%s(%s, %s)" prefix name.node
+                (string_of_atom goal.node.atom) (string_of_term result)
+          | Some { node = Sum { name; value; result }; _ } ->
+              Printf.sprintf "%s%s(%s, %s, %s)" prefix name.node
+                (string_of_atom goal.node.atom) (string_of_term value)
+                (string_of_term result)))
 
 let string_of_statement statement =
   match statement.node with

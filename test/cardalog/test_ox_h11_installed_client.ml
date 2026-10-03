@@ -202,7 +202,12 @@ let baseline_interfaces =
        analyze_source fixture parameters, the reserved_registry/t fields,
        and the limitations record). *)
     ("cardano_relations.mli", "1934deea8db46d1dc714bbb40f3077eb");
-    ("checked.mli", "74ed10e59e8de16679f554f5d0567b4d");
+    (* Gap-closure 2026-10-03 lane M-L: digests re-pinned for the integer
+       mul/div/mod evaluation builtins — the arithmetic marker on the syntax
+       and checked goal records, the planner arithmetic evidence + scheduler
+       transition, and the executor arithmetic checks. syntax/checked/
+       planner/reference_executor .mli re-pinned above. *)
+    ("checked.mli", "d2ed2fe556486c33fa0ee973a20af137");
     ("constr_redeemer_head.mli", "3c9cc851bb3881200b69e1d345ea9d96");
     ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
     ("fc01_live_cps.mli", "143a78aaf4b94f830860472962930dea");
@@ -221,9 +226,9 @@ let baseline_interfaces =
     ("fc06_dispatch_family.mli", "8d1ddf7adcde1e665b34e0efab0615ad");
     ("fc_live_common.mli", "642ca34aa8d1e47514c93f530ec45fab");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
-    ("planner.mli", "ca06e9a6180c11819e63187f17e427ef");
-    ("reference_executor.mli", "722c0ad7e9239f550cb55b37a40d8bb1");
-    ("syntax.mli", "7419dfa2c929057cea9f161b49af5226") ]
+    ("planner.mli", "0157edc5d87411bfde522944ce7e37cc");
+    ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");
+    ("syntax.mli", "9048a43c043fe8ac49ec36df4c86f98e") ]
 
 let approved_tooling_addition =
   "(** Exact public compile route.  [output_file] is the generated-file identity\n\
@@ -287,11 +292,11 @@ let baseline_inferred_interfaces =
     ("facts.ml", "a57173b91e6ca205e72b7b39204b4b54");
     ("family_ports.ml", "604975de21bc300fe7c6d1d32a294a87");
     ("planner_aggregate.ml", "46b2840d93e56ce67cde933eb70437d8");
-    ("planner_schedule.ml", "2e45338948a2cd0cb117622c6342b107");
-    ("planner_types.ml", "499777f7697077d827534032d6146d06");
-    ("reference_aggregate.ml", "8e1f99c508d652d2137c235d19eafaba");
-    ("reference_runtime.ml", "a4f3e2bdbff990844b20f7d0bc4a2525");
-    ("reference_types.ml", "7749854305f45c40d0edbee7dc25ec89");
+    ("planner_schedule.ml", "32f53e775f3d2a215d55777fa9659572");
+    ("planner_types.ml", "8d3aa8dcb0700fcc6c15edc44084e80f");
+    ("reference_aggregate.ml", "a19a43d5ca387a022edab747b364b205");
+    ("reference_runtime.ml", "f570132145f475ba70a76212e6b0d2ce");
+    ("reference_types.ml", "fec9c436bc4cd5457334705f08c18968");
     ("relcore.ml", "63f391e4fbf5490cec91aaf0e018a581");
     ("residual_sc.ml", "647050cf74d7fb4e3a33575977965bbe");
     ("residual_sc_narrowing.ml", "53b626daa1c6be3d44e27841c830a2d2");

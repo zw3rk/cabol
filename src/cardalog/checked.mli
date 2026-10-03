@@ -75,6 +75,19 @@ type comparison = {
   right : term;
 }
 
+(** M-L (gap-closure 2026-10-03): the checked [mul]/[div]/[mod] evaluation
+    goal. Operands are ground-before Integer terms; [result] is the fresh
+    Integer variable the goal binds. [Div] truncates toward zero; [Mod] is
+    the remainder of that truncating division (sign follows the dividend). *)
+type arithmetic = {
+  source : Syntax.arithmetic;
+  span : Syntax.span;
+  left : term;
+  operator : Syntax.arithmetic_operator;
+  right : term;
+  result : term;
+}
+
 type binding_state = string list
 
 type goal = {
@@ -84,6 +97,7 @@ type goal = {
   atom : atom;
   aggregate : aggregate option;
   comparison : comparison option;
+  arithmetic : arithmetic option;
   binding_before : binding_state;
   binding_after : binding_state;
 }

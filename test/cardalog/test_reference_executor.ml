@@ -1081,7 +1081,7 @@ let test_run_rules_orders_interleaved_strata _ =
   let interleaved =
     [ rule_for "safe"; rule_for "a_lower"; rule_for "safe_copy" ]
   in
-  let final_relations, _comparisons =
+  let final_relations, _comparisons, _arithmetics =
     match RT.run_rules analysis.R.planner relations interleaved with
     | Ok result -> result
     | Error error -> assert_failure (E.format_error error)
@@ -1121,7 +1121,7 @@ let test_run_rules_preserves_positive_rule_order _ =
     | Ok relations -> relations
     | Error error -> assert_failure (E.format_error error)
   in
-  let final_relations, _comparisons =
+  let final_relations, _comparisons, _arithmetics =
     match RT.run_rules analysis.R.planner relations (List.rev result_rules) with
     | Ok result -> result
     | Error error -> assert_failure (E.format_error error)

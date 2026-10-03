@@ -533,6 +533,114 @@ let evaluate_comparison substitution (scheduled : Planner.scheduled_goal) =
       passed;
     }
 
+(* M-L (gap-closure 2026-10-03): execute one planner-certified arithmetic
+   evaluation goal. Operands are read exactly like comparison operands
+   (integer literals or bound Integer variables, located errors otherwise).
+   The law for a zero divisor is fail-closed (midnight DIVIDE precedent,
+   ce87ef3ea): division or modulo by zero at runtime REJECTS with a located
+   diagnostic (CLOG-E2918) — never a default value, never a silently
+   dropped goal. Sign behavior (tested explicitly): [Div] truncates toward
+   zero ([Z.div], UPLC [divideInteger]); [Mod] is the remainder of that
+   truncating division, so its sign follows the DIVIDEND ([Z.rem], UPLC
+   [remainderInteger]) and [(A div B)*B + (A mod B) = A] always holds. *)
+let evaluate_arithmetic substitution (scheduled : Planner.scheduled_goal) =
+  let* evidence =
+    match scheduled.arithmetic_evidence with
+    | Some evidence -> Ok evidence
+    | None ->
+        error "CLOG-E2919" scheduled.goal.span
+          "arithmetic scheduled goal has no planner-certified evidence"
+  in
+  let* arithmetic =
+    match scheduled.goal.arithmetic, scheduled.goal.source.arithmetic with
+    | Some arithmetic, Some source -> Ok (arithmetic, source)
+    | _ ->
+        error "CLOG-E2919" scheduled.goal.span
+          "arithmetic evidence has no checked and located source goal"
+  in
+  let checked, source = arithmetic in
+  let* () =
+    if scheduled.goal.span = source.span
+       && not scheduled.goal.negated
+       && scheduled.goal.aggregate = None
+       && scheduled.goal.comparison = None
+       && scheduled.aggregate_evidence = None
+       && scheduled.comparison_evidence = None
+       && scheduled.goal.source.atom.node.predicate.node = "<arithmetic>"
+       && scheduled.goal.source.atom.node.arguments = []
+       && scheduled.goal.atom.source = scheduled.goal.source.atom.node
+       && scheduled.goal.atom.span = scheduled.goal.source.atom.span
+       && scheduled.goal.atom.predicate = "<arithmetic>"
+       && scheduled.goal.atom.arguments = []
+       && checked.source = source.node
+       && checked.span = source.span
+       && checked.left = evidence.left
+       && checked.right = evidence.right
+       && checked.result = evidence.result
+       && checked.operator = evidence.operator
+       && checked.left.typ = Checked.Integer
+       && checked.right.typ = Checked.Integer
+       && checked.result.typ = Checked.Integer
+       && evidence.arithmetic_span = source.span
+       && evidence.left_span = source.node.left.span
+       && evidence.operator_span = source.node.operator.span
+       && evidence.right_span = source.node.right.span
+       && evidence.result_span = source.node.result.span
+    then Ok ()
+    else
+      error "CLOG-E2919" scheduled.goal.span
+        "arithmetic evidence does not match its checked goal, types, or located spans"
+  in
+  let* () =
+    match checked.result.source, evidence.result_name with
+    | Syntax.Variable name, result_name when String.equal name result_name ->
+        Ok ()
+    | _ ->
+        error "CLOG-E2919" scheduled.goal.span
+          "arithmetic evidence result name does not match the checked result variable"
+  in
+  let* left = comparison_integer substitution checked.left in
+  let* right = comparison_integer substitution checked.right in
+  let* () =
+    match evidence.operator, right with
+    | (Syntax.Div | Syntax.Mod), zero when Z.equal zero Z.zero ->
+        let verb =
+          match evidence.operator with
+          | Syntax.Div -> "division"
+          | Syntax.Mod -> "modulo"
+          | Syntax.Mul -> assert false
+        in
+        error "CLOG-E2918" source.node.right.span
+          (Printf.sprintf
+             "%s by zero at runtime: the %s goal rejects fail-closed with a \
+              located diagnostic (no default value, no silent goal failure)"
+             verb verb)
+    | _ -> Ok ()
+  in
+  let result =
+    match evidence.operator with
+    | Syntax.Mul -> Z.mul left right
+    | Syntax.Div -> Z.div left right
+    | Syntax.Mod -> Z.rem left right
+  in
+  Ok
+    {
+      operator = evidence.operator;
+      left;
+      right;
+      result;
+      result_name = evidence.result_name;
+      goal_span = scheduled.goal.span;
+      arithmetic_span = evidence.arithmetic_span;
+      source_index = scheduled.source_index;
+    }
+
+let arithmetic_row_id (check : arithmetic_check) =
+  Printf.sprintf "arithmetic:%s:left=%s:right=%s:result=%s:source=%d"
+    (Syntax.string_of_arithmetic_operator check.operator)
+    (Z.to_string check.left) (Z.to_string check.right)
+    (Z.to_string check.result) check.source_index
+
 let unify_term (term : Checked.term) row_value substitution =
   if not (type_matches term.typ row_value) then
     error "CLOG-E2612" term.span
@@ -695,19 +803,20 @@ let execute_rule analysis relations (rule : Planner.rule_plan) =
       (Syntax.string_of_comparison_operator check.operator)
       (Z.to_string check.left) (Z.to_string check.right) check.source_index
   in
-  let rec goal_steps states comparisons = function
-    | [] -> Ok (states, List.rev comparisons)
+  let rec goal_steps states comparisons arithmetics = function
+    | [] -> Ok (states, List.rev comparisons, List.rev arithmetics)
     | (scheduled_index, (goal : Planner.scheduled_goal)) :: rest ->
-        let rec states_for acc comparisons = function
-          | [] -> Ok (List.rev acc, comparisons)
+        let rec states_for acc comparisons arithmetics = function
+          | [] -> Ok (List.rev acc, comparisons, arithmetics)
           | (substitution, witnesses) :: remaining ->
               let* () =
                 ensure_binding_state goal.goal.span "before goal" goal.binding_before substitution
               in
-              match goal.comparison_evidence with
-              | Some _ ->
+              match goal.comparison_evidence, goal.arithmetic_evidence with
+              | Some _, _ ->
                   let* check = evaluate_comparison substitution goal in
-                  if not check.passed then states_for acc (check :: comparisons) remaining
+                  if not check.passed then
+                    states_for acc (check :: comparisons) arithmetics remaining
                   else
                     let* () =
                       ensure_binding_state goal.goal.span "after comparison"
@@ -729,11 +838,53 @@ let execute_rule analysis relations (rule : Planner.rule_plan) =
                             };
                         count_observation = None;
                         comparison_observation = Some check;
+                        arithmetic_observation = None;
                       }
                     in
                     states_for ((substitution, witness :: witnesses) :: acc)
-                      (check :: comparisons) remaining
-              | None ->
+                      (check :: comparisons) arithmetics remaining
+              | None, Some _ ->
+                  (* M-L: a planner-certified mul/div/mod evaluation goal. It
+                     always succeeds or fails the whole execution (CLOG-E2918
+                     on a zero divisor); on success it binds its fresh result
+                     variable exactly as the planner's binding_after says. *)
+                  let* () =
+                    ensure_binding_state goal.goal.span "before arithmetic"
+                      goal.binding_before substitution
+                  in
+                  let* check = evaluate_arithmetic substitution goal in
+                  let next_substitution =
+                    bind check.result_name (Fact_catalog.Integer check.result)
+                      substitution
+                  in
+                  let* () =
+                    ensure_binding_state goal.goal.span "after arithmetic"
+                      goal.binding_after next_substitution
+                  in
+                  let witness =
+                    {
+                      scheduled_index;
+                      source_index = goal.source_index;
+                      goal_span = goal.goal.span;
+                      predicate = "<arithmetic>";
+                      row_id = arithmetic_row_id check;
+                      proof =
+                        Rule_application
+                          {
+                            predicate = "<arithmetic>";
+                            rule_span = check.arithmetic_span;
+                            goals = [];
+                          };
+                      count_observation = None;
+                      comparison_observation = None;
+                      arithmetic_observation = Some check;
+                    }
+                  in
+                  states_for
+                    ((next_substitution, witness :: witnesses) :: acc)
+                    comparisons (check :: arithmetics)
+                    remaining
+              | None, None ->
                   let* relation =
                     match declaration_for_relation relations goal.goal.atom.predicate with
                     | Some relation -> Ok relation
@@ -780,7 +931,7 @@ let execute_rule analysis relations (rule : Planner.rule_plan) =
                       ensure_binding_state goal.goal.span "after negative goal"
                         goal.binding_after substitution
                     in
-                    if matched then states_for acc comparisons remaining
+                    if matched then states_for acc comparisons arithmetics remaining
                     else
                       let absence_proof =
                         Negative_absence
@@ -809,10 +960,11 @@ let execute_rule analysis relations (rule : Planner.rule_plan) =
                           proof = absence_proof;
                           count_observation = None;
                           comparison_observation = None;
+                          arithmetic_observation = None;
                         }
                       in
                       states_for ((substitution, witness :: witnesses) :: acc)
-                        comparisons remaining
+                        comparisons arithmetics remaining
                   else
                     let* candidate_rows =
                       match relation.computed with
@@ -843,17 +995,22 @@ let execute_rule analysis relations (rule : Planner.rule_plan) =
                                    proof = row.proof;
                                    count_observation = None;
                                    comparison_observation = None;
+                                   arithmetic_observation = None;
                                  }
                                in
                                rows_for ((substitution, witness :: witnesses) :: matches) rows)
                     in
                     let* matched = rows_for [] candidate_rows in
-                    states_for (List.rev_append matched acc) comparisons remaining
+                    states_for (List.rev_append matched acc) comparisons
+                      arithmetics remaining
         in
-        let* next, goal_comparisons = states_for [] [] states in
-        goal_steps next (List.rev_append goal_comparisons comparisons) rest
+        let* next, goal_comparisons, goal_arithmetics = states_for [] [] [] states in
+        goal_steps next
+          (List.rev_append goal_comparisons comparisons)
+          (List.rev_append goal_arithmetics arithmetics)
+          rest
   in
-  let* states, comparisons = goal_steps [ ([], []) ] [] scheduled in
+  let* states, comparisons, arithmetics = goal_steps [ ([], []) ] [] [] scheduled in
   let rec derivations acc = function
     | [] -> Ok (List.rev acc)
     | (substitution, witnesses) :: rest ->
@@ -885,7 +1042,7 @@ let execute_rule analysis relations (rule : Planner.rule_plan) =
         derivations ({ values; proof } :: acc) rest
   in
   let* derivations = derivations [] states in
-  Ok (derivations, comparisons)
+  Ok (derivations, comparisons, arithmetics)
 
 let compare_position left right =
   let filename = String.compare left.Syntax.filename right.Syntax.filename in
@@ -1077,21 +1234,22 @@ let run_rules analysis relations rules =
       (fun (left_stratum, _) (right_stratum, _) -> Int.compare left_stratum right_stratum)
       grouped
   in
-  let rec run_strata relations comparisons = function
-    | [] -> Ok (relations, comparisons)
+  let rec run_strata relations comparisons arithmetics = function
+    | [] -> Ok (relations, comparisons, arithmetics)
     | (_stratum, stratum_rules) :: rest ->
-        let rec pass relations comparisons =
-          let rec one_rule relations new_row comparisons = function
+        let rec pass relations comparisons arithmetics =
+          let rec one_rule relations new_row comparisons arithmetics = function
             | [] ->
-                if new_row then pass relations comparisons
-                else Ok (relations, comparisons)
+                if new_row then pass relations comparisons arithmetics
+                else Ok (relations, comparisons, arithmetics)
             | rule :: remaining ->
-                let* derivations, rule_comparisons =
+                let* derivations, rule_comparisons, rule_arithmetics =
                   execute_rule analysis relations rule
                 in
                 let comparisons = List.rev_append rule_comparisons comparisons in
+                let arithmetics = List.rev_append rule_arithmetics arithmetics in
                 let rec one_derivation relations new_row = function
-                  | [] -> one_rule relations new_row comparisons remaining
+                  | [] -> one_rule relations new_row comparisons arithmetics remaining
                   | derivation :: derivations ->
                       let* relations, derived =
                         add_derivation analysis relations rule derivation
@@ -1100,9 +1258,9 @@ let run_rules analysis relations rules =
                 in
                 one_derivation relations new_row derivations
           in
-          one_rule relations false comparisons stratum_rules
+          one_rule relations false comparisons arithmetics stratum_rules
         in
-        let* relations, comparisons = pass relations comparisons in
-        run_strata relations comparisons rest
+        let* relations, comparisons, arithmetics = pass relations comparisons arithmetics in
+        run_strata relations comparisons arithmetics rest
   in
-  run_strata relations [] grouped
+  run_strata relations [] [] grouped
