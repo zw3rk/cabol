@@ -453,9 +453,12 @@ let side_field_idx = function
     primitive it lands on — fail-closed either way.
 
     [~finite] continues on the effective endpoint value. [~infinite] runs
-    when the walked endpoint is ±∞: for `to` the fence continues FALSE
-    (fail-closed — no readable upper bound, never a sentinel); for `from`
-    it is a TError, the documented reject-on-access of the validity view. *)
+    when the walked endpoint is infinite: for `to` BOTH infinite tags
+    (NegInf and PosInf) route there, so every fence over the view
+    continues FALSE (fail-closed — no readable upper bound, never a
+    sentinel; review finding 2 pinned this for NegInf too); for `from`
+    it is a TError, the documented reject-on-access of the validity view
+    (NegInf lower takes the same reject at the tag dispatch). *)
 let validity_endpoint ~(upper : bool)
     ~(finite : C.var -> C.term) ~(infinite : C.term) : C.term =
   let endpoint_msg =
@@ -518,7 +521,10 @@ let validity_endpoint ~(upper : bool)
                        (C.TContApp (k_eff, [ C.TVar adjusted ])))))))
   in
   (* Extended dispatch: Finite continues through the closure decode;
-     NegInf/PosInf hit the [infinite] arm. *)
+     PosInf always hits the [infinite] arm, and for the upper view NegInf
+     does too (every `to`-fence over an infinite upper bound is FALSE);
+     the lower view keeps reject-on-access for NegInf. Any other tag
+     TErrors. *)
   let ext_dispatch =
     H.bind_primop C.PSndPair [ C.TVar ext_pair ] ext_fields
       (H.bind_primop C.PHeadList [ C.TVar ext_fields ] raw_d
@@ -542,7 +548,24 @@ let validity_endpoint ~(upper : bool)
            [ C.TVar ext_tag;
              C.TValue (C.VInt P.Interval.Extended.pos_inf_tag) ]
            is_posinf
-           (C.TIf (C.TVar is_posinf, infinite, C.TError endpoint_msg))))
+           (C.TIf (C.TVar is_posinf, infinite,
+              if upper then
+                (* NegInf is also an infinite upper bound (the degenerate
+                   empty interval): route it to the same [infinite] arm so
+                   EVERY fence over tx[`validity;`to] is FALSE — the
+                   documented fail-closed law (KRD-20), review finding 2.
+                   Malformed tags still TError. *)
+                let is_neginf = H.fresh_var "vv_is_neginf" in
+                H.bind_primop
+                  C.PEq
+                  [ C.TVar ext_tag;
+                    C.TValue (C.VInt P.Interval.Extended.neg_inf_tag) ]
+                  is_neginf
+                  (C.TIf (C.TVar is_neginf, infinite, C.TError endpoint_msg))
+              else
+                (* `from` keeps the documented reject-on-access for every
+                   infinite or nonsensical extended tag (KRD-06). *)
+                C.TError endpoint_msg))))
   in
   let ext_tag_read =
     H.bind_primop C.PFstPair [ C.TVar ext_pair ] ext_tag

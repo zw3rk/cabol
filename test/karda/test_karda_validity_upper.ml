@@ -12,8 +12,9 @@
        boundary-tick matrices (t-1 / t / t+1, strict vs non-strict
        discriminated on closed and open upper bounds), the mirror-image
        `from` fences with their pinned strictness, and the
-       infinite-upper-bound fail-closed corner (FALSE — proven to be the
-       policy-false path, not a CEK crash, by disjunction reachability);
+       infinite-upper-bound fail-closed corner (FALSE for PosInf AND the
+       degenerate NegInf — each proven to take the policy-false path, not
+       a CEK crash, by disjunction reachability);
    (c) located diagnostics — exact KARD-E code and source position for a
        malformed use of each new form.
 
@@ -428,15 +429,41 @@ let test_infinite_upper_fail_closed _ctx =
     (validity_ctx ~lower_closed:true Neg_inf ~upper_closed:true Pos_inf
        ~outputs:(no_outputs ()) ())
 
-(** Degenerate NegInf upper bound (an empty interval): no readable upper
-    endpoint, the fence fails closed. *)
+(** Degenerate NegInf upper bound (an empty interval): also an infinite
+    upper bound, so EVERY fence over tx[`validity;`to] is FALSE — strict
+    and non-strict, both operand orders, same law as PosInf (review
+    finding 2: the FALSE arm, never a TError). *)
 let test_neginf_upper_fail_closed _ctx =
   let label = "neginf-upper" in
-  let arts =
+  let nonstrict =
     artifacts_of ~label (compile_auto ~path:"tk.karda" (expires_at_or_before_source 1000))
   in
-  assert_reject ~label arts
+  assert_reject ~label:(label ^ "-nonstrict") nonstrict
     (validity_ctx ~lower_closed:true Neg_inf ~upper_closed:false Neg_inf
+       ~outputs:(no_outputs ()) ());
+  let strict =
+    artifacts_of ~label:"-strict-src" (compile_auto ~path:"tk2.karda" (expires_strictly_before_source 1000))
+  in
+  assert_reject ~label:(label ^ "-strict") strict
+    (validity_ctx ~lower_closed:true Neg_inf ~upper_closed:false Neg_inf
+       ~outputs:(no_outputs ()) ());
+  let view_left =
+    artifacts_of ~label:"-view-left-src"
+      (compile_auto ~path:"tk3.karda" (runs_through_source 1000))
+  in
+  assert_reject ~label:(label ^ "-view-left") view_left
+    (validity_ctx ~lower_closed:true Neg_inf ~upper_closed:false Neg_inf
+       ~outputs:(no_outputs ()) ());
+  let view_left_strict =
+    artifacts_of ~label:"-view-left-strict-src"
+      (compile_auto ~path:"tk4.karda" (runs_strictly_past_source 1000))
+  in
+  assert_reject ~label:(label ^ "-view-left-strict") view_left_strict
+    (validity_ctx ~lower_closed:true Neg_inf ~upper_closed:false Neg_inf
+       ~outputs:(no_outputs ()) ());
+  (* the closed-flag shape (Closure True) is equally degenerate *)
+  assert_reject ~label:(label ^ "-nonstrict-closed-flag") nonstrict
+    (validity_ctx ~lower_closed:true Neg_inf ~upper_closed:true Neg_inf
        ~outputs:(no_outputs ()) ())
 
 (** PROOF that the infinite upper took the FALSE path, not a CEK crash:
@@ -459,6 +486,30 @@ let test_infinite_upper_is_false_not_error _ctx =
   (* right leg false too: the whole disjunction rejects *)
   assert_reject ~label:(label ^ "-both-false") arts
     (validity_ctx ~lower_closed:true Neg_inf ~upper_closed:false Pos_inf
+       ~outputs:[ txout pkh_a (value_map 1) ] ())
+
+(** The NegInf discriminator (review finding 2): the degenerate NegInf
+    upper bound must reach the same FALSE arm as PosInf — with the right
+    leg true the disjunction ACCEPTS (Success), whereas a CEK error on
+    the left arm would have failed the whole evaluation. Pairs with
+    [test_infinite_lower_rejects_on_access] to pin the to/from asymmetry
+    on BOTH infinite tags. *)
+let test_neginf_upper_is_false_not_error _ctx =
+  let label = "neginf-upper-false-path" in
+  let src =
+    Printf.sprintf
+      "purpose: spending\nrequire[\"x\"] (1700000000000 >= tx[`validity;`to]) | (tx[`outputs;`count_at(\"%s\")] >= 1)\n"
+      pkh_b
+  in
+  let arts = artifacts_of ~label (compile_auto ~path:"tk.karda" src) in
+  (* NegInf upper: left corner FALSE, right leg true (one output at
+     pkh_b) — must ACCEPT like PosInf, not error *)
+  assert_accept ~label:(label ^ "-shortcircuits") arts
+    (validity_ctx ~lower_closed:true Neg_inf ~upper_closed:false Neg_inf
+       ~outputs:[ txout pkh_b (value_map 1) ] ());
+  (* right leg false too: the whole disjunction rejects *)
+  assert_reject ~label:(label ^ "-both-false") arts
+    (validity_ctx ~lower_closed:true Neg_inf ~upper_closed:false Neg_inf
        ~outputs:[ txout pkh_a (value_map 1) ] ())
 
 (** The documented asymmetry: `from` REJECTS an infinite bound on access
@@ -656,6 +707,8 @@ let suite =
     test_neginf_upper_fail_closed;
     "infinite upper is FALSE, not an error (disjunction proof)" >::
     test_infinite_upper_is_false_not_error;
+    "NegInf upper is FALSE, not an error (disjunction proof)" >::
+    test_neginf_upper_is_false_not_error;
     "infinite lower bound rejects on access (documented asymmetry)" >::
     test_infinite_lower_rejects_on_access;
     "malformed interval structure fails closed at the CEK" >::
