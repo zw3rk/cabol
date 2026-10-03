@@ -85,10 +85,11 @@
     "mainnet": "not-run"
   },
   "next": [
-    "review and commit default-off wallet metrics, then bounded fresh preprod measurement before any cause/fix; funding remains unverified",
-    "refresh clean combined candidate for current original committed source; fresh immutable compiler prerequisite chain, preserve unrelated work",
-    "run heavy compatibility and legacy gates serially below five-minute load40",
-    "qualified four-step walkthrough, final requirement audit, safe local integration without push"
+    "loadgate then one180s preprod readonly measurement with accepted committed helper and installedruntimevi0, outer210, private0600 native stderr and complete numeric JSONL; no hypothesis/fix before measurements",
+    "repeat combinedcd9 native build under unchanged900+30 cap after capacitypermits; preserve timeout and oldcompiler scope",
+    "fresh combined-source offline12/SDK6/replay18/devnet42 prerequisite chain with exactnewCLIpath/hash; mandatorySDK6 rawlog preserved this time",
+    "actual compatibility/legacy/C07/OX-D03 source gates serialized, enlarged78 acceptance mocks once; no reblessing",
+    "preprod funding verifiedfirst then live acceptance, final109 audit and safe localintegration preserving original work; mainnet remainsunqualified"
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -200,12 +201,10 @@
   },
   "capacityHold": {
     "condition": "schedule new heavy gates only when five-minute host load below recorded40 threshold; serialized controller builds",
-    "latestLoad": "76.18/70.38/56.61 at2026-10-03 17:54:31 KST",
+    "latestLoad": "36.46/47.76/49.95 at18:41:16 KST",
     "thresholdSource": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WORK-ORDER.md:59",
     "blockedGates": [
-      "combined092 native build and focused source/compatibility gates",
-      "fresh combined-source installed prerequisite chain",
-      "actual preprod measurements until five-minute load below40"
+      "new heavy build/compatibility/installed/live measurement while five-minute load>=40"
     ],
     "sourceWorkStillProgressing": true,
     "claim": "No root-cause diagnosis for any timeout; no unrelated process signals."
@@ -543,12 +542,19 @@
   },
   "combinedCompilerCurrent": {
     "candidate": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
-    "status": "running",
-    "ownedExecSession": 69587,
+    "status": "inconclusive-timeout",
+    "ownedExecSession": null,
     "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-build-logs/combined-compiler-current.log",
     "derivation": "/nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
     "source": "/nix/store/g8qjfahh30lr35dq1qd5m23mgsg3drks-source",
     "startedBelowThreshold": "18:25 load20.17/36.36/51.05; no new heavy gate while above40",
-    "qualification": "Build in progress; no new installed chain. Poll same live handle; no duplicate launch."
+    "qualification": "The900s timeout ended the client. No new compiler output or qualification; cause unknown. Do not restart an apparently live handle: session69587 is authoritatively terminal. Further build only after loadgate, no protected deadline weakening.",
+    "exitCode": 124,
+    "terminalSession": 69587,
+    "log": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-timeout.log",
+      "sha256": "36b31f2a511959ebcf5e0bdae4cbfc09019107959014898e0e5782c1ee9284d5"
+    },
+    "outputLinkRetained": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product"
   }
 }

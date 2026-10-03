@@ -179,8 +179,10 @@ qualifies this workflow.
 The clean combined candidate includes the captured original branch at
 `488ce2c7d`, including its type-checker, parser and Compact emitter changes.
 Its compiler source fileset differs from the qualified product compiler.
-The new Nix build at candidate `cd9c65c6e` is running with a 900-second bound;
-new installed prerequisite evidence must bind the resulting compiler identity.
+The new Nix build at candidate `cd9c65c6e` reached its 900-second timeout
+without a qualified output. Its cause is unknown and the raw log is retained.
+A later successful build and new installed prerequisite evidence must bind
+the resulting compiler identity.
 Original work and untracked files remain untouched. Old evidence keeps its
 original scope.
 

@@ -17,7 +17,8 @@ PID-file fixture correction passes fresh independent review and all 74 tests.
 The four-step CLI walkthrough now passes fresh review and 17 static checks.
 Default-off wallet measurement code passes fresh review and 25 mock tests;
 actual measurement and any verified performance fix remain pending. A new
-combined-source compiler build is running; old evidence is not relabeled. Mainnet is unqualified and rejected by the
+combined-source compiler build reached its 900-second timeout without new
+qualification; its cause is unknown and old evidence is not relabeled. Mainnet is unqualified and rejected by the
 supported profiles. See `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` for exact
 evidence and pending gates. The dated spike records below do not qualify the
 new installed commands.
