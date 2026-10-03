@@ -51,7 +51,7 @@ pascore,pascore.mli,canonical_v2,v2_teaching,v2_teaching_core}.ml*`;
 
 | Form | Surface spelling | Argument types | Result type | Lowering (one sentence) | Failure mode on missing/malformed data |
 |---|---|---|---|---|---|
-| Tag read | `Context.Redeemer.Tag` (no parens) | — | Integer | `with_redeemer_tag` walks ScriptContext → redeemer → `UnConstrData` and binds the FstPair (tag) half as the integer variable handed to the consuming `*_bound` predicate. | Non-Constr redeemer: runtime `UnConstrData` failure → **reject** (fail-closed). |
+| Tag read | `Context.Redeemer.Tag` (no parens) | — | Integer | `with_redeemer_tag` walks ScriptContext → redeemer → `UnConstrData` and binds the FstPair (tag) half as the integer variable handed to the consuming `*_bound` predicate. | Non-Constr redeemer: runtime `UnConstrData` failure → **reject** (fail-closed). **A Tag-only arm pins its tag's Constr arity to exactly 0** (`arm_max_redeemer_index` counts field reads only, `Int_redeemer_tag` contributes none → `constr_arity = 0`, `canonical_v2.ml`), so a fielded redeemer for that tag rejects at the exact-arity gate before any read runs (fail-closed). |
 | Integer field read | `Context.Redeemer.IntField(n)` | `n`: zero-based non-negative integer literal | Integer | `with_redeemer_field ~element:Datum_int ~index:n` walks to the redeemer's fields list, takes `n` tails + head, decodes with `UnIData`, binds for the consuming `*_bound` predicate. | Non-Constr: `UnConstrData` → reject. Field count ≠ declared-read count for that tag: exact-arity gate → reject (both directions; see below). Payload is bytes: `UnIData` → reject ("unIData: expected I Data" through the in-tree evaluator). |
 | Bytes field read | `Context.Redeemer.BytesField(n)` | `n`: zero-based non-negative integer literal | ByteArray (PaymentKeyHash-compatible) | `with_redeemer_field ~element:Datum_bytes ~index:n`, same walk, decoded with `UnBData`. | Non-Constr: reject. Field-count mismatch: reject. Payload is an integer: `UnBData` → reject. |
 
@@ -59,10 +59,13 @@ pascore,pascore.mli,canonical_v2,v2_teaching,v2_teaching_core}.ml*`;
 tag's **exact** Constr arity = (highest index read) + 1 — the dispatch's
 exact-list gate then rejects a shorter **and** a longer field list before
 any read runs, so every read inside the arm is in-range by construction
-and the residual runtime failure mode is the payload decode. Extra fields
+and the residual runtime failure mode is the payload decode. An arm that
+reads **only `Tag`** (no fields) pins the same gate at **arity 0** — a
+fielded redeemer for that tag rejects. Extra fields
 **reject** (fail-closed). Rationale: on this surface action constructors
 are bare labels (PAS-04/PAS-15(3)) — no declared field ABI exists, so the
-reads themselves are the arity declaration. A negative index is a
+reads themselves are the arity declaration (and a Tag-only read declares
+the bare-label ABI). A negative index is a
 compile-time located reject (`PASC-P5-E010` at the accessor, parse time;
 `PASC-P5-E025` defense-in-depth at resolve time for non-fitting Z
 indices).
@@ -327,17 +330,20 @@ Sanctioned accessor list and slots (types must fit the slot):
 beneficiary; `Context.Redeemer.IntField(n)` and `Context.Redeemer.Tag` →
 validity deadlines (`StartsAtOrAfter`/`StartsAfter`) and the paid
 minimum. Reading fields pins the tag's exact Constr arity to the highest
-index read + 1; extra and missing fields reject (fail-closed), as do a
-non-Constr redeemer and a payload of the wrong type.
+index read + 1; reading **only `Tag`** (no fields) pins the arity to
+exactly 0 — a fielded Constr for such a tag rejects. Extra and missing
+fields reject (fail-closed), as do a non-Constr redeemer and a payload
+of the wrong type.
 
 **DON'T** — a bare read as a policy (`require Context.Redeemer.Tag;` — no
 Boolean-typed read exists; wrap it in a predicate), a read in a
 wrong-typed slot (`SignedBy(Context.Redeemer.IntField(0))` — located
 type error), a read as a `Sha256` digest (the preimage hashed IS the
-redeemer), or reading field `n` while shipping a Constr with a different
-field count for that tag. CountUnique `>=` thresholds and comparisons
-between two reads remain inexpressible (PAS-15(11)) — record them as
-capability gaps, never spell them.
+redeemer), reading field `n` while shipping a Constr with a different
+field count for that tag, or shipping a fielded Constr for a tag an arm
+reads only through `Tag` (that arm declares arity 0). CountUnique `>=`
+thresholds and comparisons between two reads remain inexpressible
+(PAS-15(11)) — record them as capability gaps, never spell them.
 
 ---
 
