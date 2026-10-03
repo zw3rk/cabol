@@ -76,7 +76,11 @@ let rec semantic expression =
             (fun (arg : S.view_arg S.located) ->
                match arg.node with
                | S.View_script_symbol -> "`script"
-               | S.View_hex_arg (value, _) -> value)
+               | S.View_hex_arg (value, _) -> value
+               (* WO D-K datum-view arguments mirror their spellings the
+                  same way the pre-existing forms do (raw argument text). *)
+               | S.View_int_arg (value, _) -> Z.to_string value
+               | S.View_type_arg (value, _) -> "`" ^ value)
             view.S.view_args )
   | S.Lookup (source, key, default) ->
       Lookup (semantic source, semantic key, Option.map semantic default)

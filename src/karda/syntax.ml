@@ -7,10 +7,15 @@ type reduction = Sum | All | Any
 (** One argument of a checked TxInfo value view.  Arguments are the sanctioned
     symbolic party [`` `script ``] (refused at typing until the own-script
     credential substrate lands) or a quoted hex string (payment credential,
-    currency symbol, or token name — width-checked at typing). *)
+    currency symbol, or token name — width-checked at typing).  The datum
+    views (gap-closure WO D-K) add integer arguments — the declared Constr
+    tag and field index — and the inline declared field-type symbol
+    (`` `int ``); both are checked at typing, never here. *)
 type view_arg =
   | View_script_symbol
   | View_hex_arg of string * span
+  | View_int_arg of Z.t * span
+  | View_type_arg of string * span
 
 (** A checked TxInfo value view, `` tx[`domain;`key(args)] `` — the locked
     index-at-depth idiom of `` tx[`validity;`from] `` applied to value
@@ -24,8 +29,9 @@ type value_view = {
   view_domain : string located;
       (** `` `outputs ``, `` `inputs ``, or `` `mint ``. *)
   view_key : string located;
-      (** `` `lovelace_at ``, `` `asset_at ``, `` `asset ``, or
-          `` `count_at ``. *)
+      (** `` `lovelace_at ``, `` `asset_at ``, `` `asset ``:
+          `` `count_at ``, and — datum reads — `` `datum_tag_at `` /
+          `` `datum_field_at ``. *)
   view_args : view_arg located list;
 }
 
@@ -619,9 +625,87 @@ and parse_view_args p =
      loop [])
   else Ok ([], 0)
 
+(* One integer argument of a datum view (the declared Constr tag or field
+    index).  A signed integer literal; negative values are a typing refusal
+    (KARD-E2707), never a parse one, so the refusal points at a located
+    span. *)
+and parse_view_int_arg p =
+  match current p with
+  | Some { kind = Integer value; first; last; _ } ->
+      ignore (take p);
+      Ok (located p (View_int_arg (value, tok_span p first last)) first last)
+  | Some { kind = _; first; _ } ->
+      parse_fail p
+        (Printf.sprintf
+           "a datum view tag/index argument is an integer literal, got something else at column %d"
+           (first + 1))
+  | None -> parse_fail p "expected an integer datum view tag/index argument"
+
+(* The inline declared field type: `` `int `` — the only field type the
+    checked datum views read as a policy bound until the shared datum-module
+    library resolves typed shapes (WO D-K; the D-S lane).  Any other symbol
+    parses here and is refused at typing (KARD-E2708) with the argument's own
+    span. *)
+and parse_view_type_arg p =
+  match current p with
+  | Some { kind = Backtick; _ } -> (
+      ignore (take p);
+      match current p with
+      | Some { kind = Ident value; first; last; _ } ->
+          ignore (take p);
+          Ok (located p (View_type_arg (value, tok_span p first last)) first last)
+      | _ ->
+          parse_fail p
+            "expected a field-type symbol after `` ` `` in a datum view (`` `int ``)")
+  | _ -> parse_fail p "a datum view field type is a backtick symbol (`` `int ``)"
+
+(* The datum views' argument list: ``( "party"; tag; index; `int )`` for
+    `` `datum_field_at `` and ``( "party" )`` for `` `datum_tag_at ``.  The
+    shapes parse here; widths, signs, and the field-type spelling are checked
+    at access in {!Typed}. *)
+and parse_datum_view_args p ~key =
+  if at p Lparen then
+    (ignore (take p);
+     match parse_view_arg p with
+     | Error _ as e -> e
+     | Ok party ->
+         if key = "datum_field_at" then
+           match expect p Semicolon "expected `;` after the datum view party" with
+           | Error _ as e -> e
+           | Ok _ -> (
+               match parse_view_int_arg p with
+               | Error _ as e -> e
+               | Ok tag -> (
+                   match expect p Semicolon "expected `;` after the datum view tag" with
+                   | Error _ as e -> e
+                   | Ok _ -> (
+                       match parse_view_int_arg p with
+                       | Error _ as e -> e
+                       | Ok index -> (
+                           match expect p Semicolon
+                                   "expected `;` before the datum view field type" with
+                           | Error _ as e -> e
+                           | Ok _ -> (
+                               match parse_view_type_arg p with
+                               | Error _ as e -> e
+                               | Ok field_type -> (
+                                   match expect p Rparen "expected `)` after the datum view arguments" with
+                                   | Error _ as e -> e
+                                   | Ok close ->
+                                       Ok ([ party; tag; index; field_type ],
+                                           close.last)))))))
+         else
+           match expect p Rparen "expected `)` after the datum view party" with
+           | Error _ as e -> e
+           | Ok close -> Ok ([ party ], close.last)
+     )
+  else Ok ([], 0)
+
 (* `` tx[`domain;`key(args)] `` — the checked value view.  Parses only the
     shape; the domain/key spellings, argument arities, and identity widths are
-    checked at access in {!Typed}. *)
+    checked at access in {!Typed}.  The datum keys parse their own argument
+    shapes (party; integers; field type); every other key keeps the shared
+    list, so existing spellings parse exactly as before. *)
 and parse_value_view p =
   match expect p Lbracket "expected `[` after `tx` in a checked value view" with
   | Error _ as e -> e
@@ -635,7 +719,12 @@ and parse_value_view p =
               match parse_view_symbol p "key" with
               | Error _ as e -> e
               | Ok key -> (
-                  match parse_view_args p with
+                  match
+                    (match key.node with
+                     | "datum_tag_at" | "datum_field_at" ->
+                         parse_datum_view_args p ~key:key.node
+                     | _ -> parse_view_args p)
+                  with
                   | Error _ as e -> e
                   | Ok (args, _args_end) -> (
                       match expect p Rbracket
@@ -1036,7 +1125,10 @@ let validate_view (view : value_view) =
     (fun (arg : view_arg located) ->
       match arg.node with
       | View_script_symbol -> ()
-      | View_hex_arg (value, _) -> validate_string "view arguments" value)
+      | View_hex_arg (value, _) -> validate_string "view arguments" value
+      | View_int_arg _ -> ()
+      | View_type_arg (value, _) ->
+          validate_view_symbol "datum view field types" value)
     view.view_args
 
 let rec validate_expr expression =
@@ -1198,6 +1290,8 @@ let rec serialize_expr ?(minimum_precedence = 0)
           | View_script_symbol -> "`script"
           | View_hex_arg (value, _) ->
               Printf.sprintf "\"%s\"" (escape_string value)
+          | View_int_arg (value, _) -> Z.to_string value
+          | View_type_arg (value, _) -> "`" ^ value
         in
         let args =
           match view.view_args with
