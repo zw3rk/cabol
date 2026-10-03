@@ -31,8 +31,14 @@ let required_assets c = if c.classification = "provable" then
     ["zkir/"^c.compact_name^".bzkir"; "keys/"^c.compact_name^".prover"; "keys/"^c.compact_name^".verifier"] else []
 let circuit_json c = `Assoc ["sourceName",`String c.source_name;"compactName",`String c.compact_name;
   "class",`String c.classification; "requiredAssets",`List(List.map (fun p->`String p) (required_assets c))]
+let canonical_exec_ir_text text =
+  (* Yojson accepts comments. Only its parsed data crosses into generated code,
+     through standard JSON serialization. Retain the compiler's deterministic
+     pretty layout for existing bundles. *)
+  Yojson.Safe.pretty_to_string ~std:true (Yojson.Safe.from_string text) ^ "\n"
 let render ~contract_name ~exec_ir_text ~circuits =
-  Midnight_js_package.assemble_index_js ~contract_name ~exec_ir_json:exec_ir_text
+  let exec_ir_json = canonical_exec_ir_text exec_ir_text in
+  Midnight_js_package.assemble_index_js ~contract_name ~exec_ir_json
     ~exec_ir_digest:(Cabol_common.Sha256.hex_string exec_ir_text)
     ~pure_circuits:(List.filter_map(fun c->if c.classification="pure" then Some c.compact_name else None) circuits)
     ~provable_circuits:(List.filter_map(fun c->if c.classification="provable" then Some c.compact_name else None) circuits)

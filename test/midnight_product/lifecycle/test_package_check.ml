@@ -79,3 +79,44 @@ let ()=with_bundle(fun _ root _->
  mutate_file root "compiler/contract-info.json"(fun s->Yojson.Safe.to_string(set "proofBundleAvailable"(`Bool true)(Yojson.Safe.from_string s)));
  assert_bad root "false proof asset availability accepted";
  print_endline "package metadata: forged proof asset availability rejected")
+
+let ()=
+ let plain=fixture "scalar" "exec" in
+ let parsed=Yojson.Safe.from_string plain in
+ let canonical=Yojson.Safe.pretty_to_string ~std:true parsed^"\n" in
+ let abi=Yojson.Safe.from_string(fixture "scalar" "abi") in
+ let circuits=template_ok(Direct_executor_template.validate ~abi ~exec:parsed) in
+ List.iter(fun text->
+   check(Yojson.Safe.from_string text=parsed)"formatting fixture changed semantic data";
+   let actual=Direct_executor_template.render ~contract_name:"SCALAR-PUBLIC-RETURN" ~exec_ir_text:text ~circuits in
+   let expected=Cabol_midnight.Midnight_js_package.assemble_index_js
+     ~contract_name:"SCALAR-PUBLIC-RETURN" ~exec_ir_json:canonical
+     ~exec_ir_digest:(hash text) ~pure_circuits:["identity"] ~provable_circuits:[] in
+   check(actual=expected)"renderer embedded raw JSON formatting/comments instead of parsed canonical JSON")
+   [plain;Yojson.Safe.to_string ~std:true parsed;canonical;"/* formatting-only */\n"^plain^"\n/* trailing-formatting-only */\n"];
+ print_endline "executor rendering: harmless comments and formatting cannot cross the JSON boundary"
+
+let ()=with_bundle(fun _ root _->
+ let exec_path="contract.midnight-exec.json" in
+ let original=read(Filename.concat root exec_path) in
+ let commented="/* formatting-only */\n"^original^"\n/* trailing-formatting-only */\n" in
+ let parsed=Yojson.Safe.from_string commented in
+ check(parsed=Yojson.Safe.from_string original)"comment fixture changed execution data";
+ let abi=load(Filename.concat root "contract.midnight-abi.json") in
+ let circuits=template_ok(Direct_executor_template.validate ~abi ~exec:parsed) in
+ write(Filename.concat root exec_path)commented;rehash root exec_path;
+ let bind_js js=
+   write(Filename.concat root "contract/index.js")js;rehash root "contract/index.js";
+   mutate_file root "compiler/contract-info.json"(fun text->
+     Yojson.Safe.to_string(Yojson.Safe.from_string text
+       |>set "execIrDigestSha256"(`String(hash commented))
+       |>set "entrypointDigestSha256"(`String(hash js)))) in
+ (* Harmless reproduction of the old raw-token path, with all hashes and
+    metadata recomputed. No bundle code is imported or executed. *)
+ bind_js(Cabol_midnight.Midnight_js_package.assemble_index_js
+   ~contract_name:"SCALAR-PUBLIC-RETURN" ~exec_ir_json:commented
+   ~exec_ir_digest:(hash commented) ~pure_circuits:["identity"] ~provable_circuits:[]);
+ assert_bad root "rehashed raw JSON comments crossed the generated-code boundary";
+ bind_js(Direct_executor_template.render ~contract_name:"SCALAR-PUBLIC-RETURN" ~exec_ir_text:commented ~circuits);
+ ignore(checker_ok(Direct_package_check.check ~root));
+ print_endline "offline check: rehashed raw comments rejected; canonical regeneration accepted")

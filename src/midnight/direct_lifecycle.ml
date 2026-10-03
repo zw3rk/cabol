@@ -44,6 +44,9 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
    fail "lifecycle-input" "Source digest must be a lowercase SHA256";
  let abi=Yojson.Safe.from_string abi_text and exec=Yojson.Safe.from_string exec_ir_text in
  let circuits=template_result(Direct_executor_template.validate ~abi ~exec) in
+ (* The packager embeds the supplied text. Supply only standard JSON rebuilt
+    from the parsed execution IR, never the caller's original token stream. *)
+ let exec_ir_text=Direct_executor_template.canonical_exec_ir_text exec_ir_text in
  let provable=List.filter(fun(c:Direct_executor_template.circuit)->c.classification="provable")circuits in
  let expected=List.sort String.compare(List.map(fun(c:Direct_executor_template.circuit)->c.compact_name)provable) in
  if List.sort String.compare(List.map fst ir_sources)<>expected then fail "lifecycle-input" "Native IR source set must exactly match provable circuits";

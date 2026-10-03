@@ -107,3 +107,18 @@ let ()=temp(fun dir->
  let output=Filename.concat dir "new/nested/bundle" in
  ignore(lifecycle_ok(build dir output));ignore(checker_ok(Direct_package_check.check ~root:output));
  print_endline "publication: missing destination parents created and checked")
+
+let ()=temp(fun dir->
+ let abi_text=fixture "scalar" "abi" and plain=fixture "scalar" "exec" in
+ let canonical=Yojson.Safe.pretty_to_string ~std:true (Yojson.Safe.from_string plain)^"\n" in
+ let toolchain=tool dir "good" in
+ let publish name exec_ir_text=
+   let output_dir=Filename.concat dir name in
+   let result=lifecycle_ok(Direct_lifecycle.publish_prepared ~abi_text ~exec_ir_text ~ir_sources:[] ~toolchain
+     ~source_digest:(hash "canonical-input") ~output_dir ()) in
+   check(read(Filename.concat output_dir "contract.midnight-exec.json")=canonical)"publication retained noncanonical execution text";
+   ignore(checker_ok(Direct_package_check.check ~root:output_dir));result in
+ let standard=publish "standard" plain in
+ let commented=publish "commented" ("/* formatting-only */\n"^plain^"\n/* trailing-formatting-only */\n") in
+ check(identity standard.descriptor=identity commented.descriptor)"formatting-only input changed canonical package identity";
+ print_endline "publication: parsed execution IR has stable canonical bytes and identity")
