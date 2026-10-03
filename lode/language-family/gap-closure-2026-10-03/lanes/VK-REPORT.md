@@ -317,3 +317,43 @@ the running script (own-script identity); in (6), redeemers and
 `script_info` inspection remain pre-lock only.
 
 ---
+
+## 8. MERGE-GATE FIX (2026-10-03)
+
+**Finding** (controller merge gate, fl-w2-installed-client cases 1 and 8 on
+the merged tree): this lane's `Value_view` addition to `canonical_route`
+(`src/karda/surface.mli:103-104`) left the fl-w2 api-compat client's
+exhaustive route match without an arm
+(`test/karda/clients/ox_fl_w2_api_compat_client.ml:210-212` — the only
+`canonical_route` match in the client; grep-confirmed), so the client
+compile fails with warning 8 (partial-match). Case 8 (`public API delta`)
+also failed because `test/karda/installed_api_baseline.json` lacked
+`src/karda/value_view.mli` entirely (the suite's `digest_of` hard-fails on
+a missing entry, `test/karda/test_fl_w2_installed_client.ml:530-534`, and
+the `.mli`-set equality check at lines 556-558 rejects the new file).
+
+**Fix** (commit `cdafa229d`, both files under `test/karda/`):
+
+- Added `` `Value_view `` to the client's route-match arm
+  (`ox_fl_w2_api_compat_client.ml:212`).
+- Added `value_view.mli` to `installed_filenames` and a `digests` entry
+  (`8d368de4660db4840183545c78ed49bf` — `Digest.to_hex (Digest.string …)`
+  of the `.mli` bytes, i.e. `md5 -q`, verified to reproduce existing
+  manifest entries for `array_core.mli` and `compile_stage_probe.mli`).
+- While rerunning the suite, three further stale digests surfaced — the
+  same case-8 manifest mechanism, all from this lane's own WO-VK commits
+  (`6f886c520`, `ab71835dd`) touching `array_ir.mli` / `syntax.mli` /
+  `typed.mli` without reconciliation. Updated all three in the same
+  manifest (`7efdd8b3d47a0c6c2e65c821ea4877e2`,
+  `1a101bc6ca09f2ec41afe8afbd70442a`, `a1bb300bf801d46067fb74224e667e33`).
+
+**Evidence** (lane worktree, serialized as required):
+
+- `DUNE_CACHE=enabled direnv exec . dune build -j 1` — exit 0, no
+  diagnostics (api-compat client is a dep of `test_fl_w2_installed_client`,
+  `test/karda/dune:224`, so it compiles in this build).
+- `DUNE_CACHE=enabled direnv exec . dune test -j 1 test/karda/ --force` —
+  exit 0, every suite `OK`; `fl-w2-installed-client` included: `Ran: 10
+  tests in: 9.33 seconds. OK` (the identical 10-test suite failed
+  `Failures: 1` on the pre-fix manifest). No `FAILED`/`Error:` lines in
+  the run log.
