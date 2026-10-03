@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 import re
 import selectors
+import shutil
 import signal
 import subprocess
 import sys
@@ -29,6 +30,8 @@ LIMIT = 2 * 1024 * 1024
 PINS = {"nodeMajor": 24, "compactRuntime": "0.16.0", "compactJs": "2.5.0",
         "midnightJs": "4.0.4", "walletFacade": "3.0.0", "proofServer": "8.0.3"}
 FORMAT = "cabol-midnight-product-acceptance"
+REPORT_VERSION = 2
+OBSERVATION_STEPS = ("board-deploy-status", "board-deploy-resume-1", "board-deploy-resume-2")
 SERIALIZER = {"kind": "cabol-ocaml", "format": "ir-source-v2", "major": 2, "minor": 0,
               "revision": "b3551952593f44e82308ca4802bfb849453ea199"}
 READ_FAMILIES = {"board-initial": "board", "board-after-vacant-rejection": "board", "board-posted": "board",
@@ -94,18 +97,21 @@ def required_prerequisites(mode, network):
             "preprod": {("offline", "preprod"), ("replay", "preprod"), ("devnet", "devnet")}}[mode]
 
 
-def gate_steps_v1(mode):
-    """Fixed v1 command contract: 9 offline, 12 replay, 33 live steps."""
+def gate_steps_v2(mode):
+    """V2 adds installed coverage: 12 offline, 18 replay, 42 live steps."""
     steps = {family + "-" + suffix: 0 for family in ("board", "scalar")
              for suffix in ("source-check", "compile", "recompile", "bundle-check")}
     steps["scalar-tamper"] = 3
+    steps.update({"scalar-failed-rebuild": 2, "scalar-preserved-check": 0, "scalar-relocated-check": 0})
     if mode != "offline":
         steps.update({"empty-replay-rejected": 2, "board-prove": 0, "scalar-prove": 0})
+        steps.update({"board-vacant-replay-rejected": 5, "board-post-proof-check": 0, "scalar-post-proof-check": 0})
     if mode in ("devnet", "preprod"):
         steps.update({family + "-" + step: 0 for family, step in RECEIPT_ORDER})
         steps.update({step: 0 for step in READ_FAMILIES})
         steps.update({"board-describe": 0, "scalar-describe": 0, "board-vacant-clear": 5,
                       "board-occupied-post": 5, "board-wrong-secret": 5, "board-unknown-entry": 2, "scalar-bad-argument": 2})
+        steps.update({step: 0 for step in OBSERVATION_STEPS})
     return steps
 
 
@@ -123,13 +129,13 @@ def index_rows(rows, fields, expected):
 
 
 def validate_gate_report(report, *, evidence_kind="installed-product"):
-    """Validate the complete v1 gate, for both admission and final publication.
+    """Validate the complete v2 gate, for both admission and final publication.
 
     This checks consistency of controller-held evidence, not authenticity.
     Mock reports can be validated by tests, but never admitted as prerequisites.
     """
     require(isinstance(report, dict) and report.get("format") == FORMAT and
-            type(report.get("version")) is int and report["version"] == 1 and
+            type(report.get("version")) is int and report["version"] == REPORT_VERSION and
             report.get("status") == "pass" and report.get("evidenceKind") == evidence_kind,
             "Report is not a successful supported gate")
     mode, network = report.get("mode"), report.get("networkId")
@@ -161,7 +167,7 @@ def validate_gate_report(report, *, evidence_kind="installed-product"):
     require(artifacts["board"] == artifacts["scalar"], "Family compiler, executor or public profile identities differ")
     prerequisite_rows = index_rows(report.get("prerequisites"), ("mode", "networkId"), required_prerequisites(mode, network))
     require(all(is_hex(row.get("sha256")) for row in prerequisite_rows.values()), "Missing prerequisite evidence identity")
-    expected_steps = gate_steps_v1(mode)
+    expected_steps = gate_steps_v2(mode)
     steps = index_rows(report.get("steps"), ("step",), {(step,) for step in expected_steps})
     command_ids = set()
     for (step,), row in steps.items():
@@ -170,8 +176,9 @@ def validate_gate_report(report, *, evidence_kind="installed-product"):
                 "Gate command outcome mismatch")
         if "operationId" in row:
             operation_id = checked_uuid(row["operationId"])
-            require(operation_id not in command_ids, "Duplicate command operation identifier")
-            command_ids.add(operation_id)
+            if step not in OBSERVATION_STEPS:
+                require(operation_id not in command_ids, "Duplicate command operation identifier")
+                command_ids.add(operation_id)
     proofs = index_rows(report.get("proofs"), ("family",), set() if mode == "offline" else {(family,) for family in PROOF_CIRCUITS})
     evidence_refs = set()
     for (family,), row in proofs.items():
@@ -208,6 +215,15 @@ def validate_gate_report(report, *, evidence_kind="installed-product"):
         operation_ids.add(operation_id)
         height = row["blockHeight"]
     require(not live or len(set(addresses.values())) == 2, "Family deployments share an address")
+    observations = index_rows(report.get("observations"), ("step",), {(step,) for step in OBSERVATION_STEPS} if live else set())
+    for (step,), row in observations.items():
+        deployment = receipts[("board", "deploy")]
+        require(row.get("operationId") == deployment["operationId"] == steps[(step,)].get("operationId") and
+                row.get("contractAddress") == deployment["contractAddress"] and row.get("phase") == "reconciled" and
+                type(row.get("exitCode")) is int and row["exitCode"] == 0 and row.get("privateProvidersUnavailable") is True and
+                isinstance(row.get("receipt"), dict) and type(row["receipt"].get("blockHeight")) is int and
+                row.get("receipt") == {key: deployment[key] for key in ("status", "txId", "txHash", "blockHash", "blockHeight")},
+                "Deployment observation changed the confirmed operation")
     reads = index_rows(report.get("reads"), ("step", "family"), READ_FAMILIES.items() if live else [])
     for (_, family), row in reads.items():
         require(is_hex(row.get("contractAddress")) and row["contractAddress"].lower() == addresses[family] and
@@ -279,16 +295,37 @@ def parser():
     return p
 
 
+def decode_command_output(stdout, exit_code, expected, bare_address):
+    if bare_address and exit_code != 0:
+        require(not stdout, "Unsuccessful bare deployment wrote stdout")
+    require(exit_code == expected, "Unexpected command exit code")
+    if bare_address:
+        if exit_code:
+            return None
+        require(re.fullmatch(rb"[a-fA-F0-9]{64}\n", stdout) is not None, "Bare deployment output is not one exact address line")
+        return stdout[:-1].decode("ascii")
+    try:
+        value = json.loads(stdout, object_pairs_hook=unique_object)
+    except ValueError:
+        raise GateError("CLI output is not valid JSON") from None
+    require(isinstance(value, dict), "CLI result is not a JSON object")
+    if expected:
+        require(value.get("format") == "cabol-midnight-product-result" and value.get("version") == 1 and
+                value.get("ok") is False and value.get("error", {}).get("exitCode") == expected,
+                "Negative command did not return the expected error envelope")
+    return value
+
+
 class Acceptance:
     def __init__(self, args, *, mocked=False):
         self.args = args
         self.mocked = mocked  # Test injection only; not exposed by the CLI.
         self.start = time.monotonic()
-        self.report = {"format": FORMAT, "version": 1, "runId": str(uuid.uuid4()),
+        self.report = {"format": FORMAT, "version": REPORT_VERSION, "runId": str(uuid.uuid4()),
                        "mode": args.mode, "networkId": args.network, "status": "fail",
                        "evidenceKind": "mock-orchestration" if mocked else "installed-product",
                        "startedEpochSeconds": int(time.time()), "steps": [], "packages": {},
-                       "proofs": [], "transactions": [], "reads": [], "prerequisites": [], "artifacts": {}}
+                       "proofs": [], "transactions": [], "reads": [], "observations": [], "prerequisites": [], "artifacts": {}}
 
     def prepare(self):
         a = self.args
@@ -379,19 +416,23 @@ class Acceptance:
             self.report["prerequisites"].append({"mode": pair[0], "networkId": pair[1], "sha256": digest(path)})
         require(found == required, "Required earlier gate evidence missing")
 
-    def command(self, label, argv, *, expected=0, readonly=False, witness=None):
+    def command(self, label, argv, *, expected=0, readonly=False, witness=None, bare_address=False):
         a = self.args
         remaining = a.total_timeout - (time.monotonic() - self.start)
         require(remaining > 0, "Acceptance total deadline exceeded")
         seconds = min(a.command_timeout, max(1, math.ceil(remaining)))
         common = ["--profile", str(self.readonly if readonly else self.profile_path),
-                  "--network", a.network, "--state-dir", str(self.state), "--timeout", str(seconds), "--json"]
+                  "--network", a.network, "--state-dir", str(self.state), "--timeout", str(seconds)]
+        if not bare_address:
+            common.append("--json")
         if readonly:
             common += ["--witness-config", str(self.work / "unavailable-witness")]
         elif witness:
             common += ["--witness-config", str(Path(witness).resolve())]
         started = time.monotonic()
         row = {"step": label, "expectedExitCode": expected}
+        if argv[0] == "transaction":
+            row["operationId"] = checked_uuid(argv[1])
         self.report["steps"].append(row)
         print("acceptance: " + label + " started", flush=True)
         process = subprocess.Popen([str(self.binary), *argv, *common], cwd=self.work, env=self.env,
@@ -419,13 +460,7 @@ class Acceptance:
                     else:
                         selector.unregister(key.fileobj)
             row["exitCode"] = process.wait()
-            require(row["exitCode"] == expected, "Unexpected command exit code")
-            value = json.loads(stdout, object_pairs_hook=unique_object)
-            require(isinstance(value, dict), "CLI result is not a JSON object")
-            if expected:
-                require(value.get("format") == "cabol-midnight-product-result" and value.get("version") == 1 and
-                        value.get("ok") is False and value.get("error", {}).get("exitCode") == expected,
-                        "Negative command did not return the expected error envelope")
+            value = decode_command_output(stdout, row["exitCode"], expected, bare_address)
             row["passed"] = True
             return value
         finally:
@@ -455,7 +490,11 @@ class Acceptance:
             if suffix == "recompile":
                 require(result["packageDigest"] == self.report["packages"][family], "Repeat compilation changed package identity")
             self.report["packages"][family] = result["packageDigest"]
-        result = self.command(family + "-bundle-check", ["check", str(bundle)], readonly=True)
+        self.verify_bundle(family, bundle, family + "-bundle-check")
+        return bundle
+
+    def verify_bundle(self, family, bundle, label):
+        result = self.command(label, ["check", str(bundle)], readonly=True)
         self.check_bundle_report(result)
         require(result["packageDigest"] == digest(bundle / "manifest.json") == self.report["packages"][family], "Bundle manifest identity mismatch")
         manifest = load_json(bundle / "manifest.json")
@@ -471,9 +510,11 @@ class Acceptance:
                 require(isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9._-]{1,100}", value), "Missing compiler or executor version")
                 versions[component + key.title()] = value
         require(is_hex(manifest["executor"].get("digestSha256")), "Missing executor template digest")
-        self.report["artifacts"][family] = {**versions, "executorSha256": manifest["executor"]["digestSha256"],
+        identity = {**versions, "executorSha256": manifest["executor"]["digestSha256"],
             "publicProfileSha256": hashlib.sha256(json.dumps(pinned, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}
-        return bundle
+        require(family not in self.report["artifacts"] or self.report["artifacts"][family] == identity,
+                "Bundle artifact identity changed")
+        self.report["artifacts"][family] = identity
 
     @staticmethod
     def check_bundle_report(result):
@@ -525,10 +566,31 @@ class Acceptance:
             "verifierKeysCheckedByInstalledRead": True, "privateProvidersUnavailable": True})
         return {row["compactName"]: row["value"] for row in result["ledger"]}
 
+    def observe_board_deployment(self, address, operation_id):
+        first = None
+        for step, action in zip(OBSERVATION_STEPS, ("status", "resume", "resume")):
+            result = self.command(step, ["transaction", operation_id, action], readonly=True)
+            require(result.get("operationId") == operation_id, "Observed deployment operation ID changed")
+            if first is None:
+                self.confirmed("board", "deploy", result, address)
+                first = result
+            else:
+                require(json.dumps(result, sort_keys=True) == json.dumps(first, sort_keys=True),
+                        "Resume changed the complete deployment result")
+            receipt = self.report["transactions"][-1]
+            self.report["observations"].append({"step": step, "operationId": operation_id, "contractAddress": address,
+                "phase": "reconciled", "exitCode": 0, "privateProvidersUnavailable": True,
+                "receipt": {key: receipt[key] for key in ("status", "txId", "txHash", "blockHash", "blockHeight")}})
+
     def cycle(self, family, bundle):
         witness = self.args.witness_config if family == "board" else None
-        result = self.command(family + "-deploy", ["deploy", str(bundle)], witness=witness)
-        address = self.confirmed(family, "deploy", result)
+        result = self.command(family + "-deploy", ["deploy", str(bundle)], witness=witness, bare_address=family == "board")
+        if family == "board":
+            address = result
+            operation_id = checked_uuid(self.report["steps"][-1].get("operationId"))
+            self.observe_board_deployment(address, operation_id)
+        else:
+            address = self.confirmed(family, "deploy", result)
         description = self.command(family + "-describe", ["contract", address, "--describe"], readonly=True)
         require(description.get("packageDigest") == self.report["packages"][family] and
                 description.get("networkId") == self.args.network, "Describe identity mismatch")
@@ -547,7 +609,7 @@ class Acceptance:
             self.read(family, address, "board-initial", vacant)
             call("vacant-clear", "CLEAR-MESSAGE", expected=5)
             self.read(family, address, "board-after-vacant-rejection", vacant)
-            call("post", "POST-MESSAGE", ["HELLO FROM CABOL"])
+            call("post", "POST-MESSAGE", ["hex:" + occupied["current_message"]["hex"]])
             occupied = self.read(family, address, "board-posted", occupied)
             call("occupied-post", "POST-MESSAGE", ["ANOTHER MESSAGE"], expected=5)
             call("wrong-secret", "CLEAR-MESSAGE", expected=5, override=self.args.wrong_witness_config)
@@ -569,22 +631,41 @@ class Acceptance:
         self.prepare()
         self.prerequisites()
         bundles = {family: self.bundle(family) for family in ("board", "scalar")}
+        # Preservation failure is syntactic, before publication; native/tool
+        # interruption is covered separately by compiler lifecycle unit tests.
+        invalid = self.work / "invalid-rebuild.cabol"
+        invalid.write_text("THIS IS NOT A CABOL PROGRAM.\n")
+        self.command("scalar-failed-rebuild", ["compile", str(invalid), "-o", str(bundles["scalar"])], expected=2)
+        self.verify_bundle("scalar", bundles["scalar"], "scalar-preserved-check")
+        relocated = self.work / "scalar relocated $(literal) `path`"
+        shutil.copytree(bundles["scalar"], relocated)
+        self.verify_bundle("scalar", relocated, "scalar-relocated-check")
+        bundles["scalar"] = relocated
         if self.args.mode != "offline":
             empty = self.work / "empty-scenarios.json"
             write_json(empty, {"format": "cabol-midnight-proof-scenarios", "version": 1, "scenarios": []})
             self.command("empty-replay-rejected", ["check", str(bundles["scalar"]), "--prove", str(empty)], expected=2)
+            vacant = self.work / "vacant-clear-scenarios.json"
+            write_json(vacant, {"format": "cabol-midnight-proof-scenarios", "version": 1,
+                "scenarios": [{"privateState": {}, "calls": [{"entrypoint": "CLEAR-MESSAGE", "arguments": []}]}]})
+            self.command("board-vacant-replay-rejected", ["check", str(bundles["board"]), "--prove", str(vacant)],
+                         expected=5, witness=self.args.witness_config)
             for family, bundle in bundles.items():
                 self.replay(family, bundle)
+                self.verify_bundle(family, bundle, family + "-post-proof-check")
         if self.args.live:
             for family, bundle in bundles.items():
                 self.cycle(family, bundle)
-        # Corrupt only this run's throwaway generated scalar bundle, after all
-        # consumers finish. Never copy keys, repair artifacts or touch a registry.
-        executor = bundles["scalar"] / "contract/index.js"
+        # Explicit relocation/tamper fixtures are public copies, never a product
+        # repair. Keep both good originals and the relocated bundle for later SDK
+        # checks; corrupt only this separate negative fixture.
+        tampered = self.work / "scalar tamper $(literal) `path`"
+        shutil.copytree(bundles["scalar"], tampered)
+        executor = tampered / "contract/index.js"
         require(executor.is_file() and not executor.is_symlink(), "Missing generated executor")
         with executor.open("ab") as stream:
             stream.write(b"\n// acceptance tamper\n")
-        self.command("scalar-tamper", ["check", str(bundles["scalar"])], expected=3, readonly=True)
+        self.command("scalar-tamper", ["check", str(tampered)], expected=3, readonly=True)
 
     def run(self):
         output = Path(self.args.output).resolve()

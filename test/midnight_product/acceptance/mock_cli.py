@@ -53,6 +53,10 @@ def check(bundle):
             "artifactReady": True, "deploymentReady": True, "proofVerified": "not-requested", "chainOutcome": "not-requested"}
 if args[0] == "compile":
     bundle = Path(option("-o"))
+    if "invalid-rebuild" in args[1]:
+        if fault == "failed-rebuild-mutates":
+            (bundle / "contract/index.js").write_text("// tamper")
+        reject(2)
     (bundle / "contract").mkdir(parents=True, exist_ok=True)
     public_profile = {key: profile[key] for key in ("networkId", "runtime", "serializer", "zkir")}
     public_profile["serializer"].setdefault("revision", "b3551952593f44e82308ca4802bfb849453ea199")
@@ -71,7 +75,15 @@ if args[0] == "check":
     if "--prove" in args:
         if "empty-scenarios" in option("--prove"):
             reject(2)
+        if "vacant-clear-scenarios" in option("--prove"):
+            scenario = json.loads(Path(option("--prove")).read_text())
+            assert scenario["scenarios"][0]["calls"] == [{"entrypoint": "CLEAR-MESSAGE", "arguments": []}]
+            reject(5)
         family = json.loads((path / "manifest.json").read_text())["family"]
+        if family == "scalar":
+            assert "relocated" in path.name
+        if fault == "proof-mutates":
+            (path / "contract/index.js").write_text("// tamper")
         emit({"format": "cabol-midnight-proof-attestation", "version": 1,
               "proofVerified": fault != "bad-proof", "packageDigest": package(path), "networkId": network,
               "evidenceRef": str(uuid.uuid4()), "scenarioCount": 1, "proofCount": 2,
@@ -87,14 +99,33 @@ def confirmed(address):
         receipt.pop("blockHeight")
     operation_id = str(uuid.uuid4())
     print("Operation: " + operation_id, file=sys.stderr, flush=True)
-    emit({"phase": "pending" if fault == "pending" else "reconciled", "status": "success", "exitCode": 0,
-          "operationId": operation_id, "contractAddress": address, "txId": receipt["txId"], "receipt": receipt})
+    result = {"phase": "pending" if fault == "pending" else "reconciled", "status": "success", "exitCode": 0,
+              "operationId": operation_id, "contractAddress": address, "txId": receipt["txId"], "receipt": receipt}
+    (state / (operation_id + ".operation")).write_text(json.dumps(result))
+    if "--json" not in args:
+        if fault in ("pending", "bare-failure"):
+            sys.exit(7 if fault == "pending" else 6)
+        print("3" * 64 if fault == "bare-wrong-address" else address)
+        sys.exit(0)
+    emit(result)
 if args[0] == "deploy":
     bundle = Path(args[1])
     family = json.loads((bundle / "manifest.json").read_text())["family"]
+    assert ("--json" not in args) == (family == "board")
+    if family == "scalar":
+        assert "relocated" in bundle.name
     address = ("1" if family == "board" else "2") * 64
     (state / (address + ".mock")).write_text(json.dumps({"family": family, "packageDigest": package(bundle), "value": "0"}))
     confirmed(address)
+if args[0] == "transaction":
+    assert profile["endpoints"]["proofServer"] == "http://127.0.0.1:1"
+    assert not Path(profile["wallet"]["seedFile"]).exists()
+    assert not Path(profile["wallet"]["passwordFile"]).exists()
+    assert not Path(option("--witness-config")).exists()
+    result = json.loads((state / (args[1] + ".operation")).read_text())
+    if fault == "resume-mutates" and args[2] == "resume":
+        result["receipt"]["blockHeight"] += 1
+    emit(result)
 if args[0] == "contract":
     address = args[1]
     saved = state / (address + ".mock")
@@ -123,6 +154,7 @@ if args[0] == "contract":
     if entry == "POST-MESSAGE":
         if data["value"] == "1":
             reject(5)
+        assert args[3] == "hex:" + b"HELLO FROM CABOL".hex().ljust(128, "0")
         data["value"] = "1"
     elif entry == "CLEAR-MESSAGE":
         if data["value"] == "0" or "wrong-witness" in option("--witness-config"):

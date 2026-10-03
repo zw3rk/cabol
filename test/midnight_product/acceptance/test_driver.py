@@ -16,13 +16,14 @@ SPEC = importlib.util.spec_from_file_location("acceptance", ROOT / "scripts/test
 driver = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(driver)
 
-# Independent v1 protocol examples, held only in disposable validator tests.
+# Independent v2 report examples, held only in disposable validator tests.
 # These are not product attestations and are never passed to execute()/run().
 READS = {"board-initial": "board", "board-after-vacant-rejection": "board",
          "board-posted": "board", "board-after-rejections": "board", "board-cleared": "board",
          "board-after-unknown": "board", "scalar-initial": "scalar", "scalar-updated": "scalar",
          "scalar-after-rejection": "scalar"}
 OPERATIONS = [("board", "deploy"), ("board", "post"), ("board", "clear"), ("scalar", "deploy"), ("scalar", "set")]
+OBSERVATIONS = ("board-deploy-status", "board-deploy-resume-1", "board-deploy-resume-2")
 
 
 def gate_fixture(mode, network):
@@ -32,15 +33,16 @@ def gate_fixture(mode, network):
     steps = {family + "-" + suffix: 0 for family in ("board", "scalar")
              for suffix in ("source-check", "compile", "recompile", "bundle-check")}
     steps["scalar-tamper"] = 3
+    steps.update({"scalar-failed-rebuild": 2, "scalar-preserved-check": 0, "scalar-relocated-check": 0})
     packages = {"board": ("d" if network == "devnet" else "5") * 64,
                 "scalar": ("e" if network == "devnet" else "6") * 64}
     addresses = {"board": "1" * 64, "scalar": "2" * 64}
-    value = {"format": driver.FORMAT, "version": 1, "status": "pass", "runId": str(driver.uuid.uuid4()),
+    value = {"format": driver.FORMAT, "version": driver.REPORT_VERSION, "status": "pass", "runId": str(driver.uuid.uuid4()),
              "mode": mode, "networkId": network, "evidenceKind": "installed-product", "pins": pins,
              "installedCli": "/nix/store/fixture/bin/cabol", "installedCliSha256": "a" * 64,
              "sources": {"board": "b" * 64, "scalar": "c" * 64}, "packages": packages,
              "startedEpochSeconds": int(time.time()) - 1, "finishedEpochSeconds": int(time.time()), "elapsedSeconds": 1,
-             "proofs": [], "transactions": [], "reads": [], "prerequisites": [],
+             "proofs": [], "transactions": [], "reads": [], "observations": [], "prerequisites": [],
              "artifacts": {family: {"compilerName": "CABOL", "compilerVersion": "cabol-0.1.0",
                  "executorName": "test-executor", "executorVersion": "1", "executorSha256": "7" * 64,
                  "publicProfileSha256": ("8" if network == "devnet" else "9") * 64} for family in packages}}
@@ -50,6 +52,7 @@ def gate_fixture(mode, network):
     value["prerequisites"] = [{"mode": m, "networkId": n, "sha256": "a" * 64} for m, n in required[mode]]
     if mode != "offline":
         steps.update({"empty-replay-rejected": 2, "board-prove": 0, "scalar-prove": 0})
+        steps.update({"board-vacant-replay-rejected": 5, "board-post-proof-check": 0, "scalar-post-proof-check": 0})
         value["proofs"] = [{"family": family, "proofVerified": True, "packageDigest": packages[family],
                             "proofCount": 2 if family == "board" else 1, "scenarioCount": 1,
                             "circuits": ["post_message", "clear_message"] if family == "board" else ["set_counter"],
@@ -59,6 +62,7 @@ def gate_fixture(mode, network):
         steps.update({step: 0 for step in READS})
         steps.update({"board-describe": 0, "scalar-describe": 0, "board-vacant-clear": 5,
                       "board-occupied-post": 5, "board-wrong-secret": 5, "board-unknown-entry": 2, "scalar-bad-argument": 2})
+        steps.update({step: 0 for step in OBSERVATIONS})
         value["transactions"] = [{"family": f, "step": s, "status": "success", "blockHeight": i,
                                   "contractAddress": addresses[f], "packageDigest": packages[f],
                                   "operationId": str(driver.uuid.uuid4()), "txId": f"{i + 1:064x}",
@@ -71,10 +75,39 @@ def gate_fixture(mode, network):
                        "ownedProcessGroupStopped": True} for s, code in steps.items()]
     for receipt in value["transactions"]:
         next(row for row in value["steps"] if row["step"] == receipt["family"] + "-" + receipt["step"])["operationId"] = receipt["operationId"]
+    if value["transactions"]:
+        fixture_observations(value)
     return value
 
 
+def fixture_observations(report):
+    deployment = report["transactions"][0]
+    report["observations"] = [{"step": step, "operationId": deployment["operationId"],
+        "contractAddress": deployment["contractAddress"], "phase": "reconciled", "exitCode": 0,
+        "privateProvidersUnavailable": True,
+        "receipt": {key: deployment[key] for key in ("status", "txId", "txHash", "blockHash", "blockHeight")}} for step in OBSERVATIONS]
+    for row in report["steps"]:
+        if row["step"] in OBSERVATIONS:
+            row["operationId"] = deployment["operationId"]
+
+
 class PrerequisiteTests(unittest.TestCase):
+    def test_bare_deployment_output_and_failure_stdout(self):
+        address = "a" * 64
+        self.assertEqual(driver.decode_command_output((address + "\n").encode(), 0, 0, True), address)
+        for output in (address.encode(), (address + "\n\n").encode(), ("noise\n" + address + "\n").encode(),
+                       json.dumps({"contractAddress": address}).encode(), b"invalid\n"):
+            with self.subTest(output=output), self.assertRaises(driver.GateError):
+                driver.decode_command_output(output, 0, 0, True)
+        for code in (6, 7):
+            self.assertIsNone(driver.decode_command_output(b"", code, code, True))
+            with self.assertRaises(driver.GateError):
+                driver.decode_command_output((address + "\n").encode(), code, code, True)
+        error = {"format": "cabol-midnight-product-result", "version": 1, "ok": False, "error": {"exitCode": 2}}
+        self.assertEqual(driver.decode_command_output(json.dumps(error).encode(), 2, 2, False), error)
+        with self.assertRaises(driver.GateError):
+            driver.decode_command_output(b"", 2, 2, False)
+
     def accepts(self, reports, mode="preprod", network="preprod"):
         with tempfile.TemporaryDirectory(prefix="validator-only-") as tmp:
             paths = [Path(tmp) / str(i) for i in range(len(reports))]
@@ -124,12 +157,14 @@ class PrerequisiteTests(unittest.TestCase):
                 self.assertFalse(self.accepts(changed))
 
     def test_all_report_modes_and_protocol_allowed_equal_block_heights(self):
-        for mode, network, count in (("offline", "devnet", 9), ("replay", "preprod", 12),
-                                     ("devnet", "devnet", 33), ("preprod", "preprod", 33)):
+        for mode, network, count in (("offline", "devnet", 12), ("replay", "preprod", 18),
+                                     ("devnet", "devnet", 42), ("preprod", "preprod", 42)):
             report = gate_fixture(mode, network)
             for row in report["transactions"]:
                 row["blockHeight"] = 7  # Distinct transactions can share a block.
                 row["txHash"] = row["txId"]  # No protocol-required inequality within a receipt.
+            if report["transactions"]:
+                fixture_observations(report)
             with self.subTest(mode=mode):
                 self.assertEqual(len(report["steps"]), count)
                 driver.validate_gate_report(report)
@@ -137,7 +172,8 @@ class PrerequisiteTests(unittest.TestCase):
     def test_incomplete_identities_counts_modes_and_bindings_rejected(self):
         report = gate_fixture("preprod", "preprod")
         mutations = {
-            "unsupported-version": lambda r: r.update(version=2),
+            "unsupported-version": lambda r: r.update(version=driver.REPORT_VERSION + 1),
+            "historical-v1": lambda r: r.update(version=1),
             "boolean-version": lambda r: r.update(version=True),
             "wrong-network": lambda r: r.update(networkId="devnet"),
             "wrong-mode": lambda r: r.update(mode="offline"),
@@ -166,6 +202,10 @@ class PrerequisiteTests(unittest.TestCase):
             "unknown-step": lambda r: r["steps"].append(dict(r["steps"][0], step="unknown")),
             "boolean-exit": lambda r: r["steps"][0].update(exitCode=False),
             "missing-prerequisite-summary": lambda r: r["prerequisites"].pop(),
+            "missing-observation": lambda r: r["observations"].pop(),
+            "changed-observed-id": lambda r: r["observations"][0].update(operationId=str(driver.uuid.uuid4())),
+            "changed-observed-receipt": lambda r: r["observations"][0]["receipt"].update(blockHeight=9),
+            "observation-private-access": lambda r: r["observations"][0].update(privateProvidersUnavailable=False),
         }
         for field in report["artifacts"]["board"]:
             mutations["missing-artifact-" + field] = lambda r, key=field: r["artifacts"]["board"].pop(key)
@@ -254,18 +294,33 @@ class DriverTests(unittest.TestCase):
         self.assertIn("scalar-tamper", labels)
         self.assertFalse(any("deploy" in label or "prove" in label for label in labels))
         self.assertEqual(set(report["packages"]), {"board", "scalar"})
+        work = self.root / "state/acceptance" / report["runId"]
+        original = work / "scalar bundle $ literal"
+        relocated = work / "scalar relocated $(literal) `path`"
+        tampered = work / "scalar tamper $(literal) `path`"
+        self.assertEqual((original / "contract/index.js").read_bytes(), (relocated / "contract/index.js").read_bytes())
+        self.assertNotEqual((original / "contract/index.js").read_bytes(), (tampered / "contract/index.js").read_bytes())
+        self.assertEqual(driver.digest(original / "manifest.json"), driver.digest(relocated / "manifest.json"))
+        self.assertEqual(len(report["steps"]), 12)
 
     def test_replay_checks_both_proofs_without_submission(self):
         report = self.run_gate("replay")
         self.assertEqual(report["status"], "pass")
         self.assertEqual(len(report["proofs"]), 2)
         self.assertFalse(report["transactions"])
+        self.assertEqual(len(report["steps"]), 18)
+        work = self.root / "state/acceptance" / report["runId"]
+        for family in ("board", "scalar"):
+            self.assertEqual(driver.digest(work / (family + " bundle $ literal") / "manifest.json"), report["packages"][family])
 
     def test_live_same_generic_calls_and_ledger_assertions(self):
         report = self.run_gate("devnet")
         self.assertEqual(report["status"], "pass")
         self.assertEqual(len(report["transactions"]), 5)
         self.assertEqual(len(report["reads"]), 9)
+        self.assertEqual(len(report["steps"]), 42)
+        self.assertEqual(len(report["observations"]), 3)
+        self.assertEqual({row["operationId"] for row in report["observations"]}, {report["transactions"][0]["operationId"]})
         self.assertTrue(all(row["verifierKeysCheckedByInstalledRead"] for row in report["reads"]))
         labels = [step["step"] for step in report["steps"]]
         for label in ("board-vacant-clear", "board-occupied-post", "board-wrong-secret", "scalar-bad-argument"):
@@ -280,6 +335,27 @@ class DriverTests(unittest.TestCase):
     def test_rejects_unexpected_success_for_negative(self):
         report = self.run_gate("devnet", "negative-success")
         self.assertEqual(report["status"], "fail")
+
+    def test_bundle_preservation_and_observation_failures_are_rejected(self):
+        for mode, fault, reason in (
+                ("offline", "failed-rebuild-mutates", "Unexpected command exit code"),
+                ("replay", "proof-mutates", "Unexpected command exit code"),
+                ("devnet", "bare-wrong-address", "Transaction contract address mismatch"),
+                ("devnet", "resume-mutates", "Resume changed the complete deployment result")):
+            with self.subTest(fault=fault):
+                report = self.run_gate(mode, fault)
+                self.assertEqual(report["status"], "fail")
+                self.assertEqual(report["failure"], reason)
+
+    def test_bare_pending_and_failure_mock_stdout_stays_empty(self):
+        gate = driver.Acceptance(self.args, mocked=True)
+        gate.prepare()
+        bundle = gate.bundle("board")
+        for fault, code in (("pending", 7), ("bare-failure", 6)):
+            (self.binary.parent / "fault").write_text(fault)
+            result = gate.command("bare-negative-fixture", ["deploy", str(bundle)], expected=code,
+                                  witness=self.args.witness_config, bare_address=True)
+            self.assertIsNone(result)
 
     def test_no_raw_output_or_inherited_environment_in_evidence(self):
         with patch.dict(os.environ, {"CABOL_MIDNIGHT_RUNTIME_RUNNER": "private-needle", "NODE_OPTIONS": "private-needle"}):
