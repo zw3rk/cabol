@@ -9,13 +9,8 @@
   "previousGoalTurn": {
     "classification": "progress",
     "evidence": [
-      "Current combined compiler build, installed offline12, SDK6, source2 and walkthrough17 passes are archived with exact identities.",
-      "Both independently reproduced pipeline findings have committed paired fixes; fresh non-author Astra xhigh review is running.",
-      "Three task-owned devnet containers were freshly observed running healthy; no new live qualification claim.",
-      "Fresh current replay18 PASS80.243s with3proofs0transactions, productionv2validator accepted and rawreport archived.",
-      "Pipeline fix fresh independent ACCEPT;49Node+13Make and independentfault/order/load/epochprobes.",
-      "Combined candidate6b6c merged reviewed developerhelpers anddocs; native/runtime/input filesets byte-identical to currentcd9 qualifications.",
-      "Prepared controller measurement wrapper fresh independent ACCEPT with106pure/17staticchecks. Actualsecondmeasurement remains unstarted duecapacity; no preprod readiness claim."
+      "Prior turn: realcurrent09gd replay18PASS and pipeline+controllerwrapperindependentACCEPT, candidate6b merged with unchangedfilesets.",
+      "This turn: sourcecaptured678 integratedasa83 with original29pathsexact; inheritedregistrationloss verified and routedtoisolatedwriter."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -754,9 +749,22 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 87.1279296875,
+    "latestFiveMinuteLoad": 97.32177734375,
     "heavyRunning": false,
-    "nextHeavy": "Current installed devnet42, then serial source/mock/compatibility gates and accepted comparable preprod measurement. Check capacity immediately before each start.",
+    "nextHeavy": "After capacity: comparable accepted preprod runtime-only measurement; new a83-source native compiler and exact new prerequisite chain, source C07 now17/OX10, compatibility/legacy/property/full81 gates serially. No old compiler identity relabeling.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
+  },
+  "newCapturedIntegration": {
+    "status": "merged-source-preparation-not-qualified",
+    "candidate": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "original": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-second.json",
+    "recordSha256": "7a237ed46aafa5e737487bd0d53ae9705310d190bfdcd47dd70e4ce19dbfe4b0",
+    "compilerSourcePathsChanged": 12,
+    "newNativeRequired": true,
+    "runtimeUnchanged": true,
+    "readOnlyAgent": "/root/refresh_integration_source_second",
+    "registrationFixAgent": "/root/fix_adabasic_registration_preservation",
+    "registrationFixScope": "Dune registrations +newpairedguard only; no existing test assertion/source/API edits; fresh review required."
   }
 }
