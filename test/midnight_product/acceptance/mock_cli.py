@@ -7,6 +7,7 @@ import sys
 import time
 import uuid
 import subprocess
+import signal
 
 args = sys.argv[1:]
 fault_path = Path(sys.argv[0]).parent / "fault"
@@ -14,9 +15,18 @@ fault = fault_path.read_text() if fault_path.exists() else ""
 assert "CABOL_MIDNIGHT_RUNTIME_RUNNER" not in os.environ
 assert "NODE_OPTIONS" not in os.environ
 assert not any((p / ".git").exists() for p in (Path.cwd(), *Path.cwd().parents))
-if fault == "hang":
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+if fault in ("hang", "orphan"):
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"],
+                             start_new_session=fault == "hang")
     (Path.cwd() / "owned-child-pid").write_text(str(child.pid))
+    if fault == "hang":
+        def cleanup(_signum, _frame):
+            os.killpg(child.pid, signal.SIGKILL)
+            child.wait(timeout=2)
+            (Path.cwd() / "separate-session-cleaned").write_text("yes")
+            sys.exit(143)
+        signal.signal(signal.SIGTERM, cleanup)
+    print("Operation: 11111111-1111-4111-8111-111111111111", file=sys.stderr, flush=True)
     time.sleep(20)
 if fault == "duplicate-json":
     print('{"sourceChecked":true,"sourceChecked":false}')

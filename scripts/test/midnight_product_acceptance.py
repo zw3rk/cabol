@@ -78,6 +78,34 @@ def checked_uuid(value):
     return value
 
 
+def stop_owned_process(process):
+    """Let the installed CLI clean up the separate sessions it owns first.
+
+    The driver owns only the CLI process group. It must not enumerate or signal
+    unrelated descendants. The compiler/bridge owns its tool/runtime sessions.
+    """
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            pass
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    process.wait(timeout=2)
+    deadline = time.monotonic() + 1
+    while True:
+        try:
+            os.killpg(process.pid, 0)
+        except ProcessLookupError:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.02)
+
+
 def assert_ledger(rows, expected):
     require(isinstance(rows, list), "Missing public ledger")
     fields = {}
@@ -306,13 +334,9 @@ class Acceptance:
             row["passed"] = True
             return value
         finally:
-            # Kill only the invocation's process group, including orphaned SDK
-            # pollers. Keep application state and recovery journals untouched.
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            process.wait(timeout=5)
+            # The CLI has its own bridge/tool cleanup handlers. SIGTERM it and
+            # allow those handlers to run before the bounded group fallback.
+            stopped = stop_owned_process(process)
             selector.close()
             process.stdout.close()
             process.stderr.close()
@@ -320,8 +344,9 @@ class Acceptance:
             if ids:
                 row["operationId"] = ids[-1].decode("ascii")
             row["elapsedSeconds"] = round(time.monotonic() - started, 3)
-            row["ownedProcessGroupStopped"] = True
+            row["ownedProcessGroupStopped"] = stopped
             print("acceptance: " + label + (" passed" if row.get("passed") else " failed"), flush=True)
+            require(stopped, "Owned CLI process group did not stop within cleanup deadline")
 
     def bundle(self, family):
         bundle = self.work / (family + " bundle $ literal")

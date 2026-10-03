@@ -108,10 +108,23 @@ class DriverTests(unittest.TestCase):
         self.assertEqual(report["status"], "fail")
         self.assertIn("deadline", report["failure"])
         self.assertLess(report["elapsedSeconds"], 5)
+        self.assertTrue(report["steps"][0]["ownedProcessGroupStopped"])
+        self.assertEqual(report["steps"][0]["operationId"], "11111111-1111-4111-8111-111111111111")
         child_file = next((self.root / "state/acceptance").glob("*/owned-child-pid"))
+        self.assertEqual(child_file.with_name("separate-session-cleaned").read_text(), "yes")
         status = subprocess.run(["/bin/ps", "-o", "stat=", "-p", child_file.read_text()],
                                 capture_output=True, text=True, timeout=2).stdout.strip()
         self.assertTrue(not status or status.startswith("Z"), "Owned child survived its gate deadline")
+
+    def test_timeout_also_stops_same_group_orphan(self):
+        self.args.command_timeout = 1
+        report = self.run_gate(fault="orphan")
+        self.assertEqual(report["status"], "fail")
+        self.assertTrue(report["steps"][0]["ownedProcessGroupStopped"])
+        child_file = next((self.root / "state/acceptance").glob("*/owned-child-pid"))
+        status = subprocess.run(["/bin/ps", "-o", "stat=", "-p", child_file.read_text()],
+                                capture_output=True, text=True, timeout=2).stdout.strip()
+        self.assertTrue(not status or status.startswith("Z"), "Owned orphan survived its gate deadline")
 
     def test_install_path_and_live_opt_in_fail_before_subprocess(self):
         self.args.installed_cli = str(ROOT / "_build/default/src/cabol.exe")
