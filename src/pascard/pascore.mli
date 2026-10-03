@@ -153,11 +153,15 @@ type pkh_constant = {
     [Bytes_datum] keeps the Datum field spelling; family residuals map that
     name to a Constr index from the declared record's field order.
     [Bytes_redeemer_field] (R-P, 2026-10-03) reads that zero-based field
-    index of the redeemer Constr at run time, decoded as bytes. *)
+    index of the redeemer Constr at run time, decoded as bytes.
+    [Bytes_own_hash] (I-P, 2026-10-03) is the running script's own
+    credential payload, derived from the transaction context at run time
+    (spending ScriptInfo TxOutRef resolved against TxInfo inputs). *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
   | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
+  | Bytes_own_hash of Surface_ast.span
 
 type int_operand =
   | Int_lit of Z.t
@@ -244,6 +248,14 @@ type v2_predicate =
       symbol : bytes_operand;
       token : bytes_operand;
       bound : int_operand;
+      span : Surface_ast.span;
+    }
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality — bytewise
+     equality of the running script's own credential payload against a
+     declared credential operand. Lowering lives in [Value_predicates]. *)
+  | V2_own_hash_is of {
+      context : binding;
+      expected : bytes_operand;
       span : Surface_ast.span;
     }
 

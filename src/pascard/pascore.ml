@@ -239,6 +239,11 @@ type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
   | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
+  (** I-P lane (gap-closure 2026-10-03): the running script's own
+      credential payload, derived from the transaction context at run time
+      (spending ScriptInfo TxOutRef resolved against TxInfo inputs). The
+      span locates the [Ctx.OwnHash] read for diagnostics. *)
+  | Bytes_own_hash of Surface_ast.span
 
 type int_operand =
   | Int_lit of Z.t
@@ -324,12 +329,21 @@ type v2_predicate =
       bound : int_operand;
       span : Surface_ast.span;
     }
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality — bytewise
+     equality of the running script's own credential payload against a
+     declared credential operand. *)
+  | V2_own_hash_is of {
+      context : binding;
+      expected : bytes_operand;
+      span : Surface_ast.span;
+    }
 
 let equal_bytes_operand a b =
   match a, b with
   | Bytes_lit (a, _), Bytes_lit (b, _) -> String.equal a b
   | Bytes_datum a, Bytes_datum b -> String.equal a b
   | Bytes_redeemer_field a, Bytes_redeemer_field b -> a.index = b.index
+  | Bytes_own_hash _, Bytes_own_hash _ -> true
   | _ -> false
 
 let equal_int_operand a b =
@@ -510,6 +524,9 @@ let rec equal_v2_semantic a b =
                  && equal_bytes_operand a.symbol b.symbol
                  && equal_bytes_operand a.token b.token
                  && equal_int_operand a.bound b.bound
+             | V2_own_hash_is a, V2_own_hash_is b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.expected b.expected
              | _ -> false)
          | V2_case a, V2_case b ->
              equal_expr a.scrutinee b.scrutinee
@@ -582,6 +599,9 @@ and equal_v2_statement a b =
           && equal_bytes_operand a.symbol b.symbol
           && equal_bytes_operand a.token b.token
           && equal_int_operand a.bound b.bound
+      | V2_own_hash_is a, V2_own_hash_is b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.expected b.expected
       | _ -> false)
   | V2_case a, V2_case b ->
       equal_expr a.scrutinee b.scrutinee

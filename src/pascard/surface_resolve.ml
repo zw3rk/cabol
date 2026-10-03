@@ -255,7 +255,10 @@ let resolve_expr nominal_declarations scope = function
      the other non-expression shapes. *)
   | S.Redeemer_int_field { span; _ }
   | S.Redeemer_bytes_field { span; _ }
-  | S.Redeemer_tag { span; _ } ->
+  | S.Redeemer_tag { span; _ }
+  (* I-P own-credential reads are canonical-v2 operands too (same
+     script-record posture as the R-P reads). *)
+  | S.Own_hash_ref { span; _ } ->
       (fallback_expr span, [])
   | S.Identifier identifier -> (
       match find_binding identifier.S.spelling scope with
@@ -1343,6 +1346,13 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           | Some index -> index
           | None -> 0 in
         P.Bytes_redeemer_field { index; index_span }
+    (* I-P lane (gap-closure 2026-10-03): [Ctx.OwnHash] — the running
+       script's own credential payload as a bytes operand. The dotted path
+       names its context binding like every other context read, so a wrong
+       context spelling is a located diagnostic on the read. *)
+    | S.Own_hash_ref { context; _ } ->
+        ignore (expect_context context);
+        P.Bytes_own_hash (S.span_of_expr expr)
     | S.Redeemer_int_field { span = read_span; _ } ->
         add "PASC-P5-E005" read_span
           "Context.Redeemer.IntField(n) reads an Integer — bytes slots take \
@@ -1424,6 +1434,11 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     | S.Datum_field_ref { field; _ } ->
         ignore (find_record_field field);
         P.Bytes_datum field.S.spelling
+    | S.Own_hash_ref { span = read_span; _ } ->
+        add "PASC-P5-E005" read_span
+          "Ctx.OwnHash names the running script's own credential, not a \
+           Sha256 digest — the digest operand is the expected hash bytes";
+        P.Bytes_lit ("", read_span)
     | S.Redeemer_bytes_field { span = read_span; _ }
     | S.Redeemer_int_field { span = read_span; _ }
     | S.Redeemer_tag { span = read_span; _ } ->
@@ -1542,6 +1557,12 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                       (the only evidenced byte field type on this surface)"
                      field.S.spelling (v2_type_name declared.S.typ));
                 P.Bytes_datum field.S.spelling))
+    (* I-P lane (gap-closure 2026-10-03): [Ctx.OwnHash] as an asset-bytes
+       operand — the role-token spelling (a mint/policy key equal to the
+       running script's own credential). *)
+    | S.Own_hash_ref { context; _ } ->
+        ignore (expect_context context);
+        P.Bytes_own_hash (S.span_of_expr expr)
     | _ ->
         add "PASC-P5-E005" use_span
           (Printf.sprintf
@@ -1712,6 +1733,14 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
             symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
             token = expect_asset_bytes_operand ~label:"token name" token;
             bound = bound_value; span }
+    (* I-P lane (gap-closure 2026-10-03): own-credential equality. The
+       expected credential is an ordinary bytes operand (datum field /
+       const / quoted hex literal); the own side is derived from the
+       transaction context at run time. *)
+    | S.V2_own_hash_is { context; expected; span; _ } ->
+        P.V2_own_hash_is
+          { context = expect_context context;
+            expected = expect_bytes_operand expected; span }
   in
   let fallback_action =
     { P.id = -1; spelling = "<unknown-action>"; constructors = [];

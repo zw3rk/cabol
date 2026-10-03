@@ -114,6 +114,16 @@ type expr =
       context : ident;
       span : span;
     }
+  (** I-P lane (gap-closure 2026-10-03): the running script's own
+      credential payload, read from the transaction context — the spending
+      ScriptInfo's TxOutRef resolved against TxInfo inputs, then the
+      address credential's script-hash bytes. Dotted [Ctx.OwnHash]; usable
+      as a bytes predicate operand. Identity comes from the context only —
+      never a literal, never a label hash. *)
+  | Own_hash_ref of {
+      context : ident;
+      span : span;
+    }
 
 type requirement =
   | Signed_by of {
@@ -327,6 +337,15 @@ type v2_requirement =
       bound : expr;
       span : span;
     }
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality. Bytewise
+     equality of the running script's own credential payload (context
+     derived) against a declared credential operand — datum field, const,
+     or literal (role-token / "is this output at MY script" policies). *)
+  | V2_own_hash_is of {
+      context : ident;
+      expected : expr;
+      span : span;
+    }
 
 type v2_case_arm = {
   label : ident;
@@ -389,6 +408,7 @@ let span_of_expr = function
   | Redeemer_int_field { span; _ }
   | Redeemer_bytes_field { span; _ }
   | Redeemer_tag { span; _ } -> span
+  | Own_hash_ref { span; _ } -> span
 
 let span_of_requirement = function
   | Signed_by { span; _ }

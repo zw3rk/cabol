@@ -38,6 +38,7 @@ let with_context_origins ?context_var ~filename ~source term =
     | S.V2_output_pays_lovelace_at_least p -> p.context
     | S.V2_mints_asset_at_least p -> p.context
     | S.V2_spends_asset_at_least p -> p.context
+    | S.V2_own_hash_is p -> p.context
   in
   let rec occurrences = function
     | S.V2_accept _ | S.V2_call _ -> []

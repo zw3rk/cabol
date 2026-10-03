@@ -422,7 +422,15 @@ let unsupported_redeemer ~(field : int option) : string =
 
 type bytes_term = B_lit of string | B_var of string
 
-let bytes_operand_term ~bytes_vars (op : P.bytes_operand) :
+(* I-P x V-P composition (2026-10-03): the own-credential operand resolves
+   to the prologue-decoded binder ([operands.own]); a value predicate
+   consuming it without the prologue is a scan/builder disagreement, not a
+   user error — refused fail-closed like the redeemer reads above. *)
+let unsupported_own_hash : string =
+  "the own-credential operand has no decoded binder (internal: the \
+   own-hash scan and the leg builder disagree)"
+
+let bytes_operand_term ~bytes_vars ~own (op : P.bytes_operand) :
     (bytes_term, string) result =
   match op with
   | P.Bytes_lit (value, _) -> Ok (B_lit value)
@@ -432,6 +440,10 @@ let bytes_operand_term ~bytes_vars (op : P.bytes_operand) :
       | None -> Error (Printf.sprintf "datum field %S was not decoded" field))
   | P.Bytes_redeemer_field { index; _ } ->
       Error (unsupported_redeemer ~field:(Some index))
+  | P.Bytes_own_hash _ -> (
+      match own with
+      | Some var -> Ok (B_var var)
+      | None -> Error unsupported_own_hash)
 
 let bytes_term_of b = function
   | B_lit value -> byts b value
@@ -578,7 +590,10 @@ let is_value_predicate = function
   | P.V2_asset_paid_to_at_least _
   | P.V2_output_pays_lovelace_at_least _
   | P.V2_mints_asset_at_least _
-  | P.V2_spends_asset_at_least _ -> true
+  | P.V2_spends_asset_at_least _
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality rides the
+     same flat-guard route and the same pascard-side residual builder. *)
+  | P.V2_own_hash_is _ -> true
   | _ -> false
 
 type scan =
@@ -788,17 +803,204 @@ let datum_prologue b ~context_var ~records ~bytes_fields ~int_fields ~reject
                             k ~bytes_vars ~int_vars)))))))))
 
 (* ------------------------------------------------------------------ *)
+(* Own-credential prologue (I-P lane, gap-closure 2026-10-03)          *)
+(* ------------------------------------------------------------------ *)
+
+(** The running script's own credential payload, derived from the
+    transaction context only (never a literal, never a label hash — the
+    FAM-2 family law): ScriptContext field 2 is the ScriptInfo; the
+    Spending arm (Constr 1 [TxOutRef; Maybe Datum]) carries the script's
+    own TxOutRef; that reference is resolved against TxInfo.inputs, and
+    the matched TxInInfo's TxOut address credential must be the Script
+    variant (tag 1) — its payload bytes are the own script hash.
+
+    Failure modes (all fail closed):
+    - wrong ScriptContext / ScriptInfo / TxInInfo / TxOut / Address
+      constructor tags, a PubKey (tag 0) credential where the running
+      script's own credential belongs, a credential tag outside 0/1, or a
+      second identically-keyed input (the backend duplicate law: a second
+      entry for the queried key is malformed, rejected rather than
+      merged) — ordinary rejects;
+    - an unresolved own reference (no input carries it) — ordinary reject;
+    - non-Constr / non-bytes / non-integer shapes error the UPLC builtin
+      (fail closed), the value lane's law. *)
+let own_hash_term b ~context_var ~reject (k : string -> C.term) : C.term =
+  let own_k = fresh b "owk" in
+  let own = fresh b "own" in
+  (* The inputs walk: state (xs, found, acc). [found] is the value lane's
+     cs-seen law — after a reference match the walk CONTINUES, so a second
+     identically-keyed input is examined and rejects instead of the first
+     match standing. *)
+  let params = [ fresh b "ows"; fresh b "owf"; fresh b "owh" ] in
+  let xs = List.nth params 0 in
+  let found = List.nth params 1 in
+  let acc = List.nth params 2 in
+  let null_k = fresh b "owl" in
+  let is_nil = fresh b "ownl" in
+  let head_k = fresh b "owhd" in
+  let txin = fresh b "owi" in
+  let tail_k = fresh b "owt" in
+  let rest = fresh b "owr" in
+  let loop_body ~self ~rid ~ridx =
+    let self_call rest' found' acc' =
+      (* [found'] and [acc'] are raw terms (the value_qty convention);
+         [rest'] is a variable name. *)
+      C.TApp (C.TVar self, [ v b rest'; found'; acc' ])
+    in
+    (* The resolved TxOut's credential decode: TxOut = Constr 0
+       [Address; Value; …]; Address = Constr 0 [Credential; Maybe
+       Staking]; the running script's own credential must be the Script
+       variant (tag 1) — its payload bytes are the own script hash. A
+       PubKey (tag 0) credential cannot be the running script's own
+       identity and rejects, as does a credential tag outside 0/1. *)
+    let decode_own ~out_d ~continue =
+      expect_constr b ~scrut:out_d ~tag:P3.TxOut.constr_tag ~reject
+        (fun out_fields ->
+          proj_field b ~fields:out_fields ~index:P3.TxOut.address
+            (fun addr_d ->
+              expect_constr b ~scrut:addr_d ~tag:0 ~reject
+                (fun addr_fields ->
+                  proj_field b ~fields:addr_fields ~index:0 (fun cred_d ->
+                    un_constr b ~scrut:cred_d (fun ctag cfields ->
+                      let cred_k = fresh b "owck" in
+                      let payload = fresh b "owp" in
+                      let eq0_k = fresh b "owc0" in
+                      let eq0 = fresh b "owc0v" in
+                      let eq1_k = fresh b "owc1" in
+                      let eq1 = fresh b "owc1v" in
+                      let script_branch () =
+                        proj_field b ~fields:cfields ~index:0 (fun cd ->
+                          un_bytes b ~d:cd (fun cb ->
+                            C.TContApp (cred_k, [ v b cb ])))
+                      in
+                      (* cred_k binds around the dispatch, so both tag
+                         branches can jump to it. *)
+                      C.TLetCont
+                        ( cred_k,
+                          [ payload ],
+                          continue (v b payload),
+                          C.TLetCont
+                            ( eq0_k,
+                              [ eq0 ],
+                              C.TIf (v b eq0, reject,
+                                C.TLetCont
+                                  ( eq1_k,
+                                    [ eq1 ],
+                                    C.TIf (v b eq1, script_branch (), reject),
+                                    C.TPrimApp (C.PEq,
+                                                [ v b ctag; i b 1 ], eq1_k))),
+                              C.TPrimApp (C.PEq, [ v b ctag; i b 0 ], eq0_k))
+                        ))))))
+    in
+    (* The reference match branch: a second identically-keyed input is a
+       malformed context — rejected, not merged (the value lane's
+       duplicate law). First match: decode the resolved output's script
+       credential and continue the walk carrying its payload. *)
+    let matched_branch ~in_fields =
+      C.TIf (v b found, reject,
+        proj_field b ~fields:in_fields ~index:1 (fun out_d ->
+          decode_own ~out_d
+            ~continue:(fun payload -> self_call rest (bool b true) payload)))
+    in
+    (* Per input: TxInInfo = Constr 0 [TxOutRef; TxOut]; TxOutRef =
+       Constr 0 [TxId bytes; Index int]. The reference matches when BOTH
+       the tx id (bytewise) and the index (integer) match the ScriptInfo
+       reference. *)
+    let ref_case =
+      expect_constr b ~scrut:txin ~tag:0 ~reject
+        (fun in_fields ->
+          proj_field b ~fields:in_fields ~index:0 (fun iref_d ->
+            un_constr b ~scrut:iref_d (fun _itag ifields ->
+              proj_field b ~fields:ifields ~index:0 (fun iid_d ->
+                proj_field b ~fields:ifields ~index:1 (fun iidx_d ->
+                  un_bytes b ~d:iid_d (fun iid ->
+                    un_int b ~d:iidx_d (fun iidx ->
+                      let on_mismatch =
+                        self_call rest (v b found) (v b acc)
+                      in
+                      let eq_idx_k = fresh b "owe2" in
+                      let eq_idx = fresh b "owe2v" in
+                      let index_gate =
+                        C.TLetCont
+                          ( eq_idx_k,
+                            [ eq_idx ],
+                            C.TIf (v b eq_idx,
+                              matched_branch ~in_fields,
+                              on_mismatch),
+                            C.TPrimApp (C.PEq,
+                                        [ v b iidx; v b ridx ], eq_idx_k))
+                      in
+                      let eq_id_k = fresh b "owe1" in
+                      let eq_id = fresh b "owe1v" in
+                      C.TLetCont
+                        ( eq_id_k,
+                          [ eq_id ],
+                          C.TIf (v b eq_id, index_gate, on_mismatch),
+                          C.TPrimApp (C.PEqualsByteString,
+                                      [ v b iid; v b rid ], eq_id_k))
+                    )))))))
+    in
+    lc b null_k [ is_nil ]
+      (C.TIf (v b is_nil,
+         (* Inputs exhausted: the decoded own payload escapes (no match
+            left [found] false — an unresolved own reference rejects). *)
+         C.TIf (v b found, C.TContApp (own_k, [ v b acc ]), reject),
+         lc b head_k [ txin ]
+           (lc b tail_k [ rest ] ref_case
+              (C.TPrimApp (C.PTailList, [ v b xs ], tail_k)))
+           (C.TPrimApp (C.PHeadList, [ v b xs ], head_k))))
+      (C.TPrimApp (C.PNullList, [ v b xs ], null_k))
+  in
+  C.TLetCont (own_k, [ own ], k own,
+    expect_constr b ~scrut:context_var
+      ~tag:0 (* ScriptContext = Constr 0 [TxInfo; Redeemer; ScriptInfo] *)
+      ~reject
+      (fun c_fields ->
+        proj_field b ~fields:c_fields
+          ~index:P3.ScriptContext.script_info_idx (fun si_d ->
+          expect_constr
+            b
+            ~scrut:si_d
+            ~tag:P3.ScriptInfo.spending_tag
+            (* Spending = Constr 1 [TxOutRef; Maybe Datum] *)
+            ~reject
+            (fun si_fields ->
+              proj_field b ~fields:si_fields
+                ~index:P3.ScriptInfo.Spending.tx_out_ref_idx (fun ref_d ->
+                un_constr b ~scrut:ref_d (fun _rtag rfields ->
+                  proj_field b ~fields:rfields ~index:0 (fun rid_d ->
+                  proj_field b ~fields:rfields ~index:1 (fun ridx_d ->
+                  un_bytes b ~d:rid_d (fun decoded_rid ->
+                  un_int b ~d:ridx_d (fun decoded_ridx ->
+                  txinfo_fields b ~context_var ~reject (fun ti_fields ->
+                  inputs_list b ~ti_fields (fun ins ->
+                  (* Initial walk state as bound variables: nothing found,
+                     no payload yet (never observed — [found] gates it). *)
+                  let init_found = fresh b "owf0" in
+                  let init_acc = fresh b "owh0" in
+                  C.TLet (init_found, bool b false,
+                  C.TLet (init_acc, byts b "",
+                    fix_term b ~params ~args:[ ins; init_found; init_acc ]
+                      ~body:(fun ~self ->
+                        loop_body ~self ~rid:decoded_rid
+                          ~ridx:decoded_ridx)))))))))))))))
+
+(* ------------------------------------------------------------------ *)
 (* Legs                                                                *)
 (* ------------------------------------------------------------------ *)
+
 
 type operands = {
   bytes_vars : (string * string) list;
   int_vars : (string * string) list;
+  (* I-P lane (gap-closure 2026-10-03): the prologue-decoded own-credential
+     binder, when the program uses the [Ctx.OwnHash] operand anywhere. *)
+  own : string option;
 }
 
 let operand_bytes _b ~span ~operands (op : P.bytes_operand) :
     (bytes_term, B.Diagnostic.t) result =
-  match bytes_operand_term ~bytes_vars:operands.bytes_vars op with
+  match bytes_operand_term ~bytes_vars:operands.bytes_vars ~own:operands.own op with
   | Ok term -> Ok term
   | Error message ->
       Error (located_diagnostic ~code:placement_code ~span ~message)
@@ -1145,6 +1347,9 @@ let datum_needs (body : (P.v2_predicate * S.span) list) :
            prologue — no datum slot. Their refusal is
            [check_datum_operands]'s, at check time. *)
         | P.Bytes_redeemer_field _ -> ()
+        (* I-P own-credential reads decode in the own-hash prologue — no
+           datum slot. *)
+        | P.Bytes_own_hash _ -> ()
       in
       let int_op = function
         | P.Int_lit _ -> ()
@@ -1174,9 +1379,34 @@ let datum_needs (body : (P.v2_predicate * S.span) list) :
           bytes_op symbol;
           bytes_op token;
           int_op bound
+      (* I-P lane (gap-closure 2026-10-03): OwnHashIs's expected operand is
+         an ordinary bytes operand (its datum fields ride the datum
+         prologue); the own side decodes in the own-hash prologue. *)
+      | P.V2_own_hash_is { expected; _ } -> bytes_op expected
       | _ -> ())
     body;
   (!bytes_fields, !int_fields)
+
+(** Whether any predicate consumes the [Ctx.OwnHash] operand — the
+    own-hash prologue decodes it once, into a single binder, exactly like
+    the datum prologue for datum fields. *)
+let predicate_uses_own_hash (pred : P.v2_predicate) : bool =
+  let bytes = function
+    | P.Bytes_own_hash _ -> true
+    | _ -> false
+  in
+  match pred with
+  | P.V2_output_pays_asset_at_least { party; symbol; token; _ } ->
+      bytes party || bytes symbol || bytes token
+  | P.V2_asset_paid_to_at_least { party; symbol; token; _ } ->
+      bytes party || bytes symbol || bytes token
+  | P.V2_output_pays_lovelace_at_least { party; _ } -> bytes party
+  | P.V2_mints_asset_at_least { symbol; token; _ } ->
+      bytes symbol || bytes token
+  | P.V2_spends_asset_at_least { symbol; token; _ } ->
+      bytes symbol || bytes token
+  | P.V2_own_hash_is { expected; _ } -> bytes expected
+  | _ -> false
 
 (** Every datum operand used by a leg must index into the declared datum
     record; a compile-time located diagnostic beats a runtime failure. *)
@@ -1195,6 +1425,9 @@ let check_datum_operands ~records (body : (P.v2_predicate * S.span) list) :
         | P.Bytes_redeemer_field { index; index_span; _ } ->
             [ located_diagnostic ~code:placement_code ~span:index_span
                 ~message:(unsupported_redeemer ~field:(Some index)) ]
+        (* I-P own-credential reads: the context binding was validated at
+           resolve time; the derivation itself fails closed at run time. *)
+        | P.Bytes_own_hash _ -> []
       in
       let check_int (op : P.int_operand) =
         match op with
@@ -1225,6 +1458,7 @@ let check_datum_operands ~records (body : (P.v2_predicate * S.span) list) :
           check_bytes symbol @ check_bytes token @ check_int bound
       | P.V2_spends_asset_at_least { symbol; token; bound; _ } ->
           check_bytes symbol @ check_bytes token @ check_int bound
+      | P.V2_own_hash_is { expected; _ } -> check_bytes expected
       | _ -> [])
     body
 
@@ -1244,6 +1478,7 @@ let pretty_predicate_name = function
   | P.V2_redeemer_sha256 _ -> "Sha256"
   | P.V2_authority_spent _ -> "AuthoritySpent"
   | P.V2_mints_exactly_one _ -> "MintsExactlyOne"
+  | P.V2_own_hash_is _ -> "OwnHashIs"
 
 exception Leg_error of B.Diagnostic.t
 
@@ -1308,6 +1543,26 @@ let leg_of_predicate b ~context_var ~operands ~success (pred, span) :
             "pascard-value: asset quantity across spent inputs is below \
              the bound (or a malformed ledger shape appeared)"
           ~success
+      in
+      term_of term)
+  | P.V2_own_hash_is { expected; _ } -> (
+      (* I-P lane (gap-closure 2026-10-03): bytewise equality of the
+         running script's own credential payload (derived by the prologue
+         walk from the transaction context) against the declared
+         credential operand. Equality is bytewise on the credential
+         payload; every malformed shape fails closed in the walk. *)
+      let* expected_term = operand_bytes b ~span ~operands expected in
+      let reject =
+        reject_t b
+          "pascard-identity: the running script's own credential is not \
+           the declared credential (or the spending context's own \
+           reference did not resolve to a script credential)"
+      in
+      let term =
+        own_hash_term b ~context_var ~reject (fun own ->
+          equals_bytes_term b ~left:own
+            ~right_term:(bytes_term_of b expected_term)
+            (fun eq -> C.TIf (v b eq, success, reject)))
       in
       term_of term)
   | other ->
@@ -1377,23 +1632,40 @@ let build_body b ~(program : P.v2_program) :
             | Ok term -> term
             | Error diagnostic -> raise (Leg_error diagnostic))
       in
-      if bytes_fields = [] && int_fields = [] then
-        (* No datum operands: no prologue, no Spending-datum decode. *)
-        (try
-           Ok (chain { bytes_vars = []; int_vars = [] } rejects)
-         with Leg_error d -> Error [ d ])
-      else
-        try
-          Ok
-            (datum_prologue b ~context_var ~records:program.P.records
-               ~bytes_fields ~int_fields
-               ~reject:
-                 (reject_t b
-                    "pascard-value: a datum operand could not be decoded \
-                     (missing or malformed field)")
-               (fun ~bytes_vars ~int_vars ->
-                 chain { bytes_vars; int_vars } rejects))
-        with Leg_error d -> Error [ d ]
+      (* I-P lane (gap-closure 2026-10-03): the own-credential operand
+         decodes once (own-hash prologue), then datum operands decode once
+         (datum prologue), then the legs chain. Programs without own-hash
+         operands keep the previous lowering shape byte for byte. *)
+      let own_needed =
+        List.exists (fun (pred, _) -> predicate_uses_own_hash pred) rejects
+      in
+      let finish ~bytes_vars ~int_vars ~own =
+        chain { bytes_vars; int_vars; own } rejects
+      in
+      let datum_stage ~own =
+        if bytes_fields = [] && int_fields = [] then
+          (* No datum operands: no prologue, no Spending-datum decode. *)
+          finish ~bytes_vars:[] ~int_vars:[] ~own
+        else
+          datum_prologue b ~context_var ~records:program.P.records
+            ~bytes_fields ~int_fields
+            ~reject:
+              (reject_t b
+                 "pascard-value: a datum operand could not be decoded \
+                  (missing or malformed field)")
+            (fun ~bytes_vars ~int_vars -> finish ~bytes_vars ~int_vars ~own)
+      in
+      let term =
+        if own_needed then
+          own_hash_term b ~context_var
+            ~reject:
+              (reject_t b
+                 "pascard-identity: the spending context's own reference \
+                  did not resolve to the running script's credential")
+            (fun own -> datum_stage ~own:(Some own))
+        else datum_stage ~own:None
+      in
+      (try Ok term with Leg_error d -> Error [ d ])
 
 (** Compile the value route: placement + purpose + datum-index checks,
     then CPS assembly, the S-02 purpose gate, and [compile_from_cps]

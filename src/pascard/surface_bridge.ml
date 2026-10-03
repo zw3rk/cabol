@@ -177,8 +177,28 @@ let v2_atom ~filename cursor =
                         end_pos = field.S.span.end_pos } },
                 rest2 )
           in
+          let field_is_own_hash =
+            match field_token.token with
+            | Parser.IDENT spelling ->
+                String.equal (String.lowercase_ascii spelling) "ownhash"
+            | _ -> false
+          in
           if String.equal (String.lowercase_ascii ident.S.spelling) "datum" then
             datum_ref ()
+          else if field_is_own_hash then
+            (* I-P lane (gap-closure 2026-10-03): [Ctx.OwnHash] — the
+               running script's own credential payload as a bytes operand.
+               The context binding itself is validated at resolve time
+               ([expect_context]); the derivation walks the transaction
+               context, never a literal or label hash. *)
+            Ok
+              ( S.Own_hash_ref
+                  { context = ident;
+                    span =
+                      { S.filename = ident.S.span.filename;
+                        start_pos = ident.S.span.start_pos;
+                        end_pos = field_token.span.S.end_pos } },
+                rest2 )
           else if field_is_redeemer then
             (* R-P (2026-10-03): typed Constr redeemer reads usable as
                predicate operands — [Ctx.Redeemer.IntField(n)],
@@ -451,6 +471,37 @@ let v2_path3 ~filename cursor ~a ~b ~c =
 
 let v2_requirement ~filename cursor start_token =
   let* first, cursor = v2_take_ident ~filename ~what:"a requirement name" cursor in
+  (* I-P lane (gap-closure 2026-10-03): [Ctx.OwnHashIs(expected)] —
+     own-credential equality, parsed as a two-component dotted form so any
+     context binding spelling works (the context binding itself is
+     validated at resolve time). Checked before the three-component
+     context-path dispatch, which [Context.OwnHashIs] would otherwise
+     enter and mis-parse. *)
+  let own_hash_is_head = function
+    | { token = Parser.DOT; _ } ::
+      { token = Parser.IDENT spelling; _ } :: _ ->
+        String.equal (String.lowercase_ascii spelling) "ownhashis"
+    | _ -> false
+  in
+  if own_hash_is_head cursor then
+    let* _, cursor =
+      v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
+    in
+    let* _member, cursor =
+      v2_take_ident ~filename ~what:"OwnHashIs" cursor
+    in
+    let* _, cursor =
+      v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+    in
+    let* expected, cursor = v2_atom ~filename cursor in
+    let* close, cursor =
+      v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+    in
+    Ok
+      ( S.V2_own_hash_is
+          { context = first; expected; span = v2_span start_token close },
+        cursor )
+  else
   let lower = String.lowercase_ascii first.S.spelling in
   match lower with
   | "countunique" ->
