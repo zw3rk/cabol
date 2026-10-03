@@ -689,5 +689,17 @@
       "conditional": 2
     },
     "scope": "109 exactitems at originalcutoff. Latercurrentoffline12/SDK6/source2/walkthrough17 observations distinct; no retroactive acceptance."
+  },
+  "currentRealReplay": {
+    "status": "pass",
+    "candidate": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "steps": 18,
+    "elapsedSeconds": 80.243,
+    "terminalSession": 13210,
+    "exitCode": 0,
+    "transactions": 0,
+    "scope": "Real local proof verification for current combined-source compiler. No chain transaction, preprod/mainnet or later source identity qualification.",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-replay-qualification.json",
+    "sha256": "2282716716b98e49e47f9524a19638711a4cffedae85a0ac34fff4876712844c"
   }
 }
