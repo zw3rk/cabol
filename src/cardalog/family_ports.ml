@@ -3794,6 +3794,12 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
   let run checked =
     first_some
       [
+        (* R-L (gap-closure 2026-10-03): the constr_redeemer payload-clause
+           route claims its marked programs FIRST — the marker (a declared
+           constr_redeemer schema used by a clause) is unambiguous, and a
+           recognized program must be refused HERE (located) rather than
+           mismatch some FC* exact shape. *)
+        Constr_redeemer_head.try_compile ~filename ~source checked;
         try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
           checked;
         try_signer_count_exact ?output_file ?optimization ~filename ~source checked;
