@@ -125,3 +125,58 @@ let ()=temp(fun dir->
  let commented=publish "commented" ("/* formatting-only */\n"^plain^"\n/* trailing-formatting-only */\n") in
  check(identity standard.descriptor=identity commented.descriptor)"formatting-only input changed canonical package identity";
  print_endline "publication: parsed execution IR has stable canonical bytes and identity")
+
+let ()=
+ let abi,valid,invalid=pure_unit_variants() in
+ temp(fun dir->
+   List.iteri(fun i(_,exec)->ignore(lifecycle_ok(publish_fixture dir("valid-"^string_of_int i)abi exec));
+     ignore(checker_ok(Direct_package_check.check ~root:(Filename.concat dir("valid-"^string_of_int i)))))valid;
+   List.iteri(fun i(label,exec)->
+     let name="invalid-"^string_of_int i in
+     check(Result.is_error(publish_fixture dir name abi exec))(label^": publication accepted malformed IR");
+     check(not(Sys.file_exists(Filename.concat dir name)))(label^": malformed publication became visible"))invalid);
+ print_endline "runtime/termination publication: valid unit bodies accepted; invalid runtime and fallthrough refused before publication"
+
+exception Test_deadline
+let ()=temp(fun dir->
+ let old=Filename.concat dir "old" and fresh=Filename.concat dir "fresh" in
+ let destination=Filename.concat dir "bundle" and link=Filename.concat dir "publish" in
+ Unix.mkdir old 0o700;write(Filename.concat old "marker")"old";
+ Unix.mkdir fresh 0o700;write(Filename.concat fresh "marker")"new";
+ Unix.symlink "old" destination;Unix.symlink "fresh" link;
+ let published=ref false and delivered=ref false in
+ let previous_mask=Unix.sigprocmask Unix.SIG_UNBLOCK [Sys.sigalrm] in
+ let before=Unix.sigprocmask Unix.SIG_BLOCK [] in
+ let handler=Sys.signal Sys.sigalrm(Sys.Signal_handle(fun _->delivered:=true;raise Test_deadline)) in
+ Fun.protect ~finally:(fun()->ignore(Sys.signal Sys.sigalrm handler);ignore(Unix.sigprocmask Unix.SIG_SETMASK previous_mask)) (fun()->
+   (try
+     Fun.protect ~finally:(fun()->if not !published then remove fresh)(fun()->
+       Direct_lifecycle.with_publication_signals_blocked(fun()->
+         Unix.rename link destination;
+         (* Deterministic deadline at the rename/commit boundary. No timers,
+            other processes, or timing assumptions are needed. *)
+         Unix.kill(Unix.getpid())Sys.sigalrm;
+         Gc.minor();
+         check(not !delivered)"deadline delivered inside publication critical section";
+         published:=true));
+     failwith "pending deadline was not delivered when mask restored"
+    with Test_deadline->());
+   check !delivered "deadline signal was lost";
+   check !published "deadline interrupted publication before its commit flag";
+   check(read(Filename.concat destination "marker")="new")"deadline cleanup removed the published generation";
+   check(read(Filename.concat old "marker")="old")"deadline removed old generation";
+   check(Unix.sigprocmask Unix.SIG_BLOCK []=before)"deadline changed caller signal mask");
+ print_endline "publication: deadline signal deferred until rename and commit; complete generation preserved")
+
+let ()=temp(fun dir->
+ let old=Filename.concat dir "old" and fresh=Filename.concat dir "fresh" in
+ let destination=Filename.concat dir "bundle" and link=Filename.concat dir "publish" in
+ Unix.mkdir old 0o700;write(Filename.concat old "marker")"old";Unix.mkdir fresh 0o700;
+ Unix.symlink "old" destination;Unix.symlink "fresh" link;
+ let before=Unix.sigprocmask Unix.SIG_BLOCK [] in
+ (try Fun.protect ~finally:(fun()->remove fresh)(fun()->
+   Direct_lifecycle.with_publication_signals_blocked(fun()->raise Test_deadline)) with Test_deadline->());
+ check(read(Filename.concat destination "marker")="old")"pre-publication exception changed old package";
+ check(not(Sys.file_exists fresh))"pre-publication exception retained failed stage";
+ check(Unix.sigprocmask Unix.SIG_BLOCK []=before)"exception changed caller signal mask";
+ print_endline "publication: pre-rename exception preserves old generation and cleans failed stage")

@@ -38,6 +38,16 @@ let rec ensure_parent path=
    let parent=Filename.dirname path in
    if parent<>path then ensure_parent parent;
    try Unix.mkdir path 0o755 with Unix.Unix_error(Unix.EEXIST,_,_)->())
+let with_publication_signals_blocked action=
+ let previous=Unix.sigprocmask Unix.SIG_BLOCK [Sys.sigint;Sys.sigterm;Sys.sigalrm] in
+ (* Restoring the mask can deliver the caller's raising deadline handler. Keep
+    that exception intact; Fun.protect would wrap it in Finally_raised. *)
+ match action() with
+ | value->ignore(Unix.sigprocmask Unix.SIG_SETMASK previous);value
+ | exception error->
+   let trace=Printexc.get_raw_backtrace() in
+   ignore(Unix.sigprocmask Unix.SIG_SETMASK previous);
+   Printexc.raise_with_backtrace error trace
 let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sources
     ~(toolchain:Direct_toolchain.resolved) ~source_digest ~output_dir ()=guard(fun()->
  if String.length source_digest<>64 || not(String.for_all(function '0'..'9'|'a'..'f'->true|_->false)source_digest) then
@@ -119,9 +129,7 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
    Unix.symlink(Filename.basename stage)link;
    (* The sole publication point. Existing generation remains usable on every
       failure before rename, including interrupts and missing tool output. *)
-   let blocked=Unix.sigprocmask Unix.SIG_BLOCK [Sys.sigint;Sys.sigterm] in
-   Fun.protect ~finally:(fun()->ignore(Unix.sigprocmask Unix.SIG_SETMASK blocked))(fun()->
-     Unix.rename link dest;published:=true);
+   with_publication_signals_blocked(fun()->Unix.rename link dest;published:=true);
    sync_dir parent;
    {descriptor;compile_succeeded=true;artifact_ready=true;deployment_ready=provable<>[];proof_verified="not-requested";artifacts= !artifacts})))
 let compile ?on_diagnostic ~ir ~abi_text ~toolchain ~source_digest ~output_dir ()=

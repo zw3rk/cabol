@@ -17,3 +17,7 @@ val publish_prepared : ?on_diagnostic:(string -> unit) ->
 (** Internal lowered-artifact seam, also used by isolated lifecycle tests.
     Validates the same ABI/exec matrix and exact provable-circuit source set.
     [ir_sources] contains native serializer JSON, never prebuilt keys. *)
+
+val with_publication_signals_blocked : (unit -> 'a) -> 'a
+(** Internal publication critical section, exposed for deterministic signal
+    regression tests. Restores the caller's mask on success and exception. *)

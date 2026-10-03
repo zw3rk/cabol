@@ -75,6 +75,7 @@ let validate ~abi ~exec = try
   same (nn "abiSchemaVersion" abi) 3;
   if not(List.mem(ss "backendMode" abi)["direct-zkir";"official-direct-zkir"]) then fail "ABI backend is not direct ZKIR";
   same (ss "format" exec) "cabol-midnight-exec-ir"; same (nn "execIrVersion" exec) 1;
+  same (ss "runtime" (get "costModel" exec)) "@midnight-ntwrk/compact-runtime@0.16.0";
   same (ss "target" abi) "MIDNIGHT-ZKIR-V1"; same (ss "target" exec) "MIDNIGHT-ZKIR-V1";
   same (ss "contract" abi) (ss "contract" exec); name(ss "contract" exec);
   same (ss "compactContract" abi) (ss "compactContract" exec); name(ss "compactContract" exec);
@@ -220,7 +221,7 @@ let validate ~abi ~exec = try
           else flow (if yes_end then no else if no_end then yes else Names.inter yes no) rest
         | _->fail "Unsupported execution step" in
     let _,terminated=flow initial(ls "body" c) in
-    if return_type<>"[]" && not terminated then fail "Nonunit circuit can end without a return";
+    if not terminated then fail "Circuit can end without a return or rejection";
     same(List.sort_uniq String.compare !witnesses)
       (List.sort_uniq String.compare(List.map(ss "compactName")(ls "witnessCallbacks" boundary)));
     List.iter(fun w->let declared=find(ss "compactName" w)callbacks in

@@ -120,3 +120,19 @@ let ()=with_bundle(fun _ root _->
  bind_js(Direct_executor_template.render ~contract_name:"SCALAR-PUBLIC-RETURN" ~exec_ir_text:commented ~circuits);
  ignore(checker_ok(Direct_package_check.check ~root));
  print_endline "offline check: rehashed raw comments rejected; canonical regeneration accepted")
+
+let ()=
+ let abi,valid,invalid=pure_unit_variants() in
+ List.iter(fun(label,exec)->ignore(template_ok(Direct_executor_template.validate ~abi ~exec));
+   temp(fun dir->let result=lifecycle_ok(publish_fixture dir "bundle" abi exec) in
+     check(result.compile_succeeded && result.artifact_ready && not result.deployment_ready)(label^": invalid pure readiness");
+     ignore(checker_ok(Direct_package_check.check ~root:(Filename.concat dir "bundle")))))valid;
+ let ordinary=List.assoc "explicit unit return" valid in
+ let circuits=template_ok(Direct_executor_template.validate ~abi ~exec:ordinary) in
+ List.iter(fun(label,exec)->
+   check(Result.is_error(Direct_executor_template.validate ~abi ~exec))(label^": direct validation accepted malformed IR");
+   temp(fun dir->ignore(lifecycle_ok(publish_fixture dir "bundle" abi ordinary));
+     let root=Filename.concat dir "bundle" in
+     rebind_exec root ~circuits exec;
+     assert_bad root(label^": offline checker accepted rehashed malformed IR")))invalid;
+ print_endline "runtime/termination checker: valid unit terminals accepted; runtime mismatch and fallthrough rejected directly and after complete rehash"

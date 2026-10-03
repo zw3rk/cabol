@@ -49,3 +49,52 @@ let rehash root relative=
 let mutate_file root relative f=
  let p=Filename.concat root relative in write p(f(read p));rehash root relative
 let assert_bad root label=check(Result.is_error(Direct_package_check.check ~root))label
+
+let unit_fixture ()=
+ let source={|IDENTIFICATION DIVISION.
+CONTRACT-ID. UNIT-CHECK.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+    COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+PROCEDURE DIVISION.
+ENTRY-POINT DONE.
+    EXIT-CIRCUIT.
+END CONTRACT UNIT-CHECK.
+|} in
+ let program=Cabol_parser.Parse.parse_string_exn source in
+ let ir=Cabol_midnight.Midnight_ir.lower_program program in
+ let abi=Cabol_midnight.Backend.midnight_abi_json ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir in
+ abi,Cabol_midnight.Exec_ir_emit.to_yojson ir
+let pure_unit_variants ()=
+ let abi,exec=unit_fixture() in
+ let return=`Assoc["step",`String "return";"wire",`Null] in
+ let fail=`Assoc["step",`String "fail";"code",`String "EXPECTED";"reason",`String "test rejection"] in
+ let circuit=List.hd(list(get "circuits" exec)) in
+ let body steps=set "circuits"(`List[set "body"(`List steps)circuit])exec in
+ let branching yes no=
+   let descriptor=`Assoc["id",`String "condition-type";"kind",`String "boolean";"compactType",`String "Boolean"] in
+   let wire=`Assoc["id",`String "condition-wire";"type",`String "Boolean";"descriptor",`String "condition-type";
+     "role",`String "constant";"storage",`Null;"constant",`Assoc["kind",`String "boolean";"value",`Bool true]] in
+   let branch=`Assoc["step",`String "if";"conditionWire",`String "condition-wire";"then",`List yes;"else",`List no] in
+   exec|>set "descriptors"(`List(descriptor::list(get "descriptors" exec)))
+     |>set "circuits"(`List[circuit|>set "wires"(`List(wire::list(get "wires" circuit)))|>set "body"(`List[branch])]) in
+ let runtime=get "costModel" exec in
+ let runtime_variants=[
+   "missing cost model",`Assoc(List.remove_assoc "costModel"(obj exec));
+   "missing runtime",set "costModel"(`Assoc(List.remove_assoc "runtime"(obj runtime)))exec;
+   "wrong runtime version",set "costModel"(set "runtime"(`String "@midnight-ntwrk/compact-runtime@0.15.0")runtime)exec;
+   "wrong runtime package",set "costModel"(set "runtime"(`String "other-runtime@0.16.0")runtime)exec] in
+ abi,["explicit unit return",exec;"explicit failure",body[fail];"both branches terminate",branching[return][fail]],
+ runtime_variants@["empty unit body",body[];"unit branch falls through",branching[return][]]
+let publish_fixture dir name abi exec=
+ Direct_lifecycle.publish_prepared ~abi_text:(Yojson.Safe.to_string abi)
+   ~exec_ir_text:(Yojson.Safe.to_string exec) ~ir_sources:[] ~toolchain:(tool dir "good")
+   ~source_digest:(hash "pure-unit") ~output_dir:(Filename.concat dir name)()
+let rebind_exec root ~circuits exec=
+ let exec_ir_text=Direct_executor_template.canonical_exec_ir_text(Yojson.Safe.to_string exec) in
+ let js=Direct_executor_template.render ~contract_name:(str(get "contract" exec)) ~exec_ir_text ~circuits in
+ write(Filename.concat root "contract.midnight-exec.json")exec_ir_text;rehash root "contract.midnight-exec.json";
+ write(Filename.concat root "contract/index.js")js;rehash root "contract/index.js";
+ mutate_file root "compiler/contract-info.json"(fun text->Yojson.Safe.to_string(Yojson.Safe.from_string text
+   |>set "execIrDigestSha256"(`String(hash exec_ir_text))|>set "entrypointDigestSha256"(`String(hash js))))
