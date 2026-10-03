@@ -20,6 +20,10 @@ type unary_operator =
 type binary_operator =
   | Multiply
   | Divide
+  | Mod
+      (** Lane M-A: [a MOD b] — integer remainder with the sign of the divisor
+          (UPLC modInteger / Haskell [mod]). Soft keyword: only an operator in
+          multiplicative position. *)
   | Add
   | Subtract
   | Equal
@@ -91,6 +95,9 @@ type statement_node =
   | Accept
   | Reject of string
   | Assign of identifier * expr
+  | Compute of identifier * type_name * expr
+      (** Lane M-A: [COMPUTE Fee AS INT = …] — typed linear arithmetic
+          statement; the name binds as an immutable LET-kind local. *)
   | Sum_into of expr * identifier
   | If of expr * block * block
   | Select of expr * case_arm list * default_arm option

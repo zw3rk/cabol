@@ -7,7 +7,7 @@ let precedence (node : expr_node) =
   | Field_projection _ | Parenthesized _ ->
       6
   | Unary _ | Membership _ -> 5
-  | Binary ((Multiply | Divide), _, _) -> 4
+  | Binary ((Multiply | Divide | Mod), _, _) -> 4
   | Binary ((Add | Subtract), _, _) -> 3
   | Binary ((Equal | Not_equal | Less | Less_equal | Greater | Greater_equal), _, _) ->
       2
@@ -17,6 +17,7 @@ let precedence (node : expr_node) =
 let binary_operator = function
   | Multiply -> "*"
   | Divide -> "/"
+  | Mod -> "MOD"
   | Add -> "+"
   | Subtract -> "-"
   | Equal -> "="
@@ -181,6 +182,10 @@ and statement_lines level (statement : statement) =
   | Reject message -> [ indent level ("REJECT " ^ quote_string message) ]
   | Assign (name, value) ->
       [ indent level (name.spelling ^ " = " ^ expression value) ]
+  | Compute (name, type_name, value) ->
+      [ indent level
+          ("COMPUTE " ^ name.spelling ^ " AS " ^ type_name.spelling
+           ^ " = " ^ expression value) ]
   | Sum_into (value, name) ->
       [ indent level ("SUM " ^ expression value ^ " INTO " ^ name.spelling) ]
   | If (condition, then_block, else_block) ->

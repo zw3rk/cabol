@@ -23,6 +23,10 @@ let type_mismatch = "ABAS-E2206"
 let invalid_operator = "ABAS-E2207"
 let invalid_condition = "ABAS-E2208"
 let invalid_txid_literal = "ABAS-E2241"
+(* Lane M-A: a `/` or `MOD` whose divisor is the integer literal 0 can never
+   run — the runtime contract is a located fail-closed rejection, and a
+   literal-zero divisor is detectable now, so it is rejected at check time. *)
+let divide_by_zero_literal = "ABAS-E2262"
 let immutable_assignment = "ABAS-E2209"
 let second_assignment = "ABAS-E2248"
 let invalid_for_each_iterable = "ABAS-E2235"
@@ -142,6 +146,7 @@ let literal_expr resolver ?expected span = function
 let operator_name = function
   | Multiply -> "*"
   | Divide -> "/"
+  | Mod -> "MOD"
   | Add -> "+"
   | Subtract -> "-"
   | Equal -> "="
@@ -155,6 +160,7 @@ let operator_name = function
 let core_binary_operator = function
   | Multiply -> Basic_core.Multiply
   | Divide -> Basic_core.Divide
+  | Mod -> Basic_core.Mod
   | Add -> Basic_core.Add
   | Subtract -> Basic_core.Subtract
   | Equal -> Basic_core.Equal
@@ -393,8 +399,8 @@ let rec check_expr resolver
       (match
          match operator with
          | Equal | Not_equal -> check_equality_operands ()
-         | Multiply | Divide | Add | Subtract | Less | Less_equal | Greater
-         | Greater_equal | And | Or ->
+         | Multiply | Divide | Mod | Add | Subtract | Less | Less_equal
+         | Greater | Greater_equal | And | Or ->
              (match check_expr resolver ~functions environment assigned left,
                    check_expr resolver ~functions environment assigned right with
               | Error error, _ | _, Error error -> Error error
@@ -408,14 +414,33 @@ let rec check_expr resolver
                (Printf.sprintf "%s: %s" (operator_name operator) message)
            in
            (match operator with
-            | Add | Subtract | Multiply | Divide ->
+            | Add | Subtract | Multiply | Divide | Mod ->
                 if left.typ = Basic_core.Integer
-                   && right.typ = Basic_core.Integer then
-                  Ok
-                    (expr source.span Basic_core.Integer
-                       (Basic_core.Binary
-                          (core_binary_operator operator,
-                            left, right )))
+                   && right.typ = Basic_core.Integer then (
+                  (* Lane M-A division law: `/` and `MOD` by the literal 0
+                     reject at check time (located); a non-literal zero
+                     divisor rejects at runtime with the same contract. *)
+                  let rec literal_zero (operand : Basic_core.expr) =
+                    match operand.node with
+                    | Basic_core.Int value -> Z.sign value = 0
+                    | Basic_core.Parenthesized inner -> literal_zero inner
+                    | _ -> false
+                  in
+                  if (operator = Divide || operator = Mod)
+                     && literal_zero right then
+                    error_at right.span divide_by_zero_literal
+                      (Printf.sprintf
+                         "%s by the literal 0 can never succeed; use a \
+                          non-zero divisor (runtime rejects with the same \
+                          fail-closed contract)"
+                         (operator_name operator))
+                  else
+                    Ok
+                      (expr source.span Basic_core.Integer
+                         (Basic_core.Binary
+                            (core_binary_operator operator,
+                              left, right )))
+                )
                 else if operator = Add
                         && left.typ = Basic_core.Lovelace
                         && right.typ = Basic_core.Lovelace then
@@ -1257,6 +1282,51 @@ and check_statement resolver
   | Sum_into (_, _) ->
       error_at source.span "ABAS-A4G-SUM-OUTSIDE-LOOP"
         "SUM is only supported inside a live transaction-output loop"
+  (* Lane M-A: [COMPUTE Fee AS INT = expr] — a fresh immutable LET-kind
+     local bound to the checked initializer, whose type must equal the
+     declared one. (Core discipline: Bind carries Let/Const, Assign targets
+     Dim — COMPUTE binds at declaration, so it is a Let. Re-computation is a
+     second COMPUTE under a new name, in the language's linear style.) *)
+  | Compute (name, type_name, source_expression) ->
+      (match parse_type resolver type_name with
+       | Error error -> Error error
+       | Ok declared ->
+           (match
+              check_expr resolver ~functions environment assigned
+                ~expected:declared source_expression
+            with
+            | Error error -> Error error
+            | Ok value ->
+                if not (Basic_check_type.same_type declared value.typ) then
+                  error_at source_expression.span type_mismatch
+                    (Printf.sprintf "COMPUTE %s requires %s, got %s"
+                       name.spelling
+                       (Basic_core.typ_name declared)
+                       (Basic_core.typ_name value.typ))
+                else
+                  let binding =
+                    { Basic_core.declared_name = name.spelling; typ = declared;
+                      kind = Basic_core.Let; span = source.span }
+                  in
+                  (match
+                     add_binding environment scope_keys assigned binding
+                       name.span
+                   with
+                   | Error error -> Error error
+                   | Ok (environment, assigned) ->
+                       let name_key = key name.spelling in
+                       let checked, next_id =
+                         next_statement next_id source.span
+                           (Basic_core.Bind (binding, value))
+                       in
+                       Ok
+                         { statements = [ checked ]; environment;
+                           scope_keys = String_set.add name_key scope_keys;
+                           assigned = String_set.add name_key assigned;
+                           maybe_assigned =
+                             String_set.add name_key maybe_assigned;
+                           falls_through = true; next_id }))
+      )
   | Assign (name, source_expression) ->
       (match lookup_assigned_or_declared environment name with
        | Error error -> Error error

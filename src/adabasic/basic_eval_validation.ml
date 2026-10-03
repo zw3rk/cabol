@@ -317,7 +317,7 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
             let arithmetic =
               match operator with
               | Basic_core.Add | Basic_core.Subtract | Basic_core.Multiply
-              | Basic_core.Divide -> true
+              | Basic_core.Divide | Basic_core.Mod -> true
               | _ -> false
             in
             let ordering =
