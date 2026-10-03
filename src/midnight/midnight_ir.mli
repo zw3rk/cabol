@@ -2398,3 +2398,7 @@ val host_calls_of_statement :
 val validate_witness_signatures :
   declaration list -> circuit list -> diagnostic list
 val lower_program : Cabol_common.Ast.program -> t
+
+(** Refuse emitted-name collisions after group qualification; repeated uses of
+    one witness callback remain valid. *)
+val validate_compact_names : declaration list -> circuit list -> diagnostic list
