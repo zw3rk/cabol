@@ -23,13 +23,21 @@ let prefix_rest name =
 
 let unknown_module_message name =
   let rest = prefix_rest name in
-  (* Suggest known modules whose normalized name starts with the same
-     first three letters, else the first few known spellings; every
-     suggestion is a module that does resolve. *)
+  (* Suggest known modules that share the unknown name's first three
+     snake-case letters. Both sides are compared in snake form (the
+     unknown is camel->snaked and lowercased, the library side is its
+     snake_name), so a CamelCase unknown ("VestingDatumV2") and a
+     snake_case unknown ("vesting_datum_v2") behave alike. When no known
+     module shares the prefix, fall back to the first known spelling as a
+     pointer into the library; every suggestion is a module that does
+     resolve. *)
   let all = Family_datums.load () in
-  let key = String.sub (Family_datums.normalize rest) 0 (min 3 (String.length (Family_datums.normalize rest))) in
+  let unknown_snake =
+    String.lowercase_ascii (Family_datums.snake_of_camel rest) in
+  let key =
+    String.sub unknown_snake 0 (min 3 (String.length unknown_snake)) in
   let starts_key s =
-    let sn = s.snake_name in
+    let sn = String.lowercase_ascii s.snake_name in
     String.length sn >= 3 && String.sub sn 0 3 = key in
   let suggestions =
     match List.filter starts_key all with

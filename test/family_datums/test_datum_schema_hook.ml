@@ -192,6 +192,22 @@ let test_unknown_module_suggests_known_spelling _ =
     (try Str.search_forward (Str.regexp_string "datum-schema-") msg 0 >= 0
      with Not_found -> false)
 
+(* Round-2 review finding 1: the suggestion must be the near miss, not an
+   arbitrary known spelling. The unknown shares its leading snake-case
+   letters with exactly one known family (vesting_datum_v1 vs
+   vesting_datum_v2); both input spellings must reach it. *)
+let test_unknown_module_suggests_near_miss _ =
+  assert_located
+    ~needle:"datum-schema-vesting_datum_v1"
+    ~explain:"snake near-miss suggestion (vesting_datum_v2 -> vesting_datum_v1)"
+    (artifact "        CALL \"datum-schema-vesting_datum_v2\" RETURNING WS-TAG.")
+
+let test_unknown_module_suggests_near_miss_camel _ =
+  assert_located
+    ~needle:"datum-schema-vesting_datum_v1"
+    ~explain:"CamelCase near-miss suggestion (VestingDatumV2 -> vesting_datum_v1)"
+    (artifact "        CALL \"datum-schema-VestingDatumV2\" RETURNING WS-TAG.")
+
 let test_using_params_rejected_located _ =
   assert_located
     ~needle:"takes no USING params"
@@ -250,6 +266,10 @@ let () =
            "unknown module: located diagnostic" >:: test_unknown_module_located_diagnostic;
            "unknown module: suggests known spellings" >::
            test_unknown_module_suggests_known_spelling;
+           "unknown module: near-miss suggestion (snake)" >::
+           test_unknown_module_suggests_near_miss;
+           "unknown module: near-miss suggestion (CamelCase)" >::
+           test_unknown_module_suggests_near_miss_camel;
            "USING params: located diagnostic" >:: test_using_params_rejected_located;
            "missing RETURNING: located diagnostic" >::
            test_missing_returning_rejected_located;
