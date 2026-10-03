@@ -391,7 +391,11 @@ let execute ?context declarations function_index (validator : Basic_core.validat
                   | Ok (_, trace) ->
                       fail trace e.span malformed_core
                         "transaction validity deadline was not PosixTime"))
-        | Basic_core.Value_paid_to_at_least _ | Basic_core.Sha2_256_equals _ ->
+        | Basic_core.Value_paid_to_at_least _ | Basic_core.Sha2_256_equals _
+        | Basic_core.Outputs_pay_asset_at_least _
+        | Basic_core.Inputs_pay_asset_at_least _
+        | Basic_core.Mints_asset_at_least _
+        | Basic_core.Output_paid_any_asset _ ->
             fail trace e.span malformed_core
               "CONTEXT residual intrinsics are not evaluated by Basic_eval"
         | Basic_core.Transaction_outputs { max_outputs; _ } ->

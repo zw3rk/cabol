@@ -413,6 +413,215 @@ let compatibility_warnings_stay_nonblocking _ =
       in
       List.iter assert_warning [ "NAMING001"; "DATA004"; "PROC003"; "LINK002" ]
 
+(* FIX1 (GAPS 2026-10-03 pincer): MAP-OF destinations classify by
+   declared value type. Checker-level only — CPS/UPLC lowering of maps
+   is out of scope for this fix (CLI evidence lives in the dossier). *)
+let map_source ~contract statement =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-NUM PIC 9 VALUE 1.
+01 WS-ALPHA PIC X(2) VALUE "AB".
+01 WS-RAW USAGE DATA.
+01 KEY1 PIC 9 VALUE 1.
+01 INT-MAP MAP-OF BYTESTRING TO INTEGER.
+01 DATA-MAP MAP-OF BYTESTRING TO DATA.
+01 BYTE-MAP MAP-OF BYTESTRING TO BYTESTRING.
+
+PROCEDURE DIVISION.
+MAIN.
+    %s
+    ACCEPT.
+
+END CONTRACT %s.
+|}
+    contract statement contract
+
+let map_clean_cases =
+  [
+    ("map-integer-move-literal", "MOVE 1 TO INT-MAP(KEY1).");
+    ("map-integer-move-variable", "MOVE WS-NUM TO INT-MAP(KEY1).");
+    ("map-integer-add", "ADD 1 TO INT-MAP(KEY1).");
+    ("map-data-move-rawdata", "MOVE WS-RAW TO DATA-MAP(KEY1).");
+    ("map-bytestring-move-alpha", "MOVE WS-ALPHA TO BYTE-MAP(KEY1).");
+  ]
+
+let map_exact_cases =
+  [
+    (* DATA-map ADD is not TYPE001 (the pincer misclassification);
+       arithmetic on raw Data still refuses, precisely, as TYPE003 —
+       the backend agrees (MIDNIGHT-MAP-002 requires INTEGER maps
+       for arithmetic updates). *)
+    ( "map-data-add",
+      "ADD 1 TO DATA-MAP(KEY1).",
+      "TYPE003",
+      "ADD: operand is raw Plutus Data, expected numeric" );
+    (* The fix classifies, not silences: alpha into an INTEGER map
+       is still a mismatch, now with the correct polarity. *)
+    ( "map-integer-alpha-move",
+      "MOVE WS-ALPHA TO INT-MAP(KEY1).",
+      "TYPE003",
+      "MOVE: alphanumeric source to numeric destination" );
+  ]
+
+let assert_map_clean (name, statement) =
+  let filename = name ^ ".cabol" in
+  let text = map_source ~contract:(String.uppercase_ascii name) statement in
+  let program = parse ~filename text in
+  assert_equal ~printer:string_of_int
+    ~msg:(name ^ ": expected zero checker issues")
+    0
+    (List.length (Type_checker.check_program program))
+
+let assert_map_exact (name, statement, code, message) =
+  let filename = name ^ ".cabol" in
+  let text = map_source ~contract:(String.uppercase_ascii name) statement in
+  let program = parse ~filename text in
+  match Type_checker.check_program program with
+  | [ issue ] ->
+      assert_equal ~printer:(fun value -> value) code issue.w_code;
+      assert_equal ~printer:(fun value -> value) message issue.w_message;
+      assert_equal ~printer:string_of_int
+        (statement_line text statement)
+        issue.w_loc.line_start
+  | issues ->
+      assert_failure
+        (Printf.sprintf "%s: expected one issue, got %d" name
+           (List.length issues))
+
+(* FIX2 Track A: compact emission must refuse loudly when a
+   working-storage OCCURS table survives lowering as a scalar use
+   (DEMO v4b: SLOT(n) pre-assignments vanished, `slot[idx]` indexed a
+   scalar), while fully scalarized tables (static content folded out
+   of every statement) keep compiling byte-identically. CLI-level:
+   this module has no midnight library dependency and dune is frozen,
+   so both cases go through cabol.exe managed-mode compiles. *)
+let midnight_occurs_refusal_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R7-LEDGER-MAP-LOOP-V4B.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 IDX PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+01 KEY-TABLE.
+   05 SLOT PIC X(32) OCCURS 4 TIMES.
+LEDGER-STORAGE SECTION.
+01 COUNTER PIC 9.
+01 DATA-MAP MAP-OF BYTESTRING TO DATA.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PAYLOAD USAGE DATA.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PAYLOAD.
+    MOVE "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" TO SLOT(1).
+    MOVE "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" TO SLOT(2).
+    MOVE "cccccccccccccccccccccccccccccccc" TO SLOT(3).
+    MOVE "dddddddddddddddddddddddddddddddd" TO SLOT(4).
+    PERFORM VARYING IDX FROM 1 BY 1 UNTIL IDX > 4
+        ADD IDX TO TOTAL
+        MOVE PAYLOAD TO DATA-MAP(SLOT(IDX)) WITH DISCLOSURE
+    END-PERFORM.
+    MOVE TOTAL TO COUNTER WITH DISCLOSURE.
+    GOBACK RETURNING TOTAL.
+END CONTRACT R7-LEDGER-MAP-LOOP-V4B.
+|}
+
+let midnight_occurs_scalarized_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-DYNAMIC-OCCURS-RETURN-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    GOBACK RETURNING NUMS(INPUT-IDX).
+
+END CONTRACT PURE-DYNAMIC-OCCURS-RETURN-OFFICIAL.
+|}
+
+let midnight_occurs_refuses _ =
+  with_temp_tree "midnight-occurs-refusal" (fun root ->
+      let input = Filename.concat root "tracka-occurs-refusal.cabol" in
+      let outdir = Filename.concat root "refused" in
+      write_file input midnight_occurs_refusal_source;
+      let code, output =
+        run_cli
+          [
+            "compile";
+            "--midnight-backend";
+            "compact-managed-zkir";
+            input;
+            "-o";
+            outdir;
+          ]
+      in
+      assert_equal ~printer:string_of_int ~msg:("refusal exit: " ^ output) 1
+        code;
+      assert_bool ("refusal missing code: " ^ output)
+        (contains output "MIDNIGHT-WORKING-OCCURS-UNSUPPORTED");
+      assert_bool ("refusal missing item name: " ^ output)
+        (contains output "SLOT");
+      assert_bool ("refusal missing exact location: " ^ output)
+        (contains output (Printf.sprintf "%s:11:6" input));
+      assert_bool "refusal must not emit contract.compact"
+        (not (Sys.file_exists (Filename.concat outdir "contract.compact"))))
+
+let midnight_occurs_scalarized_still_compiles _ =
+  with_temp_tree "midnight-occurs-scalarized" (fun root ->
+      let input = Filename.concat root "tracka-occurs-scalarized.cabol" in
+      let outdir = Filename.concat root "accepted" in
+      write_file input midnight_occurs_scalarized_source;
+      let code, output =
+        run_cli
+          [
+            "compile";
+            "--midnight-backend";
+            "compact-managed-zkir";
+            input;
+            "-o";
+            outdir;
+          ]
+      in
+      assert_equal ~printer:string_of_int ~msg:("scalarized exit: " ^ output) 0
+        code;
+      let compact_file = Filename.concat outdir "contract.compact" in
+      assert_bool "scalarized compile must emit contract.compact"
+        (Sys.file_exists compact_file);
+      let channel = open_in compact_file in
+      let compact =
+        Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+            read_all channel)
+      in
+      (* Static table content folds to a conditional over the literals;
+         the table name itself must not leak as a scalar. *)
+      assert_bool ("scalarized compact lost conditional: " ^ compact)
+        (contains compact "(input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13))");
+      assert_bool ("scalarized compact leaks table name: " ^ compact)
+        (not (contains compact "nums")))
+
 let suite =
   "OX-D03 fail-closed type boundary"
   >::: [
@@ -426,6 +635,13 @@ let suite =
          "LSP diagnostics and compile" >:: lsp_boundaries;
          "compatibility warnings stay nonblocking"
          >:: compatibility_warnings_stay_nonblocking;
+         ( "map-of destinations classify by value type"
+         >:: fun _ -> List.iter assert_map_clean map_clean_cases );
+         ( "map-of mismatches refuse precisely"
+         >:: fun _ -> List.iter assert_map_exact map_exact_cases );
+         "midnight working-occurs refuses loudly" >:: midnight_occurs_refuses;
+         "midnight scalarized occurs still compiles"
+         >:: midnight_occurs_scalarized_still_compiles;
        ]
 
 let () = run_test_tt_main suite

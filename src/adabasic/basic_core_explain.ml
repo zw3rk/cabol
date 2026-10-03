@@ -61,6 +61,8 @@ let precedence (node : Basic_core.expr_node) =
   | Transaction_mints_exactly_one
   | Transaction_validity_starts_after _
   | Value_paid_to_at_least _ | Sha2_256_equals _
+  | Outputs_pay_asset_at_least _ | Inputs_pay_asset_at_least _
+  | Mints_asset_at_least _ | Output_paid_any_asset _
   | Transaction_outputs _ | Call _ | Field_projection _ | Parenthesized _ ->
       6
   | Unary _ -> 5
@@ -130,6 +132,19 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
     | Sha2_256_equals { preimage; digest } ->
         Printf.sprintf "SHA2_256_EQ(%s, %s)" (expression preimage)
           (expression digest)
+    | Outputs_pay_asset_at_least { beneficiary; policy; name; bound } ->
+        Printf.sprintf "OUTPUTS_PAY_ASSET_AT_LEAST(%s, %s, %s, %s)"
+          (expression beneficiary) (expression policy) (expression name)
+          (expression bound)
+    | Inputs_pay_asset_at_least { policy; name; bound } ->
+        Printf.sprintf "INPUTS_PAY_ASSET_AT_LEAST(%s, %s, %s)"
+          (expression policy) (expression name) (expression bound)
+    | Mints_asset_at_least { policy; name; bound } ->
+        Printf.sprintf "MINTS_ASSET_AT_LEAST(%s, %s, %s)" (expression policy)
+          (expression name) (expression bound)
+    | Output_paid_any_asset { beneficiary; policy; name } ->
+        Printf.sprintf "OUTPUT_PAID_ANY_ASSET(%s, %s, %s)"
+          (expression beneficiary) (expression policy) (expression name)
     | Transaction_outputs { max_outputs; _ } ->
         Printf.sprintf "TRANSACTION OUTPUTS UP TO %s" (Z.to_string max_outputs)
     | Call (signature, arguments) ->

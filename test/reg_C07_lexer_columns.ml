@@ -448,6 +448,216 @@ let test_no_trailing_comment _ =
   | Ok _ -> assert_failure "trailing '*' must not lex as a comment"
   | Error _ -> ()
 
+(* ---- FIX2 Track B (2026-10-03): OCCURS on the ZK-storage shorthand ---- *)
+(* `OCCURS n TIMES` after OCTET-VECTOR LENGTH N / ZK-FIELD-ELEMENT used to
+   die with a generic CABOL-SYNTAX-ERROR. The construct is still rejected
+   (ledger-storage tables have no backend lowering) but now with a named,
+   located diagnostic: PARSE-038 names the item, points at the OCCURS
+   clause, and says why. *)
+
+let midnight_zk_program section entries =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. FIX2-TRACKB.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+%s
+%s
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK.
+END CONTRACT FIX2-TRACKB.
+|}
+    section entries
+
+(* 1-based line / 0-based column of the first occurrence of [needle]. *)
+let location_of source needle =
+  let n = String.length needle in
+  let rec find i =
+    if i + n > String.length source then invalid_arg ("not found: " ^ needle)
+    else if String.sub source i n = needle then i
+    else find (i + 1)
+  in
+  let idx = find 0 in
+  let before = String.sub source 0 idx in
+  let line = 1 + (List.length (String.split_on_char '\n' before) - 1) in
+  let bol =
+    match String.rindex_opt before '\n' with Some i -> i + 1 | None -> 0
+  in
+  (line, idx - bol)
+
+let assert_zk_occurs_error source ~item ~kind ~count =
+  let expected_line, expected_col = location_of source "OCCURS" in
+  match parse_result source with
+  | Error err ->
+      assert_equal ~printer:string_of_int expected_line err.line
+        ~msg:"PARSE-038: error line must point at the OCCURS clause";
+      assert_equal ~printer:string_of_int expected_col err.column
+        ~msg:"PARSE-038: error column must point at the OCCURS clause";
+      assert_equal
+        ~printer:(function Some c -> c | None -> "<none>")
+        (Some "PARSE-038") err.diagnostic_code ~msg:"PARSE-038: code";
+      assert_bool
+        ("PARSE-038: message must name the item " ^ item)
+        (contains err.message item);
+      assert_bool
+        ("PARSE-038: message must name the storage kind " ^ kind)
+        (contains err.message kind);
+      assert_bool "PARSE-038: message must state the OCCURS count"
+        (contains err.message (Printf.sprintf "OCCURS %d TIMES" count));
+      assert_bool "PARSE-038: message must state the missing lowering"
+        (contains err.message "no backend lowering")
+  | Ok _ -> assert_failure "PARSE-038: expected the ZK+OCCURS entry to fail"
+
+(* v4 shape: 05 OCTET-VECTOR + OCCURS in working storage. *)
+let test_zk_octet_occurs_05_named _ =
+  assert_zk_occurs_error
+    (midnight_zk_program "WORKING-STORAGE SECTION."
+       "01 KEY-TABLE.\n   05 SLOT OCTET-VECTOR LENGTH 32 OCCURS 4 TIMES.")
+    ~item:"SLOT" ~kind:"OCTET-VECTOR" ~count:4
+
+(* 01 OCTET-VECTOR + OCCURS in ledger storage. *)
+let test_zk_octet_occurs_01_named _ =
+  assert_zk_occurs_error
+    (midnight_zk_program "LEDGER-STORAGE SECTION."
+       "01 LEDGER-KEYS OCTET-VECTOR LENGTH 32 OCCURS 3 TIMES.")
+    ~item:"LEDGER-KEYS" ~kind:"OCTET-VECTOR" ~count:3
+
+(* ZK-FIELD-ELEMENT + OCCURS. *)
+let test_zk_field_occurs_named _ =
+  assert_zk_occurs_error
+    (midnight_zk_program "WORKING-STORAGE SECTION."
+         "01 F-TABLE.\n   05 F-SLOT ZK-FIELD-ELEMENT OCCURS 2 TIMES.")
+    ~item:"F-SLOT" ~kind:"ZK-FIELD-ELEMENT" ~count:2
+
+let string_of_occurs = function
+  | None -> "None"
+  | Some (n, idx) ->
+      Printf.sprintf "Some (%d, %s)" n
+        (match idx with None -> "None" | Some s -> s)
+
+let find_desc program section_name item =
+  let entries =
+    match section_name with
+    | `Working -> program.data.node.working_storage
+    | `Ledger -> program.data.node.ledger_storage
+  in
+  (* The [program] action runs Hierarchy_builder, so 05 entries live as
+     subordinates of their 01 group — recurse. *)
+  let rec find = function
+    | [] -> None
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription desc when desc.name = item -> Some desc
+        | DataDescription desc -> (
+            match find desc.subordinates with
+            | Some _ as found -> found
+            | None -> find rest)
+        | _ -> find rest)
+  in
+  find entries
+
+let assert_parses_ok source ~msg =
+  match parse_result source with
+  | Ok prog -> prog
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: must parse, got %d:%d %s" msg err.line err.column
+           err.message)
+
+(* Acceptance pins: everything valid before stays valid with the same AST. *)
+let test_zk_shorthand_acceptance_pins _ =
+  (* Scalar shorthands still parse. *)
+  ignore
+    (assert_parses_ok
+       (midnight_zk_program "WORKING-STORAGE SECTION."
+          "01 KEY-TABLE.\n   05 SLOT OCTET-VECTOR LENGTH 32.")
+       ~msg:"scalar OCTET-VECTOR shorthand");
+  ignore
+    (assert_parses_ok
+       (midnight_zk_program "LEDGER-STORAGE SECTION."
+          "01 COUNTER ZK-FIELD-ELEMENT.")
+       ~msg:"scalar ZK-FIELD-ELEMENT shorthand");
+  (* The general PIC/USAGE spelling keeps its OCCURS table. *)
+  let prog =
+    assert_parses_ok
+      (midnight_zk_program "WORKING-STORAGE SECTION."
+         "01 KEY-TABLE.\n   05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.")
+      ~msg:"PIC/USAGE OCTET-VECTOR OCCURS"
+  in
+  (match find_desc prog `Working "ALLOWED-KEYS" with
+  | None -> assert_failure "ALLOWED-KEYS entry missing from working storage"
+  | Some desc ->
+      assert_equal ~printer:string_of_occurs (Some (3, None)) desc.occurs
+        ~msg:"general-alternative OCCURS table keeps occurs=Some (3, None)");
+  (* The OCTET-ECTOR typo diagnostic is unchanged by the triple. *)
+  match
+    parse_result
+      (midnight_zk_program "WORKING-STORAGE SECTION."
+         "01 KEY-TABLE.\n   05 S OCTET-ECTOR LENGTH 32.")
+  with
+  | Error err ->
+      assert_equal
+        ~printer:(function Some c -> c | None -> "<none>")
+        (Some "PARSE-004") err.diagnostic_code
+        ~msg:"OCTET-ECTOR still PARSE-004"
+  | Ok _ -> assert_failure "OCTET-ECTOR must still fail with PARSE-004"
+
+(* ---- FIX3 (2026-10-03): Semantic_error locations on the preprocessed
+   path ---- *)
+(* M8 double-mapped grammar-action positions on the parse_file path
+   (origin_at of an already-physical column), so PARSE-038 on a real file
+   reported 2:9 for an OCCURS clause at 13:34. These pins go through
+   parse_file (preprocessed, the normal CLI path) and demand the true
+   token location. The raw-path (parse_string) pins above are unchanged. *)
+
+let temp_file prefix content =
+  let path = Filename.concat (Filename.get_temp_dir_name ()) (prefix ^ ".cabol") in
+  let oc = open_out path in
+  output_string oc content;
+  close_out oc;
+  path
+
+let parse_file_result path =
+  match Cabol_parser.Parse.parse_file path with
+  | (Ok _ | Error _) as r -> r
+  | exception e ->
+      assert_failure ("parse_file raised: " ^ Printexc.to_string e)
+
+let assert_preprocessed_located source needle code =
+  let expected_line, expected_col = location_of source needle in
+  let path = temp_file "reg-c07-fix3" source in
+  (match parse_file_result path with
+  | Error err ->
+      assert_equal ~printer:string_of_int expected_line err.line
+        ~msg:(Printf.sprintf "%s: preprocessed line must point at %s" code
+                needle);
+      assert_equal ~printer:string_of_int expected_col err.column
+        ~msg:(Printf.sprintf "%s: preprocessed column must point at %s" code
+                needle);
+      assert_equal
+        ~printer:(function Some c -> c | None -> "<none>")
+        (Some code) err.diagnostic_code
+        ~msg:(Printf.sprintf "%s: code on preprocessed path" code)
+  | Ok _ ->
+      assert_failure
+        (Printf.sprintf "%s: expected a located parse error" code));
+  (try Sys.remove path with Sys_error _ -> ())
+
+let test_fix3_preprocessed_parse038_at_occurs _ =
+  assert_preprocessed_located
+    (midnight_zk_program "WORKING-STORAGE SECTION."
+       "01 KEY-TABLE.\n   05 SLOT OCTET-VECTOR LENGTH 32 OCCURS 4 TIMES.")
+    "OCCURS" "PARSE-038"
+
+let test_fix3_preprocessed_parse004_at_typo _ =
+  assert_preprocessed_located
+    (midnight_zk_program "WORKING-STORAGE SECTION."
+       "01 KEY-TABLE.\n   05 SLOT OCTET-ECTOR LENGTH 32.")
+    "OCTET-ECTOR" "PARSE-004"
+
 let () =
   run_test_tt_main
     ("reg-c07-lexer-columns"
@@ -474,4 +684,16 @@ let () =
            >:: test_trailing_star_is_multiply;
            "no trailing-comment syntax (trailing '*' fails parse)"
            >:: test_no_trailing_comment;
+           "FIX2: 05 OCTET-VECTOR OCCURS is PARSE-038 at OCCURS"
+           >:: test_zk_octet_occurs_05_named;
+           "FIX2: 01 OCTET-VECTOR OCCURS is PARSE-038 at OCCURS"
+           >:: test_zk_octet_occurs_01_named;
+           "FIX2: ZK-FIELD-ELEMENT OCCURS is PARSE-038 at OCCURS"
+           >:: test_zk_field_occurs_named;
+           "FIX2: scalar shorthands + PIC/USAGE OCCURS still parse"
+           >:: test_zk_shorthand_acceptance_pins;
+           "FIX3: preprocessed PARSE-038 points at OCCURS"
+           >:: test_fix3_preprocessed_parse038_at_occurs;
+           "FIX3: preprocessed PARSE-004 points at typo token"
+           >:: test_fix3_preprocessed_parse004_at_typo;
          ])

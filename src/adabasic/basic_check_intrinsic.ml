@@ -7,6 +7,8 @@ type error = Syntax.error
 
 let key name = String.lowercase_ascii name
 
+let ( let* ) = Result.bind
+
 let signer_present_name = "signer_present"
 let has_signer_name = "has_signer"
 let validity_starts_at_or_after_name = "validity_starts_at_or_after"
@@ -21,6 +23,11 @@ let transaction_validity_starts_after_name =
   "transaction_validity_starts_after"
 let value_paid_to_at_least_name = "value_paid_to_at_least"
 let sha2_256_eq_name = "sha2_256_eq"
+(* Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates. *)
+let outputs_pay_asset_at_least_name = "outputs_pay_asset_at_least"
+let inputs_pay_asset_at_least_name = "inputs_pay_asset_at_least"
+let mints_asset_at_least_name = "mints_asset_at_least"
+let output_paid_any_asset_name = "output_paid_any_asset"
 
 let signer_present_arity = "ABAS-E2231"
 let signer_present_list_type = "ABAS-E2232"
@@ -51,6 +58,26 @@ let transaction_mints_exactly_one_arity = "ABAS-E2247"
 let sha2_256_eq_arity = "ABAS-E2249"
 let sha2_256_eq_preimage_type = "ABAS-E2250"
 let sha2_256_eq_digest_type = "ABAS-E2251"
+(* Lane V-A typed value predicates. ABAS-E2253.. are the next free codes in
+   the ABAS-E2xxx register (checked against src/adabasic before assignment). *)
+let outputs_pay_asset_at_least_arity = "ABAS-E2253"
+let outputs_pay_asset_at_least_beneficiary_type = "ABAS-E2254"
+let outputs_pay_asset_at_least_policy_type = "ABAS-E2255"
+let outputs_pay_asset_at_least_name_type = "ABAS-E2256"
+let outputs_pay_asset_at_least_bound_type = "ABAS-E2257"
+let inputs_pay_asset_at_least_arity = "ABAS-E2258"
+let inputs_pay_asset_at_least_policy_type = "ABAS-E2255"
+let inputs_pay_asset_at_least_name_type = "ABAS-E2256"
+let inputs_pay_asset_at_least_bound_type = "ABAS-E2257"
+let mints_asset_at_least_arity = "ABAS-E2259"
+let mints_asset_at_least_policy_type = "ABAS-E2255"
+let mints_asset_at_least_name_type = "ABAS-E2256"
+let mints_asset_at_least_bound_type = "ABAS-E2257"
+let output_paid_any_asset_arity = "ABAS-E2260"
+let output_paid_any_asset_beneficiary_type = "ABAS-E2254"
+let output_paid_any_asset_policy_type = "ABAS-E2255"
+let output_paid_any_asset_name_type = "ABAS-E2256"
+let value_bound_negative = "ABAS-E2261"
 
 let error_at span code message = Error { code; message; span }
 
@@ -90,6 +117,18 @@ let is_value_paid_to_at_least (callee : identifier) =
 let is_sha2_256_eq (callee : identifier) =
   String.equal (key callee.spelling) sha2_256_eq_name
 
+let is_outputs_pay_asset_at_least (callee : identifier) =
+  String.equal (key callee.spelling) outputs_pay_asset_at_least_name
+
+let is_inputs_pay_asset_at_least (callee : identifier) =
+  String.equal (key callee.spelling) inputs_pay_asset_at_least_name
+
+let is_mints_asset_at_least (callee : identifier) =
+  String.equal (key callee.spelling) mints_asset_at_least_name
+
+let is_output_paid_any_asset (callee : identifier) =
+  String.equal (key callee.spelling) output_paid_any_asset_name
+
 let is_intrinsic callee =
   is_signer_present callee || is_has_signer callee
   || is_validity_starts_at_or_after callee
@@ -100,6 +139,10 @@ let is_intrinsic callee =
   || is_transaction_validity_starts_at_or_after callee
   || is_transaction_validity_starts_after callee
   || is_value_paid_to_at_least callee || is_sha2_256_eq callee
+  || is_outputs_pay_asset_at_least callee
+  || is_inputs_pay_asset_at_least callee
+  || is_mints_asset_at_least callee
+  || is_output_paid_any_asset callee
 
 let reserved_function_collision (name : identifier) =
   if is_signer_present name then
@@ -169,6 +212,28 @@ let reserved_function_collision (name : identifier) =
     Some
       (output_paid_to_function_collision,
        Printf.sprintf "FUNCTION name %S is reserved for SHA2_256_EQ"
+         name.spelling)
+  else if is_outputs_pay_asset_at_least name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for OUTPUTS_PAY_ASSET_AT_LEAST"
+         name.spelling)
+  else if is_inputs_pay_asset_at_least name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for INPUTS_PAY_ASSET_AT_LEAST"
+         name.spelling)
+  else if is_mints_asset_at_least name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for MINTS_ASSET_AT_LEAST"
+         name.spelling)
+  else if is_output_paid_any_asset name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for OUTPUT_PAID_ANY_ASSET"
          name.spelling)
   else None
 
@@ -324,6 +389,183 @@ let check_validity_starts_at_or_after (check : check_expr)
         (Printf.sprintf
            "VALIDITY_STARTS_AT_OR_AFTER expects exactly 2 arguments, got %d"
            (List.length arguments))
+
+(* Lane V-A typed value predicates. Operand law (WO-VA constraint 3):
+   arguments are datum-field reads, sanctioned Ctx projections, or integer
+   literals. Today's sanctioned Ctx projections expose no value surface, and
+   house law (ABA-16/FAM-2) leaves constant-literal spellings open, so
+   policy/name must be ByteString datum-field reads — no literal spelling is
+   invented here. Beneficiary follows the SIGNER_PRESENT precedent (a 56-hex
+   string literal decodes at the PaymentKeyHash position); bounds follow the
+   VALIDITY deadline precedent (an integer literal is a PosixTime/Integer at
+   its operand position). Wrong types reject with located diagnostics. *)
+
+let check_beneficiary_operand check ~intrinsic ~(type_code : string)
+    (source : Syntax_ast.expr) =
+  match keyhash_literal source with
+  | Some (Ok keyhash) -> Ok keyhash
+  | Some (Error error) -> Error error
+  | None -> (
+      match check source with
+      | Error error -> Error error
+      | Ok checked when checked.Core.typ <> Core.PaymentKeyHash ->
+          error_at source.span type_code
+            (Printf.sprintf "%s beneficiary must be PaymentKeyHash" intrinsic)
+      | Ok checked -> Ok checked)
+
+let check_bytestring_operand check ~intrinsic ~(type_code : string)
+    (source : Syntax_ast.expr) =
+  let refuse () =
+    error_at source.span type_code
+      (Printf.sprintf
+         "%s argument must be a ByteString datum field (policy and token \
+          names carry no literal spelling on this surface)" intrinsic)
+  in
+  match source.node with
+  | String _ -> refuse ()
+  | _ -> (
+      match check source with
+      | Error error -> Error error
+      | Ok checked when checked.Core.typ <> Core.ByteString -> refuse ()
+      | Ok checked -> Ok checked)
+
+let check_integer_bound_operand check ~intrinsic ~(type_code : string)
+    (source : Syntax_ast.expr) =
+  (* A negative literal bound would make a `>=` predicate trivially true on
+     the absent-asset zero (fail-open); reject it the way the enrolled paid
+     leg rejects a negative minimum. A bound read from a datum field cannot
+     be judged statically; the lowering installs the same non-negative
+     runtime guard the enrolled leg uses. *)
+  match source.node with
+  | Integer value when Z.sign value < 0 ->
+      error_at source.span value_bound_negative
+        (Printf.sprintf
+           "%s bound must be a non-negative integer; negative bounds are \
+            trivially true and rejected" intrinsic)
+  | Integer _ ->
+      check source (* an Integer literal checks to Core.Integer already *)
+  | _ -> (
+      match check source with
+      | Error error -> Error error
+      | Ok checked when checked.Core.typ <> Core.Integer ->
+          error_at source.span type_code
+            (Printf.sprintf "%s bound must be Integer" intrinsic)
+      | Ok checked -> Ok checked)
+
+let check_outputs_pay_asset_at_least (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "OUTPUTS_PAY_ASSET_AT_LEAST" in
+  match arguments with
+  | [ beneficiary_source; policy_source; name_source; bound_source ] ->
+      let* beneficiary =
+        check_beneficiary_operand check ~intrinsic
+          ~type_code:outputs_pay_asset_at_least_beneficiary_type
+          beneficiary_source
+      in
+      let* policy =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:outputs_pay_asset_at_least_policy_type
+          policy_source
+      in
+      let* name =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:outputs_pay_asset_at_least_name_type name_source
+      in
+      let* bound =
+        check_integer_bound_operand check ~intrinsic
+          ~type_code:outputs_pay_asset_at_least_bound_type bound_source
+      in
+      Ok
+        ({ Core.node =
+             Core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span outputs_pay_asset_at_least_arity
+        (Printf.sprintf
+           "%s expects exactly 4 arguments (beneficiary, policy, name, \
+            bound), got %d" intrinsic (List.length arguments))
+
+let check_inputs_pay_asset_at_least (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "INPUTS_PAY_ASSET_AT_LEAST" in
+  match arguments with
+  | [ policy_source; name_source; bound_source ] ->
+      let* policy =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:inputs_pay_asset_at_least_policy_type policy_source
+      in
+      let* name =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:inputs_pay_asset_at_least_name_type name_source
+      in
+      let* bound =
+        check_integer_bound_operand check ~intrinsic
+          ~type_code:inputs_pay_asset_at_least_bound_type bound_source
+      in
+      Ok
+        ({ Core.node = Core.Inputs_pay_asset_at_least { policy; name; bound };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span inputs_pay_asset_at_least_arity
+        (Printf.sprintf
+           "%s expects exactly 3 arguments (policy, name, bound), got %d"
+           intrinsic (List.length arguments))
+
+let check_mints_asset_at_least (check : check_expr) (source : Syntax_ast.expr)
+    (arguments : Syntax_ast.expr list) =
+  let intrinsic = "MINTS_ASSET_AT_LEAST" in
+  match arguments with
+  | [ policy_source; name_source; bound_source ] ->
+      let* policy =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:mints_asset_at_least_policy_type policy_source
+      in
+      let* name =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:mints_asset_at_least_name_type name_source
+      in
+      let* bound =
+        check_integer_bound_operand check ~intrinsic
+          ~type_code:mints_asset_at_least_bound_type bound_source
+      in
+      Ok
+        ({ Core.node = Core.Mints_asset_at_least { policy; name; bound };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span mints_asset_at_least_arity
+        (Printf.sprintf
+           "%s expects exactly 3 arguments (policy, name, bound), got %d"
+           intrinsic (List.length arguments))
+
+let check_output_paid_any_asset (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "OUTPUT_PAID_ANY_ASSET" in
+  match arguments with
+  | [ beneficiary_source; policy_source; name_source ] ->
+      let* beneficiary =
+        check_beneficiary_operand check ~intrinsic
+          ~type_code:output_paid_any_asset_beneficiary_type beneficiary_source
+      in
+      let* policy =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:output_paid_any_asset_policy_type policy_source
+      in
+      let* name =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:output_paid_any_asset_name_type name_source
+      in
+      Ok
+        ({ Core.node = Core.Output_paid_any_asset { beneficiary; policy; name };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span output_paid_any_asset_arity
+        (Printf.sprintf
+           "%s expects exactly 3 arguments (beneficiary, policy, name), got %d"
+           intrinsic (List.length arguments))
 
 let check_call (check : check_expr) (source : Syntax_ast.expr)
     (callee : Syntax_ast.identifier) (arguments : Syntax_ast.expr list) =
@@ -549,6 +791,14 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
     | _ ->
         error_at source.span transaction_validity_arity
           "TRANSACTION_VALIDITY_STARTS_AFTER expects exactly 1 argument"
+  else if is_outputs_pay_asset_at_least callee then
+    check_outputs_pay_asset_at_least check source arguments
+  else if is_inputs_pay_asset_at_least callee then
+    check_inputs_pay_asset_at_least check source arguments
+  else if is_mints_asset_at_least callee then
+    check_mints_asset_at_least check source arguments
+  else if is_output_paid_any_asset callee then
+    check_output_paid_any_asset check source arguments
   else
     error_at source.span output_paid_to_arity
       (Printf.sprintf "unknown AdaBasic intrinsic %S" callee.spelling)

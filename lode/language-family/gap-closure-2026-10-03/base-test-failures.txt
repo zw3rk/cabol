@@ -1,0 +1,22 @@
+a4g-fc05-residual:12
+constant provenance:6
+constant provenance:7
+CPS producer seams:0
+CPS producer seams:1
+CPS producer seams:10
+CPS producer seams:11
+CPS producer seams:12
+CPS producer seams:13
+flagship-envelope:5
+pascard-pc03-installed-api:0
+test_blaster_theorem_keywords:2
+threshold-v2:15
+# Recorded 2026-10-03 on the post-V-A tree (afeeb096 tree family): the
+# pre-existing full-suite failure set at the campaign base, independently
+# verified against clean base checkouts by the round-1 reviewers (V-A, R-P,
+# R-L, V-C-fix evidence) and re-derived here from a complete dune test -j 1
+# capture (/tmp/va-fulltest.log, 13 signatures). Merge gates demand: no NEW
+# failing signature vs this record. Base cross-check run: scratch worktree at
+# 1f60b1cfe (see status ledger for its verdict).
+# CONFIRMED 2026-10-03: a scratch-worktree run at 1f60b1cfe (dune build -j 1
+# + dune test -j 1, full capture) reproduces the identical 13-signature set.

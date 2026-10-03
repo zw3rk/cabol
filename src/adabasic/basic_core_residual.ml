@@ -860,6 +860,19 @@ let map_expr f (expression : Core.expr) =
           { beneficiary = f beneficiary; minimum = f minimum }
     | Core.Sha2_256_equals { preimage; digest } ->
         Core.Sha2_256_equals { preimage = f preimage; digest = f digest }
+    | Core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound } ->
+        Core.Outputs_pay_asset_at_least
+          { beneficiary = f beneficiary; policy = f policy; name = f name;
+            bound = f bound }
+    | Core.Inputs_pay_asset_at_least { policy; name; bound } ->
+        Core.Inputs_pay_asset_at_least
+          { policy = f policy; name = f name; bound = f bound }
+    | Core.Mints_asset_at_least { policy; name; bound } ->
+        Core.Mints_asset_at_least
+          { policy = f policy; name = f name; bound = f bound }
+    | Core.Output_paid_any_asset { beneficiary; policy; name } ->
+        Core.Output_paid_any_asset
+          { beneficiary = f beneficiary; policy = f policy; name = f name }
     | Core.Call (signature, arguments) ->
         Core.Call (signature, List.map f arguments)
     | Core.Field_projection (receiver, field) ->

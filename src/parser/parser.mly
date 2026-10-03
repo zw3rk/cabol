@@ -39,6 +39,9 @@ let opt_value = function
     - PARSE-031 .. PARSE-035  unknown CURRENT-* context in a Blaster
       current-state predicate (grammar order)
     - PARSE-036 / PARSE-037  unknown CURRENT-VOTER role
+    - PARSE-038  OCCURS table on the ZK-storage shorthand
+      (OCTET-VECTOR LENGTH N / ZK-FIELD-ELEMENT): ledger-storage tables
+      have no backend lowering, so the construct is rejected by design
     Diagnostics that already carried an established CABOL-* code keep it:
     CABOL-TARGET-MISSING, CABOL-TARGET-UNSUPPORTED, CABOL-TARGET-UNKNOWN,
     CABOL-DISCLOSURE-DIRECTION.
@@ -54,6 +57,20 @@ let expect_keyword ~startpos ~endpos expected actual =
   if String.uppercase_ascii actual <> expected then
     raise_semantic "PARSE-001" startpos endpos
       (Printf.sprintf "Expected %s, got %s" expected actual)
+
+(** FIX2 Track B: OCCURS on the ZK-storage shorthand parses only to be
+    rejected with a named diagnostic. The general PIC/USAGE spelling
+    accepts OCCURS, but the shorthand never did — it died with a generic
+    CABOL-SYNTAX-ERROR. Ledger-storage tables have no backend lowering,
+    so the construct stays rejected; this just makes the rejection
+    deliberate, located (at the OCCURS clause), and actionable. *)
+let reject_zk_occurs name storage_kind count startpos endpos =
+  raise_semantic "PARSE-038" startpos endpos
+    (Printf.sprintf
+       "Item %s: OCCURS %d TIMES on %s storage is not yet supported: \
+        ledger-storage tables have no backend lowering. Remove the OCCURS \
+        clause or expand the table into scalar items."
+       name count storage_kind)
 %}
 
 (* Parser conflicts documentation (audited 2026-06-18):
@@ -404,9 +421,14 @@ data_description_entry_non_01:
   | level = level_number_non_01
     name = IDENTIFIER
     zk = zk_storage_clause
+    occurs = option(occurs_clause)
     value = option(value_clause)
     DOT
-    { let (pic, usage) = zk in
+    { let (pic, usage, storage_kind) = zk in
+      (match occurs with
+       | Some (n, _) ->
+           reject_zk_occurs name storage_kind n $startpos(occurs) $endpos(occurs)
+       | None -> ());
       mk_node (DataDescription { level; name; picture = Some pic; usage = Some usage;
                                  occurs = None; value; redefines = None;
                                  field_index = None; map_of = None; subordinates = [] })
@@ -440,9 +462,14 @@ data_description_entry:
   | level = level_number
     name = IDENTIFIER
     zk = zk_storage_clause
+    occurs = option(occurs_clause)
     value = option(value_clause)
     DOT
-    { let (pic, usage) = zk in
+    { let (pic, usage, storage_kind) = zk in
+      (match occurs with
+       | Some (n, _) ->
+           reject_zk_occurs name storage_kind n $startpos(occurs) $endpos(occurs)
+       | None -> ());
       mk_node (DataDescription { level; name; picture = Some pic; usage = Some usage;
                                  occurs = None; value; redefines = None;
                                  field_index = None; map_of = None; subordinates = [] })
@@ -472,14 +499,14 @@ map_type:
 zk_storage_clause:
   | OCTET_VECTOR LENGTH n = INTEGER_LITERAL usage = option(zk_storage_usage_clause)
     { let usage = match usage with Some u -> u | None -> OctetVector in
-      ("X(" ^ string_of_int n ^ ")", usage) }
+      ("X(" ^ string_of_int n ^ ")", usage, "OCTET-VECTOR") }
   | OCTET_VECTOR_TYPO bad_octet_vector_tail
     { raise_semantic "PARSE-004" $startpos $endpos
         "Unknown storage shorthand OCTET-ECTOR. Did you mean OCTET-VECTOR LENGTH N? OCTET-ECTOR is not an alias."
     }
   | ZK_FIELD_ELEMENT usage = option(zk_storage_usage_clause)
     { let usage = match usage with Some u -> u | None -> ComputationalX in
-      ("9(78)", usage) }
+      ("9(78)", usage, "ZK-FIELD-ELEMENT") }
 
 bad_octet_vector_tail:
   | /* empty */ { () }

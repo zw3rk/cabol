@@ -377,6 +377,43 @@ let rec resolve_expr env fuel (e : S.expr S.located) =
       | _ -> Some e)
   | _ -> Some e
 
+(* {1 R-K payload-bind equality operands}
+
+   An [on]-arm require may compare one redeemer payload bind with the datum or
+   a literal ([amount = d`expected], [choice = 1], [approver = d`beneficiary],
+   [token = "pol"]). Exactly one side must be a redeemer field of the arm's
+   declared Constr; the other side is a datum field or a compile-time
+   literal. The classifier below resolves operand spellings; it never
+   refuses — unrecognized spellings fall back to the pre-existing
+   "unsupported conjunct" refusals so every previously rejected program keeps
+   its diagnostic. *)
+
+type payload_side =
+  | P_redeemer of Narrowing.constr_field * int
+  | P_datum of Narrowing.rfield * int
+  | P_int_literal of Z.t
+  | P_bytes_literal of string
+  | P_other
+
+let payload_side env fuel ~datum_bind ~datum_record ~arm_constr
+    (e : S.expr S.located) : payload_side =
+  let resolved path =
+    match resolve_path ~datum_bind ~datum_record ~arm_constr path with
+    | Ok (Redeemer_field (f, index)) -> P_redeemer (f, index)
+    | Ok (Datum_field (f, index)) -> P_datum (f, index)
+    | Error _ -> P_other
+  in
+  match resolve_expr env fuel e with
+  | Some { S.node = S.Projection path; _ } -> resolved path
+  | Some { S.node = S.Name name; _ } -> resolved [ name ]
+  | Some { S.node = S.Integer_literal z; _ } -> P_int_literal z
+  | Some { S.node = S.String_literal s; _ } -> P_bytes_literal s
+  | _ -> P_other
+
+let is_payload_operand = function
+  | P_datum _ | P_int_literal _ | P_bytes_literal _ -> true
+  | P_redeemer _ | P_other -> false
+
 let field_of_leaf ~arm_tag path leaf =
   match leaf with
   | Datum_field (f, index) -> (
@@ -552,6 +589,74 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record
   let ops = ref [] in
   let fail span message = Error (error ~code:"KARD-E2626" ~span message) in
   let add op = ops := op :: !ops in
+  (* Source-map names must be unique per arm; an arm may bind several
+     payload equalities, so each op's site name carries the compared
+     redeemer field and its source-order ordinal. *)
+  let payload_eq_seq = ref 0 in
+  (* R-K: lower one payload-bind equality ([r`field = d`field|literal]). The
+     redeemer side was selected by the caller; element agreement with the
+     other side is checked here, so a mismatch is a located source diagnostic
+     (KARD-E2627) rather than a runtime surprise. *)
+  let payload_eq span (redeemer_leaf : leaf) (other : payload_side) =
+    let element_name_of_leaf = function
+      | Redeemer_field (f, _) | Datum_field (f, _) -> L.element_name f.element
+    in
+    let mismatch right_name =
+      Error
+        (error ~code:"KARD-E2627" ~span
+           (Printf.sprintf "payload equality compares %s with %s"
+              (element_name_of_leaf redeemer_leaf)
+              right_name))
+    in
+    match field_of_leaf ~arm_tag path redeemer_leaf with
+    | Error msg -> fail span msg
+    | Ok redeemer -> (
+        let site =
+          let seq = !payload_eq_seq in
+          payload_eq_seq := seq + 1;
+          arm_site
+            (Printf.sprintf "%s-payload-eq-%d" redeemer.site.stable_name seq)
+            span
+        in
+        let reject = "karda: redeemer payload mismatch" in
+        let datum_operand ~wants dleaf =
+          match field_of_leaf ~arm_tag path dleaf with
+          | Error msg -> fail span msg
+          | Ok ({ D.element = actual; _ } as operand) when actual = wants ->
+              add (D.Payload_eq { redeemer; operand = D.Datum_field operand;
+                                  site; reject });
+              Ok ()
+          | Ok _ -> mismatch (element_name_of_leaf dleaf)
+        in
+        match (redeemer.element, other) with
+        | F.Datum_int, P_datum (df, di) ->
+            datum_operand ~wants:F.Datum_int (Datum_field (df, di))
+        | F.Datum_bytes, P_datum (df, di) ->
+            datum_operand ~wants:F.Datum_bytes (Datum_field (df, di))
+        | F.Datum_int, P_int_literal z ->
+            if Z.fits_int z then (
+              add
+                (D.Payload_eq
+                   { redeemer; operand = D.Int_literal (Z.to_int z);
+                     site; reject });
+              Ok ())
+            else
+              Error
+                (error ~code:"KARD-E2615" ~span
+                   "the payload literal is outside the host integer domain")
+        | F.Datum_bytes, P_bytes_literal s ->
+            add
+              (D.Payload_eq
+                 { redeemer; operand = D.Bytes_literal (Bytes.of_string s);
+                   site; reject });
+            Ok ()
+        | F.Datum_int, P_bytes_literal _ -> mismatch "a byte-string literal"
+        | F.Datum_bytes, P_int_literal _ -> mismatch "an integer literal"
+        (* The arm selector admits only [is_payload_operand] others; the
+           residual cases are unreachable and fail closed. *)
+        | _, (P_other | P_redeemer _) ->
+            mismatch "an unsupported operand spelling")
+  in
   let* () =
     List.fold_left
       (fun acc (part : S.expr S.located) ->
@@ -698,10 +803,32 @@ let analyse_arm ~path ~sp ~datum_bind ~datum_record
                         fail span
                           "sha256 equality needs a redeemer preimage and a \
                            datum digest field"))
-            | _ ->
-                fail span
-                  "unsupported equality conjunct in Constr arm (only sha256 \
-                   preimage = datum digest is lowered)")
+            | _ -> (
+                (* R-K payload-bind equality: one redeemer field compared
+                   with the datum or a literal. Every spelling without a
+                   redeemer payload side keeps the historical refusal —
+                   including datum-datum equalities, whose diagnostic is
+                   pinned by test_constr_case_review. *)
+                let side_of e =
+                  payload_side env fuel ~datum_bind ~datum_record
+                    ~arm_constr:arm.constr e
+                in
+                match (side_of left, side_of right) with
+                | (P_redeemer (rf, ri), other)
+                  when is_payload_operand other ->
+                    payload_eq span (Redeemer_field (rf, ri)) other
+                | (other, P_redeemer (rf, ri))
+                  when is_payload_operand other ->
+                    payload_eq span (Redeemer_field (rf, ri)) other
+                | P_redeemer _, P_redeemer _ ->
+                    Error
+                      (error ~code:"KARD-E2628" ~span
+                         "payload equality must bind exactly one redeemer \
+                          field; both sides are redeemer fields")
+                | _ ->
+                    fail span
+                      "unsupported equality conjunct in Constr arm (only \
+                       sha256 preimage = datum digest is lowered)"))
         | Some { span; _ } -> fail span "unsupported conjunct in Constr arm"
         | None -> fail part.S.span "unresolvable conjunct in Constr arm")
       (Ok ()) parts

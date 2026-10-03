@@ -163,6 +163,20 @@ and expr_node =
   | Transaction_validity_starts_after of { deadline : expr }
   | Value_paid_to_at_least of { beneficiary : expr; minimum : expr }
   | Sha2_256_equals of { preimage : expr; digest : expr }
+  (* Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates in
+     REQUIRE position. Operand typing is enforced at check
+     (Basic_check_intrinsic); lowering resolves each operand to a live datum
+     field binding, a decoded keyhash literal, or an integer literal
+     (Basic_value_residual). *)
+  | Outputs_pay_asset_at_least of {
+      beneficiary : expr;
+      policy : expr;
+      name : expr;
+      bound : expr;
+    }
+  | Inputs_pay_asset_at_least of { policy : expr; name : expr; bound : expr }
+  | Mints_asset_at_least of { policy : expr; name : expr; bound : expr }
+  | Output_paid_any_asset of { beneficiary : expr; policy : expr; name : expr }
   | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field
@@ -208,6 +222,12 @@ and statement_node =
 
 and match_arm = {
   constr : constr_declaration;
+  (** R-A redeemer payload binds: [Some binds] decodes exactly those
+      constructor fields, positionally, into the arm's named locals
+      ([CASE Label (Name AS Type, …)]); [None] opens every declared field
+      (the [MATCH … WHEN AS] form). Each entry pairs the checked binding
+      with its zero-based field index. *)
+  binds : (binding * int) list option;
   body : statement list;
   span : Syntax.span;
 }

@@ -779,32 +779,30 @@ and parse_case_arms lines index select_token scrutinee reversed_cases :
             index + 1)
     else if is_case tokens then
       (match tokens with
+       | case_token :: ({ kind = Identifier _; _ } as label_token) ::
+         ({ kind = Punctuation LParen; _ } as open_token) :: bind_tokens ->
+           (* R-A redeemer payload binds: [CASE Label (Name AS Type, …)].
+              The label becomes the constructor-literal pattern and the
+              parenthesized list rides on the arm as payload binds; the arm
+              body rules are unchanged. Any other CASE line keeps the exact
+              literal-arm grammar below. *)
+           (match parse_case_binds open_token bind_tokens with
+            | Error error -> Error error
+            | Ok binds ->
+                (match identifier_of_token label_token with
+                 | Error error -> Error error
+                 | Ok label ->
+                     finish_case_arm lines index select_token scrutinee
+                       reversed_cases case_token
+                       (Enum_constructor_literal label) binds))
        | case_token :: pattern_tokens ->
            (match Expression_parser.parse_literal
                     ~fallback:(point_at_stop case_token.span)
                     pattern_tokens with
             | Error error -> Error error
             | Ok (pattern, _) ->
-                (match parse_block lines (index + 1) Stop_case_or_select_end with
-                 | Error error -> Error error
-                 | Ok (items, next_index) ->
-                     if items = [] then
-                       error_at case_token.span malformed
-                         "CASE requires a non-empty block"
-                     else
-                       (match
-                          block_of_items ~fallback:case_token.span items with
-                        | Error error -> Error error
-                        | Ok body ->
-                            let arm =
-                              { pattern;
-                                body;
-                                span =
-                                  { start = case_token.span.start;
-                                    stop = body.span.stop } }
-                            in
-                            parse_case_arms lines next_index select_token
-                              scrutinee (arm :: reversed_cases))))
+                finish_case_arm lines index select_token scrutinee
+                  reversed_cases case_token pattern [])
        | [] ->
            error_at select_token.span malformed
              "SELECT CASE expects CASE literal, CASE ELSE, or END SELECT")
@@ -816,6 +814,93 @@ and parse_case_arms lines index select_token scrutinee reversed_cases :
        | None ->
            error_at select_token.span malformed
              "SELECT CASE expects CASE literal, CASE ELSE, or END SELECT")
+
+(* R-A: shared CASE-arm body assembly for both arm shapes. [binds] is [] for
+   the plain literal arm and the parsed [Name AS Type] list for the
+   [CASE Label ( … )] redeemer-payload form; block/termination rules are
+   identical for both. *)
+and finish_case_arm lines index select_token scrutinee reversed_cases
+    case_token pattern binds :
+    (statement * int, error) result =
+  match parse_block lines (index + 1) Stop_case_or_select_end with
+  | Error error -> Error error
+  | Ok (items, next_index) ->
+      if items = [] then
+        error_at case_token.span malformed
+          "CASE requires a non-empty block"
+      else
+        (match block_of_items ~fallback:case_token.span items with
+         | Error error -> Error error
+         | Ok body ->
+             let arm =
+               { pattern;
+                 binds;
+                 body;
+                 span =
+                   { start = case_token.span.start;
+                     stop = body.span.stop } }
+             in
+             parse_case_arms lines next_index select_token
+               scrutinee (arm :: reversed_cases))
+
+(* R-A: the parenthesized bind list of [CASE Label (Name AS Type, …)].
+   Binds are positional payload reads (zero-based); the list lives on one
+   logical line, exactly like CONSTR field declarations. [()] is rejected —
+   a label-only arm is spelled without parentheses. *)
+and parse_case_binds open_token (bind_tokens : Syntax.token list) :
+    (case_bind list, error) result =
+  match List.rev bind_tokens with
+  | { kind = Punctuation RParen; _ } :: reversed_elements ->
+      (* [reversed_elements] is the bind tokens minus the closing ')' in
+         reverse order; restore forward order, then group with the same
+         prepend-and-reverse idiom as CONSTR field declarations. *)
+      let inner = List.rev reversed_elements in
+      let rec group acc current (tokens : Syntax.token list) =
+        match tokens with
+        | { kind = Punctuation Comma; span = comma_span; _ } :: tail ->
+            if current = [] then
+              error_at comma_span malformed
+                "CASE bind list has an empty bind before ','"
+            else group (List.rev current :: acc) [] tail
+        | token :: tail -> group acc (token :: current) tail
+        | [] ->
+            (match current with
+             | [] ->
+                 error_at open_token.span malformed
+                   "CASE bind list requires at least one Name AS Type bind"
+             | _ -> Ok (List.rev (List.rev current :: acc)))
+      in
+      let rec parse_groups reversed = function
+        | [] -> Ok (List.rev reversed)
+        | group :: rest ->
+            (match parse_case_bind open_token group with
+             | Error error -> Error error
+             | Ok bind -> parse_groups (bind :: reversed) rest)
+      in
+      (match group [] [] inner with
+       | Error error -> Error error
+       | Ok groups -> parse_groups [] groups)
+  | token :: _ ->
+      error_at token.span malformed "CASE bind list requires ')'"
+  | [] ->
+      error_at open_token.span malformed "CASE bind list requires ')'"
+
+and parse_case_bind open_token (group : Syntax.token list) =
+  match group with
+  | [ name_token; as_token; type_token ]
+    when is_keyword Syntax.As as_token ->
+      (match identifier_of_token name_token, type_name_of_token type_token with
+       | Error error, _ | _, Error error -> Error error
+       | Ok name, Ok type_name ->
+           Ok
+             ({ bind_name = name; bind_type = type_name;
+                span = span_of_tokens name_token type_token } : case_bind))
+  | token :: _ ->
+      error_at token.span malformed
+        "CASE binds must be spelled Name AS Type"
+  | [] ->
+      error_at open_token.span malformed
+        "CASE binds must be spelled Name AS Type"
 
 and parse_with lines index : (statement * int, error) result =
   let line = lines.(index) in

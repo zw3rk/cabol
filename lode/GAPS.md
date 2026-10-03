@@ -1,3 +1,36 @@
+## 2026-10-03 Midnight MAP-OF front-end/back-end type pincer — every integer-valued map write rejected via CLI; shipped `map_insert_abi` golden itself fails — OPEN
+
+- **HIGH (front-end/back-end contradiction, Midnight):**
+  `src/validation/type_checker.ml` classifies every MAP-OF destination as
+  Alphanumeric, so any numeric-valued map write (variable or literal, any
+  key type) dies with `TYPE004`/`TYPE001` before artifacts exist; the
+  Midnight backend simultaneously REQUIRES Uint values
+  (`MIDNIGHT-TYPE-002`). Empty intersection via CLI. Pre-existing and
+  loop-independent: the shipped golden
+  `test/golden/midnight/map_insert_abi/map_insert_abi.cabol` exits 1 with
+  `TYPE004` at 20:4 via CLI (controller-verified 2026-10-03); the unit
+  tests pass only because they invoke lowering directly, bypassing the
+  checker. Found by Lane DEMO (dossier
+  `lode/critical-review/midnight-ledger-loop-demo-2026-10-03/`, all claims
+  controller-reproduced). Blocks the ledger-effect loop demo
+  (`CURRENT-LIMITATIONS.md` §9(a) stays open) and any integer-valued map
+  contract via CLI.
+- Companion findings in the same dossier: repeated unrolled
+  `wire.map-insert`s share one output wire (`official-duplicate-output-wire`;
+  needs per-generation output wires, followup1-D1 analog — that file is
+  codex-controller glue during the product-workflow programme); DATA-map
+  values never lower at IrSource
+  (`official-irsource-map-insert-value-type-unsupported`); OCCURS working
+  tables are silently dropped in compact emission (v4b miscompile
+  footprint — direct route fails closed downstream, emitted `.compact` is
+  wrong); OCTET-VECTOR + OCCURS ungrammatical
+  (`src/parser/parser.mly:403-413` hardcodes `occurs = None`).
+- **Unblock condition:** the ordered 5-item compiler-change proposal in the
+  dossier's REPORT.md, executed as a future controller WO after codex's
+  `MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md` programme settles (item 2 touches
+  codex-controller glue). No src/ changes were made by the demo lane
+  (WO-forbidden).
+
 ## 2026-10-02 property harness — midnight-proof-runner-replay-schema fails at iteration 72 despite full mock delegation — RESOLVED (2026-10-03, Lane B amendment; dossier `lode/critical-review/property-replay-schema-iter72-2026-10-02/`)
 
 - **MEDIUM (test tooling / gate-contract drift, pre-existing,

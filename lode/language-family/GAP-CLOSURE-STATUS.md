@@ -1,0 +1,97 @@
+# GAP-CLOSURE 2026-10-03 — living status
+
+Authority: `GAP-CLOSURE-2026-10-03.goal` (§4: updated at every stage boundary).
+Campaign dir: `gap-closure-2026-10-03/`. Reviews:
+`lode/critical-review/gap-closure-<stage>/<lane>/`.
+
+## Stage 0 — baseline (2026-10-03, HEAD 28895d532) — COMPLETE
+
+Success criteria for the goal are the goal §0 items; this section pins the
+starting numbers every later stage is measured against.
+
+### Route sweep baseline (no-regression denominator)
+
+`python3 scripts/test/family/route_sweep.py --out …/sweep-stage0-baseline.jsonl`
+(durable replacement for the ad-hoc T-22/T-30 wave gates; H-1 deliverable —
+committed, no 200-char diagnostic truncation):
+
+- **770/770 HOLD, 0 IMPROVE, 0 REGRESS** — every recorded parse state in
+  `coverage.jsonl` reproduces exactly at HEAD (618 accepted-pending-route
+  rows still route-rejected; 152 pascard rows + 0 others parse clean;
+  adabasic/cabol/karda/cardalog rows all route-prelock as recorded).
+- Locked fixtures: all five sha256 pins match the campaign plan §5
+  (`fixture-pins-stage0.txt`); all five routes still reject them (pre-lock
+  surface at HEAD — HARNESS.md baseline unchanged).
+
+### Gap census baseline (before/after denominator for the close report)
+
+`python3 scripts/test/family/gap_census.py --json …/census-stage0.json`
+(durable replacement for the 2026-10-02 ad-hoc census; same method — regex
+classes over LIMITATIONS.md bullets, overlapping, frequency signal):
+
+- 154 units, **7,873 bullets** (2026-10-02 GAP recorded 7,854 — the durable
+  script also counts numbered-list bullets in cabol sections; delta +19,
+  method difference recorded here once).
+- Top classes (total hits): credential-identity-equality 391,
+  output-datum-continuation 375, value-multi-asset 364,
+  redeemer-payload-binding 318, non-spending-purposes 297,
+  script-parameterization 222, mint-field-views 213, withdrawals-rewarding
+  212, validity-upper-bound 122, list-traversal 122, reference-input-access
+  122, strict-upper-infinite-fences 108, arithmetic-beyond-addsub 77, …
+  (full table in `census-stage0.json`).
+
+### Tooling shipped (H-1 items 1)
+
+- `scripts/test/family/route_sweep.py` — the no-regression sweep + the
+  future 618-row re-verification sweep (verdict classification
+  HOLD/IMPROVE/REGRESS against `coverage.jsonl`; exit 1 on any REGRESS).
+- `scripts/test/family/gap_census.py` — the gap census (re-run at close for
+  the retired-class before/after evidence).
+
+## Stage W1 (P0: value algebra ×5 + redeemer binding ×4) — REVIEW IN FLIGHT
+
+**Authoring complete 2026-10-03: 9/9 lanes done, 0 blocked, every branch
+verified (3–8 commits each; ACL audit clean across all nine diffs;
+controller-repo status delta during the run = the controller's own
+mid-run commits + a parallel midnight-session commit fc2a4c785, not
+worker writes).** One escalation ruled on (R-P substrate tag combinator,
+ACL amendment dwfq-a796225f-1, recorded in WO-RP). Lane reports:
+`lanes/*-REPORT.md` on each branch. Notable cross-lane findings feeding
+W2: three lanes recorded `src/backend/residual_sc_fragment` combinators
+as ACL-blocked follow-ups (V-P leg composition, V-A CONTEXT mixing,
+R-K/R-P bound integer compares) → new S-C substrate lane added to W2.
+
+Review run `dwfrun-9006a697` (nine fresh-context GLM-5.3 reviewers)
+dispatched after two gate passes (full gate: 4 findings; focused re-gate
+of the ACL-amendment delta: 3 findings, incl. a run-blocking
+nested-backtick syntax error — all applied). Merges proceed serially per
+ACCEPT via `lane-merge.sh`.
+
+H-3 census (committed `h3-census.txt`): 118 lane-id zero-padding
+mismatches, 76 purpose-separator drifts, 103 date drifts, 3 stale
+catalogue-map rows — apply is provenance-gated (see
+`scripts/test/family/convention_normalize.py` header note).
+
+| Lane | Mission | State |
+|---|---|---|
+| V-C | cabol CALL value catalogue | dispatched |
+| V-P | pascard value/token predicates | dispatched |
+| V-A | adabasic value predicates | dispatched |
+| V-K | karda checked value views | dispatched |
+| V-L | cardalog value relations | dispatched |
+| R-P | pascard redeemer field binds | dispatched |
+| R-A | adabasic SELECT CASE binds | dispatched |
+| R-K | karda redeemer dispatch | dispatched |
+| R-L | cardalog redeemer clause heads | dispatched |
+| H-1 | sweep+census scripts (controller) | shipped at stage 0 |
+
+## Later stages (queued)
+
+**W2 (21 lanes: I-*, D-S, D-*, T-*, M-*, S-C) — dispatch right after the
+W1 wave completes** (user directive 2026-10-03: "Dispatched right after W1
+is done"): worktrees fork from the post-W1-merge HEAD so same-language
+lanes stack; authoring script gated pre-dispatch. Then H-2 full sweep at
+the W1/W2 boundaries; H-4 consistency one-shot and register/status exits at
+stage boundaries. Q-R (route landing) merges after feature-lane forms
+stabilize; final gate: 618-row re-verification sweep, gap re-census, close
+report.

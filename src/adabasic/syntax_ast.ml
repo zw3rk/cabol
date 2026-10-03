@@ -110,8 +110,18 @@ and block = {
   span : Syntax.span;
 }
 
+and case_bind = {
+  bind_name : identifier;
+  bind_type : type_name;
+  span : Syntax.span;
+}
+
 and case_arm = {
   pattern : literal;
+  (** R-A redeemer payload binds: [CASE Label (Name AS Type, …)]. Empty for
+      the plain literal arm; a non-empty list makes the [SELECT CASE] a
+      redeemer constr dispatch (checked/lowered with the MATCH rules). *)
+  binds : case_bind list;
   body : block;
   span : Syntax.span;
 }
