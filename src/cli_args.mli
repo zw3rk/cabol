@@ -107,4 +107,4 @@ type command =
   | Cip171 of cip171_options
     (** Emit a CIP-0171 source-verification manifest JSON. *)
 
-val parse_args : unit -> command
+val parse_args : ?raise_errors:bool -> unit -> command

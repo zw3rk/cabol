@@ -49,7 +49,7 @@ let parse_response ~operation ?operation_id ~process_exit text =
           | _ -> raise Invalid in
         if process_exit <> exit_code then raise Invalid;
         (match operation_id with
-         | Some id when write operation ->
+         | Some id when List.mem operation ["deploy";"call";"transaction-status";"transaction-resume"] ->
              if field "operationId" result <> `String id then raise Invalid
          | _ -> ());
         Ok {result;exit_code}

@@ -104,7 +104,7 @@ type command =
   | Blueprint of blueprint_options
   | Cip171 of cip171_options
 
-let parse_args () =
+let parse_args ?(raise_errors=false) () =
   let command = ref None in
   let input_file = ref "" in
   let positional_input_explicit = ref false in
@@ -316,7 +316,8 @@ let parse_args () =
       raise (Arg.Bad ("Unexpected argument: " ^ arg))
   in
   
-  Arg.parse specs anon_fun usage_msg;
+  if raise_errors then Arg.parse_argv Sys.argv specs anon_fun usage_msg
+  else Arg.parse specs anon_fun usage_msg;
   
   (* Validate arguments *)
   let cmd = match !command with

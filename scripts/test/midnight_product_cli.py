@@ -31,9 +31,19 @@ invoke(["deploy", "/missing bundle", "--json"], 3)
 invoke(["contract", "0" * 64, "POST-MESSAGE", "hello", "--timeout", "private-needle", "--json"], 2)
 invoke(["parse", board], 0)
 invoke(["compile", board, "--replay-json"], 1)
+invoke(["compile", "/missing source.cabol", "--json"], 2)
+invoke(["compile", board, "--midnight-serializer-pin", "/missing pin.json", "--json"], 4)
+invoke(["compile", board, "--timeout", "private-needle", "--json"], 2)
+invoke(["compile", board, "--stdout", "--json"], 2)
 
 with tempfile.TemporaryDirectory(prefix="cabol literal $() CLI ") as tmp:
     root = Path(tmp)
+    malformed = root / "malformed.cabol"
+    malformed.write_text("not valid source\n")
+    invoke(["compile", str(malformed), "--json"], 2)
+    invoke(["compile", str(malformed)], 1)
+    invoke(["compile", "/missing source.cabol"], 1)
+    invoke(["compile", board, "--timeout", "private-needle"], 2)
     # The fixture is an identified fake tool for cleanup testing. It never
     # creates assets and cannot provide a successful compilation.
     tool = root / "fake key tool"
@@ -47,6 +57,36 @@ with tempfile.TemporaryDirectory(prefix="cabol literal $() CLI ") as tmp:
     path = root / "profile.json"
     path.write_text(json.dumps(profile))
     env = dict(child_env, HOME=tmp)
+    unit_source = """IDENTIFICATION DIVISION.
+CONTRACT-ID. UNIT-CHECK.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+    COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+PROCEDURE DIVISION.
+ENTRY-POINT DONE.
+    EXIT-CIRCUIT.
+END CONTRACT UNIT-CHECK.
+"""
+    unit = root / "pure.cabol"
+    unit.write_text(unit_source)
+    result = invoke(["compile", str(unit), "-o", str(root / "pure bundle"),
+                     "--profile", str(path), "--timeout", "5", "--json"], 0,
+                    env=env, cwd=tmp)
+    ready = json.loads(result.stdout)
+    assert ready["compileSucceeded"] and ready["artifactReady"]
+    assert not ready["deploymentReady"] and ready["proofVerified"] == "not-requested"
+    invoke(["check", str(root / "pure bundle"), "--json"], 0, env=env, cwd=tmp)
+    semantic = root / "semantic.cabol"
+    semantic.write_text(unit_source.replace("END CONTRACT", "ENTRY-POINT DONE.\n    EXIT-CIRCUIT.\nEND CONTRACT"))
+    invoke(["compile", str(semantic), "--json"], 2, env=env)
+    typed = root / "type.cabol"
+    typed.write_text(unit_source.replace("DATA DIVISION.", "DATA DIVISION.\nWORKING-STORAGE SECTION.\n01 WS-NUM PIC 9.\n01 WS-STR PIC X.")
+                    .replace("    EXIT-CIRCUIT.", "    MOVE WS-STR TO WS-NUM.\n    EXIT-CIRCUIT."))
+    invoke(["compile", str(typed), "--json"], 2, env=env)
+    cardano = root / "cardano.cabol"
+    cardano.write_text(unit_source.replace("MIDNIGHT-ZKIR-V1", "CARDANO-UPLC-V3"))
+    invoke(["compile", str(cardano), "--json"], 2, env=env)
     started = time.monotonic()
     invoke(["compile", board, "-o", str(root / "bundle"), "--profile", str(path),
             "--timeout", "1", "--json"], 4, env=env, cwd=tmp)

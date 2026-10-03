@@ -57,6 +57,16 @@ let tests = "Midnight JSON bridge" >::: [
     match parse_response ~operation:"deploy" ~operation_id:"expected" ~process_exit:7 text with
     | Ok r -> assert_equal 7 r.exit_code
     | Error _ -> assert_failure "pending response rejected");
+  "status and resume replies bind the requested operation" >:: (fun _ ->
+    List.iter (fun operation ->
+      let parse result = parse_response ~operation ~operation_id:"expected" ~process_exit:0 (success operation result) in
+      (match parse (`Assoc ["operationId",`String "expected"]) with
+       | Ok _ -> () | Error _ -> assert_failure "matching reconciliation identity rejected");
+      List.iter (fun result -> match parse result with
+        | Error e -> assert_equal 4 e.exit_code
+        | Ok _ -> assert_failure "unbound reconciliation identity accepted")
+        [`Assoc [];`Assoc ["operationId",`String "other"]])
+      ["transaction-status";"transaction-resume"]);
   "strict file JSON" >:: (fun _ ->
     let path = Filename.temp_file "cabol json " ".json" in
     Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
