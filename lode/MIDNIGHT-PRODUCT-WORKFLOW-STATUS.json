@@ -99,7 +99,8 @@
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
-    "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional."
+    "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional.",
+    "Observed-window measurement now has independentACCEPT. Next smallest proposal times unchanged inner state.replayEvents calls; no performance implementation authorized beyond normal existing goal scope, no crypto/heap/deadline/readiness/warmcache changes."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -786,9 +787,9 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 38.35009765625,
+    "latestFiveMinuteLoad": 43.92822265625,
     "heavyRunning": false,
-    "nextHeavy": "Current compiled source C07/OX/CLI/compatibility/schema/legacy/property gates serially, each after below40 preflight.",
+    "nextHeavy": "Current source regression commonbuild was not started: preflight75. Retry only below40; then current source/CLI/schema/compatibility/legacy/property gates.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -1177,5 +1178,12 @@
     "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-node195-first-pass.log",
     "sha256": "51e6dd1d65994f3ccdb04be574bce48fdae3913238740a390ab258e4db51e995",
     "scope": "Full serial195 runtime/ABI/deploy/contract unit cases with pinned SDK/native dependency seams and explicit public SDK/native lock roots. No actual proof/live network qualification inferred. Separate new22inner-timer/3Make gate alreadyPASS; not included in195."
+  },
+  "currentSourceRegressionBuild": {
+    "status": "not-started-capacity-hold",
+    "attemptExitCode": 75,
+    "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 dune build -j1 src/cabol.exe test/reg_C07_lexer_columns.exe test/test_ox_d03_type_errors.exe",
+    "preflight": "Five-minute load>=40, before log creation or Dune spawn; this was not a compiler/test failure.",
+    "next": "Run smallest common source build below40, then unchanged C07now17 andOX10, current CLI/schema, compatibility,legacy tokens/unlowered andproperties serially. Do not repeat passed81/195/native/proof/devnet without a new change/failure/reason."
   }
 }
