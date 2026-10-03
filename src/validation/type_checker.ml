@@ -72,16 +72,27 @@ let classify_data_desc (desc : data_description) : field_type =
         (match desc.picture with
          | Some pic -> classify_pic pic
          | None -> Numeric)
-    | _ ->
-        match desc.picture with
-        | Some pic -> classify_pic pic
-        | None ->
-            (* No PIC and no special usage → group item if it has
-               subordinates, otherwise an elementary item defaults to
-               alphanumeric (M1: both arms used to be [Group], so a
-               PIC-less elementary item was misclassified as a record). *)
-            if desc.subordinates <> [] then Group
-            else Alphanumeric
+    | _ -> (
+        (* FIX1 (GAPS 2026-10-03 pincer): MAP-OF destinations classify by
+           declared VALUE type, not the PIC-less fallthrough. Explicit
+           usage arms above still win (preserves the corpus
+           `USAGE DATA MAP-OF ...` combos' current behavior). *)
+        match desc.map_of with
+        | Some map_decl -> (
+            match map_decl.value_type with
+            | MapInteger -> Numeric
+            | MapData -> RawData
+            | MapBytestring -> Alphanumeric)
+        | None -> (
+            match desc.picture with
+            | Some pic -> classify_pic pic
+            | None ->
+                (* No PIC and no special usage → group item if it has
+                   subordinates, otherwise an elementary item defaults to
+                   alphanumeric (M1: both arms used to be [Group], so a
+                   PIC-less elementary item was misclassified as a record). *)
+                if desc.subordinates <> [] then Group
+                else Alphanumeric))
 
 (* ── Symbol table construction ──────────────────────────────────────── *)
 

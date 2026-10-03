@@ -413,6 +413,89 @@ let compatibility_warnings_stay_nonblocking _ =
       in
       List.iter assert_warning [ "NAMING001"; "DATA004"; "PROC003"; "LINK002" ]
 
+(* FIX1 (GAPS 2026-10-03 pincer): MAP-OF destinations classify by
+   declared value type. Checker-level only — CPS/UPLC lowering of maps
+   is out of scope for this fix (CLI evidence lives in the dossier). *)
+let map_source ~contract statement =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-NUM PIC 9 VALUE 1.
+01 WS-ALPHA PIC X(2) VALUE "AB".
+01 WS-RAW USAGE DATA.
+01 KEY1 PIC 9 VALUE 1.
+01 INT-MAP MAP-OF BYTESTRING TO INTEGER.
+01 DATA-MAP MAP-OF BYTESTRING TO DATA.
+01 BYTE-MAP MAP-OF BYTESTRING TO BYTESTRING.
+
+PROCEDURE DIVISION.
+MAIN.
+    %s
+    ACCEPT.
+
+END CONTRACT %s.
+|}
+    contract statement contract
+
+let map_clean_cases =
+  [
+    ("map-integer-move-literal", "MOVE 1 TO INT-MAP(KEY1).");
+    ("map-integer-move-variable", "MOVE WS-NUM TO INT-MAP(KEY1).");
+    ("map-integer-add", "ADD 1 TO INT-MAP(KEY1).");
+    ("map-data-move-rawdata", "MOVE WS-RAW TO DATA-MAP(KEY1).");
+    ("map-bytestring-move-alpha", "MOVE WS-ALPHA TO BYTE-MAP(KEY1).");
+  ]
+
+let map_exact_cases =
+  [
+    (* DATA-map ADD is not TYPE001 (the pincer misclassification);
+       arithmetic on raw Data still refuses, precisely, as TYPE003 —
+       the backend agrees (MIDNIGHT-MAP-002 requires INTEGER maps
+       for arithmetic updates). *)
+    ( "map-data-add",
+      "ADD 1 TO DATA-MAP(KEY1).",
+      "TYPE003",
+      "ADD: operand is raw Plutus Data, expected numeric" );
+    (* The fix classifies, not silences: alpha into an INTEGER map
+       is still a mismatch, now with the correct polarity. *)
+    ( "map-integer-alpha-move",
+      "MOVE WS-ALPHA TO INT-MAP(KEY1).",
+      "TYPE003",
+      "MOVE: alphanumeric source to numeric destination" );
+  ]
+
+let assert_map_clean (name, statement) =
+  let filename = name ^ ".cabol" in
+  let text = map_source ~contract:(String.uppercase_ascii name) statement in
+  let program = parse ~filename text in
+  assert_equal ~printer:string_of_int
+    ~msg:(name ^ ": expected zero checker issues")
+    0
+    (List.length (Type_checker.check_program program))
+
+let assert_map_exact (name, statement, code, message) =
+  let filename = name ^ ".cabol" in
+  let text = map_source ~contract:(String.uppercase_ascii name) statement in
+  let program = parse ~filename text in
+  match Type_checker.check_program program with
+  | [ issue ] ->
+      assert_equal ~printer:(fun value -> value) code issue.w_code;
+      assert_equal ~printer:(fun value -> value) message issue.w_message;
+      assert_equal ~printer:string_of_int
+        (statement_line text statement)
+        issue.w_loc.line_start
+  | issues ->
+      assert_failure
+        (Printf.sprintf "%s: expected one issue, got %d" name
+           (List.length issues))
+
 let suite =
   "OX-D03 fail-closed type boundary"
   >::: [
@@ -426,6 +509,10 @@ let suite =
          "LSP diagnostics and compile" >:: lsp_boundaries;
          "compatibility warnings stay nonblocking"
          >:: compatibility_warnings_stay_nonblocking;
+         ( "map-of destinations classify by value type"
+         >:: fun _ -> List.iter assert_map_clean map_clean_cases );
+         ( "map-of mismatches refuse precisely"
+         >:: fun _ -> List.iter assert_map_exact map_exact_cases );
        ]
 
 let () = run_test_tt_main suite
