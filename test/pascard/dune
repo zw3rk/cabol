@@ -359,6 +359,19 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; R-P (gap-closure 2026-10-03): typed Constr redeemer field binds —
+; Context.Redeemer.Tag / IntField(n) / BytesField(n) as predicate
+; operands. Value-level accept/reject on concrete Constr redeemers plus
+; located diagnostics.
+(test
+ (name test_rp_redeemer_fields)
+ (modules test_rp_redeemer_fields)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Pre-lane v2_const_decl.elements installed API (audit correction).
 (test
  (name test_v2_const_elements_api)

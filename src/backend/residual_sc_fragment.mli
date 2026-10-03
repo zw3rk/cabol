@@ -482,6 +482,24 @@ val with_redeemer_field :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
+(** Bind the Constr tag of a record redeemer, as an integer variable.
+
+    The same half of the UnConstrData pair {!dispatch_redeemer_constr}
+    dispatches on, bound for reading instead: the variable handed to [body]
+    holds a plain integer (the tag), usable wherever a decoded integer is
+    consumed. A redeemer that is not a Constr fails closed at UnConstrData.
+    The binder name is distinct from {!with_redeemer_value}' /
+    {!with_redeemer_field}'s at the same site, so an arm may read both the
+    tag and fields. *)
+val with_redeemer_tag :
+  purpose:guard_purpose ->
+  scope:scope ->
+  context_var:string ->
+  site:site ->
+  reject:string ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** {!signer_present} with the key read from a bound variable holding decoded
     bytes, rather than from a literal. *)
 val signer_present_bound :

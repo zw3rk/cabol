@@ -388,3 +388,85 @@ legacy predicate leg records the composition as a capability gap
 (PAS-15) until the routes compose.
 
 ---
+
+## 8. integration (V-P x R-P)
+
+Merge of the sibling redeemer-fields lane into this branch, and the
+type-level fallout it has in the V-P lowering.
+
+**Merge.** `git merge --no-ff family/rp-gap01` →
+`33af458dda9eedf286c2baa9728e7ca2d566e03a` ("Merge branch
+'family/rp-gap01' into family/vp-gap01"). Clean text merge (ort strategy),
+no conflicts — R-P's diff touches pascard files additively
+(`pascore.{ml,mli}`, `surface_*`, `canonical_v2.ml`, `v2_teaching*.ml`,
+`src/backend/residual_sc_fragment.{ml,mli}`, its lane test and reviews).
+
+**What R-P added.** `Bytes_redeemer_field {index; index_span}` on
+`P.bytes_operand`; `Int_redeemer_field {index; index_span}` and
+`Int_redeemer_tag span` on `P.int_operand` (`src/pascard/pascore.ml`,
+`src/pascard/pascore.mli`). The V-P operand matches in
+`src/pascard/value_predicates.ml` did not cover the new variants.
+
+**Sites fixed (6; the controller-merge count was 3 — this worktree
+surfaced 6 via warning 8, all in `src/pascard/value_predicates.ml`):**
+
+1. `value_predicates.ml:433` — `bytes_operand_term`: `Bytes_redeemer_field`
+   arm → `Error (unsupported_redeemer ~field:(Some index))`.
+2. `value_predicates.ml:450-452` — `int_operand_term`:
+   `Int_redeemer_field` and `Int_redeemer_tag` arms, same channel.
+3. `value_predicates.ml:1147` — `datum_needs.bytes_op`:
+   `Bytes_redeemer_field _ -> ()`. This collector is unit-returning (it
+   only accumulates datum-decode slots); a redeemer read consumes no datum
+   slot, so `()` is the only type-correct arm — the refusal itself is
+   `check_datum_operands`'s (site 5/6), which runs at check time.
+4. `value_predicates.ml:1152` — `datum_needs.int_op`: same for
+   `Int_redeemer_field _ | Int_redeemer_tag _`.
+5. `value_predicates.ml:1195-1197` — `check_datum_operands.check_bytes`:
+   located refusal, span = the operand's `index_span`.
+6. `value_predicates.ml:1207-1212` — `check_datum_operands.check_int`:
+   located refusals for field and tag, span = `index_span`.
+
+Sites 1–4 share a new message helper `unsupported_redeemer`
+(`value_predicates.ml:412`) so the refusal wording lives in one place.
+
+**Refusal semantics.** A value predicate consuming a redeemer operand is
+not yet supported — the lanes' recorded composition posture. No mixed
+lowering is attempted (substrate composition is W2's S-C lane). The
+refusal reuses each site's existing diagnostic channel:
+
+- The operand builders' `Error` string, which `operand_bytes` /
+  `operand_int` (`value_predicates.ml:799-811`) already wrap into a
+  located diagnostic with the route's placement channel
+  (`PASC-P5-E025`, `B.Diagnostic.Lowering`) — so a redeemer operand that
+  somehow reaches lowering refuses located rather than failing
+  pattern-match.
+- `check_datum_operands`' `B.Diagnostic.t list`, surfaced at check before
+  any CPS assembly (`compile_program` lowers only when purpose/placement/
+  datum checks are all empty), located at the operand's `index_span` —
+  R-P's located-at-the-read posture (the field exists to locate the read;
+  R-P's own teaching-route arms refuse `Unsupported index_span`,
+  `v2_teaching_core.ml:186-191`).
+
+Message (both channels): `redeemer field <n> is unsupported in this
+position: value predicates cannot consume redeemer operands (unsupported
+teaching lowering)` / the `the redeemer tag …` twin — the documented
+PASC-P5-E022 posture wording. Provenance note: through V-P's placement
+channel the emitted *code* is `PASC-P5-E025` (the ask directed reusing the
+builders' existing Error path); the literal `PASC-P5-E022` code is emitted
+by R-P's canonical/teaching routes (`v2_teaching_core.ml:23`).
+
+**Gate evidence** (all run in this worktree, serialized, `-j 1`,
+`DUNE_CACHE=enabled`):
+
+- `dune build -j 1` — green (was failing with 6 × warning 8
+  [partial-match] before the fix).
+- `dune test -j 1 test/pascard/ --force` — 56 runners; 53 OK. Exactly the
+  three recorded pre-existing failures: `flagship-envelope:5`,
+  `threshold-v2:15`, and `pascard-pc03-installed-api:0`, the last one
+  failing as the expected `Cabol_pascard__Lower CMI digest must match
+  PC-03` digest mismatch after R-P's `.mli` changes. The PC-03 pin was
+  NOT touched here — re-pinning is the controller's job at merge.
+- `dune exec -j 1 test/pascard/test_vp_value_predicates.exe` — 12 tests, OK.
+- `dune exec -j 1 test/pascard/test_rp_redeemer_fields.exe` — 18 tests, OK.
+
+---

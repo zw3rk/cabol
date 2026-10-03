@@ -231,14 +231,21 @@ type pkh_constant = {
 }
 
 (** Literal vs datum-field operand. Field spellings name Constr indices on
-    the declared datum record; unknown names are a located family error. *)
+    the declared datum record; unknown names are a located family error.
+    R-P (2026-10-03) adds the typed Constr redeemer reads: field [index]
+    is the zero-based position within the redeemer Constr (never the tag);
+    [index_span] locates the source index for diagnostics. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
+  | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
 
 type int_operand =
   | Int_lit of Z.t
   | Int_datum of string
+  | Int_redeemer_field of { index : int; index_span : Surface_ast.span }
+  (** The redeemer Constr tag itself, read as an Integer. *)
+  | Int_redeemer_tag of Surface_ast.span
 
 type v2_predicate =
   | V2_signed_by of {
@@ -322,12 +329,15 @@ let equal_bytes_operand a b =
   match a, b with
   | Bytes_lit (a, _), Bytes_lit (b, _) -> String.equal a b
   | Bytes_datum a, Bytes_datum b -> String.equal a b
+  | Bytes_redeemer_field a, Bytes_redeemer_field b -> a.index = b.index
   | _ -> false
 
 let equal_int_operand a b =
   match a, b with
   | Int_lit a, Int_lit b -> Z.equal a b
   | Int_datum a, Int_datum b -> String.equal a b
+  | Int_redeemer_field a, Int_redeemer_field b -> a.index = b.index
+  | Int_redeemer_tag _, Int_redeemer_tag _ -> true
   | _ -> false
 
 type v2_action_constructor = {
