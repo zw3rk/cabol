@@ -48,7 +48,14 @@ if ! git cat-file -e "${branch}:${dossier}" 2>/dev/null; then
 fi
 verdict=$(git show "${branch}:${dossier}" | grep -m1 -iE '^verdict:|^- \*\*verdict|^## verdict' || true)
 echo "dossier present: ${verdict:-<verdict line not parsed>}"
-if ! git show "${branch}:${dossier}" | grep -qiE 'verdict.{0,20}ACCEPT'; then
+if ! git show "${branch}:${dossier}" | python3 -c '
+import sys, re
+text = sys.stdin.read()
+m = re.search(r"verdict[^\n]{0,60}\n{0,3}[^\n]{0,60}", text, re.IGNORECASE)
+window = m.group(0) if m else text[:200]
+ok = re.search(r"ACCEPT", window, re.IGNORECASE) and not re.search(r"not\s+ACCEPT|REJECT|REVISE", window, re.IGNORECASE)
+sys.exit(0 if ok else 1)
+'; then
   echo "GATE-FAIL: dossier verdict is not ACCEPT (revise rounds not complete?)" >&2; exit 1
 fi
 
