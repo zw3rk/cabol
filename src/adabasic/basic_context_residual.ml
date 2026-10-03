@@ -296,6 +296,17 @@ let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
   let ordered = ordered_fields arm.binds in
   if ordered = [] then finish datum_binders
   else
+    (* Site names are unique within the dispatch. The MATCH route keeps its
+       historical "redeemer-field" name byte-for-byte; the SELECT bind route
+       names each site '<constr>-field-<i>' — constr names are arm-unique
+       (tags are distinct) and indexes are field-unique within the arm, the
+       same convention [lower_requires] uses for repeated REQUIRE legs. *)
+    let field_site_name = function
+      | None -> fun _index -> "redeemer-field"
+      | Some _ ->
+          fun index -> Printf.sprintf "%s-field-%d" leg_prefix index
+    in
+    let site_name = field_site_name arm.binds in
     let rec bind_fields binders (ordered : (Core.binding * int) list) =
       match ordered with
       | [] -> finish binders
@@ -305,14 +316,8 @@ let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
               error_at binding.span malformed_core
                 "unsupported redeemer CONSTR field type for residual binding"
           | Ok element ->
-              (* Site names are unique within the dispatch: the constr name
-                 is arm-unique (tags are distinct) and the index is
-                 field-unique within the arm — the same convention
-                 [lower_requires] uses for repeated REQUIRE legs. *)
               let site =
-                fragment_site
-                  (Printf.sprintf "%s-field-%d" leg_prefix index)
-                  binding.span
+                fragment_site (site_name index) binding.span
               in
               let binder = Fragment.redeemer_field_binder ~scope ~site ~index in
               let binders = (binding, binder) :: binders in
