@@ -193,10 +193,22 @@ then passes its own 18-step replay gate in 80.243 seconds, verifying three
 real proofs across the board and scalar packages with zero transactions.
 Its raw v2 report passes the production validator. Reviewed developer helpers
 and evidence are merged into candidate `6b6c1d25b`; compiler, runtime, Nix and
-replay inputs are byte-identical to the qualified `cd9c65c6e` scope. Current
-devnet, source compatibility and preprod qualification remain pending.
-Original work and untracked files remain untouched. Old evidence keeps its
-original scope.
+replay inputs are byte-identical to the qualified `cd9c65c6e` scope. Devnet, source compatibility and preprod qualification remained pending at
+that cutoff. The original campaign then advanced to captured `678d6bbb2`;
+candidate `a83b9c44c` includes those changes, with 12 compiler-fileset paths
+changed and a linked parser diagnostic-location correction. It needs a new
+native compiler and prerequisite chain. C07 now has 17 registered cases;
+OX-D03 remains 10. Runtime, tools and protocol inputs are unchanged. The
+existing `09gd` results retain their `cd9`/captured-`488` scope.
+
+The refresh also verified an inherited AdaBasic merge regression: the Dune
+file dropped 66 prior test registrations and support stanzas. An isolated
+writer restores all prior stanzas and retains RA, with six pure source guards
+green and fresh review pending. Existing test bodies and assertions remain
+unchanged. A bounded registration guard is wired into root and AdaBasic test
+drivers. Full restored AdaBasic gates are still pending; this is coverage
+preservation, not family acceptance. Original work and untracked files remain
+untouched.
 
 The four-step WALKTHROUGH now uses compile/check, deploy, POST/read and
 CLEAR/read commands after captured installed devnet acceptance. It retains

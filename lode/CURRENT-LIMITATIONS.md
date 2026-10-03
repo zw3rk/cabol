@@ -6,15 +6,25 @@ compile/check/deploy/contract/status/resume path is implemented in isolated
 product worktrees. Ordinary compilation and runtime proof verification are
 separate; the legacy audit proof gate remains unchanged.
 
-The current combined-source Nix compiler `09gd4m95h780nk06rncmzidxa0fz50wy`
+The captured combined-source Nix compiler `09gd4m95h780nk06rncmzidxa0fz50wy`
 builds successfully. Its own outside-checkout workflow passes 12 offline
 steps, 11 installed runtime checks, singleton/polling cleanup, six SDK
 composition checks and 18 replay steps with three real proofs. These results
 bind the captured compiler source and exact binary. The prior 900-second
 build timeout is preserved; its cause remains unknown. The earlier 42-step
 devnet cycle and five confirmed transactions qualify the older installed
-compiler. Current compiler devnet, compatibility and preprod gates remain
-pending. Mainnet is unqualified and rejected by the supported profiles.
+compiler. The original campaign subsequently advanced to captured
+`678d6bbb2`. Its prepared merge changes 12 compiler-fileset source paths,
+including parser diagnostic locations, so the new source needs fresh native
+and installed prerequisite qualification. Existing results retain their exact
+older source scope. Devnet, compatibility and preprod gates remain pending.
+Mainnet is unqualified and rejected by the supported profiles.
+
+That captured upstream merge also removed 66 existing AdaBasic test
+registrations and support stanzas. An isolated restoration has six pure source
+guards green and is under fresh review. It changes registrations only;
+existing test bodies/assertions remain intact. Full restored family gates
+have not run.
 
 Preprod wallet synchronization remains incomplete. The first run hit the
 default Node heap limit. A later fresh read-only measurement preserves 60
