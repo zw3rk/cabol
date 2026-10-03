@@ -1,0 +1,62 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "G-qualified-profile-revise",
+  "date": "2026-10-03",
+  "status": "AUTHORED_AWAITING_FRESH_INDEPENDENT_REVIEW",
+  "branch": "midnight/product-walkthrough-profile-revise-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-walkthrough-profile-revise-20261003",
+  "baseCommit": "75d182239335a83e8b2d588651e8595ad5f4c2da",
+  "contentCommit": "e26ddf400763242d01316f264104bd149b8aaf50",
+  "finding": "G-QUALIFIED-01",
+  "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-1.json",
+  "rawReviewSha256": "1976293c4eaa29fab9b39f8beb87d3d084401d3e0e38830ae7c6ff539a6be20a",
+  "rawReviewReadAndDigestVerifiedBeforeEdits": true,
+  "changes": [
+    "Added --profile board-profile.json to the exact executable describe recipe in WALKTHROUGH, USAGE, and DEPLOYMENT.",
+    "Explained that offline describe still selects a matching profile through the native CLI and a prior compile/deploy does not make that selection active.",
+    "Added one shell-token documentation regression covering actual commands in all three guides plus omitted-profile negative and correct-profile positive controls. No CLI/runtime behavior changed."
+  ],
+  "verification": [
+    {
+      "stage": "RED before documentation edits",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 python3 scripts/test/midnight_product_walkthrough.py WalkthroughTests.test_describe_recipes_select_matching_profile -v",
+      "outcome": "Expected exit 1: one test, three failing document subtests, 0.010 seconds. Positive and omitted-profile controls passed; the published incomplete command failed in each guide."
+    },
+    {
+      "stage": "GREEN after documentation edits",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 python3 scripts/test/midnight_product_walkthrough.py --compiler /nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol -v",
+      "outcome": "PASS exit 0: 17 tests, 0 skips, 0.763 seconds.",
+      "bounds": "Outer 60 seconds plus 10-second forced-kill grace; original parser 30-second and shell/Node 10-second child deadlines unchanged.",
+      "boundary": "Existing installed executable used for parse only. Pure profile validation and deterministic injected-byte witness mapping only; no SDK or private-provider startup."
+    },
+    {
+      "command": "timeout --kill-after=10s 60 python3 - (read-only ast/pathlib/hashlib preservation audit, with git show children bounded to 10 seconds)",
+      "outcome": "PASS: all 16 previous test methods AST-identical; one new method. Source, REPORT, and raw review bytes/digests equal base75d182239."
+    },
+    {
+      "command": "git diff --check",
+      "outcome": "PASS exit 0, including after prose-only line wrapping."
+    }
+  ],
+  "preserved": {
+    "examples/midnight/privacy_bulletin_board.cabol": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+    "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/REPORT.html": "dcbb8abef9d6639ea1b23e8ce6a55313cf47c13caf26bb1b9abae74470ed559f",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-1.json": "1976293c4eaa29fab9b39f8beb87d3d084401d3e0e38830ae7c6ff539a6be20a"
+  },
+  "parserExecutable": {
+    "path": "/nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "sha256": "75095773e07ad69604074644bb4a49ce444f0ec7feb2fddd01fd1d4f4925b8d7",
+    "limit": "Old captured installed executable; not rebuilt at contentCommit. Parser success does not qualify current combined source or execute describe."
+  },
+  "limits": [
+    "Author verification only; fresh nonauthor re-review required.",
+    "The profile selection path was read in src/midnight_product_commands.ml and src/midnight_product_config.ml. The regression checks real documentation tokens plus mutation controls; no deployed describe/runtime call was executed.",
+    "All existing assertions, expectations, and deadlines were preserved. Only the exact five work-order ACL files changed.",
+    "Captured installed 12 offline/18 replay/42 live evidence remains unchanged. No new installed, live, preprod, mainnet, or combined-source qualification is claimed.",
+    "No runtime, Makefile, schema, profile fixture, contract source, or historical REPORT changes.",
+    "No SDK execution, private-file read, wallet access, proof, network, Nix/native/heavy build, visual preview retry/bypass, nested agent, provider fallback or push.",
+    "Visual QA remains unavailable; static checks do not establish rendered layout or assistive-technology behavior."
+  ],
+  "nextStep": "Fresh independent review of contentCommit and this result; controller owns integration and any later combined-source qualification."
+}
