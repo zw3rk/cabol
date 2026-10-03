@@ -244,6 +244,10 @@
       "accountId",
       "receipt"
     ],
+    "optional": {
+      "bindingKind": "attached"
+    },
+    "attachmentPolicy": "An attached record binds a checked package to deployed verifier keys. It has no fabricated deployment receipt. Durable encrypted bootstrap state remains separate from committed application state until a complete-success write.",
     "privateFieldsForbidden": [
       "seed",
       "secretKey",

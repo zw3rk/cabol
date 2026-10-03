@@ -6,7 +6,7 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: integrated A-F interfaces, native board/scalar builds, runtime review remediation, installed closure and CLI assembly",
+  "previousGoalTurn": "progress: assembled CLI/compiler/runtime; fixed snapshot providers, attachment recovery and local-only readiness; documentation and fresh reviews active",
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -21,7 +21,7 @@
       "status": "integrated-review-pending",
       "agent": "/root/implement_lifecycle",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-lifecycle-20261003",
-      "evidence": "Real board 85.48s and scalar 9.26s native serialization/keygen pass; lifecycle/tamper/publication tests pass; raw JSON rendering regression fixed at e7fc1d852; independent review needs fresh completion after prior platform content flag"
+      "evidence": "Native board/scalar compile previously passed; canonical execution text fixed; local-only deployment readiness regression red then green at99a8d5d0f. Fresh Astra xhigh B review active; no final verdict yet."
     },
     "C": {
       "status": "review-accepted",
@@ -32,49 +32,54 @@
       "evidence": "Source name collisions rejected; uint width follow-up ACCEPT in REVIEW-D-C2-1; lossless scalar tests pass"
     },
     "D": {
-      "status": "review-remediation",
+      "status": "integrated-review-pending",
       "agent": "/root/implement_runtime",
       "branch": "midnight/product-runtime-20261003",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-runtime-20261003",
       "workOrder": "lode/midnight-product-work-orders/D-runtime.json",
-      "evidence": "Astra xhigh REVISE four verified blockers (ID, proof transport, process lock, TTL); seven targeted remediation cases pass, kernel lock tests await H closure"
+      "evidence": "All four prior review blockers fixed; real OS lock/crash gates passed; bootstrapcc7ba49e0 integrateda4f53f07f. Latest minimal-environment runtime+ABI65/65 zero skips. Fresh review pending."
     },
     "E": {
-      "status": "integrated-review-pending",
+      "status": "review-accepted-followup-pending",
       "agent": "/root/implement_deploy",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-deploy-20261003",
-      "evidence": "19 Node cases pass; 4 cleanup regressions pass; real SDK offline prep pending coherent H closure"
+      "evidence": "REVIEW-E-F-1 accepts owned orchestration. Bound asset provider follow-up22/22, actualSDK offline deployment preparation1/1; final installed/live and snapshot composition review pending."
     },
     "F": {
-      "status": "implementing",
+      "status": "integrated-review-pending",
       "agent": "/root/implement_contract_ops",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-contract-ops-20261003",
-      "workOrder": "lode/midnight-product-work-orders/F-contract-operations.json"
+      "workOrder": "lode/midnight-product-work-orders/F-contract-operations.json",
+      "evidence": "EF02 snapshot and EF01 external attachment remediation authored; final46/46 zero skips includes actualSDK offline preparation after source asset removal, encrypted recovery/crash/restart/concurrency. Fresh independent re-review pending."
     },
     "G": {
-      "status": "queued"
+      "status": "implementing",
+      "agent": "/root/implement_walkthrough",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-walkthrough-20261003",
+      "workOrder": "lode/midnight-product-work-orders/G-walkthrough.json",
+      "evidence": "Aligned complete source/88/naming and SVG privacy explanation; four-step CLI replacement waits installed/live acceptance. Prior visual preview unavailable; no bypass."
     },
     "H": {
-      "status": "implementing",
+      "status": "source-integrated-build-pending",
       "agent": "/root/implement_installed",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-installed-20261003",
       "workOrder": "lode/midnight-product-work-orders/H-installed-runtime.json",
-      "evidence": "8 loader/one-shot runner tests pass; coherent SDK Nix closure build in progress"
+      "evidence": "Pinned Node24.1 tests10/10 plus final loader ordering3/3. Earlier complete661pj closure native/SDK singleton/polling passed. Final split dependency build900s timed out under load83-93/~20GiB swap; owned children stopped. No final closure acceptance."
     }
   },
   "gates": {
-    "unit": "focused suites pass; no full assembled release verdict",
-    "install": "not-run",
+    "unit": "focused lane suites pass; B fresh review and composed final snapshot/attachment review pending",
+    "install": "partial only: earlier runtime native/SDK closure passed; final compiler/runtime split closure and outside-checkout command gates pending",
     "replay": "not-run",
     "devnet": "not-run",
     "preprod": "not-run",
     "mainnet": "not-run"
   },
   "next": [
-    "connect source check/bundle check/CLI bridge and ordinary compile lifecycle",
-    "finish D review remediation, F operations and H installed closure",
-    "fresh independent B/D/E/F/H/controller review; then serial installed/devnet/preprod gates",
-    "G walkthrough, STATE/CURRENT-LIMITATIONS and Make integration after verified command behavior"
+    "complete fresh B and D/E/F/H/controller correctness reviews and fix verified blockers",
+    "schedule native dependency and installed compiler builds after host contention drops; serialize bounded gates",
+    "final aligned source compile/check plus actual local-prover replay and devnet/preprod cycles",
+    "replace walkthrough commands only after acceptance; exact requirement/evidence audit and final integration"
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -83,7 +88,7 @@
     "no pushes"
   ],
   "controller": {
-    "status": "implementing",
-    "evidence": "Grammar14, values8, emitter5, strict bridge13, profile selection9 tests passed; CLI dispatch/default lifecycle glue not yet connected"
+    "status": "integrated-review-pending",
+    "evidence": "CLI dispatch and ordinary native lifecycle connected. Grammar14, scalar values8, emitter5, strict bridge13, profile11, source3 and strictJSON9 pass. CLI whole-deadline/cleanup gate passed before last minor edits. Nix/Make packaging at32c343736 parses; fullflakeeval90s timed out under contention, build/install pending."
   }
 }
