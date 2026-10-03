@@ -78,7 +78,7 @@ contract call/read/describe, and operation status/resume are implemented.
 Fresh independent source review accepts the runtime, deployment, contract
 operations, and installed runner at `e41915b33` (138 tests, no skips, plus
 SDK network-composition probes). Final compiler validation and CLI fixes at
-`12d6006aa` pass focused paired tests and are under fresh review. Native
+`12d6006aa` pass focused paired tests and independent source review. Native
 dependency builds are held during high host load after a bounded inconclusive
 attempt. Mainnet remains unqualified and the product profile rejects it.
 

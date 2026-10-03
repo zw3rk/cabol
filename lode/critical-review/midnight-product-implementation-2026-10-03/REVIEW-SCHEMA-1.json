@@ -1,0 +1,217 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "reviewer": {
+    "agentTask": "/root/review_schema_examples",
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true,
+    "independent": true,
+    "author": false,
+    "modelProvenance": "Parent dispatch explicitly identifies gpt-6-astra, xhigh, fork_turns none. This dossier records that supplied dispatch identity; it does not infer provider identity from earlier review prose."
+  },
+  "reviewedSnapshot": "17f2e86fddb94ef1ee60971beeaecdcd24bbe528",
+  "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "verdict": "ACCEPT",
+  "verdictScope": "Shared v1 schema examples and their authoritative-consumer tests at the pinned source, plus source inspection of the controller schema Make target. This accepts the post-dispatch schema-example completion; it does not accept the full product, historical pre-dispatch freeze, installed package, proofs, or live deployment.",
+  "goalAccepted": false,
+  "findings": [],
+  "essentialRevisions": [],
+  "readAuthority": [
+    "AGENTS.md -> CLAUDE.md; no CONTEXT.md exists from the repository root through the schema/fixture or review output paths",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md, especially FREEZE-04 at lines 117-119 and the single authoritative package validator contract",
+    "test/midnight_product/fixtures/protocol-v1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT.json#/requirements/3",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT.json#/schemaFixtureGap",
+    "lode/midnight-product-work-orders/SCHEMA-examples-result.json"
+  ],
+  "changesReviewed": [
+    "test/midnight_product/fixtures/schema-cases-v1.json",
+    "test/midnight_product/schema/schema-cases.test.mjs",
+    "lode/midnight-product-work-orders/SCHEMA-examples-result.json",
+    "Makefile:62-64 and 76-81 from controller commit 87bddd35acafbcc5caa45ed6afe9381c958e20c7"
+  ],
+  "artifactSha256": {
+    "test/midnight_product/fixtures/protocol-v1.json": "c71daa7399099b7e2c514827275492fff0bfe31cc5b1e62e99339362a8bc94ca",
+    "test/midnight_product/fixtures/schema-cases-v1.json": "63503d3d80e8bda8a47681228a9626d9681a6b34638ea1037bc26c46968f7c2b",
+    "test/midnight_product/schema/schema-cases.test.mjs": "51e5b1832ee57ebddb5180dba4f34340d5dac3723c4cd69a5f599da618e2415c"
+  },
+  "compiler": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+    "sha256": "ec02e3e845c834375839d37036dd70b66e7068d123b041a84eda955a39f5e057",
+    "hashVerifiedBeforeExecution": true,
+    "sourceProvenance": "Parent-supplied prebuilt compiler provenance is 12d6006aa. Reviewer independently verified the executable hash and an empty git diff 12d6006aa..17f2e86fd -- src. No build or reproducibility claim is made."
+  },
+  "acceptedEvidence": [
+    {
+      "area": "Shared examples and chronology",
+      "evidence": [
+        "test/midnight_product/fixtures/schema-cases-v1.json:1-5",
+        "test/midnight_product/schema/schema-cases.test.mjs:15-36",
+        "lode/midnight-product-work-orders/SCHEMA-examples-result.json"
+      ],
+      "assessment": "All six requested families have complete accepted input or an authoritative generated positive plus invalid examples. The suite loads the shared JSON directly, checks agreement with protocol-v1, and calls production consumers. The fixture and result explicitly say completion occurred after implementation dispatch. No original pre-dispatch checklist claim is retroactively made."
+    },
+    {
+      "area": "Bridge",
+      "evidence": [
+        "test/midnight_product/fixtures/schema-cases-v1.json:6-101",
+        "test/midnight_product/schema/schema-cases.test.mjs:38-48",
+        "runtime/midnight/runner.mjs:18-102"
+      ],
+      "assessment": "A complete transaction-status request passes the actual parseRequest/validateRequest seam with absolute unresolved references and a fixed future deadline. Unknown version, relative state directory, missing operation ID, numeric uint, and composite vector fail with INPUT both through parseRequest and dispatch. Validation precedes profile loading and runtime resolver/provider imports. The positive is schema acceptance, not a successful status operation or read/deployment."
+    },
+    {
+      "area": "Profile",
+      "evidence": [
+        "test/midnight_product/fixtures/schema-cases-v1.json:139-374",
+        "test/midnight_product/schema/schema-cases.test.mjs:50-64",
+        "runtime/midnight/config.mjs:77-190"
+      ],
+      "assessment": "The complete preprod fixture equals protocol.profile, passes validateProfile and a real loadProfile file round trip, and fails requireWallet with ENVIRONMENT because seed/password references are null. Invalid version, runtime pin, zero timeout, and relative credential reference use the production error categories. The manifest test also consumes the profile through the OCaml lifecycle with an identified version-only local tool. Null references are never described as ready configuration."
+    },
+    {
+      "area": "Canonical manifest",
+      "evidence": [
+        "test/midnight_product/fixtures/schema-cases-v1.json:102-138",
+        "test/midnight_product/schema/schema-cases.test.mjs:188-257",
+        "src/midnight/direct_package_check.ml:69-142"
+      ],
+      "assessment": "The positive bundle is created by the checked prebuilt cabol compile path, then accepted by cabol check. It is a pure circuit package with no keys, compileSucceeded/artifactReady true, deploymentReady false and proofVerified not-requested. Every listed file hash and byte count is checked. Unknown manifest version is rejected. The arbitrary-JS case appends a filesystem side effect, updates contract-info.entrypointDigestSha256, recomputes every file record and serializes the changed manifest. It still exits 3 and the side-effect file remains absent. The production checker compares canonical manifest bytes and regenerated executor bytes without import; no duplicate JSON acceptance policy or fabricated valid manifest is used."
+    },
+    {
+      "area": "Registry",
+      "evidence": [
+        "test/midnight_product/fixtures/schema-cases-v1.json:376-485",
+        "test/midnight_product/schema/schema-cases.test.mjs:66-92",
+        "runtime/midnight/registry.mjs:22-115",
+        "runtime/midnight/journal.mjs:146-172"
+      ],
+      "assessment": "A full explicitly synthetic deployment record passes registerDeployment/resolveDeployment. Secret-named and unknown receipt fields are intentionally projected away, with exact record equality and persisted sentinel absence. Bad txId, status, and negative blockHeight are actual rejected receipt values; they create no deployments directory. A separately persisted version-2 record fails resolution with PACKAGE. Synthetic address/digest and unresolved bundleRoot establish schema/persistence behavior only, not deployment or package validation."
+    },
+    {
+      "area": "Journal",
+      "evidence": [
+        "test/midnight_product/fixtures/schema-cases-v1.json:486-531",
+        "test/midnight_product/schema/schema-cases.test.mjs:94-119",
+        "runtime/midnight/journal.mjs:136-145",
+        "runtime/midnight/journal.mjs:173-310"
+      ],
+      "assessment": "createOperation generates the complete authoritative prepared record, all required keys, three reservations, a recovery reference and valid creation time; it reloads identically and a signed transition persists. Negative expected revision fails before any journal is written, where both operations and reservations are stored. The invalid prepared-to-reconciled transition fails and the prepared record reloads unchanged. No hand-written positive operation bypasses the constructor."
+    },
+    {
+      "area": "Witness",
+      "evidence": [
+        "test/midnight_product/fixtures/schema-cases-v1.json:532-698",
+        "test/midnight_product/schema/schema-cases.test.mjs:121-186",
+        "runtime/midnight/witnesses.mjs:1-179"
+      ],
+      "assessment": "The exact get_local_witness mapping and zero-argument Bytes<32> ABI pass through prepareWitnesses and its returned callback. Returned bytes are copied. Hyphenated alias, extra callback and unknown version fail before random initialization/module loading; nonzero declarative ABI and extra supplied argument fail. A 31-byte result and a malformed computed tuple fail without changing caller state. A versioned explicitly configured module returning a synchronous two-element tuple passes. Public fixed bytes and injected test seams exercise the existing implementation; no secret or custom cryptography is introduced."
+    },
+    {
+      "area": "Root Make integration",
+      "evidence": [
+        "Makefile:62-64",
+        "Makefile:76-81",
+        "test/midnight_product/runtime/test-lock-loader.mjs"
+      ],
+      "assessment": "The controller target supplies an absolute checkout compiler and the native fs-ext test loader, clears ambient environment except explicit variables/PATH, enforces a timeout and test-concurrency=1, and runs from the serialized unit aggregate after the compiler target. Review execution used the explicitly authorized equivalent command and existing closure, not make/build targets. The loader redirects only fs-ext and introduces no product acceptance policy."
+    }
+  ],
+  "checklistDisposition": {
+    "requirementId": "FREEZE-04-L117",
+    "sourceAndExampleGap": "Closed at the reviewed pin by tested shared positive/invalid examples for all six listed schemas.",
+    "chronology": "Post-dispatch completion only. The original pre-dispatch timing condition was not met by this later commit and cannot be repaired retroactively.",
+    "auditPreservation": "CHECKLIST-AUDIT.json remains a historical audit at 3ed3a49c5a3148a6fa3c8bcbaed6f9eba556abe8; this review does not alter it.",
+    "coverageBoundary": "The raw audit proposed a read-request example and a broader candidate mutation list. The delivered complete bridge positive is transaction-status. These representative schema pairs satisfy the six-family example gap; they do not replace exhaustive package/runtime, installed or live matrices."
+  },
+  "authorEvidenceAssessment": {
+    "source": "lode/midnight-product-work-orders/SCHEMA-examples-result.json#/verification",
+    "reportedInitialRun": "26 records: 25 pass and one manifest failure from selecting the unrelated original-checkout cabol binary, which did not support --profile. This is recorded as a harness/compiler-selection failure, not a validator failure.",
+    "reportedCorrectedRun": "Five focused records pass using the exact controller binary: manifest parent and its two invalid subtests, persisted registry version, and synchronous tuple.",
+    "reportedCombinedClaim": "30 distinct passing records across two author runs; the author explicitly did not claim one complete final-suite run.",
+    "independentResult": "Reviewer subsequently ran the final full schema suite once with the verified controller binary: 30/30 pass. This is new reviewer evidence, not a rewrite of the author chronology."
+  },
+  "verification": [
+    {
+      "command": "git rev-parse HEAD; git status --short",
+      "exitCode": 0,
+      "result": "HEAD 17f2e86fddb94ef1ee60971beeaecdcd24bbe528; clean before review output."
+    },
+    {
+      "command": "shasum -a 256 _build/default/src/cabol.exe test/midnight_product/fixtures/protocol-v1.json test/midnight_product/fixtures/schema-cases-v1.json test/midnight_product/schema/schema-cases.test.mjs; git diff 12d6006aa..17f2e86fd -- src",
+      "exitCode": 0,
+      "result": "All four hashes match the compiler/artifact fields above; source diff is empty."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" CABOL_TEST_COMPILER=/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe CABOL_TEST_LOCK_MODULE=/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/fs-ext/fs-ext.js timeout --kill-after=10s 180 /nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/schema/*.test.mjs",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+      "exitCode": 0,
+      "tests": 30,
+      "passed": 30,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 1758.507917,
+      "bounds": {
+        "outerSeconds": 180,
+        "outerKillAfterSeconds": 10,
+        "testConcurrency": 1,
+        "compilerChildSeconds": 20,
+        "compileDeadlineSeconds": 10
+      },
+      "rawPublicOutput": [
+        "✔ shared examples agree with the frozen v1 public shapes (5.434209ms)",
+        "✔ bridge: complete request is accepted without opening unresolved references (1.925917ms)",
+        "✔ bridge: unknown-version fails before profile, secret or provider startup (1.520583ms)",
+        "✔ bridge: relative-state-directory fails before profile, secret or provider startup (0.234292ms)",
+        "✔ bridge: missing-operation-id fails before profile, secret or provider startup (0.269875ms)",
+        "✔ bridge: unsafe-uint-number fails before profile, secret or provider startup (0.31625ms)",
+        "✔ bridge: composite-vector fails before profile, secret or provider startup (0.216417ms)",
+        "✔ profile: schema-only positive permits offline use but is not wallet-ready (21.020041ms)",
+        "✔ profile: unknown-version is rejected by production validation (0.376833ms)",
+        "✔ profile: runtime-pin-mismatch is rejected by production validation (0.179542ms)",
+        "✔ profile: zero-timeout is rejected by production validation (0.2945ms)",
+        "✔ profile: relative-credential-reference is rejected by production validation (0.10125ms)",
+        "✔ registry: complete public record round trips and receipt projection omits private/unknown fields (418.25625ms)",
+        "✔ registry: invalid-tx-id cannot be persisted (26.357875ms)",
+        "✔ registry: invalid-status cannot be persisted (22.1545ms)",
+        "✔ registry: negative-block-height cannot be persisted (6.89575ms)",
+        "✔ registry: unsupported version in a persisted record fails on resolution (23.101917ms)",
+        "✔ journal: constructor creates complete v1 record and valid transition survives reload (295.34575ms)",
+        "✔ journal: negative-revision creates no operation or reservation (111.607917ms)",
+        "✔ journal: invalid phase transition leaves the persisted prepared record unchanged (75.094166ms)",
+        "✔ witness: exact compact name and zero arguments return copied Bytes<32> (6.28ms)",
+        "✔ witness: hyphenated-alias fails before initialization or module loading (0.305917ms)",
+        "✔ witness: extra-callback fails before initialization or module loading (0.104167ms)",
+        "✔ witness: unknown-version fails before initialization or module loading (0.083125ms)",
+        "✔ witness: declarative mapping rejects nonzero ABI or supplied arguments (0.44275ms)",
+        "✔ witness: 31-byte result and malformed tuple fail without mutating caller state (0.577292ms)",
+        "✔ witness: explicit local module accepts a synchronous two-element tuple (0.254458ms)",
+        "▶ manifest: actual canonical pure bundle and fully rehashed invalid examples",
+        "  ✔ unknown-version (78.251792ms)",
+        "  ✔ arbitrary-executor-with-all-hashes-recomputed (136.263584ms)",
+        "✔ manifest: actual canonical pure bundle and fully rehashed invalid examples (482.806583ms)",
+        "ℹ tests 30",
+        "ℹ suites 0",
+        "ℹ pass 30",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 1758.507917"
+      ]
+    }
+  ],
+  "limits": [
+    "No Nix/Dune/native build, key generation, proof, live network, Docker, download, wallet/credential access or further agent dispatch was performed.",
+    "The existing closure supplies Node and native fs-ext only. This review is not an installed-product gate or SDK composition certification.",
+    "The version-only fake tool rejects any invocation other than --version. Its use with a pure bundle does not qualify the real ZKIR/keygen toolchain.",
+    "The generated positive bundle and test state are temporary and cleaned up. Reviewed source pins/hashes, executable identity, commands and public raw test output are preserved here.",
+    "Registry addresses/digests and witness bytes are explicitly public synthetic fixtures; they do not identify a deployed contract or real application secret.",
+    "Existing broader runtime/package tests, release/compatibility matrices, final installed checks, proof replay, devnet/preprod and mainnet qualification were not rerun or accepted.",
+    "Only this review dossier is written by the reviewer. Controller owns integration, ledger/status updates, and any commit."
+  ]
+}
