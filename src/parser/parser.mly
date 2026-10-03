@@ -42,6 +42,13 @@ let opt_value = function
     - PARSE-038  OCCURS table on the ZK-storage shorthand
       (OCTET-VECTOR LENGTH N / ZK-FIELD-ELEMENT): ledger-storage tables
       have no backend lowering, so the construct is rejected by design
+    - PARSE-039  COBOL word-form MOD with a compound (non-operand) side:
+      the desugar target [FUNCTION MOD-INTEGER] carries [operand]
+      arguments, so the diagnostic names the temp-variable rewrite
+    - PARSE-040  COBOL word-form MOD by a literal zero divisor: every
+      [x MOD 0] fails the script at runtime (modInteger divisor 0),
+      so the program is refused at parse time — the word-form sibling
+      of the validator's STMT002 literal-zero lint for [/]
     Diagnostics that already carried an established CABOL-* code keep it:
     CABOL-TARGET-MISSING, CABOL-TARGET-UNSUPPORTED, CABOL-TARGET-UNKNOWN,
     CABOL-DISCLOSURE-DIRECTION.
@@ -57,6 +64,48 @@ let expect_keyword ~startpos ~endpos expected actual =
   if String.uppercase_ascii actual <> expected then
     raise_semantic "PARSE-001" startpos endpos
       (Printf.sprintf "Expected %s, got %s" expected actual)
+
+(* M-C: COBOL word-form integer modulo, `COMPUTE X = A MOD B` (and the
+   same expression inside IF conditions). The rule desugars to the
+   canonical [FUNCTION MOD-INTEGER(A, B)] operand tree, so the word
+   spelling and the FUNCTION spelling share one lowering — CPS [PMod]
+   to UPLC [modInteger], Haskell-mod semantics (sign follows the
+   divisor) — and stay byte-identical in compiled output.
+
+   Two guards run at parse time, both located at the MOD operator:
+   - PARSE-040: a literal-zero divisor is refused outright. Every
+     [x MOD 0] fails the script at runtime, and the failure is
+     detectable at parse time, so the program never compiles. This is
+     the word-form sibling of the validator's STMT002 literal-zero
+     lint for the [/] glyph operator.
+   - PARSE-039: a compound (non-operand) side is refused with the
+     temp-variable rewrite. [OpFunctionCall] carries [operand]
+     arguments, so [A + B] cannot be passed inline; computing it into
+     a WORKING-STORAGE item first is always expressible, and the
+     FUNCTION spelling has the same restriction. *)
+let mc_mod_operand side side_desc mod_startpos mod_endpos =
+  match side.node with
+  | AEOperand op -> op
+  | _ ->
+      raise_semantic "PARSE-039" mod_startpos mod_endpos
+        (Printf.sprintf
+           "MOD requires a simple operand (identifier or literal) as its %s \
+            operand; COMPUTE the sub-expression into a WORKING-STORAGE item \
+            first, then write WS-ITEM MOD n. The FUNCTION spelling \
+            MOD-INTEGER has the same operand restriction."
+           side_desc)
+
+let mc_desugar_mod left right mod_startpos mod_endpos startpos endpos =
+  let l = mc_mod_operand left "left" mod_startpos mod_endpos in
+  let r = mc_mod_operand right "right" mod_startpos mod_endpos in
+  (match right.node with
+   | AEOperand (OpInteger 0) ->
+       raise_semantic "PARSE-040" mod_startpos mod_endpos
+         "MOD by literal zero always fails: the compiled script rejects at \
+          runtime (modInteger divisor 0). Use a nonzero literal divisor, or \
+          guard the divisor with IF before the MOD."
+   | _ -> ());
+  mk_node (AEOperand (OpFunctionCall ("MOD-INTEGER", [l; r]))) startpos endpos
 
 (** FIX2 Track B: OCCURS on the ZK-storage shorthand parses only to be
     rejected with a named diagnostic. The general PIC/USAGE spelling
@@ -113,7 +162,7 @@ let reject_zk_occurs name storage_kind count startpos endpos =
 %token REJECT REJECT_TRANSACTION CODE GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS CONTAINING IN AND OR TRUE FALSE FUNCTION ALL DISCLOSE DISCLOSURE
 %token SEARCH END_SEARCH AT THRU WHERE LEAST
 %token ON ERROR END_ADD END_SUBTRACT END_COMPUTE
-%token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
+%token DOT PLUS MINUS MULTIPLY DIVIDE MOD EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
 %token UNDERSCORE
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
@@ -126,7 +175,10 @@ let reject_zk_occurs name storage_kind count startpos endpos =
 %left OR
 %left AND
 %left PLUS MINUS
-%left MULTIPLY DIVIDE
+/* COBOL word-form MOD shares the multiplicative tier with * and /
+   (CBL/GRAMMAR §5 term level), so A + B MOD 2 parses as
+   A + (B MOD 2) and A * B MOD C as (A * B) MOD C. */
+%left MULTIPLY DIVIDE MOD
 
 /* Start symbol */
 %start <Cabol_common.Ast.program> program
@@ -2201,6 +2253,12 @@ arithmetic_expression:
     { mk_node (AEBinary (left, Multiply, right)) $startpos $endpos }
   | left = arithmetic_expression DIVIDE right = arithmetic_expression
     { mk_node (AEBinary (left, Divide, right)) $startpos $endpos }
+  (* M-C: COBOL word-form integer modulo. Same multiplicative tier as
+     * and /; desugars to the canonical FUNCTION MOD-INTEGER tree via
+     [mc_desugar_mod], which also rejects literal-zero divisors
+     (PARSE-040) and compound operands (PARSE-039) at parse time. *)
+  | left = arithmetic_expression _m = MOD right = arithmetic_expression
+    { mc_desugar_mod left right $startpos(_m) $endpos(_m) $startpos $endpos }
   | LPAREN expr = arithmetic_expression RPAREN
     { expr }
 
