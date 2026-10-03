@@ -174,8 +174,8 @@ export function createRecorder({ sink, now = () => performance.now(), memory = (
     disposal = (async () => {
       // Stop observations immediately, even if SDK stop subsequently stalls.
       closing = true;
-      clear(timer);
       let error = false;
+      try { clear(timer); } catch { error = true; }
       for (const sub of subscriptions.splice(0)) try { sub.unsubscribe(); } catch { error = true; }
       if (stop) {
         const targets = facade ? [facade] : [...components.values()];
@@ -187,7 +187,15 @@ export function createRecorder({ sink, now = () => performance.now(), memory = (
       components.clear(); facade = undefined;
       if (complete && !error) {
         if (failed) error = true;
-        else { emit({ type: 'terminal', elapsedMs: elapsed(), complete: 1 }); if (failed) error = true; }
+        else {
+          // A stream cannot certify its own close or the other stream's close.
+          // Keep partial numeric rows on failure/OOM; only the final CLI
+          // diagnostic commits the whole observation after all cleanup.
+          sample();
+          try { emit({ type: 'terminal', elapsedMs: elapsed(), complete: 0, provisional: 1, completionAuthority: 'cli' }); }
+          catch { fail(); }
+          if (failed) error = true;
+        }
       }
       disposed = true;
       try { sink.close(); } catch { error = true; }
@@ -195,7 +203,7 @@ export function createRecorder({ sink, now = () => performance.now(), memory = (
     })();
     return disposal;
   }
-  emit({ type: 'header', version: 1, samplePeriodMs: 2000, operationCapSeconds: 180 });
+  emit({ type: 'header', version: 2, completionAuthority: 'cli', samplePeriodMs: 2000, operationCapSeconds: 180 });
   try { timer = interval(sample, 2000); } catch { disposed = true; sink.close(); throw failure(); }
   return { failure: rejected, wrap, importModule, dispose,
     contextFinished(ok) { if (startedAt !== undefined) phase('context.afterStart', startedAt, ok); },
@@ -229,7 +237,8 @@ export async function runMeasurement({ runtime, profilePath, durationSeconds, re
       context = value; return value;
     }, error => { recorder?.contextFinished(false); throw error; });
     await Promise.race([owned, cancel, ...(recorder ? [recorder.failure] : []), ...(pipeline ? [pipeline.failure] : [])]);
-    await invoke('context.close', () => context.close()); context = undefined;
+    const closingContext = context; context = undefined;
+    await invoke('context.close', () => closingContext.close());
     // Finish the adapter's bounded close even after abort, but never publish
     // an interrupted observation as successful.
     if (cancelled) throw failure();
@@ -284,7 +293,10 @@ async function main(args) {
   finally {
     try { await recorder?.dispose({ stop: !ok }); } catch { ok = false; }
     try { pipeline?.dispose(); } catch { ok = false; }
-    importer?.close(); process.removeListener('SIGTERM', abort); process.removeListener('SIGINT', abort);
+    try { importer?.close(); } catch { ok = false; }
+    // Signals during final sink/hook cleanup still invalidate the observation.
+    if (controller.signal.aborted) ok = false;
+    process.removeListener('SIGTERM', abort); process.removeListener('SIGINT', abort);
   }
   output(JSON.stringify({ format: 'cabol-wallet-sync-observation', version: 1, complete: ok, code: ok ? 'COMPLETE' : 'MEASUREMENT_FAILED' }) + '\n', () => process.exit(ok ? 0 : 1));
 }

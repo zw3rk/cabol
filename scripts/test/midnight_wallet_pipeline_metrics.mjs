@@ -54,9 +54,14 @@ export function transformSource(id, source) {
         __cabolOk = Either.isRight(__cabolResult) ? 1 : 0; return __cabolResult;
       } finally { pipelineObserve(4, ${lane}, __cabolOk, performance.now() - __cabolStart); }
     }`;
-    source = id === 1
-      ? once(source, `Schema.decodeUnknownEither(${schema})`, `(${decoder})`)
-      : once(source, `Schema.decodeUnknownEither(${schema})(subscription.dustLedgerEvents)`, `(${decoder})(subscription.dustLedgerEvents)`);
+    // Evaluate the original factory at exactly its original expression point.
+    // The local Schema adapter only returns that decoder; it never changes the
+    // SDK object. It also keeps the inner probe independently executable.
+    // Timing covers decode + probes/adapter lookup, NOT factory/wrapper setup.
+    const wrappedDecoder = `((__cabolDecoder) => ((Schema) => (${decoder}))({
+      decodeUnknownEither: () => __cabolDecoder
+    }))(Schema.decodeUnknownEither(${schema}))`;
+    source = once(source, `Schema.decodeUnknownEither(${schema})`, wrappedDecoder);
     const start = pin.anchors.at(-1), end = '\n        },\n    };\n};\nexport const makeSimulatorSyncService';
     const startAt = source.indexOf(start) + start.length, endAt = source.indexOf(end, startAt);
     if (endAt < startAt) throw failure();
@@ -144,7 +149,7 @@ export function createPipelineRecorder({ sink, now = () => performance.now() }) 
     lastSample = time;
   }
   try {
-    sink.write({ type: 'pipeline-header', version: 1, samplePeriodMs: 2000, operationCapSeconds: 180,
+    sink.write({ type: 'pipeline-header', version: 2, completionAuthority: 'cli', samplePeriodMs: 2000, operationCapSeconds: 180,
       sourceHashes: SOURCE_PINS.map(p => p.sha256), offerSettlementAvailable: 0, queueOccupancyAvailable: 0,
       rawByteCountsAvailable: 0, allocationOwnershipAvailable: 0, unshieldedPipelineAvailable: 0 });
   } catch { sink.close(); throw failure(); }
@@ -155,7 +160,12 @@ export function createPipelineRecorder({ sink, now = () => performance.now() }) 
     prepared(durationMs) { if (!duration(durationMs)) fail(); else write({ type: 'pipeline-prepared', durationMs }); if (failed) throw failure(); },
     dispose({ complete = false } = {}) {
       if (disposed) return;
-      if (complete && !failed) { sample(); write({ type: 'pipeline-terminal', elapsedMs: now() - origin, complete: 1 }); }
+      // Streams are partial evidence, even when this local finalization ends.
+      // Only the CLI diagnostic after BOTH sinks and hooks close may commit.
+      try {
+        if (complete && !failed) { sample(); write({ type: 'pipeline-terminal', elapsedMs: now() - origin,
+          complete: 0, provisional: 1, completionAuthority: 'cli' }); }
+      } catch { fail(); }
       disposed = true;
       try { sink.close(); } catch { fail(); }
       if (failed) throw failure();
@@ -197,8 +207,11 @@ export async function preparePipeline({ runtimeRoot, sink, register = registerHo
       dispose(options) {
         if (disposed) return;
         disposed = true;
-        try { recorder.dispose(options); }
-        finally { hook.deregister(); if (active === recorder) active = undefined; sources.clear(); }
+        let failed = false;
+        try { recorder.dispose(options); } catch { failed = true; }
+        try { hook.deregister(); } catch { failed = true; }
+        finally { if (active === recorder) active = undefined; sources.clear(); }
+        if (failed) throw failure();
       },
     };
   } catch {
