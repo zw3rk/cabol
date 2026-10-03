@@ -1,0 +1,228 @@
+{
+  "format": "cabol-midnight-independent-correctness-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "task": "H-wallet-pipeline-metrics",
+  "verdict": "REVISE",
+  "summary": "Fix premature completion records and preserve decoder factory/input evaluation order before the controller performs the pipeline measurement.",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "dispatch": "Fresh independent non-author reviewer; fork_turns=none, as identified by the controller task dispatch.",
+    "author": false,
+    "nestedAgents": 0,
+    "providerFallbacks": 0
+  },
+  "provenance": {
+    "reviewedCommit": "e21767751b66cf196334386d8148f3a2a6bc7326",
+    "writerBase": "09c789eada2c8bc4e22b495200a491fcef41d50a",
+    "sourceAuthorCommit": "2906119986befee1a7bc1e8133e3fe73b577e584",
+    "sourceIntegrationCommit": "2f0e559317fb977b3f6b6b8037e1e853b3986f17",
+    "rootMakeCommit": "e21767751b66cf196334386d8148f3a2a6bc7326",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-pipeline-20261003",
+    "branch": "midnight/product-review-wallet-pipeline-20261003",
+    "installedRuntime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0"
+  },
+  "scope": {
+    "reviewedFiles": [
+      "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+      "scripts/test/midnight_wallet_sync_metrics.mjs",
+      "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+      "Makefile",
+      "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py"
+    ],
+    "instructionsAndBasis": [
+      "AGENTS.md and identical CLAUDE.md; no CONTEXT.md on the reviewed repository paths",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+      "lode/midnight-product-work-orders/H-wallet-pipeline-metrics.json",
+      "lode/midnight-product-work-orders/H-wallet-pipeline-metrics-result.json",
+      "lode/midnight-product-work-orders/H-wallet-sync-measurement-analysis-result.json"
+    ],
+    "installedPublicSourceInspection": "Read the three full pinned SDK modules, generated static GraphQL documents, Effect Stream.async queue/offer source, Schema.decodeUnknownEither/ParseResult source, and repository runtime loader/wallet deadline code. No installed SDK modules were imported or executed.",
+    "onlyTrackedWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-1.json",
+    "notPerformed": [
+      "implementation or existing test edits",
+      "private/profile/seed/credential files or ambient environment value inspection",
+      "SDK import, wallet construction, network, proof, signing, submission, services",
+      "Nix, Dune or native builds",
+      "nested agents or provider substitution",
+      "push"
+    ]
+  },
+  "findings": [
+    {
+      "id": "WPM-1",
+      "priority": "P2",
+      "severity": "medium",
+      "status": "must-fix",
+      "title": "Final pipeline sink failures can leave successful terminal records",
+      "locations": [
+        {
+          "file": "scripts/test/midnight_wallet_sync_metrics.mjs",
+          "lines": [
+            242,
+            243,
+            244
+          ]
+        },
+        {
+          "file": "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+          "lines": [
+            156,
+            158,
+            160,
+            161
+          ]
+        }
+      ],
+      "problem": "runMeasurement completes and closes the base recorder before finalizing the pipeline recorder. Pipeline finalization can still fail while writing its final sample or terminal, or closing its sink. The earlier assertHealthy cannot detect these later failures. The pipeline recorder itself also writes complete:1 before sink.close. Thus the metric files can claim completion for an observation whose runner failed.",
+      "reproduction": "Independent paired inline probe below uses the actual createRecorder, createPipelineRecorder and runMeasurement with a successful mock context. Success yields one terminal in each stream. A pipeline final-sample or terminal-write failure causes runMeasurement to reject but leaves one base complete:1 terminal. A pipeline sink-close failure causes rejection with complete:1 terminals in both streams. Timer cleanup and one sink-close attempt still occur in all four cases.",
+      "impactAndLimit": "This is a metrics evidence consistency defect, not a reproduced top-level false success: runMeasurement does reject, and the CLI maps that rejection to MEASUREMENT_FAILED. It contradicts the requested complete-only-after-cleanup/failure-does-not-publish-completion invariant and can mislead a JSONL consumer. It does not prove a wallet or SDK failure.",
+      "requestedChange": "Coordinate finalization so a final write/close failure cannot leave records defined as successful for the overall observation. Make any provisional/commit distinction explicit if used, and preserve a final authoritative failure outcome. Reversing the two dispose calls alone only moves the risk to the other stream.",
+      "requiredPairedTests": "Keep normal successful completion; add final pipeline sample-write failure, pipeline terminal-write failure, pipeline close failure, and the corresponding base-finalization failures. Assert the authoritative completion contract across both streams and the CLI, plus one-time resource cleanup."
+    },
+    {
+      "id": "WPM-2",
+      "priority": "P2",
+      "severity": "medium",
+      "status": "must-fix",
+      "title": "Decoder transformation reorders original factory and input evaluation",
+      "locations": [
+        {
+          "file": "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+          "lines": [
+            50,
+            53,
+            58,
+            59
+          ]
+        },
+        {
+          "file": "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+          "lines": [
+            141,
+            157
+          ]
+        }
+      ],
+      "problem": "Replacing the original decoder factory expression with an arrow that calls Schema.decodeUnknownEither later moves original work across other expressions. In DUST, Schema.decodeUnknownEither(SyncEventsUpdateSchema) originally runs before subscription.dustLedgerEvents is read; the replacement reads that property first. In shielded, the decoder factory originally runs before Either.mapLeft's factory, but the replacement runs it afterward.",
+      "reproduction": "The independent probe extracts and executes each entire exact-source Stream.mapEffect callback with mocked dependencies, for original and transformed source. Normal DUST trace changes from factory, payload getter, decode, mapLeft factory to payload getter, factory, decode, mapLeft factory. When the factory and getter each throw distinct fixture errors, original DUST throws the factory error; transformed DUST throws the getter error. Normal shielded trace moves factory after mapLeft factory. Normal result identity remains unchanged.",
+      "impactAndLimit": "This violates the explicit original call/getter/error-order preservation contract for an observation-only rewrite. It is a deterministic source-semantic difference under controlled dependencies; this review does not claim that the pinned live SDK has throwing payload getters or that this difference caused any real wallet symptom.",
+      "requestedChange": "Evaluate the original decoder factory at its original expression position and wrap the resulting decoder without moving original input/property evaluation. Preserve original receiver, argument and error identity, and document exactly which factory/decoder work the timing covers.",
+      "requiredPairedTests": "Compare original and transformed complete mapEffect expressions, not only the extracted new decoder wrapper. Include normal ordering/result identity and distinct factory/input/conversion error cases for both lanes; retain the existing apply/receiver semantics tests."
+    }
+  ],
+  "checksAccepted": [
+    "The new pipeline flag is explicit, requires a separate absolute metrics sink, and is omitted on the default path. The CLI default-off test denies the pipeline import and succeeds; Make transports literal path values and retains the 210-second outer/10-second kill grace wrapper.",
+    "The pinned runtime identity and all three exact SHA256 source pins are checked before hook registration. Unique anchors plus the exact file hash make a moved/duplicated/changed source fail closed. The hook only returns transformed source for the three canonical URLs; unrelated imports delegate.",
+    "An independent seven-case probe checked the valid path, a hash mismatch in each separate source, and a missing load probe for each separate source. Every invalid case failed closed, closed the sink, and deregistered any installed hook. All three injected load probes precede createWalletContext in the CLI.",
+    "The source keeps original void emit.single(data.data) and adds no promise reaction, await or producer backpressure. The existing paired child test confirms original rejected promises remain unhandled. Offer pending/settled/rejected values are null and explicitly unavailable.",
+    "Receive-minus-decode and decode-success-minus-apply-input use matching payload/update units in the first unique active epoch. The three pinned SDK files show one decoded update per successful callback and grouping into apply input arrays. Retry, close, overlap, late/orphan work and processing failures permanently invalidate derived occupancy. No Queue.size or allocation-ownership claim is made.",
+    "Counter storage consists of two scalar lane records and fixed small source metadata, with no payload/promise histories or per-event sink rows. Source observers receive numeric scalars only; static document labels remain local. The sink reuses bounded exclusive private-file output.",
+    "Apply transforms retain the original algorithm and CoreWallet call receivers/arguments, including DUST filtering, timestamps, shielded secret-key passing, and empty/progress-only/replay branches. Existing mock tests cover original result/error identity and the no-extra-updates-getter regression.",
+    "Batch sizes, groupedWithin, scheduling, WebSocket options, emit.fail/end and subscription cleanup remain in the original source. The disposal wrapper uses Reflect.apply to preserve the original Effect callback receiver/arguments and rethrows the original disposal error.",
+    "The operation epoch is captured before pipeline import/guard/preload; runMeasurement receives that epoch rather than restarting the 180-second clock. Required token kinds remain shielded, unshielded and dust. No heap option or warm snapshot was added. Existing import-phase comparison limits are stated.",
+    "Existing 25 wallet-sync tests and 10 Make guards have empty diffs from 09c789ead. New tests were added separately. Signal, late context, context-phase single accounting and ordinary cleanup tests passed, subject to WPM-1."
+  ],
+  "verification": {
+    "environment": "All executable review tests ran under env -i with the explicit public PATH below and pinned Node. Python used -B to avoid bytecode writes. Mock tests create and remove their own temporary fixtures. No actual SDK imports, network or private runtime data were used.",
+    "path": "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin",
+    "node": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+    "runs": [
+      {
+        "command": "env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin' timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+        "exit": 0,
+        "outcome": "44/44 passed: 19 new pipeline tests and 25 existing tests; Node runner duration 2165.553875 ms; outer command 2.423326375 s."
+      },
+      {
+        "command": "env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin' timeout --kill-after=5s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+        "exit": 0,
+        "outcome": "13/13 passed: 3 new Make guards and 10 existing guards; unittest duration 10.025 s."
+      },
+      {
+        "command": "git diff 09c789ead HEAD -- test/midnight_product/runtime/wallet-sync-metrics.test.mjs test/midnight_product/acceptance/test_make_wallet_metrics.py test/midnight_product/acceptance/test_make_targets.py",
+        "exit": 0,
+        "outcome": "Empty diff."
+      },
+      {
+        "command": "git diff --check",
+        "exit": 0,
+        "outcome": "No whitespace errors before the review-only write."
+      }
+    ],
+    "independentProbes": [
+      {
+        "name": "Finalization fault matrix",
+        "command": "env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin' timeout --kill-after=5s 30 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --input-type=module <<'JS'\nimport assert from 'node:assert/strict';\nimport {createRecorder,runMeasurement} from './scripts/test/midnight_wallet_sync_metrics.mjs';\nimport {createPipelineRecorder} from './scripts/test/midnight_wallet_pipeline_metrics.mjs';\nfor (const mode of ['success','sample-write-fail','terminal-write-fail','close-fail']) {\n  const base=[],pipe=[]; let closed=0,timers=0;\n  const pipeline=createPipelineRecorder({sink:{write(row){if((mode==='sample-write-fail'&&row.type==='pipeline-sample')||(mode==='terminal-write-fail'&&row.type==='pipeline-terminal'))throw Error('synthetic');pipe.push(row);},close(){closed++;if(mode==='close-fail')throw Error('synthetic');}}});\n  const recorder=createRecorder({sink:{write:r=>base.push(r),close(){}},setInterval(){timers++;return 1;},clearInterval(){timers--;},onSample:pipeline.sample});\n  const runtime={loadProfile:async()=>({}),createWalletContext:async()=>({close:async()=>{}})};\n  let ok=true;try{await runMeasurement({runtime,profilePath:'/mock',durationSeconds:1,recorder,pipeline});}catch{ok=false;}\n  const out={mode,ok,baseTerminals:base.filter(r=>r.type==='terminal').length,pipelineTerminals:pipe.filter(r=>r.type==='pipeline-terminal').length,closed,timers};\n  assert.equal(ok,mode==='success');assert.equal(closed,1);assert.equal(timers,0);\n  console.log(JSON.stringify(out));\n}\nJS",
+        "exit": 0,
+        "interpretation": "Probe asserts normal versus failure outcomes and prints evidence; exit 0 confirms reproduction, not acceptance of WPM-1.",
+        "source": "import assert from 'node:assert/strict';\nimport {createRecorder,runMeasurement} from './scripts/test/midnight_wallet_sync_metrics.mjs';\nimport {createPipelineRecorder} from './scripts/test/midnight_wallet_pipeline_metrics.mjs';\nfor (const mode of ['success','sample-write-fail','terminal-write-fail','close-fail']) {\n  const base=[],pipe=[]; let closed=0,timers=0;\n  const pipeline=createPipelineRecorder({sink:{write(row){if((mode==='sample-write-fail'&&row.type==='pipeline-sample')||(mode==='terminal-write-fail'&&row.type==='pipeline-terminal'))throw Error('synthetic');pipe.push(row);},close(){closed++;if(mode==='close-fail')throw Error('synthetic');}}});\n  const recorder=createRecorder({sink:{write:r=>base.push(r),close(){}},setInterval(){timers++;return 1;},clearInterval(){timers--;},onSample:pipeline.sample});\n  const runtime={loadProfile:async()=>({}),createWalletContext:async()=>({close:async()=>{}})};\n  let ok=true;try{await runMeasurement({runtime,profilePath:'/mock',durationSeconds:1,recorder,pipeline});}catch{ok=false;}\n  const out={mode,ok,baseTerminals:base.filter(r=>r.type==='terminal').length,pipelineTerminals:pipe.filter(r=>r.type==='pipeline-terminal').length,closed,timers};\n  assert.equal(ok,mode==='success');assert.equal(closed,1);assert.equal(timers,0);\n  console.log(JSON.stringify(out));\n}\n",
+        "observations": [
+          {
+            "mode": "success",
+            "ok": true,
+            "baseTerminals": 1,
+            "pipelineTerminals": 1,
+            "closed": 1,
+            "timers": 0
+          },
+          {
+            "mode": "sample-write-fail",
+            "ok": false,
+            "baseTerminals": 1,
+            "pipelineTerminals": 0,
+            "closed": 1,
+            "timers": 0
+          },
+          {
+            "mode": "terminal-write-fail",
+            "ok": false,
+            "baseTerminals": 1,
+            "pipelineTerminals": 0,
+            "closed": 1,
+            "timers": 0
+          },
+          {
+            "mode": "close-fail",
+            "ok": false,
+            "baseTerminals": 1,
+            "pipelineTerminals": 1,
+            "closed": 1,
+            "timers": 0
+          }
+        ]
+      },
+      {
+        "name": "Whole callback original/transformed ordering",
+        "command": "env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin' timeout --kill-after=5s 30 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --input-type=module <<'JS'\nimport {readFileSync} from 'node:fs';\nimport assert from 'node:assert/strict';\nimport {SOURCE_PINS,transformSource,PINNED_RUNTIME} from './scripts/test/midnight_wallet_pipeline_metrics.mjs';\nconst prefix=PINNED_RUNTIME+'/share/cabol/midnight/node_modules/';\nfor(const id of [1,2]) for(const faults of [false,true]) {\n const source=readFileSync(prefix+SOURCE_PINS[id].path,'utf8'), observed=[];\n for(const modified of [false,true]) {\n  const text=modified?transformSource(id,source):source;\n  const start=text.indexOf('(subscription) => pipe('),end=text.indexOf('EitherOps.toEffect)',start)+'EitherOps.toEffect)'.length;\n  const trace=[],value={_tag:'Right'},factoryError=new Error('factory fixture'),getterError=new Error('getter fixture');\n  const schema={}, Schema={decodeUnknownEither(arg){assert.equal(this,Schema);assert.equal(arg,schema);trace.push('factory');if(faults)throw factoryError;return input=>{trace.push('decode');return value;};}};\n  const Either={isRight:r=>r._tag==='Right',mapLeft(){trace.push('mapLeft factory');return x=>x;}};\n  const fn=new Function('Schema','Either','EventsSyncUpdateFromPayload','SyncEventsUpdateSchema','EitherOps','SyncWalletError','pipe','pipelineObserve','performance','return '+text.slice(start,end))(\n   Schema,Either,schema,schema,{toEffect:x=>x},Error,(v,...fns)=>fns.reduce((v,fn)=>fn(v),v),()=>0,{now:()=>0});\n  const subscription={get zswapLedgerEvents(){trace.push('payload getter');if(faults)throw getterError;return 1;},get dustLedgerEvents(){trace.push('payload getter');if(faults)throw getterError;return 1;}};\n  let outcome;try{assert.equal(fn(subscription),value);outcome='same-result';}catch(e){outcome=e===factoryError?'factory-error':e===getterError?'getter-error':'unexpected';}\n  observed.push({modified,trace,outcome});\n }\n console.log(JSON.stringify({lane:id===1?'shielded':'dust',faults,observed}));\n}\nJS",
+        "exit": 0,
+        "interpretation": "The printed differing original/transformed traces and DUST thrown identities establish WPM-2; SDK dependencies are mocks.",
+        "source": "import {readFileSync} from 'node:fs';\nimport assert from 'node:assert/strict';\nimport {SOURCE_PINS,transformSource,PINNED_RUNTIME} from './scripts/test/midnight_wallet_pipeline_metrics.mjs';\nconst prefix=PINNED_RUNTIME+'/share/cabol/midnight/node_modules/';\nfor(const id of [1,2]) for(const faults of [false,true]) {\n const source=readFileSync(prefix+SOURCE_PINS[id].path,'utf8'), observed=[];\n for(const modified of [false,true]) {\n  const text=modified?transformSource(id,source):source;\n  const start=text.indexOf('(subscription) => pipe('),end=text.indexOf('EitherOps.toEffect)',start)+'EitherOps.toEffect)'.length;\n  const trace=[],value={_tag:'Right'},factoryError=new Error('factory fixture'),getterError=new Error('getter fixture');\n  const schema={}, Schema={decodeUnknownEither(arg){assert.equal(this,Schema);assert.equal(arg,schema);trace.push('factory');if(faults)throw factoryError;return input=>{trace.push('decode');return value;};}};\n  const Either={isRight:r=>r._tag==='Right',mapLeft(){trace.push('mapLeft factory');return x=>x;}};\n  const fn=new Function('Schema','Either','EventsSyncUpdateFromPayload','SyncEventsUpdateSchema','EitherOps','SyncWalletError','pipe','pipelineObserve','performance','return '+text.slice(start,end))(\n   Schema,Either,schema,schema,{toEffect:x=>x},Error,(v,...fns)=>fns.reduce((v,fn)=>fn(v),v),()=>0,{now:()=>0});\n  const subscription={get zswapLedgerEvents(){trace.push('payload getter');if(faults)throw getterError;return 1;},get dustLedgerEvents(){trace.push('payload getter');if(faults)throw getterError;return 1;}};\n  let outcome;try{assert.equal(fn(subscription),value);outcome='same-result';}catch(e){outcome=e===factoryError?'factory-error':e===getterError?'getter-error':'unexpected';}\n  observed.push({modified,trace,outcome});\n }\n console.log(JSON.stringify({lane:id===1?'shielded':'dust',faults,observed}));\n}\n",
+        "outcome": "Normal results preserve identity in both lanes. Shielded moves factory after mapLeft factory. DUST moves payload getter before factory and selects getter-error instead of factory-error when both fixture operations throw."
+      },
+      {
+        "name": "Per-source guard and preload probe matrix",
+        "command": "env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin' timeout --kill-after=5s 30 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --input-type=module <<'JS'\nimport assert from 'node:assert/strict';\nimport {readFileSync} from 'node:fs';\nimport {SOURCE_PINS,PINNED_RUNTIME,preparePipeline,pipelineLoaded} from './scripts/test/midnight_wallet_pipeline_metrics.mjs';\nfor(const mode of ['valid','wrong-hash-0','wrong-hash-1','wrong-hash-2','missing-load-0','missing-load-1','missing-load-2']){\n let reads=0,registered=0,imports=0,deregistered=0,closed=0,hook;const records=[];\n const options={runtimeRoot:PINNED_RUNTIME,sink:{write:r=>records.push(r),close:()=>closed++},\n  readSource(file){const i=reads++;return readFileSync(file,'utf8')+(mode==='wrong-hash-'+i?'\\n':'');},\n  register(h){registered++;hook=h;return{deregister(){deregistered++;}};},\n  async importModule(url){const id=imports++,src=hook.load(url,{},{});\n   const injectedId=Number(src.source.match(/^pipelineLoaded\\((\\d)\\);$/m)[1]);assert.equal(injectedId,id);\n   if(mode!=='missing-load-'+id)pipelineLoaded(injectedId);}};\n let ok=true,p;try{p=await preparePipeline(options);}catch(e){ok=false;assert.equal(e.message,'Wallet pipeline measurement failed');}\n assert.equal(ok,mode==='valid');if(p)p.dispose();\n assert.equal(closed,1);assert.equal(registered,mode.startsWith('wrong-hash')?0:1);\n assert.equal(imports,mode.startsWith('wrong-hash')?0:3);assert.equal(deregistered,registered);\n assert.equal(records.some(r=>r.type==='pipeline-prepared'),mode==='valid');\n console.log(JSON.stringify({mode,ok,reads,registered,imports,deregistered,closed}));\n}\nJS",
+        "exit": 0,
+        "interpretation": "7/7 paired cases met guard and cleanup assertions. importModule is a mock that inspects injected source headers; it never imports an SDK.",
+        "source": "import assert from 'node:assert/strict';\nimport {readFileSync} from 'node:fs';\nimport {SOURCE_PINS,PINNED_RUNTIME,preparePipeline,pipelineLoaded} from './scripts/test/midnight_wallet_pipeline_metrics.mjs';\nfor(const mode of ['valid','wrong-hash-0','wrong-hash-1','wrong-hash-2','missing-load-0','missing-load-1','missing-load-2']){\n let reads=0,registered=0,imports=0,deregistered=0,closed=0,hook;const records=[];\n const options={runtimeRoot:PINNED_RUNTIME,sink:{write:r=>records.push(r),close:()=>closed++},\n  readSource(file){const i=reads++;return readFileSync(file,'utf8')+(mode==='wrong-hash-'+i?'\\n':'');},\n  register(h){registered++;hook=h;return{deregister(){deregistered++;}};},\n  async importModule(url){const id=imports++,src=hook.load(url,{},{});\n   const injectedId=Number(src.source.match(/^pipelineLoaded\\((\\d)\\);$/m)[1]);assert.equal(injectedId,id);\n   if(mode!=='missing-load-'+id)pipelineLoaded(injectedId);}};\n let ok=true,p;try{p=await preparePipeline(options);}catch(e){ok=false;assert.equal(e.message,'Wallet pipeline measurement failed');}\n assert.equal(ok,mode==='valid');if(p)p.dispose();\n assert.equal(closed,1);assert.equal(registered,mode.startsWith('wrong-hash')?0:1);\n assert.equal(imports,mode.startsWith('wrong-hash')?0:3);assert.equal(deregistered,registered);\n assert.equal(records.some(r=>r.type==='pipeline-prepared'),mode==='valid');\n console.log(JSON.stringify({mode,ok,reads,registered,imports,deregistered,closed}));\n}\n",
+        "outcome": "Valid: 3 reads/imports, 1 registration/deregistration/close. Each hash failure: no registration/import. Each missing-load case: all 3 reads/import attempts, fixed rejection, 1 deregistration/close and no prepared record."
+      }
+    ]
+  },
+  "reviewSourceSha256": {
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs": "bd2b1c02db7d1253e9b6f95b673b0ed51b5fae8e37a6f7d9f60f28e33620fe2e",
+    "scripts/test/midnight_wallet_sync_metrics.mjs": "7feea99705403ceedf70d373f22df80bbf375eacd63e09cbf69d2ac6a7781a55",
+    "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a",
+    "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f"
+  },
+  "limits": [
+    "The full 81-method acceptance suite was not run by this reviewer; only the requested 13 Make guards and 44 Node tests were run.",
+    "No actual pipeline SDK graph import, wallet/network measurement, performance comparison or source-allocation investigation occurred. Mock passes are not SDK-performance or root-cause evidence.",
+    "Offer settlement/latency, actual bounded queue size, payload byte sizes, unshielded deep phases, GC and retained allocation ownership remain unavailable.",
+    "The already-cached-module guard is covered through controlled absent injected load probes and source review, not by importing a real SDK module.",
+    "No real filesystem partial-write or close fault was injected. Finalization fault probes use the real recorder/runner with failing synthetic sinks.",
+    "The operation deadline anchor was checked by source and the passing mocked CLI regression; no real 180/210-second wallet run was performed."
+  ],
+  "disposition": "Return to the author for bounded changes and new paired regressions for WPM-1/WPM-2, then obtain a fresh non-author re-review. Do not treat this REVISE as authorization to measure or optimize. Preserve all existing tests, the three-source ACL, no-promise-observer rule, all-three freshness/readiness and 180/210+10 limits."
+}
