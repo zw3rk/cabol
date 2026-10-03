@@ -132,6 +132,61 @@ EXPECTED = {
 }
 
 
+def name_value(token):
+    """Decode a static name, keeping the stanza's original token untouched.
+
+    Dune 3.18.2 src/dune_sexp/lexer.mll, escape_sequence and
+    quoted_string_after_escaped_newline (upstream 7b971c877d1403da3d536cc180cdd384c7b26341).
+    Templates, block strings and nested name expressions are outside this
+    inventory guard's static-name scope and fail closed.
+    """
+    if token in ("(", ")"):
+        raise ValueError("nested registration name")
+    if not token.startswith('"'):
+        if "%{" in token:
+            raise ValueError("template registration name")
+        return token  # Backslashes in Dune atoms are literal.
+    if len(token) < 2 or not token.endswith('"') or token.startswith(('"\\|', '"\\>')):
+        raise ValueError("unsupported quoted registration name")
+    text, decoded, index = token[1:-1], [], 0
+    simple = {"n": "\n", "r": "\r", "b": "\b", "t": "\t",
+              "\\": "\\", "'": "'", '"': '"', "%": "%"}
+    while index < len(text):
+        if text.startswith("%{", index):
+            raise ValueError("template registration name")
+        char = text[index]
+        index += 1
+        if char != "\\":
+            decoded.append(char)
+            continue
+        if index == len(text):
+            raise ValueError("unterminated name escape")
+        char = text[index]
+        index += 1
+        if char in simple:
+            decoded.append(simple[char])
+        elif char == "\n" or (char == "\r" and text[index:index + 1] == "\n"):
+            if char == "\r":
+                index += 1
+            while index < len(text) and text[index] in " \t":
+                index += 1
+        elif char in "0123456789":
+            digits = char + text[index:index + 2]
+            if len(digits) != 3 or not re.fullmatch(r"[0-9]{3}", digits) or int(digits) > 255:
+                raise ValueError("invalid decimal name escape")
+            decoded.append(chr(int(digits)))
+            index += 2
+        elif char == "x":
+            digits = text[index:index + 2]
+            if not re.fullmatch(r"[0-9a-fA-F]{2}", digits):
+                raise ValueError("invalid hexadecimal name escape")
+            decoded.append(chr(int(digits, 16)))
+            index += 2
+        else:
+            raise ValueError("unknown name escape")
+    return "".join(decoded)
+
+
 def inventory_errors(source):
     parsed = stanzas(source)
     actual = Counter(digest(stanza) for stanza in parsed)
@@ -159,7 +214,10 @@ def inventory_errors(source):
                 for name in stanza[index + 1:]:
                     if name == ")":
                         break
-                    registered[name] += 1
+                    try:
+                        registered[name_value(name)] += 1
+                    except ValueError as error:
+                        errors.append(f"unsupported registration name {name!r}: {error}")
     errors.extend(f"{name}: protected registration appears {registered[name]} times"
                   for name in sorted(protected_names) if registered[name] > 1)
     return errors
