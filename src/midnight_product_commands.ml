@@ -109,7 +109,9 @@ let output common operation (response:response) =
       not (String.for_all (function '0'..'9'|'a'..'f'|'A'..'F' -> true | _ -> false) address)
     then fail "ENVIRONMENT";
     Printf.printf "%s\n%!" address
-  end else Printf.eprintf "Transaction outcome unresolved. Use the operation ID to inspect or resume it.\n%!";
+  end else if response.exit_code = 7 then
+    Printf.eprintf "Transaction outcome unresolved. Use the operation ID to inspect or resume it.\n%!"
+  else Printf.eprintf "Deployment failed. Use the operation ID to inspect the recorded outcome.\n%!";
   response.exit_code
 let run command =
   let common = Midnight_product_cli.common command in

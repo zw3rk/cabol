@@ -139,6 +139,7 @@ let parse_args () =
   let midnight_timeout_seconds = ref None in
   let replay_json = ref false in
   let replay_json_explicit = ref false in
+  let replay_json_alias_explicit = ref false in
   let replay_input_explicit = ref false in
   let midnight_official_serializer_pin =
     ref
@@ -233,7 +234,8 @@ let parse_args () =
      " Print machine-readable JSON for commands that support it");
     ("--replay-json", Arg.Unit (fun () ->
        replay_json := true;
-       replay_json_explicit := true),
+       replay_json_explicit := true;
+       replay_json_alias_explicit := true),
      " Print a machine-readable replay validation summary JSON object to stdout");
     ("--replay-input", Arg.String (fun s ->
        if !positional_input_explicit then
@@ -324,6 +326,8 @@ let parse_args () =
 
   if cmd <> "replay" && !replay_input_explicit then
     failwith "--replay-input is only valid with the replay command";
+  if cmd <> "replay" && !replay_json_alias_explicit then
+    failwith "--replay-json is only valid with the replay command";
   if cmd <> "replay" && cmd <> "compile" && !replay_json_explicit then
     failwith "--json/--replay-json is only valid with the replay command";
   if cmd <> "compile" &&

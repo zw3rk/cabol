@@ -30,6 +30,7 @@ invoke(["check", "/missing source.cabol", "--json"], 2)
 invoke(["deploy", "/missing bundle", "--json"], 3)
 invoke(["contract", "0" * 64, "POST-MESSAGE", "hello", "--timeout", "private-needle", "--json"], 2)
 invoke(["parse", board], 0)
+invoke(["compile", board, "--replay-json"], 1)
 
 with tempfile.TemporaryDirectory(prefix="cabol literal $() CLI ") as tmp:
     root = Path(tmp)
@@ -52,5 +53,10 @@ with tempfile.TemporaryDirectory(prefix="cabol literal $() CLI ") as tmp:
     assert time.monotonic() - started < 6, "whole compile deadline was not enforced"
     assert not (root / "bundle").exists(), "interrupted compiler published a bundle"
     assert not list(root.glob(".bundle.cabol-generation-*")), "interrupted staging directory survived"
+    legacy_env = dict(env, CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER="/missing legacy runner")
+    invoke(["compile", board, "-o", str(root / "explicit product bundle"),
+            "--profile", str(path), "--timeout", "1", "--json"], 4,
+           env=legacy_env, cwd=tmp)
+    assert not (root / "explicit product bundle").exists()
 
 print("product CLI: offline checks, fixed errors, literal paths, legacy parse, compile deadline and cleanup passed")

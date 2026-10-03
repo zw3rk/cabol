@@ -211,8 +211,18 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
        exit 1);
   (* Frozen audit/replay surfaces remain on their explicit legacy route. The
      ordinary direct compile publishes a ready bundle without claiming proof. *)
-  let legacy_replay = List.exists (fun name ->
-    match Sys.getenv_opt name with Some value -> String.trim value <> "" | None -> false)
+  let configured name =
+    match Sys.getenv_opt name with Some value -> String.trim value <> "" | None -> false
+  in
+  let common = opts.midnight_product_common in
+  let product_selected = common.json || common.profile_path <> None ||
+    common.network <> None || common.state_directory <> None || common.timeout_seconds <> None ||
+    List.exists (fun name -> Sys.getenv_opt name <> None)
+      ["CABOL_MIDNIGHT_PROFILE";"CABOL_MIDNIGHT_DEFAULT_PROFILE";"CABOL_MIDNIGHT_STATE_DIR"] ||
+    (match Midnight_product_config.state_directory common with
+     | Ok state -> Sys.file_exists (Filename.concat state "profiles/active.json")
+     | Error _ -> false) in
+  let legacy_replay = not product_selected && List.exists configured
     [Cabol_midnight.Backend.official_proof_runner_env_var;
      Cabol_midnight.Backend.official_proof_runner_replay_input_env_var] in
   if opts.midnight_backend <> Cabol_midnight.Backend.Official_direct_zkir ||
