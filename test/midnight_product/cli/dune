@@ -2,6 +2,31 @@
 (copy_files ../../../src/midnight_product_cli.mli)
 (copy_files ../../../src/midnight_product_values.ml)
 (copy_files ../../../src/midnight_product_values.mli)
+(copy_files ../../../src/midnight_product_json.ml)
+(copy_files ../../../src/midnight_product_json.mli)
+(copy_files ../../../src/midnight_product_bridge.ml)
+(copy_files ../../../src/midnight_product_bridge.mli)
+(copy_files ../../../src/midnight_product_config.ml)
+(copy_files ../../../src/midnight_product_config.mli)
+
+(test
+ (name test_product_config)
+ (deps test_product_config.exe ../fixtures/protocol-v1.json)
+ (modules test_product_config midnight_product_config midnight_product_cli midnight_product_bridge midnight_product_json)
+ (libraries cabol.midnight ounit2 yojson unix digestif)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   CABOL_PROTOCOL_FIXTURE=%{dep:../fixtures/protocol-v1.json}
+   ./%{test} -runner sequential)))
+
+(test
+ (name test_product_bridge)
+ (deps test_product_bridge.exe)
+ (modules test_product_bridge midnight_product_bridge midnight_product_json)
+ (libraries cabol.midnight ounit2 yojson unix)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   ./%{test} -runner sequential)))
 
 (test
  (name test_product_cli)
