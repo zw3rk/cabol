@@ -1,0 +1,802 @@
+{
+  "format": "cabol-midnight-exec-ir",
+  "execIrVersion": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "PRIVACY-BULLETIN-BOARD",
+  "compactContract": "privacy_bulletin_board",
+  "status": "ready",
+  "descriptors": [
+    {
+      "compactType": "Uint<64>",
+      "kind": "uint",
+      "id": "d0",
+      "bits": 64,
+      "max": "18446744073709551615"
+    },
+    { "compactType": "Bytes<64>", "kind": "bytes", "id": "d1", "length": 64 },
+    { "compactType": "Bytes<32>", "kind": "bytes", "id": "d2", "length": 32 },
+    { "compactType": "Bytes<10>", "kind": "bytes", "id": "d3", "length": 10 },
+    { "compactType": "Boolean", "kind": "boolean", "id": "d4" },
+    { "compactType": "Bytes<0>", "kind": "bytes", "id": "d5", "length": 0 },
+    {
+      "compactType": "Uint<8>",
+      "kind": "uint",
+      "id": "dcell",
+      "bits": 8,
+      "max": "255",
+      "note": "cell-index encoding (compactc _descriptor_9)",
+      "synthetic": true
+    }
+  ],
+  "cells": [
+    {
+      "index": 0,
+      "name": "BOARD-STATUS",
+      "compactName": "board_status",
+      "descriptor": "d0",
+      "initial": { "kind": "uint", "value": "0" }
+    },
+    {
+      "index": 1,
+      "name": "CURRENT-MESSAGE",
+      "compactName": "current_message",
+      "descriptor": "d1",
+      "initial": {
+        "kind": "bytes",
+        "hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "index": 2,
+      "name": "AUTHOR-PUBLIC-KEY",
+      "compactName": "author_public_key",
+      "descriptor": "d2",
+      "initial": {
+        "kind": "bytes",
+        "hex": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    }
+  ],
+  "circuits": [
+    {
+      "sourceName": "POST-MESSAGE",
+      "compactName": "post_message",
+      "returnType": "[]",
+      "returnDescriptor": null,
+      "publicInputs": [
+        {
+          "name": "PASSING-MESSAGE",
+          "compactName": "passing_message",
+          "descriptor": "d1",
+          "wire": "wire-0001",
+          "order": 0
+        }
+      ],
+      "wires": [
+        {
+          "id": "wire-0001",
+          "type": "Bytes<64>",
+          "role": "public-input",
+          "storage": "linkage",
+          "constant": null,
+          "name": "passing_message",
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0002",
+          "type": "Bytes<10>",
+          "role": "constant",
+          "storage": "working",
+          "constant": { "kind": "bytes", "hex": "62626f6172643a706b3a" },
+          "name": "domain_separator",
+          "descriptor": "d3"
+        },
+        {
+          "id": "wire-0003",
+          "type": "Uint<64>",
+          "role": "ledger",
+          "storage": "ledger",
+          "constant": { "kind": "uint", "value": "0" },
+          "name": "board_status",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0004",
+          "type": "Bytes<64>",
+          "role": "ledger",
+          "storage": "ledger",
+          "constant": {
+            "kind": "bytes",
+            "hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "name": "current_message",
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0005",
+          "type": "Bytes<32>",
+          "role": "ledger",
+          "storage": "ledger",
+          "constant": {
+            "kind": "bytes",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "name": "author_public_key",
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0006",
+          "type": "Bytes<32>",
+          "role": "witness",
+          "storage": "witness",
+          "constant": null,
+          "name": "secret_key",
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0007",
+          "type": "Bytes<32>",
+          "role": "witness",
+          "storage": "witness",
+          "constant": null,
+          "name": "derived_key",
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0008",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d4"
+        },
+        {
+          "id": "wire-0009",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0010",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0011",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0012",
+          "type": "Bytes<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0013",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0014",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d4"
+        },
+        {
+          "id": "wire-0015",
+          "type": "Bytes<10>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d3"
+        },
+        {
+          "id": "wire-0016",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0017",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        }
+      ],
+      "body": [
+        {
+          "step": "query-read",
+          "cell": 0,
+          "descriptor": "d0",
+          "into": "wire-0017"
+        },
+        {
+          "step": "eval",
+          "into": "wire-0016",
+          "expr": { "kind": "uint-literal", "value": "0" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0014",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0017" },
+            "right": { "wire": "wire-0016" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0008",
+          "expr": {
+            "kind": "unary-op",
+            "operator": "!",
+            "operand": { "wire": "wire-0014" }
+          }
+        },
+        {
+          "step": "if",
+          "conditionWire": "wire-0008",
+          "then": [
+            {
+              "step": "fail",
+              "code": "BB-POST-001",
+              "reason": "BOARD IS OCCUPIED"
+            }
+          ],
+          "else": []
+        },
+        {
+          "step": "witness",
+          "target": "GET-LOCAL-WITNESS",
+          "compactTarget": "get_local_witness",
+          "args": [],
+          "into": "wire-0006",
+          "returnType": "Bytes<32>",
+          "returnDescriptor": "d2"
+        },
+        {
+          "step": "eval",
+          "into": "wire-0009",
+          "expr": { "kind": "reference", "wire": "wire-0006" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0015",
+          "expr": { "kind": "reference", "wire": "wire-0002" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0010",
+          "expr": {
+            "kind": "persistent-hash",
+            "inputs": [
+              { "wire": "wire-0015", "descriptor": "d3" },
+              { "wire": "wire-0009", "descriptor": "d2" }
+            ]
+          }
+        },
+        {
+          "step": "assign",
+          "target": "derived_key",
+          "targetWire": "wire-0007",
+          "valueWire": "wire-0010",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0011",
+          "expr": { "kind": "uint-literal", "value": "1" }
+        },
+        {
+          "step": "query-write",
+          "cell": 0,
+          "descriptor": "d0",
+          "valueWire": "wire-0011"
+        },
+        {
+          "step": "eval",
+          "into": "wire-0012",
+          "expr": { "kind": "reference", "wire": "wire-0001" }
+        },
+        {
+          "step": "query-write",
+          "cell": 1,
+          "descriptor": "d1",
+          "valueWire": "wire-0012"
+        },
+        {
+          "step": "eval",
+          "into": "wire-0013",
+          "expr": { "kind": "reference", "wire": "wire-0007" }
+        },
+        {
+          "step": "query-write",
+          "cell": 2,
+          "descriptor": "d2",
+          "valueWire": "wire-0013"
+        },
+        { "step": "return", "wire": null }
+      ],
+      "transcriptOrder": [
+        {
+          "seq": 0,
+          "kind": "input",
+          "wire": "wire-0001",
+          "descriptor": "d1"
+        },
+        { "seq": 1, "kind": "query-read", "cell": 0, "stepIndex": "body[0]" },
+        {
+          "seq": 2,
+          "kind": "witness",
+          "compactTarget": "get_local_witness",
+          "stepIndex": "body[5]"
+        },
+        {
+          "seq": 3,
+          "kind": "query-write",
+          "cell": 0,
+          "stepIndex": "body[11]"
+        },
+        {
+          "seq": 4,
+          "kind": "query-write",
+          "cell": 1,
+          "stepIndex": "body[13]"
+        },
+        {
+          "seq": 5,
+          "kind": "query-write",
+          "cell": 2,
+          "stepIndex": "body[15]"
+        },
+        { "seq": 6, "kind": "return", "stepIndex": "body[16]" }
+      ],
+      "status": "ready",
+      "unavailable": null
+    },
+    {
+      "sourceName": "CLEAR-MESSAGE",
+      "compactName": "clear_message",
+      "returnType": "[]",
+      "returnDescriptor": null,
+      "publicInputs": [],
+      "wires": [
+        {
+          "id": "wire-0001",
+          "type": "Bytes<10>",
+          "role": "constant",
+          "storage": "working",
+          "constant": { "kind": "bytes", "hex": "62626f6172643a706b3a" },
+          "name": "domain_separator",
+          "descriptor": "d3"
+        },
+        {
+          "id": "wire-0002",
+          "type": "Uint<64>",
+          "role": "ledger",
+          "storage": "ledger",
+          "constant": { "kind": "uint", "value": "0" },
+          "name": "board_status",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0003",
+          "type": "Bytes<64>",
+          "role": "ledger",
+          "storage": "ledger",
+          "constant": {
+            "kind": "bytes",
+            "hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "name": "current_message",
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0004",
+          "type": "Bytes<32>",
+          "role": "ledger",
+          "storage": "ledger",
+          "constant": {
+            "kind": "bytes",
+            "hex": "0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "name": "author_public_key",
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0005",
+          "type": "Bytes<32>",
+          "role": "witness",
+          "storage": "witness",
+          "constant": null,
+          "name": "secret_key",
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0006",
+          "type": "Bytes<32>",
+          "role": "witness",
+          "storage": "witness",
+          "constant": null,
+          "name": "derived_key",
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0007",
+          "type": "Bytes<64>",
+          "role": "linkage",
+          "storage": "linkage",
+          "constant": null,
+          "name": "passing_message",
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0008",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d4"
+        },
+        {
+          "id": "wire-0009",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0010",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0011",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d4"
+        },
+        {
+          "id": "wire-0012",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0013",
+          "type": "Bytes<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0014",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0015",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d4"
+        },
+        {
+          "id": "wire-0016",
+          "type": "Bytes<10>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d3"
+        },
+        {
+          "id": "wire-0017",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0018",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0019",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0020",
+          "type": "Bytes<0>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d5"
+        },
+        {
+          "id": "wire-0021",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0022",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0023",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        }
+      ],
+      "body": [
+        {
+          "step": "query-read",
+          "cell": 0,
+          "descriptor": "d0",
+          "into": "wire-0023"
+        },
+        {
+          "step": "eval",
+          "into": "wire-0022",
+          "expr": { "kind": "uint-literal", "value": "1" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0015",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0023" },
+            "right": { "wire": "wire-0022" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0008",
+          "expr": {
+            "kind": "unary-op",
+            "operator": "!",
+            "operand": { "wire": "wire-0015" }
+          }
+        },
+        {
+          "step": "if",
+          "conditionWire": "wire-0008",
+          "then": [
+            {
+              "step": "fail",
+              "code": "BB-CLEAR-001",
+              "reason": "BOARD IS VACANT"
+            }
+          ],
+          "else": []
+        },
+        {
+          "step": "witness",
+          "target": "GET-LOCAL-WITNESS",
+          "compactTarget": "get_local_witness",
+          "args": [],
+          "into": "wire-0005",
+          "returnType": "Bytes<32>",
+          "returnDescriptor": "d2"
+        },
+        {
+          "step": "eval",
+          "into": "wire-0009",
+          "expr": { "kind": "reference", "wire": "wire-0005" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0016",
+          "expr": { "kind": "reference", "wire": "wire-0001" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0010",
+          "expr": {
+            "kind": "persistent-hash",
+            "inputs": [
+              { "wire": "wire-0016", "descriptor": "d3" },
+              { "wire": "wire-0009", "descriptor": "d2" }
+            ]
+          }
+        },
+        {
+          "step": "assign",
+          "target": "derived_key",
+          "targetWire": "wire-0006",
+          "valueWire": "wire-0010",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0018",
+          "expr": { "kind": "reference", "wire": "wire-0006" }
+        },
+        {
+          "step": "query-read",
+          "cell": 2,
+          "descriptor": "d2",
+          "into": "wire-0017"
+        },
+        {
+          "step": "eval",
+          "into": "wire-0011",
+          "expr": {
+            "operatorKind": "not-equal",
+            "kind": "binary-op",
+            "operator": "!=",
+            "left": { "wire": "wire-0018" },
+            "right": { "wire": "wire-0017" }
+          }
+        },
+        {
+          "step": "if",
+          "conditionWire": "wire-0011",
+          "then": [
+            {
+              "step": "fail",
+              "code": "BB-AUTH-001",
+              "reason": "NOT THE AUTHOR"
+            }
+          ],
+          "else": []
+        },
+        {
+          "step": "eval",
+          "into": "wire-0012",
+          "expr": { "kind": "uint-literal", "value": "0" }
+        },
+        {
+          "step": "query-write",
+          "cell": 0,
+          "descriptor": "d0",
+          "valueWire": "wire-0012"
+        },
+        {
+          "step": "eval",
+          "into": "wire-0019",
+          "expr": { "kind": "uint-literal", "value": "64" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0020",
+          "expr": { "kind": "bytes-literal", "hex": "" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0013",
+          "expr": {
+            "kind": "pad-bytes",
+            "width": 64,
+            "value": { "wire": "wire-0020" }
+          }
+        },
+        {
+          "step": "query-write",
+          "cell": 1,
+          "descriptor": "d1",
+          "valueWire": "wire-0013"
+        },
+        {
+          "step": "eval",
+          "into": "wire-0021",
+          "expr": { "kind": "uint-literal", "value": "32" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0014",
+          "expr": {
+            "kind": "pad-bytes",
+            "width": 32,
+            "value": { "wire": "wire-0020" }
+          }
+        },
+        {
+          "step": "query-write",
+          "cell": 2,
+          "descriptor": "d2",
+          "valueWire": "wire-0014"
+        },
+        { "step": "return", "wire": null }
+      ],
+      "transcriptOrder": [
+        { "seq": 0, "kind": "query-read", "cell": 0, "stepIndex": "body[0]" },
+        {
+          "seq": 1,
+          "kind": "witness",
+          "compactTarget": "get_local_witness",
+          "stepIndex": "body[5]"
+        },
+        {
+          "seq": 2,
+          "kind": "query-read",
+          "cell": 2,
+          "stepIndex": "body[11]"
+        },
+        {
+          "seq": 3,
+          "kind": "query-write",
+          "cell": 0,
+          "stepIndex": "body[15]"
+        },
+        {
+          "seq": 4,
+          "kind": "query-write",
+          "cell": 1,
+          "stepIndex": "body[19]"
+        },
+        {
+          "seq": 5,
+          "kind": "query-write",
+          "cell": 2,
+          "stepIndex": "body[22]"
+        },
+        { "seq": 6, "kind": "return", "stepIndex": "body[23]" }
+      ],
+      "status": "ready",
+      "unavailable": null
+    }
+  ],
+  "costModel": {
+    "runtime": "@midnight-ntwrk/compact-runtime@0.16.0",
+    "model": "onchain-runtime-v3 CostModel.initialCostModel",
+    "accrual": "queryLedgerState-only",
+    "note": "gasCost accrues exclusively inside queryLedgerState; pure evaluation is cost-free. Lane E reproduces gasCost by interpreting body steps in order through the runtime."
+  },
+  "notes": []
+}

@@ -1,0 +1,181 @@
+type error = { code : string; detail : string }
+type circuit = { source_name : string; compact_name : string; classification : string }
+exception Invalid of string
+let fail s = raise (Invalid s)
+let obj = function `Assoc xs -> xs | _ -> fail "Expected object"
+let get k j = match List.assoc_opt k (obj j) with Some x -> x | None -> fail ("Missing " ^ k)
+let opt k j = List.assoc_opt k (obj j)
+let str = function `String s -> s | _ -> fail "Expected string"
+let ss k j = str (get k j)
+let num = function `Int n -> n | _ -> fail "Expected integer"
+let nn k j = num (get k j)
+let list = function `List xs -> xs | _ -> fail "Expected array"
+let ls k j = list (get k j)
+let same a b = if a <> b then fail "Inconsistent ABI and execution metadata"
+let unique xs = if List.length xs <> List.length (List.sort_uniq String.compare xs) then fail "Duplicate name"
+let name s =
+  if s = "" || not (String.for_all (function 'a'..'z'|'A'..'Z'|'0'..'9'|'_'|'-' -> true | _ -> false) s)
+     || List.mem s ["__proto__";"constructor";"prototype"] then fail "Unsafe identifier"
+let rec json_safe = function
+  | `Assoc xs -> unique (List.map fst xs); List.iter (fun (k,v) -> if List.mem k ["__proto__";"constructor";"prototype"] then fail "Unsafe object key"; json_safe v) xs
+  | `List xs -> List.iter json_safe xs
+  | `Float _ | `Intlit _ -> fail "Unsupported numeric JSON value"
+  | _ -> ()
+let identity =
+  `Assoc ["name",`String Midnight_js_package.executor_name;
+          "version",`String Midnight_js_package.executor_version;
+          "digestSha256",`String (Cabol_common.Sha256.hex_string
+             (String.concat "" (List.map snd Midnight_js_package.executor_sources)))]
+let required_assets c = if c.classification = "provable" then
+    ["zkir/"^c.compact_name^".bzkir"; "keys/"^c.compact_name^".prover"; "keys/"^c.compact_name^".verifier"] else []
+let circuit_json c = `Assoc ["sourceName",`String c.source_name;"compactName",`String c.compact_name;
+  "class",`String c.classification; "requiredAssets",`List(List.map (fun p->`String p) (required_assets c))]
+let render ~contract_name ~exec_ir_text ~circuits =
+  Midnight_js_package.assemble_index_js ~contract_name ~exec_ir_json:exec_ir_text
+    ~exec_ir_digest:(Cabol_common.Sha256.hex_string exec_ir_text)
+    ~pure_circuits:(List.filter_map(fun c->if c.classification="pure" then Some c.compact_name else None) circuits)
+    ~provable_circuits:(List.filter_map(fun c->if c.classification="provable" then Some c.compact_name else None) circuits)
+let decimal s =
+  if s = "" || (String.length s > 1 && s.[0]='0') || not(String.for_all(function '0'..'9'->true|_->false) s) then fail "Expected canonical unsigned decimal string";
+  Z.of_string s
+let hex s = if String.length s mod 2 <> 0 || not(String.for_all(function '0'..'9'|'a'..'f'->true|_->false) s) then fail "Invalid lowercase byte string"
+let bounded n maximum = if n < 0 || n > maximum then fail "Scalar size is outside supported limits"
+let scalar text =
+  if text="Boolean" || text="Field" then text
+  else let parameter prefix =
+    let p=String.length prefix in
+    if String.length text > p+2 && String.sub text 0 p=prefix && text.[p]='<' && text.[String.length text-1]='>' then
+      int_of_string_opt(String.sub text (p+1) (String.length text-p-2)) else None in
+    match parameter "Uint",parameter "Bytes" with
+    | Some n,_ when n>0 && n<=248 && n mod 8=0 -> text
+    | _,Some n when n>=0 && n<=524287 -> text
+    | _ -> fail "Unsupported scalar or composite type"
+let value typ j =
+  let kind = ss "kind" j in
+  if typ="Boolean" then (same kind "boolean"; match get "value" j with `Bool _ -> ()|_->fail "Expected boolean")
+  else if typ="Field" then (
+    if kind<>"field" && kind<>"uint" then fail "Expected field";
+    let n=decimal(ss "value" j) in
+    if Z.compare n (Z.of_string Field_policy.modulus)>=0 then fail "Field outside modulus")
+  else if String.starts_with ~prefix:"Uint<" typ then (
+    same kind "uint"; let bits=int_of_string(String.sub typ 5 (String.length typ-6)) in
+    if Z.numbits(decimal(ss "value" j))>bits then fail "Integer outside declared range")
+  else (same kind "bytes"; let h=ss "hex" j in hex h;
+        same (String.length h/2) (int_of_string(String.sub typ 6 (String.length typ-7))))
+let validate ~abi ~exec = try
+  json_safe abi; json_safe exec;
+  same (ss "format" abi) "cabol-midnight-abi"; same (nn "version" abi) 1;
+  same (nn "abiSchemaVersion" abi) 3;
+  same (ss "format" exec) "cabol-midnight-exec-ir"; same (nn "execIrVersion" exec) 1;
+  same (ss "target" abi) "MIDNIGHT-ZKIR-V1"; same (ss "target" exec) "MIDNIGHT-ZKIR-V1";
+  same (ss "contract" abi) (ss "contract" exec); name(ss "contract" exec);
+  same (ss "compactContract" abi) (ss "compactContract" exec); name(ss "compactContract" exec);
+  same (ss "status" exec) "ready";
+  let decl=get "declarationAbi" abi in same (nn "version" decl) 3;
+  let descriptors=ls "descriptors" exec in
+  unique(List.map (ss "id") descriptors);
+  let types=List.map(fun d->
+    let id=ss "id" d and typ=scalar(ss "compactType" d) in name id;
+    (match ss "kind" d with
+     | "uint" -> let n=nn "bits" d in bounded n 248; if n=0 || n mod 8<>0 then fail "Invalid uint width";
+       same typ (Printf.sprintf "Uint<%d>" n); same (decimal(ss "max" d)) Z.(pred(shift_left one n))
+     | "bytes" -> let n=nn "length" d in bounded n 524287; same typ (Printf.sprintf "Bytes<%d>" n)
+     | "boolean" -> same typ "Boolean"
+     | "field" -> same typ "Field"
+     | _ -> fail "Unsupported descriptor"); id,typ) descriptors in
+  let descriptor id = match List.assoc_opt id types with Some t->t|None->fail "Unknown descriptor" in
+  let dtype j=descriptor(ss "descriptor" j) in
+  let check_boundary j =
+    let typ=scalar(ss "compactType" j) in
+    List.iter(fun k->match opt k j with None|Some `Null ->()|_->fail "Composite boundary unsupported") ["occursCount";"mapOf";"vectorElementType"];
+    (match opt "boundaryKind" j with Some (`String k) ->
+       same k (if typ="Boolean" then "boolean" else if typ="Field" then "field" else if String.starts_with ~prefix:"Uint" typ then "uint" else "bytes") |_->fail "Missing boundary kind");
+    typ in
+  let storage=ls "storage" decl in
+  unique(List.map (ss "compactName") storage);
+  List.iter(fun j->name(ss "compactName" j); ignore(check_boundary j)) storage;
+  let cells=ls "cells" exec in
+  List.iteri(fun index c->same (nn "index" c) index; let typ=dtype c in value typ (get "initial" c)) cells;
+  let ledger=List.filter(fun j->ss "storage" j="ledger") storage in
+  same (List.map(ss "compactName") ledger) (List.map(ss "compactName") cells);
+  List.iter2(fun a c->same (ss "compactType" a) (dtype c);same (ss "sourceName" a) (ss "name" c)) ledger cells;
+  let callbacks=ls "witnessCallbacks" decl in
+  unique(List.map(ss "compactName") callbacks);
+  List.iter(fun w->name(ss "compactName" w);ignore(scalar(ss "returnType" w));List.iter(fun a->ignore(check_boundary a)) (ls "arguments" w)) callbacks;
+  let entries=ls "entries" decl and circuits=ls "circuits" exec in
+  let boundary_circuits=ls "circuits" (get "contractInterface" abi) in
+  let sorted_names xs=List.sort String.compare (List.map(ss "compactName") xs) in
+  unique(List.map(ss "compactName") circuits); unique(List.map(ss "sourceName") circuits);
+  unique(List.map(ss "compactName") entries);unique(List.map(ss "compactName") boundary_circuits);
+  same (sorted_names entries) (sorted_names circuits);same (sorted_names boundary_circuits) (sorted_names circuits);
+  let find n rows=match List.find_opt(fun r->ss "compactName" r=n) rows with Some r->r|None->fail "Missing matching ABI row" in
+  let checked=List.map(fun c->
+    let source_name=ss "sourceName" c and compact_name=ss "compactName" c in name source_name;name compact_name;
+    same (ss "status" c) "ready";same(get "unavailable" c) `Null;
+    let entry=find compact_name entries and boundary=find compact_name boundary_circuits in
+    same (ss "sourceName" entry) source_name;same(ss "sourceName" boundary) source_name;
+    same(ss "returnType" entry) (ss "returnType" c);
+    let wires=ls "wires" c in unique(List.map(ss "id") wires);
+    let wiretypes=List.map(fun w->let id=ss "id" w and t=dtype w in
+      name id;same(ss "type" w) t;(match get "constant" w with `Null->()|j->value t j);id,t) wires in
+    let wt id=match List.assoc_opt id wiretypes with Some t->t|None->fail "Unknown execution wire" in
+    let ref_type j=wt(ss "wire" j) in
+    let public=ls "publicInputs" c and args=ls "publicArgs" entry in
+    same(List.length public)(List.length args);
+    List.iteri(fun i p->same(nn "order" p)i;let a=List.nth args i in
+      same(ss "compactName" p)(ss "compactName" a);same(ss "name" p)(ss "sourceName" a);
+      same(dtype p)(check_boundary a);same(dtype p)(wt(ss "wire" p))) public;
+    same (List.map (ss "compactName") (ls "publicInputs" boundary)) (List.map (ss "compactName") public);
+    let return_type=ss "returnType" c in
+    (if return_type="[]" then same(get "returnDescriptor" c) `Null
+     else same(descriptor(ss "returnDescriptor" c))(scalar return_type));
+    let query=ref false and witnesses=ref [] in
+    let rec expression e = match ss "kind" e with
+      | "reference" -> ref_type e
+      | "uint-literal" -> ignore(decimal(ss "value" e)); "uint-literal"
+      | "boolean-literal" -> (match get "value" e with `Bool _->"Boolean"|_->fail "Invalid boolean literal")
+      | "bytes-literal" -> let h=ss "hex" e in hex h;Printf.sprintf "Bytes<%d>" (String.length h/2)
+      | "pad-bytes" -> let n=nn "width" e in bounded n 524287;let t=ref_type(get "value" e) in
+        if not(String.starts_with ~prefix:"Bytes<" t) then fail "Pad requires bytes";Printf.sprintf "Bytes<%d>" n
+      | "bytes-concat" -> let n=List.fold_left(fun n p->let t=ref_type p in
+          if not(String.starts_with ~prefix:"Bytes<" t) then fail "Concat requires bytes";
+          n+int_of_string(String.sub t 6 (String.length t-7))) 0 (ls "parts" e) in bounded n 524287;Printf.sprintf "Bytes<%d>" n
+      | "slice" -> let t=ref_type(get "source" e) in
+        if not(String.starts_with ~prefix:"Bytes<" t) then fail "Slice requires bytes";
+        let size=int_of_string(String.sub t 6(String.length t-7)) in
+        let off=nn "offset" e and n=nn "width" e in bounded off size;bounded n (size-off);Printf.sprintf "Bytes<%d>" n
+      | "binary-op" -> let l=ref_type(get "left" e) and r=ref_type(get "right" e) in same l r;
+        (match (match opt "operatorKind" e with Some (`String s)->s|_->ss "operator" e) with
+         | "equal"|"=="|"not-equal"|"!=" -> "Boolean"
+         | "greater-than"|">" -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Comparison requires uint";"Boolean"
+         | "and"|"&&" ->same l "Boolean";"Boolean"
+         | "add"|"+" -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Addition requires uint";l
+         | _->fail "Unsupported binary operator")
+      | "unary-op" ->same(ss "operator" e) "!";same(ref_type(get "operand" e)) "Boolean";"Boolean"
+      | "conditional" ->same(ref_type(get "condition" e)) "Boolean";let t=ref_type(get "then" e) in same t(ref_type(get "else" e));t
+      | "persistent-hash" ->List.iter(fun p->same(dtype p)(ref_type p)) (ls "inputs" e);"Bytes<32>"
+      | _->fail "Unsupported expression"
+    and steps body = List.iter(fun s->match ss "step" s with
+      | "eval" -> let t=expression(get "expr" s) and dest=wt(ss "into" s) in
+        if t="uint-literal" then value dest (`Assoc["kind",`String "uint";"value",get "value" (get "expr" s)]) else same t dest
+      | "query-read"|"query-write" as op -> query:=true; let i=nn "cell" s in
+        if i<0 || i>=List.length cells then fail "Unknown ledger cell";
+        same(dtype s)(dtype(List.nth cells i));same(dtype s)(wt(ss (if op="query-read" then "into" else "valueWire") s))
+      | "witness" -> let target=ss "compactTarget" s in witnesses:=target::!witnesses;
+        let w=find target callbacks in same(ss "returnType" s)(ss "returnType" w);
+        same(descriptor(ss "returnDescriptor" s))(ss "returnType" w);same(wt(ss "into" s))(ss "returnType" w);
+        let actual=ls "args" s and expected=ls "arguments" w in same(List.length actual)(List.length expected);
+        List.iter2(fun a b->same(ref_type a)(check_boundary b)) actual expected
+      | "if" ->same(wt(ss "conditionWire" s)) "Boolean";steps(ls "then" s);steps(ls "else" s)
+      | "assign" ->same(wt(ss "targetWire" s))(wt(ss "valueWire" s));(match get "disclosure" s with `Bool _->()|_->fail "Invalid disclosure flag")
+      | "return" ->(match get "wire" s with `Null->same return_type "[]"|`String w->same(wt w)return_type|_->fail "Invalid return wire")
+      | "fail" ->ignore(ss "code" s);ignore(ss "reason" s)
+      | _->fail "Unsupported execution step") body in
+    steps(ls "body" c);
+    let classification=if !query then "provable" else if !witnesses<>[] then "witness-runtime" else "pure" in
+    let surface=match classification with "provable"->"provable-zkir"|"pure"->"pure-runtime"|_->"impure-witness-runtime" in
+    same(ss "proofSurface" boundary) surface;same(get "proofRequired" boundary)(`Bool(!query));
+    {source_name;compact_name;classification}) circuits in
+  Ok checked
+with Invalid detail -> Error {code="executor-invalid";detail}
+   | Invalid_argument _ | Failure _ -> Error {code="executor-invalid";detail="Invalid scalar metadata"}

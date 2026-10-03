@@ -1,0 +1,85 @@
+{
+  "format": "cabol-midnight-exec-ir",
+  "execIrVersion": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "SCALAR-PUBLIC-RETURN",
+  "compactContract": "scalar_public_return",
+  "status": "ready",
+  "descriptors": [
+    {
+      "compactType": "Uint<64>",
+      "kind": "uint",
+      "id": "d0",
+      "bits": 64,
+      "max": "18446744073709551615"
+    }
+  ],
+  "cells": [],
+  "circuits": [
+    {
+      "sourceName": "IDENTITY",
+      "compactName": "identity",
+      "returnType": "Uint<64>",
+      "returnDescriptor": "d0",
+      "publicInputs": [
+        {
+          "name": "INPUT-VALUE",
+          "compactName": "input_value",
+          "descriptor": "d0",
+          "wire": "wire-0001",
+          "order": 0
+        }
+      ],
+      "wires": [
+        {
+          "id": "wire-0001",
+          "type": "Uint<64>",
+          "role": "public-input",
+          "storage": "linkage",
+          "constant": null,
+          "name": "input_value",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0002",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        }
+      ],
+      "body": [
+        {
+          "step": "eval",
+          "into": "wire-0002",
+          "expr": { "kind": "reference", "wire": "wire-0001" }
+        },
+        {
+          "step": "return",
+          "wire": "wire-0002",
+          "returnType": "Uint<64>",
+          "returnDescriptor": "d0"
+        }
+      ],
+      "transcriptOrder": [
+        {
+          "seq": 0,
+          "kind": "input",
+          "wire": "wire-0001",
+          "descriptor": "d0"
+        },
+        { "seq": 1, "kind": "return", "stepIndex": "body[1]" }
+      ],
+      "status": "ready",
+      "unavailable": null
+    }
+  ],
+  "costModel": {
+    "runtime": "@midnight-ntwrk/compact-runtime@0.16.0",
+    "model": "onchain-runtime-v3 CostModel.initialCostModel",
+    "accrual": "queryLedgerState-only",
+    "note": "gasCost accrues exclusively inside queryLedgerState; pure evaluation is cost-free. Lane E reproduces gasCost by interpreting body steps in order through the runtime."
+  },
+  "notes": []
+}
