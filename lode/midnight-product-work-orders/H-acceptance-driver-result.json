@@ -2,14 +2,16 @@
   "format": "cabol-midnight-acceptance-driver-handoff",
   "version": 1,
   "date": "2026-10-03",
-  "status": "HA-01 received scoped independent ACCEPT. Subsequent installed-coverage extension is implemented with 22/22 driver tests passing and requires fresh independent review. Actual installed/proof/live execution remains controller-owned.",
+  "status": "HA-01 received scoped independent ACCEPT. Subsequent installed-coverage extension is implemented with 22/22 driver tests passing and requires fresh independent review. The separate mandatory six-test SDK helper is implemented with 9/9 final mock tests passing and also requires independent review. Actual installed/proof/live/SDK execution remains controller-owned.",
   "base": "e41915b33ebf30c066f92265a81601c322d474a0",
-  "sourceCommits": ["b9dbedf25", "e6b7da04a", "608b385e8", "d55fc5323"],
+  "sourceCommits": ["b9dbedf25", "e6b7da04a", "608b385e8", "d55fc5323", "7f2981eff"],
   "taskBranch": "midnight/product-acceptance-driver-20261003",
   "files": [
     "scripts/test/midnight_product_acceptance.py",
     "test/midnight_product/acceptance/test_driver.py",
-    "test/midnight_product/acceptance/mock_cli.py"
+    "test/midnight_product/acceptance/mock_cli.py",
+    "scripts/test/midnight_product_sdk.py",
+    "test/midnight_product/acceptance/test_sdk_gate.py"
   ],
   "driver": {
     "entrypoint": "python3 scripts/test/midnight_product_acceptance.py",
@@ -122,5 +124,72 @@
     "Controller-owned Make integration and final installed binary build/closure verification.",
     "Actual offline compilation, local proof replay, devnet full cycles and separately authorized preprod execution with real configured input references.",
     "Update product readiness only from the resulting real evidence; no live acceptance is claimed here."
-  ]
+  ],
+  "sdkCompositionGate": {
+    "sourceCommit": "7f2981effec14166a65b3f973d8a74c716741ba1",
+    "entrypoint": "python3 scripts/test/midnight_product_sdk.py --runtime-output RUNTIME_OUTPUT --installed-cli INSTALLED_CLI --state-dir STATE_DIR --offline-evidence OFFLINE_JSON [--timeout 180]",
+    "scope": "Mandatory postinstall SDK composition helper; controller owns Make wiring and all actual installed/SDK execution. Standard library only; reuses acceptance v2 validator and owned-process cleanup. No optional skip can qualify.",
+    "trust": "Controller-local evidence custody, not cryptographic authentication. Complete current v2 offline installed-product report only; mocked/historical/stale/future reports fail admission. Resolved current installed wrapper path and SHA must match evidence.",
+    "preflight": "Require owned private 0700 state outside checkout and contained resolved original good board/scalar bundle roots for the evidence runId. Check manifest byte digests and source identities. Before any Node/SDK import, run separate installed cabol check BUNDLE --json commands outside checkout and require exact evidence package digests, artifactReady/deploymentReady true, and proof/chain not-requested. Reject missing or changed fixtures. Require store-resolved runtime, executable Node, fs-ext JS/native files, and exact current runtime/midnight/*.mjs filename set and bytes.",
+    "sdkTests": [
+      "test/midnight_product/deploy/sdk-prepare.test.mjs",
+      "test/midnight_product/contract-ops/sdk-offline.test.mjs",
+      "test/midnight_product/runtime/sdk-local-outcome.test.mjs"
+    ],
+    "expectedTotals": {
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "processExitCode": 0
+    },
+    "environment": "Minimal PATH=/usr/bin:/bin, private HOME/TMPDIR, LANG/LC_ALL=C, plus explicit public runtime/module/bundle/assets references only. No inherited NODE_PATH/NODE_OPTIONS/wallet/credential variables. Node runs exact declared test argv from current checkout; installed CLI checks run from a private outside-checkout sandbox.",
+    "outputAndCleanup": "Raw bounded child stdout/stderr stay private in memory; only fixed public progress/failure/summary text is emitted. One monotonic total deadline, default 180 seconds; shared cleanup allows at most six additional seconds and observes owned group absence. Good bundles/application state are preserved; only the helper sandbox is removed.",
+    "chronology": "Original task required E1+F4=5 actual SDK tests. While its composed mock suite ran, controller directed the mandatory D local-outcome test, making E1+F4+D1=6. D source was read from its isolated worktree but not copied or modified. Final helper source/test contract is six; historical five-test logs remain unchanged.",
+    "fiveTestPreExtensionHashes": {
+      "scripts/test/midnight_product_sdk.py": "c24e7385c180fec5901f87224175fd9164e8433668609ac774253b146f538dc5",
+      "test/midnight_product/acceptance/test_sdk_gate.py": "b3ee890b1b72563db98fa58b7cb3fb7814a82a6dcf18cf8431c1cf846e5ad19a"
+    },
+    "checks": [
+      {
+        "cwd": "test/midnight_product/acceptance",
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_sdk_gate",
+        "phase": "RED",
+        "result": "Expected import failure: helper did not yet exist."
+      },
+      {
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 45 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_sdk_gate.py > /tmp/cabol-h-sdk-unit.log 2>&1",
+        "result": "9 tests in 6.953 seconds: 8 passed, timeout case lacked Node marker because total deadline expired before startup. Refined this new test to target command() directly with unchanged one-second deadline and observed group absence."
+      },
+      {
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 45 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_sdk_gate.py > /tmp/cabol-h-sdk-unit-2.log 2>&1",
+        "result": "Five-SDK-test contract: 9/9 mock helper tests passed in 4.910 seconds."
+      },
+      {
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_*.py > /tmp/cabol-h-sdk-composed.log 2>&1",
+        "result": "Five-SDK-test pre-extension pin: 31 tests in 139.854 seconds, exit 1; 26 passed and 5 errors. Two unchanged driver timeout tests lacked operationId/owned-child-pid; helper positive hit unchanged 10-second deadline, helper timeout and output-fault cases lacked Node-start markers. Root cause is not established. No full-suite pass claimed and no existing deadlines/assertions weakened."
+      },
+      {
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 45 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_sdk_gate.py > /tmp/cabol-h-sdk-six-unit.log 2>&1",
+        "result": "FINAL six-SDK-test contract: 9/9 mock helper tests passed in 16.065 seconds. Positive strict argv/minimal-env and zero-skip TAP; negative mock/v1/stale/future/wrong-wrapper evidence, readiness/digest/source/runtime/native/path/private-state checks, skip/fail/overflow/private-output checks and bounded owned-group cleanup."
+      },
+      {
+        "command": "python3 -B -c 'import ast; from pathlib import Path; paths = [Path(\"scripts/test/midnight_product_sdk.py\"), Path(\"test/midnight_product/acceptance/test_sdk_gate.py\")]; [ast.parse(path.read_text(), filename=str(path)) for path in paths]; print(\"2 Python syntax checks passed\")'",
+        "result": "Both Python syntax checks and whitespace check passed."
+      }
+    ],
+    "rawLogSha256": {
+      "/tmp/cabol-h-sdk-unit.log": "e9a5becf5c52ca9bcb33bd0e5fe94e5683a1758f7ec89b00af9a27cb7f7ef38b",
+      "/tmp/cabol-h-sdk-unit-2.log": "59323831f53e542e8c84ed7ce2322165240e9bdcc1e88e162badd1e6180b5950",
+      "/tmp/cabol-h-sdk-composed.log": "4c942adbfdd764322113a718dd2ea528ecea9caaf3c1716ee7df011adc69d460",
+      "/tmp/cabol-h-sdk-six-unit.log": "363069effe2a8b668dd5ff8cae3524c41d04abdf16ec073c8cb1d39733acb61e"
+    },
+    "limits": [
+      "All new tests use executable Python fixtures and temporary fake store/checkout trees; these do not qualify installed or actual SDK evidence. Production has no mocked-admission flag.",
+      "No Nix/Dune/native/SDK/keygen/proof/live/network/wallet/secrets/downloads/provider/subagent/push activity occurred. No shared Make/runtime/test fixture/review files changed.",
+      "Per controller scheduling, the unchanged 22 driver tests were not rerun after the sole five-to-six helper extension. Fresh independent review must run the final integrated composed suite including controller Make tests."
+    ]
+  }
 }
