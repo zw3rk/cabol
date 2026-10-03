@@ -62,8 +62,12 @@ export function createApplyRecorder({ sink, sourceHashes, now = () => performanc
     dispose({ complete = false } = {}) {
       if (disposed) return;
       try {
-        if (complete && !failed) { sample(); write({ type: 'apply-terminal', elapsedMs: now() - origin,
-          complete: 0, provisional: 1, completionAuthority: 'cli' }); }
+        if (complete && !failed) {
+          sample();
+          const elapsedMs = now() - origin;
+          if (!duration(elapsedMs)) throw failure();
+          write({ type: 'apply-terminal', elapsedMs, complete: 0, provisional: 1, completionAuthority: 'cli' });
+        }
       } catch { fail(); }
       disposed = true;
       try { sink.close(); } catch { fail(); }
