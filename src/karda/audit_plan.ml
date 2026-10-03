@@ -182,23 +182,28 @@ let rec operation_text operation =
   | I.Greater_than (left, right) ->
       "(" ^ operation_text left ^ " > " ^ operation_text right ^ ")"
   | I.Value_view resolved ->
+      let identity_text = function
+        | T.Fixed bytes -> Bytes.to_string bytes
+        | T.Own_script -> "own-script"
+      in
+      let party_text (party : T.view_party) = identity_text party.T.party in
       (match resolved with
        | T.View_lovelace_at (side, party) ->
            Printf.sprintf "view:lovelace_at:%s:%s"
-             (string_of_side side) (Bytes.to_string party.T.party_bytes)
+             (string_of_side side) (party_text party)
        | T.View_asset_at (side, party, cs, tn) ->
            Printf.sprintf "view:asset_at:%s:%s:%s:%s"
-             (string_of_side side) (Bytes.to_string party.T.party_bytes)
-             (Bytes.to_string cs) (Bytes.to_string tn)
+             (string_of_side side) (party_text party)
+             (identity_text cs) (Bytes.to_string tn)
        | T.View_asset_anywhere (cs, tn) ->
-           Printf.sprintf "view:asset:%s:%s" (Bytes.to_string cs)
+           Printf.sprintf "view:asset:%s:%s" (identity_text cs)
              (Bytes.to_string tn)
        | T.View_mint_asset (cs, tn) ->
-           Printf.sprintf "view:mint_asset:%s:%s" (Bytes.to_string cs)
+           Printf.sprintf "view:mint_asset:%s:%s" (identity_text cs)
              (Bytes.to_string tn)
        | T.View_count_at (side, party) ->
            Printf.sprintf "view:count_at:%s:%s"
-             (string_of_side side) (Bytes.to_string party.T.party_bytes))
+             (string_of_side side) (party_text party))
   | I.Boolean_and (left, right) ->
       "(" ^ operation_text left ^ " & " ^ operation_text right ^ ")"
   | I.Boolean_or (left, right) ->

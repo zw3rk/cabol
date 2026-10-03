@@ -5,24 +5,31 @@ include Typed_schema
 (** Which TxInfo list a view walks. *)
 type view_side = View_outputs | View_inputs
 
-(** A party resolved from a view argument.  The symbolic [`` `script ``] party
-    never reaches here: it is refused at typing until the own-script
-    credential substrate (the I-star lane) exposes the running script's
-    identity — never approximated. *)
+(** Where a view identity argument comes from (WO-I-K): a width-decoded hex
+    literal, or the running script's own identity — read from the
+    ScriptContext's script info at lowering, never invented. *)
+type identity_source =
+  | Fixed of Bytes.t
+  | Own_script
+
+(** A party resolved from a view argument with its argument span.  The
+    symbolic [`` `script ``] party resolves to {!identity_source.Own_script};
+    the lowering derives the script credential from the context and matches
+    it typed (script-credential tag) and bytewise (payload equality). *)
 type view_party = {
-  party_bytes : Bytes.t;  (** 28-byte payment credential. *)
+  party : identity_source;
   party_span : Syntax.span;
 }
 
 (** A fully resolved view: domain/key spellings checked, identity arguments
-    width-decoded.  This value is what the lowering consumes. *)
+    resolved.  This value is what the lowering consumes. *)
 type resolved_view =
   | View_lovelace_at of view_side * view_party
-  | View_asset_at of view_side * view_party * Bytes.t * Bytes.t
+  | View_asset_at of view_side * view_party * identity_source * Bytes.t
       (** Outputs/inputs (cs, tn) sum at a party credential. *)
-  | View_asset_anywhere of Bytes.t * Bytes.t
+  | View_asset_anywhere of identity_source * Bytes.t
       (** Outputs (cs, tn) sum across every output, no address filter. *)
-  | View_mint_asset of Bytes.t * Bytes.t
+  | View_mint_asset of identity_source * Bytes.t
       (** (cs, tn) minted quantity (negative when burned). *)
   | View_count_at of view_side * view_party
 
@@ -138,12 +145,16 @@ let is_view_operand ~names expression =
       | None -> false)
   | _ -> false
 
-(** KRD-E2700..2705 — checked-at-access resolution of one TxInfo value view.
+(** KRD-E2700..E2704 — checked-at-access resolution of one TxInfo value view.
     Unknown domain/key spellings, wrong argument arities, and malformed
     identity literals are located refusals at the view's own spans, mirroring
     how the validity view rejects malformed bounds on access (KRD-06).
     Absent-ledger-asset semantics (quantity 0) belong to the lowering; a
-    malformed identity never reaches it. *)
+    malformed identity never reaches it.  The symbolic [`` `script ``]
+    argument is sanctioned in party and policy-id slots as the running
+    script's own identity (WO-I-K); it is refused in the token-name slot.
+    (KARD-E2705 — the provisional own-script refusal — retired when WO-I-K
+    landed the own-script derivation.) *)
 let check_value_view ~names (expression : Syntax.expr Syntax.located)
     (view : Syntax.value_view) : (checked_expr, error) result =
   let refuse code span message = Error { code; span; message } in
@@ -176,33 +187,33 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
              "checked-view %s must be exactly %d hexadecimal characters (%d bytes), got %d characters"
              what (width * 2) width len)
     in
-    let script_party_error arg_span =
-      refuse "KARD-E2705" arg_span
-        "the `script party needs the running script's own credential, which the karda surface does not expose yet (own-script identity is the I-* substrate lane); use a quoted 56-hex payment-credential party and record the gap (KRD-15)"
-    in
     let expect_party (arg : Syntax.view_arg Syntax.located) =
       match arg.node with
-      | Syntax.View_script_symbol -> script_party_error arg.Syntax.span
+      | Syntax.View_script_symbol ->
+          Ok { party = Own_script; party_span = arg.Syntax.span }
       | Syntax.View_hex_arg (value, _) ->
           Result.map
-            (fun bytes -> { party_bytes = bytes; party_span = arg.Syntax.span })
+            (fun bytes -> { party = Fixed bytes; party_span = arg.Syntax.span })
             (decode_bytes ~what:"party credential" ~width:28
                ~arg_span:arg.Syntax.span value)
     in
     let expect_cs (arg : Syntax.view_arg Syntax.located) =
       match arg.node with
       | Syntax.View_script_symbol ->
-          refuse "KARD-E2701" arg.Syntax.span
-            "this view argument is a currency symbol (quoted 56-hex), not a party"
+          (* WO-I-K: `script as a policy id is the running script's own hash —
+             the role-token / own-policy-token reading. Derived from the
+             context at lowering, never a literal. *)
+          Ok Own_script
       | Syntax.View_hex_arg (value, _) ->
-          decode_bytes ~what:"currency symbol" ~width:28
-            ~arg_span:arg.Syntax.span value
+          Result.map (fun bytes -> Fixed bytes)
+            (decode_bytes ~what:"currency symbol" ~width:28
+               ~arg_span:arg.Syntax.span value)
     in
     let expect_tn (arg : Syntax.view_arg Syntax.located) =
       match arg.node with
       | Syntax.View_script_symbol ->
           refuse "KARD-E2701" arg.Syntax.span
-            "this view argument is a token name (quoted even-length hex, 1..32 bytes), not a party"
+            "a token name is data, never the running script's identity: `script names a party or a policy id, and this argument is a token name (quoted even-length hex, 1..32 bytes)"
       | Syntax.View_hex_arg (value, _) ->
           let len = String.length value in
           if len >= 2 && len <= 64 && len mod 2 = 0 && hex_alphabet_ok value then
