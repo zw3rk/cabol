@@ -9056,6 +9056,308 @@ END CONTRACT test-vc-malformed.
        "        CALL \"value-of-nth-output-asset\" USING WS-IDX WS-A RETURNING WS-B.")
 
 
+(* ------------------------------------------------------------------ *)
+(* M-C gap-closure value probes (WO-M-C): arithmetic beyond +/-.       *)
+(*                                                                     *)
+(* The COBOL word-form MOD desugars to the FUNCTION MOD-INTEGER tree;  *)
+(* these probes pin what that shares with the * and / glyph operators: *)
+(* - CPS: the word form lowers through PMod; / through PDiv; * through *)
+(*   PMul (datum-driven operands, so the optimizer cannot fold them    *)
+(*   away);                                                            *)
+(* - codegen identity: A MOD B and FUNCTION MOD-INTEGER(A, B) compile  *)
+(*   to byte-identical UPLC text;                                      *)
+(* - sign semantics, evaluated on concrete inputs through the FULL     *)
+(*   pipeline and the in-tree CEK reference (Cabol_backend             *)
+(*   .Eval_reference): / is quotientInteger (truncates toward zero),   *)
+(*   MOD is modInteger (Haskell mod, sign follows the divisor);        *)
+(* - the zero-divisor law: a runtime zero divisor fails the script     *)
+(*   (fail-closed), never a default value.                             *)
+(*                                                                     *)
+(* ScriptContext shape (Data fed to the compiled validator):           *)
+(*   Constr 0 [ C; R; SCRIPT-INFO ]                                    *)
+(*   C / R = Constr 0 [ B filler ]  (the FILLER PIC X(1) groups)       *)
+(*   SCRIPT-INFO = Constr 0 [ D ] with D = Constr 0 [ I n; I d ]       *)
+(*   for the LINKAGE datum fields D-N / D-D.                           *)
+(* ------------------------------------------------------------------ *)
+
+module Mc_uplc = Cabol_uplc.Uplc_ast
+module Mc_cek = Cabol_backend.Eval_reference
+
+let mc_arith_program computation =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-mc-arith.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-RATE PIC S9(18) USAGE COMP-5 VALUE 7.
+77 WS-OUT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 C.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 D-N PIC S9(18) USAGE COMP-5.
+   15 D-D PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        GOBACK RETURNING WS-OUT.
+
+END CONTRACT test-mc-arith.
+|}
+    computation
+
+let mc_cond_program condition =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-mc-arith.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 C.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 D-N PIC S9(18) USAGE COMP-5.
+   15 D-D PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+    MAIN.
+        IF %s
+           REJECT BECAUSE "condition fired"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-mc-arith.
+|}
+    condition
+
+(* Compile through the FULL backend pipeline (the `cabol compile` entry
+   point) and return the artifacts, whose [uplc_program] the CEK can
+   evaluate. *)
+let mc_compile_artifacts ~label code =
+  match Parse.parse_string ~filename:(label ^ ".cabol") code with
+  | Error err ->
+      assert_failure (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
+  | Ok program ->
+      let cps, _synthetic_locs = Transform.transform_program_with_locations program in
+      let field_info = Field_analysis.analyze_program program cps in
+      let input : Backend.Backend_input.t =
+        { program = cps;
+          source_files = [ { path = label ^ ".cabol"; content = Some code } ];
+          field_strategy = Backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None }
+      in
+      let outcome =
+        Backend.Compile.compile_from_cps (Backend.Backend_config.default ()) input
+      in
+      (match outcome.artifacts with
+       | Some artifacts -> artifacts
+       | None ->
+           assert_failure
+             (Printf.sprintf "%s: compile failed: %s" label
+                (String.concat "; "
+                   (List.map Backend.Diagnostic.to_string outcome.diagnostics))))
+
+(* The exact Data the compiled V3 shape walk accepts, read off the
+   destructuring sequence of a compiled probe (mulv.uplc):
+   - ctx          = Constr 0 [txinfo; redeemer; scriptinfo]   (tag 0)
+   - txinfo       = Constr 0 [f1 .. f16]                      (exactly 16
+                     fields; the LINKAGE FILLERs drop them)
+   - redeemer     = unused here; any Data
+   - scriptinfo   = Constr 1 [txoutref; maybeDatum]           (tag 1 =
+                     SPENDING)
+   - maybeDatum   = Constr 0 [datum]                          (Just)
+   - datum        = the LINKAGE D record: Constr 0 [D-N; D-D]  *)
+let mc_ctx_data ~n ~d =
+  let txinfo =
+    Mc_uplc.Constr (Z.zero, List.init 16 (fun _ -> Mc_uplc.I Z.zero))
+  in
+  let redeemer = Mc_uplc.I Z.zero in
+  let scriptinfo =
+    Mc_uplc.Constr
+      ( Z.of_int 1,
+        [ Mc_uplc.I Z.zero;
+          Mc_uplc.Constr
+            ( Z.zero,
+              [ Mc_uplc.Constr
+                  (Z.zero, [ Mc_uplc.I (Z.of_int n); Mc_uplc.I (Z.of_int d) ]) ] ) ] )
+  in
+  Mc_uplc.Data (Mc_uplc.Constr (Z.zero, [ txinfo; redeemer; scriptinfo ]))
+
+(* Compile [code], feed the ScriptContext Data, evaluate with the CEK,
+   and assert the program halts on the exact integer [expected]. *)
+let mc_eval_integer ~label ~n ~d ~expected code =
+  let artifacts = mc_compile_artifacts ~label code in
+  match Mc_cek.run_applied artifacts.uplc_program [ mc_ctx_data ~n ~d ] with
+  | Mc_cek.Success (Mc_cek.VConst (Mc_uplc.Integer z)) ->
+      assert_equal
+        ~printer:Z.to_string ~msg:(label ^ ": computed value")
+        (Z.of_int expected) z
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected Success Integer %d, got %s" label expected
+           (Mc_cek.string_of_outcome other))
+
+(* Word MOD lowers through PMod (the shared FUNCTION MOD-INTEGER
+   primop); the glyph operators lower through PDiv / PMul. Datum-driven
+   operands keep the optimizer from constant-folding the probes. *)
+let test_mc_word_mod_lowers_to_pmod_cps _ =
+  match
+    Parse.parse_string
+      ~filename:"mc-pmod.cabol"
+      (mc_arith_program "        COMPUTE WS-OUT = D-N MOD D-D.")
+  with
+  | Ok program ->
+      let cps = Transform.transform_program program in
+      assert_bool "word MOD should lower to PMod (FUNCTION MOD-INTEGER shared primop)"
+        (contains_primop Cps_ast.PMod cps.body);
+      assert_bool "word MOD should unwrap the datum operand with UnIData"
+        (contains_primop Cps_ast.PUnIData cps.body)
+  | Error e -> assert_failure (Parse.format_error e)
+
+let test_mc_glyph_div_and_mul_lower_to_pdiv_pmul_cps _ =
+  let assert_glyph computation primop label =
+    match
+      Parse.parse_string ~filename:"mc-glyph.cabol" (mc_arith_program computation)
+    with
+    | Ok program ->
+        let cps = Transform.transform_program program in
+        assert_bool (label ^ " should lower to the integer builtin primop")
+          (contains_primop primop cps.body)
+    | Error e -> assert_failure (Parse.format_error e)
+  in
+  assert_glyph "        COMPUTE WS-OUT = D-N / D-D." Cps_ast.PDiv "/";
+  assert_glyph "        COMPUTE WS-OUT = D-N * D-D." Cps_ast.PMul "*"
+
+(* Codegen identity: the two spellings produce byte-identical UPLC. *)
+let test_mc_word_and_function_mod_identical_uplc _ =
+  let word =
+    mc_compile_artifacts ~label:"mc-word-mod"
+      (mc_arith_program "        COMPUTE WS-OUT = D-N MOD D-D.")
+  in
+  let fn =
+    mc_compile_artifacts ~label:"mc-fn-mod"
+      (mc_arith_program
+         "        COMPUTE WS-OUT = FUNCTION MOD-INTEGER(D-N, D-D).")
+  in
+  assert_equal ~printer:(fun s -> s)
+    ~msg:"A MOD B and FUNCTION MOD-INTEGER(A, B) must compile to identical UPLC"
+    word.uplc_text fn.uplc_text
+
+(* Sign matrix — each row is evaluated through the compiled UPLC on the
+   CEK reference, whose integer builtins follow Haskell semantics
+   (eval_reference.ml: quotientInteger = Z.div truncating; modInteger =
+   Haskell mod, sign of divisor). *)
+let test_mc_mul_value_datum_times_ws_constant _ =
+  mc_eval_integer ~label:"mc-mul" ~n:6 ~d:0 ~expected:42
+    (mc_arith_program "        COMPUTE WS-OUT = D-N * WS-RATE.")
+
+let test_mod_sign_follows_divisor _ =
+  (* (-7) mod 2 = 1 (a remainderInteger would give -1). *)
+  mc_eval_integer ~label:"mc-mod-neg-pos" ~n:(-7) ~d:2 ~expected:1
+    (mc_arith_program "        COMPUTE WS-OUT = D-N MOD D-D.")
+
+let test_mod_negative_divisor _ =
+  (* 7 mod (-2) = -1 (sign of the divisor). *)
+  mc_eval_integer ~label:"mc-mod-pos-neg" ~n:7 ~d:(-2) ~expected:(-1)
+    (mc_arith_program "        COMPUTE WS-OUT = D-N MOD D-D.")
+
+let test_mod_positive_case _ =
+  mc_eval_integer ~label:"mc-mod-pos" ~n:7 ~d:2 ~expected:1
+    (mc_arith_program "        COMPUTE WS-OUT = D-N MOD D-D.")
+
+(* / is quotientInteger: truncates TOWARD ZERO (Haskell quot), NOT the
+   floor of divideInteger — (-7)/2 = -3, floor would give -4, and
+   7/(-2) = -3, floor would give -4. *)
+let test_div_truncates_toward_zero_negative_dividend _ =
+  mc_eval_integer ~label:"mc-div-neg-pos" ~n:(-7) ~d:2 ~expected:(-3)
+    (mc_arith_program "        COMPUTE WS-OUT = D-N / D-D.")
+
+let test_div_truncates_toward_zero_negative_divisor _ =
+  mc_eval_integer ~label:"mc-div-pos-neg" ~n:7 ~d:(-2) ~expected:(-3)
+    (mc_arith_program "        COMPUTE WS-OUT = D-N / D-D.")
+
+let test_div_positive_case _ =
+  mc_eval_integer ~label:"mc-div-pos" ~n:7 ~d:2 ~expected:3
+    (mc_arith_program "        COMPUTE WS-OUT = D-N / D-D.")
+
+(* Runtime zero-divisor law: both failing operators abort the script on
+   the CEK — fail-closed, no default value, no silent accept. *)
+let test_mc_runtime_div_by_zero_fails_closed _ =
+  let artifacts =
+    mc_compile_artifacts ~label:"mc-div-zero"
+      (mc_arith_program "        COMPUTE WS-OUT = D-N / D-D.")
+  in
+  match Mc_cek.run_applied artifacts.uplc_program [ mc_ctx_data ~n:7 ~d:0 ] with
+  | Mc_cek.Failure msg ->
+      assert_bool
+        "quotientInteger zero divisor should be named in the failure"
+        (let n = String.length "divide by zero" in
+         let rec loop i =
+           i + n <= String.length msg
+           && (String.sub msg i n = "divide by zero" || loop (i + 1))
+         in
+         loop 0)
+  | other ->
+      assert_failure
+        ("runtime / by zero must fail closed, got: "
+       ^ Mc_cek.string_of_outcome other)
+
+let test_mc_runtime_mod_by_zero_fails_closed _ =
+  let artifacts =
+    mc_compile_artifacts ~label:"mc-mod-zero"
+      (mc_arith_program "        COMPUTE WS-OUT = D-N MOD D-D.")
+  in
+  match Mc_cek.run_applied artifacts.uplc_program [ mc_ctx_data ~n:7 ~d:0 ] with
+  | Mc_cek.Failure _ -> ()
+  | other ->
+      assert_failure
+        ("runtime MOD by zero must fail closed, got: "
+       ^ Mc_cek.string_of_outcome other)
+
+(* Constant-route MOD: no ModInteger folding exists, so the CEK really
+   evaluates the builtin on WS literals too. *)
+let test_mc_mod_constant_route_evaluates _ =
+  mc_eval_integer ~label:"mc-mod-const" ~n:0 ~d:0 ~expected:1
+    (mc_arith_program "        COMPUTE WS-OUT = 7 MOD 2.")
+
+(* Word MOD inside an IF condition, evaluated: the evenness guard
+   rejects odd D-N and accepts even D-N. *)
+let test_mc_mod_in_condition_evaluates _ =
+  let artifacts =
+    mc_compile_artifacts ~label:"mc-mod-cond"
+      (mc_cond_program "D-N MOD 2 IS NOT EQUAL TO 0")
+  in
+  let even = Mc_cek.run_applied artifacts.uplc_program [ mc_ctx_data ~n:8 ~d:2 ] in
+  let odd = Mc_cek.run_applied artifacts.uplc_program [ mc_ctx_data ~n:7 ~d:2 ] in
+  assert_bool "D-N = 8: 8 MOD 2 = 0, guard false, should accept"
+    (Mc_cek.is_unit_success even);
+  assert_bool "D-N = 7: 7 MOD 2 = 1, guard true, should reject"
+    (Mc_cek.is_failure odd)
 
 let suite =
   "CALL Statement CPS Tests" >::: [
@@ -9333,6 +9635,30 @@ let suite =
     "test_vc_compile_value_of_nth_output_asset" >::
       test_vc_compile_value_of_nth_output_asset;
     "test_vc_located_diagnostics" >:: test_vc_located_diagnostics;
+    "test_mc_word_mod_lowers_to_pmod_cps" >::
+      test_mc_word_mod_lowers_to_pmod_cps;
+    "test_mc_glyph_div_and_mul_lower_to_pdiv_pmul_cps" >::
+      test_mc_glyph_div_and_mul_lower_to_pdiv_pmul_cps;
+    "test_mc_word_and_function_mod_identical_uplc" >::
+      test_mc_word_and_function_mod_identical_uplc;
+    "test_mc_mul_value_datum_times_ws_constant" >::
+      test_mc_mul_value_datum_times_ws_constant;
+    "test_mod_sign_follows_divisor" >:: test_mod_sign_follows_divisor;
+    "test_mod_negative_divisor" >:: test_mod_negative_divisor;
+    "test_mod_positive_case" >:: test_mod_positive_case;
+    "test_div_truncates_toward_zero_negative_dividend" >::
+      test_div_truncates_toward_zero_negative_dividend;
+    "test_div_truncates_toward_zero_negative_divisor" >::
+      test_div_truncates_toward_zero_negative_divisor;
+    "test_div_positive_case" >:: test_div_positive_case;
+    "test_mc_runtime_div_by_zero_fails_closed" >::
+      test_mc_runtime_div_by_zero_fails_closed;
+    "test_mc_runtime_mod_by_zero_fails_closed" >::
+      test_mc_runtime_mod_by_zero_fails_closed;
+    "test_mc_mod_constant_route_evaluates" >::
+      test_mc_mod_constant_route_evaluates;
+    "test_mc_mod_in_condition_evaluates" >::
+      test_mc_mod_in_condition_evaluates;
   ]
 
 let () =
