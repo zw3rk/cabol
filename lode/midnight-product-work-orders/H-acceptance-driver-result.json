@@ -1,0 +1,71 @@
+{
+  "format": "cabol-midnight-acceptance-driver-handoff",
+  "version": 1,
+  "date": "2026-10-03",
+  "status": "Source and mock orchestration checks complete; independent review and all installed/proof/live execution remain controller-owned.",
+  "base": "e41915b33ebf30c066f92265a81601c322d474a0",
+  "sourceCommits": ["b9dbedf25", "e6b7da04a"],
+  "taskBranch": "midnight/product-acceptance-driver-20261003",
+  "files": [
+    "scripts/test/midnight_product_acceptance.py",
+    "test/midnight_product/acceptance/test_driver.py",
+    "test/midnight_product/acceptance/mock_cli.py"
+  ],
+  "driver": {
+    "entrypoint": "python3 scripts/test/midnight_product_acceptance.py",
+    "dependencies": "Python standard library and an explicitly supplied installed Nix cabol wrapper; no source or spike runtime imports.",
+    "requiredFlags": ["--mode", "--installed-cli", "--profile", "--network", "--state-dir", "--board-source", "--scalar-source", "--output"],
+    "replayFlags": ["--witness-config", "--scenarios", "--scalar-scenarios"],
+    "liveFlags": ["--live", "--wrong-witness-config"],
+    "optionalFlags": ["--prerequisite (repeatable)", "--command-timeout", "--total-timeout", "--max-evidence-age", "--public-tool-cache"],
+    "deadlineDefaultsSeconds": {"command": 1800, "total": 14400, "maxEvidenceAge": 86400},
+    "cleanup": "SIGTERM the live CLI and wait at most 3 seconds for its owned separate-session tool/runtime cleanup. Then SIGKILL only the driver's own CLI process group, reap the CLI, and observe group absence for at most 1 second. Cleanup grace is additional to the operation deadline. Never enumerate or signal unrelated processes.",
+    "environment": ["PATH=/usr/bin:/bin (the installed Nix wrapper adds its pinned tools)", "HOME=private per-run directory", "TMPDIR=private per-run directory", "LANG=C", "LC_ALL=C", "XDG_CACHE_HOME only when --public-tool-cache was explicitly supplied"],
+    "cache": "An optional existing absolute public tool cache outside all checkouts can supply previously obtained ZKIR SRS. The driver passes only the reference and never reads, copies, repairs or dumps cache contents.",
+    "paths": "Installed cabol resolves under /nix/store; source paths may be in the checkout. State and child cwd must resolve outside any checkout. State directory must be private. Every run creates fresh bundle directories, including literal spaces and shell metacharacters.",
+    "state": "Keep all application state, journals, operation identifiers, encrypted evidence, generated bundles and readonly profiles. Do not auto-resubmit pending writes. A failed run records a sanitized failure and any observed operation ID; controller must inspect/reconcile before retry.",
+    "output": "A new JSON file in an existing directory is required. Existing evidence is never overwritten. Progress contains fixed step labels only. Raw stdout/stderr remain bounded in memory and are never saved or printed. Public evidence contains no witness, scenario, seed, token, private state, or guessed-input digest. Credential files are not read by the driver."
+  },
+  "gates": {
+    "offline": "Source-check board/scalar with unavailable private references; compile both freshly, recompile into each output and require stable package identity; authoritative bundle check; bind source/profile/compiler/executor identity; corrupt the run-local scalar executor and require package rejection. No transaction or proof command.",
+    "replay": "Require same-network offline evidence; repeat offline preparation; reject empty replay; require verified board POST/CLEAR and scalar proof attestations through explicit local prover scenarios. Never submit a chain transaction.",
+    "devnet": "Require devnet offline/replay evidence and explicit --live. Prove both families again, then generic deploy/describe/read/call/read cycles. Require reconciled receipts with distinct SDK IDs and indexer hashes, block hashes and nondecreasing block heights. Read enforces all expected typed fields and uses installed deployed-verifier-key verification. Board vacant clear, occupied post, wrong-secret clear and unknown entry reject; scalar Uint64 maximum succeeds and overflow rejects. Rejected calls preserve the public state, including the exact posted author key.",
+    "preprod": "Require its own preprod offline/replay evidence and devnet full-cycle evidence, then explicit --live. Uses the same generic board/scalar workflow, retaining separate network identities. No mainnet mode exists.",
+    "prerequisites": "Only successful installed-product reports qualify, within the explicit age bound and with the same immutable CLI path/hash, source hashes and public tool/runtime/serializer pins. Require package identities, completed steps and applicable proof/chain/read records. Mock-orchestration reports never qualify. Network-bound package digests need not be identical across networks. Reports are local controller-held evidence, not signed attestations.",
+    "readonly": "Read and describe use a private derived profile retaining public compatibility pins and indexer credentials, with missing wallet/password/witness paths and an unavailable loopback prover. Successful ledger reads validate the runtime's deployed verifier-key path. This is black-box dependency-unavailability evidence, not an independent network packet capture.",
+    "tamper": "Append a comment only to this run's generated scalar executor after all consumers finish. Leave that isolated bundle deliberately invalid. Do not copy artifacts, repair manifests, alter the registry's immutable bundle, or reuse the corrupted output in later gates."
+  },
+  "tests": [
+    {"command": "python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'", "phase": "red", "result": "Failed because the driver did not yet exist."},
+    {"command": "python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'", "phase": "initial green", "result": "10 tests passed in 128.168 seconds."},
+    {"command": "python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'", "phase": "expanded green", "result": "12 tests passed in 106.232 seconds before the final cleanup/cache additions."},
+    {"cwd": "test/midnight_product/acceptance", "command": "python3 -m unittest test_driver.DriverTests.test_timeout_is_bounded_and_records_failure test_driver.DriverTests.test_public_tool_cache_is_explicit_and_outside_checkout", "result": "2 tests passed in 3.110 seconds before the cleanup correction."},
+    {"cwd": "test/midnight_product/acceptance", "command": "python3 -m unittest test_driver.DriverTests.test_timeout_is_bounded_and_records_failure test_driver.DriverTests.test_timeout_also_stops_same_group_orphan test_driver.DriverTests.test_public_tool_cache_is_explicit_and_outside_checkout", "result": "3 tests passed in 6.229 seconds after the cleanup correction. Separate-session handler marker, child termination, same-group orphan termination, operation-ID retention, observed group absence and explicit cache validated."},
+    {"cwd": "test/midnight_product/acceptance", "command": "python3 -m unittest test_driver.DriverTests.test_offline_compiles_repeats_checks_and_tampers_without_deploy", "result": "1 test passed in 3.587 seconds after cleanup correction; successful command cleanup validated."},
+    {"command": "python3 -m py_compile scripts/test/midnight_product_acceptance.py test/midnight_product/acceptance/test_driver.py test/midnight_product/acceptance/mock_cli.py", "result": "Pass."},
+    {"command": "python3 scripts/test/midnight_product_acceptance.py --help", "result": "Pass."},
+    {"command": "git diff --check", "result": "Pass."}
+  ],
+  "testNotes": [
+    "There are 14 unique tests after the final additions. The 12-test full run plus focused final tests cover the final changes; a final 14-test full rerun was not performed.",
+    "Mock subprocesses run the actual driver but cannot qualify an installed/live gate. Validator-only fabricated fixtures remain inside disposable test directories and are never handed off as real acceptance evidence.",
+    "A focused invocation using the dotted test.midnight_product namespace failed because the Python stdlib test package shadows this repository directory. The corrected commands run from test/midnight_product/acceptance and pass.",
+    "No Nix build, Dune build, keygen, prover, Docker, wallet/seed read, chain request, download, push or subagent dispatch occurred in this worktree."
+  ],
+  "controllerMakeRequests": {
+    "unitRecipe": "python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'",
+    "commonArguments": "--installed-cli <installed-output>/bin/cabol --profile <explicit-profile> --state-dir <private-outside-checkout-state> --network devnet|preprod --board-source <absolute-examples/midnight/privacy_bulletin_board.cabol> --scalar-source <absolute-test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol> --output <new-evidence-json> --command-timeout 1800 --total-timeout 14400",
+    "offlineRecipe": "python3 scripts/test/midnight_product_acceptance.py --mode offline <common-arguments>",
+    "replayRecipe": "python3 scripts/test/midnight_product_acceptance.py --mode replay <common-arguments> --witness-config <board-witness> --scenarios <board-scenarios> --scalar-scenarios <scalar-scenarios> --prerequisite <same-network-offline-json>",
+    "devnetRecipe": "python3 scripts/test/midnight_product_acceptance.py --mode devnet --live <common-and-replay-arguments> --wrong-witness-config <wrong-secret-witness> --prerequisite <devnet-offline-json> --prerequisite <devnet-replay-json>",
+    "preprodRecipe": "python3 scripts/test/midnight_product_acceptance.py --mode preprod --live <common-and-replay-arguments> --wrong-witness-config <wrong-secret-witness> --prerequisite <preprod-offline-json> --prerequisite <preprod-replay-json> --prerequisite <devnet-json>",
+    "cacheArgument": "Optionally add --public-tool-cache <explicit-existing-public-cache> to any recipe. Quote each path independently; avoid untrusted aggregate shell-argument variables.",
+    "scheduling": "Controller owns Make integration and all actual installed/keygen/proof/live gates. Execute serially; the driver has wall-clock bounds and fixed live progress. Make targets must not imply a real gate passed merely because mock unit tests did."
+  },
+  "remaining": [
+    "Fresh independent source/test review; author is not reviewer.",
+    "Controller-owned Make integration and final installed binary build/closure verification.",
+    "Actual offline compilation, local proof replay, devnet full cycles and separately authorized preprod execution with real configured input references.",
+    "Update product readiness only from the resulting real evidence; no live acceptance is claimed here."
+  ]
+}
