@@ -1,0 +1,141 @@
+# GOAL — GAP CLOSURE 2026-10-03 (family substrate feature implementation)
+
+You are the controller. Drive the implementation of
+`lode/language-family/corpus-translation-2026-09-17/GAP-ANALYSIS-2026-10-02.md`
+(the GAP — the campaign's data-derived missing-feature census) to **conclusion**, as
+fast as possible, using **maximally parallel GLM-5.3-Flash subagents** for all
+implementation gruntwork. This file is your complete brief; a fresh session pointed at
+it needs nothing else. Read, in order, before dispatching anything:
+
+1. `lode/language-family/corpus-translation-2026-09-17/GAP-ANALYSIS-2026-10-02.md` — the
+   work list (§9 backlog) and all evidence.
+2. `lode/language-family/corpus-translation-2026-09-17/STYLE-GUIDE.md` + the five
+   `sections/{cabol,pascard,adabasic,karda,cardalog}.md` — the gap registers you are
+   closing (each closed gap flips a register entry from "does not exist" to a sanctioned
+   rule id with an example).
+3. `lode/SUBSTRATE_OVERVIEW.md`, `lode/ARCHITECTURE.md` — pipeline and module map.
+4. `AGENTS.md` (CLAUDE.md) — provider law, FE worktree law, build serialization.
+
+## 0. Success definition (the goal is done when ALL hold)
+
+- Every P0–P2 backlog item shipped; P3 shipped or explicitly user-deferred with a record.
+- Each item is **additive-only**: the five locked fixtures keep their exact bytes
+  (sha256 pins in the campaign plan §5) and still parse/check exactly as recorded.
+- **No-regression sweep green**: a full 770-artifact re-parse at final HEAD where every
+  recorded parse state either holds or *improves* (route-pending → parsed-clean is the
+  expected direction once Lane Q lands); any regression is a blocker, not a footnote.
+- Every lane passed an independent GLM-5.3 (non-Flash) review: ACCEPT with dossier,
+  reviewer never the author.
+- `LANGUAGE-READINESS.md` and `FAMILY-CONTRACT-COVERAGE.md` updated at stage exits with
+  evidence (this goal supersedes the campaign's I-3 for its own scope).
+- Full `dune build -j 1` + test suite green at each merge; close report committed.
+
+## 1. Hard law (non-negotiable; violations void progress)
+
+- **Provider law**: implementation = `account:zai-individual-coding-plan/GLM-5.3-Flash`
+  subagents via dynamic workflows (`subagent_model`); reviews = GLM-5.3 (non-Flash),
+  fresh context, reviewer ≠ author, ACCEPT | REVISE | REJECT with evidence, dossiers
+  under `lode/critical-review/gap-closure-<stage>/<lane>/`. **Every workflow script
+  passes a GLM-5.3 script-review gate BEFORE submission** — this gate has caught a real
+  defect on every prior campaign submission (stale count literals, ASI prompt
+  truncation, `.then`-on-`push`, wrong predicates; check messages AND check values).
+- **FE worktree law**: `src/{pascard,adabasic,karda,cardalog}/` and their `test/`
+  counterparts are implemented ONLY in per-lane worktrees
+  (`../cabol-<lane>-gap<NN>`, branch `family/<lane>-gap<NN>`), one lane one worktree one
+  ACL; the controller never implements FE and owns all merges. cabol substrate
+  (`src/cps`, `src/kernel`, `src/backend`, harness) may be controller-implemented or
+  dispatched to substrate worktree lanes — prefer lanes for parallelism; the controller
+  merges serially.
+- **Build serialization**: heavyweight builds and lane gates use `dune build -j 1`;
+  parallelism comes from lanes and reviewers, never from concurrent builds in one
+  checkout. Sequential OUnit runners.
+- **Protected paths**: never stage/modify
+  `lode/language-family/locked-surface-migration-2026-09-14/migration-ledger.json`;
+  corpus snapshot read/hash only; campaign ledgers (`coverage.jsonl`, `review-log.jsonl`,
+  `units.jsonl`, `dispositions.jsonl`, `STATUS.md`) are records — only scripted gates
+  append; `test/family/locked_fc01/` bytes are frozen.
+- **Commit law**: regular high-quality commits per lane merge; **no attribution
+  trailers** of any kind; never push.
+
+## 2. Workstreams (dispatch W1 immediately; all lanes with disjoint write paths run concurrently)
+
+P0 first, but nothing below waits on anything except where marked:
+
+| Lane | Item (GAP §9) | Write surface | Parallel with |
+|------|---------------|---------------|----------------|
+| **V-C** | Value/multi-asset algebra, cabol: extend the CALL catalogue (sums/folds per-asset, value-equality, asset enumeration, per-input/output quantities) | `src/cps/transform*.ml` substrate worktree | all |
+| **V-P/V-A/V-K/V-L** | Value access per language (pascard/adabasic/karda/cardalog): sanctioned predicates per each style guide's register (token-membership, value reads) | per-language FE worktrees | all |
+| **R-*** | Redeemer payload binding beyond tag (field binds for indices/amounts/choices) per language | per-language FE worktrees | all |
+| **I-*** | Own-script identity (hash/credential) + credential/address equality | substrate + per-language | all |
+| **D-S** | Datum-schema products: make `<T>DatumV1` modules resolvable products (provision the library) | substrate worktree | all |
+| **D-*** | Output-datum/continuation reads (own-output datum, next-state reads) per language | per-language FE | all |
+| **T-*** | Validity upper bound + strict fences + infinite-bound handling (kills the one-tick corner classes) | substrate + per-language | all |
+| **M-*** | Arithmetic operators (mul/div/mod/floor; keep PAS's `>=`-only rule updated) | substrate + per-language | all |
+| **X-R** | Non-spending purposes, rewarding first (withdrawals view + rewarding boundary; then minting completion where partial) | substrate + per-language — largest lane, split per language | all |
+| **G-B** | Bitwise builtins exposure (CC-0100 unlock; cabol FUNCTION carrier first) | substrate | all |
+| **Q-R** | **Route landing**: base routes `parse`/`check` accept the locked surface at HEAD (aligns with the locked-surface migration R-ladder; coordinate, don't duplicate) | per-language FE | merge late; depends on V/R/I/D/T/M forms being final |
+| **H-1..H-4** | Hygiene: (1) durable committed sweep script + 200-char truncation fix; (2) full T-30 770-row matrix re-run at final HEAD; (3) convention normalization (63 lane-id zero-pads, purpose-token separators, date conventions, catalogue-map staleness for CC-0165/0181/0237); (4) W7 cross-language consistency one-shot (T-31 pattern, 3 units × 5 languages) | controller + scripts | all |
+
+Dependencies: Q-R merges after the feature lanes' forms stabilize (it consumes them).
+H-2 runs twice (mid and final). Everything else is embarrassingly parallel — run it that
+way: one dynamic workflow per stage batch, `Promise.allSettled` fan-out, agent per lane,
+no shared cwd. Batch sizing: aim for all P0 lanes + hygiene in flight day one.
+
+## 3. Per-lane definition of done (template — every lane, no exceptions)
+
+1. Implementation under the lane's ACL only; style-guide gap-register entry rewritten
+   from "does not exist" to a sanctioned rule id + minimal example (registered form).
+2. **Value-level regression tests** — real semantics through the harness (UPLC output
+   asserted on concrete cases), not structural smoke; golden `.uplc` where the lane
+   touches codegen; parser/compiler error messages carry exact positions (house law).
+3. Locked-fixture pin check (bytes + parse behavior unchanged) recorded in the lane
+   report; `dune build -j 1` + full test suite green in the worktree.
+4. Lane review ACCEPT (GLM-5.3, dossier), then controller merge (serial, `-j 1`), then
+   the no-regression sweep delta for that lane's language.
+5. Evidence trail: lane report + dossier + commit; LIMITATIONS-flip note (which recorded
+   gap classes this lane retires, citing the GAP census counts).
+
+## 4. Gates and cadence
+
+- **Lane gate** (per merge): build, tests, fixture pins, language-scoped sweep delta.
+- **Stage gate** (P0 → P1 → P2 → Q → close): full build + suite, full 770-row sweep,
+  stage review (one GLM-5.3 reviewer per stage, fresh eyes, sampling 10% of lane diffs),
+  STATUS-style progress file `lode/language-family/GAP-CLOSURE-STATUS.md` (living, one
+  file, updated at every stage boundary).
+- **Final gate**: full matrix at final HEAD; the 618-row re-verification sweep (rows
+  flip to `accepted` where routes now accept — script the coverage/VERIFICATION updates
+  exactly as the campaign gates did); readiness/coverage docs; close report + gap
+  re-census (re-run the GAP mining scripts; the retired-class counts are the
+  before/after evidence).
+
+## 5. Risks & standing gotchas (from campaign record — respect them)
+
+- **Additive-only tension**: new forms must not change existing parse behavior. Enforce
+  mechanically (fixture pins + sweep), not by intention.
+- **Quota caps** (code 1308): runs stop cleanly; resume via journal replay
+  (`ResumeWorkflowRun`, never rebuild); auto-reschedule one-shots only when the user
+  has directed it before.
+- **Clone bugs**: every workflow script cloned from a template — re-verify ALL count
+  literals (messages AND checks), dispatch loops, predicates against live ledgers, and
+  `subagent_model` for review runs; never silently fall back to the session model for a
+  review that names its reviewer model.
+- **Merge contention**: controller merges serially; lanes rebase on merge notices.
+- **Scope creep**: non-goals — no locked-form rewrites, no new corpus translations
+  (the CC-0125 `deposit.ak` carve and CC-0238 re-derivations are follow-on campaign
+  work, explicitly out of scope here), no push, no migration-ledger edits, no L-level
+  claims outside stage exits.
+
+## 6. Kickoff sequence (do this first, in order)
+
+1. Read the four authorities above; write `GAP-CLOSURE-STATUS.md` (stage 0 baseline:
+  re-run the GAP census to pin starting numbers).
+2. Create worktrees + ACLs for the W1 batch (V-C, V-P, V-A, V-K, V-L, R-\*, H-1).
+3. Write the W1 authoring workflow (fan-out, one agent per lane, GLM-5.3-Flash);
+  script-review gate; submit.
+4. While W1 runs: draft the W2 batch scripts (I-\*, D-\*, T-\*, M-\*, H-3/H-4) and the
+  review workflows; gate them.
+5. Merge-review-merge, stage by stage, to §0. Report at every stage boundary.
+
+*Authority chain: user (2026-10-03 directive) → this goal → GAP-ANALYSIS-2026-10-02.md
+→ style guides → AGENTS.md provider/FE law. Any conflict: this goal governs scope, the
+older laws govern method.*
