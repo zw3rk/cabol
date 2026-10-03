@@ -4,6 +4,24 @@ Worktree `/Users/angerman/Projects/zw3rk/cabol-ta-gap01`, branch `family/ta-gap0
 branch point (base) `ac04a625e` (controller HEAD at W2 dispatch). Laws:
 `work-orders/COMMON-LAWS.md`; work order: `work-orders/WO-T-A.md`.
 
+> **Round-2 revision (2026-10-04).** The round-1 review (REVISE,
+> `lode/critical-review/gap-closure-w2/ta/REVIEW.md`) found one blocking
+> and one minor finding; both are fixed in this tree and this report is
+> corrected accordingly:
+>
+> - **F1 (fixed):** the round-1 claim "additive-only by construction" was
+>   true at the spelling level but FALSE at the body-shape level — the
+>   route's recognition also captured signer-only bodies that use no new
+>   form. Recognition now requires at least one `Validity_ends_*` fence
+>   leg; signer-only bodies (bare or wrapped datum WITH) keep their base
+>   routes and artifacts (see §1a and the pins in §3).
+> - **F2 (fixed):** the lane TxInfo decode now validates the exact
+>   16-field Conway shape like the sibling routes (see §2 and §3).
+>
+> The rest of this report is the round-1 record, edited where the round-2
+> fixes changed the facts (test counts, commit list, route law); round-2
+> evidence is marked as such.
+
 ## 1. Summary
 
 Closed the adabasic half of the **validity upper bound / strict fences /
@@ -21,8 +39,13 @@ today parses) gained:
 
 Zero parser changes: `Ctx.ValidityEnd`, the comparisons, and the calls all
 parsed before; only the check and lowering routes changed, so the change is
-additive-only by construction (spellings that were rejected stay rejected —
-pinned by a test asserting `Ctx.ValidityStart` is still unknown, ABAS-E2218).
+additive-only at the spelling level (spellings that were rejected stay
+rejected — pinned by a test asserting `Ctx.ValidityStart` is still unknown,
+ABAS-E2218). At the body-shape level additive-only required the round-2
+recognition fix: **a body is lane-T-A only if it carries at least one
+`Validity_ends_*` fence leg** — a signer-only body uses no new form and
+keeps its owning route, whether its datum WITH is wrapped (the FC07
+`port.abas` shape) or bare (see §1a).
 
 Files touched (all inside the ACL):
 
@@ -36,8 +59,10 @@ Files touched (all inside the ACL):
   branch routes a checked `Context_validity_end` into the fence shapes
   (left operand only); code re-exports.
 - `src/adabasic/basic_validity_end_residual.ml` — NEW lowering route (the
-  lane V-A own-route pattern: owns SPENDING datum-WITH bodies whose REQUIRE
-  legs are all lane legs; everything else `Not_applicable`).
+  lane V-A own-route pattern: owns SPENDING datum-WITH bodies carrying at
+  least one lane fence leg, with signer legs riding along; everything else
+  `Not_applicable`). Round 2 additionally validates the exact 16-field
+  Conway TxInfo shape in this module's decode.
 - `src/adabasic/adabasic_canonical_cli.ml` — dispatch between the V-A route
   and the purpose switch; `normalize_compile_constants` cases.
 - `src/adabasic/basic_core_explain.ml`, `basic_eval.ml` (honest refusal),
@@ -45,7 +70,8 @@ Files touched (all inside the ACL):
   `basic_function_graph.ml`, `basic_signer_runtime.ml` — exhaustive-match
   maintenance for the new nodes.
 - `src/adabasic/dune` — module registration.
-- `test/adabasic/test_ta_validity_end.ml` — NEW, 19 value-level cases;
+- `test/adabasic/test_ta_validity_end.ml` — NEW, 19 value-level cases at
+  round 1, 24 since round 2 (see §3);
   `test/adabasic/dune` — registration.
 
 Commits (on `family/ta-gap01`, in order):
@@ -53,16 +79,51 @@ Commits (on `family/ta-gap01`, in order):
 1. `f66922b84` — validity upper bound: projection + strict/non-strict fences
    (compiler half).
 2. `6de29358c` — signatory walk decode-order fix + lane test suite (19 cases).
-3. (this commit) — lane report.
+3. `b57254bd9` — lane report (round 1).
+4. `fb57531ac` — (round 2, F1) recognition requires a fence leg:
+   additive-only restored for signer-only bodies.
+5. `dfb1cc4c0` — (round 2, F2) TxInfo exact 16-field shape in the lane
+   decode.
+6. `07f64e7e8` — (round 2) pin both F1 probe shapes + TxInfo exact shape
+   (suite now 24 cases); report corrections (this commit updates the
+   report file itself).
+
+## 1a. Round-2 finding F1 — recognition overreach, and its fix
+
+The round-1 recognition (`is_leg_expression` + `datum_narrow_body`)
+captured two body shapes that use NO new form:
+
+1. a **bare** single-level `WITH DATUM AS <record>` body with only
+   `REQUIRE TRANSACTION_SIGNED_BY(…)` legs — rejected at base by the
+   CONTEXT residual's `parse_nest` two-level-shape restriction — was
+   adopted by the lane route (base-reject → accept);
+2. a **wrapped** signer-only body (the FC07 `port.abas` shape) — compiled
+   at base by the CONTEXT residual — silently re-routed with a different
+   artifact (82658 → 28637 bytes; internal reject strings drifted).
+
+Fix (ruling): `try_compile` now additionally requires at least one
+`Validity_ends_before` / `Validity_ends_at_or_before` fence leg; signer
+legs ride along only behind a fence. Re-demonstrated on scratch checkouts
+(`git archive | tar -x`, no shared state):
+
+| Probe | Base `ac04a625e` | Round-1 HEAD | Round-2 HEAD (fixed) |
+|---|---|---|---|
+| `signer_only_bare.abas` (bare WITH DATUM + signer-only) | exit 1, `[ABAS-LOWER] [ABAS-CTX-CORE] CONTEXT validator body must be WITH …` at 1:1 | exit 0, 28637-byte artifact | **exit 1, diagnostic byte-identical to base** |
+| `signer_only.abas` (wrapped + signer-only) | exit 0 | exit 0, 28637-byte artifact (re-routed) | **exit 0, stdout artifact sha256 `6c6f8ce1…` identical to base, stderr identical** |
+| FC07 `examples/family/contracts/FC07-gift-simple/adabasic/port.abas` | exit 0 | exit 0 (re-routed) | **exit 0, artifact sha256 `3c105432…` identical to base** |
+
+The bare shape remains available once it uses the new form: a bare
+WITH DATUM + fence body is owned by the lane route (base-reject → accept
+is additive-only-legal) and is pinned end-to-end in the suite.
 
 ## 2. Semantics table
 
 | Form | Surface spelling | Argument types | Return | Lowering (one sentence) | Failure mode on missing/malformed data |
 |---|---|---|---|---|---|
 | Upper-bound projection | `Ctx.ValidityEnd` | — | `PosixTime` | The readable finite-case effective upper bound; it lowers only inside the fence shapes — any other route that receives it refuses it (located `ABAS-VE-CORE` inside the `ABAS-LOWER` envelope). | An unsupported bare read is a compile refusal, not a default. |
-| Non-strict upper fence | `REQUIRE Ctx.ValidityEnd <= b` | `b`: PosixTime datum field read or posix-ms integer literal | Boolean `REQUIRE` leg | Decodes TxInfo.valid_range field 7 as the real Plutus V3 Interval, takes `UpperBound = Constr t [Extended, Closure]`: a `Finite t` bound reads the effective end `eff = closed ? t : t − 1`, then compares `eff <= b`. | `NegInf`/`PosInf` (or a wrong Extended tag) makes the fence **FALSE** → the validator rejects (fail closed; never wall-clock, never a sentinel); wrong Interval/UpperBound tags, wrong arity, a Closure tag outside 0/1, or an unreadable datum field all reject — no defaults. |
+| Non-strict upper fence | `REQUIRE Ctx.ValidityEnd <= b` | `b`: PosixTime datum field read or posix-ms integer literal | Boolean `REQUIRE` leg | Decodes TxInfo (Conway tag AND the exact 16-field shape), reads valid_range field 7 as the real Plutus V3 Interval, takes `UpperBound = Constr t [Extended, Closure]`: a `Finite t` bound reads the effective end `eff = closed ? t : t − 1`, then compares `eff <= b`. | A TxInfo with short OR surplus fields rejects (exact-shape law); `NegInf`/`PosInf` (or a wrong Extended tag) makes the fence **FALSE** → the validator rejects (fail closed; never wall-clock, never a sentinel); wrong Interval/UpperBound tags, wrong arity, a Closure tag outside 0/1, or an unreadable datum field all reject — no defaults. |
 | Strict upper fence | `REQUIRE Ctx.ValidityEnd < b` | as above | Boolean `REQUIRE` leg | Same decode, compare `eff < b`. | As above. |
-| Signer leg (supporting, pre-existing form) | `REQUIRE TRANSACTION_SIGNED_BY(s)` | `s`: PaymentKeyHash datum field read or 56-hex keyhash literal | Boolean `REQUIRE` leg | The complete signatory list (TxInfo field 8) is decoded, then bounded (every element counted, MAX 8 → overflow rejects), then first-match byte membership runs; a later matching signer is a member. | Overflow rejects even if an early element matches (ABA-15 law); malformed elements fail the `unBData` builtin. |
+| Signer leg (supporting, pre-existing form; recognized only behind at least one fence leg — round-2 F1) | `REQUIRE TRANSACTION_SIGNED_BY(s)` | `s`: PaymentKeyHash datum field read or 56-hex keyhash literal | Boolean `REQUIRE` leg | The complete signatory list (TxInfo field 8) is decoded, then bounded (every element counted, MAX 8 → overflow rejects), then first-match byte membership runs; a later matching signer is a member. | Overflow rejects even if an early element matches (ABA-15 law); malformed elements fail the `unBData` builtin. |
 
 Closure-semantics note (deliberate tightening, documented in the module
 header): the shared lower-bound decode reads a Closure tag other than 0/1 as
@@ -77,48 +138,53 @@ opshin `contains` inclusive reading stays on the lower-bound spellings.
 
 ## 3. Test evidence
 
-All builds/tests serialized (`-j 1`, `DUNE_CACHE=enabled`).
+All builds/tests serialized (`-j 1`, `DUNE_CACHE=enabled`). Round-2 runs
+are marked; the numbers below reflect the FIXED tree.
 
-- Build: `DUNE_CACHE=enabled direnv exec . dune build -j 1` → exit 0.
-- Lane suite (19 cases: parse/check-positive; strict-vs-non-strict boundary
-  ticks t−1/t/t+1 on both closure arms; literal bounds; PosInf/NegInf and
-  garbage-Extended fail-closed; wrong Interval/UpperBound tags, garbage
-  Closure tag, wrong arity fail-closed; lower-bound closure
-  noninterference; mixed signer+fence; keyhash-literal signer; MAX 8
-  complete-list bound before membership; fence-only ignores signatories;
-  five located-diagnostic cases):
-  `dune build test/adabasic/test_ta_validity_end.exe` +
-  `./_build/default/test/adabasic/test_ta_validity_end.exe` →
-  `Ran: 19 tests in: 0.36 seconds. OK`.
-- Adabasic directory: `DUNE_CACHE=enabled direnv exec . dune test -j 1
-  test/adabasic` → exit 0; forced rerun (`dune test --force -j 1
-  test/adabasic`) → `Ran: 19/12/10 tests … OK` for all three registered
-  stanzas.
+- Build: `DUNE_CACHE=enabled direnv exec . dune build -j 1` → exit 0
+  (re-run after the round-2 commits, exit 0).
+- Lane suite (24 cases: parse/check-positive; strict-vs-non-strict
+  boundary ticks t−1/t/t+1 on both closure arms; literal bounds;
+  PosInf/NegInf and garbage-Extended fail-closed; wrong Interval/UpperBound
+  tags, garbage Closure tag, wrong arity fail-closed; **TxInfo exact
+  16-field shape — surplus and short lists reject (round-2 F2)**;
+  lower-bound closure noninterference; mixed signer+fence; keyhash-literal
+  signer; MAX 8 complete-list bound before membership (signer+fence body
+  since round 2); fence-only ignores signatories; **additive-only route
+  pins — bare WITH DATUM signer-only stays base-rejected, wrapped
+  signer-only keeps the base route artifact byte-identically (asserted
+  against `Basic_context_residual`'s own compilation), wrapped keyhash
+  signer-only stays base-refused, bare WITH DATUM + fence is lane-routed
+  (round-2 F1)**; five located-diagnostic cases):
+  `DUNE_CACHE=enabled direnv exec . dune test --force -j 1 test/adabasic` →
+  `Ran: 24 tests in: 0.38 seconds. OK` / `Ran: 12 tests … OK` /
+  `Ran: 10 tests … OK` (round-2 run).
 - Full workspace: `DUNE_CACHE=enabled direnv exec . dune test -j 1` →
-  **exit 1** with five failing suites, all pre-existing — demonstrated by
-  extracting the base commit into a scratch checkout (`git archive
-  ac04a625e | tar -x -C /tmp/ta-base`, no shared state with my worktree)
-  and running the same suites there:
+  **exit 1** with five failing suites, all pre-existing — identical to the
+  round-1 table (re-run at the round-2 HEAD; round 1 demonstrated each at
+  the base commit `ac04a625e` with identical-or-superset failure sets):
 
-  | Suite (HEAD failing cases) | Base ac04a625e result |
+  | Suite (HEAD failing cases) | Failing cases at round-2 HEAD |
   |---|---|
-  | `test/backend/test_constant_provenance` — cases 6,7 | FAILED; cases 6,7,**8,9** (superset) |
-  | `test/backend/test_cps_producer_seams` — cases 0,1,10,11,12,13 | FAILED; cases 0,1,**2**,10,11,12,13,**14,15,16,17** (superset) |
-  | `test/blaster_theorem_keywords` — case 2 | FAILED; case 2 (identical) |
-  | `test/pascard/test_threshold_v2` (v2 size/cost envelopes) — 1 failure | FAILED; **4** failures (superset) |
-  | `test/pascard/test_flagship_envelope` — `FC01 pretty ceiling status changed (re-pin deliberately)` | FAILED; same failure |
+  | `test/backend/test_constant_provenance` | 6 (array equal-value producer/use controls), 7 (array producer/continuation controls) |
+  | `test/backend/test_cps_producer_seams` | 0, 1, 10, 11, 12, 13 |
+  | `test/blaster_theorem_keywords` | 2 (ordinary_names_emit_byte_identically) |
+  | `test/pascard/test_threshold_v2` (v2 size/cost envelopes) | 1 failure |
+  | `test/pascard/test_flagship_envelope` | `FC01 pretty ceiling status changed (re-pin deliberately)` |
 
-  Every HEAD failure is also a base failure; my diff touches only
-  `src/adabasic` and `test/adabasic`. These are the controller's substrate
-  and pascard envelope gates — recorded here, not "fixed" in my lane.
+  These are the controller's substrate and pascard envelope gates —
+  recorded here, not "fixed" in my lane (my diff touches only `src/adabasic`,
+  `test/adabasic`, and this report).
 - Golden gate (run as insurance — my lane adds codegen):
   `direnv exec . make test-golden-uplc` → exit 2, exactly one failure
-  (`always_accept - UPLC differs from golden`); byte-identical failure at
-  the base checkout → pre-existing, and no adabasic golden is affected.
+  (`always_accept - UPLC differs from golden`) — the same single
+  pre-existing failure round 1 demonstrated byte-identically at the base
+  checkout; no adabasic golden is affected (round-2 re-run).
 
 ## 4. Fixture pin check
 
-Digests before and after — byte-identical:
+Digests before and after — byte-identical (re-checked after the round-2
+fixes: same five digests, all five route exits still 1):
 
 ```
 e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  family_vesting_claim.cabol
@@ -172,6 +238,17 @@ read for reference only):
 
 ## 6. Uncertainties / findings
 
+0. **Round-2 review findings, both fixed** (see §1a and §3): F1 — the
+   round-1 recognition over-captured signer-only bodies (a program using
+   no new form flipped base-reject → accept, and a wrapped signer-only
+   program silently re-routed); fixed by requiring at least one fence leg
+   in the recognition, with both probe shapes pinned and re-demonstrated
+   against scratch base/round-1/round-2 compilers. F2 — the lane TxInfo
+   decode tolerated surplus fields; it now validates the exact 16-field
+   Conway shape like the sibling routes. The round-1 sentence "additive-
+   only by construction" was an analysis gap at the body-shape level (the
+   recognition helper was pattern-copied from the merged V-A lane, where
+   every leg is a new node); it is corrected in §1 above.
 1. **Pre-existing failures recorded, not fixed** (law: never fix unrelated
    code inside the lane): the five suites and the golden gate in §3. All
    demonstrated at the base commit with identical-or-superset failure sets.
@@ -268,3 +345,6 @@ families — record the gap per ABA-20/ABA-22 instead).
 Report authored 2026-10-04 by the lane T-A worker (GLM-5.3-Flash, session
 model) from the work order, COMMON-LAWS, the adabasic register, the base
 and HEAD test runs recorded in §3, and the fixture pin checks in §4.
+Revised the same day for round 2 (review findings F1/F2, controller
+rulings): recognition law corrected (§1, §1a), TxInfo exact-shape law
+added (§2), suite count 19 → 24 (§3), round-2 gate re-runs recorded.
