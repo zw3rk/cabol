@@ -36,6 +36,7 @@ export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET
 .PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
 .PHONY: test-midnight-product-compatibility
 .PHONY: midnight-wallet-sync-metrics
+.PHONY: test-midnight-wallet-apply-metrics
 
 define run_midnight_acceptance
 	@test -n "$$MIDNIGHT_ACCEPTANCE_PROFILE" && test -n "$$MIDNIGHT_ACCEPTANCE_STATE_DIR" || { echo "Set MIDNIGHT_ACCEPTANCE_PROFILE and MIDNIGHT_ACCEPTANCE_STATE_DIR (outside a checkout)." >&2; exit 2; }
@@ -86,6 +87,12 @@ test-midnight-product-schema: ## Validate frozen positive/negative schemas throu
 test-midnight-product-acceptance-driver: ## Check installed/live gate orchestration with marked mock subprocesses
 	@env -i PATH="$$PATH" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'
 
+test-midnight-wallet-apply-metrics: ## Check inner wallet timers and Make transport with offline mocks
+	@test -x "$$MIDNIGHT_RUNTIME_OUTPUT/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 2; }
+	@runtime_output="$$(cd "$$MIDNIGHT_RUNTIME_OUTPUT" && pwd -P)" && \
+	env -i PATH="$$PATH" timeout --kill-after=10s 90 "$$runtime_output/share/cabol/midnight/node" --test --test-concurrency=1 test/midnight_product/metrics/*.test.mjs
+	@env -i PATH="$$PATH" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_make*.py'
+
 test-midnight-product-installed: ## Check installed SDK singleton and bounded polling cleanup outside the checkout
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
 	@env -i PATH="$$PATH" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) bash scripts/test/midnight_product_installed.sh "$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))"
@@ -96,6 +103,7 @@ test-midnight-product-walkthrough: ## Check full source listing, naming, privacy
 test-midnight-product-unit: ## Run serialized compiler, CLI, runtime and documentation unit checks
 	@$(MAKE) --no-print-directory test-midnight-product-ocaml
 	@$(MAKE) --no-print-directory test-midnight-product-node
+	@$(MAKE) --no-print-directory test-midnight-wallet-apply-metrics
 	@$(MAKE) --no-print-directory test-midnight-product-schema
 	@$(MAKE) --no-print-directory test-midnight-product-acceptance-driver
 	@$(MAKE) --no-print-directory test-midnight-product-walkthrough
