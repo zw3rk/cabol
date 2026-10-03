@@ -95,7 +95,7 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Current source C0717/OX10 and schema30 PASS. CLI tokens build/run active; environment transport isolated author and inner replay independent review active. Preserve native/proof/devnet/81/195 PASS.",
+    "Current source C0717/OX10 and schema30 PASS. CLI tokens preflight75 above40; no source job active. Environment transport isolated author and inner replay independent review active. Preserve native/proof/devnet/81/195 PASS.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "Run unchanged source C07now17/OX10, current CLI/schema, focused compatibility, legacy tokens/unlowered and property checks serially. Full81acceptance and195Node alreadyPASS; no duplicate run without new source/failure/concern.",
@@ -788,9 +788,9 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 35.32763671875,
-    "heavyRunning": true,
-    "nextHeavy": "CLI token sourcegate in progress. Unlowered/property follow serially; OCaml/compatibility wait reviewed portable public environment helper.",
+    "latestFiveMinuteLoad": 42.94091796875,
+    "heavyRunning": false,
+    "nextHeavy": "CLI tokens preflight exit75 at42.9409; no Dune/log/tests started. Retry below40; unlowered/property follow serially, OCaml/compatibility await reviewed environment helper.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -1262,5 +1262,15 @@
     "taskBase": "881b9271397ea71ca29f2153d9f141de6178df14",
     "freshReviewRequired": true,
     "scope": "Only four Dune public-env recipes, new small shell transport and paired pure tests; old81 acceptance/13Make untouched; no compiler/runtime/flake change."
+  },
+  "currentCliTokens": {
+    "status": "capacity-preflight-only-not-executed",
+    "attemptExitCode": 75,
+    "startFiveMinuteLoad": 42.94091796875,
+    "fiveMinuteThreshold": 40,
+    "logCreated": false,
+    "duneStarted": false,
+    "testsStarted": false,
+    "scope": "No current CLI token qualification inferred. Retry serially below40."
   }
 }
