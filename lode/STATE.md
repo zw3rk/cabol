@@ -235,9 +235,14 @@ The deeper pipeline probes and both requested corrections are committed.
 Fresh independent review accepts provisional stream completion with a final
 CLI authority, and exact decoder factory/getter evaluation order. All 49 Node
 source/mock tests and 13 Make guards pass, with separate fault, order, source
-and epoch probes. The original tests remain unchanged. No actual pipeline
-measurement or performance fix has run. The enlarged full acceptance suite
-contains 81 methods and has not yet run.
+and epoch probes. The original tests remain unchanged. The actual fresh
+read-only pipeline observation now preserves 176 numeric records and 70
+paired samples. Wallet sync is incomplete: Make exit 2 after 215.103 seconds,
+no native OOM signature, and owned processes cleaned up. Receive counts
+exceed decode counts in both lanes. Exact queue occupancy and allocation
+ownership remain unmeasured; independent interpretation is running. No
+performance fix or remeasurement has occurred. The enlarged full acceptance
+suite contains 81 methods and has not yet run.
 
 ## Blaster dual-path vocabulary and registry
 
