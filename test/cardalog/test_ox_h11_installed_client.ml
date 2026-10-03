@@ -197,6 +197,9 @@ let baseline_interfaces =
     ("cardalog_tooling.mli", "68017ace7d92c2ecbb31223b3dc8b602");
     ("cardano_relations.mli", "35c5b91ecbd84373e85780a610bc69f5");
     ("checked.mli", "f1cd809dc174f38f7b40fca6ad84aa33");
+    (* R-L approved interface addition (gap-closure 2026-10-03): the new
+       public [constr_redeemer_head] module and its installed .mli. *)
+    ("constr_redeemer_head.mli", "3c9cc851bb3881200b69e1d345ea9d96");
     ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
     ("fc01_live_cps.mli", "143a78aaf4b94f830860472962930dea");
     ("fc01_live_plan.mli", "724adfc0aeedf0cf0380a7b7c9a71c73");
@@ -233,6 +236,9 @@ let baseline_public_cmis =
     "cabol_cardalog__Cardalog_tooling.cmi";
     "cabol_cardalog__Cardano_relations.cmi";
     "cabol_cardalog__Checked.cmi";
+    (* R-L approved public addition (gap-closure 2026-10-03): the
+       constr_redeemer payload clause schema ships as a public module. *)
+    "cabol_cardalog__Constr_redeemer_head.cmi";
     "cabol_cardalog__Fact_catalog.cmi";
     "cabol_cardalog__Facts.cmi";
     "cabol_cardalog__Family_ports.cmi";
@@ -289,13 +295,33 @@ let baseline_inferred_interfaces =
     ("smoke.ml", "2b745cfef82600f5058e43ae03cd7b6f");
     ("surface.ml", "eac066ee214c0af817f2b765c47d0f82") ]
 
+(* R-L approved facade addition (gap-closure 2026-10-03): the new public
+   [constr_redeemer_head] module adds exactly one alias line to the
+   generated facade wrapper, so [ocamlc -i] on [cabol_cardalog.ml] gains
+   that line. Strip the exact approved alias before comparing the pre-R-L
+   baseline digest; do not replace the whole digest. *)
+let approved_facade_constr_redeemer_alias =
+  "module Constr_redeemer_head = Cabol_cardalog__Constr_redeemer_head\n"
+
 let remove_private_wrapper_alias text =
-  text |> String.split_on_char '\n'
-  |> List.filter (fun line ->
-         not (contains_text ~needle:"Cardalog_public_private" line)
-         && not (contains_text ~needle:"Canonical_value_cps" line)
-         && not (contains_text ~needle:"Residual_sc_outputs_sum_cps" line))
-  |> String.concat "\n"
+  let stripped_private =
+    text |> String.split_on_char '\n'
+    |> List.filter (fun line ->
+           not (contains_text ~needle:"Cardalog_public_private" line)
+           && not (contains_text ~needle:"Canonical_value_cps" line)
+           && not (contains_text ~needle:"Residual_sc_outputs_sum_cps" line))
+    |> String.concat "\n"
+  in
+  let stripped =
+    remove_once
+      ~lost_message:
+        "generated facade lost the approved R-L Constr_redeemer_head alias"
+      ~needle:approved_facade_constr_redeemer_alias stripped_private
+  in
+  assert_bool
+    "facade gained Constr_redeemer_head lines beyond the approved R-L alias"
+    (not (contains_text ~needle:"Constr_redeemer_head" stripped));
+  stripped
 
 let inferred_interface source_filename =
   let stem = Filename.remove_extension source_filename in
