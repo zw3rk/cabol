@@ -2769,9 +2769,12 @@ and validate_time_at_or_before ctx call =
   | [ bound_op ], None ->
       Transform_validate.validate_time_at_or_before_fence ctx bound_op
   | _ ->
-      Error.raise (InvalidCallUsage
+      (* V-C convention for post-2026-10 registry probes: malformed use
+         refuses with a typed Located diagnostic carrying the CALL
+         statement's exact file:line:col. *)
+      Error.raise_located !Utils.current_stmt_loc
         "validate-time-at-or-before takes exactly one USING bound \
-         (POSIX ms) and no RETURNING variable")
+         (POSIX ms) and no RETURNING variable"
 
 (** [value-spent-of-asset policy name] — folds over
     [txInfo.inputs], summing [(policy, name)] amount across every
