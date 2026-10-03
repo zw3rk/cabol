@@ -1,0 +1,73 @@
+{
+  "format": "cabol-midnight-captured678-source-checks",
+  "version": 1,
+  "installedCli": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+  "checks": [
+    {
+      "source": "examples/midnight/privacy_bulletin_board.cabol",
+      "exitCode": 0,
+      "diagnostic": {
+        "format": "cabol-source-check",
+        "version": 1,
+        "kind": "source",
+        "target": "MIDNIGHT-ZKIR-V1",
+        "sourceChecked": true,
+        "compileSucceeded": false,
+        "artifactReady": false,
+        "deploymentReady": false,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "POST-MESSAGE",
+            "compactName": "post_message",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/post_message.bzkir",
+              "keys/post_message.prover",
+              "keys/post_message.verifier"
+            ]
+          },
+          {
+            "sourceName": "CLEAR-MESSAGE",
+            "compactName": "clear_message",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/clear_message.bzkir",
+              "keys/clear_message.prover",
+              "keys/clear_message.verifier"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol",
+      "exitCode": 0,
+      "diagnostic": {
+        "format": "cabol-source-check",
+        "version": 1,
+        "kind": "source",
+        "target": "MIDNIGHT-ZKIR-V1",
+        "sourceChecked": true,
+        "compileSucceeded": false,
+        "artifactReady": false,
+        "deploymentReady": false,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "SET-COUNTER",
+            "compactName": "set_counter",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/set_counter.bzkir",
+              "keys/set_counter.prover",
+              "keys/set_counter.verifier"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
