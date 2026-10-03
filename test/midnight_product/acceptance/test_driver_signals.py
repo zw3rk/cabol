@@ -65,7 +65,9 @@ else:time.sleep(20)
 
     def spawn(_argv, **kwargs):
         child = actual_spawn([sys.executable, "-B", "-c", child_source, str(place), point], **kwargs)
-        (place / "owned").write_text(str(child.pid))
+        owned_pending = place / "owned.tmp"
+        owned_pending.write_text(str(child.pid))
+        owned_pending.replace(place / "owned")
         wait_file(place / "ready")
         if point == "spawn":
             rendezvous("spawn")
