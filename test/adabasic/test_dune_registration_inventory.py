@@ -133,11 +133,35 @@ EXPECTED = {
 
 
 def inventory_errors(source):
-    actual = Counter(digest(stanza) for stanza in stanzas(source))
+    parsed = stanzas(source)
+    actual = Counter(digest(stanza) for stanza in parsed)
     errors = [f"{label}: expected once, found {actual[key]}"
               for key, label in EXPECTED.items() if actual[key] != 1]
-    errors.extend(f"unexpected or changed stanza: {key}"
-                  for key in actual.keys() - EXPECTED.keys())
+
+    # Extra stanzas are allowed. A changed duplicate of a protected test is
+    # still a collision, even when its original whole stanza remains intact.
+    protected_names = set()
+    for label in EXPECTED.values():
+        parts = label.split(" ", 2)
+        if parts[0] in ("test", "tests", "executable", "executables"):
+            protected_names.update(parts[2].split())
+    registered = Counter()
+    for stanza in parsed:
+        if stanza[1] not in ("test", "tests", "executable", "executables"):
+            continue
+        depth = 0
+        for index, token in enumerate(stanza):
+            if token == "(":
+                depth += 1
+            elif token == ")":
+                depth -= 1
+            elif depth == 2 and token in ("name", "names") and stanza[index - 1] == "(":
+                for name in stanza[index + 1:]:
+                    if name == ")":
+                        break
+                    registered[name] += 1
+    errors.extend(f"{name}: protected registration appears {registered[name]} times"
+                  for name in sorted(protected_names) if registered[name] > 1)
     return errors
 
 

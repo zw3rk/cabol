@@ -1,0 +1,98 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-adabasic-registration-additions-revise",
+  "date": "2026-10-03",
+  "actualBase": "0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa",
+  "workOrderCommit": "3d06d16e9b09cb909138669fb3630215b14746b9",
+  "workOrderPath": "lode/midnight-product-work-orders/H-adabasic-registration-additions-revise.json",
+  "workOrderSha256": "eeb7df42ad4323085a6e35b25a17175f64395c1d8e63eec401789a2e187749e4",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-adabasic-midnight-registration-preservation-20261003",
+  "branch": "family/adabasic-midnight-registration-preservation-20261003",
+  "providerProvenance": {
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning": "high"
+    },
+    "attestation": "Requested dispatch metadata only; independent provider attestation unavailable."
+  },
+  "acl": [
+    "test/adabasic/test_dune_registration_inventory.py",
+    "test/adabasic/test_dune_registration_additions.py",
+    "lode/midnight-product-work-orders/H-adabasic-registration-additions-revise-result.json"
+  ],
+  "change": "Only inventory_errors changed in existing guard. Keep each protected complete stanza exactly once; allow other stanza digests. Count protected test/executable names to reject changed duplicate registrations while allowing unrelated additions.",
+  "tdd": {
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30s python3 -B -m unittest discover -s test/adabasic -p 'test_dune_registration_*.py' -v",
+    "environment": "env -i with only PATH explicitly supplied; Python -B avoids bytecode artifacts; 30s deadline plus 5s kill grace.",
+    "red": {
+      "exit": 1,
+      "methods": 14,
+      "failures": 4,
+      "errors": 0,
+      "secondsReported": 0.636,
+      "detail": "Against unchanged 0d helper: unrelated additions failed; three changed-duplicate subtests failed the new name-bearing diagnostic assertion. The old helper already rejected those duplicates generically as unexpected hashes."
+    },
+    "intermediate": {
+      "exit": 1,
+      "methods": 14,
+      "errors": 17,
+      "secondsReported": 0.239,
+      "detail": "Initial helper unpacked all labels as three parts, but copy_files# labels have two. Fixed helper to select test/executable kinds before reading name field; no test changes."
+    },
+    "green": {
+      "exit": 0,
+      "methods": 14,
+      "failures": 0,
+      "errors": 0,
+      "secondsReported": 0.287
+    },
+    "newMethods": [
+      "test_unrelated_test_alias_and_helper_are_accepted",
+      "test_additions_do_not_hide_lost_test",
+      "test_additions_do_not_hide_lost_support",
+      "test_additions_do_not_hide_changed_action",
+      "test_additions_do_not_hide_changed_dependencies",
+      "test_additions_do_not_hide_changed_helper_action",
+      "test_additions_do_not_hide_duplicate_va_or_ra",
+      "test_changed_duplicate_protected_names_are_rejected"
+    ]
+  },
+  "preservation": {
+    "sixExistingMethodsByteIdentical": true,
+    "sixExistingMethodSourceSha256": {
+      "test_captured_loss_is_rejected": "3d7ad3f1418b83a296cdcfa8b35bddd93df9dad2923984837992c16f03642b60",
+      "test_current_preserves_every_stanza_once": "c439a3d434ba1c189e7754933489a9f78b94650c3d98ea073d7a066d2826736d",
+      "test_missing_support_is_rejected": "c3d8089836624dff05c1aaeaa93f8d088e88cce6d01490f35042667f5ca78de2",
+      "test_changed_action_is_rejected": "ef735e9d123421430886458ebf1f3af37f7c096e0830af1bac71543c37fd3b9d",
+      "test_duplicate_va_and_ra_are_rejected": "a8a94ce2bf8a87a53808b5f1991376bd3ebd3d5e52d5276fce6ada07a3a72ab6",
+      "test_quoted_helper_strings_remain_whole": "fe0421f9309d537aa3f81ab673dff2b49bf9d23b4818c19c4a9949f22be01013"
+    },
+    "entireExistingTestClassAstIdentical": true,
+    "allExistingFileBytesOutsideInventoryErrorsIdentical": true,
+    "protectedPinsUnchanged": 76,
+    "duneByteIdenticalTo0d": true,
+    "duneLines": 855,
+    "duneSha256": "8e8ac5675c15500a25ea5e8ab570b848bccbda9151d2cc29476f9d9fd861a369",
+    "captured175FilesByteIdentical": true,
+    "capturedFileHashesReference": {
+      "commit": "0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa",
+      "path": "lode/midnight-product-work-orders/H-adabasic-registration-preservation-result.json",
+      "field": "preservation.sha256ByPath"
+    },
+    "priorResultUnmodified": true
+  },
+  "sourceSha256": {
+    "test/adabasic/test_dune_registration_inventory.py": "612964e3733f19115485f3c92386e448e9ed365601d6a24f6ac4e399805ee832",
+    "test/adabasic/test_dune_registration_additions.py": "98fa1f8cda2fb512a2568b3a061a83f4cb5c41d01538218e1348b761a6164c3b"
+  },
+  "smallestControllerMakeInvocation": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30s python3 -B -m unittest discover -s test/adabasic -p 'test_dune_registration_*.py' -v",
+  "limits": [
+    "Source/mock checks only; no Dune/Nix/full family/SDK/network/wallet/services/build commands.",
+    "Guard protects captured whole-stanza coverage and duplicate protected test/executable names; it is not a general Dune validator for unrelated added stanzas.",
+    "No acceptance claimed beyond the captured source guard scope.",
+    "Fresh non-author gpt-6-astra/xhigh review and controller-owned integration/Make discovery wiring remain pending.",
+    "Existing Dune restoration and all family build gates retain prior pending status."
+  ],
+  "pushPerformed": false
+}
