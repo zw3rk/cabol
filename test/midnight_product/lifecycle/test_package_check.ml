@@ -136,3 +136,20 @@ let ()=
      rebind_exec root ~circuits exec;
      assert_bad root(label^": offline checker accepted rehashed malformed IR")))invalid;
  print_endline "runtime/termination checker: valid unit terminals accepted; runtime mismatch and fallthrough rejected directly and after complete rehash"
+
+let ()=
+ let abi,base,valid,invalid=expression_parity_variants() in
+ let circuits=template_ok(Direct_executor_template.validate ~abi ~exec:base) in
+ List.iter(fun(label,exec)->
+   ignore(template_ok(Direct_executor_template.validate ~abi ~exec));
+   temp(fun dir->ignore(lifecycle_ok(publish_fixture dir "bundle" abi base));
+     let root=Filename.concat dir "bundle" in rebind_exec root ~circuits exec;
+     ignore(checker_ok(Direct_package_check.check ~root)));ignore label)valid;
+ let accepted=ref [] in
+ List.iter(fun(label,exec)->
+   if Result.is_ok(Direct_executor_template.validate ~abi ~exec) then accepted:=(label^" direct")::!accepted;
+   temp(fun dir->ignore(lifecycle_ok(publish_fixture dir "bundle" abi base));
+     let root=Filename.concat dir "bundle" in rebind_exec root ~circuits exec;
+     if Result.is_ok(Direct_package_check.check ~root) then accepted:=(label^" rehashed")::!accepted))invalid;
+ check(!accepted=[])("expression parity checker accepted: "^String.concat ", "(List.rev !accepted));
+ print_endline "expression parity: equal/widening pads and exact nullish operator matrix accepted; narrowing/malformed selectors rejected directly and after full rehash"

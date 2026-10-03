@@ -157,7 +157,10 @@ let validate ~abi ~exec = try
       | "boolean-literal" -> (match get "value" e with `Bool _->"Boolean"|_->fail "Invalid boolean literal")
       | "bytes-literal" -> let h=ss "hex" e in hex h;Printf.sprintf "Bytes<%d>" (String.length h/2)
       | "pad-bytes" -> let n=nn "width" e in bounded n 524287;let t=ref_type(get "value" e) in
-        if not(String.starts_with ~prefix:"Bytes<" t) then fail "Pad requires bytes";Printf.sprintf "Bytes<%d>" n
+        if not(String.starts_with ~prefix:"Bytes<" t) then fail "Pad requires bytes";
+        let input_width=int_of_string(String.sub t 6(String.length t-7)) in
+        if n<input_width then fail "Pad width is smaller than its input byte width";
+        Printf.sprintf "Bytes<%d>" n
       | "bytes-concat" -> let n=List.fold_left(fun n p->let t=ref_type p in
           if not(String.starts_with ~prefix:"Bytes<" t) then fail "Concat requires bytes";
           n+int_of_string(String.sub t 6 (String.length t-7))) 0 (ls "parts" e) in bounded n 524287;Printf.sprintf "Bytes<%d>" n
@@ -166,7 +169,10 @@ let validate ~abi ~exec = try
         let size=int_of_string(String.sub t 6(String.length t-7)) in
         let off=nn "offset" e and n=nn "width" e in bounded off size;bounded n (size-off);Printf.sprintf "Bytes<%d>" n
       | "binary-op" -> let l=ref_type(get "left" e) and r=ref_type(get "right" e) in same l r;
-        (match (match opt "operatorKind" e with Some (`String s)->s|_->ss "operator" e) with
+        (match (match opt "operatorKind" e with
+          | None|Some `Null->ss "operator" e
+          | Some (`String s)->s
+          | Some _->fail "Operator kind must be null or a supported string") with
          | "equal"|"=="|"not-equal"|"!=" -> "Boolean"
          | "greater-than"|">" -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Comparison requires uint";"Boolean"
          | "and"|"&&" ->same l "Boolean";"Boolean"

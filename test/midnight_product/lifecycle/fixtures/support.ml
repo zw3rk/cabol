@@ -98,3 +98,46 @@ let rebind_exec root ~circuits exec=
  write(Filename.concat root "contract/index.js")js;rehash root "contract/index.js";
  mutate_file root "compiler/contract-info.json"(fun text->Yojson.Safe.to_string(Yojson.Safe.from_string text
    |>set "execIrDigestSha256"(`String(hash exec_ir_text))|>set "entrypointDigestSha256"(`String(hash js))))
+
+let expression_parity_variants ()=
+ let abi,base=unit_fixture() in
+ let circuit=List.hd(list(get "circuits" base)) in
+ let wire id typ descriptor constant=`Assoc["id",`String id;"type",`String typ;"descriptor",`String descriptor;
+   "constant",constant;"role",`String "constant";"storage",`Null] in
+ let unit_body descriptors wires expr=
+   base|>set "descriptors"(`List descriptors)|>set "circuits"(`List[circuit
+     |>set "wires"(`List wires)|>set "body"(`List[
+       `Assoc["step",`String "eval";"into",`String "output";"expr",expr];
+       `Assoc["step",`String "return";"wire",`Null]])]) in
+ let bytes_descriptor id n=`Assoc["id",`String id;"kind",`String "bytes";"compactType",`String(Printf.sprintf "Bytes<%d>" n);"length",`Int n] in
+ let pad size width=
+   let typ n=Printf.sprintf "Bytes<%d>" n in
+   unit_body [bytes_descriptor "input-type" size;bytes_descriptor "output-type" width]
+     [wire "input"(typ size)"input-type"(`Assoc["kind",`String "bytes";"hex",`String(String.make(size*2)'0')]);
+      wire "output"(typ width)"output-type" `Null]
+     (`Assoc["kind",`String "pad-bytes";"width",`Int width;"value",`Assoc["wire",`String "input"]]) in
+ let bool_descriptor id=`Assoc["id",`String id;"kind",`String "boolean";"compactType",`String "Boolean"] in
+ let uint_descriptor id=`Assoc["id",`String id;"kind",`String "uint";"compactType",`String "Uint<64>";"bits",`Int 64;"max",`String "18446744073709551615"] in
+ let binary semantic selector fallback=
+   let boolean=semantic="and" and output_uint=semantic="add" in
+   let typ=if boolean then "Boolean" else "Uint<64>" in
+   let constant=if boolean then `Assoc["kind",`String "boolean";"value",`Bool true] else `Assoc["kind",`String "uint";"value",`String "1"] in
+   let fields=["kind",`String "binary-op";"operator",fallback;"left",`Assoc["wire",`String "input"];"right",`Assoc["wire",`String "input"]] in
+   let fields=match selector with None->fields|Some j->("operatorKind",j)::fields in
+   unit_body [(if boolean then bool_descriptor else uint_descriptor)"input-type";
+     (if output_uint then uint_descriptor else bool_descriptor)"output-type"]
+     [wire "input" typ "input-type" constant;wire "output"(if output_uint then "Uint<64>" else "Boolean")"output-type" `Null] (`Assoc fields) in
+ let matrix=["equal","==";"not-equal","!=";"greater-than",">";"and","&&";"add","+"] in
+ let supported=List.concat_map(fun(kind,symbol)->[
+   "named "^kind,binary kind (Some(`String kind))(`String symbol);
+   "symbol "^symbol,binary kind (Some(`String symbol))(`String "unused-fallback")])matrix in
+ let valid=["pad equal width",pad 2 2;"pad widening",pad 2 4;"pad empty",pad 0 0;
+   "operator kind absent",binary "add" None (`String "+");
+   "operator kind null",binary "add" (Some `Null)(`String "+");
+   "named operator ignores unused fallback",binary "add"(Some(`String "add"))(`Bool false)]@supported in
+ let invalid=["pad narrowing",pad 2 1]@
+   List.map(fun(label,kind)->label,binary "add"(Some kind)(`String "+"))[
+     "boolean operator kind",`Bool true;"numeric operator kind",`Int 1;
+     "array operator kind",`List[];"object operator kind",`Assoc[];
+     "unknown string operator kind",`String "unknown"] in
+ abi,base,valid,invalid

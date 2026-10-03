@@ -180,3 +180,14 @@ let ()=temp(fun dir->
  check(not(Sys.file_exists fresh))"pre-publication exception retained failed stage";
  check(Unix.sigprocmask Unix.SIG_BLOCK []=before)"exception changed caller signal mask";
  print_endline "publication: pre-rename exception preserves old generation and cleans failed stage")
+
+let ()=
+ let abi,_,valid,invalid=expression_parity_variants() in
+ temp(fun dir->
+   List.iteri(fun i(_,exec)->ignore(lifecycle_ok(publish_fixture dir("valid-expression-"^string_of_int i)abi exec)))valid;
+   let accepted=ref [] in
+   List.iteri(fun i(label,exec)->let name="invalid-expression-"^string_of_int i in
+     if Result.is_ok(publish_fixture dir name abi exec) || Sys.file_exists(Filename.concat dir name) then
+       accepted:=label::!accepted)invalid;
+   check(!accepted=[])("expression parity publication accepted: "^String.concat ", "(List.rev !accepted)));
+ print_endline "expression parity publication: supported pad/operator cases ready; narrowing and malformed selectors refused before visibility"
