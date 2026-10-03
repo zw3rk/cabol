@@ -192,6 +192,7 @@ rule token_mode v2 = parse
      character" lex error), so this rule is additive; the two-character
      paren-comment opener still wins by longest match. *)
   | '*'           { STAR }
+  | '+'           { PLUS }
   | '-'           { MINUS }
   | '='           { EQ }
   | ":="          { ASSIGN }
