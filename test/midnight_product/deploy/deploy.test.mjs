@@ -220,7 +220,7 @@ test('interrupted unsent preparation is cancelled by resume without submit or ob
     privateStateId: 'private-operation-1', expectedStateRevision: 0,
   } });
   const result = await transactionResume(f.options);
-  assert.equal(result.exitCode, 6); assert.equal(result.phase, 'reconciled');
+  assert.equal(result.exitCode, 4); assert.equal(result.phase, 'reconciled');
   assert.equal(f.counts.wallet, 0); assert.equal(f.counts.submit, 0); assert.equal(f.counts.watch, 0);
 });
 
@@ -236,7 +236,7 @@ test('resume releases a reconciled journal barrier left by an interrupted releas
   await updateOperation({ ...f.options, patch: { phase: 'reconciled' } });
   const next = { stateDirectory: f.stateDirectory, operation: { ...operation, operationId: 'operation-2' } };
   await assert.rejects(createOperation(next), /reserved/);
-  assert.equal((await transactionResume(f.options)).exitCode, 6);
+  assert.equal((await transactionResume(f.options)).exitCode, 4);
   await createOperation(next);
   assert.equal(f.counts.wallet, 0); assert.equal(f.counts.watch, 0);
 });

@@ -106,7 +106,11 @@
         "message": "Invalid input",
         "exitCode": 2
       }
-    }
+    },
+    "reconciliationResultRules": [
+      "transaction-status and transaction-resume preserve all documented result exitCode values 0 through 7; process exit must match and operationId must equal the requested operation",
+      "optional localOutcome contains only sanitized local failure provenance; it is not a chain receipt"
+    ]
   },
   "errors": {
     "internal": 1,
@@ -320,8 +324,13 @@
       "txId",
       "serializedTransactionRef",
       "receipt",
-      "committedRevision"
+      "committedRevision",
+      "localOutcome"
     ],
+    "localOutcome": {
+      "error": { "kind": "error", "code": "MIDNIGHT-PRODUCT-ENVIRONMENT" },
+      "cancelled": { "kind": "cancelled" }
+    },
     "rules": [
       "encrypted maintenance key and prospective private state persisted before send",
       "durable reservations for wallet/account + contract/private state across restarts",
@@ -329,7 +338,10 @@
       "resume only observes/reconciles existing tx, never blindly resubmits",
       "revision CAS and operation commit marker prevent stale/double state application",
       "partial chain success retains reservations until reconciliation",
-      "public journal and receipt contain references, not secrets"
+      "public journal and receipt contain references, not secrets",
+      "an unsent prepared or signed operation may reconcile directly with optional localOutcome; it has no fabricated chain receipt and releases its reservations",
+      "localOutcome error preserves a known sanitized MIDNIGHT-PRODUCT code except CHAIN; cancellation returns environment exit 4",
+      "chain-failure exit 6 requires an observed failure receipt whose txId matches the operation; an older ambiguous reconciled failure without this provenance returns environment exit 4"
     ]
   },
   "runtimeModules": {

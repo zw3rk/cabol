@@ -44,8 +44,11 @@ let parse_response ~operation ?operation_id ~process_exit text =
         if field "operation" response <> `String operation then raise Invalid;
         let result = field "result" response in
         let xs = fields result in
+        let result_exits = if List.mem operation
+            ["transaction-status";"transaction-resume"]
+          then [0;1;2;3;4;5;6;7] else [0;5;6;7] in
         let exit_code = match List.assoc_opt "exitCode" xs with
-          | None -> 0 | Some (`Int n) when List.mem n [0;5;6;7] -> n
+          | None -> 0 | Some (`Int n) when List.mem n result_exits -> n
           | _ -> raise Invalid in
         if process_exit <> exit_code then raise Invalid;
         (match operation_id with

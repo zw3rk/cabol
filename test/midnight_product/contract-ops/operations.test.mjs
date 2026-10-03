@@ -308,7 +308,7 @@ for (const bad of ['mismatched-key', 'missing-witness-config']) test(`external $
 
 test('explicit witness bootstrap survives local rejection without changing application state', async (t) => {
   const f = await attachedFixture(t, true), prepare = f.dependencies.prepareSdkCall;
-  f.dependencies.prepareSdkCall = async (o) => { await prepare(o); throw new Error('local rejection'); };
+  f.dependencies.prepareSdkCall = async (o) => { await prepare(o); fail('REJECT'); };
   await assert.rejects(call(f.options), { code: 'MIDNIGHT-PRODUCT-REJECT' });
   const binding = await f.binding(), scope = { contractAddress: address, privateStateId: binding.privateStateId };
   assert.deepEqual(await f.store.read(scope), { revision: 0, state: null });
@@ -366,7 +366,7 @@ test('interruption after encrypted bootstrap reuses the configured secret withou
 
 test('concurrent external first use selects one durable account binding and one bootstrap', async (t) => {
   const f = await attachedFixture(t, true), prepare = f.dependencies.prepareSdkCall;
-  f.dependencies.prepareSdkCall = async (o) => { await prepare(o); throw new Error('local rejection'); };
+  f.dependencies.prepareSdkCall = async (o) => { await prepare(o); fail('REJECT'); };
   const outcomes = await Promise.allSettled([call(f.options), call({ ...f.options, operationId: 'concurrent' })]);
   assert(outcomes.every((o) => o.status === 'rejected'));
   assert(outcomes.every((o) => ['MIDNIGHT-PRODUCT-REJECT', 'MIDNIGHT-PRODUCT-RESERVED'].includes(o.reason.code)));

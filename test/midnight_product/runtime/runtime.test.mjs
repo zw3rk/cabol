@@ -14,7 +14,7 @@ import {
   runTransaction,
   reconcileOperation,
 } from "../../../runtime/midnight/transactions.mjs";
-import { redactError } from "../../../runtime/midnight/config.mjs";
+import { redactError, fail } from "../../../runtime/midnight/config.mjs";
 
 const meta = {
   kind: "call",
@@ -197,7 +197,7 @@ test("local rejection contacts no prover, and partial success retains reservatio
       operation: meta,
       deadlineEpochMs: Date.now() + 10000,
       prepare: async () => {
-        throw Error("secret rejection");
+        fail("REJECT");
       },
       prove: async () => {
         proofs++;

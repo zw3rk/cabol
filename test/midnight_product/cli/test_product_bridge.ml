@@ -67,6 +67,23 @@ let tests = "Midnight JSON bridge" >::: [
         | Ok _ -> assert_failure "unbound reconciliation identity accepted")
         [`Assoc [];`Assoc ["operationId",`String "other"]])
       ["transaction-status";"transaction-resume"]);
+  "status and resume preserve documented local exit codes" >:: (fun _ ->
+    List.iter (fun operation -> List.iter (fun code ->
+      let result = `Assoc ["operationId",`String "expected";"exitCode",`Int code;
+        "phase",`String "reconciled";"status",`String "failure"] in
+      match parse_response ~operation ~operation_id:"expected" ~process_exit:code
+          (success operation result) with
+      | Ok response -> assert_equal code response.exit_code
+      | Error _ -> assert_failure "documented local outcome rejected") [1;2;3;4;5;7])
+      ["transaction-status";"transaction-resume"]);
+  "status and resume reject out-of-range or mismatched exit codes" >:: (fun _ ->
+    List.iter (fun operation -> List.iter (fun (code,process_exit) ->
+      let result = `Assoc ["operationId",`String "expected";"exitCode",`Int code] in
+      match parse_response ~operation ~operation_id:"expected" ~process_exit
+          (success operation result) with
+      | Error e -> assert_equal 4 e.exit_code
+      | Ok _ -> assert_failure "invalid local outcome accepted") [(-1,-1);(8,8);(4,0)])
+      ["transaction-status";"transaction-resume"]);
   "strict file JSON" >:: (fun _ ->
     let path = Filename.temp_file "cabol json " ".json" in
     Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
