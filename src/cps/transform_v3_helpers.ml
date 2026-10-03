@@ -5100,6 +5100,7 @@ let vc_bounded_count_side_at_script_with_asset ctx ~prefix ~txinfo_field
       let outer_pairs = fresh_var (prefix ^ "outer") in
       let amount = fresh_var (prefix ^ "amt") in
       let is_present = fresh_var (prefix ^ "present") in
+      let delta = fresh_var (prefix ^ "delta") in
       let new_acc = fresh_var (prefix ^ "acc1") in
       let tail_lst = fresh_var (prefix ^ "tail") in
       let is_empty = fresh_var (prefix ^ "empty") in
@@ -5107,15 +5108,19 @@ let vc_bounded_count_side_at_script_with_asset ctx ~prefix ~txinfo_field
       let k_empty = fresh_cont (prefix ^ "empk") in
       let k_add = fresh_cont (prefix ^ "addk") in
       let k_pos = fresh_cont (prefix ^ "posk") in
-      let advance acc_next =
-        if remaining = 1 then acc_next
+      (* Delta shape (as in bounded_count_outputs_at_script_lookup):
+         compute this element's 0/1 count delta first — one PAdd, one
+         tail — so the unrolled scan never duplicates the rest-scan
+         at a decision point. *)
+      let after_add =
+        if remaining = 1 then TVar new_acc
         else
           bind_primop PTailList [TVar current_list] tail_lst
-            (scan tail_lst (remaining - 1) acc_next)
+            (scan tail_lst (remaining - 1) (TVar new_acc))
       in
-      let count_match =
-        TLetCont (k_add, [new_acc], advance (TVar new_acc),
-          TPrimApp (PAdd, [acc_term; TVar one_v], k_add))
+      let continue_after_delta =
+        TLetCont (k_add, [new_acc], after_add,
+          TPrimApp (PAdd, [acc_term; TVar delta], k_add))
       in
       let read_amount =
         access_field_at to_flds Cabol_common.Plutus_v3.TxOut.value value_d
@@ -5133,26 +5138,26 @@ let vc_bounded_count_side_at_script_with_asset ctx ~prefix ~txinfo_field
                      ~name_data_term:(TVar name_var)
                      (TVar outer_pairs)),
               TLetCont (k_pos, [is_present],
-                TIf (TVar is_present, count_match,
-                  advance acc_term),
+                TIf (TVar is_present, TVar one_v, TVar zero_v),
                 TPrimApp (PLt, [TVar zero_v; TVar amount], k_pos)))))
       in
-      let check_credential =
+      let check_credential_delta =
         script_credential_equals cred_d script_cred cred_eq
-          (TIf (TVar cred_eq, read_amount, advance acc_term))
+          (TIf (TVar cred_eq, read_amount, TVar zero_v))
       in
       let element =
         vc_txout_fields_of_element ~side ~prefix head to_flds
           (access_field_at to_flds
              Cabol_common.Plutus_v3.TxOut.address addr_d
             (unpack_constr_fields addr_d addr_flds
-              (access_field_at addr_flds 0 cred_d check_credential)))
+              (access_field_at addr_flds 0 cred_d check_credential_delta)))
       in
-      let inspect_head =
+      let inspect_head_delta =
         bind_primop PHeadList [TVar current_list] head element
       in
       TLetCont (k_empty, [is_empty],
-        TIf (TVar is_empty, acc_term, inspect_head),
+        TIf (TVar is_empty, acc_term,
+          TLet (delta, inspect_head_delta, continue_after_delta)),
         TPrimApp (PNullList, [TVar current_list], k_empty))
   in
   with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
