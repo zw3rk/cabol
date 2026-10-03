@@ -64,7 +64,7 @@ export function installedImporter(walletURL) {
 
 export function createRecorder({ sink, now = () => performance.now(), memory = () => process.memoryUsage(),
   cpu = () => process.cpuUsage(), heapLimit = () => getHeapStatistics().heap_size_limit,
-  setInterval: interval = globalThis.setInterval, clearInterval: clear = globalThis.clearInterval } = {}) {
+  setInterval: interval = globalThis.setInterval, clearInterval: clear = globalThis.clearInterval, onSample } = {}) {
   const origin = now(), subscriptions = [], components = new Map(), restorations = [];
   let timer, disposed = false, closing = false, failed = false, facade, startedAt, importStart, importCount = 0, importFailed = false, lastSample = origin, lastCpu = cpu();
   let rejectFailure;
@@ -140,6 +140,7 @@ export function createRecorder({ sink, now = () => performance.now(), memory = (
         rssBytes: scalar(mem.rss), heapUsedBytes: scalar(mem.heapUsed), heapTotalBytes: scalar(mem.heapTotal), externalBytes: scalar(mem.external), arrayBuffersBytes: scalar(mem.arrayBuffers), heapSizeLimitBytes: scalar(heapLimit()),
         cpuUserMicros: scalar(usage.user - lastCpu.user), cpuSystemMicros: scalar(usage.system - lastCpu.system), lanes: laneSamples });
       lastSample = time; lastCpu = usage;
+      onSample?.(time - origin);
     } catch { fail(); }
   }
   async function importModule(specifier, importer) {
@@ -202,7 +203,7 @@ export function createRecorder({ sink, now = () => performance.now(), memory = (
 }
 
 /** Runtime dependencies are omitted entirely when metrics are disabled. */
-export async function runMeasurement({ runtime, profilePath, durationSeconds, recorder, importModule, signal, epoch = Date.now }) {
+export async function runMeasurement({ runtime, profilePath, durationSeconds, recorder, importModule, signal, pipeline, epoch = Date.now }) {
   let context, cancelled = false, rejectCancel;
   const cancel = new Promise((_, reject) => { rejectCancel = reject; }); cancel.catch(() => {});
   const abort = () => { cancelled = true; rejectCancel(failure()); };
@@ -213,7 +214,7 @@ export async function runMeasurement({ runtime, profilePath, durationSeconds, re
   try {
     if (cancelled) throw failure();
     const deadlineEpochMs = epoch() + Math.min(180, durationSeconds) * 1000;
-    const profile = await Promise.race([invoke('profile.load', () => runtime.loadProfile({ profilePath, requireWallet: true })), cancel, ...(recorder ? [recorder.failure] : [])]);
+    const profile = await Promise.race([invoke('profile.load', () => runtime.loadProfile({ profilePath, requireWallet: true })), cancel, ...(recorder ? [recorder.failure] : []), ...(pipeline ? [pipeline.failure] : [])]);
     if (cancelled) throw failure();
     let pending;
     try {
@@ -227,28 +228,33 @@ export async function runMeasurement({ runtime, profilePath, durationSeconds, re
       if (cancelled) { await value.close(); throw failure(); }
       context = value; return value;
     }, error => { recorder?.contextFinished(false); throw error; });
-    await Promise.race([owned, cancel, ...(recorder ? [recorder.failure] : [])]);
+    await Promise.race([owned, cancel, ...(recorder ? [recorder.failure] : []), ...(pipeline ? [pipeline.failure] : [])]);
     await invoke('context.close', () => context.close()); context = undefined;
     // Finish the adapter's bounded close even after abort, but never publish
     // an interrupted observation as successful.
     if (cancelled) throw failure();
+    pipeline?.assertHealthy();
     succeeded = true;
   } catch { cancelled = true; throw failure(); }
   finally {
     let clean = true;
     if (context) { try { await context.close(); } catch { clean = false; } }
+    try { pipeline?.assertHealthy(); } catch { clean = false; }
     try { await recorder?.dispose({ stop: !succeeded, complete: succeeded && clean && !cancelled }); } catch { clean = false; }
+    try { pipeline?.dispose({ complete: succeeded && clean && !cancelled }); } catch { clean = false; }
     signal?.removeEventListener('abort', abort);
     if (!clean || cancelled) throw failure();
   }
 }
 
 export function parseArguments(args) {
-  const [runtimeRoot, profilePath, seconds, flag, metricsPath, ...rest] = args;
+  const [runtimeRoot, profilePath, seconds, flag, metricsPath, pipelineFlag, pipelineMetricsPath, ...rest] = args;
   const duration = Number(seconds);
   if (!isAbsolute(runtimeRoot ?? '') || !isAbsolute(profilePath ?? '') || !Number.isSafeInteger(duration) || duration < 1 || rest.length ||
-      (flag !== undefined && (flag !== '--metrics' || !isAbsolute(metricsPath ?? '')))) throw failure();
-  return { runtimeRoot, profilePath, durationSeconds: Math.min(duration, 180), metricsPath };
+      (flag !== undefined && (flag !== '--metrics' || !isAbsolute(metricsPath ?? ''))) ||
+      (pipelineFlag !== undefined && (pipelineFlag !== '--pipeline-metrics' || !metricsPath || !isAbsolute(pipelineMetricsPath ?? '') || pipelineMetricsPath === metricsPath))) throw failure();
+  return { runtimeRoot, profilePath, durationSeconds: Math.min(duration, 180), metricsPath,
+    ...(pipelineMetricsPath ? { pipelineMetricsPath } : {}) };
 }
 
 async function main(args) {
@@ -257,20 +263,27 @@ async function main(args) {
   const output = process.stdout.write.bind(process.stdout);
   for (const stream of [process.stdout, process.stderr]) stream.write = (_chunk, encoding, callback) => { (typeof encoding === 'function' ? encoding : callback)?.(); return true; };
   for (const key of ['log', 'info', 'warn', 'error', 'debug', 'dir', 'trace']) console[key] = () => {};
-  let importer, recorder; const controller = new AbortController();
+  let importer, recorder, pipeline, operationEpoch; const controller = new AbortController();
   const abort = () => controller.abort(); process.once('SIGTERM', abort); process.once('SIGINT', abort);
   let ok = false;
   try {
     const options = parseArguments(args), base = pathToFileURL(join(options.runtimeRoot, 'share/cabol/midnight/')).href;
     const config = await import(base + 'config.mjs'), loader = await import(base + 'loader.mjs');
     loader.installRuntimeResolver();
+    if (options.pipelineMetricsPath) {
+      // Preparation import time belongs inside the same 180-second operation.
+      operationEpoch = Date.now();
+      const { preparePipeline } = await import('./midnight_wallet_pipeline_metrics.mjs');
+      pipeline = await preparePipeline({ runtimeRoot: options.runtimeRoot, sink: openMetricsSink(options.pipelineMetricsPath) });
+    }
     const adapter = await import(base + 'wallet.mjs');
-    if (options.metricsPath) { importer = installedImporter(base + 'wallet.mjs'); recorder = createRecorder({ sink: openMetricsSink(options.metricsPath) }); }
-    await runMeasurement({ ...options, runtime: { ...config, ...adapter }, recorder, importModule: importer, signal: controller.signal });
+    if (options.metricsPath) { importer = installedImporter(base + 'wallet.mjs'); recorder = createRecorder({ sink: openMetricsSink(options.metricsPath), ...(pipeline ? { onSample: pipeline.sample } : {}) }); }
+    await runMeasurement({ ...options, runtime: { ...config, ...adapter }, recorder, pipeline, importModule: importer, signal: controller.signal, ...(pipeline ? { epoch: () => operationEpoch } : {}) });
     ok = true;
   } catch { /* Fixed diagnostic below; never forward error messages or causes. */ }
   finally {
     try { await recorder?.dispose({ stop: !ok }); } catch { ok = false; }
+    try { pipeline?.dispose(); } catch { ok = false; }
     importer?.close(); process.removeListener('SIGTERM', abort); process.removeListener('SIGINT', abort);
   }
   output(JSON.stringify({ format: 'cabol-wallet-sync-observation', version: 1, complete: ok, code: ok ? 'COMPLETE' : 'MEASUREMENT_FAILED' }) + '\n', () => process.exit(ok ? 0 : 1));
