@@ -506,11 +506,17 @@
     "scope": "Evaluation only, no new compiler output or build qualification. Do not infer a source/timeout cause. Further Nix work scheduled after capacity hold."
   },
   "walletMetrics": {
-    "source": "b1edec7ba",
+    "source": "aacaab0f4",
     "handoff": "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json",
-    "status": "fresh independent review found cancellation and phase-accounting defects; raw verdict pending, no live measurement",
+    "status": "fresh independent ACCEPT at048e827f; captured scope only",
     "authorTests": "14/14 mock tests; fresh reviewer pinned Node24.1 also14/14; independent probes found defects not covered by those tests",
-    "scope": "default-off developer instrumentation only; runtime unchanged. No cause/fix/measurement claim."
+    "scope": "default-off developer instrumentation only; runtime unchanged. No cause/fix/measurement claim.",
+    "independentReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-METRICS-2.json",
+      "sha256": "8d58252096d148f195261a458905c1de9c04b0ec536838d9f3c53f2c37bcef65",
+      "verdict": "ACCEPT"
+    },
+    "reviewedTests": "25/25 pinnedNode24.1;7 preserved +13 fresh independent probes;10 Make guards; no live measurement"
   },
   "walletMetricsMake": {
     "target": "midnight-wallet-sync-metrics",
@@ -523,10 +529,26 @@
     "scope": "mock argument/env/deadline transport only; no wallet/SDK startup; existing tests untouched"
   },
   "qualifiedWalkthrough": {
-    "source": "2ab7f4278",
+    "source": "75e58341d",
     "handoff": "lode/midnight-product-work-orders/G-qualified-walkthrough-result.json",
     "authorTests": "16/16 static tests, original12 AST-identical, source/REPORT byte-identical; captured native sourcecheck passes",
-    "status": "fresh independent review found missing profile in describe recipe; raw verdict pending, correct recipe before acceptance",
-    "visualQA": "unavailable; no bypass"
+    "status": "fresh independent ACCEPT at048e827f; captured scope only",
+    "visualQA": "unavailable; no bypass",
+    "independentReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-2.json",
+      "sha256": "2e2c52b684b8914f9cd717211f0f0eb928d8f92721597708bfb618a8cc1172a4",
+      "verdict": "ACCEPT"
+    },
+    "reviewedTests": "17/17;3 omitted-profile negative controls; original16methods/source/REPORT preserved; captured12/18/42 raw evidence independently checked"
+  },
+  "combinedCompilerCurrent": {
+    "candidate": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "status": "running",
+    "ownedExecSession": 69587,
+    "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-build-logs/combined-compiler-current.log",
+    "derivation": "/nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "source": "/nix/store/g8qjfahh30lr35dq1qd5m23mgsg3drks-source",
+    "startedBelowThreshold": "18:25 load20.17/36.36/51.05; no new heavy gate while above40",
+    "qualification": "Build in progress; no new installed chain. Poll same live handle; no duplicate launch."
   }
 }

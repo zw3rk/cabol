@@ -13,8 +13,11 @@ transactions. Preprod remains unqualified: read-only wallet sync hit Node
 heap exhaustion before shielded/DUST sync completed; no public-network spend
 was made. The report-publication
 write-error fix passes independent review and all 72 mocks; a separately verified
-PID-file test-fixture correction is approved and passes 74 author tests;
-fresh independent review is running. Mainnet is unqualified and rejected by the
+PID-file fixture correction passes fresh independent review and all 74 tests.
+The four-step CLI walkthrough now passes fresh review and 17 static checks.
+Default-off wallet measurement code passes fresh review and 25 mock tests;
+actual measurement and any verified performance fix remain pending. A new
+combined-source compiler build is running; old evidence is not relabeled. Mainnet is unqualified and rejected by the
 supported profiles. See `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` for exact
 evidence and pending gates. The dated spike records below do not qualify the
 new installed commands.

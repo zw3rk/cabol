@@ -134,7 +134,7 @@ Focused managed, replay, serializer, Cardano compilation and asserted LSP gates
 are now wired with single-job Dune and bounded sequential runs. Their 17 mock
 guards pass; actual compatibility execution remains pending. Both wallet
 references are prepared outside the checkout and pass static validation.
-Funding and synchronization remain unverified. The final runtime closure is
+Preprod funding and synchronization remain unverified. The final runtime closure is
 `vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0`; its native
 `fs-ext` import and Classic Level put/get/close install checks pass. The compiler
 closure is `abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product`.
@@ -151,7 +151,10 @@ source defect now has an independently accepted fix at `97be4861e`. The fresh
 36 independent paired publication expectations also pass. The earlier failed
 72-test run remains preserved. An existing PID-file publication race is verified
 separately. The user approved its exact producer correction; the author
-passes 74/74 under the unchanged deadline. Fresh independent review is running.
+passes 74/74 under the unchanged deadline. Fresh independent review accepts the
+exact producer correction and independently passes all 74 tests. Four new Make
+guards for default-off wallet measurements pass with the six existing Make
+guards; the enlarged full acceptance suite has not yet run.
 The actual SDK composition gate passes 6/6 with checked
 installed bundles and no wallet, proof or submission. The first real proof run
 stopped because the task-owned acceptance password failed the SDK character-class
@@ -173,16 +176,28 @@ default-off instrumentation and measurement precede any performance fix.
 No heap increase, token-kind/readiness reduction, or warm spike-state repair
 qualifies this workflow.
 
-The original branch now has a committed type-checker change outside this
-product branch. A clean combined candidate therefore needs fresh installed
-compiler qualification and a new prerequisite chain. Existing evidence retains
-its original compiler identity. Uncommitted parser, Compact emitter and tests
-on the original branch remain untouched and outside that candidate.
+The clean combined candidate includes the captured original branch at
+`488ce2c7d`, including its type-checker, parser and Compact emitter changes.
+Its compiler source fileset differs from the qualified product compiler.
+The new Nix build at candidate `cd9c65c6e` is running with a 900-second bound;
+new installed prerequisite evidence must bind the resulting compiler identity.
+Original work and untracked files remain untouched. Old evidence keeps its
+original scope.
 
-The walkthrough source listing, naming explanation, and privacy graph are
-present. The four-step product recipe waits for installed and live acceptance;
-its current manual recipe is dated historical evidence. No new deployment
-claim follows from source review alone.
+The four-step WALKTHROUGH now uses compile/check, deploy, POST/read and
+CLEAR/read commands after captured installed devnet acceptance. It retains
+full highlighted source, level-88 and defaults explanations, exact callback
+naming, and the privacy graph. A missing describe-profile flag found by fresh
+review is corrected in all three guides. Fresh review accepts the correction
+with 17 static tests and three independent omitted-profile controls. The
+source and historical REPORT remain byte-identical. Visual QA is unavailable.
+
+Default-off wallet phase/progress measurements are committed separately from
+runtime behavior. Fresh review accepts the cancellation and phase-accounting
+corrections: 25 pinned-Node mock tests, 20 independent probes and 10 Make guards
+pass. These tests do not measure live wallet performance or identify the
+preprod allocation cause. Actual measurement follows the current serialized
+build and load gate, before any performance hypothesis or fix.
 
 ## Blaster dual-path vocabulary and registry
 
