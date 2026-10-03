@@ -211,6 +211,12 @@ and statement_node =
 
 and match_arm = {
   constr : constr_declaration;
+  (** R-A redeemer payload binds: [Some binds] decodes exactly those
+      constructor fields, positionally, into the arm's named locals
+      ([CASE Label (Name AS Type, …)]); [None] opens every declared field
+      (the [MATCH … WHEN AS] form). Each entry pairs the checked binding
+      with its zero-based field index. *)
+  binds : (binding * int) list option;
   body : statement list;
   span : Syntax.span;
 }
