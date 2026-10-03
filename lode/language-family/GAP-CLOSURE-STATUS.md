@@ -55,6 +55,21 @@ Lanes dispatched (worktrees `../cabol-<lane>-gap01`, branches
 Work orders: `work-orders/`. H-1 remainder (T-30-style full matrix re-run)
 runs at stage boundaries via the committed sweep script.
 
+Authoring run `dwfrun-a796225f-d846-49a6-a225-1727ff6177a8` (GLM-5.3-Flash
+workers, nine parallel lanes; both pre-submission script-review gates ran:
+authoring REVISE→fixed (vacuous commit predicate + WO citations), review
+REVISE→fixed (dossier-verification phase + mandatory-report law)).
+`w1-review.dwf.ts` (GLM-5.3 reviewers) is gated and submission-ready;
+`lane-merge.sh` is the controller serial merge gate. W2 (20 lanes:
+I-*, D-S, D-*, T-*, M-*) work orders + authoring script are drafted and
+committed; dispatch follows the W1 merge wave (worktrees fork from merged
+HEAD so same-language lanes stack).
+
+H-3 census (committed `h3-census.txt`): 118 lane-id zero-padding
+mismatches, 76 purpose-separator drifts, 103 date drifts, 3 stale
+catalogue-map rows — apply is provenance-gated (see
+`scripts/test/family/convention_normalize.py` header note).
+
 | Lane | Mission | State |
 |---|---|---|
 | V-C | cabol CALL value catalogue | dispatched |
