@@ -18,6 +18,16 @@ test('strict wire parser accepts scalar types and rejects malformed/duplicate/un
 test('UUID utility works outside checkout without SDK or state/profile', () => {
   const r=invoke('', ['--new-operation-id']);assert.equal(r.status,0);assert.match(r.stdout,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\n$/);assert.equal(r.stderr,'');
 });
+test('operation and scalar kind are exact strings before operation-specific checks', () => {
+  const deploy={...base,operation:'deploy',operationId:'known-operation'};
+  assert.equal(parseRequest(JSON.stringify(deploy)).operation,'deploy');
+  assert.throws(()=>parseRequest(JSON.stringify({...base,operation:'deploy'})));
+  for(const operation of [['deploy'],['describe'],{toString:'deploy'},null,1])
+    assert.throws(()=>parseRequest(JSON.stringify({...base,operation})));
+  assert.throws(()=>parseRequest(JSON.stringify({...deploy,operation:['deploy']})));
+  assert.throws(()=>parseRequest(JSON.stringify({...base,arguments:[{kind:['uint'],decimal:'42'}]})));
+  assert.equal(parseRequest(JSON.stringify({...base,arguments:[{kind:'uint',decimal:'42'}]})).arguments[0].kind,'uint');
+});
 test('malformed request emits exactly one redacted result',()=>{
   const r=invoke('{"secret":"CANARY","secret":1}');assert.equal(r.status,2);assert.equal(r.stdout.trim().split('\n').length,1);assert.equal(JSON.parse(r.stdout).error.code,'MIDNIGHT-PRODUCT-INPUT');assert.ok(!r.stderr.includes('CANARY'));
 });

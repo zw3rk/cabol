@@ -59,7 +59,8 @@ export function parseRequest(text) {
 export function validateRequest(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r) ||
       required.some((k) => !Object.hasOwn(r, k)) || Object.keys(r).some((k) => ![...required, ...optional].includes(k)) ||
-      r.format !== 'cabol-midnight-product-request' || r.version !== 1 || !Object.hasOwn(operations, r.operation) ||
+      r.format !== 'cabol-midnight-product-request' || r.version !== 1 ||
+      typeof r.operation !== 'string' || !Object.hasOwn(operations, r.operation) ||
       !Number.isSafeInteger(r.deadlineEpochMs) || r.deadlineEpochMs <= 0) fail('INPUT');
   for (const key of ['stateDirectory', 'profilePath', 'argumentsFile', 'scenariosFile', 'witnessConfigPath'])
     if (r[key] !== undefined && (typeof r[key] !== 'string' || !isAbsolute(r[key]) || /[\x00-\x1f]/.test(r[key]))) fail('INPUT');
@@ -77,7 +78,8 @@ export function validateRequest(r) {
     if (!Array.isArray(r.arguments) || r.argumentsFile !== undefined) fail('INPUT');
     for (const arg of r.arguments) {
       const fields = {uint:'decimal', field:'decimal', bytes:'hex', boolean:'value'};
-      if (!arg || typeof arg !== 'object' || !Object.hasOwn(fields, arg.kind)) fail('INPUT');
+      if (!arg || typeof arg !== 'object' || Array.isArray(arg) ||
+          typeof arg.kind !== 'string' || !Object.hasOwn(fields, arg.kind)) fail('INPUT');
       const field = fields[arg.kind];
       if (!field || Object.keys(arg).length !== 2 || !Object.hasOwn(arg, field)) fail('INPUT');
       if (field === 'decimal' ? typeof arg[field] !== 'string' || !/^[0-9]+$/.test(arg[field]) :
