@@ -244,3 +244,78 @@ test("bundle cache returns a physical root for canonical and symlinked state dir
     );
   }
 });
+test("checked proof providers use immutable supplied assets without importing a path provider", async (t) => {
+  const { createSdkProviders } = await import(
+    "../../../runtime/midnight/wallet.mjs"
+  );
+  const root = await temp(t);
+  const keyPath = join(root, "verifier.key");
+  await writeFile(keyPath, Uint8Array.of(1, 2, 3));
+  const bound = Uint8Array.from(await readFile(keyPath));
+  const snapshot = Object.freeze({
+    getProverKey: async () => bound.slice(),
+    getVerifierKey: async () => bound.slice(),
+    getZKIR: async () => bound.slice(),
+  });
+  await writeFile(keyPath, Uint8Array.of(9, 9, 9));
+  let proofAssets;
+  const imports = [];
+  const modules = {
+    "@midnight-ntwrk/midnight-js-http-client-proof-provider": {
+      httpClientProofProvider: (_url, assets) => {
+        proofAssets = assets;
+        return {};
+      },
+    },
+    "@midnight-ntwrk/midnight-js-network-id": { setNetworkId() {} },
+    "@midnight-ntwrk/midnight-js-indexer-public-data-provider": {
+      indexerPublicDataProvider: () => ({}),
+    },
+    ws: { WebSocket: class {} },
+  };
+  const providers = await createSdkProviders({
+    profile: fixture.profile,
+    bundleRoot: root,
+    zkConfigProvider: snapshot,
+    walletContext: { walletProvider: {}, midnightProvider: {} },
+    deadlineEpochMs: Date.now() + 10000,
+    importModule: async (name) => {
+      imports.push(name);
+      assert.ok(modules[name], "must not import path-backed assets");
+      return modules[name];
+    },
+  });
+  assert.equal(providers.zkConfigProvider, snapshot);
+  assert.equal(proofAssets, snapshot);
+  assert.deepEqual(
+    await proofAssets.getVerifierKey("entry"),
+    Uint8Array.of(1, 2, 3),
+  );
+  assert.equal(
+    imports.some((name) => name.includes("node-zk-config")),
+    false,
+  );
+});
+test("explicit malformed proof asset providers fail closed without path fallback", async () => {
+  const { createSdkProviders } = await import(
+    "../../../runtime/midnight/wallet.mjs"
+  );
+  for (const zkConfigProvider of [null, {}, { getVerifierKey() {} }]) {
+    let imports = 0;
+    await assert.rejects(
+      createSdkProviders({
+        profile: fixture.profile,
+        bundleRoot: "/unused",
+        zkConfigProvider,
+        walletContext: { walletProvider: {}, midnightProvider: {} },
+        deadlineEpochMs: Date.now() + 10000,
+        importModule: async () => {
+          imports++;
+          throw Error("must reject before import");
+        },
+      }),
+      (error) => error.code === "MIDNIGHT-PRODUCT-ENVIRONMENT",
+    );
+    assert.equal(imports, 0);
+  }
+});

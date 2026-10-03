@@ -292,6 +292,7 @@ export async function createPublicDataProvider({
 export async function createSdkProviders({
   profile,
   bundleRoot,
+  zkConfigProvider,
   walletContext,
   privateStateProvider,
   deadlineEpochMs,
@@ -299,13 +300,26 @@ export async function createSdkProviders({
 }) {
   try {
     validateProfile({ profile });
-    const [zk, proof, network] = await Promise.all([
-      importModule("@midnight-ntwrk/midnight-js-node-zk-config-provider"),
+    if (
+      zkConfigProvider !== undefined &&
+      ["getProverKey", "getVerifierKey", "getZKIR"].some(
+        (method) => typeof zkConfigProvider?.[method] !== "function",
+      )
+    )
+      fail("ENVIRONMENT");
+    // Checked product callers supply the loader's immutable byte snapshot.
+    // Retain path-backed construction only for the older direct adapter seam.
+    const [proof, network] = await Promise.all([
       importModule("@midnight-ntwrk/midnight-js-http-client-proof-provider"),
       importModule("@midnight-ntwrk/midnight-js-network-id"),
     ]);
     network.setNetworkId(profile.networkId);
-    const zkConfigProvider = new zk.NodeZkConfigProvider(bundleRoot);
+    if (zkConfigProvider === undefined) {
+      const zk = await importModule(
+        "@midnight-ntwrk/midnight-js-node-zk-config-provider",
+      );
+      zkConfigProvider = new zk.NodeZkConfigProvider(bundleRoot);
+    }
     return {
       privateStateProvider,
       zkConfigProvider,
