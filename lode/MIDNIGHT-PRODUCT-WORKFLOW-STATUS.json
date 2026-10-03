@@ -73,7 +73,7 @@
     "unit": "OCaml/CLI/toolchain/lifecycle, schema30, walkthrough12, Node146, Make6 pass. Fresh full72 once PASS159.476s under unchanged180+5; historical failed72 remainsfailed and older68timeoutinconclusive. Independent publication36 expectations PASS.",
     "install": "final native/compiler builds, installed11+singleton/poll, actual outside offline12 and mandatorySDK6 pass; publication source fix independently accepted",
     "replay": "actual local prover board POST/CLEAR and scalar scenarios pass; all18steps, no transactions",
-    "devnet": "not-run",
+    "devnet": "running: boarddeploy/status/repeatedresume/post/clear/read/negativesPASS; scalar deploy/readPASS, SET in progress; final report not yet qualified",
     "preprod": "not-run",
     "mainnet": "not-run"
   },
@@ -417,10 +417,11 @@
   },
   "pidFixtureCorrection": {
     "finding": "PUBLICATION-REVIEW-FIXTURE-01",
-    "status": "user-approval-pending",
+    "status": "user-approved; bounded author active in new worktree",
     "file": "test/midnight_product/acceptance/test_driver_signals.py:68",
     "proposal": "write owned.tmp, close it, rename to owned; every assertion/deadline unchanged",
-    "evidence": "deterministic producer-open pause causes unchanged existence reader and teardown int(read_text) ValueError empty; atomicallypublished controlparses; no testedityet"
+    "evidence": "deterministic producer-open pause causes unchanged existence reader and teardown int(read_text) ValueError empty; atomicallypublished controlparses; no testedityet",
+    "approval": "Explicit 2026-10-03 reply: Approve the PID-file fixture correction"
   },
   "ownedServices": {
     "containers": [

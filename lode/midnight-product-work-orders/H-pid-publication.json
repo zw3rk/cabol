@@ -1,0 +1,28 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-pid-publication",
+  "taskBaseCommit": "49c5b877a",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-pid-publication-20261003",
+  "branch": "midnight/product-pid-publication-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "test/midnight_product/acceptance/test_driver_signals.py",
+    "test/midnight_product/acceptance/test_pid_publication.py",
+    "lode/midnight-product-work-orders/H-pid-publication-result.json"
+  ],
+  "userApproval": "2026-10-03 asynchronous explicit reply: Approve the PID-file fixture correction",
+  "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1.json",
+  "rawReviewSha256": "a5a52f774ee45a867f7c655a9cd58e733634c139bc9d52560adedaa34b88df68",
+  "objective": "Correct only the verified mock producer PID publication race at test_driver_signals.py:68: write owned.tmp, close it, rename it to owned. All protected assertions/readers/deadlines remain unchanged.",
+  "constraints": [
+    "Read exact raw review and preserved author failed72 before edits. New worktree only, no nested agents/providers/fallback/push.",
+    "Paired regression before/with fix uses actual mock producer under a controlled open-before-write pause: current reader observes empty owned RED; corrected producer keeps owned absent until full PID ready GREEN. Track/clean only captured owned groups; preserve handlers and no speculative timeout diagnosis.",
+    "Exactly approved producer replacement only in existing file; add smallest meaningful standalone new test file. No runtime/SDK/CLI/Make/schema/fixtures/deadline/assertion changes.",
+    "Source/mocks only; root actual devnet in flight and root schedules all heavyweight/Nix/native/SDK/proof/wallet/network/services. No actualenv/private values/hash dumps.",
+    "Run focused paired new controls and unchanged eight signal tests under existing cap, then one full combined suite under unchanged180+5. Preserve all raw outcomes. Source/test commit then separate exact handoff command/count/timing/hash/limits. Fresh non-author review required."
+  ]
+}
