@@ -7852,6 +7852,1211 @@ END CONTRACT test-nested-perform-linkage-accumulator.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+(* ------------------------------------------------------------------
+   V-C gap-closure value probes (WO-VC, gap-closure-2026-10-03).
+
+   Every new CALL name ships (a) a positive lowering test with
+   concrete primop assertions — bounded variants must NOT emit fix
+   walkers, unbounded ones must — and (b) a malformed-use test
+   asserting the located (file:line:col) diagnostic. *)
+
+let rec vc_contains_terror msg = function
+  | Cps_ast.TLocated (_, term) -> vc_contains_terror msg term
+  | Cps_ast.TError m -> m = msg
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.exists (vc_contains_terror msg) args
+  | Cps_ast.TLet (_, e1, e2) ->
+      vc_contains_terror msg e1 || vc_contains_terror msg e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      vc_contains_terror msg e1 || vc_contains_terror msg e2
+  | Cps_ast.TIf (c, t, f) ->
+      vc_contains_terror msg c || vc_contains_terror msg t
+      || vc_contains_terror msg f
+  | Cps_ast.TApp (fn, args) ->
+      vc_contains_terror msg fn || List.exists (vc_contains_terror msg) args
+  | Cps_ast.TContApp (_, args) ->
+      List.exists (vc_contains_terror msg) args
+  | Cps_ast.TSelect (term, _) -> vc_contains_terror msg term
+  | Cps_ast.THalt term -> vc_contains_terror msg term
+  | _ -> false
+
+(** Assert that [code] transforms to a Located error with exactly
+    [expected_msg] at [expected_line]:col_start of the parsed file
+    (round-2 review F4: the column is part of the exact file:line:col
+    position the located-diagnostic law demands). The pinned value is
+    the RAW [col_start] field — 0-based, so the 8-space-indented CALL
+    statements below pin 8; diagnostics PRINT it 1-based as
+    file:line:col+1 (e.g. vc_malformed.cabol:18:9). *)
+let vc_expect_located_error expected_msg expected_line expected_col code =
+  match Parse.parse_string ~filename:"vc_malformed.cabol" code with
+  | Ok prog ->
+      (try
+         ignore (Transform.transform_program prog);
+         assert_failure ("expected located transform error: " ^ expected_msg)
+       with
+       | Cabol_cps.Transform_error.Error
+           (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
+           assert_equal ~printer:(fun s -> s) expected_msg msg;
+           assert_equal ~printer:string_of_int expected_line
+             loc.Cabol_common.Ast.line_start;
+           assert_equal ~printer:string_of_int expected_col
+             loc.Cabol_common.Ast.col_start;
+           assert_bool "located diagnostic names the source file"
+             (loc.Cabol_common.Ast.filename = "vc_malformed.cabol")
+       | Cabol_cps.Transform_error.Error other ->
+           assert_failure
+             ("expected Located error, got: "
+              ^ Cabol_cps.Transform_error.to_string other))
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_sum_output_value_of_asset_bounded_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-sum-out-asset-bnd.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-TOKENS OCCURS 2 TIMES.
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-of-asset"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-vc-sum-out-asset-bnd.
+|} in
+  match Parse.parse_string ~filename:"test_vc_sum_out_asset_bnd.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded outputs side sum should not emit fix walkers"
+        0 (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded outputs side sum should add one delta per declared slot"
+        2 (count_user_primop Cps_ast.PAdd cps.body);
+      assert_bool
+        "bounded outputs side sum should compare policy and token keys"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded outputs side sum should decode each slot's value map"
+        (count_user_primop Cps_ast.PUnMapData cps.body >= 2);
+      assert_bool
+        "bounded outputs side sum should null-check declared slots"
+        (count_user_primop Cps_ast.PNullList cps.body >= 8)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_sum_output_value_of_asset_unbounded_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-sum-out-asset-free.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-of-asset"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-vc-sum-out-asset-free.
+|} in
+  match Parse.parse_string ~filename:"test_vc_sum_out_asset_free.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "unbounded outputs side sum should keep a recursive walker"
+        (count_builtin "fix" cps.body >= 1);
+      assert_bool
+        "unbounded outputs side sum should accumulate with addition"
+        (contains_primop Cps_ast.PAdd cps.body);
+      assert_bool
+        "unbounded outputs side sum should compare asset keys"
+        (contains_primop Cps_ast.PEqualsData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_sum_reference_input_value_of_asset_cps _ =
+  let bounded = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-sum-ref-in-bnd.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-REF-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-REF-INPUTS FIELD-INDEX REFERENCE-INPUTS OCCURS 1 TIMES.
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-reference-input-value-of-asset"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-REF-ASSET.
+        ACCEPT.
+
+END CONTRACT test-vc-sum-ref-in-bnd.
+|} in
+  let unbounded = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-sum-ref-in-free.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-REF-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-reference-input-value-of-asset"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-REF-ASSET.
+        ACCEPT.
+
+END CONTRACT test-vc-sum-ref-in-free.
+|} in
+  let assert_bounded (cps : Cps_ast.program) =
+    (* The side scan honors the declared OCCURS bound (one delta per
+       slot, no side walker), but each per-slot asset lookup keeps its
+       two-level map walkers: reference inputs have no declared
+       value-map bound names, so [value_of_asset_lookup] walks the
+       maps. *)
+    assert_equal
+      ~printer:string_of_int
+      ~msg:"bounded reference-input sum should add one delta per slot"
+      1 (count_user_primop Cps_ast.PAdd cps.body);
+    assert_equal
+      ~printer:string_of_int
+      ~msg:"bounded reference-input sum keeps one outer and one inner \
+            map walker per slot"
+      2 (count_builtin "fix" cps.body);
+    assert_bool
+      "bounded reference-input sum should decode the reference-input list"
+      (contains_primop Cps_ast.PUnListData cps.body);
+    assert_bool
+      "bounded reference-input sum should unwrap the TxInInfo wrapper"
+      (contains_primop Cps_ast.PUnConstrData cps.body);
+    assert_bool
+      "bounded reference-input sum should compare asset keys"
+      (contains_primop Cps_ast.PEqualsData cps.body)
+  in
+  let assert_unbounded (cps : Cps_ast.program) =
+    assert_bool
+      "unbounded reference-input sum should keep the side walker plus \
+       the per-slot map walkers"
+      (count_builtin "fix" cps.body >= 3);
+    assert_bool
+      "unbounded reference-input sum should accumulate with addition"
+      (contains_primop Cps_ast.PAdd cps.body)
+  in
+  (match Parse.parse_string ~filename:"test_vc_sum_ref_in_bnd.cabol" bounded with
+   | Ok prog -> assert_bounded (Transform.transform_program prog)
+   | Error err ->
+       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err)));
+  (match Parse.parse_string ~filename:"test_vc_sum_ref_in_free.cabol" unbounded with
+   | Ok prog -> assert_unbounded (Transform.transform_program prog)
+   | Error err ->
+       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err)))
+
+let test_vc_side_lovelace_sums_bounded_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-side-lovelace-bnd.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-IN-LOV PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUT-LOV PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-input-lovelace"
+             RETURNING WS-IN-LOV.
+        CALL "sum-output-lovelace"
+             RETURNING WS-OUT-LOV.
+        ACCEPT.
+
+END CONTRACT test-vc-side-lovelace-bnd.
+|} in
+  match Parse.parse_string ~filename:"test_vc_side_lovelace_bnd.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded side lovelace sums should not emit fix walkers"
+        0 (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two sides over two slots should add exactly four deltas"
+        4 (count_user_primop Cps_ast.PAdd cps.body);
+      assert_bool
+        "lovelace reads should compare the empty ADA keys"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "lovelace reads should decode value maps"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_side_lovelace_sums_unbounded_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-side-lovelace-free.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-IN-LOV PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUT-LOV PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-input-lovelace"
+             RETURNING WS-IN-LOV.
+        CALL "sum-output-lovelace"
+             RETURNING WS-OUT-LOV.
+        ACCEPT.
+
+END CONTRACT test-vc-side-lovelace-free.
+|} in
+  match Parse.parse_string ~filename:"test_vc_side_lovelace_free.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two unbounded side lovelace sums should emit two walkers"
+        2 (count_builtin "fix" cps.body);
+      assert_bool
+        "unbounded lovelace sums should accumulate with addition"
+        (contains_primop Cps_ast.PAdd cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_count_side_at_script_with_asset_bounded_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-count-with-asset-bnd.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "ababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-CARRYING PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-TOKENS OCCURS 2 TIMES.
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script-with-asset"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-CARRYING.
+        ACCEPT.
+
+END CONTRACT test-vc-count-with-asset-bnd.
+|} in
+  match Parse.parse_string ~filename:"test_vc_count_with_asset_bnd.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded with-asset census should not emit fix walkers"
+        0 (count_builtin "fix" cps.body);
+      assert_bool
+        "with-asset census should build the script credential"
+        (count_primop Cps_ast.PConstrData cps.body >= 1
+         && count_primop Cps_ast.PMkCons cps.body >= 1
+         && count_primop Cps_ast.PMkNilData cps.body >= 1);
+      assert_bool
+        "with-asset census should compare script hashes"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "with-asset census should decide presence with a quantity \
+         comparison (0 < amount)"
+        (count_user_primop Cps_ast.PLt cps.body >= 2);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"with-asset census should add one per declared slot at most"
+        2 (count_user_primop Cps_ast.PAdd cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_count_side_at_script_with_asset_unbounded_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-count-with-asset-free.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "ababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-CARRYING PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script-with-asset"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-CARRYING.
+        ACCEPT.
+
+END CONTRACT test-vc-count-with-asset-free.
+|} in
+  match Parse.parse_string ~filename:"test_vc_count_with_asset_free.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "unbounded with-asset census should keep a recursive walker"
+        (count_builtin "fix" cps.body >= 1);
+      assert_bool
+        "unbounded with-asset census should decide presence with a \
+         quantity comparison"
+        (count_user_primop Cps_ast.PLt cps.body >= 1)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_count_inputs_at_script_with_asset_bounded_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-count-in-with-asset.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "ababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-CARRYING PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-INPUT-VALUE-TOKENS OCCURS 2 TIMES.
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script-with-asset"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-CARRYING.
+        ACCEPT.
+
+END CONTRACT test-vc-count-in-with-asset.
+|} in
+  match Parse.parse_string ~filename:"test_vc_count_in_with_asset.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded inputs with-asset census should not emit fix walkers"
+        0 (count_builtin "fix" cps.body);
+      assert_bool
+        "inputs with-asset census should unwrap the TxInInfo wrapper"
+        (contains_primop Cps_ast.PUnConstrData cps.body);
+      assert_bool
+        "inputs with-asset census should decide presence with a \
+         quantity comparison"
+        (count_user_primop Cps_ast.PLt cps.body >= 2);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"inputs with-asset census should add one per declared slot at most"
+        2 (count_user_primop Cps_ast.PAdd cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_count_output_assets_bounded_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-count-out-assets.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-ASSET-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-TOKENS OCCURS 2 TIMES.
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-output-assets"
+             USING 0
+             RETURNING WS-ASSET-COUNT.
+        ACCEPT.
+
+END CONTRACT test-vc-count-out-assets.
+|} in
+  match Parse.parse_string ~filename:"test_vc_count_out_assets.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded asset census should not emit fix walkers"
+        0 (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded asset census should add once per outer and inner slot"
+        6 (count_user_primop Cps_ast.PAdd cps.body);
+      assert_bool
+        "bounded asset census should decode the outer and inner maps"
+        (count_user_primop Cps_ast.PUnMapData cps.body >= 2)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_count_output_assets_unbounded_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-count-out-assets-free.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-ASSET-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-output-assets"
+             USING 0
+             RETURNING WS-ASSET-COUNT.
+        ACCEPT.
+
+END CONTRACT test-vc-count-out-assets-free.
+|} in
+  match Parse.parse_string ~filename:"test_vc_count_out_assets_free.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded asset census should emit the inner and outer walkers"
+        2 (count_builtin "fix" cps.body);
+      assert_bool
+        "unbounded asset census should decode maps"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_count_input_and_mint_assets_bounded_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-count-in-mint-assets.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-IN-ASSETS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-MINT-ASSETS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   10 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   10 SCR-MINT-VALUE-POLICIES OCCURS 1 TIMES.
+   10 SCR-MINT-VALUE-TOKENS OCCURS 1 TIMES.
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-input-assets"
+             USING 0
+             RETURNING WS-IN-ASSETS.
+        CALL "count-mint-assets"
+             RETURNING WS-MINT-ASSETS.
+        ACCEPT.
+
+END CONTRACT test-vc-count-in-mint-assets.
+|} in
+  match Parse.parse_string ~filename:"test_vc_count_in_mint_assets.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded input/mint asset censuses should not emit fix walkers"
+        0 (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"each bounded census over one outer/one inner slot adds twice"
+        4 (count_user_primop Cps_ast.PAdd cps.body);
+      assert_bool
+        "mint asset census should decode txInfo.mint as a map"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_nth_input_asset_runtime_index_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-nth-in-asset.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-NTH-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 REQUESTED-INDEX PIC S9(18) USAGE COMP-5.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-nth-input-asset"
+             USING REQUESTED-INDEX OF SPEND-REDEEMER
+                   EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-NTH-ASSET.
+        ACCEPT.
+
+END CONTRACT test-vc-nth-in-asset.
+|} in
+  match Parse.parse_string ~filename:"test_vc_nth_in_asset.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "runtime-indexed input read should walk with a fix combinator"
+        (count_builtin "fix" cps.body >= 1);
+      assert_bool
+        "runtime-indexed input read should decrement the index"
+        (contains_primop Cps_ast.PSub cps.body);
+      assert_bool
+        "runtime-indexed input read should compare the index against zero"
+        (contains_primop Cps_ast.PEq cps.body);
+      assert_bool
+        "runtime-indexed input read should unwrap the LINKAGE index field"
+        (contains_primop Cps_ast.PUnIData cps.body);
+      assert_bool
+        "runtime-indexed input read should fail closed past the last input"
+        (vc_contains_terror
+           "value-of-nth-input-asset: input index out of range" cps.body);
+      assert_bool
+        "runtime-indexed input read should compare asset keys"
+        (contains_primop Cps_ast.PEqualsData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_vc_nth_output_asset_runtime_index_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-nth-out-asset.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 1.
+77 WS-NTH-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-nth-output-asset"
+             USING WS-IDX EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-NTH-ASSET.
+        ACCEPT.
+
+END CONTRACT test-vc-nth-out-asset.
+|} in
+  match Parse.parse_string ~filename:"test_vc_nth_out_asset.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "runtime-indexed output read should walk with a fix combinator"
+        (count_builtin "fix" cps.body >= 1);
+      assert_bool
+        "runtime-indexed output read should decrement the index"
+        (contains_primop Cps_ast.PSub cps.body);
+      assert_bool
+        "runtime-indexed output read should fail closed past the last output"
+        (vc_contains_terror
+           "value-of-nth-output-asset: output index out of range" cps.body);
+      assert_bool
+        "runtime-indexed output read should decode each element's value map"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+(* Compile-level gate (round-2 review F2): every new CALL name must
+   compile end-to-end through the FULL pipeline — the same
+   Backend.Compile.compile_from_cps entry point
+   [dune exec cabol -- compile] drives — in BOTH the unbounded and the
+   bounded configuration. The transform-shape tests above cannot see
+   backend well-formedness failures: the round-1 unbounded walkers
+   passed them while [compile] rejected the program with [BE-CPS-WF]
+   Free variable in CPS. Each test below is a minimal program per
+   spelling; a regression that leaves any walker ill-formed fails
+   here. *)
+module Backend = Cabol_backend
+
+let vc_expect_compiles ~label code =
+  match Parse.parse_string ~filename:(label ^ ".cabol") code with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program ->
+      let cps, _synthetic_locs =
+        Transform.transform_program_with_locations program
+      in
+      let field_info = Field_analysis.analyze_program program cps in
+      let input : Backend.Backend_input.t =
+        { program = cps;
+          source_files =
+            [ { path = label ^ ".cabol"; content = Some code } ];
+          field_strategy = Backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None }
+      in
+      let outcome =
+        Backend.Compile.compile_from_cps
+          (Backend.Backend_config.default ())
+          input
+      in
+      (match outcome.artifacts with
+       | Some _ -> ()
+       | None ->
+           assert_failure
+             (Printf.sprintf "%s: compile failed: %s" label
+                (String.concat "; "
+                   (List.map Backend.Diagnostic.to_string
+                      outcome.diagnostics))))
+
+(* Shared minimal SPENDING contract template for the compile gate:
+   [tx_section] is the SPEND-TRANSACTION body (a FILLER for the
+   unbounded configuration, the matching OCCURS declarations for the
+   bounded one), [redeemer] the SPEND-REDEEMER body, [main_body] the
+   procedure paragraphs. [on_chain_io] adds the ON-CHAIN-IO SELECT
+   SCRIPT-HASH declaration the at-script censuses need. *)
+let vc_compile_program ~on_chain_io ~contract_id ~tx_section
+    ~redeemer ~main_body =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. %s.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+%s
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-RESULT PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+%s
+05 SPEND-REDEEMER.
+%s
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT %s.
+|}
+    contract_id
+    (if on_chain_io then
+       {|
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "ababababababababababababababababababababababababababab".|}
+     else "")
+    tx_section redeemer main_body contract_id
+
+(* SPEND-TRANSACTION bodies: unbounded (fresh-contract default) and
+   the bounded configurations — side OCCURS bounds, value-map OCCURS
+   bounds, and both together, as the LINKAGE names them. *)
+let vc_unbounded_tx = "   10 FILLER PIC X(1)."
+
+let vc_bounded_outputs_tx =
+  "   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES."
+
+let vc_bounded_inputs_tx =
+  "   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES."
+
+let vc_bounded_ref_inputs_tx =
+  "   10 SCR-REF-INPUTS FIELD-INDEX REFERENCE-INPUTS OCCURS 1 TIMES."
+
+let vc_bounded_output_value_maps_tx =
+  {|   10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-TOKENS OCCURS 2 TIMES.|}
+
+let vc_bounded_input_value_maps_tx =
+  {|   10 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-INPUT-VALUE-TOKENS OCCURS 2 TIMES.|}
+
+let vc_bounded_mint_value_maps_tx =
+  {|   10 SCR-MINT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-MINT-VALUE-TOKENS OCCURS 2 TIMES.|}
+
+let vc_bounded_outputs_value_tx =
+  {|   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-TOKENS OCCURS 2 TIMES.|}
+
+let vc_bounded_inputs_value_tx =
+  {|   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-INPUT-VALUE-TOKENS OCCURS 2 TIMES.|}
+
+(* SPEND-REDEEMER bodies. *)
+let vc_redeemer_filler = "   10 FILLER PIC X(1)."
+
+let vc_redeemer_policy_name =
+  {|   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.|}
+
+let vc_redeemer_nth =
+  {|   10 REQUESTED-INDEX PIC S9(18) USAGE COMP-5.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.|}
+
+(* The two at-script census probes take the script hash as an
+   ON-CHAIN-IO SELECT SCRIPT-HASH name (already-Data passthrough) —
+   the shape a real contract writes. *)
+let vc_with_asset_program ~contract_id ~tx_section call_name =
+  vc_compile_program ~on_chain_io:true ~contract_id ~tx_section
+    ~redeemer:vc_redeemer_policy_name
+    ~main_body:
+      (Printf.sprintf
+         {|        CALL "%s"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-RESULT.|}
+         call_name)
+
+let test_vc_compile_sum_output_value_of_asset _ =
+  let call = {|
+        CALL "sum-output-value-of-asset"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_asset_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_policy_name ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_asset_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-bnd"
+       ~tx_section:vc_bounded_outputs_tx ~redeemer:vc_redeemer_policy_name
+       ~main_body:call)
+
+let test_vc_compile_sum_output_lovelace_empty_keys _ =
+  let call = {|
+        CALL "sum-output-value-of-asset"
+             USING "" ""
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_lov_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-lov-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_lov_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-lov-bnd"
+       ~tx_section:vc_bounded_outputs_tx ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_sum_reference_input_value_of_asset _ =
+  let call = {|
+        CALL "sum-reference-input-value-of-asset"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_ref_in_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-ref-in-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_policy_name ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_ref_in_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-ref-in-bnd"
+       ~tx_section:vc_bounded_ref_inputs_tx ~redeemer:vc_redeemer_policy_name
+       ~main_body:call)
+
+let test_vc_compile_sum_reference_input_lovelace_empty_keys _ =
+  let call = {|
+        CALL "sum-reference-input-value-of-asset"
+             USING "" ""
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_ref_lov_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-ref-lov-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_ref_lov_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-ref-lov-bnd"
+       ~tx_section:vc_bounded_ref_inputs_tx ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_sum_input_lovelace _ =
+  let call = {|
+        CALL "sum-input-lovelace"
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_in_lov_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-in-lov-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_in_lov_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-in-lov-bnd"
+       ~tx_section:vc_bounded_inputs_tx ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_sum_output_lovelace _ =
+  let call = {|
+        CALL "sum-output-lovelace"
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_lovp_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-lovp-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_lovp_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-lovp-bnd"
+       ~tx_section:vc_bounded_outputs_tx ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_count_outputs_at_script_with_asset _ =
+  vc_expect_compiles ~label:"test_vc_compile_cwa_free"
+    (vc_with_asset_program ~contract_id:"test-vc-compile-cwa-free"
+       ~tx_section:vc_unbounded_tx
+       "count-tx-outputs-at-script-with-asset");
+  vc_expect_compiles ~label:"test_vc_compile_cwa_bnd"
+    (vc_with_asset_program ~contract_id:"test-vc-compile-cwa-bnd"
+       ~tx_section:vc_bounded_outputs_value_tx
+       "count-tx-outputs-at-script-with-asset")
+
+let test_vc_compile_count_inputs_at_script_with_asset _ =
+  vc_expect_compiles ~label:"test_vc_compile_cwi_free"
+    (vc_with_asset_program ~contract_id:"test-vc-compile-cwi-free"
+       ~tx_section:vc_unbounded_tx
+       "count-tx-inputs-at-script-with-asset");
+  vc_expect_compiles ~label:"test_vc_compile_cwi_bnd"
+    (vc_with_asset_program ~contract_id:"test-vc-compile-cwi-bnd"
+       ~tx_section:vc_bounded_inputs_value_tx
+       "count-tx-inputs-at-script-with-asset")
+
+let test_vc_compile_count_output_assets _ =
+  let call = {|
+        CALL "count-output-assets"
+             USING 0
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_cao_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cao-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_cao_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cao-bnd"
+       ~tx_section:vc_bounded_output_value_maps_tx
+       ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_count_input_assets _ =
+  let call = {|
+        CALL "count-input-assets"
+             USING 0
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_cai_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cai-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_cai_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cai-bnd"
+       ~tx_section:vc_bounded_input_value_maps_tx
+       ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_count_mint_assets _ =
+  let call = {|
+        CALL "count-mint-assets"
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_cam_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cam-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_cam_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cam-bnd"
+       ~tx_section:vc_bounded_mint_value_maps_tx
+       ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_value_of_nth_input_asset _ =
+  let call = {|
+        CALL "value-of-nth-input-asset"
+             USING REQUESTED-INDEX OF SPEND-REDEEMER
+                   EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_nth_in_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-nth-in-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_nth ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_nth_in_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-nth-in-bnd"
+       ~tx_section:vc_bounded_inputs_value_tx ~redeemer:vc_redeemer_nth ~main_body:call)
+
+let test_vc_compile_value_of_nth_output_asset _ =
+  let call = {|
+        CALL "value-of-nth-output-asset"
+             USING REQUESTED-INDEX OF SPEND-REDEEMER
+                   EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_nth_out_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-nth-out-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_nth ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_nth_out_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-nth-out-bnd"
+       ~tx_section:vc_bounded_outputs_value_tx ~redeemer:vc_redeemer_nth ~main_body:call)
+(* Malformed-use diagnostics: every new probe refuses at transform
+   time with a Located file:line:col error. *)
+let test_vc_located_diagnostics _ =
+  let malformed_call call_sentence = Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-vc-malformed.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-vc-malformed.
+|} call_sentence in
+  vc_expect_located_error
+    "sum-output-value-of-asset requires (policy, name) and a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"sum-output-value-of-asset\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "sum-reference-input-value-of-asset requires (policy, name) and a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"sum-reference-input-value-of-asset\" USING WS-A.");
+  vc_expect_located_error
+    "sum-input-lovelace takes no USING params and requires a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"sum-input-lovelace\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "sum-output-lovelace takes no USING params and requires a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"sum-output-lovelace\" USING WS-A.");
+  vc_expect_located_error
+    "count-tx-outputs-at-script-with-asset requires (script-hash, policy, name) and a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"count-tx-outputs-at-script-with-asset\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "count-tx-inputs-at-script-with-asset requires (script-hash, policy, name) and a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"count-tx-inputs-at-script-with-asset\" USING WS-A WS-A.");
+  vc_expect_located_error
+    "count-output-assets N must be an integer literal"
+    18 8
+    (malformed_call
+       "        CALL \"count-output-assets\" USING WS-IDX RETURNING WS-B.");
+  vc_expect_located_error
+    "count-input-assets requires (N : Integer) and a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"count-input-assets\" USING 0.");
+  vc_expect_located_error
+    "count-mint-assets takes no USING params and requires a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"count-mint-assets\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "value-of-nth-input-asset requires (index, policy, name) and a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"value-of-nth-input-asset\" USING WS-IDX WS-A.");
+  vc_expect_located_error
+    "value-of-nth-output-asset requires (index, policy, name) and a RETURNING variable"
+    18 8
+    (malformed_call
+       "        CALL \"value-of-nth-output-asset\" USING WS-IDX WS-A RETURNING WS-B.")
+
+
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -8075,6 +9280,59 @@ let suite =
       test_read_reference_input_datum_field_data_without_bounds_keeps_recursive_cps;
     "test_nested_perform_keeps_linkage_accumulator_unwrapped_cps" >::
       test_nested_perform_keeps_linkage_accumulator_unwrapped_cps;
+    "test_vc_sum_output_value_of_asset_bounded_cps" >::
+      test_vc_sum_output_value_of_asset_bounded_cps;
+    "test_vc_sum_output_value_of_asset_unbounded_cps" >::
+      test_vc_sum_output_value_of_asset_unbounded_cps;
+    "test_vc_sum_reference_input_value_of_asset_cps" >::
+      test_vc_sum_reference_input_value_of_asset_cps;
+    "test_vc_side_lovelace_sums_bounded_cps" >::
+      test_vc_side_lovelace_sums_bounded_cps;
+    "test_vc_side_lovelace_sums_unbounded_cps" >::
+      test_vc_side_lovelace_sums_unbounded_cps;
+    "test_vc_count_side_at_script_with_asset_bounded_cps" >::
+      test_vc_count_side_at_script_with_asset_bounded_cps;
+    "test_vc_count_side_at_script_with_asset_unbounded_cps" >::
+      test_vc_count_side_at_script_with_asset_unbounded_cps;
+    "test_vc_count_inputs_at_script_with_asset_bounded_cps" >::
+      test_vc_count_inputs_at_script_with_asset_bounded_cps;
+    "test_vc_count_output_assets_bounded_cps" >::
+      test_vc_count_output_assets_bounded_cps;
+    "test_vc_count_output_assets_unbounded_cps" >::
+      test_vc_count_output_assets_unbounded_cps;
+    "test_vc_count_input_and_mint_assets_bounded_cps" >::
+      test_vc_count_input_and_mint_assets_bounded_cps;
+    "test_vc_nth_input_asset_runtime_index_cps" >::
+      test_vc_nth_input_asset_runtime_index_cps;
+    "test_vc_nth_output_asset_runtime_index_cps" >::
+      test_vc_nth_output_asset_runtime_index_cps;
+    "test_vc_compile_sum_output_value_of_asset" >::
+      test_vc_compile_sum_output_value_of_asset;
+    "test_vc_compile_sum_output_lovelace_empty_keys" >::
+      test_vc_compile_sum_output_lovelace_empty_keys;
+    "test_vc_compile_sum_reference_input_value_of_asset" >::
+      test_vc_compile_sum_reference_input_value_of_asset;
+    "test_vc_compile_sum_reference_input_lovelace_empty_keys" >::
+      test_vc_compile_sum_reference_input_lovelace_empty_keys;
+    "test_vc_compile_sum_input_lovelace" >::
+      test_vc_compile_sum_input_lovelace;
+    "test_vc_compile_sum_output_lovelace" >::
+      test_vc_compile_sum_output_lovelace;
+    "test_vc_compile_count_outputs_at_script_with_asset" >::
+      test_vc_compile_count_outputs_at_script_with_asset;
+    "test_vc_compile_count_inputs_at_script_with_asset" >::
+      test_vc_compile_count_inputs_at_script_with_asset;
+    "test_vc_compile_count_output_assets" >::
+      test_vc_compile_count_output_assets;
+    "test_vc_compile_count_input_assets" >::
+      test_vc_compile_count_input_assets;
+    "test_vc_compile_count_mint_assets" >::
+      test_vc_compile_count_mint_assets;
+    "test_vc_compile_value_of_nth_input_asset" >::
+      test_vc_compile_value_of_nth_input_asset;
+    "test_vc_compile_value_of_nth_output_asset" >::
+      test_vc_compile_value_of_nth_output_asset;
+    "test_vc_located_diagnostics" >:: test_vc_located_diagnostics;
   ]
 
 let () =
