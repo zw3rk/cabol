@@ -209,6 +209,15 @@ let leg_of_predicate = function
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least { span; _ } -> Error (Unsupported span)
+  (* VP lane (gap-closure 2026-10-03): value/token predicates never reach
+     the teaching route — [Canonical_v2] routes them to [Value_predicates]
+     first. This arm keeps the match total with a located refusal. *)
+  | ( P.V2_output_pays_asset_at_least { span; _ }
+    | P.V2_asset_paid_to_at_least { span; _ }
+    | P.V2_output_pays_lovelace_at_least { span; _ }
+    | P.V2_mints_asset_at_least { span; _ }
+    | P.V2_spends_asset_at_least { span; _ } ) ->
+      Error (Unsupported span)
 
 let extract_legs (body : P.v2_statement list) :
     (located_leg list, extract_error) result =

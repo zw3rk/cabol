@@ -58,6 +58,13 @@ let leg_of_predicate = function
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least _ ->
       Error "v2 threshold programs use the flagship FC03 route"
+  (* VP lane (gap-closure 2026-10-03): value/token predicates never reach
+     the teaching leg extraction — Canonical_v2 routes them to
+     Value_predicates first. Kept total with a located-free refusal. *)
+  | P.V2_output_pays_asset_at_least _ | P.V2_asset_paid_to_at_least _
+  | P.V2_output_pays_lovelace_at_least _ | P.V2_mints_asset_at_least _
+  | P.V2_spends_asset_at_least _ ->
+      Error "value predicates use the Value_predicates route"
 
 let extract_legs (body : P.v2_statement list) : (leg list, string) result =
   let rec go acc = function

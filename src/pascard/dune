@@ -35,6 +35,7 @@
   bound_coll
   residual_sc
   datum_bound
+  value_predicates
   script_record
   family_fc_residual
   measurement_tools
