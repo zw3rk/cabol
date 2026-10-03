@@ -18,3 +18,5 @@ threshold-v2:15
 # capture (/tmp/va-fulltest.log, 13 signatures). Merge gates demand: no NEW
 # failing signature vs this record. Base cross-check run: scratch worktree at
 # 1f60b1cfe (see status ledger for its verdict).
+# CONFIRMED 2026-10-03: a scratch-worktree run at 1f60b1cfe (dune build -j 1
+# + dune test -j 1, full capture) reproduces the identical 13-signature set.
