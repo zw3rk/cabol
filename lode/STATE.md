@@ -66,7 +66,9 @@ The new captured `678d6bbb2` compiler now builds successfully as
 `wq1vhb4khiwjgfbx2nlpz190a74hf6rk`. Its exact wrapper and compiler digests
 are recorded. It passes 11 installed runtime checks, 12 automatic compile/bundle steps,
 six SDK composition checks and 18 replay steps with three real proofs.
-Its fresh devnet cycle is running. Older results keep their compiler identity.
+Its fresh devnet cycle passes 42 steps, five distinct confirmed transactions,
+nine reads and three later status/resume observations. Older results keep
+their compiler identity.
 
 
 
