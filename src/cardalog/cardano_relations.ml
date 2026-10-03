@@ -11,6 +11,17 @@ type relation_kind =
   | Tx_mint
   | Sum_output_asset
   | Sum_input_asset
+  (* I-L (gap-closure 2026-10-03): own-script identity + credential
+     equality. The running validator's own V3 script credential payload and
+     the script-party (script_hash-keyed) mirrors of the pubkey-keyed value
+     probes. *)
+  | Own_script_hash
+  | Tx_output_at_script
+  | Tx_output_lovelace_at_script
+  | Tx_output_value_at_script
+  | Tx_input_value_at_script
+  | Sum_output_asset_at_script
+  | Sum_input_asset_at_script
 
 let relation_name = function
   | Tx_signatory -> "tx_signatory"
@@ -23,6 +34,13 @@ let relation_name = function
   | Tx_mint -> "tx_mint"
   | Sum_output_asset -> "sum_output_asset"
   | Sum_input_asset -> "sum_input_asset"
+  | Own_script_hash -> "own_script_hash"
+  | Tx_output_at_script -> "tx_output_at_script"
+  | Tx_output_lovelace_at_script -> "tx_output_lovelace_at_script"
+  | Tx_output_value_at_script -> "tx_output_value_at_script"
+  | Tx_input_value_at_script -> "tx_input_value_at_script"
+  | Sum_output_asset_at_script -> "sum_output_asset_at_script"
+  | Sum_input_asset_at_script -> "sum_input_asset_at_script"
 
 type error = {
   code : string;
@@ -109,6 +127,15 @@ type limitations = {
      totaling zero. The status records that this computed semantics is
      implemented and validated, not fixture-materialized. *)
   summed_asset_computed_semantics : semantic_status;
+  (* I-L (gap-closure 2026-10-03): own_script_hash materializes exactly one
+     context-derived row (the running validator's own V3 script credential
+     payload) with the typed Set fixture semantics; no literal or label hash
+     can fabricate it. *)
+  own_script_hash_fixture_row_identity : semantic_status;
+  (* I-L: the at-script value relations materialize script-party rows whose
+     script_hash column is canonicalized to the decoded 28-byte payload, so
+     a quoted typed constant (datum-declared credential) joins bytewise. *)
+  script_party_enumerated_fixture_row_identity : semantic_status;
   (* The reference model materializes tx_output with SET semantics (declared
      multiplicity is Set; duplicate identical tuples collapse to one row and
      keep duplicate provenance). Since the S1 migration's distinct-pair sum
@@ -137,6 +164,16 @@ type t = {
   output_lovelace : typed_external_relation;
   input_assets : typed_external_relation;
   mint : typed_external_relation;
+  (* I-L (gap-closure 2026-10-03): own-script identity + script-party
+     value probes. [own_script_hash] carries the single context-derived
+     credential row; the *_at_script tables enumerate the transaction's
+     script-credentialed outputs/inputs keyed by the owning script's
+     credential payload (bytewise, decoded). *)
+  own_script_hash : typed_external_relation;
+  outputs_at_script : typed_external_relation;
+  output_lovelace_at_script : typed_external_relation;
+  output_assets_at_script : typed_external_relation;
+  input_assets_at_script : typed_external_relation;
   limitations : limitations;
 }
 
@@ -151,6 +188,13 @@ type reserved_registry = {
   mint : reserved_declaration option;
   sum_output : reserved_declaration option;
   sum_input : reserved_declaration option;
+  own_script_hash : reserved_declaration option;
+  output_at_script : reserved_declaration option;
+  output_lovelace_at_script : reserved_declaration option;
+  output_value_at_script : reserved_declaration option;
+  input_value_at_script : reserved_declaration option;
+  sum_output_at_script : reserved_declaration option;
+  sum_input_at_script : reserved_declaration option;
   all : reserved_declaration list;
 }
 
@@ -182,6 +226,18 @@ let reserved_kind name =
   else if String.equal name "tx_mint" then Some Tx_mint
   else if String.equal name "sum_output_asset" then Some Sum_output_asset
   else if String.equal name "sum_input_asset" then Some Sum_input_asset
+  else if String.equal name "own_script_hash" then Some Own_script_hash
+  else if String.equal name "tx_output_at_script" then Some Tx_output_at_script
+  else if String.equal name "tx_output_lovelace_at_script" then
+    Some Tx_output_lovelace_at_script
+  else if String.equal name "tx_output_value_at_script" then
+    Some Tx_output_value_at_script
+  else if String.equal name "tx_input_value_at_script" then
+    Some Tx_input_value_at_script
+  else if String.equal name "sum_output_asset_at_script" then
+    Some Sum_output_asset_at_script
+  else if String.equal name "sum_input_asset_at_script" then
+    Some Sum_input_asset_at_script
   else None
 
 let find_declarations program =
@@ -315,13 +371,50 @@ let expected_signature = function
         (Checked.Named "currency_symbol", Checked.In);
         (Checked.Named "token_name", Checked.In);
         (Checked.Integer, Checked.Out) ]
+  (* I-L: the own-script identity relations. [own_script_hash] reads the
+     running validator's own V3 script credential payload; the at-script
+     probes key the script column `in` so the context-derived credential
+     (bound by [own_script_hash]) or a datum-declared quoted constant
+     selects rows bytewise — the checked surface's credential-equality join
+     (an Out column would demand a fresh variable, CLOG-E2009). *)
+  | Own_script_hash -> [ (Checked.Named "script_hash", Checked.Out) ]
+  | Tx_output_at_script ->
+      [ (Checked.Named "script_hash", Checked.In);
+        (Checked.Integer, Checked.Out) ]
+  | Tx_output_lovelace_at_script ->
+      [ (Checked.Named "script_hash", Checked.In);
+        (Checked.Integer, Checked.Out) ]
+  | Tx_output_value_at_script ->
+      [ (Checked.Named "script_hash", Checked.In);
+        (Checked.Named "currency_symbol", Checked.Out);
+        (Checked.Named "token_name", Checked.Out);
+        (Checked.Integer, Checked.Out) ]
+  | Tx_input_value_at_script ->
+      [ (Checked.Named "script_hash", Checked.In);
+        (Checked.Named "currency_symbol", Checked.Out);
+        (Checked.Named "token_name", Checked.Out);
+        (Checked.Integer, Checked.Out) ]
+  | Sum_output_asset_at_script ->
+      [ (Checked.Named "script_hash", Checked.In);
+        (Checked.Named "currency_symbol", Checked.In);
+        (Checked.Named "token_name", Checked.In);
+        (Checked.Integer, Checked.Out) ]
+  | Sum_input_asset_at_script ->
+      [ (Checked.Named "script_hash", Checked.In);
+        (Checked.Named "currency_symbol", Checked.In);
+        (Checked.Named "token_name", Checked.In);
+        (Checked.Integer, Checked.Out) ]
 
 let expected_determinism = function
-  | Tx_validity_lower | Tx_redeemer_int -> Checked.Semidet
+  | Tx_validity_lower | Tx_redeemer_int | Own_script_hash -> Checked.Semidet
   | Tx_signatory | Tx_output
-  | Tx_output_value | Tx_output_lovelace | Tx_input_value | Tx_mint ->
+  | Tx_output_value | Tx_output_lovelace | Tx_input_value | Tx_mint
+  | Tx_output_at_script | Tx_output_lovelace_at_script
+  | Tx_output_value_at_script | Tx_input_value_at_script ->
       Checked.Nondet
-  | Sum_output_asset | Sum_input_asset -> Checked.Det
+  | Sum_output_asset | Sum_input_asset
+  | Sum_output_asset_at_script | Sum_input_asset_at_script ->
+      Checked.Det
 
 let validation_codes = function
   | Tx_signatory -> ("CLOG-E2503", "CLOG-E2504", "CLOG-E2505", "CLOG-E2506", "CLOG-E2507")
@@ -335,6 +428,20 @@ let validation_codes = function
   | Tx_mint -> ("CLOG-E2568", "CLOG-E2569", "CLOG-E2570", "CLOG-E2571", "CLOG-E2572")
   | Sum_output_asset -> ("CLOG-E2574", "CLOG-E2575", "CLOG-E2576", "CLOG-E2577", "CLOG-E2578")
   | Sum_input_asset -> ("CLOG-E2580", "CLOG-E2581", "CLOG-E2582", "CLOG-E2583", "CLOG-E2584")
+  | Own_script_hash ->
+      ("CLOG-E2590", "CLOG-E2591", "CLOG-E2592", "CLOG-E2593", "CLOG-E2594")
+  | Tx_output_at_script ->
+      ("CLOG-E2620", "CLOG-E2621", "CLOG-E2622", "CLOG-E2623", "CLOG-E2624")
+  | Tx_output_lovelace_at_script ->
+      ("CLOG-E2626", "CLOG-E2627", "CLOG-E2628", "CLOG-E2629", "CLOG-E2630")
+  | Tx_output_value_at_script ->
+      ("CLOG-E2632", "CLOG-E2633", "CLOG-E2634", "CLOG-E2635", "CLOG-E2636")
+  | Tx_input_value_at_script ->
+      ("CLOG-E2638", "CLOG-E2639", "CLOG-E2640", "CLOG-E2641", "CLOG-E2642")
+  | Sum_output_asset_at_script ->
+      ("CLOG-E2644", "CLOG-E2645", "CLOG-E2646", "CLOG-E2647", "CLOG-E2648")
+  | Sum_input_asset_at_script ->
+      ("CLOG-E2651", "CLOG-E2652", "CLOG-E2653", "CLOG-E2654", "CLOG-E2655")
 
 let validate_declaration kind (declaration : Checked.declaration) =
   match validate_source_consistency kind declaration with
@@ -436,6 +543,13 @@ let duplicate_code = function
   | Tx_mint -> "CLOG-E2573"
   | Sum_output_asset -> "CLOG-E2579"
   | Sum_input_asset -> "CLOG-E2585"
+  | Own_script_hash -> "CLOG-E2595"
+  | Tx_output_at_script -> "CLOG-E2625"
+  | Tx_output_lovelace_at_script -> "CLOG-E2631"
+  | Tx_output_value_at_script -> "CLOG-E2637"
+  | Tx_input_value_at_script -> "CLOG-E2643"
+  | Sum_output_asset_at_script -> "CLOG-E2649"
+  | Sum_input_asset_at_script -> "CLOG-E2656"
 
 let validate_registry (program : Checked.program) =
   match source_defines_reserved program with
@@ -499,6 +613,25 @@ let validate_registry (program : Checked.program) =
                    declaration it sums over"
             | _ -> Ok ()
           in
+          (* I-L: the at-script summed relations are computed over their
+             at-script enumeration tables under the same fail-closed guard
+             as the pubkey-keyed sums. *)
+          let* () =
+            match find Sum_output_asset_at_script, find Tx_output_value_at_script with
+            | Some sum, None ->
+                error "CLOG-E2650" sum.declaration.span
+                  "sum_output_asset_at_script requires the exact \
+                   `tx_output_value_at_script` declaration it sums over"
+            | _ -> Ok ()
+          in
+          let* () =
+            match find Sum_input_asset_at_script, find Tx_input_value_at_script with
+            | Some sum, None ->
+                error "CLOG-E2657" sum.declaration.span
+                  "sum_input_asset_at_script requires the exact \
+                   `tx_input_value_at_script` declaration it sums over"
+            | _ -> Ok ()
+          in
           Ok
             {
               signatory;
@@ -511,6 +644,13 @@ let validate_registry (program : Checked.program) =
               mint = find Tx_mint;
               sum_output = find Sum_output_asset;
               sum_input = find Sum_input_asset;
+              own_script_hash = find Own_script_hash;
+              output_at_script = find Tx_output_at_script;
+              output_lovelace_at_script = find Tx_output_lovelace_at_script;
+              output_value_at_script = find Tx_output_value_at_script;
+              input_value_at_script = find Tx_input_value_at_script;
+              sum_output_at_script = find Sum_output_asset_at_script;
+              sum_input_at_script = find Sum_input_asset_at_script;
               all = List.map (fun (kind, declaration) -> { kind; declaration }) declarations;
             }
 
@@ -546,17 +686,25 @@ let token_name_hex_error name =
     "%s fixture token name must be 0-64 hexadecimal characters (0-32 bytes)"
     name
 
+(* I-L: a script-party fixture hash is a 28-byte credential payload, the
+   same width discipline as the payment_key_hash/policy_id fixtures. *)
+let script_hash_hex_error name =
+  Printf.sprintf
+    "%s fixture script hash must be exactly 56 hexadecimal characters \
+     (28 bytes)" name
+
 let validate_hex ~span ~relation_name ~kind value =
   let length = String.length value in
   let exact =
     match kind with
-    | `Policy_id -> length = 56
+    | `Policy_id | `Script_hash -> length = 56
     | `Token_name -> length <= 64 && length mod 2 = 0
   in
   let message =
     match kind with
     | `Policy_id -> policy_id_hex_error relation_name
     | `Token_name -> token_name_hex_error relation_name
+    | `Script_hash -> script_hash_hex_error relation_name
   in
   if exact && String.for_all Checked.is_hex_digit value then Ok ()
   else error "CLOG-E2513" span message
@@ -638,6 +786,75 @@ let mint_fixture_rows fixtures =
     | [] -> Ok (List.rev acc)
     | fixture :: rest ->
         let* tuple = mint_fixture_tuple fixture in
+        loop (tuple :: acc) rest
+  in
+  loop [] fixtures
+
+(* I-L (gap-closure 2026-10-03): script-party fixture values canonicalize to
+   the decoded 28-byte credential payload — exactly the value a quoted
+   `script_hash` literal decodes to at a goal — so a context-derived
+   credential (own_script_hash, or the script column of an at-script row)
+   and a datum-declared credential join bytewise by unification. Malformed
+   fixture structure fails the analyze step (CLOG-E2513): fail-closed, never
+   a silently-unjoinable row. *)
+let script_hash_fixture_value ~relation_name
+    (handle : Cabol_kernel.Types.Script_hash.t) =
+  let text = Cabol_kernel.Types.Script_hash.to_string handle in
+  let* () =
+    validate_hex ~span:default_span ~relation_name ~kind:`Script_hash text
+  in
+  match Checked.decode_hex_nominal_literal "script_hash" text with
+  | Ok decoded -> Ok (Fact_catalog.Named { type_name = "script_hash"; atom = decoded })
+  | Error message -> error "CLOG-E2513" default_span message
+
+let script_party_fixture_tuple kind (script_hash, quantity) =
+  let name = relation_name kind in
+  let* party = script_hash_fixture_value ~relation_name:name script_hash in
+  Ok [ party; Fact_catalog.Integer quantity ]
+
+let script_asset_fixture_tuple kind (script_hash, currency_symbol, token_name, quantity) =
+  let name = relation_name kind in
+  let* party = script_hash_fixture_value ~relation_name:name script_hash in
+  let* () =
+    validate_hex ~span:default_span ~relation_name:name ~kind:`Policy_id
+      currency_symbol
+  in
+  let* () =
+    validate_hex ~span:default_span ~relation_name:name ~kind:`Token_name
+      token_name
+  in
+  let* policy =
+    match decode_asset_atom `Policy_id currency_symbol with
+    | Ok policy -> Ok policy
+    | Error message -> error "CLOG-E2513" default_span message
+  in
+  let* token =
+    match decode_asset_atom `Token_name token_name with
+    | Ok token -> Ok token
+    | Error message -> error "CLOG-E2513" default_span message
+  in
+  Ok
+    [
+      party;
+      Fact_catalog.Named { type_name = "currency_symbol"; atom = policy };
+      Fact_catalog.Named { type_name = "token_name"; atom = token };
+      Fact_catalog.Integer quantity;
+    ]
+
+let script_party_fixture_rows kind fixtures =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | fixture :: rest ->
+        let* tuple = script_party_fixture_tuple kind fixture in
+        loop (tuple :: acc) rest
+  in
+  loop [] fixtures
+
+let script_asset_fixture_rows kind fixtures =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | fixture :: rest ->
+        let* tuple = script_asset_fixture_tuple kind fixture in
         loop (tuple :: acc) rest
   in
   loop [] fixtures
@@ -773,7 +990,9 @@ let planner_predicate (planner : Planner.t) kind span =
         (Printf.sprintf "planner did not produce `%s`" (relation_name kind))
 
 let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
-    ?redeemer_int ?output_assets ?input_assets ?mint checked_program =
+    ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
+    ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
+    checked_program =
           let* registry = validate_registry checked_program in
           let* () =
             match validity_lower, registry.validity_lower with
@@ -816,6 +1035,43 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
             | Some _, None ->
                 error "CLOG-E2512" (declaration_span checked_program)
                   "provided tx_mint fixture has no exact declaration"
+          in
+          (* I-L: fixture/declaration pairing guards for the own-script
+             identity relations, mirroring the V-L value-relation guards. A
+             fixture supplied without its exact declaration is a located
+             error, never a silently-empty table. *)
+          let* () =
+            match own_script_hash, registry.own_script_hash with
+            | None, _ | Some _, Some _ -> Ok ()
+            | Some _, None ->
+                error "CLOG-E2596" (declaration_span checked_program)
+                  "provided own_script_hash fixture has no exact declaration"
+          in
+          let* () =
+            match outputs_at_script, registry.output_at_script,
+                  registry.output_lovelace_at_script
+            with
+            | None, _, _ | Some _, Some _, _ | Some _, _, Some _ -> Ok ()
+            | Some _, None, None ->
+                error "CLOG-E2512" (declaration_span checked_program)
+                  "provided tx_output_at_script fixture has no exact \
+                   declaration"
+          in
+          let* () =
+            match output_assets_at_script, registry.output_value_at_script with
+            | None, _ | Some _, Some _ -> Ok ()
+            | Some _, None ->
+                error "CLOG-E2512" (declaration_span checked_program)
+                  "provided tx_output_value_at_script fixture has no exact \
+                   declaration"
+          in
+          let* () =
+            match input_assets_at_script, registry.input_value_at_script with
+            | None, _ | Some _, Some _ -> Ok ()
+            | Some _, None ->
+                error "CLOG-E2512" (declaration_span checked_program)
+                  "provided tx_input_value_at_script fixture has no exact \
+                   declaration"
           in
           let* planner =
             match Planner.plan ~bounds checked_program with
@@ -905,6 +1161,67 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                            recursion = Planner.Acyclic;
                            declaration_span = registry.signatory.declaration.span }
           in
+          (* I-L: planner plans for the own-script identity relations; the
+             stubs mirror the V-L fallback shape for undeclared relations
+             (zero bound, no rows can be admitted against them). *)
+          let* own_script_hash_plan =
+            match registry.own_script_hash with
+            | Some declaration ->
+                planner_predicate planner Own_script_hash declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Own_script_hash;
+                           determinism = Checked.Semidet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          let* output_at_script_plan =
+            match registry.output_at_script with
+            | Some declaration ->
+                planner_predicate planner Tx_output_at_script declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_output_at_script;
+                           determinism = Checked.Nondet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          let* output_lovelace_at_script_plan =
+            match registry.output_lovelace_at_script with
+            | Some declaration ->
+                planner_predicate planner Tx_output_lovelace_at_script
+                  declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_output_lovelace_at_script;
+                           determinism = Checked.Nondet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          let* output_value_at_script_plan =
+            match registry.output_value_at_script with
+            | Some declaration ->
+                planner_predicate planner Tx_output_value_at_script
+                  declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_output_value_at_script;
+                           determinism = Checked.Nondet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          let* input_value_at_script_plan =
+            match registry.input_value_at_script with
+            | Some declaration ->
+                planner_predicate planner Tx_input_value_at_script
+                  declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_input_value_at_script;
+                           determinism = Checked.Nondet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
           let validity_values =
             match validity_lower with
             | None -> []
@@ -952,6 +1269,43 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
               (match registry.mint, mint with
                | Some _, Some fixtures -> fixtures
                | _ -> [])
+          in
+          (* I-L: own-script identity fixture rows. The own credential is a
+             single context-derived row; the at-script output tables share
+             the ~outputs_at_script ledger fixture exactly the way
+             tx_output_lovelace shares the tx_output ledger fixture. *)
+          let* own_script_hash_values =
+            match own_script_hash, registry.own_script_hash with
+            | Some handle, Some _ ->
+                let* value =
+                  script_hash_fixture_value ~relation_name:"own_script_hash" handle
+                in
+                Ok [ [ value ] ]
+            | _ -> Ok []
+          in
+          let* output_at_script_values =
+            match outputs_at_script, registry.output_at_script with
+            | Some fixtures, Some _ ->
+                script_party_fixture_rows Tx_output_at_script fixtures
+            | _ -> Ok []
+          in
+          let* output_lovelace_at_script_values =
+            match outputs_at_script, registry.output_lovelace_at_script with
+            | Some fixtures, Some _ ->
+                script_party_fixture_rows Tx_output_lovelace_at_script fixtures
+            | _ -> Ok []
+          in
+          let* output_asset_at_script_values =
+            match output_assets_at_script, registry.output_value_at_script with
+            | Some fixtures, Some _ ->
+                script_asset_fixture_rows Tx_output_value_at_script fixtures
+            | _ -> Ok []
+          in
+          let* input_asset_at_script_values =
+            match input_assets_at_script, registry.input_value_at_script with
+            | Some fixtures, Some _ ->
+                script_asset_fixture_rows Tx_input_value_at_script fixtures
+            | _ -> Ok []
           in
           let* validity_lower =
             match registry.validity_lower with
@@ -1008,6 +1362,59 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                 materialize_typed ~span:declaration.declaration.span
                   ~kind:Tx_mint ~finite_bound:mint_plan.finite_bound mint_values
           in
+          let* own_script_hash =
+            match registry.own_script_hash with
+            | None -> Ok (empty_typed_external_relation Own_script_hash Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Own_script_hash
+                  ~finite_bound:own_script_hash_plan.finite_bound
+                  own_script_hash_values
+          in
+          let* outputs_at_script =
+            match registry.output_at_script with
+            | None -> Ok (empty_typed_external_relation Tx_output_at_script Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_output_at_script
+                  ~finite_bound:output_at_script_plan.finite_bound
+                  output_at_script_values
+          in
+          let* output_lovelace_at_script =
+            match registry.output_lovelace_at_script with
+            | None ->
+                Ok
+                  (empty_typed_external_relation Tx_output_lovelace_at_script
+                     Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_output_lovelace_at_script
+                  ~finite_bound:output_lovelace_at_script_plan.finite_bound
+                  output_lovelace_at_script_values
+          in
+          let* output_assets_at_script =
+            match registry.output_value_at_script with
+            | None ->
+                Ok
+                  (empty_typed_external_relation Tx_output_value_at_script
+                     Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_output_value_at_script
+                  ~finite_bound:output_value_at_script_plan.finite_bound
+                  output_asset_at_script_values
+          in
+          let* input_assets_at_script =
+            match registry.input_value_at_script with
+            | None ->
+                Ok
+                  (empty_typed_external_relation Tx_input_value_at_script Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_input_value_at_script
+                  ~finite_bound:input_value_at_script_plan.finite_bound
+                  input_asset_at_script_values
+          in
           Ok
             {
               checked_program;
@@ -1023,6 +1430,11 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
               output_lovelace;
               input_assets;
               mint;
+              own_script_hash;
+              outputs_at_script;
+              output_lovelace_at_script;
+              output_assets_at_script;
+              input_assets_at_script;
               limitations =
                 {
                   tx_signatory_fixture_row_identity = Supported;
@@ -1031,6 +1443,8 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                   tx_redeemer_int_fixture_row_identity = Supported;
                   enumerated_value_fixture_row_identity = Supported;
                   summed_asset_computed_semantics = Supported;
+                  own_script_hash_fixture_row_identity = Supported;
+                  script_party_enumerated_fixture_row_identity = Supported;
                   (* S1: the shared residual paid-value walk now dedups
                      byte-identical outputs (PEqualsData seen-list), matching
                      this model Set semantics. *)
@@ -1045,11 +1459,14 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
 
 let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
     ?validity_lower ?outputs ?redeemer_int ?output_assets ?input_assets ?mint
-    source =
+    ?own_script_hash ?outputs_at_script ?output_assets_at_script
+    ?input_assets_at_script source =
   match Cardalog_public_private.current () with
   | Some context ->
       analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
-        ?redeemer_int ?output_assets ?input_assets ?mint context.checked
+        ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
+        ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
+        context.checked
   | None -> (
       match Syntax.parse ~filename source with
       | Error parse_error ->
@@ -1068,7 +1485,9 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
                 error checked_error.code checked_error.span checked_error.message
           in
           analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
-            ?redeemer_int ?output_assets ?input_assets ?mint checked_program)
+            ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
+            ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
+            checked_program)
 
 let ordered_raw ~span ~name ~source_occurrence_count entries =
   let entries = List.sort (fun (left, _) (right, _) -> Z.compare left right) entries in
@@ -1118,6 +1537,21 @@ let typed_tuple_matches kind = function
       Fact_catalog.Integer _ ]
     when kind = Tx_mint ->
       String.equal cs "currency_symbol" && String.equal tn "token_name"
+  (* I-L: the own-script identity relations key rows by the 28-byte
+     script_hash credential payload. *)
+  | [ Fact_catalog.Named { type_name; _ } ] when kind = Own_script_hash ->
+      String.equal type_name "script_hash"
+  | [ Fact_catalog.Named { type_name; _ }; Fact_catalog.Integer _ ]
+    when kind = Tx_output_at_script || kind = Tx_output_lovelace_at_script ->
+      String.equal type_name "script_hash"
+  | [ Fact_catalog.Named { type_name = sh; _ };
+      Fact_catalog.Named { type_name = cs; _ };
+      Fact_catalog.Named { type_name = tn; _ };
+      Fact_catalog.Integer _ ]
+    when kind = Tx_output_value_at_script || kind = Tx_input_value_at_script ->
+      String.equal sh "script_hash"
+      && String.equal cs "currency_symbol"
+      && String.equal tn "token_name"
   | _ -> false
 
 let validate_external_tables analysis =
@@ -1286,6 +1720,28 @@ let validate_external_tables analysis =
     validate_typed Tx_input_value registry.input_value analysis.input_assets
   in
   let* () = validate_typed Tx_mint registry.mint analysis.mint in
+  (* I-L: the own-script identity tables re-verify under the same fail-closed
+     raw-origin replay as every other typed external table. *)
+  let* () =
+    validate_typed Own_script_hash registry.own_script_hash
+      analysis.own_script_hash
+  in
+  let* () =
+    validate_typed Tx_output_at_script registry.output_at_script
+      analysis.outputs_at_script
+  in
+  let* () =
+    validate_typed Tx_output_lovelace_at_script registry.output_lovelace_at_script
+      analysis.output_lovelace_at_script
+  in
+  let* () =
+    validate_typed Tx_output_value_at_script registry.output_value_at_script
+      analysis.output_assets_at_script
+  in
+  let* () =
+    validate_typed Tx_input_value_at_script registry.input_value_at_script
+      analysis.input_assets_at_script
+  in
   (* V-L: the mint field is an on-chain map keyed by (currency symbol,
      token name); a fixture carrying the same key twice with different
      quantities is malformed value structure and fails closed. *)
@@ -1421,6 +1877,17 @@ let explain relation =
                        det solution per ground key by summing their \
                        enumeration table; absent assets total zero)"
          (status_name relation.limitations.summed_asset_computed_semantics);
+       Printf.sprintf "limitation own_script_hash_fixture_row_identity=%s \
+                       (own_script_hash materializes the single \
+                       context-derived script credential row; identity is \
+                       never a literal or a label hash)"
+         (status_name relation.limitations.own_script_hash_fixture_row_identity);
+       Printf.sprintf "limitation script_party_enumerated_fixture_row_identity=%s \
+                       (the *_at_script relations key rows by the decoded \
+                       28-byte script_hash payload, so quoted typed \
+                       credential constants join bytewise)"
+         (status_name
+            relation.limitations.script_party_enumerated_fixture_row_identity);
        Printf.sprintf "limitation duplicate_rule_derivation_analysis=%s"
          (status_name relation.limitations.duplicate_rule_derivation_analysis);
        Printf.sprintf "limitation script_context_data_decoding=%s"
@@ -1466,6 +1933,32 @@ let explain relation =
         (List.find_opt
            (fun (r : reserved_declaration) -> r.kind = Tx_mint)
            relation.reserved_relations))
-        relation.mint)
+        relation.mint
+    @ typed_explain Own_script_hash (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Own_script_hash)
+           relation.reserved_relations))
+        relation.own_script_hash
+    @ typed_explain Tx_output_at_script (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_output_at_script)
+           relation.reserved_relations))
+        relation.outputs_at_script
+    @ typed_explain Tx_output_lovelace_at_script (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) ->
+             r.kind = Tx_output_lovelace_at_script)
+           relation.reserved_relations))
+        relation.output_lovelace_at_script
+    @ typed_explain Tx_output_value_at_script (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_output_value_at_script)
+           relation.reserved_relations))
+        relation.output_assets_at_script
+    @ typed_explain Tx_input_value_at_script (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_input_value_at_script)
+           relation.reserved_relations))
+        relation.input_assets_at_script)
 
 let string_of_error = format_error

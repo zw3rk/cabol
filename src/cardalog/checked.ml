@@ -357,19 +357,30 @@ let currency_symbol_literal_error =
 let token_name_literal_error =
   "quoted token_name literal must be 0-64 hexadecimal characters (0-32 bytes)"
 
+let script_hash_literal_error =
+  "quoted script_hash literal must be exactly 56 hexadecimal characters \
+   (28 bytes)"
+
 (* V-L (gap-closure 2026-10-03): the nominal types whose quoted literals are
    hex-decoded, exactly like the payment_key_hash precedent (FAM-2/LD-D4).
    currency_symbol is a 28-byte policy id; token_name is 0-32 arbitrary
    bytes. Atoms remain the untyped atom contract for every nominal; only the
    quoted-literal spelling gains the typed decode. *)
+(* I-L (gap-closure 2026-10-03): script_hash is the 28-byte credential
+   payload nominal of the running validator's own Plutus V3 script
+   credential; datum-declared credentials spell it as a quoted typed
+   literal, and equality against the context-derived credential is bytewise
+   on the decoded payload. *)
 let nominal_accepts_hex_literal = function
-  | "payment_key_hash" | "currency_symbol" | "token_name" -> true
+  | "payment_key_hash" | "currency_symbol" | "token_name" | "script_hash" ->
+      true
   | _ -> false
 
 let hex_literal_error type_name =
   match type_name with
   | "currency_symbol" -> currency_symbol_literal_error
   | "token_name" -> token_name_literal_error
+  | "script_hash" -> script_hash_literal_error
   | _ -> payment_key_hash_literal_error
 
 let decode_hex_nominal_literal type_name (value : string) :
