@@ -43,6 +43,10 @@ let rec function_calls (expression : Basic_core.expr) =
       function_calls policy @ function_calls name @ function_calls bound
   | Basic_core.Output_paid_any_asset { beneficiary; policy; name } ->
       function_calls beneficiary @ function_calls policy @ function_calls name
+  | Basic_core.Continuation_datum_int_at_least { party; bound; _ } ->
+      function_calls party @ function_calls bound
+  | Basic_core.Continuation_datum_bytes_equal { party; own; _ } ->
+      function_calls party @ function_calls own
   | Basic_core.Transaction_outputs _ -> []
   | Basic_core.Field_projection (receiver, _) ->
       function_calls receiver

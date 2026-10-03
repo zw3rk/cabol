@@ -873,6 +873,13 @@ let map_expr f (expression : Core.expr) =
     | Core.Output_paid_any_asset { beneficiary; policy; name } ->
         Core.Output_paid_any_asset
           { beneficiary = f beneficiary; policy = f policy; name = f name }
+    | Core.Continuation_datum_int_at_least { party; tag; arity; field; bound }
+      ->
+        Core.Continuation_datum_int_at_least
+          { party = f party; tag; arity; field; bound = f bound }
+    | Core.Continuation_datum_bytes_equal { party; tag; arity; field; own } ->
+        Core.Continuation_datum_bytes_equal
+          { party = f party; tag; arity; field; own = f own }
     | Core.Call (signature, arguments) ->
         Core.Call (signature, List.map f arguments)
     | Core.Field_projection (receiver, field) ->

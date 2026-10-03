@@ -63,6 +63,7 @@ let precedence (node : Basic_core.expr_node) =
   | Value_paid_to_at_least _ | Sha2_256_equals _
   | Outputs_pay_asset_at_least _ | Inputs_pay_asset_at_least _
   | Mints_asset_at_least _ | Output_paid_any_asset _
+  | Continuation_datum_int_at_least _ | Continuation_datum_bytes_equal _
   | Transaction_outputs _ | Call _ | Field_projection _ | Parenthesized _ ->
       6
   | Unary _ -> 5
@@ -145,6 +146,12 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
     | Output_paid_any_asset { beneficiary; policy; name } ->
         Printf.sprintf "OUTPUT_PAID_ANY_ASSET(%s, %s, %s)"
           (expression beneficiary) (expression policy) (expression name)
+    | Continuation_datum_int_at_least { party; tag; arity; field; bound } ->
+        Printf.sprintf "CONTINUATION_DATUM_INT_AT_LEAST(%s, %s, %d, %d, %s)"
+          (expression party) (Z.to_string tag) arity field (expression bound)
+    | Continuation_datum_bytes_equal { party; tag; arity; field; own } ->
+        Printf.sprintf "CONTINUATION_DATUM_BYTES_EQUAL(%s, %s, %d, %d, %s)"
+          (expression party) (Z.to_string tag) arity field (expression own)
     | Transaction_outputs { max_outputs; _ } ->
         Printf.sprintf "TRANSACTION OUTPUTS UP TO %s" (Z.to_string max_outputs)
     | Call (signature, arguments) ->

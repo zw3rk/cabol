@@ -395,7 +395,9 @@ let execute ?context declarations function_index (validator : Basic_core.validat
         | Basic_core.Outputs_pay_asset_at_least _
         | Basic_core.Inputs_pay_asset_at_least _
         | Basic_core.Mints_asset_at_least _
-        | Basic_core.Output_paid_any_asset _ ->
+        | Basic_core.Output_paid_any_asset _
+        | Basic_core.Continuation_datum_int_at_least _
+        | Basic_core.Continuation_datum_bytes_equal _ ->
             fail trace e.span malformed_core
               "CONTEXT residual intrinsics are not evaluated by Basic_eval"
         | Basic_core.Transaction_outputs { max_outputs; _ } ->
