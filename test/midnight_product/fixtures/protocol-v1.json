@@ -168,6 +168,11 @@
     "mainnet profile must be independently tested; no automatic preprod compatibility assumption",
     "SDK closure must force coherent single runtime module instance despite upstream nested package versions"
   ],
+  "sdkNetworkIds": {
+    "devnet": "undeployed",
+    "preprod": "preprod"
+  },
+  "sdkNetworkPolicy": "These supported profile labels remain the registry and receipt networkId. SDK wallet, transaction, and isolated ledger construction use the mapped ledger network ID. Unsupported networks fail closed.",
   "manifest": {
     "format": "cabol-midnight-product-manifest",
     "version": 1,

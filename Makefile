@@ -7,7 +7,7 @@ MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180
 MIDNIGHT_RUNTIME_OUTPUT ?= build/midnight-product-runtime
 MIDNIGHT_COMPILER_OUTPUT ?= build/midnight-product-cabol
 
-.PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-ocaml test-midnight-product-node test-midnight-product-installed
+.PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-install test-midnight-product-installed test-midnight-product-walkthrough
 
 ##@ Midnight product
 build-midnight-runtime: ## Build the pinned SDK and native runtime closure
@@ -17,7 +17,9 @@ build-midnight-product: ## Build the installed compiler, ZKIR and SDK closure
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#cabol --out-link "$(MIDNIGHT_COMPILER_OUTPUT)"
 
 test-midnight-product-ocaml: ## Check CLI, scalar ABI, tools, lifecycle and bundle validation offline
+	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe
 	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j1 test/midnight_product/cli test/midnight_product/abi test/midnight_product/toolchain test/midnight_product/lifecycle
+	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) python3 scripts/test/midnight_product_cli.py _build/default/src/cabol.exe examples/midnight/privacy_bulletin_board.cabol test/midnight_product/fixtures/protocol-v1.json
 
 test-midnight-product-node: ## Run runtime unit checks with the pinned installed Node and native lock
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
@@ -27,9 +29,18 @@ test-midnight-product-installed: ## Check installed SDK singleton and bounded po
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
 	@env -i PATH="$$PATH" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) bash scripts/test/midnight_product_installed.sh "$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))"
 
-test-midnight-product: ## Run serialized offline product checks and installed SDK checks
+test-midnight-product-walkthrough: ## Check full source listing, naming, privacy graph and embedded recipe syntax offline
+	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) python3 scripts/test/midnight_product_walkthrough.py --compiler _build/default/src/cabol.exe
+
+test-midnight-product-unit: ## Run serialized compiler, CLI, runtime and documentation unit checks
 	@$(MAKE) --no-print-directory test-midnight-product-ocaml
 	@$(MAKE) --no-print-directory test-midnight-product-node
+	@$(MAKE) --no-print-directory test-midnight-product-walkthrough
+
+test-midnight-product-install: test-midnight-product-installed ## Run the installed runtime checks
+
+test-midnight-product: ## Run serialized offline product checks and installed SDK checks
+	@$(MAKE) --no-print-directory test-midnight-product-unit
 	@$(MAKE) --no-print-directory test-midnight-product-installed
 
 # Default target
