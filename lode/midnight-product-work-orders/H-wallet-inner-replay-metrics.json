@@ -2,7 +2,6 @@
   "format": "cabol-midnight-work-order",
   "version": 1,
   "task": "H-wallet-inner-replay-metrics",
-  "taskBaseCommit": "262fe44d7733ffe7a9ba981ab3e9e855c39f5851",
   "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-metrics-20261003",
   "branch": "midnight/wallet-inner-replay-metrics-20261003",
   "provider": {
@@ -38,5 +37,8 @@
     "Add NEW paired RED/GREEN tests only in named new file: original fullhash/changed/missing/duplicate anchors, whole method order/getter/arg/return/throw identity, DUST replay-to-processTtls chaining and failures, no privacy values retained, pulse/count/epoch pairing, invalid final clocks, constructor/owner/import/deregister/disposal failures and CLI finalauthority. All71 existing Node methods, existing81Python acceptance and all fixtures/results must remain byte-identical. No existing assertion or fixture corrections.",
     "Use pure public source/mock tests under env-i pinned installed Node24.1,90+10 bounds and sequential runner; existing13Make guards60+10. No actual SDK imports/execution/network/wallet/profile/private/native-stderr/envdump/heavyDune/Nix/services or otherworktree/store writes. No nestedagent/providerfallback/push.",
     "Commit instrumentation and new tests before any actual observation. Record exact red/green,preservation hashes and limitations. Fresh author-independent Astraxhigh review required. Return commit IDs, counts and clean status."
-  ]
+  ],
+  "sourceBaseCommit": "262fe44d7733ffe7a9ba981ab3e9e855c39f5851",
+  "taskBaseCommit": "7360613be",
+  "taskBaseProvenance": "The fresh task worktree was created at the WO commit7360613be; all source/test bytes equal sourceBase262fe44d. This task-base field is recorded after creation, before author dispatch. Controller WO path is authoritative; do not treat the older local WO snapshot as a different source pin."
 }
