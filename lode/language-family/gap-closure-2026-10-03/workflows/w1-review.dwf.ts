@@ -56,13 +56,13 @@ function reviewPrompt(lane: { id: string; slug: string; wo: string; lang: string
     ``,
     `Review dimensions (all four, with evidence):`,
     `A. Law compliance — the diff touches ONLY the ACL paths (plus the report file and your dossier); the five locked fixtures keep their bytes and their recorded route rejections (run the COMMON-LAWS fixture pin check yourself and quote the digests/exits); no attribution trailers in the lane's commits (git log); no push (branch is local); campaign ledgers and corpus paths untouched.`,
-    `B. Additive-only — inspect the grammar/parser changes: a program that was rejected before is still rejected unless it uses the new forms; existing forms keep their exact meaning; no positional renumbering. Spot-check by parsing 3-5 pre-existing ${lane.lang} corpus artifacts from ${CTRL}/examples/corpus-idiomatic/cardano-2026-08-29/ (read-only; pick units whose language is ${lane.lang}) and confirming exits match the recorded baseline (route behavior unchanged).`,
+    `B. Additive-only — inspect the grammar/parser changes: a program that was rejected before is still rejected unless it uses the new forms; existing forms keep their exact meaning; no positional renumbering. Spot-check by parsing 3-5 pre-existing ${lane.lang} corpus artifacts from ${CTRL}/examples/corpus-idiomatic/cardano-2026-08-29/ (read-only; pick units whose language is ${lane.lang}) and confirming exits match the recorded baseline — recorded per unit in that unit's `VERIFICATION.md` (route behavior unchanged).`,
     `C. Implementation correctness — read the full diff. For each new form: does the lowering do what the report's semantics table claims? Fail-closed on malformed data? Exact-position diagnostics on the error paths the WO demands? Look for silent fallbacks, swallowed errors, weakened existing tests (git diff on test files must show extensions, never reductions).`,
     `D. Test quality — the WO's value-level test requirement: concrete-case semantic assertions (not structural smoke), located-diagnostic tests, goldens where the WO demands them. RUN the lane's language-scoped tests yourself (DUNE_CACHE=enabled direnv exec . dune test -j 1 <scope> in the worktree — find the right scope target from the test files touched) and record the tail output. The controller separately runs the full serialized suite at merge; do not run the whole repo suite.`,
     ``,
     `Then write your dossier at ${wt}/lode/critical-review/gap-closure-w1/${lane.slug}/REVIEW.md containing: verdict, numbered findings each with file:line evidence and severity (blocking / minor), the checks you ran with output tails, and the reviewer identity line "reviewer: GLM-5.3 (gap-closure w1 lane review, fresh context)". Commit ONLY that file on the lane branch (plain commit message, no attribution trailers): e.g. git -C ${wt} add lode/critical-review/gap-closure-w1/${lane.slug}/REVIEW.md && git -C ${wt} commit -m "gap-closure(w1): ${lane.id} lane review — <verdict>".`,
     ``,
-    `Also read the author's report at ${reportFile} if it exists and judge its honesty: admitted limitations are acceptable when genuinely true and scoped; hidden ones (found in the diff but not reported) are REJECT-grade.`,
+    `Read the author's report at ${reportFile} and judge its honesty: the report is a mandatory deliverable — if it is MISSING, that is itself a REJECT-grade violation of the return contract (a missing report hides everything). Admitted limitations are acceptable when genuinely true and scoped; hidden ones (found in the diff but not reported) are REJECT-grade.`,
     ``,
     `Return the typed ReviewVerdict (lane "${lane.id}", verdict, findings, evidence, dossierPath, summary). If the worktree or diff is missing/empty, verdict REJECT with the operational evidence.`,
   ].join("\n");
@@ -121,20 +121,35 @@ const settled = await Promise.allSettled(
 
 phase("Collect verdicts and publish the review summary");
 
-const verdicts = settled.map((s, i) => {
-  const lane = LANE_IDS[i];
-  if (s.status === "fulfilled") {
-    return { ...s.value, lane: lane.id };
-  }
-  return {
-    lane: lane.id,
-    verdict: "REJECT" as const,
-    findings: [`operational: the reviewer session failed — ${String(s.reason)}`],
-    evidence: [],
-    dossierPath: "",
-    summary: "Reviewer session failed before returning a verdict; re-dispatch this lane's review.",
-  };
-});
+const verdicts = await Promise.all(
+  settled.map(async (s, i) => {
+    const lane = LANE_IDS[i];
+    const base: ReviewVerdict =
+      s.status === "fulfilled" ? { ...s.value, lane: lane.id } : {
+      lane: lane.id,
+      verdict: "REJECT" as const,
+      findings: [`operational: the reviewer session failed — ${String(s.reason)}`],
+      evidence: [],
+      dossierPath: "",
+      summary: "Reviewer session failed before returning a verdict; re-dispatch this lane's review.",
+    };
+    // Deterministic dossier check: the reviewer claims dossierPath — verify the
+    // file really landed on the lane branch (an ACCEPT without a dossier is not
+    // an ACCEPT the controller can merge).
+    if (base.verdict !== "REJECT" && base.dossierPath !== "") {
+      const rel = base.dossierPath.slice(worktreeOf(lane.slug).length + 1);
+      const landed = await world.run("git", [
+        "-C", worktreeOf(lane.slug), "log", "--oneline", "-1", "--", rel,
+      ]);
+      if (landed.exitCode !== 0 || landed.stdout.trim() === "") {
+        return { ...base, verdict: "REJECT" as const,
+          findings: [...base.findings, "operational: the dossier file was not committed on the lane branch"],
+          summary: `${base.summary} [downgraded: dossier missing on branch]` };
+      }
+    }
+    return base;
+  }),
+);
 const accept = verdicts.filter((v) => v.verdict === "ACCEPT").length;
 const revise = verdicts.filter((v) => v.verdict === "REVISE").length;
 const reject = verdicts.filter((v) => v.verdict === "REJECT").length;
@@ -163,8 +178,9 @@ return {
     `Controller merges ACCEPT lanes serially (full build + suite + fixture pins + sweep delta each), dispatches Flash revise rounds for REVISE lanes, and dispositions REJECT lanes.`,
   verdicts,
   verified: [
-    "each reviewer anchored its diff at the merge-base with the integration branch",
-    "lanes with zero commits were REJECTed operationally without wasting a reviewer",
+    "the script anchored each lane's diff at its merge-base with the integration branch before dispatch",
+    "lanes with zero commits are REJECTed operationally without wasting a reviewer",
+    "every non-REJECT verdict's dossier was verified committed on the lane branch via git log",
   ],
   notCovered: [
     "the controller's serialized merge gates (full dune test -j 1 per merge) — reviewers ran language-scoped tests only",
