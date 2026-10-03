@@ -203,12 +203,17 @@ let decode_script_context supply span ~context_var ~txinfo_var
        (Builder.prim sp C.PFstPair [ v sp sc_pair ] sc_tag_k))
     (Builder.prim sp C.PUnConstrData [ v sp context_var ] sc_pair_k)
 
-(* TxInfo → its field list, checking the Conway constructor tag. *)
+(* TxInfo → its field list, checking the Conway constructor tag AND the
+   exact Conway field count (treasury_donation + 1 = 16): a surplus field
+   is malformed Data exactly like a missing one, mirroring the shared
+   decoder's exact-list law (validate_exact_list_with_field). *)
 let decode_txinfo supply span ~txinfo_var ~txinfo_fields_var body =
   constr_tagged supply span ~label:"TxInfo" ~from_data:txinfo_var
     ~tag:Layout.TxInfo.constr_tag
     ~reject_message:"TxInfo constructor tag mismatch"
-    ~fields_var:txinfo_fields_var body
+    ~fields_var:txinfo_fields_var
+    (exact_list supply span ~label:"TxInfo" ~from_var:txinfo_fields_var
+       ~expected:(Layout.TxInfo.treasury_donation + 1) body)
 
 (* ------------------------------------------------------------------ *)
 (* The validity-interval UPPER bound decode                            *)
