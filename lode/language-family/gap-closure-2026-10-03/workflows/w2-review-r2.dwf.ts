@@ -7,7 +7,7 @@
 // lode/critical-review/gap-closure-w2/<slug>/REVIEW-R2.md on the lane branch.
 
 interface Verdict {
-  /** Lane id, e.g. "V-C". */
+  /** Lane id, e.g. "I-A". */
   lane: string;
   /** ACCEPT = ready for controller merge; REVISE = one more fix round; REJECT = fundamental. */
   verdict: "ACCEPT" | "REVISE" | "REJECT";
@@ -44,7 +44,7 @@ function worktreeOf(slug: string): string {
 function promptFor(lane: { id: string; slug: string; lang: string }): string {
   const wt = worktreeOf(lane.slug);
   return [
-    `You are the round-2 senior reviewer (GLM-5.3, fresh context) for lane ${lane.id} of the CABOL family gap-closure campaign. Round 1 found the lane ${lane.id === "V-C" ? "REJECT" : "REVISE"}; a fix worker has since applied the findings under controller rulings. Your verdict gates the merge. Ask what would break, not whether it looks fixed.`,
+    `You are the round-2 senior reviewer (GLM-5.3, fresh context) for lane ${lane.id} of the CABOL family gap-closure campaign. Round 1 found the lane REVISE; a fix worker has since applied the findings under controller rulings. Your verdict gates the merge. Ask what would break, not whether it looks fixed.`,
     ``,
     `Worktree: ${wt} (branch family/${lane.slug}-gap01). Two relevant ranges: the whole lane diff is ${INTEGRATION}..HEAD; the fix round is the commits after the round-1 review dossier commit (find it: git -C ${wt} log --oneline -- lode/critical-review/gap-closure-w2/${lane.slug}/REVIEW.md). Reviewer constraints: read-only except EXACTLY ONE new file (your dossier); run scoped checks and tests in the worktree; never edit code; never push.`,
     ``,
@@ -163,7 +163,7 @@ await artifact.markdown(
     "",
     "Dossiers at `lode/critical-review/gap-closure-w2/<slug>/REVIEW-R2.md` on each lane branch. ACCEPT lanes proceed to controller merge gates.",
   ].join("\n"),
-  { title: "W2 round-2 review summary", description: "Verdicts on the six revised lanes after findings were applied.", primary: true },
+  { title: "W2 round-2 review summary", description: "Verdicts on the ten revised lanes after findings were applied.", primary: true },
 );
 
 return {
