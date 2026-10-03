@@ -196,8 +196,11 @@ let baseline_interfaces =
     ("cardalog.mli", "a1a9dd061712de8815e15596cc03f2b1");
     ("cardalog_tooling.mli", "68017ace7d92c2ecbb31223b3dc8b602");
     (* Gap-closure 2026-10-03 lanes V-L + R-L merged: digests re-pinned
-       for the merged interfaces (V-L's relations, R-L's constr_redeemer_head). *)
-    ("cardano_relations.mli", "9ab3d030e872451a4459a5875894a711");
+       for the merged interfaces (V-L's relations, R-L's constr_redeemer_head).
+       T-L (gap-closure 2026-10-03 round 2): cardano_relations.mli re-pinned
+       for the T-L validity upper bound / strict fence interfaces (round-1
+       review F1). *)
+    ("cardano_relations.mli", "19ac259cf6f2309274872574b001018c");
     ("checked.mli", "74ed10e59e8de16679f554f5d0567b4d");
     ("constr_redeemer_head.mli", "3c9cc851bb3881200b69e1d345ea9d96");
     ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
@@ -217,7 +220,9 @@ let baseline_interfaces =
     ("fc06_dispatch_family.mli", "8d1ddf7adcde1e665b34e0efab0615ad");
     ("fc_live_common.mli", "642ca34aa8d1e47514c93f530ec45fab");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
-    ("planner.mli", "ca06e9a6180c11819e63187f17e427ef");
+    (* T-L (gap-closure 2026-10-03 round 2): planner.mli re-pinned for the
+       [?computed_relations] scheduling refusal parameter (round-1 review F2). *)
+    ("planner.mli", "747032af60c61773dc001f0bc6f8f00b");
     ("reference_executor.mli", "722c0ad7e9239f550cb55b37a40d8bb1");
     ("syntax.mli", "7419dfa2c929057cea9f161b49af5226") ]
 
@@ -283,11 +288,17 @@ let baseline_inferred_interfaces =
     ("facts.ml", "a57173b91e6ca205e72b7b39204b4b54");
     ("family_ports.ml", "604975de21bc300fe7c6d1d32a294a87");
     ("planner_aggregate.ml", "46b2840d93e56ce67cde933eb70437d8");
-    ("planner_schedule.ml", "2e45338948a2cd0cb117622c6342b107");
+    (* T-L (gap-closure 2026-10-03 round 2): planner_schedule.ml re-pinned
+       for the computed-relation negative-goal block (round-1 review F2). *)
+    ("planner_schedule.ml", "163a9ba82a4787ccbc7473ef3fcde1e9");
     ("planner_types.ml", "499777f7697077d827534032d6146d06");
     ("reference_aggregate.ml", "8e1f99c508d652d2137c235d19eafaba");
-    ("reference_runtime.ml", "a4f3e2bdbff990844b20f7d0bc4a2525");
-    ("reference_types.ml", "7749854305f45c40d0edbee7dc25ec89");
+    (* T-L (gap-closure 2026-10-03): digests re-pinned for the T-L lane's
+       validity upper bound / strict fence interfaces; round 2 adds the
+       computed-relation negative-inspection refusal and restores the
+       E2612 message indentation (round-1 review F1/F2/F3). *)
+    ("reference_runtime.ml", "1d4c1f1faf79e1ff5bfd2e2aa00273ad");
+    ("reference_types.ml", "096ea145242ca3359c43bb1606dc80d7");
     ("relcore.ml", "63f391e4fbf5490cec91aaf0e018a581");
     ("residual_sc.ml", "647050cf74d7fb4e3a33575977965bbe");
     ("residual_sc_narrowing.ml", "53b626daa1c6be3d44e27841c830a2d2");
