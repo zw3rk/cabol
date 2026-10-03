@@ -408,6 +408,38 @@ let test_mints_asset _ =
   assert_unit ~msg:"hex symbol matches raw key" (eval artshex (ctx_with_mint m4b))
 
 (* ------------------------------------------------------------------ *)
+(* 5c. Round-2 review F-3: the existence legs carry the negative-bound *)
+(*     guard too (a negative live minimum rejects).                    *)
+(* ------------------------------------------------------------------ *)
+
+let test_existence_negative_datum_bound _ =
+  let src =
+    shell1
+      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, Datum.minimum);\n"
+  in
+  let arts = compile_ok ~msg:"existence datum bound" src in
+  let ctx_min v =
+    set_datum_int v (map_output_values (fun _ -> asset_10) (base_ctx ()))
+  in
+  (* Controls: a positive datum minimum keeps the existence semantics. *)
+  assert_unit ~msg:"datum minimum 5, output carries 10" (eval arts (ctx_min 5));
+  assert_failure_outcome ~msg:"datum minimum 11, output carries 10"
+    (eval arts (ctx_min 11));
+  (* A negative live minimum rejects instead of holding trivially
+     (bound <= have with absent-as-0 quantities). *)
+  assert_failure_outcome ~msg:"datum minimum -5 rejects" (eval arts (ctx_min (-5)));
+  (* Lovelace twin (the second existence leg, same guard). *)
+  let src_ll =
+    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, Datum.minimum);\n"
+  in
+  let arts_ll = compile_ok ~msg:"lovelace datum bound" src_ll in
+  (* The c01 default output pays out_addr0 lovelace 10. *)
+  assert_unit ~msg:"lovelace datum minimum 5 <= 10"
+    (eval arts_ll (set_datum_int 5 (base_ctx ())));
+  assert_failure_outcome ~msg:"lovelace datum minimum -5 rejects"
+    (eval arts_ll (set_datum_int (-5) (base_ctx ())))
+
+(* ------------------------------------------------------------------ *)
 (* 6. SpendsAssetAtLeast — asset quantity across TxInfo inputs         *)
 (* ------------------------------------------------------------------ *)
 
@@ -657,6 +689,8 @@ let suite =
          >:: test_asset_paid_to_at_least;
          "OutputPaysLovelaceAtLeast" >:: test_output_pays_lovelace;
          "MintsAssetAtLeast mint-field view" >:: test_mints_asset;
+         "existence legs negative datum bound"
+         >:: test_existence_negative_datum_bound;
          "SpendsAssetAtLeast input-side sum" >:: test_spends_asset;
          "residual structure + source map" >:: test_residual_structure;
          "located diagnostics" >:: test_diagnostics;

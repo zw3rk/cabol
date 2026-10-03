@@ -415,7 +415,9 @@ let at_least b ~(bound : int_term) ~have (k : string -> C.term) : C.term =
 
 (** Guard a datum-supplied bound against negatives (a negative live
     minimum rejects, mirroring the backend's bound value-paid walk).
-    Literal bounds are refused at check time, never here. *)
+    Applied on every leg: the three sum legs at the threshold, the two
+    existence legs hoisted before the walk. Literal bounds are refused
+    at check time, never here. *)
 let guard_non_negative b ~(bound : int_term) ~reject
     (k : unit -> C.term) : C.term =
   match bound with
@@ -769,7 +771,10 @@ let empty_asset = { cs = B_lit ""; tn = B_lit "" }
 
 (** Existence walk — OutputPaysAssetAtLeast / OutputPaysLovelaceAtLeast:
     accept iff SOME output paid to the party carries at least [quantity]
-    of the asset. Absent assets count as 0 for that output. *)
+    of the asset. Absent assets count as 0 for that output. The negative-
+    bound guard applies here too (hoisted before the walk — one check):
+    a negative live minimum rejects instead of holding trivially
+    (bound ≤ have with absent-as-0 quantities), matching the sum legs. *)
 let output_existence_leg b ~context_var ~operands ~span ~party
     ~(asset : bytes_term * bytes_term) ~quantity ~reject_message ~success :
     (C.term, B.Diagnostic.t) result =
@@ -781,7 +786,8 @@ let output_existence_leg b ~context_var ~operands ~span ~party
   let term =
     txinfo_fields b ~context_var ~reject (fun ti_fields ->
       outputs_list b ~ti_fields (fun outs ->
-        fix_term b ~params ~args:[ outs ] ~body:(fun ~self ->
+        guard_non_negative b ~bound:quantity_term ~reject (fun () ->
+          fix_term b ~params ~args:[ outs ] ~body:(fun ~self ->
                     let xs = List.nth params 0 in
           let null_k = fresh b "xwl" in
           let is_nil = fresh b "xwn" in
@@ -809,7 +815,7 @@ let output_existence_leg b ~context_var ~operands ~span ~party
                        out)
                     (C.TPrimApp (C.PTailList, [ v b xs ], tail_k)))
                  (C.TPrimApp (C.PHeadList, [ v b xs ], head_k))))
-            (C.TPrimApp (C.PNullList, [ v b xs ], null_k)))))
+            (C.TPrimApp (C.PNullList, [ v b xs ], null_k))))))
   in
   Ok term
 
