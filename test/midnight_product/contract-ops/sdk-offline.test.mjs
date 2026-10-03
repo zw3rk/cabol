@@ -115,3 +115,46 @@ test('real board SDK replay rejects vacant clear, occupied post and wrong secret
       assert(clear.transaction.serialize().length > 0);
     } finally { hook.deregister(); }
   });
+
+test('real scalar SDK preparation uses a checked snapshot after original executor and assets are removed',
+  { skip: !(sdkRoot && bundleRoot) && 'requires explicit pinned SDK and generated fixture paths' }, async (t) => {
+    const { mkdtemp, mkdir, writeFile, rm, realpath } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { createHash } = await import('node:crypto');
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'cabol-snapshot-sdk-')));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const circuits = [{ sourceName: 'SET-COUNTER', compactName: 'set_counter', class: 'provable' }], files = [];
+    const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+    for (const path of ['contract/index.js', 'contract.midnight-abi.json', 'keys/set_counter.verifier',
+      'keys/set_counter.prover', 'zkir/set_counter.bzkir']) {
+      const bytes = await readFile(join(path.startsWith('keys/') || path.startsWith('zkir/') ? assetsRoot : bundleRoot, path));
+      await mkdir(join(root, path, '..'), { recursive: true }); await writeFile(join(root, path), bytes);
+      files.push({ path, sha256: hash(bytes), size: bytes.length });
+    }
+    const manifest = { files, circuits }, bytes = JSON.stringify(manifest);
+    await writeFile(join(root, 'manifest.json'), bytes);
+    const validatedBundle = { format: 'cabol-midnight-validated-bundle', version: 1, root,
+      files, circuits, manifest, packageDigest: hash(bytes) };
+    const anchor = pathToFileURL(join(sdkRoot, 'offline-probe.mjs')).href;
+    const hook = registerHooks({ resolve(specifier, context, next) {
+      if (specifier === '@midnight-ntwrk/compact-runtime')
+        return next(new URL('node_modules/@midnight-ntwrk/compact-runtime/dist/index.js', anchor).href, context);
+      if (specifier.startsWith('@midnight-ntwrk/')) return next(specifier, { ...context, parentURL: anchor });
+      return next(specifier, context);
+    } });
+    try {
+      const { loadCheckedContract } = await import('../../../runtime/midnight/loader.mjs');
+      const loaded = await loadCheckedContract({ validatedBundle });
+      await rm(join(root, 'keys'), { recursive: true }); await rm(join(root, 'zkir'), { recursive: true });
+      await rm(join(root, 'contract'), { recursive: true });
+      const { setNetworkId } = await import('@midnight-ntwrk/midnight-js-network-id'); setNetworkId('preprod');
+      const session = await createProofSession({ loaded, witnesses: {}, initialPrivateState: {},
+        providers: { zkConfigProvider: loaded.zkConfigProvider }, profile: { networkId: 'preprod' } });
+      const prepared = await session.prepare(checkedCall({ loaded, entrypoint: 'SET-COUNTER',
+        arguments: [{ kind: 'uint', decimal: '17' }] }));
+      assert(prepared.private.unprovenTx.serialize().length > 0);
+      const proving = await loaded.zkConfigProvider.get('set_counter');
+      assert.equal(hash(proving.proverKey), files.find((f) => f.path === 'keys/set_counter.prover').sha256);
+      assert.equal(hash(proving.zkir), files.find((f) => f.path === 'zkir/set_counter.bzkir').sha256);
+    } finally { hook.deregister(); }
+  });
