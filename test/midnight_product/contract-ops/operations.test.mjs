@@ -1,0 +1,198 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, readFile, rm, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { call, checkedCall, prepareSdkCall } from '../../../runtime/midnight/call.mjs';
+import { read, verifyDeployedIdentity } from '../../../runtime/midnight/read.mjs';
+import { describe } from '../../../runtime/midnight/describe.mjs';
+import { prove, checkScenarios } from '../../../runtime/midnight/prove.mjs';
+import { createPrivateStore } from '../../../runtime/midnight/private-state.mjs';
+import { reconcileOperation } from '../../../runtime/midnight/transactions.mjs';
+import { fail } from '../../../runtime/midnight/config.mjs';
+
+const address = 'a'.repeat(64), txId = 'b'.repeat(64), packageDigest = 'c'.repeat(64);
+const u = (decimal) => ({ kind: 'uint', decimal });
+const entry = { sourceName: 'SET-VALUE', compactName: 'set_value', publicArgs: [
+  { sourceName: 'COUNT', compactName: 'count', compactType: 'Uint<64>' },
+  { sourceName: 'BYTES', compactName: 'bytes', compactType: 'Bytes<2>' },
+  { sourceName: 'FLAG', compactName: 'flag', compactType: 'Boolean' },
+  { sourceName: 'FIELD', compactName: 'field', compactType: 'Field' },
+], returnType: '[]' };
+const args = [u('18446744073709551615'), { kind: 'bytes', hex: '00ff' }, { kind: 'boolean', value: true }, { kind: 'field', decimal: '42' }];
+async function fixture(t) {
+  const stateDirectory = await mkdtemp(join(tmpdir(), 'cabol-ops-'));
+  t.after(() => rm(stateDirectory, { recursive: true, force: true }));
+  const profile = JSON.parse(await readFile(new URL('../fixtures/profile-preprod-v1.json', import.meta.url)));
+  profile.wallet = { seedFile: '/unavailable/seed', passwordFile: '/unavailable/password' };
+  const loaded = { root: stateDirectory, packageDigest, circuits: [{ sourceName: entry.sourceName, compactName: entry.compactName, class: 'provable' }],
+    abi: { raw: { contract: 'Scalar' }, entries: [entry], witnessCallbacks: [], storage: entry.publicArgs },
+    module: { contractName: 'Scalar', Contract: class {}, ledger: () => ({ count: 18446744073709551615n,
+      bytes: new Uint8Array([0, 255]), flag: true, field: 42n }) } };
+  const validatedBundle = { manifest: { profile }, packageDigest };
+  const db = new Map();
+  const store = await createPrivateStore({ stateDirectory, networkId: profile.networkId, accountId: 'account',
+    passwordProvider: () => 'test-only', providerFactory: () => {
+      let scope;
+      return { setContractAddress: (a) => { scope = a; }, get: async (k) => structuredClone(db.get(`${scope}/${k}`) ?? null),
+        set: async (k, v) => db.set(`${scope}/${k}`, structuredClone(v)) };
+    } });
+  const scope = { contractAddress: address, privateStateId: 'saved', operationId: 'initial' };
+  await store.stageRecovery({ ...scope, recovery: { nextPrivateState: { secret: new Uint8Array([9]), counter: 0n } } });
+  await store.commitOperation({ ...scope, expectedStateRevision: 0 });
+  const counts = { wallet: 0, prove: 0, send: 0, witnesses: 0 };
+  let outcome = 'success';
+  const publicProvider = { queryContractState: async () => ({ data: {} }), queryZSwapAndContractState: async () => [null, {}] };
+  const dependencies = {
+    loadCheckedContract: async () => loaded,
+    resolveDeployment: async () => ({ networkId: profile.networkId, contractAddress: address, packageDigest, privateStateId: 'saved', accountId: 'account' }),
+    createPublicDataProvider: async () => publicProvider,
+    verifyDeployedIdentity: async () => {},
+    createWalletContext: async () => { counts.wallet++; return { accountId: 'account', close: async () => {} }; },
+    createPrivateStore: async () => store,
+    prepareWitnesses: async ({ initialPrivateState }) => { counts.witnesses++; return { witnesses: {}, initialPrivateState: structuredClone(initialPrivateState) }; },
+    createSdkProviders: async () => ({ publicDataProvider: { ...publicProvider } }),
+    prepareSdkCall: async ({ args }) => { assert.deepEqual(args, [18446744073709551615n, new Uint8Array([0, 255]), true, 42n]);
+      return { transaction: {}, recovery: { nextPrivateState: { secret: new Uint8Array([9]), counter: 1n } } }; },
+    sdkTransactionSteps: () => ({ prove: async (tx) => { counts.prove++; return tx; }, balance: async (tx) => tx,
+      sign: async (transaction) => ({ transaction, txId, serializedTransaction: new Uint8Array([1]) }),
+      submit: async () => { counts.send++; assert.equal((await store.read(scope)).state.counter, 0n); return txId; },
+      watch: async () => ({ status: outcome, txId }) }),
+  };
+  const options = { validatedBundle, profile, stateDirectory, contractAddress: address, entrypoint: 'set-VALUE', arguments: args,
+    deadlineEpochMs: Date.now() + 10000, operationId: 'call-1', dependencies };
+  return { options, dependencies, loaded, profile, store, scope, counts, stateDirectory, setOutcome: (v) => { outcome = v; } };
+}
+
+test('scalar call preserves all scalar types, commits only after success, and reuses saved identity', async (t) => {
+  const f = await fixture(t);
+  assert.equal((await call(f.options)).exitCode, 0);
+  assert.equal((await f.store.read(f.scope)).state.counter, 1n);
+  assert.equal((await f.store.read(f.scope)).revision, 2);
+  assert.equal(f.counts.send, 1);
+});
+
+for (const status of ['failure', 'pending', 'partial']) test(`call ${status} does not commit private state`, async (t) => {
+  const f = await fixture(t); f.setOutcome(status);
+  assert.equal((await call(f.options)).exitCode, status === 'failure' ? 6 : 7);
+  assert.equal((await f.store.read(f.scope)).state.counter, 0n);
+  if (status !== 'failure') {
+    await assert.rejects(call({ ...f.options, operationId: 'call-2' }), { code: 'MIDNIGHT-PRODUCT-RESERVED' });
+    await reconcileOperation({ stateDirectory: f.stateDirectory, operationId: 'call-1', privateStore: f.store,
+      deadlineEpochMs: Date.now() + 1000, watch: async () => ({ status: 'success', txId }) });
+    await reconcileOperation({ stateDirectory: f.stateDirectory, operationId: 'call-1', privateStore: f.store,
+      deadlineEpochMs: Date.now() + 1000, watch: async () => assert.fail('must not observe twice') });
+    assert.equal((await f.store.read(f.scope)).revision, 2);
+    assert.equal(f.counts.send, 1);
+  }
+});
+
+for (const bad of ['unknown', 'pure', 'witness-runtime', 'unsupported', 'count', 'type', 'raw-string', 'network', 'digest', 'keys', 'missing-package']) test(`reject ${bad} before private providers`, async (t) => {
+  const f = await fixture(t);
+  if (bad === 'unknown') f.options.entrypoint = 'setvalue';
+  if (['pure', 'witness-runtime', 'unsupported'].includes(bad)) f.loaded.circuits[0].class = bad;
+  if (bad === 'count') f.options.arguments = [];
+  if (bad === 'type') f.options.arguments = [u('18446744073709551616'), ...args.slice(1)];
+  if (bad === 'raw-string') f.options.arguments = ['1', ...args.slice(1)];
+  if (bad === 'network') f.options.network = 'devnet';
+  if (bad === 'digest') f.dependencies.resolveDeployment = async () => ({ packageDigest: 'x' });
+  if (bad === 'keys') f.dependencies.verifyDeployedIdentity = async () => fail('PACKAGE');
+  if (bad === 'missing-package') f.dependencies.loadCheckedContract = async () => fail('PACKAGE');
+  await assert.rejects(call(f.options));
+  assert.deepEqual(f.counts, { wallet: 0, prove: 0, send: 0, witnesses: 0 });
+});
+
+test('read returns complete typed public ledger and describe is offline without profile', async (t) => {
+  const f = await fixture(t);
+  for (const name of ['createPrivateStore', 'createWalletContext', 'prepareWitnesses', 'createSdkProviders'])
+    f.dependencies[name] = async () => assert.fail(`private provider ${name}`);
+  const result = await read(f.options);
+  assert.deepEqual(result.ledger.map((r) => r.value), args);
+  f.dependencies.createPublicDataProvider = async () => assert.fail('network in describe');
+  const metadata = await describe({ ...f.options, profile: undefined });
+  assert.equal(metadata.entries[0].compactName, 'set_value');
+  assert(!JSON.stringify(result).includes('secret'));
+});
+
+test('deployed verifier check uses exact emitted names and public SDK check', async (t) => {
+  const f = await fixture(t);
+  await mkdir(join(f.loaded.root, 'keys'));
+  await writeFile(join(f.loaded.root, 'keys/set_value.verifier'), new Uint8Array([1, 2]));
+  let called = false;
+  await verifyDeployedIdentity({ loaded: f.loaded, contractState: 'state', importModule: async () => ({
+    verifyContractState: (keys, state) => { called = true; assert.equal(state, 'state');
+      assert.deepEqual(keys, [['set_value', new Uint8Array([1, 2])]]); },
+  }) });
+  assert(called);
+  await assert.rejects(verifyDeployedIdentity({ loaded: f.loaded, contractState: 'wrong',
+    importModule: async () => ({ verifyContractState: () => { throw new Error('bad key'); } }) }), { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
+});
+
+async function proofFixture(t) {
+  const f = await fixture(t), scenariosFile = join(f.stateDirectory, 'scenarios.json');
+  const raw = { format: 'cabol-midnight-proof-scenarios', version: 1,
+    scenarios: [{ privateState: { secret: { kind: 'bytes', hex: '09' }, counter: u('0') },
+      calls: [{ entrypoint: 'SET-VALUE', arguments: args }, { entrypoint: 'set_value', arguments: args }] }] };
+  await writeFile(scenariosFile, JSON.stringify(raw));
+  const encrypted = [];
+  f.dependencies.createPrivateStore = async ({ stateDirectory, accountId }) => {
+    assert.equal(stateDirectory, join(f.stateDirectory, 'proof-evidence')); assert.equal(accountId, 'proof-check');
+    return { read: async () => ({ state: null }), stageRecovery: async (r) => encrypted.push(r) };
+  };
+  f.dependencies.createSdkProviders = async () => ({ proofProvider: { proveTx: async () => ({ serialize: () => new Uint8Array([6]) }) } });
+  f.dependencies.createProofSession = async ({ initialPrivateState }) => {
+    let count = initialPrivateState.counter;
+    return { prepare: async () => ({ private: { unprovenTx: {}, nextPrivateState: { counter: ++count } } }), accept: async () => {} };
+  };
+  return { ...f, raw, encrypted, scenariosFile, options: { ...f.options, scenariosFile } };
+}
+
+test('dry proof records opaque public evidence and encrypted input/proofs; application state is untouched', async (t) => {
+  const f = await proofFixture(t), before = await f.store.read(f.scope);
+  const result = await prove(f.options);
+  assert.equal(result.proofVerified, true); assert.equal(result.proofCount, 2);
+  assert.deepEqual(await f.store.read(f.scope), before);
+  assert.deepEqual(f.encrypted[0].recovery.scenarios, f.raw);
+  assert.equal(f.encrypted[0].recovery.proofs.length, 2);
+  const text = await readFile(join(f.stateDirectory, 'evidence', `${result.evidenceRef}.json`), 'utf8');
+  for (const secret of ['secret', 'counter', 'arguments', '18446744073709551615', 'digest']) assert(!text.includes(secret));
+});
+
+for (const bad of ['empty', 'no-calls', 'replay', 'proof', 'verification']) test(`dry ${bad} cannot attest success`, async (t) => {
+  const f = await proofFixture(t);
+  if (bad === 'empty') f.raw.scenarios = [];
+  if (bad === 'no-calls') f.raw.scenarios[0].calls = [];
+  await writeFile(f.scenariosFile, JSON.stringify(f.raw));
+  if (bad === 'replay') f.dependencies.createProofSession = async () => ({ prepare: async () => { throw new Error('private'); } });
+  if (bad === 'proof') f.dependencies.createSdkProviders = async () => ({ proofProvider: { proveTx: async () => { throw new Error('private'); } } });
+  if (bad === 'verification') f.dependencies.createProofSession = async () => ({ prepare: async () => ({ private: { unprovenTx: {} } }), accept: async () => { throw new Error('invalid proof'); } });
+  await assert.rejects(prove(f.options));
+  assert.equal(f.encrypted.length, 0);
+  await assert.rejects(readdir(join(f.stateDirectory, 'evidence')), { code: 'ENOENT' });
+});
+
+test('state-changing real witness is isolated and its actual replay state remains encrypted', async (t) => {
+  const f = await proofFixture(t);
+  const modulePath = join(f.stateDirectory, 'witness.mjs');
+  await writeFile(modulePath, 'export const version=1; export function counter(ctx) { ctx.privateState.counter++; return [ctx.privateState,ctx.privateState.counter]; }');
+  f.loaded.abi.witnessCallbacks = [{ sourceName: 'COUNTER', compactName: 'counter', arguments: [], returnType: 'Uint<64>' }];
+  const witnessConfigPath = join(f.stateDirectory, 'witness.json');
+  await writeFile(witnessConfigPath, JSON.stringify({ format: 'cabol-midnight-witness-config', version: 1,
+    callbacks: { counter: { kind: 'module', version: 1, modulePath, exportName: 'counter' } } }));
+  delete f.dependencies.prepareWitnesses;
+  f.dependencies.createProofSession = async ({ witnesses, initialPrivateState }) => {
+    let state = initialPrivateState;
+    return { prepare: async () => {
+      const [next, value] = witnesses.counter({ privateState: state });
+      assert.equal(value, state.counter + 1n);
+      return { private: { nextPrivateState: next, unprovenTx: {} } };
+    }, accept: async ({ prepared }) => { state = prepared.private.nextPrivateState; } };
+  };
+  const before = await f.store.read(f.scope);
+  await prove({ ...f.options, witnessConfigPath });
+  assert.deepEqual(await f.store.read(f.scope), before);
+  const replay = f.encrypted[0].recovery.executions[0];
+  assert.equal(replay.initialPrivateState.counter, 0n);
+  assert.equal(replay.calls[0].nextPrivateState.counter, 1n);
+  assert.equal(replay.calls[1].nextPrivateState.counter, 2n);
+});
