@@ -6,7 +6,7 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: assembled CLI/compiler/runtime; fixed snapshot providers, attachment recovery and local-only readiness; documentation and fresh reviews active",
+  "previousGoalTurn": "progress: D/E/F/H independent source review accepted; B3 and CTRL3 findings fixed with paired passing tests; fresh B/controller and G reviews active; acceptance driver implementation active",
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -21,7 +21,7 @@
       "status": "integrated-review-pending",
       "agent": "/root/implement_lifecycle",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-lifecycle-20261003",
-      "evidence": "Native board/scalar compile previously passed; canonical execution text fixed; local-only deployment readiness regression red then green at99a8d5d0f. Fresh Astra xhigh B review active; no final verdict yet."
+      "evidence": "B3 pad narrowing and non-string operator selector regressions reproduced at direct validation/publication/rehashed check, fixed in authored6bd52dac0 integrated12d6006aa. Focused lifecycle/CLI gate120s passes. Fresh B/controller4 review active."
     },
     "C": {
       "status": "review-accepted",
@@ -32,43 +32,43 @@
       "evidence": "Source name collisions rejected; uint width follow-up ACCEPT in REVIEW-D-C2-1; lossless scalar tests pass"
     },
     "D": {
-      "status": "integrated-review-pending",
+      "status": "review-accepted-install-live-pending",
       "agent": "/root/implement_runtime",
       "branch": "midnight/product-runtime-20261003",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-runtime-20261003",
       "workOrder": "lode/midnight-product-work-orders/D-runtime.json",
-      "evidence": "All four prior review blockers fixed; real OS lock/crash gates passed; bootstrapcc7ba49e0 integrateda4f53f07f. Latest minimal-environment runtime+ABI65/65 zero skips. Fresh review pending."
+      "evidence": "REVIEW-D-E-F-H-3 ACCEPT at e41915b33, closes SDK devnet network mapping. Independent runtime56 + F48 + E23 + H11 =138 tests, zero skips; actual composed SDK deployment/dry-ledger cross-network controls pass. Native/default closure and live proof/chain gates remain pending."
     },
     "E": {
-      "status": "review-accepted-followup-pending",
+      "status": "review-accepted-install-live-pending",
       "agent": "/root/implement_deploy",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-deploy-20261003",
-      "evidence": "REVIEW-E-F-1 accepts owned orchestration. Bound asset provider follow-up22/22, actualSDK offline deployment preparation1/1; final installed/live and snapshot composition review pending."
+      "evidence": "Owned deployment and snapshot composition ACCEPT in REVIEW-D-E-F-H-3; independently23/23 plus actual SDK provider/deployment preparation. No fresh real proof/submission qualification yet."
     },
     "F": {
-      "status": "integrated-review-pending",
+      "status": "review-accepted-install-live-pending",
       "agent": "/root/implement_contract_ops",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-contract-ops-20261003",
       "workOrder": "lode/midnight-product-work-orders/F-contract-operations.json",
-      "evidence": "EF02 snapshot and EF01 external attachment remediation authored; final46/46 zero skips includes actualSDK offline preparation after source asset removal, encrypted recovery/crash/restart/concurrency. Fresh independent re-review pending."
+      "evidence": "Snapshot provider, authenticated attachment bootstrap and devnet LedgerState mapping ACCEPT in REVIEW-D-E-F-H-3; independently48/48 zero skips, plus actual SDK/provider/ledger composition controls. Real proofs and chain cycles pending."
     },
     "G": {
-      "status": "implementing",
+      "status": "source-integrated-review-pending",
       "agent": "/root/implement_walkthrough",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-walkthrough-20261003",
       "workOrder": "lode/midnight-product-work-orders/G-walkthrough.json",
-      "evidence": "Aligned complete source/88/naming and SVG privacy explanation; four-step CLI replacement waits installed/live acceptance. Prior visual preview unavailable; no bypass."
+      "evidence": "Initial source/privacy/naming slice and G01/G02 corrections integrated e41915b33. Static12/12 passed; fresh REVIEW-G-2 active. Supported four-step replacement waits installed/proof/live gates; visual preview unavailable, no bypass."
     },
     "H": {
       "status": "source-integrated-build-pending",
       "agent": "/root/implement_installed",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-installed-20261003",
       "workOrder": "lode/midnight-product-work-orders/H-installed-runtime.json",
-      "evidence": "Pinned Node24.1 tests10/10 plus final loader ordering3/3. Earlier complete661pj closure native/SDK singleton/polling passed. Final split dependency build900s timed out under load83-93/~20GiB swap; owned children stopped. No final closure acceptance."
+      "evidence": "REVIEW-D-E-F-H-3 ACCEPT source at e41915b33; independently11/11 runner tests. Earlier661pj runtime native/SDK candidate accepted for offline tests only. Final split dependency build900s inconclusive under load83-93/~20GiBswap; default compiler/runtime closure and installed CLI pending. New isolated acceptance-driver lane active; no heavy/live execution there."
     }
   },
   "gates": {
-    "unit": "focused lane suites pass; B fresh review and composed final snapshot/attachment review pending",
+    "unit": "Focused lifecycle/CLI and new JSON regression matrix PASS after B3/CTRL3 fixes; D/E/F/H independently138/138 zero skips; B/controller4 and G2 reviews active; compatibility aggregate pending.",
     "install": "partial only: earlier runtime native/SDK closure passed; final compiler/runtime split closure and outside-checkout command gates pending",
     "replay": "not-run",
     "devnet": "not-run",
@@ -76,10 +76,11 @@
     "mainnet": "not-run"
   },
   "next": [
-    "complete fresh B and D/E/F/H/controller correctness reviews and fix verified blockers",
-    "schedule native dependency and installed compiler builds after host contention drops; serialize bounded gates",
-    "final aligned source compile/check plus actual local-prover replay and devnet/preprod cycles",
-    "replace walkthrough commands only after acceptance; exact requirement/evidence audit and final integration"
+    "finish fresh B/controller4 and G2 reviews; preserve exact raw verdicts and correct verified findings",
+    "implement and independently review installed/replay/devnet/preprod acceptance driver plus bounded Make gates",
+    "schedule final native/default Nix closures after host contention drops; no repeated inconclusive heavy runs",
+    "run final aligned board/scalar compile/check, real proof replay, installed CLI/devnet/preprod cycles",
+    "replace walkthrough manual commands after acceptance; exact109 requirement audit and final integration without push"
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -89,6 +90,7 @@
   ],
   "controller": {
     "status": "integrated-review-pending",
-    "evidence": "CLI dispatch and ordinary native lifecycle connected. Grammar14, scalar values8, emitter5, strict bridge13, profile11, source3 and strictJSON9 pass. CLI whole-deadline/cleanup gate passed before last minor edits. Nix/Make packaging at32c343736 parses; fullflakeeval90s timed out under contention, build/install pending."
-  }
+    "evidence": "CTRL3 reply identity and early compile JSON fixes committedab52936dc. Fourteen bridge, source3 and profile11 tests pass. Python CLI matrix passes valid pure compile/check + parse/missing-source/semantic/type/pin/output/invalid-option JSON, nonJSON compatibility, literal paths and whole-deadline cleanup. New Arg.parse_argv selection only explicit compile --json, legacy Arg.parse retained. Fresh source review active; installed Nix gates pending."
+  },
+  "sourceHead": "12d6006aa"
 }
