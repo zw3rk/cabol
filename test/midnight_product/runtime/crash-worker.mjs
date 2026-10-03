@@ -103,3 +103,24 @@ if (process.argv[2] === "lock") {
     },
   });
 }
+
+if (process.argv[2] === "reserve") {
+  const stateDirectory = process.argv[3];
+  try {
+    await createOperation({
+      stateDirectory,
+      operation: {
+        kind: "call",
+        networkId: "devnet",
+        accountId: "account",
+        privateStateId: "state",
+        contractAddress: "b".repeat(64),
+        packageDigest: "a".repeat(64),
+        expectedStateRevision: 0,
+      },
+    });
+    process.send({ status: "accepted" }, () => process.disconnect());
+  } catch (error) {
+    process.send({ status: error.code }, () => process.disconnect());
+  }
+}

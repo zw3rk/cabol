@@ -39,7 +39,12 @@ for (const phase of [
       new URL("./crash-worker.mjs", import.meta.url),
       ["worker", stateDirectory, phase],
       {
-        env: { PATH: process.env.PATH },
+        env: {
+          PATH: process.env.PATH,
+          ...(process.env.CABOL_TEST_LOCK_MODULE
+            ? { CABOL_TEST_LOCK_MODULE: process.env.CABOL_TEST_LOCK_MODULE }
+            : {}),
+        },
         stdio: ["ignore", "ignore", "pipe", "ipc"],
       },
     );
@@ -95,7 +100,12 @@ test("dead process lock owner cannot leave a permanent write lock", async (t) =>
     new URL("./crash-worker.mjs", import.meta.url),
     ["lock", stateDirectory],
     {
-      env: { PATH: process.env.PATH },
+      env: {
+        PATH: process.env.PATH,
+        ...(process.env.CABOL_TEST_LOCK_MODULE
+          ? { CABOL_TEST_LOCK_MODULE: process.env.CABOL_TEST_LOCK_MODULE }
+          : {}),
+      },
       stdio: ["ignore", "ignore", "pipe", "ipc"],
     },
   );

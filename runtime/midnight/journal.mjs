@@ -1,5 +1,14 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
-import { open, mkdir, readFile, rename, rm, readdir } from "node:fs/promises";
+import {
+  open,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  realpath,
+  lstat,
+} from "node:fs/promises";
+import { constants } from "node:fs";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { fail, identifier } from "./config.mjs";
@@ -27,70 +36,83 @@ export async function atomicJson({ path, value }) {
     await rm(tmp, { force: true });
   }
 }
-/** Filesystem Lamport bakery lock. Each invocation owns a unique record, so
- * crash cleanup never unlinks a successor's lock. Atomic rename publishes each
- * ticket; dead PIDs are ignored, while a live owner is never timed out/stolen. */
+/** Kernel-backed advisory lock on a permanent inode. There is no PID/age
+ * ownership heuristic: the OS releases the lock when the descriptor/process
+ * exits, and PID reuse cannot preserve it. Never unlink this lockfile.
+ * The runtime state directory must reside on a local filesystem with flock. */
 export async function withStateLock({
   stateDirectory,
   action,
   deadlineEpochMs = Date.now() + 10000,
 }) {
-  const root = join(stateDirectory, "operations", ".locks");
-  await mkdir(root, { recursive: true, mode: 0o700 });
-  const id = randomUUID(),
-    mine = join(root, `${id}.json`);
-  const live = (pid) => {
+  if (!Number.isSafeInteger(deadlineEpochMs)) fail("INPUT");
+  let file,
+    held = false,
+    flock;
+  try {
+    let path;
     try {
-      process.kill(pid, 0);
-      return true;
-    } catch (e) {
-      return e.code !== "ESRCH";
+      const { default: fsExt } = await import("fs-ext");
+      flock = (fd, mode) =>
+        new Promise((resolve, reject) => {
+          fsExt.flock(fd, mode, (error) => (error ? reject(error) : resolve()));
+        });
+      await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
+      const canonical = await realpath(stateDirectory);
+      const root = join(canonical, "operations");
+      await mkdir(root, { recursive: true, mode: 0o700 });
+      if (!(await lstat(root)).isDirectory()) fail("ENVIRONMENT");
+      path = join(root, ".mutation.lock");
+      file = await open(
+        path,
+        constants.O_CREAT | constants.O_RDWR | constants.O_NOFOLLOW,
+        0o600,
+      );
+      const info = await file.stat();
+      if (!info.isFile() || info.nlink !== 1) fail("ENVIRONMENT");
+    } catch {
+      fail("ENVIRONMENT");
     }
-  };
-  const readTickets = async () => {
-    const out = [];
-    for (const name of await readdir(root)) {
-      if (!name.endsWith(".json")) continue;
+    for (;;) {
+      if (Date.now() >= deadlineEpochMs) fail("RESERVED");
       try {
-        const x = JSON.parse(await readFile(join(root, name), "utf8"));
-        if (
-          !Number.isSafeInteger(x.pid) ||
-          x.pid < 1 ||
-          !Number.isSafeInteger(x.ticket) ||
-          x.ticket < 0
-        )
+        await flock(file.fd, "exnb");
+        held = true;
+        break;
+      } catch (error) {
+        if (!["EAGAIN", "EWOULDBLOCK", "EACCES"].includes(error.code))
           fail("ENVIRONMENT");
-        if (live(x.pid)) out.push({ ...x, id: name.slice(0, -5) });
-        else await rm(join(root, name), { force: true });
-      } catch (e) {
-        if (e.code !== "ENOENT") throw e;
+        await new Promise((resolve) =>
+          setTimeout(
+            resolve,
+            Math.min(15, Math.max(1, deadlineEpochMs - Date.now())),
+          ),
+        );
       }
     }
-    return out;
-  };
-  try {
-    await atomicJson({ path: mine, value: { pid: process.pid, ticket: 0 } });
-    const ticket =
-      Math.max(0, ...(await readTickets()).map((x) => x.ticket)) + 1;
-    if (!Number.isSafeInteger(ticket)) fail("ENVIRONMENT");
-    await atomicJson({ path: mine, value: { pid: process.pid, ticket } });
-    for (;;) {
-      const peers = (await readTickets()).filter((x) => x.id !== id);
+    // Fail closed if an external replacement moved the name while we waited.
+    try {
+      const current = await lstat(path),
+        opened = await file.stat();
       if (
-        !peers.some(
-          (x) =>
-            x.ticket === 0 ||
-            x.ticket < ticket ||
-            (x.ticket === ticket && x.id < id),
-        )
+        !current.isFile() ||
+        current.dev !== opened.dev ||
+        current.ino !== opened.ino ||
+        current.nlink !== 1
       )
-        break;
-      if (Date.now() >= deadlineEpochMs) fail("RESERVED");
-      await new Promise((r) => setTimeout(r, 15));
+        fail("ENVIRONMENT");
+    } catch {
+      fail("ENVIRONMENT");
     }
     return await action();
   } finally {
-    await rm(mine, { force: true });
+    if (file) {
+      try {
+        if (held) await flock(file.fd, "un");
+      } finally {
+        await file.close();
+      }
+    }
   }
 }
 const journalPath = (stateDirectory) =>
