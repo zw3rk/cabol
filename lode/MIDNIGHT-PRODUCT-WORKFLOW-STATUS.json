@@ -6,7 +6,14 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: native/compiler/unit/offline12/SDK6/replay18threeproofs and devnet42fiveconfirmedtxnineReadsPASS at capturedsource. PublicationfixfreshACCEPT72. ApprovedPIDfixtureexactfixintegrated168e+handoffb1, author74PASS; freshreviewinflight. PreprodreadonlysyncOOM134 beforefullsync/funding, no tx/completefundingreport, nodeabsent; defaultoffinstrumentation/sourceanalysis next. Originaltypechecker requirescleancombinednative/freshprerequisites, originaldirtuntouched. Heavycompat/legacy, finalqualifiedGrecipe, exact109audit andintegration pending.",
+  "previousGoalTurn": {
+    "classification": "progress",
+    "evidence": [
+      "approved PID fix independently accepted74/74",
+      "captured combined28b compiler build completed exit0",
+      "current committed original488 merged cleanly into candidate092113f; new compiler/source acceptance still required"
+    ]
+  },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -193,10 +200,12 @@
   },
   "capacityHold": {
     "condition": "schedule new heavy gates only when five-minute host load below recorded40 threshold; serialized controller builds",
-    "latestLoad": "22.64/26.66/54.99",
+    "latestLoad": "76.18/70.38/56.61 at2026-10-03 17:54:31 KST",
     "thresholdSource": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WORK-ORDER.md:59",
     "blockedGates": [
-      "next heavy gate when load rises above threshold"
+      "combined092 native build and focused source/compatibility gates",
+      "fresh combined-source installed prerequisite chain",
+      "actual preprod measurements until five-minute load below40"
     ],
     "sourceWorkStillProgressing": true,
     "claim": "No root-cause diagnosis for any timeout; no unrelated process signals."
@@ -463,10 +472,14 @@
     "next": "Source investigation and default-off instrumentation before measured fix; preserve readiness/CLI/test/deadlines."
   },
   "integrationPreparation": {
-    "report": "lode/midnight-product-work-orders/H-integration-analysis-result.json",
-    "originalTarget": "8d4e2a0dd",
+    "report": "lode/midnight-product-work-orders/H-integration-refresh-result.json",
+    "originalTarget": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+    "candidate": "092113f5654d14648ebf15025e4b826454df4118",
+    "trackedTreeMatchesCapturedCombination": true,
     "committedPathOverlap": 0,
-    "qualification": "Original type_checker.ml changes compiler fileset; qualify clean merged candidate with new native installedCLI and fresh prerequisite chain. Original dirtyparser/compactgen/tests stay outside committedcandidate; untouched."
+    "changedCompilerSourcePaths": 14,
+    "runtimeToolsUnchanged": true,
+    "qualification": "Current captured target changes parser, compact_gen and AdaBasic source fileset. Need new native compiler then exact fresh installed/offline/replay/devnet chain. Original untouched, untracked work preserved."
   },
   "combinedCompilerBuild": {
     "format": "cabol-midnight-combined-compiler-build",
@@ -484,5 +497,12 @@
       "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-first-pass.log",
       "sha256": "dc51607dfb39a427b2dc15b56388dd65aa9957d7632749d00a92e25dafcdda13"
     }
+  },
+  "combinedEvaluation": {
+    "candidate": "092113f5654d14648ebf15025e4b826454df4118",
+    "command": "env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=5s 30 nix eval --raw .#cabol.outPath",
+    "exitCode": 124,
+    "status": "inconclusive-timeout",
+    "scope": "Evaluation only, no new compiler output or build qualification. Do not infer a source/timeout cause. Further Nix work scheduled after capacity hold."
   }
 }
