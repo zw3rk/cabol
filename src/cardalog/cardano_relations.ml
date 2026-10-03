@@ -5,12 +5,24 @@ type relation_kind =
   | Tx_validity_lower
   | Tx_output
   | Tx_redeemer_int
+  | Tx_output_value
+  | Tx_output_lovelace
+  | Tx_input_value
+  | Tx_mint
+  | Sum_output_asset
+  | Sum_input_asset
 
 let relation_name = function
   | Tx_signatory -> "tx_signatory"
   | Tx_validity_lower -> "tx_validity_lower"
   | Tx_output -> "tx_output"
   | Tx_redeemer_int -> "tx_redeemer_int"
+  | Tx_output_value -> "tx_output_value"
+  | Tx_output_lovelace -> "tx_output_lovelace"
+  | Tx_input_value -> "tx_input_value"
+  | Tx_mint -> "tx_mint"
+  | Sum_output_asset -> "sum_output_asset"
+  | Sum_input_asset -> "sum_input_asset"
 
 type error = {
   code : string;
@@ -86,6 +98,17 @@ type limitations = {
   tx_validity_lower_fixture_row_identity : semantic_status;
   tx_output_fixture_row_identity : semantic_status;
   tx_redeemer_int_fixture_row_identity : semantic_status;
+  (* V-L (gap-closure 2026-10-03): the enumerated value relations
+     (tx_output_value, tx_output_lovelace, tx_input_value, tx_mint)
+     materialize fixture rows with the same typed Set semantics as
+     tx_output — duplicate identical tuples collapse with provenance. *)
+  enumerated_value_fixture_row_identity : semantic_status;
+  (* V-L: sum_output_asset / sum_input_asset are computed det relations:
+     the reference executor derives exactly one solution per ground key by
+     summing the corresponding enumeration table, with absent assets
+     totaling zero. The status records that this computed semantics is
+     implemented and validated, not fixture-materialized. *)
+  summed_asset_computed_semantics : semantic_status;
   (* The reference model materializes tx_output with SET semantics (declared
      multiplicity is Set; duplicate identical tuples collapse to one row and
      keep duplicate provenance). Since the S1 migration's distinct-pair sum
@@ -110,6 +133,10 @@ type t = {
   validity_lower : typed_external_relation;
   outputs : typed_external_relation;
   redeemer_int : typed_external_relation;
+  output_assets : typed_external_relation;
+  output_lovelace : typed_external_relation;
+  input_assets : typed_external_relation;
+  mint : typed_external_relation;
   limitations : limitations;
 }
 
@@ -118,6 +145,12 @@ type reserved_registry = {
   validity_lower : reserved_declaration option;
   output : reserved_declaration option;
   redeemer_int : reserved_declaration option;
+  output_value : reserved_declaration option;
+  output_lovelace : reserved_declaration option;
+  input_value : reserved_declaration option;
+  mint : reserved_declaration option;
+  sum_output : reserved_declaration option;
+  sum_input : reserved_declaration option;
   all : reserved_declaration list;
 }
 
@@ -143,6 +176,12 @@ let reserved_kind name =
   else if String.equal name "tx_validity_lower" then Some Tx_validity_lower
   else if String.equal name "tx_output" then Some Tx_output
   else if String.equal name "tx_redeemer_int" then Some Tx_redeemer_int
+  else if String.equal name "tx_output_value" then Some Tx_output_value
+  else if String.equal name "tx_output_lovelace" then Some Tx_output_lovelace
+  else if String.equal name "tx_input_value" then Some Tx_input_value
+  else if String.equal name "tx_mint" then Some Tx_mint
+  else if String.equal name "sum_output_asset" then Some Sum_output_asset
+  else if String.equal name "sum_input_asset" then Some Sum_input_asset
   else None
 
 let find_declarations program =
@@ -249,12 +288,53 @@ let expected_signature = function
       [ (Checked.Named "payment_key_hash", Checked.Out);
         (Checked.Integer, Checked.Out) ]
   | Tx_redeemer_int -> [ (Checked.Integer, Checked.Out) ]
+  | Tx_output_value ->
+      [ (Checked.Named "payment_key_hash", Checked.Out);
+        (Checked.Named "currency_symbol", Checked.Out);
+        (Checked.Named "token_name", Checked.Out);
+        (Checked.Integer, Checked.Out) ]
+  | Tx_output_lovelace ->
+      [ (Checked.Named "payment_key_hash", Checked.Out);
+        (Checked.Integer, Checked.Out) ]
+  | Tx_input_value ->
+      [ (Checked.Named "payment_key_hash", Checked.Out);
+        (Checked.Named "currency_symbol", Checked.Out);
+        (Checked.Named "token_name", Checked.Out);
+        (Checked.Integer, Checked.Out) ]
+  | Tx_mint ->
+      [ (Checked.Named "currency_symbol", Checked.Out);
+        (Checked.Named "token_name", Checked.Out);
+        (Checked.Integer, Checked.Out) ]
+  | Sum_output_asset ->
+      [ (Checked.Named "payment_key_hash", Checked.In);
+        (Checked.Named "currency_symbol", Checked.In);
+        (Checked.Named "token_name", Checked.In);
+        (Checked.Integer, Checked.Out) ]
+  | Sum_input_asset ->
+      [ (Checked.Named "payment_key_hash", Checked.In);
+        (Checked.Named "currency_symbol", Checked.In);
+        (Checked.Named "token_name", Checked.In);
+        (Checked.Integer, Checked.Out) ]
+
+let expected_determinism = function
+  | Tx_validity_lower | Tx_redeemer_int -> Checked.Semidet
+  | Tx_signatory | Tx_output
+  | Tx_output_value | Tx_output_lovelace | Tx_input_value | Tx_mint ->
+      Checked.Nondet
+  | Sum_output_asset | Sum_input_asset -> Checked.Det
 
 let validation_codes = function
   | Tx_signatory -> ("CLOG-E2503", "CLOG-E2504", "CLOG-E2505", "CLOG-E2506", "CLOG-E2507")
   | Tx_validity_lower -> ("CLOG-E2520", "CLOG-E2521", "CLOG-E2522", "CLOG-E2523", "CLOG-E2524")
   | Tx_output -> ("CLOG-E2530", "CLOG-E2531", "CLOG-E2532", "CLOG-E2533", "CLOG-E2534")
   | Tx_redeemer_int -> ("CLOG-E2540", "CLOG-E2541", "CLOG-E2542", "CLOG-E2543", "CLOG-E2544")
+  | Tx_output_value -> ("CLOG-E2550", "CLOG-E2551", "CLOG-E2552", "CLOG-E2553", "CLOG-E2554")
+  | Tx_output_lovelace ->
+      ("CLOG-E2556", "CLOG-E2557", "CLOG-E2558", "CLOG-E2559", "CLOG-E2560")
+  | Tx_input_value -> ("CLOG-E2562", "CLOG-E2563", "CLOG-E2564", "CLOG-E2565", "CLOG-E2566")
+  | Tx_mint -> ("CLOG-E2568", "CLOG-E2569", "CLOG-E2570", "CLOG-E2571", "CLOG-E2572")
+  | Sum_output_asset -> ("CLOG-E2574", "CLOG-E2575", "CLOG-E2576", "CLOG-E2577", "CLOG-E2578")
+  | Sum_input_asset -> ("CLOG-E2580", "CLOG-E2581", "CLOG-E2582", "CLOG-E2583", "CLOG-E2584")
 
 let validate_declaration kind (declaration : Checked.declaration) =
   match validate_source_consistency kind declaration with
@@ -287,21 +367,21 @@ let validate_declaration kind (declaration : Checked.declaration) =
               else if argument.mode <> expected_mode then
                 Some
                   (error mode_code argument.source.mode.span
-                     (Printf.sprintf "%s argument %d requires `out`"
-                        (relation_name kind) index))
+                     (Printf.sprintf "%s argument %d requires `%s`"
+                        (relation_name kind) index
+                        (Checked.string_of_mode expected_mode)))
               else arguments (index + 1) expected_rest checked_rest
           | _ -> Some (error arity_code source.name.span "reserved declaration arity is inconsistent")
         in
         match arguments 1 expected declaration.arguments with
         | Some argument_error -> Some argument_error
-        | None when declaration.determinism <>
-                         (match kind with
-                         | Tx_validity_lower | Tx_redeemer_int -> Checked.Semidet
-                         | Tx_signatory | Tx_output -> Checked.Nondet) ->
+        | None when declaration.determinism <> expected_determinism kind ->
             let expected_name =
-              match kind with
-              | Tx_validity_lower | Tx_redeemer_int -> "semidet"
-              | Tx_signatory | Tx_output -> "nondet"
+              match expected_determinism kind with
+              | Checked.Det -> "det"
+              | Checked.Semidet -> "semidet"
+              | Checked.Multi -> "multi"
+              | Checked.Nondet -> "nondet"
             in
             Some
               (error determinism_code source.determinism.span
@@ -350,6 +430,12 @@ let duplicate_code = function
   | Tx_signatory -> "CLOG-E2502"
   | Tx_validity_lower | Tx_output -> "CLOG-E2525"
   | Tx_redeemer_int -> "CLOG-E2545"
+  | Tx_output_value -> "CLOG-E2555"
+  | Tx_output_lovelace -> "CLOG-E2561"
+  | Tx_input_value -> "CLOG-E2567"
+  | Tx_mint -> "CLOG-E2573"
+  | Sum_output_asset -> "CLOG-E2579"
+  | Sum_input_asset -> "CLOG-E2585"
 
 let validate_registry (program : Checked.program) =
   match source_defines_reserved program with
@@ -393,12 +479,38 @@ let validate_registry (program : Checked.program) =
                 | None -> validate_all rest)
           in
           let* () = validate_all declarations in
+          (* V-L: a summed-asset relation is computed over its enumeration
+             table, so declaring it without that enumeration's exact
+             declaration is a located registry error, never a
+             silently-empty sum. *)
+          let* () =
+            match find Sum_output_asset, find Tx_output_value with
+            | Some sum, None ->
+                error "CLOG-E2586" sum.declaration.span
+                  "sum_output_asset requires the exact `tx_output_value` \
+                   declaration it sums over"
+            | _ -> Ok ()
+          in
+          let* () =
+            match find Sum_input_asset, find Tx_input_value with
+            | Some sum, None ->
+                error "CLOG-E2587" sum.declaration.span
+                  "sum_input_asset requires the exact `tx_input_value` \
+                   declaration it sums over"
+            | _ -> Ok ()
+          in
           Ok
             {
               signatory;
               validity_lower = find Tx_validity_lower;
               output = find Tx_output;
               redeemer_int = find Tx_redeemer_int;
+              output_value = find Tx_output_value;
+              output_lovelace = find Tx_output_lovelace;
+              input_value = find Tx_input_value;
+              mint = find Tx_mint;
+              sum_output = find Sum_output_asset;
+              sum_input = find Sum_input_asset;
               all = List.map (fun (kind, declaration) -> { kind; declaration }) declarations;
             }
 
@@ -416,6 +528,119 @@ let value_for value =
       type_name = "payment_key_hash";
       atom = Cabol_kernel.Types.Pub_key_hash.to_string value;
     }
+
+(* V-L (gap-closure 2026-10-03) value-relation fixtures. An asset row is
+   (party, currency_symbol, token_name, quantity); a mint row is
+   (currency_symbol, token_name, quantity) with negative quantities meaning
+   burns. Malformed asset structure fails the analyze step (CLOG-E2513):
+   the fail-closed law makes a broken fixture a located check error, never
+   a silently-enumerable wrong row. Lovelace is not an asset row — it has
+   the dedicated tx_output/tx_output_lovelace relations. *)
+let policy_id_hex_error name =
+  Printf.sprintf
+    "%s fixture currency symbol must be exactly 56 hexadecimal characters \
+     (28 bytes)" name
+
+let token_name_hex_error name =
+  Printf.sprintf
+    "%s fixture token name must be 0-64 hexadecimal characters (0-32 bytes)"
+    name
+
+let validate_hex ~span ~relation_name ~kind value =
+  let length = String.length value in
+  let exact =
+    match kind with
+    | `Policy_id -> length = 56
+    | `Token_name -> length <= 64 && length mod 2 = 0
+  in
+  let message =
+    match kind with
+    | `Policy_id -> policy_id_hex_error relation_name
+    | `Token_name -> token_name_hex_error relation_name
+  in
+  if exact && String.for_all Checked.is_hex_digit value then Ok ()
+  else error "CLOG-E2513" span message
+
+(* Quoted currency_symbol/token_name literals are hex spellings of bytes,
+   and the checked/execution literal paths decode them; the fixture rows
+   must canonicalize to the same decoded bytes so a quoted-literal join
+   matches the fixture row exactly (atoms stay the opaque-atom contract). *)
+let decode_asset_atom kind text =
+  match kind with
+  | `Policy_id -> Checked.decode_hex_nominal_literal "currency_symbol" text
+  | `Token_name -> Checked.decode_hex_nominal_literal "token_name" text
+
+let asset_fixture_tuple kind (party, currency_symbol, token_name, quantity) =
+  let name = relation_name kind in
+  let* () =
+    validate_hex ~span:default_span ~relation_name:name ~kind:`Policy_id
+      currency_symbol
+  in
+  let* () =
+    validate_hex ~span:default_span ~relation_name:name ~kind:`Token_name
+      token_name
+  in
+  let* policy =
+    match decode_asset_atom `Policy_id currency_symbol with
+    | Ok policy -> Ok policy
+    | Error message -> error "CLOG-E2513" default_span message
+  in
+  let* token =
+    match decode_asset_atom `Token_name token_name with
+    | Ok token -> Ok token
+    | Error message -> error "CLOG-E2513" default_span message
+  in
+  Ok
+    [
+      value_for party;
+      Fact_catalog.Named { type_name = "currency_symbol"; atom = policy };
+      Fact_catalog.Named { type_name = "token_name"; atom = token };
+      Fact_catalog.Integer quantity;
+    ]
+
+let mint_fixture_tuple (currency_symbol, token_name, quantity) =
+  let* () =
+    validate_hex ~span:default_span ~relation_name:"tx_mint" ~kind:`Policy_id
+      currency_symbol
+  in
+  let* () =
+    validate_hex ~span:default_span ~relation_name:"tx_mint" ~kind:`Token_name
+      token_name
+  in
+  let* policy =
+    match decode_asset_atom `Policy_id currency_symbol with
+    | Ok policy -> Ok policy
+    | Error message -> error "CLOG-E2513" default_span message
+  in
+  let* token =
+    match decode_asset_atom `Token_name token_name with
+    | Ok token -> Ok token
+    | Error message -> error "CLOG-E2513" default_span message
+  in
+  Ok
+    [
+      Fact_catalog.Named { type_name = "currency_symbol"; atom = policy };
+      Fact_catalog.Named { type_name = "token_name"; atom = token };
+      Fact_catalog.Integer quantity;
+    ]
+
+let asset_fixture_rows kind fixtures =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | fixture :: rest ->
+        let* tuple = asset_fixture_tuple kind fixture in
+        loop (tuple :: acc) rest
+  in
+  loop [] fixtures
+
+let mint_fixture_rows fixtures =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | fixture :: rest ->
+        let* tuple = mint_fixture_tuple fixture in
+        loop (tuple :: acc) rest
+  in
+  loop [] fixtures
 
 let external_id kind index value =
   Printf.sprintf "external:%s:index=%s:value=%s" (relation_name kind)
@@ -548,7 +773,7 @@ let planner_predicate (planner : Planner.t) kind span =
         (Printf.sprintf "planner did not produce `%s`" (relation_name kind))
 
 let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
-    ?redeemer_int checked_program =
+    ?redeemer_int ?output_assets ?input_assets ?mint checked_program =
           let* registry = validate_registry checked_program in
           let* () =
             match validity_lower, registry.validity_lower with
@@ -558,9 +783,9 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                   "provided tx_validity_lower fixture has no exact declaration"
           in
           let* () =
-            match outputs, registry.output with
-            | None, _ | Some _, Some _ -> Ok ()
-            | Some _, None ->
+            match outputs, registry.output, registry.output_lovelace with
+            | None, _, _ | Some _, Some _, _ | Some _, _, Some _ -> Ok ()
+            | Some _, None, None ->
                 error "CLOG-E2512" (declaration_span checked_program)
                   "provided tx_output fixture has no exact declaration"
           in
@@ -570,6 +795,27 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
             | Some _, None ->
                 error "CLOG-E2546" (declaration_span checked_program)
                   "provided tx_redeemer_int fixture has no exact declaration"
+          in
+          let* () =
+            match output_assets, registry.output_value with
+            | None, _ | Some _, Some _ -> Ok ()
+            | Some _, None ->
+                error "CLOG-E2512" (declaration_span checked_program)
+                  "provided tx_output_value fixture has no exact declaration"
+          in
+          let* () =
+            match input_assets, registry.input_value with
+            | None, _ | Some _, Some _ -> Ok ()
+            | Some _, None ->
+                error "CLOG-E2512" (declaration_span checked_program)
+                  "provided tx_input_value fixture has no exact declaration"
+          in
+          let* () =
+            match mint, registry.mint with
+            | None, _ | Some _, Some _ -> Ok ()
+            | Some _, None ->
+                error "CLOG-E2512" (declaration_span checked_program)
+                  "provided tx_mint fixture has no exact declaration"
           in
           let* planner =
             match Planner.plan ~bounds checked_program with
@@ -615,24 +861,97 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                            recursion = Planner.Acyclic;
                            declaration_span = registry.signatory.declaration.span }
           in
+          let* output_value_plan =
+            match registry.output_value with
+            | Some declaration ->
+                planner_predicate planner Tx_output_value declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_output_value;
+                           determinism = Checked.Nondet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          let* output_lovelace_plan =
+            match registry.output_lovelace with
+            | Some declaration ->
+                planner_predicate planner Tx_output_lovelace declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_output_lovelace;
+                           determinism = Checked.Nondet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          let* input_value_plan =
+            match registry.input_value with
+            | Some declaration ->
+                planner_predicate planner Tx_input_value declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_input_value;
+                           determinism = Checked.Nondet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          let* mint_plan =
+            match registry.mint with
+            | Some declaration ->
+                planner_predicate planner Tx_mint declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_mint;
+                           determinism = Checked.Nondet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
           let validity_values =
             match validity_lower with
             | None -> []
             | Some value -> [ [ Fact_catalog.Integer value ] ]
           in
           let output_values =
-            match outputs with
-            | None -> []
-            | Some values ->
+            match outputs, registry.output with
+            | Some values, Some _ ->
                 List.map
                   (fun (payment_key_hash, amount) ->
                     [ value_for payment_key_hash; Fact_catalog.Integer amount ])
                   values
+            | _ -> []
           in
           let redeemer_int_values =
             match redeemer_int with
             | None -> []
             | Some value -> [ [ Fact_catalog.Integer value ] ]
+          in
+          (* tx_output_lovelace shares the tx_output ledger fixture: it is
+             the explicitly lovelace-named view of the same outputs. *)
+          let output_lovelace_values =
+            match outputs, registry.output_lovelace with
+            | Some values, Some _ ->
+                List.map
+                  (fun (payment_key_hash, amount) ->
+                    [ value_for payment_key_hash; Fact_catalog.Integer amount ])
+                  values
+            | _ -> []
+          in
+          let* output_asset_values =
+            asset_fixture_rows Tx_output_value
+              (match registry.output_value, output_assets with
+               | Some _, Some fixtures -> fixtures
+               | _ -> [])
+          in
+          let* input_asset_values =
+            asset_fixture_rows Tx_input_value
+              (match registry.input_value, input_assets with
+               | Some _, Some fixtures -> fixtures
+               | _ -> [])
+          in
+          let* mint_values =
+            mint_fixture_rows
+              (match registry.mint, mint with
+               | Some _, Some fixtures -> fixtures
+               | _ -> [])
           in
           let* validity_lower =
             match registry.validity_lower with
@@ -657,6 +976,38 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                   ~kind:Tx_redeemer_int ~finite_bound:redeemer_int_plan.finite_bound
                   redeemer_int_values
           in
+          let* output_assets =
+            match registry.output_value with
+            | None -> Ok (empty_typed_external_relation Tx_output_value Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_output_value
+                  ~finite_bound:output_value_plan.finite_bound output_asset_values
+          in
+          let* output_lovelace =
+            match registry.output_lovelace with
+            | None -> Ok (empty_typed_external_relation Tx_output_lovelace Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_output_lovelace
+                  ~finite_bound:output_lovelace_plan.finite_bound
+                  output_lovelace_values
+          in
+          let* input_assets =
+            match registry.input_value with
+            | None -> Ok (empty_typed_external_relation Tx_input_value Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_input_value
+                  ~finite_bound:input_value_plan.finite_bound input_asset_values
+          in
+          let* mint =
+            match registry.mint with
+            | None -> Ok (empty_typed_external_relation Tx_mint Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_mint ~finite_bound:mint_plan.finite_bound mint_values
+          in
           Ok
             {
               checked_program;
@@ -668,12 +1019,18 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
               validity_lower;
               outputs;
               redeemer_int;
+              output_assets;
+              output_lovelace;
+              input_assets;
+              mint;
               limitations =
                 {
                   tx_signatory_fixture_row_identity = Supported;
                   tx_validity_lower_fixture_row_identity = Supported;
                   tx_output_fixture_row_identity = Supported;
                   tx_redeemer_int_fixture_row_identity = Supported;
+                  enumerated_value_fixture_row_identity = Supported;
+                  summed_asset_computed_semantics = Supported;
                   (* S1: the shared residual paid-value walk now dedups
                      byte-identical outputs (PEqualsData seen-list), matching
                      this model Set semantics. *)
@@ -687,11 +1044,12 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
             }
 
 let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
-    ?validity_lower ?outputs ?redeemer_int source =
+    ?validity_lower ?outputs ?redeemer_int ?output_assets ?input_assets ?mint
+    source =
   match Cardalog_public_private.current () with
   | Some context ->
       analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
-        ?redeemer_int context.checked
+        ?redeemer_int ?output_assets ?input_assets ?mint context.checked
   | None -> (
       match Syntax.parse ~filename source with
       | Error parse_error ->
@@ -710,7 +1068,7 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
                 error checked_error.code checked_error.span checked_error.message
           in
           analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
-            ?redeemer_int checked_program)
+            ?redeemer_int ?output_assets ?input_assets ?mint checked_program)
 
 let ordered_raw ~span ~name ~source_occurrence_count entries =
   let entries = List.sort (fun (left, _) (right, _) -> Z.compare left right) entries in
@@ -745,7 +1103,21 @@ let typed_tuple_matches kind = function
   | [ Fact_catalog.Integer _ ] when kind = Tx_validity_lower -> true
   | [ Fact_catalog.Integer _ ] when kind = Tx_redeemer_int -> true
   | [ Fact_catalog.Named { type_name; _ }; Fact_catalog.Integer _ ]
-    when kind = Tx_output -> String.equal type_name "payment_key_hash"
+    when kind = Tx_output || kind = Tx_output_lovelace ->
+      String.equal type_name "payment_key_hash"
+  | [ Fact_catalog.Named { type_name = pkh; _ };
+      Fact_catalog.Named { type_name = cs; _ };
+      Fact_catalog.Named { type_name = tn; _ };
+      Fact_catalog.Integer _ ]
+    when kind = Tx_output_value || kind = Tx_input_value ->
+      String.equal pkh "payment_key_hash"
+      && String.equal cs "currency_symbol"
+      && String.equal tn "token_name"
+  | [ Fact_catalog.Named { type_name = cs; _ };
+      Fact_catalog.Named { type_name = tn; _ };
+      Fact_catalog.Integer _ ]
+    when kind = Tx_mint ->
+      String.equal cs "currency_symbol" && String.equal tn "token_name"
   | _ -> false
 
 let validate_external_tables analysis =
@@ -900,7 +1272,56 @@ let validate_external_tables analysis =
       analysis.validity_lower
   in
   let* () = validate_typed Tx_output registry.output analysis.outputs in
-  validate_typed Tx_redeemer_int registry.redeemer_int analysis.redeemer_int
+  let* () =
+    validate_typed Tx_redeemer_int registry.redeemer_int analysis.redeemer_int
+  in
+  let* () =
+    validate_typed Tx_output_value registry.output_value analysis.output_assets
+  in
+  let* () =
+    validate_typed Tx_output_lovelace registry.output_lovelace
+      analysis.output_lovelace
+  in
+  let* () =
+    validate_typed Tx_input_value registry.input_value analysis.input_assets
+  in
+  let* () = validate_typed Tx_mint registry.mint analysis.mint in
+  (* V-L: the mint field is an on-chain map keyed by (currency symbol,
+     token name); a fixture carrying the same key twice with different
+     quantities is malformed value structure and fails closed. *)
+  let* () =
+    match registry.mint with
+    | None -> Ok ()
+    | Some reserved -> (
+        let rec find_duplicate seen = function
+          | [] -> Ok ()
+          | (row : typed_external_row) :: rest -> (
+              (* validate_typed above admitted only well-typed 3-tuples. *)
+              match row.values with
+              | [ cs; tn; _ ] -> (
+                  let key = (cs, tn) in
+                  match
+                    List.find_opt (fun (seen_key, _) -> seen_key = key) seen
+                  with
+                  | Some (_, retained_row_id) ->
+                      error "CLOG-E2588" reserved.declaration.span
+                        (Printf.sprintf
+                           "tx_mint fixture repeats asset key %s (retained row %s)"
+                           (Fact_catalog.string_of_tuple [ cs; tn ])
+                           retained_row_id)
+                  | None ->
+                      find_duplicate ((key, row.id) :: seen) rest)
+              | _ ->
+                  (* Unreachable after validate_typed (well-typed 3-tuples
+                     only); carries its own code from this lane's open
+                     E2586..E2588 block so E2619 keeps meaning the
+                     aggregate-certified-subset rejection. *)
+                  error "CLOG-E2589" reserved.declaration.span
+                    "tx_mint table row lost its validated tuple shape")
+        in
+        find_duplicate [] analysis.mint.rows)
+  in
+  Ok ()
 
 let status_name = function Supported -> "Supported" | Deferred -> "Deferred"
 
@@ -991,6 +1412,15 @@ let explain relation =
          (status_name relation.limitations.tx_output_residual_sum_multiplicity);
        Printf.sprintf "limitation tx_redeemer_int_fixture_row_identity=%s"
          (status_name relation.limitations.tx_redeemer_int_fixture_row_identity);
+       Printf.sprintf "limitation enumerated_value_fixture_row_identity=%s \
+                       (tx_output_value, tx_output_lovelace, tx_input_value, \
+                       tx_mint share the typed Set fixture semantics)"
+         (status_name relation.limitations.enumerated_value_fixture_row_identity);
+       Printf.sprintf "limitation summed_asset_computed_semantics=%s \
+                       (sum_output_asset/sum_input_asset derive exactly one \
+                       det solution per ground key by summing their \
+                       enumeration table; absent assets total zero)"
+         (status_name relation.limitations.summed_asset_computed_semantics);
        Printf.sprintf "limitation duplicate_rule_derivation_analysis=%s"
          (status_name relation.limitations.duplicate_rule_derivation_analysis);
        Printf.sprintf "limitation script_context_data_decoding=%s"
@@ -1016,6 +1446,26 @@ let explain relation =
         (List.find_opt
            (fun (r : reserved_declaration) -> r.kind = Tx_redeemer_int)
            relation.reserved_relations))
-        relation.redeemer_int)
+        relation.redeemer_int
+    @ typed_explain Tx_output_value (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_output_value)
+           relation.reserved_relations))
+        relation.output_assets
+    @ typed_explain Tx_output_lovelace (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_output_lovelace)
+           relation.reserved_relations))
+        relation.output_lovelace
+    @ typed_explain Tx_input_value (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_input_value)
+           relation.reserved_relations))
+        relation.input_assets
+    @ typed_explain Tx_mint (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_mint)
+           relation.reserved_relations))
+        relation.mint)
 
 let string_of_error = format_error

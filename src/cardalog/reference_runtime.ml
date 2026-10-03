@@ -250,7 +250,7 @@ let typed_external_rows declaration
   in
   loop [] external_relation.rows
 
-let relation_for declaration catalog external_table =
+let relation_for declaration catalog external_table computed =
   let* rows = source_rows declaration catalog in
   let* external_values =
     match external_table with
@@ -260,7 +260,27 @@ let relation_for declaration catalog external_table =
     | Some (Cardano_relations.Typed_table external_relation) ->
         typed_external_rows declaration external_relation
   in
-  Ok { declaration; rows = rows @ external_values }
+  Ok { declaration; rows = rows @ external_values; computed }
+
+(* V-L (gap-closure 2026-10-03): the summed-asset relations are computed
+   over their enumeration tables. A sum declaration reaches this only after
+   Cardano_relations.validate_external_tables confirmed the matching
+   enumeration declaration exists; the None arm here is the fail-closed
+   backstop for direct callers that bypassed that seam. *)
+let computed_for declaration (cardano : Cardano_relations.t) =
+  let reserved name =
+    List.exists
+      (fun (reserved : Cardano_relations.reserved_declaration) ->
+        String.equal reserved.declaration.name name)
+      cardano.reserved_relations
+  in
+  match declaration.Checked.name with
+  | "sum_output_asset" when reserved "tx_output_value" ->
+      Some (Computed_sum_assets "tx_output_value")
+  | "sum_input_asset" when reserved "tx_input_value" ->
+      Some (Computed_sum_assets "tx_input_value")
+  | "sum_output_asset" | "sum_input_asset" -> None
+  | _ -> None
 
 let build_relations cardano =
   let catalogs = cardano.Cardano_relations.planner.Planner.catalog.predicates in
@@ -286,6 +306,14 @@ let build_relations cardano =
       Some (Cardano_relations.Typed_table cardano.outputs)
     else if String.equal name "tx_redeemer_int" && declaration_is_reserved name then
       Some (Cardano_relations.Typed_table cardano.redeemer_int)
+    else if String.equal name "tx_output_value" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.output_assets)
+    else if String.equal name "tx_output_lovelace" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.output_lovelace)
+    else if String.equal name "tx_input_value" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.input_assets)
+    else if String.equal name "tx_mint" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.mint)
     else None
   in
   let rec loop acc = function
@@ -297,7 +325,9 @@ let build_relations cardano =
               (Printf.sprintf "missing extensional catalog for `%s`" declaration.name)
         | Some catalog ->
             let* relation =
-              relation_for declaration catalog (table_for_name declaration.name)
+              relation_for declaration catalog
+                (table_for_name declaration.name)
+                (computed_for declaration cardano)
             in
             loop (relation :: acc) rest)
   in
@@ -338,10 +368,10 @@ let literal_value (term : Checked.term) =
   | Checked.String, Syntax.String_literal value -> Ok (Fact_catalog.String value)
   | Checked.Named type_name, Syntax.Atom atom ->
       Ok (Fact_catalog.Named { type_name; atom })
-  | Checked.Named "payment_key_hash", Syntax.String_literal hex -> (
-      match Checked.decode_payment_key_hash_literal hex with
-      | Ok atom ->
-          Ok (Fact_catalog.Named { type_name = "payment_key_hash"; atom })
+  | Checked.Named type_name, Syntax.String_literal hex
+    when Checked.nominal_accepts_hex_literal type_name -> (
+      match Checked.decode_hex_nominal_literal type_name hex with
+      | Ok atom -> Ok (Fact_catalog.Named { type_name; atom })
       | Error msg -> error "CLOG-E2613" term.span msg)
   | _ ->
       error "CLOG-E2613" term.span
@@ -523,6 +553,102 @@ let head_value substitution (term : Checked.term) =
   | Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Atom _
   | Syntax.Compound _ -> literal_value term
 
+(* V-L (gap-closure 2026-10-03): a computed summed-asset relation is
+   evaluated at call time. Its ground In key selects rows of the enumeration
+   relation; the single solution carries the summed quantity as the Out
+   value, so an absent asset totals zero (a zero-match sum is still exactly
+   one det solution). The synthetic row's provenance is [Computed_sum]: it
+   is derived evidence, never a fixture or source fact. *)
+let computed_sum_rows relations (relation : relation) (goal : Checked.goal)
+    substitution =
+  let* enumeration_name =
+    match relation.computed with
+    | Some (Computed_sum_assets enumeration) -> Ok enumeration
+    | None ->
+        error "CLOG-E2617" goal.span
+          (Printf.sprintf "`%s` is not a computed relation" relation.declaration.name)
+  in
+  let* enumeration =
+    match declaration_for_relation relations enumeration_name with
+    | Some enumeration -> Ok enumeration
+    | None ->
+        error "CLOG-E2614" goal.span
+          (Printf.sprintf
+             "computed sum relation `%s` refers to unknown enumeration `%s`"
+             relation.declaration.name enumeration_name)
+  in
+  let rec in_key arguments terms acc =
+    match (arguments, terms) with
+    | [], [] -> Ok (List.rev acc)
+    | (argument : Checked.declaration_argument) :: arguments,
+      (term : Checked.term) :: terms ->
+        if argument.typ <> term.typ then
+          error "CLOG-E2612" term.span
+            "checked goal term type does not match its declared relation column"
+        else (
+          match argument.mode with
+          | Checked.Out -> in_key arguments terms acc
+          | Checked.In -> (
+              let* value =
+                match term.source with
+                | Syntax.Variable name -> (
+                    match find_binding name substitution with
+                    | Some (_, value) -> Ok value
+                    | None ->
+                        error "CLOG-E2611" term.span
+                          (Printf.sprintf "scheduled input variable `%s` is not bound" name))
+                | Syntax.Integer_literal _ | Syntax.String_literal _ | Syntax.Atom _ ->
+                    literal_value term
+                | Syntax.Compound _ ->
+                    error "CLOG-E2604" term.span "Compound terms are unsupported"
+              in
+              in_key arguments terms (value :: acc)))
+    | [], _ :: _ | _ :: _, [] ->
+        error "CLOG-E2612" goal.span "checked goal has inconsistent arity"
+  in
+  let* key = in_key relation.declaration.arguments goal.atom.arguments [] in
+  let key_width = List.length key in
+  let rec walk total = function
+    | [] -> Ok total
+    | (row : row) :: rest ->
+        let* () =
+          validate_tuple enumeration.declaration goal.span "enumeration row"
+            row.values
+        in
+        if List.length row.values <> key_width + 1 then
+          error "CLOG-E2617" goal.span
+            (Printf.sprintf
+               "enumeration `%s` row shape does not match the summed key of `%s`"
+               enumeration_name relation.declaration.name)
+        else
+          match List.rev row.values with
+          | Fact_catalog.Integer quantity :: prefix_rev ->
+              if tuple_equal (List.rev prefix_rev) key then
+                walk (Z.add total quantity) rest
+              else walk total rest
+          | _ ->
+              error "CLOG-E2617" goal.span
+                (Printf.sprintf
+                   "enumeration `%s` quantity column is not a tagged Integer"
+                   enumeration_name)
+  in
+  let* total = walk Z.zero enumeration.rows in
+  let name = relation.declaration.name in
+  let values = key @ [ Fact_catalog.Integer total ] in
+  let computed_row : row =
+    { id =
+        Printf.sprintf "computed:%s:key=%s:total=%s" name
+          (Fact_catalog.string_of_tuple key) (Z.to_string total);
+      predicate = name;
+      values;
+      proof =
+        Computed_sum
+          { relation = name; enumeration = enumeration_name; key; total };
+      discarded_derivations = [];
+    }
+  in
+  Ok [ computed_row ]
+
 let execute_rule analysis relations (rule : Planner.rule_plan) =
   let* head_relation =
     match declaration_for_relation relations rule.head.predicate with
@@ -658,6 +784,12 @@ let execute_rule analysis relations (rule : Planner.rule_plan) =
                       states_for ((substitution, witness :: witnesses) :: acc)
                         comparisons remaining
                   else
+                    let* candidate_rows =
+                      match relation.computed with
+                      | Some _ ->
+                          computed_sum_rows relations relation goal.goal substitution
+                      | None -> Ok relation.rows
+                    in
                     let rec rows_for matches = function
                       | [] -> Ok (List.rev matches)
                       | (row : row) :: rows ->
@@ -665,27 +797,27 @@ let execute_rule analysis relations (rule : Planner.rule_plan) =
                             unify_goal relation.declaration goal.goal row substitution
                           in
                           (match unified with
-                          | None -> rows_for matches rows
-                          | Some substitution ->
-                              let* () =
-                                ensure_binding_state goal.goal.span "after goal"
-                                  goal.binding_after substitution
-                              in
-                              let witness =
-                                {
-                                  scheduled_index;
-                                  source_index = goal.source_index;
-                                  goal_span = goal.goal.span;
-                                  predicate = goal.goal.atom.predicate;
-                                  row_id = row.id;
-                                  proof = row.proof;
-                                  count_observation = None;
-                                  comparison_observation = None;
-                                }
-                              in
-                              rows_for ((substitution, witness :: witnesses) :: matches) rows)
+                           | None -> rows_for matches rows
+                           | Some substitution ->
+                               let* () =
+                                 ensure_binding_state goal.goal.span "after goal"
+                                   goal.binding_after substitution
+                               in
+                               let witness =
+                                 {
+                                   scheduled_index;
+                                   source_index = goal.source_index;
+                                   goal_span = goal.goal.span;
+                                   predicate = goal.goal.atom.predicate;
+                                   row_id = row.id;
+                                   proof = row.proof;
+                                   count_observation = None;
+                                   comparison_observation = None;
+                                 }
+                               in
+                               rows_for ((substitution, witness :: witnesses) :: matches) rows)
                     in
-                    let* matched = rows_for [] relation.rows in
+                    let* matched = rows_for [] candidate_rows in
                     states_for (List.rev_append matched acc) comparisons remaining
         in
         let* next, goal_comparisons = states_for [] [] states in
@@ -788,7 +920,8 @@ let proof_derivation_identity = function
       Some
         ("rule-span=" ^ Syntax.string_of_span rule_span ^ ":inputs="
        ^ String.concat "," (List.map (fun goal -> goal.row_id) goals))
-  | Source_fact _ | External_signatory _ | External_typed _ | Negative_absence _ -> None
+  | Source_fact _ | External_signatory _ | External_typed _ | Negative_absence _
+  | Computed_sum _ -> None
 
 let update_relation name update relations =
   let rec loop before = function

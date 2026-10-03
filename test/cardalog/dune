@@ -53,6 +53,14 @@
        (modules test_cardano_relations)
        (package cabol))
 
+; V-L (gap-closure 2026-10-03): bounded value relations — enumerated
+; external tables and computed det summed-asset relations.
+(test
+       (name test_value_relations)
+       (libraries cabol.cardalog ounit2 str zarith)
+       (modules test_value_relations)
+       (package cabol))
+
 (test
        (name test_c4g_extensional)
        (libraries cabol.cardalog ounit2 str)

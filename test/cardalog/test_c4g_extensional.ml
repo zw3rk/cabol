@@ -278,10 +278,10 @@ let test_reference_lookup_and_typed_proof _ =
               assert_equal "tx_output" relation;
               assert_bool "typed fixture index is retained" (Z.geq fixture_index Z.zero)
           | E.Source_fact _ | E.External_signatory _ | E.Negative_absence _
-          | E.Rule_application _ ->
+          | E.Rule_application _ | E.Computed_sum _ ->
               assert_failure "typed consumer lost external provenance")
       | E.Source_fact _ | E.External_signatory _ | E.External_typed _
-      | E.Negative_absence _ | E.Rule_application _ ->
+      | E.Negative_absence _ | E.Rule_application _ | E.Computed_sum _ ->
           assert_failure "copied row is not a one-goal rule derivation")
     copied.E.rows;
   let lower =
@@ -301,7 +301,7 @@ let test_reference_lookup_and_typed_proof _ =
           assert_equal "tx_validity_lower" relation;
           assert_equal ~printer:Z.to_string Z.zero fixture_index
       | E.Source_fact _ | E.External_signatory _ | E.Negative_absence _
-      | E.Rule_application _ ->
+      | E.Rule_application _ | E.Computed_sum _ ->
           assert_failure "validity consumer lost external provenance")
   | _ -> assert_failure "validity consumer is not a one-goal derivation")
 

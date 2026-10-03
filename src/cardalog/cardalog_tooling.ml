@@ -335,6 +335,11 @@ let rec proof_json (proof : Reference_types.proof) =
       obj [ field "kind" (str "rule_application"); field "predicate" (str predicate);
             field "rule_span" (span_json rule_span);
             field "goals" (list (List.map goal_witness_json goals)) ]
+  | Computed_sum { relation; enumeration; key; total } ->
+      obj [ field "kind" (str "computed_sum"); field "relation" (str relation);
+            field "enumeration" (str enumeration);
+            field "key" (str (Fact_catalog.string_of_tuple key));
+            field "total" (z total) ]
 
 and goal_witness_json (witness : Reference_types.goal_witness) =
   obj [ field "scheduled_index" (int witness.scheduled_index);

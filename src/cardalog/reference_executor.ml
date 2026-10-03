@@ -221,7 +221,20 @@ let replay_ordinary_goal relations (goal : Planner.scheduled_goal) substitution 
           (Printf.sprintf "goal refers to unknown relation `%s`" goal.goal.atom.predicate)
   in
   let* key = goal_in_key substitution goal.goal relation.declaration in
-  let* match_count = count_key_matches relation key goal.goal.span in
+  (* V-L: a computed relation is re-derived at replay time, exactly as the
+     execution path derived it, so its observed solution count is the
+     computed one (exactly one det solution per ground key). *)
+  let* candidate_rows =
+    match relation.computed with
+    | Some _ ->
+        Runtime.computed_sum_rows relations relation goal.goal substitution
+    | None -> Ok relation.rows
+  in
+  let* match_count =
+    match relation.computed with
+    | Some _ -> Ok Z.one
+    | None -> count_key_matches relation key goal.goal.span
+  in
   let passed = determinism_passes relation.declaration.determinism match_count in
   let check =
     {
@@ -255,7 +268,7 @@ let replay_ordinary_goal relations (goal : Planner.scheduled_goal) substitution 
               in
               matched (next_substitution :: acc) rows)
     in
-    let* substitutions = matched [] relation.rows in
+    let* substitutions = matched [] candidate_rows in
     Ok (check, substitutions)
 
 let replay_negative_goal relations (goal : Planner.scheduled_goal) substitution =
@@ -537,6 +550,9 @@ let proof_name = function
         caller_stratum callee_stratum (String.concat "," inspected_row_ids)
   | Rule_application { predicate; rule_span; _ } ->
       Printf.sprintf "rule:%s:%s" predicate (span_str rule_span)
+  | Computed_sum { relation; enumeration; key; total } ->
+      Printf.sprintf "computed-sum:%s:enumeration=%s:key=%s:total=%s" relation
+        enumeration (Fact_catalog.string_of_tuple key) (Z.to_string total)
 
 let rec explain_proof indent proof =
   let p = String.make indent ' ' in
@@ -551,6 +567,12 @@ let rec explain_proof indent proof =
       [ Printf.sprintf
           "%sexternal-proof relation=%s row_id=%s fixture_index=%s" p relation
           row_id (Z.to_string fixture_index) ]
+  | Computed_sum { relation; enumeration; key; total } ->
+      [ Printf.sprintf
+          "%scomputed-sum-proof relation=%s enumeration=%s key=%s total=%s" p
+          relation enumeration
+          (Fact_catalog.string_of_tuple key)
+          (Z.to_string total) ]
   | Negative_absence { predicate; grounded_tuple; source_index; scheduled_index;
                        goal_span; finite_bound; caller_stratum; callee_stratum;
                        inspected_row_ids } ->

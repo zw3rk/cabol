@@ -350,16 +350,45 @@ let payment_key_hash_literal_error =
   "quoted payment_key_hash literal must be exactly 56 hexadecimal characters \
    (28 bytes)"
 
-let decode_payment_key_hash_literal (value : string) : (string, string) result =
+let currency_symbol_literal_error =
+  "quoted currency_symbol literal must be exactly 56 hexadecimal characters \
+   (28 bytes)"
+
+let token_name_literal_error =
+  "quoted token_name literal must be 0-64 hexadecimal characters (0-32 bytes)"
+
+(* V-L (gap-closure 2026-10-03): the nominal types whose quoted literals are
+   hex-decoded, exactly like the payment_key_hash precedent (FAM-2/LD-D4).
+   currency_symbol is a 28-byte policy id; token_name is 0-32 arbitrary
+   bytes. Atoms remain the untyped atom contract for every nominal; only the
+   quoted-literal spelling gains the typed decode. *)
+let nominal_accepts_hex_literal = function
+  | "payment_key_hash" | "currency_symbol" | "token_name" -> true
+  | _ -> false
+
+let hex_literal_error type_name =
+  match type_name with
+  | "currency_symbol" -> currency_symbol_literal_error
+  | "token_name" -> token_name_literal_error
+  | _ -> payment_key_hash_literal_error
+
+let decode_hex_nominal_literal type_name (value : string) :
+    (string, string) result =
   let n = String.length value in
-  if n <> 56 || not (String.for_all is_hex_digit value) then
-    Error payment_key_hash_literal_error
+  let exact =
+    match type_name with
+    | "token_name" -> n <= 64 && n mod 2 = 0
+    | _ -> n = 56
+  in
+  if not (exact && String.for_all is_hex_digit value) then
+    Error (hex_literal_error type_name)
   else
-    (* M56: the canonical shared decoder; with the 56-hex pre-check above it
-       accepts exactly the same literals as the old int_of_string copy. *)
     match Cabol_common.Hex.decode value with
     | Some bytes -> Ok (Bytes.to_string bytes)
-    | None -> Error payment_key_hash_literal_error
+    | None -> Error (hex_literal_error type_name)
+
+let decode_payment_key_hash_literal (value : string) : (string, string) result =
+  decode_hex_nominal_literal "payment_key_hash" value
 
 let check_term (variables : variables) (expected : typ)
     (source : Syntax.term Syntax.located) : (term * variables, error) result =
@@ -374,19 +403,20 @@ let check_term (variables : variables) (expected : typ)
           Ok
             ( { source = source.node; span = source.span; typ = String },
               variables )
-      | Named "payment_key_hash" -> (
-          match decode_payment_key_hash_literal value with
+      | Named type_name when nominal_accepts_hex_literal type_name -> (
+          match decode_hex_nominal_literal type_name value with
           | Ok _ ->
               Ok
-                ( {
+                (
+                  {
                     source = source.node;
                     span = source.span;
-                    typ = Named "payment_key_hash";
+                    typ = Named type_name;
                   },
                   variables )
           | Error msg -> Error (make_error "CLOG-E2013" source.span msg))
       | Named _ ->
-          (* Non-payment Named types keep the prior atom-only contract. *)
+          (* Non-hex-literal Named types keep the prior atom-only contract. *)
           type_mismatch source.span expected String
       | Integer -> type_mismatch source.span expected String)
   | Syntax.Atom name -> (
