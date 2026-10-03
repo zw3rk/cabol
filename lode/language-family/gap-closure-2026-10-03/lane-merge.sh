@@ -54,11 +54,14 @@ verdict=$(git show "${branch}:${dossier}" | grep -m1 -iE '^verdict:|^- \*\*verdi
 echo "dossier present: ${verdict:-<verdict line not parsed>}"
 if ! git show "${branch}:${dossier}" | python3 -c '
 import sys, re
-text = sys.stdin.read()
-m = re.search(r"verdict[^\n]{0,60}\n{0,3}[^\n]{0,60}", text, re.IGNORECASE)
-window = m.group(0) if m else text[:200]
-ok = re.search(r"ACCEPT", window, re.IGNORECASE) and not re.search(r"not\s+ACCEPT|REJECT|REVISE", window, re.IGNORECASE)
-sys.exit(0 if ok else 1)
+# Anchor on a verdict HEADING line only — prose often cites the round-1
+# verdict ("... round 1 found REVISE ...") before the operative heading.
+lines = sys.stdin.read().splitlines()
+for i, line in enumerate(lines):
+    if re.match(r"^\s*#{0,3}\s*\**verdict\**\s*[:\-]?", line, re.I):
+        m = re.search(r"\b(ACCEPT|REVISE|REJECT)\b", " ".join(lines[i : i + 3]), re.I)
+        sys.exit(0 if m and m.group(1).upper() == "ACCEPT" else 1)
+sys.exit(1)
 '; then
   echo "GATE-FAIL: dossier verdict is not ACCEPT (revise rounds not complete?)" >&2; exit 1
 fi
