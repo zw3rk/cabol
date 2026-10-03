@@ -29,6 +29,13 @@ case "$slug" in
   vk|rk|ik|dk|tk|mk) lang=karda ;;
   vl|rl|il|dl|tl|ml) lang=cardalog ;;
   ds) lang=cabol ;;  # datum library hook is cabol-side
+  # W2 slugs
+  ip) lang=pascard ;; ia) lang=adabasic ;; ik) lang=karda ;; il) lang=cardalog ;;
+  ic) lang=cabol ;; dp) lang=pascard ;; da) lang=adabasic ;; dk) lang=karda ;;
+  dl) lang=cardalog ;; tp) lang=pascard ;; ta) lang=adabasic ;; tk) lang=karda ;;
+  tl) lang=cardalog ;; tc) lang=cabol ;; mp) lang=pascard ;; ma) lang=adabasic ;;
+  mk) lang=karda ;; ml) lang=cardalog ;; mc) lang=cabol ;;
+  sc) lang=all ;;  # substrate combinators: sweep the full corpus
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
 esac
 dossier="lode/critical-review/gap-closure-${stage}/${slug}/REVIEW-R2.md"
@@ -160,7 +167,13 @@ print("fixture pins: 5/5 match")
 PY
 
 # 6. language-scoped sweep (no regressions for this language's rows)
-python3 scripts/test/family/route_sweep.py --langs "$lang" \
+if [ "$lang" = "all" ]; then
+  python3 scripts/test/family/route_sweep.py \
+    --out "lode/language-family/gap-closure-2026-10-03/sweep-${stage}-${slug}-merge.jsonl" | tail -7
+else
+  python3 scripts/test/family/route_sweep.py --langs "$lang" \
+    --out "lode/language-family/gap-closure-2026-10-03/sweep-${stage}-${slug}-merge.jsonl" | tail -4
+fi
   --out "lode/language-family/gap-closure-2026-10-03/sweep-${stage}-${slug}-merge.jsonl" | tail -4
 
 # 7. commit the merge
