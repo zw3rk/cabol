@@ -1,0 +1,29 @@
+{
+  "format": "cabol-midnight-wallet-apply-controller-wrapper",
+  "version": 1,
+  "status": "prepared-pure-probes-pass-independent-review-pending",
+  "sourcePath": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py",
+  "sourceSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
+  "pureProbes": 84,
+  "outcome": "PASS",
+  "boundSeconds": 30,
+  "killGraceSeconds": 5,
+  "sourceOrigin": "A new225-line wrapper derived from the unchanged independently accepted pipeline wrapper; later completion helper adds3lines. Prior wrapper ce5368d899c0bfa6c5075e544a1ce9d141926b01d0e7e4e90e99fc0f7c85785a and all four taken prior files remain unchanged.",
+  "streams": [
+    "base-v2",
+    "pipeline-v2",
+    "apply-v1"
+  ],
+  "fileStem": "preprod-apply-first",
+  "requirements": [
+    "Fresh exclusive0600 sinks under private outside-checkout namespace. Raw native stderr remains private and is scanned only for fixed OOM signatures; never copied or hashed.",
+    "Apply records have closed numeric/enum schemas, exact known3SDK source hashes, bounded finite nonnegative values, integer counts and fixedtwo lanes. One header and terminal, terminal last, truncated records remain partial.",
+    "Periodic records pair exactly by original baseElapsedMs across all3 streams, strictly increasing. Final aggregate null-key samples are retained but excluded from timing windows.",
+    "Only same invocation typed complete:true/codeCOMPLETE, Makeexit0, all3valid final provisional terminal markers, valid pairing/no partial rows, finished operation and absent owned group allow complete. Publication exit0 by itself is not wallet completion.",
+    "Only original180walletdeadline/210+10Make/225controllercleanup budget plus240+10emergency cap; no warmcache/heap increase/readiness relax/sign/proof/funding/transaction.",
+    "No actual execution before corrected helper independentACCEPT, MakeACCEPT, new wrapperACCEPT, exact source pins and five-minute load below40."
+  ],
+  "nextCommand": "env -i PATH=\"$PATH\" timeout --kill-after=10s 240 python3 -B /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py --execute",
+  "actualExecution": false,
+  "scope": "Pure schema, pair and authority probes and mock files only. No SDK, wallet, private-state reads or measured helper share."
+}
