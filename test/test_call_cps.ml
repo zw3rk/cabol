@@ -7881,8 +7881,13 @@ let rec vc_contains_terror msg = function
   | _ -> false
 
 (** Assert that [code] transforms to a Located error with exactly
-    [expected_msg] at [expected_line] of the parsed file. *)
-let vc_expect_located_error expected_msg expected_line code =
+    [expected_msg] at [expected_line]:col_start of the parsed file
+    (round-2 review F4: the column is part of the exact file:line:col
+    position the located-diagnostic law demands). The pinned value is
+    the RAW [col_start] field — 0-based, so the 8-space-indented CALL
+    statements below pin 8; diagnostics PRINT it 1-based as
+    file:line:col+1 (e.g. vc_malformed.cabol:18:9). *)
+let vc_expect_located_error expected_msg expected_line expected_col code =
   match Parse.parse_string ~filename:"vc_malformed.cabol" code with
   | Ok prog ->
       (try
@@ -7894,6 +7899,8 @@ let vc_expect_located_error expected_msg expected_line code =
            assert_equal ~printer:(fun s -> s) expected_msg msg;
            assert_equal ~printer:string_of_int expected_line
              loc.Cabol_common.Ast.line_start;
+           assert_equal ~printer:string_of_int expected_col
+             loc.Cabol_common.Ast.col_start;
            assert_bool "located diagnostic names the source file"
              (loc.Cabol_common.Ast.filename = "vc_malformed.cabol")
        | Cabol_cps.Transform_error.Error other ->
@@ -8657,6 +8664,316 @@ END CONTRACT test-vc-nth-out-asset.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+(* Compile-level gate (round-2 review F2): every new CALL name must
+   compile end-to-end through the FULL pipeline — the same
+   Backend.Compile.compile_from_cps entry point
+   [dune exec cabol -- compile] drives — in BOTH the unbounded and the
+   bounded configuration. The transform-shape tests above cannot see
+   backend well-formedness failures: the round-1 unbounded walkers
+   passed them while [compile] rejected the program with [BE-CPS-WF]
+   Free variable in CPS. Each test below is a minimal program per
+   spelling; a regression that leaves any walker ill-formed fails
+   here. *)
+module Backend = Cabol_backend
+
+let vc_expect_compiles ~label code =
+  match Parse.parse_string ~filename:(label ^ ".cabol") code with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program ->
+      let cps, _synthetic_locs =
+        Transform.transform_program_with_locations program
+      in
+      let field_info = Field_analysis.analyze_program program cps in
+      let input : Backend.Backend_input.t =
+        { program = cps;
+          source_files =
+            [ { path = label ^ ".cabol"; content = Some code } ];
+          field_strategy = Backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None }
+      in
+      let outcome =
+        Backend.Compile.compile_from_cps
+          (Backend.Backend_config.default ())
+          input
+      in
+      (match outcome.artifacts with
+       | Some _ -> ()
+       | None ->
+           assert_failure
+             (Printf.sprintf "%s: compile failed: %s" label
+                (String.concat "; "
+                   (List.map Backend.Diagnostic.to_string
+                      outcome.diagnostics))))
+
+(* Shared minimal SPENDING contract template for the compile gate:
+   [tx_section] is the SPEND-TRANSACTION body (a FILLER for the
+   unbounded configuration, the matching OCCURS declarations for the
+   bounded one), [redeemer] the SPEND-REDEEMER body, [main_body] the
+   procedure paragraphs. [on_chain_io] adds the ON-CHAIN-IO SELECT
+   SCRIPT-HASH declaration the at-script censuses need. *)
+let vc_compile_program ~on_chain_io ~contract_id ~tx_section
+    ~redeemer ~main_body =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. %s.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+%s
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-RESULT PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+%s
+05 SPEND-REDEEMER.
+%s
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT %s.
+|}
+    contract_id
+    (if on_chain_io then
+       {|
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "ababababababababababababababababababababababababababab".|}
+     else "")
+    tx_section redeemer main_body contract_id
+
+(* SPEND-TRANSACTION bodies: unbounded (fresh-contract default) and
+   the bounded configurations — side OCCURS bounds, value-map OCCURS
+   bounds, and both together, as the LINKAGE names them. *)
+let vc_unbounded_tx = "   10 FILLER PIC X(1)."
+
+let vc_bounded_outputs_tx =
+  "   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES."
+
+let vc_bounded_inputs_tx =
+  "   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES."
+
+let vc_bounded_ref_inputs_tx =
+  "   10 SCR-REF-INPUTS FIELD-INDEX REFERENCE-INPUTS OCCURS 1 TIMES."
+
+let vc_bounded_output_value_maps_tx =
+  {|   10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-TOKENS OCCURS 2 TIMES.|}
+
+let vc_bounded_input_value_maps_tx =
+  {|   10 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-INPUT-VALUE-TOKENS OCCURS 2 TIMES.|}
+
+let vc_bounded_mint_value_maps_tx =
+  {|   10 SCR-MINT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-MINT-VALUE-TOKENS OCCURS 2 TIMES.|}
+
+let vc_bounded_outputs_value_tx =
+  {|   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-OUTPUT-VALUE-TOKENS OCCURS 2 TIMES.|}
+
+let vc_bounded_inputs_value_tx =
+  {|   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   10 SCR-INPUT-VALUE-TOKENS OCCURS 2 TIMES.|}
+
+(* SPEND-REDEEMER bodies. *)
+let vc_redeemer_filler = "   10 FILLER PIC X(1)."
+
+let vc_redeemer_policy_name =
+  {|   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.|}
+
+let vc_redeemer_nth =
+  {|   10 REQUESTED-INDEX PIC S9(18) USAGE COMP-5.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.|}
+
+(* The two at-script census probes take the script hash as an
+   ON-CHAIN-IO SELECT SCRIPT-HASH name (already-Data passthrough) —
+   the shape a real contract writes. *)
+let vc_with_asset_program ~contract_id ~tx_section call_name =
+  vc_compile_program ~on_chain_io:true ~contract_id ~tx_section
+    ~redeemer:vc_redeemer_policy_name
+    ~main_body:
+      (Printf.sprintf
+         {|        CALL "%s"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-RESULT.|}
+         call_name)
+
+let test_vc_compile_sum_output_value_of_asset _ =
+  let call = {|
+        CALL "sum-output-value-of-asset"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_asset_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_policy_name ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_asset_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-bnd"
+       ~tx_section:vc_bounded_outputs_tx ~redeemer:vc_redeemer_policy_name
+       ~main_body:call)
+
+let test_vc_compile_sum_output_lovelace_empty_keys _ =
+  let call = {|
+        CALL "sum-output-value-of-asset"
+             USING "" ""
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_lov_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-lov-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_lov_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-lov-bnd"
+       ~tx_section:vc_bounded_outputs_tx ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_sum_reference_input_value_of_asset _ =
+  let call = {|
+        CALL "sum-reference-input-value-of-asset"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_ref_in_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-ref-in-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_policy_name ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_ref_in_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-ref-in-bnd"
+       ~tx_section:vc_bounded_ref_inputs_tx ~redeemer:vc_redeemer_policy_name
+       ~main_body:call)
+
+let test_vc_compile_sum_reference_input_lovelace_empty_keys _ =
+  let call = {|
+        CALL "sum-reference-input-value-of-asset"
+             USING "" ""
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_ref_lov_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-ref-lov-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_ref_lov_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-ref-lov-bnd"
+       ~tx_section:vc_bounded_ref_inputs_tx ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_sum_input_lovelace _ =
+  let call = {|
+        CALL "sum-input-lovelace"
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_in_lov_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-in-lov-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_in_lov_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-in-lov-bnd"
+       ~tx_section:vc_bounded_inputs_tx ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_sum_output_lovelace _ =
+  let call = {|
+        CALL "sum-output-lovelace"
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_lovp_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-lovp-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_sum_out_lovp_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-sum-out-lovp-bnd"
+       ~tx_section:vc_bounded_outputs_tx ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_count_outputs_at_script_with_asset _ =
+  vc_expect_compiles ~label:"test_vc_compile_cwa_free"
+    (vc_with_asset_program ~contract_id:"test-vc-compile-cwa-free"
+       ~tx_section:vc_unbounded_tx
+       "count-tx-outputs-at-script-with-asset");
+  vc_expect_compiles ~label:"test_vc_compile_cwa_bnd"
+    (vc_with_asset_program ~contract_id:"test-vc-compile-cwa-bnd"
+       ~tx_section:vc_bounded_outputs_value_tx
+       "count-tx-outputs-at-script-with-asset")
+
+let test_vc_compile_count_inputs_at_script_with_asset _ =
+  vc_expect_compiles ~label:"test_vc_compile_cwi_free"
+    (vc_with_asset_program ~contract_id:"test-vc-compile-cwi-free"
+       ~tx_section:vc_unbounded_tx
+       "count-tx-inputs-at-script-with-asset");
+  vc_expect_compiles ~label:"test_vc_compile_cwi_bnd"
+    (vc_with_asset_program ~contract_id:"test-vc-compile-cwi-bnd"
+       ~tx_section:vc_bounded_inputs_value_tx
+       "count-tx-inputs-at-script-with-asset")
+
+let test_vc_compile_count_output_assets _ =
+  let call = {|
+        CALL "count-output-assets"
+             USING 0
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_cao_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cao-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_cao_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cao-bnd"
+       ~tx_section:vc_bounded_output_value_maps_tx
+       ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_count_input_assets _ =
+  let call = {|
+        CALL "count-input-assets"
+             USING 0
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_cai_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cai-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_cai_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cai-bnd"
+       ~tx_section:vc_bounded_input_value_maps_tx
+       ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_count_mint_assets _ =
+  let call = {|
+        CALL "count-mint-assets"
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_cam_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cam-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_filler ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_cam_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-cam-bnd"
+       ~tx_section:vc_bounded_mint_value_maps_tx
+       ~redeemer:vc_redeemer_filler ~main_body:call)
+
+let test_vc_compile_value_of_nth_input_asset _ =
+  let call = {|
+        CALL "value-of-nth-input-asset"
+             USING REQUESTED-INDEX OF SPEND-REDEEMER
+                   EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_nth_in_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-nth-in-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_nth ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_nth_in_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-nth-in-bnd"
+       ~tx_section:vc_bounded_inputs_value_tx ~redeemer:vc_redeemer_nth ~main_body:call)
+
+let test_vc_compile_value_of_nth_output_asset _ =
+  let call = {|
+        CALL "value-of-nth-output-asset"
+             USING REQUESTED-INDEX OF SPEND-REDEEMER
+                   EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-RESULT.|} in
+  vc_expect_compiles ~label:"test_vc_compile_nth_out_free"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-nth-out-free"
+       ~tx_section:vc_unbounded_tx ~redeemer:vc_redeemer_nth ~main_body:call);
+  vc_expect_compiles ~label:"test_vc_compile_nth_out_bnd"
+    (vc_compile_program ~on_chain_io:false ~contract_id:"test-vc-compile-nth-out-bnd"
+       ~tx_section:vc_bounded_outputs_value_tx ~redeemer:vc_redeemer_nth ~main_body:call)
 (* Malformed-use diagnostics: every new probe refuses at transform
    time with a Located file:line:col error. *)
 let test_vc_located_diagnostics _ =
@@ -8684,57 +9001,57 @@ END CONTRACT test-vc-malformed.
 |} call_sentence in
   vc_expect_located_error
     "sum-output-value-of-asset requires (policy, name) and a RETURNING variable"
-    18
+    18 8
     (malformed_call
        "        CALL \"sum-output-value-of-asset\" USING WS-A RETURNING WS-B.");
   vc_expect_located_error
     "sum-reference-input-value-of-asset requires (policy, name) and a RETURNING variable"
-    18
+    18 8
     (malformed_call
        "        CALL \"sum-reference-input-value-of-asset\" USING WS-A.");
   vc_expect_located_error
     "sum-input-lovelace takes no USING params and requires a RETURNING variable"
-    18
+    18 8
     (malformed_call
        "        CALL \"sum-input-lovelace\" USING WS-A RETURNING WS-B.");
   vc_expect_located_error
     "sum-output-lovelace takes no USING params and requires a RETURNING variable"
-    18
+    18 8
     (malformed_call
        "        CALL \"sum-output-lovelace\" USING WS-A.");
   vc_expect_located_error
     "count-tx-outputs-at-script-with-asset requires (script-hash, policy, name) and a RETURNING variable"
-    18
+    18 8
     (malformed_call
        "        CALL \"count-tx-outputs-at-script-with-asset\" USING WS-A RETURNING WS-B.");
   vc_expect_located_error
     "count-tx-inputs-at-script-with-asset requires (script-hash, policy, name) and a RETURNING variable"
-    18
+    18 8
     (malformed_call
        "        CALL \"count-tx-inputs-at-script-with-asset\" USING WS-A WS-A.");
   vc_expect_located_error
     "count-output-assets N must be an integer literal"
-    18
+    18 8
     (malformed_call
        "        CALL \"count-output-assets\" USING WS-IDX RETURNING WS-B.");
   vc_expect_located_error
     "count-input-assets requires (N : Integer) and a RETURNING variable"
-    18
+    18 8
     (malformed_call
        "        CALL \"count-input-assets\" USING 0.");
   vc_expect_located_error
     "count-mint-assets takes no USING params and requires a RETURNING variable"
-    18
+    18 8
     (malformed_call
        "        CALL \"count-mint-assets\" USING WS-A RETURNING WS-B.");
   vc_expect_located_error
     "value-of-nth-input-asset requires (index, policy, name) and a RETURNING variable"
-    18
+    18 8
     (malformed_call
        "        CALL \"value-of-nth-input-asset\" USING WS-IDX WS-A.");
   vc_expect_located_error
     "value-of-nth-output-asset requires (index, policy, name) and a RETURNING variable"
-    18
+    18 8
     (malformed_call
        "        CALL \"value-of-nth-output-asset\" USING WS-IDX WS-A RETURNING WS-B.")
 
@@ -8989,6 +9306,32 @@ let suite =
       test_vc_nth_input_asset_runtime_index_cps;
     "test_vc_nth_output_asset_runtime_index_cps" >::
       test_vc_nth_output_asset_runtime_index_cps;
+    "test_vc_compile_sum_output_value_of_asset" >::
+      test_vc_compile_sum_output_value_of_asset;
+    "test_vc_compile_sum_output_lovelace_empty_keys" >::
+      test_vc_compile_sum_output_lovelace_empty_keys;
+    "test_vc_compile_sum_reference_input_value_of_asset" >::
+      test_vc_compile_sum_reference_input_value_of_asset;
+    "test_vc_compile_sum_reference_input_lovelace_empty_keys" >::
+      test_vc_compile_sum_reference_input_lovelace_empty_keys;
+    "test_vc_compile_sum_input_lovelace" >::
+      test_vc_compile_sum_input_lovelace;
+    "test_vc_compile_sum_output_lovelace" >::
+      test_vc_compile_sum_output_lovelace;
+    "test_vc_compile_count_outputs_at_script_with_asset" >::
+      test_vc_compile_count_outputs_at_script_with_asset;
+    "test_vc_compile_count_inputs_at_script_with_asset" >::
+      test_vc_compile_count_inputs_at_script_with_asset;
+    "test_vc_compile_count_output_assets" >::
+      test_vc_compile_count_output_assets;
+    "test_vc_compile_count_input_assets" >::
+      test_vc_compile_count_input_assets;
+    "test_vc_compile_count_mint_assets" >::
+      test_vc_compile_count_mint_assets;
+    "test_vc_compile_value_of_nth_input_asset" >::
+      test_vc_compile_value_of_nth_input_asset;
+    "test_vc_compile_value_of_nth_output_asset" >::
+      test_vc_compile_value_of_nth_output_asset;
     "test_vc_located_diagnostics" >:: test_vc_located_diagnostics;
   ]
 
