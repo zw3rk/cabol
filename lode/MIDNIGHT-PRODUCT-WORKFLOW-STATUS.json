@@ -193,7 +193,7 @@
   },
   "capacityHold": {
     "condition": "schedule new heavy gates only when five-minute host load below recorded40 threshold; serialized controller builds",
-    "latestLoad": "16.28/29.69/60.29",
+    "latestLoad": "22.64/26.66/54.99",
     "thresholdSource": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WORK-ORDER.md:59",
     "blockedGates": [
       "next heavy gate when load rises above threshold"
@@ -208,14 +208,14 @@
     "sha256": "f9c805a95a2dce2512a8975fceb01d338c91092b1988b03a81a4bfb34af1d108",
     "finding": "ACCEPTANCE-V2-SDK-01",
     "fixSource": "73b9bd0cb",
-    "status": "implemented; fresh independent review pending"
+    "status": "independently resolved in finalGatesReview scoped acceptance; acceptance-driver findingGATES-FINAL-01 remains"
   },
   "compatibilitySource": {
     "source": "2b8b04721",
     "handoff": "f490702bf",
     "make": "03f2fbf1f",
     "privacyMake": "49ff900ea",
-    "status": "implemented-source-review-and-actual-execution-pending",
+    "status": "independent source review accepted; actual execution pending",
     "authorEvidence": "17new guards; combined52/52 at taskbase865ffbd99 in105.879s. Selected real OUnit cases must report success; deselected cases explicitly not passes. No real test_midnight execution."
   },
   "checklistAudit3": {
@@ -250,5 +250,22 @@
       "runtime UUID wrapper"
     ],
     "limits": "Native/runtime build only. Installed compiler, outside-checkout SDK/bundle gates, proofs and chain qualification remain pending. No wall-time benchmark claim."
+  },
+  "finalGatesReview": {
+    "verdict": "REVISE",
+    "sourcePin": "a918992b5",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-1.json",
+    "sha256": "0e668aa90e8a782361e4c971f5ae37f62cbb9579f84b54817fc9dcf409832332",
+    "finding": "GATES-FINAL-01",
+    "scopedAccept": [
+      "SDK/compatibility signal cleanup",
+      "v2 report completeness",
+      "mandatory six-test SDK helper",
+      "actual OUnit2.2.7 parser seam",
+      "Make privacy and compatibility wiring"
+    ],
+    "tests": "59/59 once in163.441s; zero skips; unchanged180s outer",
+    "signalEvidence": "Four paired external TERM/INT mock groups survive acceptance driver spawn/cleanup; reviewer stopped only captured groups and confirmed absence. Matched normal control clean.",
+    "status": "raw preserved; separate bounded author work order dispatched next"
   }
 }
