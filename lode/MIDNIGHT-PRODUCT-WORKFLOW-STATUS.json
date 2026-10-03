@@ -95,7 +95,7 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Current unchanged source C0717/OX10 PASS after verified public Nixflags+role repair. Current schema gate running; bounded environment transport isolated writer and inner replay fresh review active. Preserve native/proof/devnet/81/195 PASS.",
+    "Current source C0717/OX10 and schema30 PASS. CLI tokens build/run active; environment transport isolated author and inner replay independent review active. Preserve native/proof/devnet/81/195 PASS.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "Run unchanged source C07now17/OX10, current CLI/schema, focused compatibility, legacy tokens/unlowered and property checks serially. Full81acceptance and195Node alreadyPASS; no duplicate run without new source/failure/concern.",
@@ -790,7 +790,7 @@
     "fiveMinuteThreshold": 40,
     "latestFiveMinuteLoad": 35.32763671875,
     "heavyRunning": true,
-    "nextHeavy": "Current source schema gate in progress; remaining product OCaml and compatibility wait reviewed public environment transport. Legacy/property can follow serially.",
+    "nextHeavy": "CLI token sourcegate in progress. Unlowered/property follow serially; OCaml/compatibility wait reviewed portable public environment helper.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -1226,5 +1226,41 @@
     "authorChecks": "83Node=71preserved+12new;13unchangedMake;3unchangedapplyMake PASS. No actual SDK measurement.",
     "reviewAgent": "/root/review_wallet_inner_replay_metrics",
     "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-review-20261003"
+  },
+  "currentCompiledSchema": {
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "sourcePin": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "startFiveMinuteLoad": 34.64794921875,
+    "command": [
+      "timeout",
+      "--kill-after=10s",
+      "190",
+      "make",
+      "--no-print-directory",
+      "-j1",
+      "test-midnight-product-schema"
+    ],
+    "exitCode": 0,
+    "elapsedSeconds": 1.517,
+    "format": "cabol-midnight-current-source-schema-qualification",
+    "version": 1,
+    "status": "pass",
+    "tests": 30,
+    "passed": 30,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-current-source-schema-first-pass.log",
+    "logSha256": "558722b2a0c64c6cc743a26c9321352211304ae1211b2d2c95f5c62169f3408b",
+    "terminalExecSession": 24844,
+    "scope": "Frozen schema checks through actual current compiled CLI plus native lock seam; no new installed, proof or chain claim."
+  },
+  "ocamlPublicEnvironment": {
+    "status": "isolated-author-in-progress",
+    "workOrder": "lode/midnight-product-work-orders/H-ocaml-public-environment.json",
+    "agent": "/root/implement_ocaml_public_environment",
+    "taskBase": "881b9271397ea71ca29f2153d9f141de6178df14",
+    "freshReviewRequired": true,
+    "scope": "Only four Dune public-env recipes, new small shell transport and paired pure tests; old81 acceptance/13Make untouched; no compiler/runtime/flake change."
   }
 }

@@ -1,0 +1,39 @@
+✔ shared examples agree with the frozen v1 public shapes (2.862042ms)
+✔ bridge: complete request is accepted without opening unresolved references (2.213959ms)
+✔ bridge: unknown-version fails before profile, secret or provider startup (1.046834ms)
+✔ bridge: relative-state-directory fails before profile, secret or provider startup (0.204917ms)
+✔ bridge: missing-operation-id fails before profile, secret or provider startup (0.190208ms)
+✔ bridge: unsafe-uint-number fails before profile, secret or provider startup (0.288625ms)
+✔ bridge: composite-vector fails before profile, secret or provider startup (0.205375ms)
+✔ profile: schema-only positive permits offline use but is not wallet-ready (50.951209ms)
+✔ profile: unknown-version is rejected by production validation (0.706625ms)
+✔ profile: runtime-pin-mismatch is rejected by production validation (0.288042ms)
+✔ profile: zero-timeout is rejected by production validation (0.13325ms)
+✔ profile: relative-credential-reference is rejected by production validation (0.084583ms)
+✔ registry: complete public record round trips and receipt projection omits private/unknown fields (143.158792ms)
+✔ registry: invalid-tx-id cannot be persisted (34.784875ms)
+✔ registry: invalid-status cannot be persisted (31.659ms)
+✔ registry: negative-block-height cannot be persisted (47.516792ms)
+✔ registry: unsupported version in a persisted record fails on resolution (21.549875ms)
+✔ journal: constructor creates complete v1 record and valid transition survives reload (83.552541ms)
+✔ journal: negative-revision creates no operation or reservation (15.923167ms)
+✔ journal: invalid phase transition leaves the persisted prepared record unchanged (158.386542ms)
+✔ witness: exact compact name and zero arguments return copied Bytes<32> (11.580416ms)
+✔ witness: hyphenated-alias fails before initialization or module loading (0.25825ms)
+✔ witness: extra-callback fails before initialization or module loading (0.0915ms)
+✔ witness: unknown-version fails before initialization or module loading (0.0765ms)
+✔ witness: declarative mapping rejects nonzero ABI or supplied arguments (0.490208ms)
+✔ witness: 31-byte result and malformed tuple fail without mutating caller state (0.864708ms)
+✔ witness: explicit local module accepts a synchronous two-element tuple (1.324375ms)
+▶ manifest: actual canonical pure bundle and fully rehashed invalid examples
+  ✔ unknown-version (34.666917ms)
+  ✔ arbitrary-executor-with-all-hashes-recomputed (56.020083ms)
+✔ manifest: actual canonical pure bundle and fully rehashed invalid examples (278.697291ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1100.040125
