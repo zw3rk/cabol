@@ -603,16 +603,18 @@ let with_identity (own : C.var option) (source : T.identity_source)
              atom mentions it. *)
           failwith "value_view: Own_script identity without the derived own hash")
 
-(** The party matcher for a view party: literal hex parties match the
-    PubKey credential tag (payload = the decoded bytes); the own script
-    matches the Script credential tag, bytewise on the payload. *)
-let party_match_of ~(own : C.var option) (party : T.view_party) : party_match
-    =
+(** Bind the party's payload as a Data term and continue with the party
+    matcher: literal hex parties lift their decoded bytes (PBData) and
+    match the PubKey credential tag; the own script reuses the derived
+    own-hash variable and matches the Script credential tag — bytewise on
+    the payload either way. *)
+let with_party_data ~(own : C.var option) (party : T.view_party)
+    (k : party_match -> C.term) : C.term =
   match party.T.party with
-  | T.Fixed bytes -> { cred_tag = 0; payload_ref = C.TValue (C.VByteString bytes) }
+  | T.Fixed bytes -> with_data bytes (fun payload -> k { cred_tag = 0; payload_ref = C.TVar payload })
   | T.Own_script -> (
       match own with
-      | Some own_var -> { cred_tag = 1; payload_ref = C.TVar own_var }
+      | Some own_var -> k { cred_tag = 1; payload_ref = C.TVar own_var }
       | None ->
           failwith "value_view: Own_script party without the derived own hash")
 
@@ -625,7 +627,7 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
     let amt = H.fresh_var "vv_amount" in
     C.TLet (amt, binding, bind amt)
   in
-  let party_matcher = party_match_of ~own in
+  let party_matcher = with_party_data ~own in
   let policy_ref_of source k =
     with_identity own source (fun policy -> k (C.TVar policy))
   in
@@ -633,31 +635,31 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
       ~(name_bytes : Bytes.t) =
     with_data name_bytes (fun name ->
       policy_ref_of policy (fun policy_ref ->
-        match side, party.T.party with
-        | T.View_outputs, T.Fixed party_bytes ->
-            (* Hex-party outputs keep the substrate lookup lowering (the
-                exact residual shape WO-VK shipped; PubKey-tag match). *)
-            amount
-              (H.value_paid_to_pubkey_lookup Ctx.empty_context
-                 ~pkh_data_term:(C.TValue (C.VByteString party_bytes))
-                 ~policy_data_term:policy_ref
-                 ~name_data_term:(C.TVar name))
-        | _ ->
-            (* Own parties (either side) and inputs walk through the
-               lane-owned walker so the own script's Script-credential tag
-               is honored; the substrate outputs lookup matches PubKey
-               credentials only. *)
-            let match_party = party_matcher party in
-            amount
-              (fold_list
-                 ~prefix:(match side with
-                          | T.View_outputs -> "vv_osum"
-                          | T.View_inputs -> "vv_isum")
-                 ~field_idx:(side_field_idx side)
-                 ~step:(sum_at_party_step
-                           ~is_input:(side = T.View_inputs)
-                           ~party:match_party ~policy_ref
-                           ~name_ref:(C.TVar name)))))
+        party_matcher party (fun match_party ->
+          match side, party.T.party with
+          | T.View_outputs, T.Fixed _ ->
+              (* Hex-party outputs keep the substrate lookup lowering (the
+                  exact residual shape WO-VK shipped; PubKey-tag match). *)
+              amount
+                (H.value_paid_to_pubkey_lookup Ctx.empty_context
+                   ~pkh_data_term:match_party.payload_ref
+                   ~policy_data_term:policy_ref
+                   ~name_data_term:(C.TVar name))
+          | _ ->
+              (* Own parties (either side) and inputs walk through the
+                 lane-owned walker so the own script's Script-credential
+                 tag is honored; the substrate outputs lookup matches
+                 PubKey credentials only. *)
+              amount
+                (fold_list
+                   ~prefix:(match side with
+                            | T.View_outputs -> "vv_osum"
+                            | T.View_inputs -> "vv_isum")
+                   ~field_idx:(side_field_idx side)
+                   ~step:(sum_at_party_step
+                             ~is_input:(side = T.View_inputs)
+                             ~party:match_party ~policy_ref
+                             ~name_ref:(C.TVar name))))))
   in
   match view with
   | T.View_lovelace_at (side, party) ->
@@ -679,11 +681,11 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
             (H.mint_asset_value_lookup Ctx.empty_context
                ~policy_data_term:policy_ref ~name_data_term:(C.TVar name))))
   | T.View_count_at (side, party) ->
-      let match_party = party_matcher party in
-      amount
-        (fold_list ~prefix:"vv_cnt" ~field_idx:(side_field_idx side)
-           ~step:(count_at_party_step ~is_input:(side = T.View_inputs)
-                    ~party:match_party))
+      party_matcher party (fun match_party ->
+          amount
+            (fold_list ~prefix:"vv_cnt" ~field_idx:(side_field_idx side)
+               ~step:(count_at_party_step ~is_input:(side = T.View_inputs)
+                        ~party:match_party)))
 
 (* ------------------------------------------------------------------ *)
 (* CPS: predicate tree + program assembly                              *)
