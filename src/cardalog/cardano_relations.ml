@@ -3,6 +3,12 @@ let ( let* ) result f = match result with Ok value -> f value | Error _ as error
 type relation_kind =
   | Tx_signatory
   | Tx_validity_lower
+  (* T-L (gap-closure 2026-10-03): the validity-interval UPPER bound. The
+     readable finite value is the [tx_validity_end] table; the strict
+     upper-bound fence is the computed [tx_validity_strict_before]
+     relation. *)
+  | Tx_validity_end
+  | Tx_validity_strict_before
   | Tx_output
   | Tx_redeemer_int
   | Tx_output_value
@@ -15,6 +21,8 @@ type relation_kind =
 let relation_name = function
   | Tx_signatory -> "tx_signatory"
   | Tx_validity_lower -> "tx_validity_lower"
+  | Tx_validity_end -> "tx_validity_end"
+  | Tx_validity_strict_before -> "tx_validity_strict_before"
   | Tx_output -> "tx_output"
   | Tx_redeemer_int -> "tx_redeemer_int"
   | Tx_output_value -> "tx_output_value"
@@ -96,6 +104,16 @@ type semantic_status = Supported | Deferred
 type limitations = {
   tx_signatory_fixture_row_identity : semantic_status;
   tx_validity_lower_fixture_row_identity : semantic_status;
+  (* T-L (gap-closure 2026-10-03): the finite upper-bound view materializes
+     its 0-or-1-row fixture table with the same typed Set semantics as the
+     lower bound (no finite upper bound in the fixture ⇒ exactly zero rows,
+     never a sentinel value). *)
+  validity_end_fixture_row_identity : semantic_status;
+  (* T-L: the strict upper-bound fence is computed at call time from the
+     captured interval bound: finite [u] holds exactly for ground bound
+     [t] with [u < t]; an infinite (absent) upper bound is FALSE for every
+     bound — fail-closed, never wall-clock, never a sentinel. *)
+  validity_strict_before_fence_semantics : semantic_status;
   tx_output_fixture_row_identity : semantic_status;
   tx_redeemer_int_fixture_row_identity : semantic_status;
   (* V-L (gap-closure 2026-10-03): the enumerated value relations
@@ -131,6 +149,13 @@ type t = {
   reserved_relations : reserved_declaration list;
   signatories : external_relation;
   validity_lower : typed_external_relation;
+  (* T-L: the interval's effective upper bound exactly as fixed by the
+     fixture: [Some u] is the finite closed bound "valid through u";
+     [None] is the infinite upper bound (and the absent-fixture case —
+     both fail closed; the model never invents a default or reads a
+     clock). *)
+  validity_upper : Z.t option;
+  validity_end : typed_external_relation;
   outputs : typed_external_relation;
   redeemer_int : typed_external_relation;
   output_assets : typed_external_relation;
@@ -143,6 +168,8 @@ type t = {
 type reserved_registry = {
   signatory : reserved_declaration;
   validity_lower : reserved_declaration option;
+  validity_end : reserved_declaration option;
+  validity_strict_before : reserved_declaration option;
   output : reserved_declaration option;
   redeemer_int : reserved_declaration option;
   output_value : reserved_declaration option;
@@ -174,6 +201,9 @@ let declaration_span (program : Checked.program) =
 let reserved_kind name =
   if String.equal name "tx_signatory" then Some Tx_signatory
   else if String.equal name "tx_validity_lower" then Some Tx_validity_lower
+  else if String.equal name "tx_validity_end" then Some Tx_validity_end
+  else if String.equal name "tx_validity_strict_before" then
+    Some Tx_validity_strict_before
   else if String.equal name "tx_output" then Some Tx_output
   else if String.equal name "tx_redeemer_int" then Some Tx_redeemer_int
   else if String.equal name "tx_output_value" then Some Tx_output_value
@@ -284,6 +314,11 @@ let expected_signature = function
   | Tx_signatory ->
       [ (Checked.Named "payment_key_hash", Checked.Out) ]
   | Tx_validity_lower -> [ (Checked.Integer, Checked.Out) ]
+  (* T-L: the finite-case upper bound is readable (Out); the strict fence
+     consumes a ground datum/literal bound (In) — the datum deadline joins
+     at the fence goal, never inside it. *)
+  | Tx_validity_end -> [ (Checked.Integer, Checked.Out) ]
+  | Tx_validity_strict_before -> [ (Checked.Integer, Checked.In) ]
   | Tx_output ->
       [ (Checked.Named "payment_key_hash", Checked.Out);
         (Checked.Integer, Checked.Out) ]
@@ -318,6 +353,7 @@ let expected_signature = function
 
 let expected_determinism = function
   | Tx_validity_lower | Tx_redeemer_int -> Checked.Semidet
+  | Tx_validity_end | Tx_validity_strict_before -> Checked.Semidet
   | Tx_signatory | Tx_output
   | Tx_output_value | Tx_output_lovelace | Tx_input_value | Tx_mint ->
       Checked.Nondet
@@ -326,6 +362,10 @@ let expected_determinism = function
 let validation_codes = function
   | Tx_signatory -> ("CLOG-E2503", "CLOG-E2504", "CLOG-E2505", "CLOG-E2506", "CLOG-E2507")
   | Tx_validity_lower -> ("CLOG-E2520", "CLOG-E2521", "CLOG-E2522", "CLOG-E2523", "CLOG-E2524")
+  | Tx_validity_end ->
+      ("CLOG-E2590", "CLOG-E2591", "CLOG-E2592", "CLOG-E2593", "CLOG-E2594")
+  | Tx_validity_strict_before ->
+      ("CLOG-E2596", "CLOG-E2597", "CLOG-E2598", "CLOG-E2599", "CLOG-E2600")
   | Tx_output -> ("CLOG-E2530", "CLOG-E2531", "CLOG-E2532", "CLOG-E2533", "CLOG-E2534")
   | Tx_redeemer_int -> ("CLOG-E2540", "CLOG-E2541", "CLOG-E2542", "CLOG-E2543", "CLOG-E2544")
   | Tx_output_value -> ("CLOG-E2550", "CLOG-E2551", "CLOG-E2552", "CLOG-E2553", "CLOG-E2554")
@@ -429,6 +469,8 @@ let source_syntax_defines_reserved (program : Syntax.program) =
 let duplicate_code = function
   | Tx_signatory -> "CLOG-E2502"
   | Tx_validity_lower | Tx_output -> "CLOG-E2525"
+  | Tx_validity_end -> "CLOG-E2595"
+  | Tx_validity_strict_before -> "CLOG-E2620"
   | Tx_redeemer_int -> "CLOG-E2545"
   | Tx_output_value -> "CLOG-E2555"
   | Tx_output_lovelace -> "CLOG-E2561"
@@ -503,6 +545,8 @@ let validate_registry (program : Checked.program) =
             {
               signatory;
               validity_lower = find Tx_validity_lower;
+              validity_end = find Tx_validity_end;
+              validity_strict_before = find Tx_validity_strict_before;
               output = find Tx_output;
               redeemer_int = find Tx_redeemer_int;
               output_value = find Tx_output_value;
@@ -772,8 +816,9 @@ let planner_predicate (planner : Planner.t) kind span =
       error "CLOG-E2510" span
         (Printf.sprintf "planner did not produce `%s`" (relation_name kind))
 
-let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
-    ?redeemer_int ?output_assets ?input_assets ?mint checked_program =
+let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower
+    ?validity_upper ?outputs ?redeemer_int ?output_assets ?input_assets ?mint
+    checked_program =
           let* registry = validate_registry checked_program in
           let* () =
             match validity_lower, registry.validity_lower with
@@ -781,6 +826,19 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
             | Some _, None ->
                 error "CLOG-E2512" (declaration_span checked_program)
                   "provided tx_validity_lower fixture has no exact declaration"
+          in
+          (* T-L: a provided upper-bound fixture is admissible exactly when
+             the program observes the interval's upper half — the readable
+             [tx_validity_end] view or the strict fence. Absent fixture =
+             the infinite-upper-bound corner: both views fail closed
+             (empty table / FALSE fence), never a default bound. *)
+          let* () =
+            match validity_upper, registry.validity_end, registry.validity_strict_before with
+            | None, _, _ -> Ok ()
+            | Some _, Some _, _ | Some _, _, Some _ -> Ok ()
+            | Some _, None, None ->
+                error "CLOG-E2512" (declaration_span checked_program)
+                  "provided tx_validity_end fixture has no exact declaration"
           in
           let* () =
             match outputs, registry.output, registry.output_lovelace with
@@ -839,6 +897,30 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                            scc_id = 0; stratum = 0; finite_bound = Z.zero;
                            recursion = Planner.Acyclic;
                            declaration_span = registry.signatory.declaration.span }
+          in
+          let* validity_end_plan =
+            match registry.validity_end with
+            | Some declaration ->
+                planner_predicate planner Tx_validity_end declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_validity_end;
+                           determinism = Checked.Semidet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          (* The strict fence carries no materialized table, so it needs no
+             planner finite_bound here; its exact reserved declaration shape
+             was certified by validate_registry above. *)
+          let* () =
+            match registry.validity_strict_before with
+            | Some declaration ->
+                let* _plan =
+                  planner_predicate planner Tx_validity_strict_before
+                    declaration.declaration.span
+                in
+                Ok ()
+            | None -> Ok ()
           in
           let* output_plan =
             match registry.output with
@@ -910,6 +992,14 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
             | None -> []
             | Some value -> [ [ Fact_catalog.Integer value ] ]
           in
+          (* T-L: the finite upper bound materializes one closed row "valid
+             through u"; an absent (infinite) bound materializes exactly
+             zero rows — the view fails, it never reports a sentinel. *)
+          let validity_end_values =
+            match validity_upper with
+            | None -> []
+            | Some value -> [ [ Fact_catalog.Integer value ] ]
+          in
           let output_values =
             match outputs, registry.output with
             | Some values, Some _ ->
@@ -960,6 +1050,15 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                 materialize_typed ~span:declaration.declaration.span
                   ~kind:Tx_validity_lower ~finite_bound:validity_plan.finite_bound
                   validity_values
+          in
+          let* validity_end =
+            match registry.validity_end with
+            | None -> Ok (empty_typed_external_relation Tx_validity_end Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_validity_end
+                  ~finite_bound:validity_end_plan.finite_bound
+                  validity_end_values
           in
           let* outputs =
             match registry.output with
@@ -1017,6 +1116,8 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
               reserved_relations = registry.all;
               signatories;
               validity_lower;
+              validity_upper;
+              validity_end;
               outputs;
               redeemer_int;
               output_assets;
@@ -1027,6 +1128,8 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                 {
                   tx_signatory_fixture_row_identity = Supported;
                   tx_validity_lower_fixture_row_identity = Supported;
+                  validity_end_fixture_row_identity = Supported;
+                  validity_strict_before_fence_semantics = Supported;
                   tx_output_fixture_row_identity = Supported;
                   tx_redeemer_int_fixture_row_identity = Supported;
                   enumerated_value_fixture_row_identity = Supported;
@@ -1044,12 +1147,13 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
             }
 
 let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
-    ?validity_lower ?outputs ?redeemer_int ?output_assets ?input_assets ?mint
-    source =
+    ?validity_lower ?validity_upper ?outputs ?redeemer_int ?output_assets
+    ?input_assets ?mint source =
   match Cardalog_public_private.current () with
   | Some context ->
-      analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
-        ?redeemer_int ?output_assets ?input_assets ?mint context.checked
+      analyze_checked_impl ~bounds ~signatories ?validity_lower ?validity_upper
+        ?outputs ?redeemer_int ?output_assets ?input_assets ?mint
+        context.checked
   | None -> (
       match Syntax.parse ~filename source with
       | Error parse_error ->
@@ -1067,8 +1171,9 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
             | Error checked_error ->
                 error checked_error.code checked_error.span checked_error.message
           in
-          analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
-            ?redeemer_int ?output_assets ?input_assets ?mint checked_program)
+          analyze_checked_impl ~bounds ~signatories ?validity_lower
+            ?validity_upper ?outputs ?redeemer_int ?output_assets ?input_assets
+            ?mint checked_program)
 
 let ordered_raw ~span ~name ~source_occurrence_count entries =
   let entries = List.sort (fun (left, _) (right, _) -> Z.compare left right) entries in
@@ -1101,6 +1206,7 @@ let validate_raw_bound ~span ~name ~finite_bound entries =
 
 let typed_tuple_matches kind = function
   | [ Fact_catalog.Integer _ ] when kind = Tx_validity_lower -> true
+  | [ Fact_catalog.Integer _ ] when kind = Tx_validity_end -> true
   | [ Fact_catalog.Integer _ ] when kind = Tx_redeemer_int -> true
   | [ Fact_catalog.Named { type_name; _ }; Fact_catalog.Integer _ ]
     when kind = Tx_output || kind = Tx_output_lovelace ->
@@ -1271,6 +1377,12 @@ let validate_external_tables analysis =
     validate_typed Tx_validity_lower registry.validity_lower
       analysis.validity_lower
   in
+  (* T-L: the finite upper-bound view re-materializes from its raw origins
+     the same way; the fence carries no table (its [validity_upper] capture
+     is checked at analyze admission above). *)
+  let* () =
+    validate_typed Tx_validity_end registry.validity_end analysis.validity_end
+  in
   let* () = validate_typed Tx_output registry.output analysis.outputs in
   let* () =
     validate_typed Tx_redeemer_int registry.redeemer_int analysis.redeemer_int
@@ -1403,6 +1515,16 @@ let explain relation =
          (status_name relation.limitations.tx_signatory_fixture_row_identity);
        Printf.sprintf "limitation tx_validity_lower_fixture_row_identity=%s"
          (status_name relation.limitations.tx_validity_lower_fixture_row_identity);
+       Printf.sprintf "limitation validity_end_fixture_row_identity=%s \
+                       (finite upper bound u materializes the single closed \
+                        row 'valid through u'; an infinite or absent upper \
+                        bound materializes exactly zero rows — no sentinel)"
+         (status_name relation.limitations.validity_end_fixture_row_identity);
+       Printf.sprintf "limitation validity_strict_before_fence_semantics=%s \
+                       (computed semidet fence: finite upper u accepts ground \
+                        bound t exactly when u < t; an infinite or absent \
+                        upper bound accepts nothing — fail-closed)"
+         (status_name relation.limitations.validity_strict_before_fence_semantics);
        Printf.sprintf "limitation tx_output_fixture_row_identity=%s"
          (status_name relation.limitations.tx_output_fixture_row_identity);
        Printf.sprintf "limitation tx_output_residual_sum_multiplicity=%s \
@@ -1437,6 +1559,25 @@ let explain relation =
            (fun (r : reserved_declaration) -> r.kind = Tx_validity_lower)
            relation.reserved_relations))
         relation.validity_lower
+    @ typed_explain Tx_validity_end (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_validity_end)
+           relation.reserved_relations))
+        relation.validity_end
+    @ (if
+         List.exists
+           (fun (r : reserved_declaration) -> r.kind = Tx_validity_strict_before)
+           relation.reserved_relations
+       then
+         [
+           Printf.sprintf
+             "computed fence relation tx_validity_strict_before captured \
+              upper_bound=%s strictness=u<t infinite_upper_bound=accepts_nothing"
+             (match relation.validity_upper with
+              | None -> "infinite"
+              | Some upper -> Z.to_string upper)
+         ]
+       else [])
     @ typed_explain Tx_output (Option.is_some
         (List.find_opt
            (fun (r : reserved_declaration) -> r.kind = Tx_output)

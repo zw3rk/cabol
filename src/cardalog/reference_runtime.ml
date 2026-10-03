@@ -266,7 +266,12 @@ let relation_for declaration catalog external_table computed =
    over their enumeration tables. A sum declaration reaches this only after
    Cardano_relations.validate_external_tables confirmed the matching
    enumeration declaration exists; the None arm here is the fail-closed
-   backstop for direct callers that bypassed that seam. *)
+   backstop for direct callers that bypassed that seam.
+   T-L (gap-closure 2026-10-03): the strict upper-bound fence is computed
+   by definition — its single In column is source-side (the datum/literal
+   bound), and it reads the interval bound captured on the analysis. The
+   declaration's exact reserved shape (integer::in, semidet) was validated
+   by the registry before execution, so no cross-declaration gate applies. *)
 let computed_for declaration (cardano : Cardano_relations.t) =
   let reserved name =
     List.exists
@@ -280,6 +285,8 @@ let computed_for declaration (cardano : Cardano_relations.t) =
   | "sum_input_asset" when reserved "tx_input_value" ->
       Some (Computed_sum_assets "tx_input_value")
   | "sum_output_asset" | "sum_input_asset" -> None
+  | "tx_validity_strict_before" ->
+      Some (Computed_validity_strict_before cardano.validity_upper)
   | _ -> None
 
 let build_relations cardano =
@@ -302,6 +309,9 @@ let build_relations cardano =
     else if String.equal name "tx_validity_lower"
             && declaration_is_reserved name then
       Some (Cardano_relations.Typed_table cardano.validity_lower)
+    else if String.equal name "tx_validity_end"
+            && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.validity_end)
     else if String.equal name "tx_output" && declaration_is_reserved name then
       Some (Cardano_relations.Typed_table cardano.outputs)
     else if String.equal name "tx_redeemer_int" && declaration_is_reserved name then
@@ -559,24 +569,11 @@ let head_value substitution (term : Checked.term) =
    value, so an absent asset totals zero (a zero-match sum is still exactly
    one det solution). The synthetic row's provenance is [Computed_sum]: it
    is derived evidence, never a fixture or source fact. *)
-let computed_sum_rows relations (relation : relation) (goal : Checked.goal)
-    substitution =
-  let* enumeration_name =
-    match relation.computed with
-    | Some (Computed_sum_assets enumeration) -> Ok enumeration
-    | None ->
-        error "CLOG-E2617" goal.span
-          (Printf.sprintf "`%s` is not a computed relation" relation.declaration.name)
-  in
-  let* enumeration =
-    match declaration_for_relation relations enumeration_name with
-    | Some enumeration -> Ok enumeration
-    | None ->
-        error "CLOG-E2614" goal.span
-          (Printf.sprintf
-             "computed sum relation `%s` refers to unknown enumeration `%s`"
-             relation.declaration.name enumeration_name)
-  in
+
+(* T-L (gap-closure 2026-10-03): the ground In key shared by every computed
+   relation — literals resolve directly, variables through the substitution
+   at call time. *)
+let computed_in_key arguments terms substitution (goal : Checked.goal) =
   let rec in_key arguments terms acc =
     match (arguments, terms) with
     | [], [] -> Ok (List.rev acc)
@@ -584,7 +581,7 @@ let computed_sum_rows relations (relation : relation) (goal : Checked.goal)
       (term : Checked.term) :: terms ->
         if argument.typ <> term.typ then
           error "CLOG-E2612" term.span
-            "checked goal term type does not match its declared relation column"
+          "checked goal term type does not match its declared relation column"
         else (
           match argument.mode with
           | Checked.Out -> in_key arguments terms acc
@@ -606,7 +603,30 @@ let computed_sum_rows relations (relation : relation) (goal : Checked.goal)
     | [], _ :: _ | _ :: _, [] ->
         error "CLOG-E2612" goal.span "checked goal has inconsistent arity"
   in
-  let* key = in_key relation.declaration.arguments goal.atom.arguments [] in
+  in_key arguments terms []
+
+let computed_sum_rows relations (relation : relation) (goal : Checked.goal)
+    substitution =
+  let* enumeration_name =
+    match relation.computed with
+    | Some (Computed_sum_assets enumeration) -> Ok enumeration
+    | Some (Computed_validity_strict_before _) | None ->
+        error "CLOG-E2617" goal.span
+          (Printf.sprintf "`%s` is not a computed sum relation" relation.declaration.name)
+  in
+  let* enumeration =
+    match declaration_for_relation relations enumeration_name with
+    | Some enumeration -> Ok enumeration
+    | None ->
+        error "CLOG-E2614" goal.span
+          (Printf.sprintf
+             "computed sum relation `%s` refers to unknown enumeration `%s`"
+             relation.declaration.name enumeration_name)
+  in
+  let* key =
+    computed_in_key relation.declaration.arguments goal.atom.arguments
+      substitution goal
+  in
   let key_width = List.length key in
   let rec walk total = function
     | [] -> Ok total
@@ -648,6 +668,60 @@ let computed_sum_rows relations (relation : relation) (goal : Checked.goal)
     }
   in
   Ok [ computed_row ]
+
+(* T-L (gap-closure 2026-10-03): the strict upper-bound fence is evaluated
+   at call time from the captured interval bound. [None] — the infinite
+   upper bound — yields no solution for ANY bound: the fence is FALSE,
+   fail-closed (never wall-clock, never a sentinel). [Some u] — the finite
+   closed bound "valid through u" — yields exactly one semidet solution
+   for ground bound [t] exactly when [u < t] (strictly before t; at
+   [u = t] the fence fails — the one-tick corner this relation pins).
+   The synthetic row's provenance is [Validity_strict_before]: derived
+   evidence naming the fence, the ground bound, and the finite upper. *)
+let validity_strict_before_rows (relation : relation) (goal : Checked.goal)
+    substitution upper =
+  let* key =
+    computed_in_key relation.declaration.arguments goal.atom.arguments
+      substitution goal
+  in
+  let name = relation.declaration.name in
+  match key with
+  | [ Fact_catalog.Integer bound ] -> (
+      match upper with
+      | None -> Ok []
+      | Some upper when Z.compare upper bound < 0 ->
+          let computed_row : row =
+            { id =
+                Printf.sprintf "computed:%s:bound=%s:upper=%s" name
+                  (Z.to_string bound) (Z.to_string upper);
+              predicate = name;
+              values = key;
+              proof =
+                Validity_strict_before
+                  { relation = name; bound; upper };
+              discarded_derivations = [];
+            }
+          in
+          Ok [ computed_row ]
+      | Some _upper -> Ok [])
+  | values ->
+      error "CLOG-E2617" goal.span
+        (Printf.sprintf
+           "computed fence `%s` key %s is not a single ground Integer bound"
+           name (Fact_catalog.string_of_tuple values))
+
+(* The one dispatch seam for computed relations: sums walk their enumeration
+   table; the validity fence reads its captured interval bound. *)
+let computed_rows relations (relation : relation) (goal : Checked.goal)
+    substitution =
+  match relation.computed with
+  | Some (Computed_sum_assets _) ->
+      computed_sum_rows relations relation goal substitution
+  | Some (Computed_validity_strict_before upper) ->
+      validity_strict_before_rows relation goal substitution upper
+  | None ->
+      error "CLOG-E2617" goal.span
+        (Printf.sprintf "`%s` is not a computed relation" relation.declaration.name)
 
 let execute_rule analysis relations (rule : Planner.rule_plan) =
   let* head_relation =
@@ -786,8 +860,7 @@ let execute_rule analysis relations (rule : Planner.rule_plan) =
                   else
                     let* candidate_rows =
                       match relation.computed with
-                      | Some _ ->
-                          computed_sum_rows relations relation goal.goal substitution
+                      | Some _ -> computed_rows relations relation goal.goal substitution
                       | None -> Ok relation.rows
                     in
                     let rec rows_for matches = function
@@ -921,7 +994,7 @@ let proof_derivation_identity = function
         ("rule-span=" ^ Syntax.string_of_span rule_span ^ ":inputs="
        ^ String.concat "," (List.map (fun goal -> goal.row_id) goals))
   | Source_fact _ | External_signatory _ | External_typed _ | Negative_absence _
-  | Computed_sum _ -> None
+  | Computed_sum _ | Validity_strict_before _ -> None
 
 let update_relation name update relations =
   let rec loop before = function

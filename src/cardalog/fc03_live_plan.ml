@@ -492,7 +492,8 @@ let validate_reference (analysis : Cardano_relations.t)
                       && span = fact_span && span = catalog_row.span
                   | Reference_types.External_signatory _ | Reference_types.External_typed _
                   | Reference_types.Negative_absence _ | Reference_types.Rule_application _
-                  | Reference_types.Computed_sum _ -> false))
+                  | Reference_types.Computed_sum _ | Reference_types.Validity_strict_before _ ->
+                      false))
             authorized_relation.rows
             (List.map2
                (fun atom fact_span_catalog ->
@@ -558,7 +559,8 @@ let validate_reference (analysis : Cardano_relations.t)
               && source_witness_ok present_authorized_goal source_row authorized_witness
           | Reference_types.Source_fact _ | Reference_types.External_signatory _
           | Reference_types.External_typed _ | Reference_types.Negative_absence _
-          | Reference_types.Rule_application _ | Reference_types.Computed_sum _ -> false
+          | Reference_types.Rule_application _ | Reference_types.Computed_sum _
+          | Reference_types.Validity_strict_before _ -> false
         in
         if proof_ok first authorized_second signatory_second
            && proof_ok second authorized_first signatory_first
@@ -670,7 +672,7 @@ let validate_reference (analysis : Cardano_relations.t)
          | _ -> error "CLOG-E2777" rule_span "threshold proof witness count changed")
     | Reference_types.Source_fact _ | Reference_types.External_signatory _
     | Reference_types.External_typed _ | Reference_types.Negative_absence _
-    | Reference_types.Computed_sum _ ->
+    | Reference_types.Computed_sum _ | Reference_types.Validity_strict_before _ ->
         error "CLOG-E2777" span "threshold result lacks its Rule_application proof"
   in
   let threshold_proof = threshold_row.proof in

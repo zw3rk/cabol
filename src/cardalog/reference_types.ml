@@ -49,6 +49,13 @@ type proof =
       key : Fact_catalog.tuple;
       total : Z.t;
     }
+  (* T-L (gap-closure 2026-10-03): provenance of a computed strict
+     upper-bound fence solution. The fence holds for ground bound [t]
+     exactly when the interval's captured finite upper bound [u] satisfies
+     [u < t] (strictly before t). A solution exists only in that case, so
+     [upper] is always finite here; the infinite corner produces no row
+     and no proof at all (fail-closed). *)
+  | Validity_strict_before of { relation : string; bound : Z.t; upper : Z.t }
 
 and goal_witness = {
   scheduled_index : int;
@@ -103,7 +110,15 @@ type relation = {
   computed : computed_semantics option;
 }
 
-and computed_semantics = Computed_sum_assets of string
+and computed_semantics =
+  | Computed_sum_assets of string
+  (* T-L: the strict upper-bound fence carries the interval's effective
+     upper bound captured at build time: [None] is the infinite upper
+     bound — the fence is FALSE for every bound (fail-closed, never
+     wall-clock, never a sentinel); [Some u] is the finite closed bound
+     "valid through u", and the fence holds exactly for ground bound
+     [t] with [u < t]. *)
+  | Computed_validity_strict_before of Z.t option
 
 type semantic_status = Supported | Deferred
 

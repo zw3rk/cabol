@@ -570,7 +570,8 @@ let validate_reference (analysis : Cardano_relations.t)
         actual = predicate && actual_span = rule_span
     | Reference_types.Source_fact _ | Reference_types.External_signatory _
     | Reference_types.External_typed _ | Reference_types.Negative_absence _
-    | Reference_types.Rule_application _ | Reference_types.Computed_sum _ -> false
+    | Reference_types.Rule_application _ | Reference_types.Computed_sum _
+    | Reference_types.Validity_strict_before _ -> false
   in
   let* () =
     if not (Z.equal minimum (Z.add fixture_amount_one fixture_amount_two)) then
@@ -621,7 +622,7 @@ let validate_reference (analysis : Cardano_relations.t)
              "final proof does not contain six witnesses")
     | Reference_types.Source_fact _ | Reference_types.External_signatory _
     | Reference_types.External_typed _ | Reference_types.Negative_absence _
-    | Reference_types.Computed_sum _ ->
+    | Reference_types.Computed_sum _ | Reference_types.Validity_strict_before _ ->
         error "CLOG-E2755" rule.span "final row is not a Rule_application"
   in
   let* () =

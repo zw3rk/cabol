@@ -340,6 +340,9 @@ let rec proof_json (proof : Reference_types.proof) =
             field "enumeration" (str enumeration);
             field "key" (str (Fact_catalog.string_of_tuple key));
             field "total" (z total) ]
+  | Validity_strict_before { relation; bound; upper } ->
+      obj [ field "kind" (str "validity_strict_before"); field "relation" (str relation);
+            field "bound" (z bound); field "upper" (z upper) ]
 
 and goal_witness_json (witness : Reference_types.goal_witness) =
   obj [ field "scheduled_index" (int witness.scheduled_index);
