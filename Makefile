@@ -55,9 +55,9 @@ build-midnight-product: ## Build the installed compiler, ZKIR and SDK closure
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#cabol --out-link "$(MIDNIGHT_COMPILER_OUTPUT)"
 
 test-midnight-product-ocaml: ## Check CLI, scalar ABI, tools, lifecycle and bundle validation offline
-	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe
-	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j1 test/midnight_product/cli test/midnight_product/abi test/midnight_product/toolchain test/midnight_product/lifecycle
-	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) python3 scripts/test/midnight_product_cli.py _build/default/src/cabol.exe examples/midnight/privacy_bulletin_board.cabol test/midnight_product/fixtures/protocol-v1.json
+	@env -i PATH="$$PATH" OCAMLPATH="$$OCAMLPATH" CAML_LD_LIBRARY_PATH="$$CAML_LD_LIBRARY_PATH" OUNIT_RUNNER=sequential timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe
+	@env -i PATH="$$PATH" OCAMLPATH="$$OCAMLPATH" CAML_LD_LIBRARY_PATH="$$CAML_LD_LIBRARY_PATH" OUNIT_RUNNER=sequential timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j1 test/midnight_product/cli test/midnight_product/abi test/midnight_product/toolchain test/midnight_product/lifecycle
+	@env -i PATH="$$PATH" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) python3 scripts/test/midnight_product_cli.py _build/default/src/cabol.exe examples/midnight/privacy_bulletin_board.cabol test/midnight_product/fixtures/protocol-v1.json
 
 test-midnight-product-node: ## Run runtime unit checks with the pinned installed Node and native lock
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
@@ -114,9 +114,9 @@ test-midnight-product: ## Run serialized offline product checks and installed SD
 	@$(MAKE) --no-print-directory test-midnight-product-installed
 
 test-midnight-product-compatibility: ## Run focused managed/replay/serializer, Cardano and asserted LSP compatibility gates
-	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/test_midnight.exe
+	@env -i PATH="$$PATH" OCAMLPATH="$$OCAMLPATH" CAML_LD_LIBRARY_PATH="$$CAML_LD_LIBRARY_PATH" OUNIT_RUNNER=sequential timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/test_midnight.exe
 	@env -i PATH="$$PATH" timeout --kill-after=10s "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS" python3 scripts/test/midnight_product_compatibility.py --timeout "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS"
-	@env -i PATH="$$PATH" OUNIT_RUNNER=sequential timeout --kill-after=30s "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS" dune runtest -j1 --force test/integration test/lsp
+	@env -i PATH="$$PATH" OCAMLPATH="$$OCAMLPATH" CAML_LD_LIBRARY_PATH="$$CAML_LD_LIBRARY_PATH" OUNIT_RUNNER=sequential timeout --kill-after=30s "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS" dune runtest -j1 --force test/integration test/lsp
 
 verify-midnight-product: ## Run serial unit/install/compatibility gates; live network gates remain explicit
 	@$(MAKE) --no-print-directory test-midnight-product-unit

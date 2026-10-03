@@ -95,6 +95,32 @@ class MakeTargets(unittest.TestCase):
         self.assertIn("Set MIDNIGHT_ACCEPTANCE_STATE_DIR", result.stderr)
         self.assertFalse(self.capture.exists())
 
+    def test_compatibility_is_serial_and_preserves_only_public_tool_environment(self):
+        code = ("#!" + sys.executable + "\nimport json,os,sys\n"
+                "record={'argv':sys.argv[1:],'name':os.path.basename(sys.argv[0])}\n"
+                "record.update({k:os.environ.get(k) for k in "
+                "['OCAMLPATH','CAML_LD_LIBRARY_PATH','OUNIT_RUNNER','SYNTHETIC_SECRET_TOKEN']})\n"
+                "with open(" + repr(str(self.capture)) + ",'a') as f: f.write(json.dumps(record)+'\\n')\n")
+        for name in ["dune", "python3"]:
+            tool = self.root / "tools" / name
+            tool.write_text(code)
+            tool.chmod(0o700)
+        self.env.update({"OCAMLPATH": "public fixture compiler path",
+                         "CAML_LD_LIBRARY_PATH": "public fixture loader path",
+                         "SYNTHETIC_SECRET_TOKEN": "fixture only"})
+        result = self.invoke("test-midnight-product-compatibility", {})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = [json.loads(line) for line in self.capture.read_text().splitlines()]
+        self.assertEqual([row["name"] for row in rows], ["dune", "python3", "dune"])
+        self.assertTrue(all(row["SYNTHETIC_SECRET_TOKEN"] is None for row in rows))
+        self.assertEqual(rows[1]["argv"], ["scripts/test/midnight_product_compatibility.py", "--timeout", "900"])
+        for row in [rows[0], rows[2]]:
+            self.assertIn("-j1", row["argv"])
+            self.assertEqual(row["OCAMLPATH"], self.env["OCAMLPATH"])
+            self.assertEqual(row["CAML_LD_LIBRARY_PATH"], self.env["CAML_LD_LIBRARY_PATH"])
+            self.assertEqual(row["OUNIT_RUNNER"], "sequential")
+        self.assertEqual(rows[2]["argv"], ["runtest", "-j1", "--force", "test/integration", "test/lsp"])
+
 
 if __name__ == "__main__":
     unittest.main()
