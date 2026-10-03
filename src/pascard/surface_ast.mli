@@ -272,6 +272,50 @@ type v2_requirement =
       tx : ident;
       span : span;
     }
+  (* VP lane (gap-closure 2026-10-03): value/token predicate family —
+     require-guard forms over real Plutus V3 ledger shapes; `>=`-only
+     comparisons (PAS-15(11) law stands). *)
+  | V2_output_pays_asset_at_least of {
+      context : ident;
+      tx : ident;
+      party : expr;
+      symbol : expr;
+      token : expr;
+      quantity : expr;
+      span : span;
+    }
+  | V2_asset_paid_to_at_least of {
+      context : ident;
+      tx : ident;
+      party : expr;
+      symbol : expr;
+      token : expr;
+      bound : expr;
+      span : span;
+    }
+  | V2_output_pays_lovelace_at_least of {
+      context : ident;
+      tx : ident;
+      party : expr;
+      lovelace : expr;
+      span : span;
+    }
+  | V2_mints_asset_at_least of {
+      context : ident;
+      tx : ident;
+      symbol : expr;
+      token : expr;
+      bound : expr;
+      span : span;
+    }
+  | V2_spends_asset_at_least of {
+      context : ident;
+      tx : ident;
+      symbol : expr;
+      token : expr;
+      bound : expr;
+      span : span;
+    }
 
 type v2_case_arm = {
   label : ident;

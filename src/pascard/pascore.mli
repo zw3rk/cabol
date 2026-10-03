@@ -200,6 +200,46 @@ type v2_predicate =
       runtime_bound_span : Surface_ast.span;
       threshold_span : Surface_ast.span;
     }
+  (* VP lane (gap-closure 2026-10-03): value/token predicate family.
+     [symbol]/[token] carry decoded or teaching bytes ([Bytes_lit]) or a
+     datum field spelling ([Bytes_datum]); [quantity]/[bound]/[lovelace]
+     are integer operands. Lowering lives in [Value_predicates]. *)
+  | V2_output_pays_asset_at_least of {
+      context : binding;
+      party : bytes_operand;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      quantity : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_asset_paid_to_at_least of {
+      context : binding;
+      party : bytes_operand;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_output_pays_lovelace_at_least of {
+      context : binding;
+      party : bytes_operand;
+      lovelace : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_mints_asset_at_least of {
+      context : binding;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_spends_asset_at_least of {
+      context : binding;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
 
 val equal_bytes_operand : bytes_operand -> bytes_operand -> bool
 val equal_int_operand : int_operand -> int_operand -> bool

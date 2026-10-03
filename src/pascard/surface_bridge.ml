@@ -245,6 +245,75 @@ let v2_context_requirement ~filename context cursor start_token =
   | "tx", "mintsexactlyone" ->
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok (S.V2_mints_exactly_one { context; tx = second; span = v2_span start_token close }, cursor)
+  (* VP lane (gap-closure 2026-10-03): value/token predicate family.
+     Operand order is fixed: OutputPaysAssetAtLeast(party, symbol, token,
+     quantity); AssetPaidToAtLeast(party, symbol, token, bound);
+     OutputPaysLovelaceAtLeast(party, lovelace); MintsAssetAtLeast(symbol,
+     token, bound); SpendsAssetAtLeast(symbol, token, bound). Wrong arity
+     falls through to the expected-<token> diagnostics below, which name
+     the exact position. *)
+  | "tx", "outputpaysassetatleast" ->
+      let* party, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* symbol, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* token, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* quantity, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_output_pays_asset_at_least
+           { context; tx = second; party; symbol; token; quantity;
+             span = v2_span start_token close },
+         cursor)
+  | "tx", "assetpaidtoatleast" ->
+      let* party, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* symbol, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* token, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* bound, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_asset_paid_to_at_least
+           { context; tx = second; party; symbol; token; bound;
+             span = v2_span start_token close },
+         cursor)
+  | "tx", "outputpayslovelaceatleast" ->
+      let* party, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* lovelace, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_output_pays_lovelace_at_least
+           { context; tx = second; party; lovelace;
+             span = v2_span start_token close },
+         cursor)
+  | "tx", "mintsassetatleast" ->
+      let* symbol, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* token, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* bound, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_mints_asset_at_least
+           { context; tx = second; symbol; token; bound;
+             span = v2_span start_token close },
+         cursor)
+  | "tx", "spendsassetatleast" ->
+      let* symbol, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* token, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* bound, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_spends_asset_at_least
+           { context; tx = second; symbol; token; bound;
+             span = v2_span start_token close },
+         cursor)
   | _, _ ->
       Error (v2_error ~code:"PASC-P5-E010" third.S.span
                "unknown canonical Context requirement")

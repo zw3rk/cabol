@@ -1368,6 +1368,118 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           "expected a sha256 digest literal or Datum.<field>";
         P.Bytes_lit ("", use_span)
   in
+  (* VP lane (gap-closure 2026-10-03): currency-symbol / token-name bytes.
+     Quoted literals must be even-length lowercase/uppercase hex, at most
+     32 bytes (the ledger's policy-id / token-name cap); the empty string
+     is the empty byte string (the Ada pair is spelled ("", "")). Bare
+     identifiers stay teaching raw-byte spellings (as with SignedBy) but a
+     hex-shaped identifier refuses — baking hex text as UTF-8 bytes is the
+     silent-bug class the PAS-08 law refuses for key hashes. *)
+  let decode_asset_bytes ~label span value =
+    let len = String.length value in
+    let fail message =
+      add "PASC-P5-E005" span
+        (Printf.sprintf "%s: %s" label message);
+      None
+    in
+    if len land 1 = 1 then
+      fail (Printf.sprintf "quoted %s must be even-length hex" label)
+    else if len > 64 then
+      fail
+        (Printf.sprintf
+           "quoted %s exceeds the 32-byte ledger cap (64 hex characters)"
+           label)
+    else if
+      not
+        (String.for_all
+           (function '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true | _ -> false)
+           value)
+    then fail (Printf.sprintf "quoted %s must be hexadecimal" label)
+    else
+      let decoded = Bytes.create (len / 2) in
+      let digit c =
+        match c with
+        | '0' .. '9' -> Char.code c - Char.code '0'
+        | 'a' .. 'f' -> Char.code c - Char.code 'a' + 10
+        | _ -> Char.code c - Char.code 'A' + 10
+      in
+      String.iteri
+        (fun i c ->
+          if i land 1 = 0 then
+            Bytes.set decoded (i / 2)
+              (Char.chr ((digit c * 16) + digit value.[i + 1])))
+        value;
+      Some (Bytes.to_string decoded)
+  in
+  let refuse_hex_shaped_asset ~label span value =
+    add "PASC-P5-E005" span
+      (Printf.sprintf
+         "undeclared hexadecimal %s identifier %S must be a quoted hex \
+          literal or a declared constant (unquoted hex must not become a \
+          UTF-8 teaching atom)"
+         label value)
+  in
+  let expect_asset_bytes_operand ~label expr =
+    let use_span = S.span_of_expr expr in
+    match expr with
+    | S.String_literal { value; span } -> (
+        match decode_asset_bytes ~label span value with
+        | Some decoded -> P.Bytes_lit (decoded, span)
+        | None -> P.Bytes_lit ("", span))
+    | S.Payment_key_hash_literal { value; span } -> (
+        match find_pkh_constant value with
+        | Some constant -> P.Bytes_lit (constant.P.value, span)
+        | None ->
+            if is_hex_alphabet value && String.length value land 1 = 0 then
+              refuse_hex_shaped_asset ~label span value
+            else
+              (match find_int_constant value, find_constant value with
+               | Some _, _ | _, Some _ ->
+                   add "PASC-P5-E005" span
+                     (Printf.sprintf
+                        "expected a %s quoted hex literal, Datum.<field>, or \
+                         declared constant" label)
+               | None, None -> ());
+            P.Bytes_lit (value, span))
+    | S.Identifier ident -> (
+        match find_pkh_constant ident.S.spelling with
+        | Some constant -> P.Bytes_lit (constant.P.value, ident.S.span)
+        | None ->
+            if is_hex_alphabet ident.S.spelling
+               && String.length ident.S.spelling land 1 = 0 then
+              refuse_hex_shaped_asset ~label ident.S.span ident.S.spelling
+            else
+              (match
+                 ( find_int_constant ident.S.spelling,
+                   find_constant ident.S.spelling )
+               with
+               | Some _, _ | _, Some _ ->
+                   add "PASC-P5-E005" ident.S.span
+                     (Printf.sprintf
+                        "expected a %s quoted hex literal, Datum.<field>, or \
+                         declared constant" label)
+               | None, None -> ());
+            P.Bytes_lit (ident.S.spelling, ident.S.span))
+    | S.Datum_field_ref { field; _ } -> (
+        match find_record_field field with
+        | None -> P.Bytes_datum field.S.spelling
+        | Some declared -> (
+            match declared.S.typ with
+            | S.Scalar S.PaymentKeyHash -> P.Bytes_datum field.S.spelling
+            | _ ->
+                add "PASC-P5-E005" field.S.span
+                  (Printf.sprintf
+                     "datum field %S has type %s, expected PaymentKeyHash \
+                      (the only evidenced byte field type on this surface)"
+                     field.S.spelling (v2_type_name declared.S.typ));
+                P.Bytes_datum field.S.spelling))
+    | _ ->
+        add "PASC-P5-E005" use_span
+          (Printf.sprintf
+             "expected a %s quoted hex literal, Datum.<field>, or declared \
+              constant" label);
+        P.Bytes_lit ("", use_span)
+  in
   let validate_finite code label span value =
     if not (Z.fits_int value) then
       add code span (label ^ " is outside the finite backend integer range")
@@ -1479,6 +1591,54 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         P.V2_unique_count_at_least
           { context = expect_context context; set_value; runtime_bound; threshold;
             span; runtime_bound_span; threshold_span }
+    | S.V2_output_pays_asset_at_least
+        { context; party; symbol; token; quantity; span; _ } ->
+        let quantity_value = expect_int_operand quantity in
+        validate_int_operand "PASC-P5-E009" "asset quantity bound"
+          (S.span_of_expr quantity) quantity_value;
+        P.V2_output_pays_asset_at_least
+          { context = expect_context context;
+            party = expect_bytes_operand party;
+            symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
+            token = expect_asset_bytes_operand ~label:"token name" token;
+            quantity = quantity_value; span }
+    | S.V2_asset_paid_to_at_least
+        { context; party; symbol; token; bound; span; _ } ->
+        let bound_value = expect_int_operand bound in
+        validate_int_operand "PASC-P5-E009" "asset bound"
+          (S.span_of_expr bound) bound_value;
+        P.V2_asset_paid_to_at_least
+          { context = expect_context context;
+            party = expect_bytes_operand party;
+            symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
+            token = expect_asset_bytes_operand ~label:"token name" token;
+            bound = bound_value; span }
+    | S.V2_output_pays_lovelace_at_least { context; party; lovelace; span; _ } ->
+        let lovelace_value = expect_int_operand lovelace in
+        validate_int_operand "PASC-P5-E009" "lovelace bound"
+          (S.span_of_expr lovelace) lovelace_value;
+        P.V2_output_pays_lovelace_at_least
+          { context = expect_context context;
+            party = expect_bytes_operand party;
+            lovelace = lovelace_value; span }
+    | S.V2_mints_asset_at_least { context; symbol; token; bound; span; _ } ->
+        let bound_value = expect_int_operand bound in
+        validate_int_operand "PASC-P5-E009" "mint bound"
+          (S.span_of_expr bound) bound_value;
+        P.V2_mints_asset_at_least
+          { context = expect_context context;
+            symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
+            token = expect_asset_bytes_operand ~label:"token name" token;
+            bound = bound_value; span }
+    | S.V2_spends_asset_at_least { context; symbol; token; bound; span; _ } ->
+        let bound_value = expect_int_operand bound in
+        validate_int_operand "PASC-P5-E009" "input bound"
+          (S.span_of_expr bound) bound_value;
+        P.V2_spends_asset_at_least
+          { context = expect_context context;
+            symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
+            token = expect_asset_bytes_operand ~label:"token name" token;
+            bound = bound_value; span }
   in
   let fallback_action =
     { P.id = -1; spelling = "<unknown-action>"; constructors = [];

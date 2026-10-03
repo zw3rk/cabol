@@ -88,6 +88,25 @@ let requirement_text = function
       path2 context tx "AuthoritySpent" ^ "(" ^ expr_text tx_id ^ ", " ^ Z.to_string index ^ ")"
   | S.V2_mints_exactly_one { context; tx; _ } ->
       path2 context tx "MintsExactlyOne()"
+  | S.V2_output_pays_asset_at_least
+      { context; tx; party; symbol; token; quantity; _ } ->
+      path2 context tx "OutputPaysAssetAtLeast" ^ "(" ^ expr_text party ^ ", "
+      ^ expr_text symbol ^ ", " ^ expr_text token ^ ", " ^ expr_text quantity
+      ^ ")"
+  | S.V2_asset_paid_to_at_least
+      { context; tx; party; symbol; token; bound; _ } ->
+      path2 context tx "AssetPaidToAtLeast" ^ "(" ^ expr_text party ^ ", "
+      ^ expr_text symbol ^ ", " ^ expr_text token ^ ", " ^ expr_text bound
+      ^ ")"
+  | S.V2_output_pays_lovelace_at_least { context; tx; party; lovelace; _ } ->
+      path2 context tx "OutputPaysLovelaceAtLeast" ^ "(" ^ expr_text party
+      ^ ", " ^ expr_text lovelace ^ ")"
+  | S.V2_mints_asset_at_least { context; tx; symbol; token; bound; _ } ->
+      path2 context tx "MintsAssetAtLeast" ^ "(" ^ expr_text symbol ^ ", "
+      ^ expr_text token ^ ", " ^ expr_text bound ^ ")"
+  | S.V2_spends_asset_at_least { context; tx; symbol; token; bound; _ } ->
+      path2 context tx "SpendsAssetAtLeast" ^ "(" ^ expr_text symbol ^ ", "
+      ^ expr_text token ^ ", " ^ expr_text bound ^ ")"
 
 let pretty (program : S.v2_program) =
   let type_lines =
@@ -817,6 +836,25 @@ let v2_predicate_spans = function
   | P.V2_redeemer_sha256 { context; span; _ }
   | P.V2_authority_spent { context; span; _ }
   | P.V2_mints_exactly_one { context; span; _ } ->
+      binding_spans context @ [ span ]
+  (* VP lane (gap-closure 2026-10-03): value/token predicate spans. *)
+  | P.V2_output_pays_asset_at_least
+      { context; party = P.Bytes_lit (_, use_span); span; _ } ->
+      binding_spans context @ [ span; use_span ]
+  | P.V2_output_pays_asset_at_least { context; span; _ } ->
+      binding_spans context @ [ span ]
+  | P.V2_asset_paid_to_at_least
+      { context; party = P.Bytes_lit (_, use_span); span; _ } ->
+      binding_spans context @ [ span; use_span ]
+  | P.V2_asset_paid_to_at_least { context; span; _ } ->
+      binding_spans context @ [ span ]
+  | P.V2_output_pays_lovelace_at_least
+      { context; party = P.Bytes_lit (_, use_span); span; _ } ->
+      binding_spans context @ [ span; use_span ]
+  | P.V2_output_pays_lovelace_at_least { context; span; _ } ->
+      binding_spans context @ [ span ]
+  | P.V2_mints_asset_at_least { context; span; _ }
+  | P.V2_spends_asset_at_least { context; span; _ } ->
       binding_spans context @ [ span ]
 
 let rec v2_statement_spans = function
@@ -1706,15 +1744,37 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
 
 let check_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
-  if use_teaching_route ?purpose program then
-    V2_teaching_core.check_typed ~bounds:E.bounds ~purpose ~filename ?output_file ~source
-      program
-  else
-    match
-      admit_canonical_typed ~purpose ~filename ?output_file ~source program
-    with
-    | Ok _ -> []
-    | Error diagnostics -> diagnostics
+  (* VP lane (gap-closure 2026-10-03): programs carrying the value/token
+     predicate family route to [Value_predicates] — the pascard-side CPS
+     lowering. A misplaced or mixed use gets this lane's located PASC-P5-E025
+     refusal instead of a generic downstream failure. *)
+  match Value_predicates.scan_program program with
+  | Value_predicates.No_value_predicates ->
+      if use_teaching_route ?purpose program then
+        V2_teaching_core.check_typed ~bounds:E.bounds ~purpose ~filename ?output_file
+          ~source program
+      else
+        (match
+           admit_canonical_typed ~purpose ~filename ?output_file ~source program
+         with
+         | Ok _ -> []
+         | Error diagnostics -> diagnostics)
+  | Value_predicates.Route_value ->
+      Value_predicates.check_program ~purpose ~filename ?output_file ~source program
+  | Value_predicates.Refuse (span, message) ->
+      [
+        B.Diagnostic.error
+          ~code:Value_predicates.placement_code ~message
+          ~primary:
+            {
+              B.Diagnostic.filename = span.S.filename;
+              line_start = span.S.start_pos.line;
+              line_end = span.S.end_pos.line;
+              col_start = span.S.start_pos.column;
+              col_end = span.S.end_pos.column;
+            }
+          ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+      ]
 
 let check_source ?purpose ?(filename = "<input>") ?output_file source =
   match parse ~filename source with
@@ -1725,15 +1785,23 @@ let check_source ?purpose ?(filename = "<input>") ?output_file source =
 let compile_typed ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
-  if use_teaching_route ?purpose program then
-    V2_teaching_core.compile_typed ~bounds:E.bounds ?config ~purpose ~filename ?output_file
-      ~source program
-  else
-    match
-      admit_canonical_typed ~purpose ~filename ?output_file ~source program
-    with
-    | Error diagnostics -> { artifacts = None; diagnostics }
-    | Ok admitted ->
+  (* VP lane (gap-closure 2026-10-03): value/token predicate programs lower
+     through the pascard-side [Value_predicates] residual builder; see
+     [check_typed] for the placement-refusal routing. *)
+  match Value_predicates.scan_program program with
+  | Value_predicates.Route_value ->
+      Value_predicates.compile_program ?config ~purpose ~filename ?output_file
+        ~source program
+  | Value_predicates.No_value_predicates ->
+      if use_teaching_route ?purpose program then
+        V2_teaching_core.compile_typed ~bounds:E.bounds ?config ~purpose ~filename
+          ?output_file ~source program
+      else
+        (match
+           admit_canonical_typed ~purpose ~filename ?output_file ~source program
+         with
+         | Error diagnostics -> { artifacts = None; diagnostics }
+         | Ok admitted ->
         let cps =
           Cps_builder.program ~name:admitted.name ~params:admitted.params
             ~body:(Datum_bound_core.with_context_origins ~filename ~source (F.term admitted.fragment)) ()
@@ -1760,7 +1828,25 @@ let compile_typed ?config
             residual_mode = Some B.Backend_artifacts.Residual;
           }
         in
-        B.Compile.compile_from_cps config input
+        B.Compile.compile_from_cps config input)
+  | Value_predicates.Refuse (span, message) ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            B.Diagnostic.error
+              ~code:Value_predicates.placement_code ~message
+              ~primary:
+                {
+                  B.Diagnostic.filename = span.S.filename;
+                  line_start = span.S.start_pos.line;
+                  line_end = span.S.end_pos.line;
+                  col_start = span.S.start_pos.column;
+                  col_end = span.S.end_pos.column;
+                }
+              ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+          ];
+      }
 
 let compile_source ?config ?purpose ?(filename = "<input>") ?output_file source =
   match parse ~filename source with

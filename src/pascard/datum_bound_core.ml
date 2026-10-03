@@ -33,6 +33,11 @@ let with_context_origins ?context_var ~filename ~source term =
     | S.V2_redeemer_sha256 p -> p.context
     | S.V2_authority_spent p -> p.context
     | S.V2_mints_exactly_one p -> p.context
+    | S.V2_output_pays_asset_at_least p -> p.context
+    | S.V2_asset_paid_to_at_least p -> p.context
+    | S.V2_output_pays_lovelace_at_least p -> p.context
+    | S.V2_mints_asset_at_least p -> p.context
+    | S.V2_spends_asset_at_least p -> p.context
   in
   let rec occurrences = function
     | S.V2_accept _ | S.V2_call _ -> []

@@ -280,6 +280,43 @@ type v2_predicate =
       runtime_bound_span : Surface_ast.span;
       threshold_span : Surface_ast.span;
     }
+  (* VP lane (gap-closure 2026-10-03): value/token predicate family. *)
+  | V2_output_pays_asset_at_least of {
+      context : binding;
+      party : bytes_operand;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      quantity : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_asset_paid_to_at_least of {
+      context : binding;
+      party : bytes_operand;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_output_pays_lovelace_at_least of {
+      context : binding;
+      party : bytes_operand;
+      lovelace : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_mints_asset_at_least of {
+      context : binding;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_spends_asset_at_least of {
+      context : binding;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
 
 let equal_bytes_operand a b =
   match a, b with
@@ -436,6 +473,33 @@ let rec equal_v2_semantic a b =
                  a.context.id = b.context.id && a.tx_id = b.tx_id && a.index = b.index
              | V2_mints_exactly_one a, V2_mints_exactly_one b ->
                  a.context.id = b.context.id
+             | V2_output_pays_asset_at_least a, V2_output_pays_asset_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.party b.party
+                 && equal_bytes_operand a.symbol b.symbol
+                 && equal_bytes_operand a.token b.token
+                 && equal_int_operand a.quantity b.quantity
+             | V2_asset_paid_to_at_least a, V2_asset_paid_to_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.party b.party
+                 && equal_bytes_operand a.symbol b.symbol
+                 && equal_bytes_operand a.token b.token
+                 && equal_int_operand a.bound b.bound
+             | V2_output_pays_lovelace_at_least a
+               , V2_output_pays_lovelace_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.party b.party
+                 && equal_int_operand a.lovelace b.lovelace
+             | V2_mints_asset_at_least a, V2_mints_asset_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.symbol b.symbol
+                 && equal_bytes_operand a.token b.token
+                 && equal_int_operand a.bound b.bound
+             | V2_spends_asset_at_least a, V2_spends_asset_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.symbol b.symbol
+                 && equal_bytes_operand a.token b.token
+                 && equal_int_operand a.bound b.bound
              | _ -> false)
          | V2_case a, V2_case b ->
              equal_expr a.scrutinee b.scrutinee
@@ -482,6 +546,32 @@ and equal_v2_statement a b =
           a.context.id = b.context.id && a.tx_id = b.tx_id && a.index = b.index
       | V2_mints_exactly_one a, V2_mints_exactly_one b ->
           a.context.id = b.context.id
+      | V2_output_pays_asset_at_least a, V2_output_pays_asset_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.party b.party
+          && equal_bytes_operand a.symbol b.symbol
+          && equal_bytes_operand a.token b.token
+          && equal_int_operand a.quantity b.quantity
+      | V2_asset_paid_to_at_least a, V2_asset_paid_to_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.party b.party
+          && equal_bytes_operand a.symbol b.symbol
+          && equal_bytes_operand a.token b.token
+          && equal_int_operand a.bound b.bound
+      | V2_output_pays_lovelace_at_least a, V2_output_pays_lovelace_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.party b.party
+          && equal_int_operand a.lovelace b.lovelace
+      | V2_mints_asset_at_least a, V2_mints_asset_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.symbol b.symbol
+          && equal_bytes_operand a.token b.token
+          && equal_int_operand a.bound b.bound
+      | V2_spends_asset_at_least a, V2_spends_asset_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.symbol b.symbol
+          && equal_bytes_operand a.token b.token
+          && equal_int_operand a.bound b.bound
       | _ -> false)
   | V2_case a, V2_case b ->
       equal_expr a.scrutinee b.scrutinee
