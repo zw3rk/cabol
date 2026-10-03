@@ -5615,3 +5615,206 @@ let nth_output_asset_lookup ctx ~index_term ~policy_data_term
   vc_nth_side_asset_lookup ctx ~prefix:"vno_" ~txinfo_field:side ~side
     ~index_term ~policy_data_term ~name_data_term
     ~error_msg:"value-of-nth-output-asset: output index out of range"
+
+(** {2 I-C gap-closure own-script identity (WO-I-C, gap-closure-2026-10-03)}
+
+    The running validator's own Plutus credential, always derived
+    from the transaction context — never from a source literal
+    (FAM-2 family law: the compiler never hashes a label to invent
+    an identity).
+
+    Credential Data shape is [Constr 0 [B pkh]] (PubKeyHash) or
+    [Constr 1 [B script-hash]] (ScriptCredential).  The V3 preamble
+    binds the per-purpose identity pieces unconditionally:
+    [CURRENT-SPENDING-UTXO] (Spending ScriptInfo field 0, TxOutRef
+    Data), [CURRENT-POLICY-ID] (Minting currency symbol, Data
+    ByteString, roundtrip-validated) and [CURRENT-STAKE-CRED]
+    (Rewarding ScriptInfo field 0, Credential Data).  Malformed
+    credential shapes fault the UPLC machine via the same
+    [UnConstrData] / [HeadList] / [UnBData] contract as the
+    read-*-datum-field family — fail-closed. *)
+
+(** [own_spending_credential_lookup ctx result_var body] — scan
+    [txInfo.inputs] (unbounded fix walker) for the entry whose
+    TxOutRef (field 0) equals the preamble-bound
+    CURRENT-SPENDING-UTXO and bind [result_var] to the payment
+    credential of its resolved output (TxOut address field 0).
+    Exhausting the list binds nothing and fails closed — the spent
+    input must be among [txInfo.inputs]. *)
+let own_spending_credential_lookup ctx result_var body =
+  let txinfo_var = find_txinfo_var ctx in
+  let inputs_d   = fresh_var "ic_own_ins_d"  in
+  let inputs_l   = fresh_var "ic_own_ins_l"  in
+  let walker_fn  = fresh_var "ic_own_walker" in
+  let self_var   = fresh_var "ic_own_self"   in
+  let lst_var    = fresh_var "ic_own_lst"    in
+  let spent_ref  = fresh_var "ic_own_ref"    in
+  let head_in    = fresh_var "ic_own_head"   in
+  let in_flds    = fresh_var "ic_own_iflds"  in
+  let out_ref    = fresh_var "ic_own_outref" in
+  let ref_match  = fresh_var "ic_own_refmt"  in
+  let txout_d    = fresh_var "ic_own_txout"  in
+  let to_flds    = fresh_var "ic_own_toflds" in
+  let addr_d     = fresh_var "ic_own_addr"   in
+  let addr_flds  = fresh_var "ic_own_aflds"  in
+  let cred_d     = fresh_var "ic_own_cred"   in
+  let tail_lst   = fresh_var "ic_own_tail"   in
+  let is_empty   = fresh_var "ic_own_empty"  in
+  let k_empty    = fresh_cont "ic_own_empk"  in
+  let k_ref      = fresh_cont "ic_own_refk"  in
+  let recurse_tail =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst]))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty,
+        TError
+          "I-C: the spending input is not among txInfo.inputs \
+           (fail-closed)",
+        bind_primop PHeadList [TVar lst_var] head_in
+          (unpack_constr_fields head_in in_flds
+            (access_field_at in_flds 0 out_ref
+              (TLetCont (k_ref, [ref_match],
+                 TIf (TVar ref_match,
+                   access_field_at in_flds 1 txout_d
+                     (unpack_constr_fields txout_d to_flds
+                       (access_field_at to_flds
+                          Cabol_common.Plutus_v3.TxOut.address addr_d
+                         (unpack_constr_fields addr_d addr_flds
+                           (access_field_at addr_flds 0 cred_d
+                             (TLet (result_var, TVar cred_d, body)))))),
+                   recurse_tail),
+                 TPrimApp (PEqualsData,
+                   [TVar out_ref; TVar spent_ref], k_ref)))))),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          walker_body])])])
+  in
+  TLet (spent_ref, TVar "CURRENT-SPENDING-UTXO",
+    extract_txinfo_field_cached ctx txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+      (bind_primop PUnListData [TVar inputs_d] inputs_l
+        (TLet (walker_fn, fix_term,
+          TApp (TVar walker_fn, [TVar inputs_l])))))
+
+(** [own_script_credential_lookup ctx result_var body] — bind
+    [result_var] to the running validator's own Credential Data.
+    Spending derives it from the context (the spent input's payment
+    credential); Minting reconstructs
+    [ScriptCredential (CURRENT-POLICY-ID)]; Rewarding rebinds the
+    preamble-bound CURRENT-STAKE-CRED. *)
+let own_script_credential_lookup ctx result_var body =
+  match ctx.script_purpose with
+  | Spending -> own_spending_credential_lookup ctx result_var body
+  | Minting -> construct_script_credential "CURRENT-POLICY-ID" result_var body
+  | Rewarding -> TLet (result_var, TVar "CURRENT-STAKE-CRED", body)
+  | Certifying | Voting | Proposing ->
+      (* Unreachable through the CALL layer, which rejects these
+         purposes with a located diagnostic before lowering. *)
+      TError "I-C: own-script-credential is undefined for this purpose"
+
+(** [credential_hash_payload ~prefix cred_var k] — validate
+    [cred_var] is a ScriptCredential ([Constr 1 [B _]]) and pass its
+    hash payload Data to [k].  A PubKeyHash credential or a
+    malformed shape fails closed. *)
+let script_credential_hash_payload ~prefix
+    (cred_var : Cps_ast.var)
+    (k : Cps_ast.term -> Cps_ast.term) : Cps_ast.term =
+  let pair     = fresh_var (prefix ^ "pair")    in
+  let tag      = fresh_var (prefix ^ "tag")     in
+  let flds     = fresh_var (prefix ^ "flds")    in
+  let payload  = fresh_var (prefix ^ "payload") in
+  let one      = fresh_var (prefix ^ "one")     in
+  let tag_is   = fresh_var (prefix ^ "tagis")   in
+  let k_tag    = fresh_cont (prefix ^ "tagk")   in
+  bind_primop PUnConstrData [TVar cred_var] pair
+    (bind_primop PFstPair [TVar pair] tag
+      (TLet (one, mk_value (VInt 1),
+        TLetCont (k_tag, [tag_is],
+          TIf (TVar tag_is,
+            bind_primop PSndPair [TVar pair] flds
+              (bind_primop PHeadList [TVar flds] payload (k (TVar payload))),
+            TError
+              "I-C: the running validator's own credential is not a \
+               ScriptCredential (fail-closed)"),
+          TPrimApp (PEq, [TVar tag; TVar one], k_tag)))))
+
+
+(** [own_script_hash_data_lookup ctx ~prefix k] — pass the running
+    validator's own script hash (Data ByteString) to [k].
+    Minting: the currency symbol, already the minting script's hash;
+    Spending / Rewarding: the payload of the own credential,
+    validated to be a ScriptCredential. *)
+let own_script_hash_data_lookup ctx ~prefix k =
+  match ctx.script_purpose with
+  | Minting -> k (TVar "CURRENT-POLICY-ID")
+  | Rewarding ->
+      script_credential_hash_payload ~prefix "CURRENT-STAKE-CRED" k
+  | Spending ->
+      let cred_tmp = fresh_var (prefix ^ "cred") in
+      own_script_credential_lookup ctx cred_tmp
+        (script_credential_hash_payload ~prefix cred_tmp k)
+  | Certifying | Voting | Proposing ->
+      (* Unreachable through the CALL layer, which rejects these
+         purposes with a located diagnostic before lowering. *)
+      TError "I-C: own-script-hash is undefined for this purpose"
+
+(** [own_script_hash_bytes_lookup ctx result_var body] — bind
+    [result_var] to the running validator's own script hash as a raw
+    bytestring (unwrapped from its Data ByteString payload), so it
+    compares against [PIC X(n)] datum fields with plain bytestring
+    equality, exactly like the read-*-datum-field-bytes family. *)
+let own_script_hash_bytes_lookup ctx result_var body =
+  own_script_hash_data_lookup ctx ~prefix:"ic_osh_"
+    (fun payload_data ->
+       bind_primop PUnBData [payload_data] result_var body)
+
+(** [script_credentials_equal_lookup ~cred_a_term ~cred_b_term] — a
+    CPS term evaluating to 1 when two Credential Data values are
+    equal, 0 otherwise.  Equality is tag-sensitive and bytewise on
+    the credential payload: [UnBData] both payloads (a non-bytestring
+    payload faults the machine — fail-closed) and compare with
+    [EqualsByteString]. *)
+let script_credentials_equal_lookup ~cred_a_term ~cred_b_term =
+  let a_pair    = fresh_var "ice_a_pair"    in
+  let a_tag     = fresh_var "ice_a_tag"     in
+  let a_flds    = fresh_var "ice_a_flds"    in
+  let a_payload = fresh_var "ice_a_payload" in
+  let a_bytes   = fresh_var "ice_a_bytes"   in
+  let b_pair    = fresh_var "ice_b_pair"    in
+  let b_tag     = fresh_var "ice_b_tag"     in
+  let b_flds    = fresh_var "ice_b_flds"    in
+  let b_payload = fresh_var "ice_b_payload" in
+  let b_bytes   = fresh_var "ice_b_bytes"   in
+  let tags_equal = fresh_var "ice_tags_eq"  in
+  let bytes_equal = fresh_var "ice_bytes_eq" in
+  let k_tags    = fresh_cont "ice_tags"     in
+  let k_bytes   = fresh_cont "ice_bytes"    in
+  bind_primop PUnConstrData [cred_a_term] a_pair
+    (bind_primop PUnConstrData [cred_b_term] b_pair
+      (bind_primop PFstPair [TVar a_pair] a_tag
+        (bind_primop PFstPair [TVar b_pair] b_tag
+          (bind_primop PSndPair [TVar a_pair] a_flds
+            (bind_primop PSndPair [TVar b_pair] b_flds
+              (bind_primop PHeadList [TVar a_flds] a_payload
+                (bind_primop PHeadList [TVar b_flds] b_payload
+                  (bind_primop PUnBData [TVar a_payload] a_bytes
+                    (bind_primop PUnBData [TVar b_payload] b_bytes
+                      (TLetCont (k_tags, [tags_equal],
+                         TIf (TVar tags_equal,
+                           TLetCont (k_bytes, [bytes_equal],
+                             TIf (TVar bytes_equal,
+                               mk_value (VInt 1),
+                               mk_value (VInt 0)),
+                             TPrimApp (PEqualsByteString,
+                               [TVar a_bytes; TVar b_bytes], k_bytes)),
+                           mk_value (VInt 0)),
+                         TPrimApp (PEq,
+                           [TVar a_tag; TVar b_tag], k_tags))))))))))))
