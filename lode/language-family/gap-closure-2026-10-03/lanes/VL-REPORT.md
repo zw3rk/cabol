@@ -39,8 +39,9 @@ Lane commits (on `family/vl-gap01`):
 
 - `be5bbf9fe` — gap-closure(v-l): bounded value relations for cardalog —
   registry, fixtures, computed det sums.
-- *(this commit)* — gap-closure(v-l): value-relation test evidence + lane
-  report.
+- `60ce1ca39` — gap-closure(v-l): value-relation test evidence (22 cases),
+  lane report, semantic corrections (fixture byte canonicalization,
+  validate_registry sum-guard, planner_aggregate literal whitelist).
 
 ## 2. Semantics table
 
@@ -257,7 +258,18 @@ is not the route-landing lane).
    aggregate filters to be ground at check time (`CLOG-E2003`), so a
    key-parameterized defining rule is inexpressible; the computed relation
    is the only shape that satisfies every WO constraint simultaneously.
-7. The lane **did not** run `make test-golden-uplc` /
+7. **One environment flake observed inside `test/cardalog`, pre-existing
+   shape:** one intermediate `dune runtest test/cardalog -j 1` showed a
+   single failure in a 10-case CLI/installed-profile suite
+   (`test_rb01_installed` is the 10-case suite); it passed on the
+   immediate rerun, on direct execution, and in the final verification
+   run, and the tree has no `pluc` on `PATH` (the full-tree run records
+   `pluc --costs-stdout failed (exit 1)` in a cost test) — consistent
+   with the scheduling law's "preserve contended runs as inconclusive,
+   rerun the smallest affected gate". The final verification run of
+   `dune runtest test/cardalog -j 1` at the committed HEAD is fully green
+   (51 suites, no FAILED lines).
+8. The lane **did not** run `make test-golden-uplc` /
    `make compile-examples`: WO-VL flags no codegen impact (the new
    relations are reference-model semantics; no golden `.uplc` corpus
    changes), and COMMON-LAWS gates those targets on that flag. The full
