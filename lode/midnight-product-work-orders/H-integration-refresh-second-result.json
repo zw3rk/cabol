@@ -1,0 +1,731 @@
+{
+  "format": "cabol-midnight-product-integration-refresh-second",
+  "version": 1,
+  "observedAtUtc": "2026-10-03T11:44:45.989833+00:00",
+  "status": "source-analysis-complete-owner-followup-and-fresh-qualification-required",
+  "verdict": "No release ACCEPT or build/test/runtime/proof/chain verdict is issued by this source analysis.",
+  "provenance": {
+    "agentTask": "/root/refresh_integration_source_second",
+    "requestedModel": "gpt-6-astra",
+    "requestedReasoning": "xhigh",
+    "requestedContext": "fresh fork",
+    "identitySource": "Parent dispatch/task assignment; no independent backend-serving identity attestation is available to this task.",
+    "role": "Read-only committed-source integration analyst; no FE implementation, test editing, independent FE API approval or release acceptance.",
+    "fallbackDispatched": false,
+    "nestedAgents": false
+  },
+  "scope": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-integration-refresh-second-20261003",
+    "branch": "midnight/product-integration-refresh-second-20261003",
+    "allowedWrite": "lode/midnight-product-work-orders/H-integration-refresh-second-result.json",
+    "originalWorktree": "/Users/angerman/Projects/zw3rk/cabol",
+    "originalPreservation": "Only exact committed Git objects were read. No original untracked/ignored contents, index, branch or worktree files were read or changed. Task worktree creation changes shared Git worktree administration only. No stage/stash/reset/checkout/clean/commit in original.",
+    "noTransactionScope": true,
+    "buildsTestsNixSdkNetworkWalletProofServices": false,
+    "privateFilesAndEnvironmentDumps": false,
+    "pushes": false,
+    "capacityHold": "Parent reported five-minute host load about95, above40. No heavy gate was started. This task did not refresh load or signal processes."
+  },
+  "instructionsAndRecordsRead": [
+    "CLAUDE.md (AGENTS.md points to it)",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json at controllerBase",
+    "lode/STATE.md",
+    "lode/GAPS.md",
+    "lode/ROADMAP.md",
+    "test/midnight_product/fixtures/protocol-v1.json",
+    "lode/midnight-product-work-orders/H-integration-refresh-result.json",
+    "lode/midnight-product-work-orders/H-remaining-gates-runbook.json",
+    "Current committed build/offline/SDK/source/walkthrough/replay qualification records",
+    "Captured family R-A/R-K review dossiers, lane reports, merge commit messages and base-test-failures.txt"
+  ],
+  "contextDiscovery": "No CONTEXT.md in the captured merged committed tree; no additional AGENTS.md/CLAUDE.md/CONTEXT.md under the task lode/src/test/scripts/runtime paths. Root AGENTS.md is the CLAUDE.md adapter.",
+  "pins": {
+    "controllerBase": {
+      "commit": "6e11a3c57c2d08d5732a7e85cd8e29a2a5336549",
+      "tree": "399680894ed90153110d254b98f64bd3f672e04d",
+      "parents": [
+        "43c20d34cb28cd50c9b88cd88db8b81516afb153"
+      ]
+    },
+    "priorCapturedOriginal": {
+      "commit": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+      "tree": "35ebef77ed7d000508bdd85df8be8bf7dd231d08",
+      "parents": [
+        "9227ed84caace249ebcd8d9c60d80b82238f15b8"
+      ]
+    },
+    "capturedOriginal": {
+      "commit": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+      "tree": "40f5b37e6a42b3a05de72632ee87c302638cabff",
+      "parents": [
+        "2c237a8d3055e53167992560ae617bf15bf61b91"
+      ]
+    },
+    "requestedCandidate": {
+      "commit": "6b6c1d25bda4286880b56ec2c5be2f426be0d3cc",
+      "tree": "b7bc9c739adcbf35282469caec408e0938b2ffed",
+      "parents": [
+        "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+        "f1d61ea7ab8cfe2cd88611fde0614f188167c0ae"
+      ]
+    },
+    "previousQualifiedCandidate": {
+      "commit": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+      "tree": "77eb40a1e5880719e681ea8f885bfbe62d382a34",
+      "parents": [
+        "092113f5654d14648ebf15025e4b826454df4118",
+        "048e827f01046ab898262fa26e7999320374694d"
+      ]
+    },
+    "controllerUpdatedCandidate": {
+      "commit": "04da90d4c8dc2729927104298dec2d30ccfe7446",
+      "tree": "63fdc189b1646027057a77ba7c77e85cda1e3019",
+      "parents": [
+        "6b6c1d25bda4286880b56ec2c5be2f426be0d3cc",
+        "6e11a3c57c2d08d5732a7e85cd8e29a2a5336549"
+      ]
+    },
+    "capturedMergedCandidate": {
+      "commit": "a83b9c44c56d29d066a990a78eb09779717add77",
+      "tree": "13b5cdb5511223344aab0e18721e836b45e6f09e",
+      "parents": [
+        "04da90d4c8dc2729927104298dec2d30ccfe7446",
+        "678d6bbb2ff4495ca927bf784960ac5e96821786"
+      ]
+    }
+  },
+  "committedComparison": {
+    "originalDeltaSincePriorCapture": [
+      "lode/critical-review/gap-closure-w1/ra/REVIEW.md",
+      "lode/critical-review/gap-closure-w1/rk/REVIEW.md",
+      "lode/language-family/gap-closure-2026-10-03/base-test-failures.txt",
+      "lode/language-family/gap-closure-2026-10-03/lane-merge.sh",
+      "lode/language-family/gap-closure-2026-10-03/lanes/RA-REPORT.md",
+      "lode/language-family/gap-closure-2026-10-03/lanes/RK-REPORT.md",
+      "lode/language-family/gap-closure-2026-10-03/sweep-w1-ra-merge.jsonl",
+      "lode/language-family/gap-closure-2026-10-03/sweep-w1-rk-merge.jsonl",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-VC.md",
+      "lode/language-family/gap-closure-2026-10-03/workflows/w1-review-r2.dwf.ts",
+      "src/adabasic/basic_check.ml",
+      "src/adabasic/basic_context_residual.ml",
+      "src/adabasic/basic_core.ml",
+      "src/adabasic/basic_core.mli",
+      "src/adabasic/syntax_ast.ml",
+      "src/adabasic/syntax_ast.mli",
+      "src/adabasic/syntax_format.ml",
+      "src/adabasic/syntax_parser.ml",
+      "src/karda/constr_case_impl.ml",
+      "src/karda/constr_dispatch.ml",
+      "src/karda/constr_dispatch.mli",
+      "src/parser/parse.ml",
+      "test/adabasic/dune",
+      "test/adabasic/test_adabasic_installed_api.ml",
+      "test/adabasic/test_ra_select_case_binds.ml",
+      "test/karda/dune",
+      "test/karda/installed_api_baseline.json",
+      "test/karda/test_karda_rk_payload.ml",
+      "test/reg_C07_lexer_columns.ml"
+    ],
+    "originalDeltaCount": 29,
+    "originalDeltaCategories": {
+      "lode": 10,
+      "src": 12,
+      "test": 7
+    },
+    "productDeltaAgainstPriorCapturedOriginalCount": 252,
+    "productSourceDeltaCount": 33,
+    "incrementalProductOriginalPathOverlap": [],
+    "historicalMergeBase": "1f60b1cfe2ab0dad8c96f68e8ff069973911a69e",
+    "historicalMergeBaseOverlap": [
+      "lode/critical-review/gap-closure-w1/va/REVIEW.md",
+      "lode/language-family/gap-closure-2026-10-03/lanes/VA-REPORT.md",
+      "lode/language-family/gap-closure-2026-10-03/workflows/w1-review-r2.dwf.ts",
+      "lode/language-family/gap-closure-2026-10-03/workflows/w1-revise.dwf.ts",
+      "src/adabasic/adabasic_canonical_cli.ml",
+      "src/adabasic/basic_check_intrinsic.ml",
+      "src/adabasic/basic_core.ml",
+      "src/adabasic/basic_core.mli",
+      "src/adabasic/basic_core_explain.ml",
+      "src/adabasic/basic_core_residual.ml",
+      "src/adabasic/basic_eval.ml",
+      "src/adabasic/basic_eval_validation.ml",
+      "src/adabasic/basic_function_graph.ml",
+      "src/adabasic/basic_signer_runtime.ml",
+      "src/adabasic/basic_value_residual.ml",
+      "src/adabasic/dune",
+      "test/adabasic/dune",
+      "test/adabasic/test_adabasic.ml",
+      "test/adabasic/test_adabasic_installed_api.ml",
+      "test/adabasic/test_va_value_predicates.ml"
+    ],
+    "overlapMeaning": "Incremental product changes against the prior captured TREE are disjoint from the29 new original paths. This does not imply conflict-free Git ancestry: family history surgery/recommit moved the actual merge base behind488; twenty paths overlap relative to1f60b1c.",
+    "readOnlyLegacyMergeTrees": [
+      {
+        "left": "6b6c1d25bda4286880b56ec2c5be2f426be0d3cc",
+        "right": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+        "base": "1f60b1cfe2ab0dad8c96f68e8ff069973911a69e",
+        "command": [
+          "git",
+          "merge-tree",
+          "--trivial-merge",
+          "1f60b1cfe2ab0dad8c96f68e8ff069973911a69e",
+          "6b6c1d25bda4286880b56ec2c5be2f426be0d3cc",
+          "678d6bbb2ff4495ca927bf784960ac5e96821786"
+        ],
+        "exitCode": 0,
+        "stdoutBytes": 338471,
+        "stdoutSha256": "8357bde41f2c523d68a0cf21b8810517f19fc33163bca7498ea40c7121e9d6e2",
+        "stderr": "",
+        "nontrivialBlocks": [
+          {
+            "classification": "added in both",
+            "objectHeaders": [
+              "  our    100644 589338cb76114e8cd220fc8ee4e7bfeb1711f981 lode/language-family/gap-closure-2026-10-03/workflows/w1-review-r2.dwf.ts",
+              "  their  100644 706228f1b18f14976a37e3c3e04476efad794ea2 lode/language-family/gap-closure-2026-10-03/workflows/w1-review-r2.dwf.ts"
+            ],
+            "conflictMarkerLines": 12
+          },
+          {
+            "classification": "changed in both",
+            "objectHeaders": [
+              "  base   100644 562b152a3abf7703a7fd457885e01840da2ca2fd src/adabasic/basic_core.ml",
+              "  our    100644 4216f71e93b0e5521d3363ed104c9f73ab89c27b src/adabasic/basic_core.ml",
+              "  their  100644 a978458e4764c64cb112cad84a397019a80d8d69 src/adabasic/basic_core.ml"
+            ],
+            "conflictMarkerLines": 0
+          },
+          {
+            "classification": "changed in both",
+            "objectHeaders": [
+              "  base   100644 308ba6135ee23698163843b9e42f8f587e9ef923 src/adabasic/basic_core.mli",
+              "  our    100644 c5225b2e737eb0fb30594b918cdf4c203fee5458 src/adabasic/basic_core.mli",
+              "  their  100644 24f926c0e68a8feb052b338f767960aacb0c5aaf src/adabasic/basic_core.mli"
+            ],
+            "conflictMarkerLines": 0
+          },
+          {
+            "classification": "changed in both",
+            "objectHeaders": [
+              "  base   100644 af5f3bc942109b7671584cfa4a04434883d0e12b test/adabasic/dune",
+              "  our    100644 7e4cb746b529150a3824de671fc3b278cc68f142 test/adabasic/dune",
+              "  their  100644 7738899561b1827391c9dd9eeaa611d7a38eb8e6 test/adabasic/dune"
+            ],
+            "conflictMarkerLines": 3
+          },
+          {
+            "classification": "changed in both",
+            "objectHeaders": [
+              "  base   100644 ad2009153a8ed99fb6579f7c6b24163329398452 test/adabasic/test_adabasic_installed_api.ml",
+              "  our    100644 c52f6849684f86c095bbb9ad656643895319bad7 test/adabasic/test_adabasic_installed_api.ml",
+              "  their  100644 abf26ba0955ee2f04350e690be4075ec6ddc7f3e test/adabasic/test_adabasic_installed_api.ml"
+            ],
+            "conflictMarkerLines": 3
+          }
+        ]
+      },
+      {
+        "left": "04da90d4c8dc2729927104298dec2d30ccfe7446",
+        "right": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+        "base": "1f60b1cfe2ab0dad8c96f68e8ff069973911a69e",
+        "command": [
+          "git",
+          "merge-tree",
+          "--trivial-merge",
+          "1f60b1cfe2ab0dad8c96f68e8ff069973911a69e",
+          "04da90d4c8dc2729927104298dec2d30ccfe7446",
+          "678d6bbb2ff4495ca927bf784960ac5e96821786"
+        ],
+        "exitCode": 0,
+        "stdoutBytes": 338471,
+        "stdoutSha256": "8357bde41f2c523d68a0cf21b8810517f19fc33163bca7498ea40c7121e9d6e2",
+        "stderr": "",
+        "nontrivialBlocks": [
+          {
+            "classification": "added in both",
+            "objectHeaders": [
+              "  our    100644 589338cb76114e8cd220fc8ee4e7bfeb1711f981 lode/language-family/gap-closure-2026-10-03/workflows/w1-review-r2.dwf.ts",
+              "  their  100644 706228f1b18f14976a37e3c3e04476efad794ea2 lode/language-family/gap-closure-2026-10-03/workflows/w1-review-r2.dwf.ts"
+            ],
+            "conflictMarkerLines": 12
+          },
+          {
+            "classification": "changed in both",
+            "objectHeaders": [
+              "  base   100644 562b152a3abf7703a7fd457885e01840da2ca2fd src/adabasic/basic_core.ml",
+              "  our    100644 4216f71e93b0e5521d3363ed104c9f73ab89c27b src/adabasic/basic_core.ml",
+              "  their  100644 a978458e4764c64cb112cad84a397019a80d8d69 src/adabasic/basic_core.ml"
+            ],
+            "conflictMarkerLines": 0
+          },
+          {
+            "classification": "changed in both",
+            "objectHeaders": [
+              "  base   100644 308ba6135ee23698163843b9e42f8f587e9ef923 src/adabasic/basic_core.mli",
+              "  our    100644 c5225b2e737eb0fb30594b918cdf4c203fee5458 src/adabasic/basic_core.mli",
+              "  their  100644 24f926c0e68a8feb052b338f767960aacb0c5aaf src/adabasic/basic_core.mli"
+            ],
+            "conflictMarkerLines": 0
+          },
+          {
+            "classification": "changed in both",
+            "objectHeaders": [
+              "  base   100644 af5f3bc942109b7671584cfa4a04434883d0e12b test/adabasic/dune",
+              "  our    100644 7e4cb746b529150a3824de671fc3b278cc68f142 test/adabasic/dune",
+              "  their  100644 7738899561b1827391c9dd9eeaa611d7a38eb8e6 test/adabasic/dune"
+            ],
+            "conflictMarkerLines": 3
+          },
+          {
+            "classification": "changed in both",
+            "objectHeaders": [
+              "  base   100644 ad2009153a8ed99fb6579f7c6b24163329398452 test/adabasic/test_adabasic_installed_api.ml",
+              "  our    100644 c52f6849684f86c095bbb9ad656643895319bad7 test/adabasic/test_adabasic_installed_api.ml",
+              "  their  100644 abf26ba0955ee2f04350e690be4075ec6ddc7f3e test/adabasic/test_adabasic_installed_api.ml"
+            ],
+            "conflictMarkerLines": 3
+          }
+        ]
+      }
+    ],
+    "mergeTreeLimit": "--trivial-merge is the legacy read-only mechanical estimator, not the ort integration algorithm. Its exit0 is not a no-conflict verdict. It emits conflict markers for the workflow, test/adabasic/dune and test/adabasic/test_adabasic_installed_api.ml; the latter two are not asserted to be actual controller merge conflicts.",
+    "controllerIntegrationObservation": {
+      "source": "Parent message, then independently checked committed final objects",
+      "actualConflictPathsReportedByController": [
+        "lode/language-family/gap-closure-2026-10-03/workflows/w1-review-r2.dwf.ts"
+      ],
+      "resolution": "Controller preserved the exact capturedOriginal workflow blob. No FE/source conflict edits reported.",
+      "workflowOldCandidateBlob": "589338cb76114e8cd220fc8ee4e7bfeb1711f981",
+      "workflowFinalAndOriginalBlob": "706228f1b18f14976a37e3c3e04476efad794ea2",
+      "priorBlobRecoverableAt": "04da90d4c8dc2729927104298dec2d30ccfe7446",
+      "mergedCandidate": "a83b9c44c56d29d066a990a78eb09779717add77",
+      "trackedClean": "Controller-reported only; this task did not inspect that worktree.",
+      "originalChangedPathMismatchesAgainstMerged": [],
+      "result": "All29 changed original paths are exact captured678 objects in committeda83. This includes the AdaBasic registration loss identified below; byte preservation does not approve that loss."
+    }
+  },
+  "sourceFilesets": {
+    "manifestHashDefinition": "SHA-256 of exact git ls-tree -r -z COMMIT -- <listed paths> bytes (mode/type/object/path records). These are Git scope fingerprints, not Nix NAR/source hashes.",
+    "compiler": {
+      "paths": [
+        "src",
+        "dune-project",
+        "cabol.opam"
+      ],
+      "priorGitManifestSha256": "8b342446f3cff55c625986e98523c9e0eced11cd7a32f0b02b8f332d656b5b45",
+      "mergedGitManifestSha256": "f73365dbb9a2abc7851cfc7d842fa866207f398edf04e33621a713377ad8ff87",
+      "identical": false,
+      "changedPaths": [
+        "src/adabasic/basic_check.ml",
+        "src/adabasic/basic_context_residual.ml",
+        "src/adabasic/basic_core.ml",
+        "src/adabasic/basic_core.mli",
+        "src/adabasic/syntax_ast.ml",
+        "src/adabasic/syntax_ast.mli",
+        "src/adabasic/syntax_format.ml",
+        "src/adabasic/syntax_parser.ml",
+        "src/karda/constr_case_impl.ml",
+        "src/karda/constr_dispatch.ml",
+        "src/karda/constr_dispatch.mli",
+        "src/parser/parse.ml"
+      ]
+    },
+    "compilerMeaning": "nix/cabol.nix includes every src path, dune-project and cabol.opam, then builds only src/cabol.exe at-j1 with doCheck=false. Twelve changed source paths change this fileset identity:8AdaBasic+3Karda+parse.ml. src/dune links cabol.parser and no AdaBasic/Karda library; the source library Dune references likewise do not pull these FE libraries into cabol.exe. Only parse.ml in this delta is linked CABOL behavior. FE fileset membership does not imply linked FE behavior or that this native build tests FE code.",
+    "runtime": {
+      "paths": [
+        "runtime/midnight",
+        "nix/midnight-runtime.nix"
+      ],
+      "priorGitManifestSha256": "d008670e7703c9f3b4597405159b983d8bd311466632f7df99434b874bd9b458",
+      "mergedGitManifestSha256": "d008670e7703c9f3b4597405159b983d8bd311466632f7df99434b874bd9b458",
+      "identical": true,
+      "changedPaths": []
+    },
+    "runtimeDependencies": {
+      "paths": [
+        "runtime/midnight/package.json",
+        "runtime/midnight/package-lock.json"
+      ],
+      "priorGitManifestSha256": "865f5242a6186eeafff5648b2d0c3b46ac061ffafe29e04675e888cf30835480",
+      "mergedGitManifestSha256": "865f5242a6186eeafff5648b2d0c3b46ac061ffafe29e04675e888cf30835480",
+      "identical": true,
+      "changedPaths": []
+    },
+    "toolsAndProtocol": {
+      "paths": [
+        "nix/midnight-tools.nix",
+        "test/midnight_product/fixtures/protocol-v1.json"
+      ],
+      "priorGitManifestSha256": "112cd2c97d9f5f4d355c75fc241f5be0f2ba7cf154bdd133b61227ad513395cf",
+      "mergedGitManifestSha256": "112cd2c97d9f5f4d355c75fc241f5be0f2ba7cf154bdd133b61227ad513395cf",
+      "identical": true,
+      "changedPaths": []
+    },
+    "provisioning": {
+      "paths": [
+        "nix/cabol.nix",
+        "flake.nix",
+        "flake.lock"
+      ],
+      "priorGitManifestSha256": "5477ae766abc25dbbe5bdf084bb327bf37ff76adc547d39ec104317fdaa15269",
+      "mergedGitManifestSha256": "5477ae766abc25dbbe5bdf084bb327bf37ff76adc547d39ec104317fdaa15269",
+      "identical": true,
+      "changedPaths": []
+    },
+    "priorProductSourceIdentityPreservedUntilMerge": [],
+    "unchangedPriorLinkedCorrections": [
+      "src/parser/parser.mly (PARSE-038 shorthand OCCURS refusal)",
+      "src/midnight/compact_gen.ml (working OCCURS emission guard)",
+      "src/validation/type_checker.ml (MAP-OF destination classification)"
+    ],
+    "acceptanceInputIdentity": {
+      "examples/midnight/privacy_bulletin_board.cabol": {
+        "sha256": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+        "identicalAtMerged": true
+      },
+      "test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol": {
+        "sha256": "0bdabe57c1fd9597ec47e7cc621766c721a07a77a630fd60c279e3d25b2256dc",
+        "identicalAtMerged": true
+      },
+      "scripts/test/midnight_product_acceptance.py": {
+        "sha256": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+        "identicalAtMerged": true
+      },
+      "scripts/test/midnight_product_sdk.py": {
+        "sha256": "f117d2f6edc54c80095b09e60207a2e34167e111b578391c9a4d51b812ffd8d0",
+        "identicalAtMerged": true
+      },
+      "scripts/test/midnight_product_compatibility.py": {
+        "sha256": "7f6c8bed9dd05c9af59decde3fd29ae8750f5df80f2d5f143cc3ce56e3ec9f25",
+        "identicalAtMerged": true
+      },
+      "scripts/test/midnight_product_walkthrough.py": {
+        "sha256": "8c0d242926a034e1c3f54a0d10f327098c5869236fedd8e44d5b88851db49934",
+        "identicalAtMerged": true
+      },
+      "test/midnight_product/fixtures/protocol-v1.json": {
+        "sha256": "1b04cab0f2ebb0cf6cc7bc3dfb6e2bc827d4561fe97e3d63807b9bdc0090a44b",
+        "identicalAtMerged": true
+      }
+    },
+    "controllerDeveloperDeltaSeparateFromOriginalRefresh": [
+      "Makefile",
+      "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+      "scripts/test/midnight_wallet_sync_metrics.mjs",
+      "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+      "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs",
+      "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+      "test/midnight_product/runtime/wallet-pipeline-order.test.mjs"
+    ],
+    "developerDeltaMeaning": "These seven developer instrumentation/Make/test paths already came from the product controller. They are outside installed compiler/runtime/tool source filesets. Their source/mock reviews remain scoped; they do not qualify a new compiler or a live measurement."
+  },
+  "linkedCabolBehavior": {
+    "path": "src/parser/parse.ml",
+    "function": "parse_preprocessed",
+    "change": "The Syntax_helper.Semantic_error handler now uses startpos directly. next_token already translates lex_start_p/lex_curr_p into physical origins before Menhir consumes them; translating the grammar start position again interprets a physical column as a transformed-source offset and mislocates the error.",
+    "effect": "parse_file and parse_and_validate_file (including product check_source) now report grammar-semantic errors at their physical token origin. Diagnostic code/message and rejection policy are unchanged by this diff; raw parse_string/parse_file_raw handlers are unchanged.",
+    "newC07Cases": [
+      "FIX3: preprocessed PARSE-038 points at OCCURS",
+      "FIX3: preprocessed PARSE-004 points at typo token"
+    ],
+    "coverageBoundary": "Both added C07 leaves are negative real-file parse cases. The existing positive shorthand/PIC-USAGE cases use parse_string. They do not alone establish a real-file positive counterpart, installedCLI behavior, or COPY-origin behavior. No copybook-specific new guard is present in these two additions.",
+    "newMeaningfulPairedGate": "After building the captured merged compiler, run an accepted scalar shorthand source from an actual temporary file through installed cabol check, paired with the same contract adding OCTET-VECTOR/ZK-FIELD-ELEMENT OCCURS and with OCTET-ECTOR. Assert INPUT exit2, exact diagnostic code and original filename/line/zero-based column on the negatives; positive success must retain compileSucceeded=false, artifactReady=false, proofVerified/chainOutcome=not-requested. Use unique task-owned temporary filenames and bounded execution; do not rewrite existing assertions.",
+    "copyOriginFollowup": "The handler covers physical copybook positions as well as main-file positions. A narrowly added owner-reviewed COPY-expanded grammar-semantic negative plus accepted COPY counterpart would pin this broader contract if existing origin tests do not already cover it. This report does not claim that coverage exists or authorize a test edit."
+  },
+  "staticTestInventory": {
+    "method": "Count literal OUnit leaf constructors in the registered suite at exact commits, and Python AST test_ methods without importing/executing test modules. Counts are source inventory, not passes.",
+    "C07": {
+      "prior": 15,
+      "capturedAndMerged": 17,
+      "priorSha256": "9dbe46d3282247d1738cb89d68d8a92c60e3a01bfa77d9019b984aac1890f298",
+      "mergedSha256": "7b6530e4302efa5dd5cc4feae49d6ae6c993bae82fb815524f09a5006d2c0ce3"
+    },
+    "OXD03": {
+      "prior": 10,
+      "capturedAndMerged": 10,
+      "byteIdentical": true,
+      "sha256": "7db09fc807978c511396fbc452fbbd2b5228bac548dd71b96e5b7ebc52f59122"
+    },
+    "smallRelatedParserSuites": {
+      "reg_M8_located_semantic_errors": 7,
+      "reg_C06_copy_diagnostics": 4
+    },
+    "familyNewSuites": {
+      "test_ra_select_case_binds": 12,
+      "test_karda_rk_payload": 14
+    },
+    "acceptanceMockInventory": {
+      "byFile": {
+        "test_compatibility_gate.py": 19,
+        "test_driver.py": 22,
+        "test_driver_publication.py": 4,
+        "test_driver_signals.py": 8,
+        "test_make_targets.py": 6,
+        "test_make_wallet_metrics.py": 4,
+        "test_make_wallet_pipeline_metrics.py": 3,
+        "test_pid_publication.py": 2,
+        "test_sdk_gate.py": 13
+      },
+      "total": 81,
+      "run": false,
+      "runbookCorrection": "The older runbook78 excludes the controller-added3 wallet-pipeline Make guards. Current committed inventory is81. Preserve180+5 bound and no selected skips; no full81 pass is claimed."
+    }
+  },
+  "familyAuthorityAndFinding": {
+    "upstreamReviewProvenance": "R-A and R-K dossiers at captured678 identify GLM-5.3/fresh-context and verdict ACCEPT. Those are existing owner-campaign records; this task did not dispatch or substitute that provider and does not relabel those reviews as Astra.",
+    "ownerMergeCommits": {
+      "RA": "1e7120d5cc02043a444b2c8491ff7c43db4f839d",
+      "RK": "2c237a8d3055e53167992560ae617bf15bf61b91",
+      "failureSetAndVcAclRatification": "157364c6dbea2af4579a8230113b94fe8d2b4f9c"
+    },
+    "apiDigestChecks": {
+      "src/adabasic/basic_core.mli": "fe754b026988e5825cc123deed2c76e0",
+      "src/adabasic/syntax_ast.mli": "7c50fc62c17da6074a1c0ec2403f846d",
+      "src/karda/constr_dispatch.mli": "c05b7a0dfc831c82803293163f26193e"
+    },
+    "apiAuthority": "Captured installed-API baselines match these exact interface MD5s. The R-A merge explicitly documents recomputing Basic_core for the combined V-A/R-A interface; R-K dossier documents its additive interface pin. This is provenance and mechanical verification, not new permission or independent approval to change FE APIs/tests.",
+    "baseFailureRecord": "Captured base-test-failures.txt records13 signatures and says a scratch run at1f60b1c reproduced them. Family lane-merge uses no-new-failing-signatures policy. This refresh did not reproduce it and does not extend that policy to product gates.",
+    "finding": {
+      "id": "H-INTEGRATION-REFRESH-SECOND-01",
+      "severity": "blocking-for-family-regression-qualification",
+      "path": "test/adabasic/dune",
+      "introducedByOwnerMerge": "1e7120d5cc02043a444b2c8491ff7c43db4f839d",
+      "priorInventory": {
+        "lines": 848,
+        "sha256": "5fd6cfbf87afc4022d4bef4396e384b463b188bda31a8fcd509f537a9935a659",
+        "registeredTestExecutables": [
+          "test_adabasic",
+          "test_basic_eval",
+          "test_signer_present",
+          "test_bounded_for_each",
+          "test_a4g_fc05_syntax_core",
+          "test_a4g_fc05_reference",
+          "test_ox_f05_mandatory_end_if",
+          "test_woi_remediation",
+          "test_a2_properties",
+          "test_a4g_fc05_residual",
+          "test_a4g_fc03_live",
+          "test_a4g_fc03_cli",
+          "test_a4g_fc05_cli",
+          "test_a4g_fc05_contract_install",
+          "test_a4h_fc01_live",
+          "test_adabasic_installed_api",
+          "test_a4h_fc01_cli",
+          "test_a5_checked_explain",
+          "test_a4i_contract_cli",
+          "test_a1a_contract_tools",
+          "test_a1b_contract_cost",
+          "test_a1c_eval_route",
+          "test_a4j_datum_bound",
+          "test_a4k_scriptcontext_record",
+          "test_a4l_narrowing",
+          "test_membership_expression",
+          "test_a4m_family_fc05_fc06",
+          "test_contract_context_fc0506",
+          "test_ox_f07_nongoal_negatives",
+          "test_ox_source_truth_p0",
+          "test_purpose_overflow_p0",
+          "test_generic_atomic_publish_p0",
+          "test_critical_source_truth_fix",
+          "test_fc0304_exact_bindings",
+          "test_installed_source_truth_client",
+          "test_l4_public_compile",
+          "test_d123_public_routes",
+          "test_typed_immutable_const",
+          "test_gen1_source_validator_names",
+          "test_gen2_datum_records",
+          "test_gen3_aliases_control",
+          "test_gen4_helpers_compile",
+          "test_gen5_nested_mint",
+          "test_gen6_hashlock",
+          "test_gen7_purposes",
+          "test_gen8_flagship_general",
+          "test_gen9_cli_honesty",
+          "test_gen10_context_purpose",
+          "test_gen11_bounded_horn",
+          "test_compile_contract_enrolled_bounds",
+          "test_parameterized_enrolled_signers",
+          "test_second_dim_assignment",
+          "test_ox_b05_cps_spans",
+          "test_b05_source_coordinates",
+          "test_rb01_enrolled_routes",
+          "test_b05_operand_origins",
+          "test_m29_cost_diagnostics",
+          "test_m30_eval_exit_codes",
+          "test_m31_surface_split_census",
+          "test_menv_precise_codes",
+          "test_l34_is_map_dim",
+          "test_l35_source_map_honesty",
+          "test_l36_single_parse",
+          "test_l37_fixture_table",
+          "test_rt_a1_classifier",
+          "test_woi_i06_cli",
+          "test_va_value_predicates"
+        ],
+        "registeredTestExecutableCount": 67,
+        "ruleStanzas": 12
+      },
+      "capturedInventory": {
+        "lines": 13,
+        "sha256": "0564d3dc504743ea2f796761bd9c9c4c1e41de8d3356fe673b18bde0020ce85f",
+        "registeredTestExecutables": [
+          "test_va_value_predicates",
+          "test_ra_select_case_binds"
+        ],
+        "registeredTestExecutableCount": 2,
+        "ruleStanzas": 0
+      },
+      "removedRegisteredTestCount": 66,
+      "removedRegisteredTests": [
+        "test_a1a_contract_tools",
+        "test_a1b_contract_cost",
+        "test_a1c_eval_route",
+        "test_a2_properties",
+        "test_a4g_fc03_cli",
+        "test_a4g_fc03_live",
+        "test_a4g_fc05_cli",
+        "test_a4g_fc05_contract_install",
+        "test_a4g_fc05_reference",
+        "test_a4g_fc05_residual",
+        "test_a4g_fc05_syntax_core",
+        "test_a4h_fc01_cli",
+        "test_a4h_fc01_live",
+        "test_a4i_contract_cli",
+        "test_a4j_datum_bound",
+        "test_a4k_scriptcontext_record",
+        "test_a4l_narrowing",
+        "test_a4m_family_fc05_fc06",
+        "test_a5_checked_explain",
+        "test_adabasic",
+        "test_adabasic_installed_api",
+        "test_b05_operand_origins",
+        "test_b05_source_coordinates",
+        "test_basic_eval",
+        "test_bounded_for_each",
+        "test_compile_contract_enrolled_bounds",
+        "test_contract_context_fc0506",
+        "test_critical_source_truth_fix",
+        "test_d123_public_routes",
+        "test_fc0304_exact_bindings",
+        "test_gen10_context_purpose",
+        "test_gen11_bounded_horn",
+        "test_gen1_source_validator_names",
+        "test_gen2_datum_records",
+        "test_gen3_aliases_control",
+        "test_gen4_helpers_compile",
+        "test_gen5_nested_mint",
+        "test_gen6_hashlock",
+        "test_gen7_purposes",
+        "test_gen8_flagship_general",
+        "test_gen9_cli_honesty",
+        "test_generic_atomic_publish_p0",
+        "test_installed_source_truth_client",
+        "test_l34_is_map_dim",
+        "test_l35_source_map_honesty",
+        "test_l36_single_parse",
+        "test_l37_fixture_table",
+        "test_l4_public_compile",
+        "test_m29_cost_diagnostics",
+        "test_m30_eval_exit_codes",
+        "test_m31_surface_split_census",
+        "test_membership_expression",
+        "test_menv_precise_codes",
+        "test_ox_b05_cps_spans",
+        "test_ox_f05_mandatory_end_if",
+        "test_ox_f07_nongoal_negatives",
+        "test_ox_source_truth_p0",
+        "test_parameterized_enrolled_signers",
+        "test_purpose_overflow_p0",
+        "test_rb01_enrolled_routes",
+        "test_rt_a1_classifier",
+        "test_second_dim_assignment",
+        "test_signer_present",
+        "test_typed_immutable_const",
+        "test_woi_i06_cli",
+        "test_woi_remediation"
+      ],
+      "alsoRemoved": "All12 rule stanzas and one executable stanza present at prior488 are absent. Existing test source files are retained but their root registrations disappeared.",
+      "evidence": "The exact committed file shrinks848\u219213lines,67\u21922 registered test executable names: V-A remains, R-A is added,66 earlier registrations are removed, including test_adabasic_installed_api and test_a4g_fc05_residual. The R-A reviewer described additive registration before the owner merge. Its ACCEPT therefore does not establish correctness of this later wholesale removal.",
+      "implication": "Green or no-new-failures from this reduced registration scope cannot qualify the earlier AdaBasic regression/API inventory. Source byte preservation in candidatea83 faithfully carries the problem; it is not an approval.",
+      "requiredOwnerAction": "Route the exact finding to the owning family controller for investigation/correction and fresh independent review. Restore or explicitly account for the lost registrations/helpers under that owner workflow, then rerun meaningful positive/negative family suites and the installed-API gate. Do not alter tests or repin APIs in this Midnight refresh.",
+      "actionsTaken": "Sent exact committed evidence and scope limit to parent; no FE source/test/API edit."
+    },
+    "minimumOwnerPairs": {
+      "RA": "Existing12-case suite evaluates matching bound values versus signer/time mismatches, malformed/wrong-shape/tag redeemers, located arity/type/label/CASE-ELSE errors, partial bind preserving unread suffix, and no-bind behavior. Reviewer notes an unpinned REJECT-arm diagnostic and MATCH spelling; preserve those limits.",
+      "RK": "Existing14-case suite checks matching payload accept versus index/approver mismatch, fallback/unknown tag, wrong redeemer shape, exact located cross-type/refused forms, and unchanged plain dispatch. Reviewer minor missing automated out-of-range and bytes-vs-int literal controls remain owner follow-up; do not silently rewrite tests.",
+      "VA": "The retained value-predicate suite plus the restored regression/API inventory remain the family owner responsibility. Product C07/OX/compatibility do not qualify AdaBasic or Karda behavior."
+    }
+  },
+  "preservedQualification": {
+    "previousNative": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "previousCompilerSourceCommit": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "previousCapturedOriginal": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+    "previousInstalledCliSha256": "f4ad5c0e6f4432bc37b8b4941f85a2ef07f5429859618c00bcc0de65949c0413",
+    "unchangedRuntime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "recordedPassesAtPreviousIdentity": {
+      "nativeBuild": "523s build phase, exit0; prior900s timeout remains inconclusive",
+      "offline": "12steps,34.595s",
+      "mandatorySdk": "6tests,zero failures/skips; public record is helper stdout, not underlying Node TAP",
+      "installedSourceChecks": 2,
+      "walkthrough": "17tests,0.584s; includes captured installed source check",
+      "replay": "18steps,80.243s,3proofs,0transactions"
+    },
+    "records": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-pass.json",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-offline-sdk-qualification.json",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-replay-qualification.json"
+    ],
+    "identityRule": "Keep all raw records unchanged at cd9/captured488/09gd. Runtime/tool/source-example byte equality does not rebind old installed compiler evidence to the changed compiler fileset at captured678/mergeda83. Do not edit result pins, hashes, packages, timestamps or CLI paths to reuse them.",
+    "prerequisiteRule": "scripts/test/midnight_product_acceptance.py:457-473 requires exact installedCliSha256, installedCli, sources and pins plus freshness. A fresh installed identity must supply its own offline\u2192replay\u2192devnet prerequisite chain; preprod needs its own offline/replay and matching devnet prerequisite. Do not weaken admission.",
+    "liveLimits": "Current09gd devnet42 was not started due capacity. Historical42steps/5transactions belongs to the earlier compiler. Preprod remains funding/readiness unverified; mainnet remains not-run. This report performs0proofs/0transactions/0network calls."
+  },
+  "smallestNextGatesNotRun": [
+    {
+      "id": "owner-registration-followup",
+      "priority": 1,
+      "scope": "Resolve H-INTEGRATION-REFRESH-SECOND-01 with owning family campaign; preserve source/API/test approval boundaries and record any new committed source pin before qualification."
+    },
+    {
+      "id": "bounded-compiler-source-build",
+      "priority": 2,
+      "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 dune build -j1 src/cabol.exe test/reg_C07_lexer_columns.exe test/test_ox_d03_type_errors.exe",
+      "scope": "Captured final candidate only; parent supplies initialized public tool paths. Native installation is separate and does not install test executables."
+    },
+    {
+      "id": "C07",
+      "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 _build/default/test/reg_C07_lexer_columns.exe -runner sequential",
+      "expectation": "17 registered leaves,zero skips/errors/failures; retain actual count/output. Includes new real-file negatives plus existing positive shorthand/lexer/multiply controls."
+    },
+    {
+      "id": "OX-D03",
+      "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential CABOL_OX_D03_CLI=\"$PWD/_build/default/src/cabol.exe\" timeout --kill-after=30s 900 _build/default/test/test_ox_d03_type_errors.exe -runner sequential",
+      "expectation": "10 leaves with multiple subcase assertions;zero skips/errors/failures. Retain positive/negative MAP-OF type pairs and managed working-OCCURS refusal versus scalarized table success. Product check_source alone never exercises Compact_gen.render."
+    },
+    {
+      "id": "focused-source-check-and-diagnostic-controls",
+      "scope": "Run existing6-leaf test_product_source with its Dune-provided CABOL_BOARD_SOURCE environment; pair installed real-file scalar success against exact PARSE-038/PARSE-004 failure after new native build. Existing M8 has7raw-parser leaves, C06 has4COPY error/expansion leaves; these are small adjacent controls but do not claim new COPY-semantic-origin coverage."
+    },
+    {
+      "id": "remaining-source-product-gates",
+      "reference": "lode/midnight-product-work-orders/H-remaining-gates-runbook.json",
+      "scope": "Use correctedC07=17, OX-D03=10, acceptance mocks81 (unchanged180+5 cap). Run pending product unit, focused production compatibility, CLI token6legs, unlowered21source invocations and property gates serially. Existing compatibility expected41selected+718deselectedMidnight,27Cardano,46LSP remains an expectation; the helper must freshly discover actual inventory and prove selected successes. Do not count deselected leaves as passes. Property59+9+56are requested windows, not total assertions."
+    },
+    {
+      "id": "new-native-and-installed-qualification",
+      "scope": "After capacity allows, run bounded900+30 Nix compiler build at the frozen combined source (-j1/max-jobs1/cores1), capture new derivation/source/output/wrapper+binary identities, then installed runtime smoke, offline12, SDK6, installedsource2 plus new diagnostic pair, and walkthrough17 against that exact output. Runtime/tool derivation inputs are unchanged and need no speculative clean rebuild; verify immutable output identity as part of actual installation. No Nix evaluation/build ran here."
+    },
+    {
+      "id": "new-replay-and-live-chain",
+      "scope": "After exact-identity fresh offline prerequisites, repeat replay18/3actualproofs/0transactions under existing900+30 bounds. Product live qualification is a separate controller-scheduled devnet42 and eventual preprod chain after funding/readiness verification and fresh matching prerequisites. This analysis does not authorize or execute transactions."
+    }
+  ],
+  "gateRules": "Host five-minute load must be below40 before any heavy start. Serialize heavyweight work; Dune/make-j1 and sequential OUnit; preserve protected deadlines, output, failures and inconclusive timeouts. Do not signal unrelated processes. All commands above are proposals, not executions or acceptance results.",
+  "verificationPerformed": "Committed git show/diff/log/ls-tree/merge-base reads; two read-only legacy merge-tree comparisons in memory; static OUnit/Python/Dune-name counts; interface MD5 comparisons; exact29path and source-fileset identity comparisons. No imports or executions of project/test code.",
+  "limitations": [
+    "Static source and object analysis cannot establish runtime success, binary identity, proof soundness or chain outcome.",
+    "Original active campaign can advance after captured678; these pins are snapshots, not locks.",
+    "Controller actual conflict/clean-state observations are attributed; only committed final object comparisons were independently repeated.",
+    "Existing owner reviews/API correction notes remain their own scope and provenance. The newly observed post-review registration loss requires owner action.",
+    "No final source freeze, family regression qualification, full product gate completion, preprod readiness or release ACCEPT is claimed."
+  ]
+}
