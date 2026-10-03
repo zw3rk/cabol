@@ -25,9 +25,11 @@
    Address, TxInInfo not Constr 0; Credential tag outside 0/1; ScriptInfo
    not Spending; datum Maybe not Just) is an ordinary reject — the same
    tag-equality-before-projection law the backend walks apply. Absent
-   assets count as quantity 0. Duplicate matching entries in one Value
-   map reject (the same fail-closed reading of a malformed Value the
-   backend mint walk applies). Sums dedup byte-identical entries via
+   assets count as quantity 0. Duplicate matching entries reject at both
+   map levels — a second matching token name within one token map, and a
+   second symbol entry identical to the queried symbol (the backend mint
+   walk's law: a second entry for the queried policy is a malformed Value,
+   rejected rather than merged). Sums dedup byte-identical entries via
    [PEqualsData] (the backend's documented Set semantics for paid
    outputs), so two serialized-identical outputs cannot double-count. *)
 
@@ -196,95 +198,29 @@ let un_list_data b ~d (k : string -> C.term) : C.term =
 
 (** The shared Value lookup: unique quantity of ([cs_term], [tn_term]) in
     the chain-shaped [Map CurrencySymbol (Map TokenName Integer)] bound to
-    [value]. Absent → 0; a duplicate matching entry (at either map level)
-    runs [reject]; non-bytes keys / non-integer quantities error the
-    builtin (fail closed). *)
+    [value]. Absent → 0; a duplicate matching token name within one token
+    map, and a second symbol entry identical to the queried symbol, run
+    [reject] — the backend mint-walk law: a second entry for the queried
+    policy is a malformed Value, rejected rather than merged
+    ([Residual_sc_fragment.mli]'s documented walk). Non-bytes keys /
+    non-integer quantities error the builtin (fail closed). *)
 let value_qty b ~value ~cs_term_term ~tn_term_term ~reject
     (k : string -> C.term) : C.term =
   let done_k = fresh b "vqk" in
   let qty = fresh b "vq" in
-  (* Inner loop over one symbol's token map: state (ys, found, matched).
-     The empty map exits with 0; the exit continuation [done_k] is bound
-     outside both loops, so the loops escape to it directly. *)
-  let inner_params = [ fresh b "vys"; fresh b "vfd"; fresh b "vmd" ] in
-  let build_inner ~self =
-        let ys = List.nth inner_params 0 in
-        let found = List.nth inner_params 1 in
-        let matched = List.nth inner_params 2 in
-    let null_k = fresh b "inl" in
-    let is_nil = fresh b "inn" in
-    let head_k = fresh b "inh" in
-    let pair = fresh b "inp" in
-    let tail_k = fresh b "intl" in
-    let rest = fresh b "inr" in
-    let fst_k = fresh b "inf" in
-    let tn_d = fresh b "int" in
-    let snd_k = fresh b "ins" in
-    let q_d = fresh b "inq" in
-    let eq_k = fresh b "ine" in
-    let eq = fresh b "ineq" in
-    let self_call rest' found' matched' =
-      C.TApp (C.TVar self, [ v b rest'; v b found'; v b matched' ])
-    in
-    let head_case =
-      C.TLetCont
-        ( head_k,
-          [ pair ],
-          C.TLetCont
-            ( tail_k,
-              [ rest ],
-              C.TLetCont
-                ( fst_k,
-                  [ tn_d ],
-                  C.TLetCont
-                    ( snd_k,
-                      [ q_d ],
-                      un_bytes b ~d:tn_d (fun tn_b ->
-                        un_int b ~d:q_d (fun q_v ->
-                          C.TLetCont
-                            ( eq_k,
-                              [ eq ],
-                              C.TIf (v b eq,
-                                C.TIf (v b found, reject,
-                                  C.TApp (C.TVar self,
-                                          [ v b rest; bool b true; v b q_v ])),
-                                self_call rest found matched),
-                              C.TPrimApp (C.PEqualsByteString,
-                                          [ v b tn_b; tn_term_term ], eq_k)
-                            ))),
-                  C.TPrimApp (C.PSndPair, [ v b pair ], snd_k) ),
-              C.TPrimApp (C.PFstPair, [ v b pair ], fst_k) ),
-            C.TPrimApp (C.PTailList, [ v b ys ], tail_k) ),
-          C.TPrimApp (C.PHeadList, [ v b ys ], head_k) )
-    in
-    C.TLetCont
-      ( null_k,
-        [ is_nil ],
-        C.TIf (v b is_nil,
-          C.TIf (v b found,
-            C.TContApp (done_k, [ v b matched ]),
-            C.TContApp (done_k, [ i b 0 ])),
-          head_case),
-        C.TPrimApp (C.PNullList, [ v b ys ], null_k) )
+  (* Outer loop over the symbol map: state (xs, cs_seen, found, matched).
+     [cs_seen] is the backend's [found] law at the symbol level: after a
+     cs match the walk CONTINUES (the inner loop resumes it on the symbol
+     tail), so a second cs-identical entry is examined and rejects instead
+     of the first match standing. *)
+  let outer_params =
+    [ fresh b "vxs"; fresh b "vcs"; fresh b "vfd"; fresh b "vmd" ]
   in
-  let inner_fix =
-    let self = fresh b "iself" in
-    let rec lambda_of = function
-      | [] -> build_inner ~self
-      | x :: xs -> C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar x; lambda_of xs ])
-    in
-    C.TApp
-      ( C.TValue (C.VBuiltin "fix"),
-        [ C.TApp
-            ( C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar self; lambda_of inner_params ] )
-        ] )
-  in
-  let inner_loop = fresh b "vilo" in
-  (* Outer loop over the symbol map: state (xs). *)
-  let outer_params = [ fresh b "vxs" ] in
   let build_outer ~self =
-        let xs = List.nth outer_params 0 in
+    let xs = List.nth outer_params 0 in
+    let cs_seen = List.nth outer_params 1 in
+    let found = List.nth outer_params 2 in
+    let matched = List.nth outer_params 3 in
     let null_k = fresh b "oul" in
     let is_nil = fresh b "oun" in
     let head_k = fresh b "ouh" in
@@ -299,6 +235,88 @@ let value_qty b ~value ~cs_term_term ~tn_term_term ~reject
     let eq = fresh b "oueq" in
     let um_k = fresh b "ouu" in
     let inner_map = fresh b "ounm" in
+    let self_call rest' cs' fd' md' =
+      C.TApp (C.TVar self, [ v b rest'; cs'; fd'; md' ])
+    in
+    (* Inner loop over one symbol's token map: state (ys, found, matched).
+       A second matching token name rejects (duplicate within this map);
+       at the map's end the walk resumes the OUTER loop on the symbol tail
+       with cs_seen = true, so a second cs-identical entry is examined. *)
+    let inner_params = [ fresh b "vys"; fresh b "vfd"; fresh b "vmd" ] in
+    let build_inner ~iself =
+      let ys = List.nth inner_params 0 in
+      let ifound = List.nth inner_params 1 in
+      let imatched = List.nth inner_params 2 in
+      let inull_k = fresh b "inl" in
+      let inil = fresh b "inn" in
+      let ihead_k = fresh b "inh" in
+      let pair = fresh b "inp" in
+      let itail_k = fresh b "intl" in
+      let irest = fresh b "inr" in
+      let ifst_k = fresh b "inf" in
+      let tn_d = fresh b "int" in
+      let isnd_k = fresh b "ins" in
+      let q_d = fresh b "inq" in
+      let ieq_k = fresh b "ine" in
+      let ieq = fresh b "ineq" in
+      let inner_call irest' fd' md' =
+        C.TApp (C.TVar iself, [ v b irest'; fd'; md' ])
+      in
+      let head_case =
+        C.TLetCont
+          ( ihead_k,
+            [ pair ],
+            C.TLetCont
+              ( itail_k,
+                [ irest ],
+                C.TLetCont
+                  ( ifst_k,
+                    [ tn_d ],
+                    C.TLetCont
+                      ( isnd_k,
+                        [ q_d ],
+                        un_bytes b ~d:tn_d (fun tn_b ->
+                          un_int b ~d:q_d (fun q_v ->
+                            C.TLetCont
+                              ( ieq_k,
+                                [ ieq ],
+                                C.TIf (v b ieq,
+                                  C.TIf (v b ifound, reject,
+                                    inner_call irest (bool b true) (v b q_v)),
+                                  inner_call irest (v b ifound) (v b imatched)),
+                                C.TPrimApp (C.PEqualsByteString,
+                                            [ v b tn_b; tn_term_term ], ieq_k)
+                              ))),
+                        C.TPrimApp (C.PSndPair, [ v b pair ], isnd_k) ),
+                    C.TPrimApp (C.PFstPair, [ v b pair ], ifst_k) ),
+                C.TPrimApp (C.PTailList, [ v b ys ], itail_k) ),
+            C.TPrimApp (C.PHeadList, [ v b ys ], ihead_k) )
+      in
+      C.TLetCont
+        ( inull_k,
+          [ inil ],
+          C.TIf (v b inil,
+            (* Token map exhausted: resume the outer walk on the symbol
+               tail; this symbol has been seen. *)
+            self_call rest (bool b true) (v b ifound) (v b imatched),
+            head_case),
+          C.TPrimApp (C.PNullList, [ v b ys ], inull_k) )
+    in
+    let inner_fix =
+      let iself = fresh b "iself" in
+      let rec lambda_of = function
+        | [] -> build_inner ~iself
+        | x :: xs ->
+            C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar x; lambda_of xs ])
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ C.TApp
+              ( C.TValue (C.VBuiltin "lambda"),
+                [ C.TVar iself; lambda_of inner_params ] )
+          ] )
+    in
+    let inner_loop = fresh b "vilo" in
     let enter_inner =
       C.TLetCont
         ( um_k,
@@ -307,7 +325,7 @@ let value_qty b ~value ~cs_term_term ~tn_term_term ~reject
             ( inner_loop,
               inner_fix,
               C.TApp (C.TVar inner_loop,
-                      [ v b inner_map; bool b false; i b 0 ]) ),
+                      [ v b inner_map; v b found; v b matched ]) ),
           C.TPrimApp (C.PUnMapData, [ v b inner_d ], um_k) )
     in
     let head_case =
@@ -327,22 +345,26 @@ let value_qty b ~value ~cs_term_term ~tn_term_term ~reject
                         C.TLetCont
                           ( eq_k,
                             [ eq ],
-                            C.TIf (v b eq, enter_inner,
-                              C.TApp (C.TVar self, [ v b rest ])),
+                            C.TIf (v b eq,
+                              C.TIf (v b cs_seen, reject, enter_inner),
+                              self_call rest (v b cs_seen) (v b found)
+                                (v b matched)),
                             C.TPrimApp
                               ( C.PEqualsByteString,
                                 [ v b cs_b; cs_term_term ],
                                 eq_k ))),
-                  C.TPrimApp (C.PSndPair, [ v b entry ], snd_k) ),
-              C.TPrimApp (C.PFstPair, [ v b entry ], fst_k) ),
-            C.TPrimApp (C.PTailList, [ v b xs ], tail_k) ),
+                      C.TPrimApp (C.PSndPair, [ v b entry ], snd_k) ),
+                  C.TPrimApp (C.PFstPair, [ v b entry ], fst_k) ),
+              C.TPrimApp (C.PTailList, [ v b xs ], tail_k) ),
           C.TPrimApp (C.PHeadList, [ v b xs ], head_k) )
     in
     C.TLetCont
       ( null_k,
         [ is_nil ],
         C.TIf (v b is_nil,
-          C.TContApp (done_k, [ i b 0 ]),
+          C.TIf (v b found,
+            C.TContApp (done_k, [ v b matched ]),
+            C.TContApp (done_k, [ i b 0 ])),
           head_case),
         C.TPrimApp (C.PNullList, [ v b xs ], null_k) )
   in
@@ -369,8 +391,10 @@ let value_qty b ~value ~cs_term_term ~tn_term_term ~reject
                     ( C.TValue (C.VBuiltin "lambda"),
                       [ C.TVar outer_self; outer_lambda_of outer_params ] )
                 ] ),
-            C.TApp (C.TVar outer_loop_name, [ v b map_list ]) ),
-      C.TPrimApp (C.PUnMapData, [ v b value ], umap_k) ))
+            C.TApp
+              ( C.TVar outer_loop_name,
+                [ v b map_list; bool b false; bool b false; i b 0 ] ) ),
+        C.TPrimApp (C.PUnMapData, [ v b value ], umap_k) ))
 
 (* ------------------------------------------------------------------ *)
 (* Operand terms                                                       *)

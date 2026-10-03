@@ -408,6 +408,62 @@ let test_mints_asset _ =
   assert_unit ~msg:"hex symbol matches raw key" (eval artshex (ctx_with_mint m4b))
 
 (* ------------------------------------------------------------------ *)
+(* 5b. Round-2 review F-2: duplicate Value entries reject at BOTH map  *)
+(*     levels (the backend mint-walk law), on both routes that share   *)
+(*     the walk.                                                       *)
+(* ------------------------------------------------------------------ *)
+
+let test_duplicate_entries _ =
+  let src =
+    shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 5);\n"
+  in
+  let arts = compile_ok ~msg:"dup-entry walk" src in
+  let ctx_with_mint mint =
+    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
+  in
+  (* Controls: ledger-legal single-entry mints accept at their quantity —
+     no first-match truncation, no merging. *)
+  assert_unit ~msg:"single entry 5 >= 5"
+    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 5) ])));
+  assert_unit ~msg:"single entry 7 >= 5"
+    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 7) ])));
+  (* A second cs-identical symbol entry is a malformed Value: rejected,
+     not merged and not first-match-wins (round-1 review F-2; the backend
+     mint walk's "a second entry for our own policy is rejected rather
+     than merged"). *)
+  assert_failure_outcome ~msg:"second cs-identical entry rejects"
+    (eval arts
+       (ctx_with_mint
+          (Fix.data_mint_value
+             [ ("policyA", [ ("tokenA", 5) ]); ("policyA", [ ("tokenA", 7) ]) ])));
+  (* Duplicate matching token names within ONE token map reject too. *)
+  assert_failure_outcome ~msg:"duplicate token entry in one map rejects"
+    (eval arts
+       (ctx_with_mint
+          (Fix.data_mint_value
+             [ ("policyA", [ ("tokenA", 5); ("tokenA", 7) ]) ])));
+  (* An unrelated second policy is skipped, not rejected. *)
+  assert_unit ~msg:"unrelated second policy skipped"
+    (eval arts
+       (ctx_with_mint
+          (Fix.data_mint_value
+             [ ("policyA", [ ("tokenA", 5) ]); ("policyB", [ ("tokenA", 9) ]) ])));
+  (* The same walk serves the output route: a duplicate-cs output Value
+     rejects there too. *)
+  let src_out =
+    shell1
+      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, 5);\n"
+  in
+  let arts_out = compile_ok ~msg:"dup-entry output walk" src_out in
+  assert_failure_outcome ~msg:"duplicate cs entry in an output Value rejects"
+    (eval arts_out
+       (map_output_values
+          (fun _ ->
+            Fix.data_mint_value
+              [ ("policyA", [ ("tokenA", 5) ]); ("policyA", [ ("tokenA", 7) ]) ])
+          (base_ctx ())))
+
+(* ------------------------------------------------------------------ *)
 (* 5c. Round-2 review F-3: the existence legs carry the negative-bound *)
 (*     guard too (a negative live minimum rejects).                    *)
 (* ------------------------------------------------------------------ *)
@@ -689,6 +745,8 @@ let suite =
          >:: test_asset_paid_to_at_least;
          "OutputPaysLovelaceAtLeast" >:: test_output_pays_lovelace;
          "MintsAssetAtLeast mint-field view" >:: test_mints_asset;
+         "duplicate Value entries reject at both map levels"
+         >:: test_duplicate_entries;
          "existence legs negative datum bound"
          >:: test_existence_negative_datum_bound;
          "SpendsAssetAtLeast input-side sum" >:: test_spends_asset;
