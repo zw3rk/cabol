@@ -205,10 +205,9 @@ The refresh also verified an inherited AdaBasic merge regression: the Dune
 file dropped 66 prior test registrations and support stanzas. An isolated
 writer restored all prior stanzas and retained RA. The independently accepted
 Dune restoration is integrated in `8b5066dfd`; all 175 existing source, test
-and example files remain unchanged. The new guard passes 14 author tests, but
-fresh review found a quoted-name duplicate bypass. Its isolated repair is
-pending. Root and AdaBasic test drivers are wired to the guard; the guard
-files await corrected source acceptance before integration. Full restored
+and example files remain unchanged. The quoted-name guard repair has fresh
+independent acceptance and is integrated. The root Make target passes all 24
+source checks. Root and AdaBasic test drivers invoke this guard. Full restored
 AdaBasic gates remain pending. Original work and untracked files are untouched.
 
 The four-step WALKTHROUGH now uses compile/check, deploy, POST/read and
@@ -240,9 +239,11 @@ read-only pipeline observation now preserves 176 numeric records and 70
 paired samples. Wallet sync is incomplete: Make exit 2 after 215.103 seconds,
 no native OOM signature, and owned processes cleaned up. Receive counts
 exceed decode counts in both lanes. Exact queue occupancy and allocation
-ownership remain unmeasured; independent interpretation is running. No
-performance fix or remeasurement has occurred. The enlarged full acceptance
-suite contains 81 methods and has not yet run.
+ownership remain unmeasured. Independent review accepts this interpretation.
+A separate lane is adding default-off timers inside the original SDK apply
+helpers to test their share of outer apply time. No performance fix or
+remeasurement has occurred. The enlarged full acceptance suite contains 81
+methods and has not yet run.
 
 ## Blaster dual-path vocabulary and registry
 

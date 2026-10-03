@@ -12,7 +12,8 @@
       "Prior turn: realcurrent09gd replay18PASS and pipeline+controllerwrapperindependentACCEPT, candidate6b merged with unchangedfilesets.",
       "This turn: sourcecaptured678 integratedasa83 with original29pathsexact; inheritedregistrationloss verified and routedtoisolatedwriter.",
       "Latest: accepted Dune restoration integrated8b; quoted duplicate guard finding archived and isolated repair dispatched; accepted read-only pipeline observation49885 started below load threshold.",
-      "Actual new preprod pipeline observation finished incomplete but preserved176 valid numeric rows and70 paired samples; independent interpretation and fresh quote-guard review now running. This is new measured progress, not a readiness claim."
+      "Actual new preprod pipeline observation finished incomplete but preserved176 valid numeric rows and70 paired samples; independent interpretation and fresh quote-guard review now running. This is new measured progress, not a readiness claim.",
+      "This continuation: final sourceguard independentlyACCEPTED/integrated/rootMake24PASS; new native derivation evaluated641files exact; pipeline numeric interpretation ACCEPTED and narrow inner-timer writer dispatched."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -86,8 +87,8 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Finish independent pipeline numeric interpretation at84d42b10e. Actual180/defaultheap observation incomplete Make2/noOOMsignature/cleanupPASS. Use measured findings to define a narrow falsifiable hypothesis or next instrumentation before any runtime fix.",
-    "Finish fresh independent quoted-name guard review atd394a35ef (author24source testsPASS); integrate corrected guard only after ACCEPT, then run root source-only Make guard. Accepted Dune restoration already integrated.",
+    "Complete isolated default-off inner apply instrumentation, preserve49oldNode/13Make tests, obtain freshreview and qualify controller glue/wrapper before any new live measurement. No optimization before measured helper evidence.",
+    "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "When capacity permits, build the captured678/a83 compiler fileset and qualify that exact installed identity through offline,SDK,replay and devnet gates in fresh outside-checkout namespaces. Runtime files are unchanged; prior source evidence keeps its scope.",
     "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
@@ -205,9 +206,9 @@
     "status": "heavy-gates-held",
     "fiveMinuteThreshold": 40,
     "lastObservedLoad": [
-      62.23681640625,
-      55.27490234375,
-      52.560546875
+      39.85009765625,
+      51.53125,
+      56.908203125
     ],
     "heavyOwnedExecSession": null,
     "scope": "Pipeline session49885 terminal and owned group cleaned up. New heavy starts only after immediate5-minute<40 preflight; no unrelated signals."
@@ -714,7 +715,10 @@
       "heapPeakBytes": 1138531352,
       "analysisAgent": "/root/review_wallet_pipeline_measurement",
       "analysisPin": "84d42b10e",
-      "scope": "Incoming-minus-decoded count increases in both lanes; allocation ownership and exact queue occupancy remain unmeasured. No optimization claim."
+      "scope": "Incoming-minus-decoded count increases in both lanes; allocation ownership and exact queue occupancy remain unmeasured. No optimization claim.",
+      "analysisStatus": "independent-ACCEPT-interpretation-only",
+      "analysisReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-MEASUREMENT-1.json",
+      "analysisSha256": "f331399c9086302f8769d2bb9f9306095acce559cf6585d8e309f9f2ca908c9b"
     }
   },
   "checklistAudit4": {
@@ -775,7 +779,7 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 55.27490234375,
+    "latestFiveMinuteLoad": 51.53125,
     "heavyRunning": false,
     "nextHeavy": "After terminal pipeline observation and capacity preflight: captured678/a83 native compiler, fresh installed prerequisite/live chain and remaining source/mock/compatibility gates serially.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
@@ -791,12 +795,19 @@
     "runtimeUnchanged": true,
     "readOnlyAgent": "/root/refresh_integration_source_second",
     "registrationFixAgent": "/root/fix_adabasic_registration_preservation",
-    "registrationFixScope": "Dune registrations +newpairedguard only; no existing test assertion/source/API edits; fresh review required."
+    "registrationFixScope": "Dune registrations +newpairedguard only; no existing test assertion/source/API edits; fresh review required.",
+    "nativeEvaluation": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-source-native-evaluation.json",
+      "derivation": "/nix/store/v3wbs1v0q7qq0af8nm0vdmap8kr0pnxb-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+      "source": "/nix/store/4x9v8wxnz11bmxw6la9vvvnyiwd0wzlw-source",
+      "sourceFilesByteExact": 641,
+      "status": "pass-build-pending"
+    }
   },
   "registrationPreservation": {
     "workOrder": "lode/midnight-product-work-orders/H-adabasic-registration-preservation.json",
     "source": "0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa",
-    "sourceIntegration": "Accepted Dune restoration only integrated in8b5066dfd; new guard files not yet integrated.",
+    "sourceIntegration": "Accepted final guard integrated with0d/2f/d394 authored chain; Dune restoration previously8b.",
     "restoration": "Exact prior848-line Dune +RA855lines;76whole stanzas,68testnames+1executable. VA actionpreserved. All175existingFEfilesunchanged.",
     "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-1.json",
     "rawReviewSha256": "bd7057652a6e0204649bbaf995a5480d2990a2dab889461d2f03f4bac93c3eaf",
@@ -805,13 +816,29 @@
     "revision": "2f6171895b3f14e2c39e785b75dfe2944ebfe62e",
     "revisionAuthorEvidence": "14 sourceguardsGREEN under30+5;6existingmethods/76pins/Dune/175filesunchanged. No fullfamily gate.",
     "freshReviewAgent": "/root/review_adabasic_registration_quoted",
-    "freshReviewStatus": "Fresh independent review running atd394a35ef; guard integration awaits ACCEPT.",
+    "freshReviewStatus": "Independent ACCEPT atd394a35ef; integratedrootMake24/24PASS11.258s source-only.",
     "makeGlue": "02eb71375 sourceonlydiscovery; root test/test-adabasic prerequisites. DryrunPASS; actualinvokeafterindependentACCEPT.",
-    "freshReviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-2.json",
-    "freshReviewSha256": "a05aca4010fa9ba81dea86d337bcf429c8de5b99d524b1126068f6f27db558a8",
+    "freshReviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-3.json",
+    "freshReviewSha256": "d6fbab8bfe57314450321c573488de860fd2fa4cb8fcc29c5729ab991b3eddaa",
     "quotedNameWorkOrder": "lode/midnight-product-work-orders/H-adabasic-registration-quoted-names-revise.json",
     "quotedNameRepairAgent": "/root/fix_adabasic_registration_preservation",
     "quotedNameRevision": "d394a35ef3234ba8939a160f0a4fa4927f3b28f0",
-    "quotedNameAuthorEvidence": "24methodsGREEN,14oldmethods/classes and76pins/Dune855/175filesunchanged;276quoted+276escapedduplicatecontrols,76deletion+76exactduplicates,69changedbare+131mutations. Source-only."
+    "quotedNameAuthorEvidence": "24methodsGREEN,14oldmethods/classes and76pins/Dune855/175filesunchanged;276quoted+276escapedduplicatecontrols,76deletion+76exactduplicates,69changedbare+131mutations. Source-only.",
+    "actualRootMake": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-registration-guard-integration.json",
+      "sha256": "da15b12ecf927cc17ea5eaa4b14b01a9a1ea5dfab99932b6e3fe87ce6cbb767a",
+      "terminalSession": 37286,
+      "exitCode": 0,
+      "methods": 24
+    }
+  },
+  "walletApplyMetrics": {
+    "status": "isolated-instrumentation-in-progress",
+    "agent": "/root/implement_wallet_apply_metrics",
+    "workOrder": "lode/midnight-product-work-orders/H-wallet-apply-metrics.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-20261003",
+    "base": "96b7bc64f",
+    "hypothesis": "WALLET-APPLY-HELPER-SHARE-1:>=80% helper/outerapply elapsed ratio per valid matched lane. Falsify below0.8 or invalid counts/epochs/timers. No performance fix or measured helper share yet.",
+    "freshReviewRequired": true
   }
 }

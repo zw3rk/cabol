@@ -22,10 +22,9 @@ Mainnet is unqualified and rejected by the supported profiles.
 
 That captured upstream merge also removed 66 existing AdaBasic test
 registrations and support stanzas. The independently accepted restoration is
-integrated. Existing test bodies and assertions remain intact. A new source
-guard passes 14 author tests, but independent review found a quoted-name
-duplicate bypass. Its isolated repair and fresh review are pending. Full
-restored family gates have not run.
+integrated. Existing test bodies and assertions remain intact. The quoted-name
+guard repair has independent acceptance, and the root Make target passes all
+24 source checks. Full restored family gates have not run.
 
 Preprod wallet synchronization remains incomplete. The first run hit the
 default Node heap limit. A later fresh read-only measurement preserves 60
@@ -38,8 +37,9 @@ numeric records and 70 paired samples. Wallet sync remained incomplete, with
 Make exit 2 after 215.103 seconds, no native OOM signature and owned processes
 cleaned up. Receive counts exceeded decode counts in both instrumented lanes;
 exact queue occupancy and allocation ownership remain unmeasured. Independent
-interpretation and any performance fix remain pending. The full 81-method
-acceptance suite is still unrun.
+review accepts this interpretation. A separate lane is adding inner helper
+timers to test the measured apply-time hypothesis before any performance
+change. The full 81-method acceptance suite is still unrun.
 
 The publication and approved PID fixture corrections have scoped independent
 acceptance. The four-step walkthrough passes fresh review and 17 static
