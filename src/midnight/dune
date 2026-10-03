@@ -15,6 +15,9 @@
   direct_zkir_emit
   zkir_binary_emit
   direct_toolchain
+  direct_executor_template
+  direct_package_check
+  direct_lifecycle
   midnight_js_package
   direct_zkir_raw_preview
   direct_zkir_raw_encoder

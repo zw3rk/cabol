@@ -33,5 +33,12 @@ let () =
       check 0 (Emit.official_ir_source_candidate_files ir)));
     "explicit invalid minor refuses" >:: (fun _ ->
       assert_raises (Invalid_argument "Unsupported ZKIR IR minor")
-        (fun () -> ignore (Emit.official_ir_source_candidate_files ~ir_minor:2 ir)))
+        (fun () -> ignore (Emit.official_ir_source_candidate_files ~ir_minor:2 ir)));
+    "product ABI describes the actual package" >:: (fun _ ->
+      let open Yojson.Safe.Util in
+      let abi = Cabol_midnight.Backend.product_abi ir |> Yojson.Safe.from_string in
+      assert_equal "direct-zkir" (abi |> member "backendMode" |> to_string);
+      assert_equal "manifest.json" (abi |> member "sourceArtifacts" |> member "manifest" |> to_string);
+      assert_equal `Null (abi |> member "officialZkir");
+      assert_equal `Null (abi |> member "sourceArtifacts" |> member "compact"))
   ])

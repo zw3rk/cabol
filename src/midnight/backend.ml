@@ -15104,6 +15104,34 @@ let midnight_abi_json ~backend_mode (ir : Midnight_ir.t) =
 let midnight_abi ~backend_mode ir =
   midnight_abi_json ~backend_mode ir |> Midnight_ir.pp_json
 
+let product_abi ir =
+  (* The product ABI describes callable values and structural circuit classes.
+     Compile/proof/chain observations are separate records. Legacy manifests
+     and replay readers keep their original metadata through [midnight_abi]. *)
+  let fields = match midnight_abi_json ~backend_mode:Official_direct_zkir ir with
+    | `Assoc fields -> fields | _ -> assert false
+  in
+  let semantic = ["format"; "version"; "target"; "contract"; "compactContract";
+    "abiVersion"; "abiSchemaVersion"; "proofSurface"; "proofSurfaceSummary";
+    "adapterFailurePhases"; "inputAdapterContract"; "declarationAbi"] in
+  let interface = match List.assoc "contractInterface" fields with
+    | `Assoc entries -> `Assoc (List.filter (fun (key, _) ->
+        List.mem key ["format"; "version"; "target"; "contractId";
+          "compactContract"; "abiVersion"; "abiSchemaVersion";
+          "proofSurface"; "proofSurfaceSummary"; "circuits"]) entries)
+    | _ -> assert false
+  in
+  `Assoc (List.filter (fun (key, _) -> List.mem key semantic) fields @ [
+    ("backendMode", `String "direct-zkir");
+    ("contractInterface", interface);
+    ("sourceArtifacts", `Assoc [
+      ("manifest", `String "manifest.json");
+      ("abi", `String "contract.midnight-abi.json");
+      ("execIr", `String "contract.midnight-exec.json");
+      ("entrypoint", `String "contract/index.js");
+      ("contractInfo", `String "compiler/contract-info.json")])])
+  |> Midnight_ir.pp_json
+
 let toolchain_manifest ?tool ?command ?exit_code ?generated ?version_probes
     ~status message =
   let opt_string name value =

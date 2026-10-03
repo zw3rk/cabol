@@ -166,6 +166,9 @@
         # with the exact lake/lean they were built with (LAKE override).
         packages.blaster-lean-toolchain = leanToolchain;
 
+        # Direct compilation needs ZKIR key generation, without Compact.
+        packages.midnight-tools = pkgs.callPackage ./nix/midnight-tools.nix {};
+
         # The proof runner also needs the SMT solvers on PATH. Keep a single
         # store-backed tool surface for the nix proof targets so they do not
         # accidentally depend on ambient z3/cvc5 installs.
