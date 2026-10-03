@@ -2,9 +2,9 @@
   "format": "cabol-midnight-acceptance-driver-handoff",
   "version": 1,
   "date": "2026-10-03",
-  "status": "Source and mock orchestration checks complete; independent review and all installed/proof/live execution remain controller-owned.",
+  "status": "HA-01 source remediation complete. Fresh independent review and composed test rerun remain pending; installed/proof/live execution remains controller-owned.",
   "base": "e41915b33ebf30c066f92265a81601c322d474a0",
-  "sourceCommits": ["b9dbedf25", "e6b7da04a"],
+  "sourceCommits": ["b9dbedf25", "e6b7da04a", "608b385e8"],
   "taskBranch": "midnight/product-acceptance-driver-20261003",
   "files": [
     "scripts/test/midnight_product_acceptance.py",
@@ -31,7 +31,7 @@
     "replay": "Require same-network offline evidence; repeat offline preparation; reject empty replay; require verified board POST/CLEAR and scalar proof attestations through explicit local prover scenarios. Never submit a chain transaction.",
     "devnet": "Require devnet offline/replay evidence and explicit --live. Prove both families again, then generic deploy/describe/read/call/read cycles. Require reconciled receipts with distinct SDK IDs and indexer hashes, block hashes and nondecreasing block heights. Read enforces all expected typed fields and uses installed deployed-verifier-key verification. Board vacant clear, occupied post, wrong-secret clear and unknown entry reject; scalar Uint64 maximum succeeds and overflow rejects. Rejected calls preserve the public state, including the exact posted author key.",
     "preprod": "Require its own preprod offline/replay evidence and devnet full-cycle evidence, then explicit --live. Uses the same generic board/scalar workflow, retaining separate network identities. No mainnet mode exists.",
-    "prerequisites": "Only successful installed-product reports qualify, within the explicit age bound and with the same immutable CLI path/hash, source hashes and public tool/runtime/serializer pins. Require package identities, completed steps and applicable proof/chain/read records. Mock-orchestration reports never qualify. Network-bound package digests need not be identical across networks. Reports are local controller-held evidence, not signed attestations.",
+    "prerequisites": "One explicit v1 gate validator serves prerequisite admission and final pass publication. Require exact unique offline/replay/live step sets (9/12/33) with fixed expected and actual exits, complete family compiler/executor/public-profile/source/package identities, exact unique circuit coverage and bounded integer proof/scenario counts, five ordered coherent receipts with unique operation IDs/transaction IDs/indexer hashes and nondecreasing block heights, command-to-receipt operation-ID binding, and all nine unique reads bound to the correct deployment address/package. Only successful installed-product reports qualify, within the explicit age bound and with the same immutable CLI path/hash, source hashes and public tool/runtime/serializer pins. Mock reports cannot qualify. Network-bound package/profile digests need not match across networks. This validates consistency of controller-held evidence, not cryptographic authenticity.",
     "readonly": "Read and describe use a private derived profile retaining public compatibility pins and indexer credentials, with missing wallet/password/witness paths and an unavailable loopback prover. Successful ledger reads validate the runtime's deployed verifier-key path. This is black-box dependency-unavailability evidence, not an independent network packet capture.",
     "tamper": "Append a comment only to this run's generated scalar executor after all consumers finish. Leave that isolated bundle deliberately invalid. Do not copy artifacts, repair manifests, alter the registry's immutable bundle, or reuse the corrupted output in later gates."
   },
@@ -47,7 +47,7 @@
     {"command": "git diff --check", "result": "Pass."}
   ],
   "testNotes": [
-    "There are 14 unique tests after the final additions. The 12-test full run plus focused final tests cover the final changes; a final 14-test full rerun was not performed.",
+    "Before HA-01 there were 14 unique driver tests. Historical initial implementation runs below predate the remediation. See reviewRemediation for the latest 19-test run and focused rerun; no fully green composed aggregate is claimed.",
     "Mock subprocesses run the actual driver but cannot qualify an installed/live gate. Validator-only fabricated fixtures remain inside disposable test directories and are never handed off as real acceptance evidence.",
     "A focused invocation using the dotted test.midnight_product namespace failed because the Python stdlib test package shadows this repository directory. The corrected commands run from test/midnight_product/acceptance and pass.",
     "No Nix build, Dune build, keygen, prover, Docker, wallet/seed read, chain request, download, push or subagent dispatch occurred in this worktree."
@@ -62,8 +62,38 @@
     "cacheArgument": "Optionally add --public-tool-cache <explicit-existing-public-cache> to any recipe. Quote each path independently; avoid untrusted aggregate shell-argument variables.",
     "scheduling": "Controller owns Make integration and all actual installed/keygen/proof/live gates. Execute serially; the driver has wall-clock bounds and fixed live progress. Make targets must not imply a real gate passed merely because mock unit tests did."
   },
+  "reviewRemediation": {
+    "id": "HA-01",
+    "finding": "H-ACCEPTANCE-1",
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-1.json",
+    "reviewVerdict": "REVISE; cleanup correction and controller Make transport accepted separately",
+    "base": "49294ef59",
+    "sourceCommit": "608b385e8",
+    "changes": [
+      "The same complete v1 validator checks prior reports and the current candidate report before it can receive pass status.",
+      "Fixed per-mode command maps reject missing, duplicate or unknown rows and cannot trust caller-supplied expected exits.",
+      "Proof rows require exact unique board post/clear or scalar set coverage, positive integer scenarios, adequate integer proofs, a bound family package and unique opaque evidence references.",
+      "Receipt rows require the exact five ordered operations, distinct transaction IDs/hashes and operation IDs, command-to-receipt operation binding, family deployment address consistency, successful receipts and nondecreasing safe integer heights. Equal heights and shared block hashes remain valid; no within-receipt transaction-ID/hash inequality is invented.",
+      "Read rows require exactly the nine step/family pairs, the corresponding deployment address/package and all three assertion/provider flags.",
+      "Compiler, executor and public profile artifact identities must be complete and agree across both families within each gate. Cross-network package/profile digests remain distinct.",
+      "Mock subprocesses now emit their operation ID on stderr like the production CLI. Mock prerequisite summaries remain test-only; no fabricated report can enter real gate admission."
+    ],
+    "checks": [
+      {"cwd": "test/midnight_product/acceptance", "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_driver.PrerequisiteTests", "phase": "RED", "result": "2 tests ran in 0.415 seconds. Valid controls passed; all 12 review mutations were incorrectly accepted, producing the expected 12 regression failures."},
+      {"cwd": "test/midnight_product/acceptance", "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_driver.PrerequisiteTests", "phase": "GREEN", "result": "5 tests passed in 1.225 seconds: original 12 mutation cases, 35 additional malformed identity/count/mode/binding cases, valid complete modes, allowed equal block heights/shared block hashes, and final-publication guard."},
+      {"command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py' > /tmp/cabol-ha01-unit.log 2>&1", "result": "19 tests ran in 141.034 seconds: 18 passed; test_no_raw_output_or_inherited_environment_in_evidence failed during scalar-updated, before final report validation. Its old assertion omitted the sanitized failure reason, so that cause is not known. All new HA-01 tests passed. No full-suite success is claimed."},
+      {"cwd": "test/midnight_product/acceptance", "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 60 python3 -B -m unittest test_driver.DriverTests.test_no_raw_output_or_inherited_environment_in_evidence", "result": "1 test passed in 25.298 seconds. Only the assertion diagnostic was improved; 2-second command and 30-second total deadlines and all assertions were unchanged. This does not establish the earlier failure's root cause."},
+      {"command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 20 python3 -B -c 'import ast; from pathlib import Path; paths = [Path(\"scripts/test/midnight_product_acceptance.py\"), Path(\"test/midnight_product/acceptance/test_driver.py\"), Path(\"test/midnight_product/acceptance/mock_cli.py\")]; [ast.parse(path.read_text(), filename=str(path)) for path in paths]; print(\"3 Python syntax checks passed\")'", "result": "3 Python syntax checks passed."},
+      {"command": "git diff --check", "result": "Pass."}
+    ],
+    "limits": [
+      "Only the driver, its own tests and this existing JSON handoff changed. Controller Make/schema fixtures/review dossiers were not changed or cherry-picked.",
+      "The initial full-run failure is preserved as an unresolved observation despite its isolated passing rerun; fresh independent review must rerun the composed suite.",
+      "No Nix/Dune/native/SDK/keygen/proof/live/network/wallet/secret/download/agent activity occurred. No installed or live acceptance follows from these mock tests."
+    ]
+  },
   "remaining": [
-    "Fresh independent source/test review; author is not reviewer.",
+    "Fresh independent HA-01 source/test re-review and composed suite rerun; author is not reviewer.",
     "Controller-owned Make integration and final installed binary build/closure verification.",
     "Actual offline compilation, local proof replay, devnet full cycles and separately authorized preprod execution with real configured input references.",
     "Update product readiness only from the resulting real evidence; no live acceptance is claimed here."
