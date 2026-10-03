@@ -1119,7 +1119,19 @@ let compile_checked_contract ~output_file ~filename source
       | Basic_core_residual.Compiled outcome -> outcome
       | Basic_core_residual.Lowering_error error ->
           context_lowering_outcome error
-      | Basic_core_residual.Not_applicable ->
+      | Basic_core_residual.Not_applicable -> (
+      (* Gap-closure 2026-10-03 lane V-A: the typed multi-asset value
+         predicates own SPENDING datum-WITH bodies whose REQUIRE legs are all
+         lane-V-A builtins; anything else falls through to the CONTEXT
+         residual / structural routes below. *)
+      match
+        Basic_value_residual.try_compile ~output_file ~filename ~source
+          contract validator
+      with
+      | Basic_value_residual.Compiled outcome -> outcome
+      | Basic_value_residual.Lowering_error error ->
+          context_lowering_outcome error
+      | Basic_value_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
          structural SHA2_256_EQ, GEN-11 FUNCTION+SHA2 after
@@ -1145,7 +1157,7 @@ let compile_checked_contract ~output_file ~filename source
               | Error error -> context_lowering_outcome error)
           | None ->
               compile_structural_validator ~output_file ~filename source
-                contract validator))
+                contract validator)))
 
 let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"
