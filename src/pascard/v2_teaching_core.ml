@@ -230,6 +230,13 @@ let leg_of_predicate = function
     | P.V2_mints_asset_at_least { span; _ }
     | P.V2_spends_asset_at_least { span; _ } ) ->
       Error (Unsupported span)
+  (* T-P lane (gap-closure 2026-10-03): validity upper-bound fences never
+     reach the teaching route — [Canonical_v2] routes them to
+     [Validity_upper] first. This arm keeps the match total with a located
+     refusal. *)
+  | ( P.V2_validity_ends_before { span; _ }
+    | P.V2_validity_ends_at_or_before { span; _ } ) ->
+      Error (Unsupported span)
 
 let extract_legs (body : P.v2_statement list) :
     (located_leg list, extract_error) result =

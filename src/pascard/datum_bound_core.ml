@@ -26,6 +26,8 @@ let with_context_origins ?context_var ~filename ~source term =
     | S.V2_signed_by p -> p.context
     | S.V2_validity_starts_at_or_after p -> p.context
     | S.V2_validity_starts_after p -> p.context
+    | S.V2_validity_ends_before p -> p.context
+    | S.V2_validity_ends_at_or_before p -> p.context
     | S.V2_value_paid_to_at_least p -> p.context
     | S.V2_unique_count_at_least p -> p.context
     | S.V2_validity_datum_deadline p -> p.context

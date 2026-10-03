@@ -1234,6 +1234,10 @@ let pretty_predicate_name = function
   | P.V2_output_pays_lovelace_at_least _ -> "OutputPaysLovelaceAtLeast"
   | P.V2_mints_asset_at_least _ -> "MintsAssetAtLeast"
   | P.V2_spends_asset_at_least _ -> "SpendsAssetAtLeast"
+  (* T-P lane (gap-closure 2026-10-03): upper-bound fences (the route owns
+     its own names; this shared pretty-printer names them honestly). *)
+  | P.V2_validity_ends_before _ -> "EndsBefore"
+  | P.V2_validity_ends_at_or_before _ -> "EndsAtOrBefore"
   | P.V2_signed_by _ -> "SignedBy"
   | P.V2_validity_starts_at_or_after _ -> "StartsAtOrAfter"
   | P.V2_validity_starts_after _ -> "StartsAfter"

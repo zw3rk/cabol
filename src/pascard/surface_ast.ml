@@ -233,6 +233,23 @@ type v2_requirement =
       deadline : expr;
       span : span;
     }
+  (* T-P lane (gap-closure 2026-10-03): validity UPPER-bound fences — the
+     mirror image of the Starts* family (PAS-16 helper-mapping law). Both
+     decode the REAL interval upper bound and fail closed (FALSE) when it
+     is infinite: [EndsBefore(b)] demands the effective upper endpoint
+     strictly before [b]; [EndsAtOrBefore(b)] demands it at or before [b]. *)
+  | V2_validity_ends_before of {
+      context : ident;
+      validity : ident;
+      bound : expr;
+      span : span;
+    }
+  | V2_validity_ends_at_or_before of {
+      context : ident;
+      validity : ident;
+      bound : expr;
+      span : span;
+    }
   | V2_value_paid_to_at_least of {
       context : ident;
       tx : ident;
