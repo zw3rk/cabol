@@ -121,11 +121,18 @@ def unique_object(pairs):
 
 
 def write_json(path, value):
-    # Refuse replacement: a failed/repeated gate must not erase earlier evidence.
-    with path.open("x", encoding="utf-8") as stream:
-        os.chmod(path, 0o600)
-        json.dump(value, stream, indent=2, sort_keys=True)
-        stream.write("\n")
+    # Acquire ownership before the cleanup scope: a failed exclusive open must
+    # never remove earlier evidence. A late newline/close failure can leave
+    # complete pass JSON, so retract our file on any unsuccessful finalization.
+    stream = path.open("x", encoding="utf-8")
+    try:
+        with stream:
+            os.chmod(path, 0o600)
+            json.dump(value, stream, indent=2, sort_keys=True)
+            stream.write("\n")
+    except BaseException:
+        path.unlink()
+        raise
 
 
 def is_hex(value, length=64):
