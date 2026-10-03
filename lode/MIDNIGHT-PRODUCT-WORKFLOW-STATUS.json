@@ -1,0 +1,56 @@
+{
+  "format": "cabol-midnight-product-status",
+  "version": 1,
+  "goal": "fully implement lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+  "status": "active",
+  "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "controllerBranch": "midnight/product-controller-20261003",
+  "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
+  "previousGoalTurn": "progress: inspected current state and created isolated controller worktree",
+  "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
+  "lanes": {
+    "A": {
+      "status": "queued"
+    },
+    "B": {
+      "status": "queued"
+    },
+    "C": {
+      "status": "queued"
+    },
+    "D": {
+      "status": "queued"
+    },
+    "E": {
+      "status": "queued"
+    },
+    "F": {
+      "status": "queued"
+    },
+    "G": {
+      "status": "queued"
+    },
+    "H": {
+      "status": "queued"
+    }
+  },
+  "gates": {
+    "unit": "not-run",
+    "install": "not-run",
+    "replay": "not-run",
+    "devnet": "not-run",
+    "preprod": "not-run",
+    "mainnet": "not-run"
+  },
+  "next": [
+    "dispatch A/C/D separate worktrees",
+    "implement CLI parsing/bridge and readiness glue",
+    "fresh review and serial integration gates"
+  ],
+  "invariants": [
+    "no completion claim until every plan requirement has current evidence",
+    "no raw secrets in repository or logs",
+    "preserve unrelated dirty root work",
+    "no pushes"
+  ]
+}
