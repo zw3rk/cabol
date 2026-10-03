@@ -66,3 +66,17 @@ test('invalid inputs never appear in boundary error messages', () => {
     assert.throws(() => toRuntimeValue({type,value:secret}), (e) => !e.message.includes(secret));
   }
 });
+
+for (const [label, type8, type7] of [
+  ['compact', { compactType: 'Uint<8>' }, { compactType: 'Uint<7>' }],
+  ['declarative', { kind: 'uint', bits: 8 }, { kind: 'uint', bits: 7 }],
+]) {
+  test(`${label} integer widths match the executor byte boundaries`, () => {
+    for (const value of [0n, 255n]) {
+      assert.equal(toRuntimeValue({ type: type8, value: value.toString() }), value);
+      assert.equal(decodeValue({ type: type8, value: encodeValue({ type: type8, value }) }), value);
+    }
+    bad(() => toRuntimeValue({ type: type8, value: '256' }));
+    bad(() => toRuntimeValue({ type: type7, value: '127' }));
+  });
+}

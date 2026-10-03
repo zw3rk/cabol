@@ -34,3 +34,12 @@ test('grouped fields preserve distinct runtime aliases', async () => {
 test('resolveEntry never chooses first of ambiguous caller-supplied rows', () => {
   assert.throws(() => resolveEntry({abi:{entries:[entry('A','a'),entry('a','b')]},name:'a'}), /Ambiguous/);
 });
+
+test('ABI integer arguments must use executor-supported byte widths', async () => {
+  const withWidth = (bits) => fixture([{
+    ...entry(),
+    publicArgs: [{ sourceName: 'ARG', compactName: 'arg', compactType: `Uint<${bits}>` }],
+  }]);
+  assert.equal((await loadAbi({ abi: withWidth(8) })).entries[0].publicArgs[0].compactType, 'Uint<8>');
+  await assert.rejects(loadAbi({ abi: withWidth(7) }), /Unsupported integer width/);
+});

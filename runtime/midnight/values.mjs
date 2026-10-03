@@ -28,7 +28,7 @@ export function scalarType({ type }) {
   if (type.occursCount != null || type.returnOccursCount != null || type.mapOf != null) fail('Composite values are unsupported');
   if (kind === 'uint') {
     bits ??= 64;
-    if (!Number.isSafeInteger(bits) || bits < 1 || bits > 64) fail('Unsupported integer width');
+    if (!Number.isSafeInteger(bits) || bits < 1 || bits > 64 || bits % 8 !== 0) fail('Unsupported integer width');
   }
   if (kind === 'bytes' && (!Number.isSafeInteger(length) || length < 0)) fail('Invalid byte boundary length');
   const policy = get('byteLengthPolicy') ?? 'exact';
