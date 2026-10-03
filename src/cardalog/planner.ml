@@ -256,6 +256,38 @@ let checked_rules
           (make_error "CLOG-E2403" goal.span
              "checked comparison marker is missing or inconsistent")
   in
+  (* M-L (gap-closure 2026-10-03): the arithmetic marker plays the same role
+     as the comparison marker — a placeholder atom (`<arithmetic>`) that
+     carries no relation edge — so its checked/source agreement is validated
+     the same way, under the lane's dedicated code. *)
+  let validate_arithmetic_marker (goal : Checked.goal) =
+    match (goal.source.arithmetic, goal.arithmetic) with
+    | None, None -> Ok ()
+    | Some source, Some arithmetic ->
+        if goal.source.comparison <> None || goal.source.aggregate <> None
+           || goal.comparison <> None || goal.aggregate <> None
+        then
+          Error
+            (make_error "CLOG-E2917" goal.span
+               "a checked goal cannot carry arithmetic together with comparison or aggregate markers")
+        else if goal.source.atom.node.predicate.node <> "<arithmetic>"
+                || goal.source.atom.node.arguments <> []
+                || goal.atom.source <> goal.source.atom.node
+                || goal.atom.span <> goal.source.atom.span
+                || goal.atom.predicate <> "<arithmetic>"
+                || goal.atom.arguments <> []
+                || arithmetic.source <> source.node
+                || arithmetic.span <> source.span
+        then
+          Error
+            (make_error "CLOG-E2917" goal.span
+               "checked arithmetic marker or placeholder atom is inconsistent with its located source")
+        else Ok ()
+    | Some _, None | None, Some _ ->
+        Error
+          (make_error "CLOG-E2917" goal.span
+             "checked arithmetic marker is missing or inconsistent")
+  in
   let rec loop rules edges = function
     | [] -> Ok (List.rev rules, List.rev edges)
     | { Checked.form = Checked.Rule rule; _ } :: rest ->
@@ -265,9 +297,10 @@ let checked_rules
           | goal :: goals ->
               let* () = Planner_aggregate.validate_marker goal in
               let* () = validate_comparison_marker goal in
-              (match goal.comparison with
-              | Some _ -> body_loop edges goals
-              | None ->
+              let* () = validate_arithmetic_marker goal in
+              (match goal.comparison, goal.arithmetic with
+              | Some _, _ | _, Some _ -> body_loop edges goals
+              | None, None ->
                   let* _ = validate_atom declarations goal.Checked.atom in
                   let edge =
                     {
@@ -294,11 +327,20 @@ let validate_query_markers (program : Checked.program) =
           (make_error "CLOG-E2403" goal.span
              "checked query comparison marker is missing or inconsistent")
   in
+  let validate_arithmetic_marker (goal : Checked.goal) =
+    match (goal.source.arithmetic, goal.arithmetic) with
+    | None, None -> Ok ()
+    | Some _, None | None, Some _ | Some _, Some _ ->
+        Error
+          (make_error "CLOG-E2917" goal.span
+             "checked query arithmetic marker is missing or inconsistent")
+  in
   let rec goals = function
     | [] -> Ok ()
     | (goal : Checked.goal) :: rest ->
         let* () = Planner_aggregate.validate_marker goal in
         let* () = validate_comparison_marker goal in
+        let* () = validate_arithmetic_marker goal in
         goals rest
   in
   let rec statements = function
@@ -557,6 +599,106 @@ let comparison_for (_declarations : (Checked.declaration * Syntax.span) StringMa
   | None, None ->
       Error (make_error "CLOG-E2403" goal.span "comparison scheduler was given a non-comparison goal")
 
+let arithmetic_for (_declarations : (Checked.declaration * Syntax.span) StringMap.t)
+    bound (_rule : Checked.rule) (goal : Checked.goal) =
+  match goal.arithmetic, goal.source.arithmetic with
+  | Some arithmetic, Some source ->
+      let fail message = Error (make_error "CLOG-E2917" arithmetic.span message) in
+      if goal.negated then fail "planner arithmetic goals must be positive"
+      else if goal.aggregate <> None || goal.comparison <> None then
+        fail "arithmetic carries another goal marker"
+      else if arithmetic.source <> source.node then
+        fail "checked arithmetic does not agree with its located source"
+      else if arithmetic.span <> source.span then
+        fail "checked arithmetic span does not agree with its source span"
+      else if arithmetic.left.typ <> Checked.Integer
+              || arithmetic.right.typ <> Checked.Integer
+              || arithmetic.result.typ <> Checked.Integer then
+        fail "arithmetic operands and result must all have checked Integer type"
+      else if
+        not (comparison_term_consistent arithmetic.left source.node.left)
+        || not (comparison_term_consistent arithmetic.right source.node.right)
+        || not (comparison_term_consistent arithmetic.result source.node.result)
+      then fail "checked arithmetic term does not agree with its located source"
+      else
+        let* () =
+          match arithmetic.operator, arithmetic.right.source with
+          | (Syntax.Div | Syntax.Mod) as operator, Syntax.Integer_literal value
+            when Z.equal value Z.zero ->
+              let code, verb =
+                match operator with
+                | Syntax.Div -> ("CLOG-E2913", "division")
+                | Syntax.Mod -> ("CLOG-E2914", "modulo")
+                | Syntax.Mul -> assert false
+              in
+              Error
+                (make_error code source.node.right.span
+                   (Printf.sprintf
+                      "%s by the literal integer 0 divisor is refused at check time; %s by zero is undefined"
+                      verb verb))
+          | _ -> Ok ()
+        in
+        let unbound (term : Checked.term) =
+          match term.source with
+          | Syntax.Variable name ->
+              if StringSet.mem name bound then None else Some (name, term.span)
+          | Syntax.Compound _ -> Some ("<compound>", term.span)
+          | Syntax.Atom _ | Syntax.Integer_literal _ | Syntax.String_literal _ ->
+              None
+        in
+        (match unbound arithmetic.left, unbound arithmetic.right with
+        | Some ("<compound>", _), _ | _, Some ("<compound>", _) ->
+            fail "compound arithmetic operands are unsupported"
+        | Some (name, span), _ | _, Some (name, span) ->
+            Ok
+              (Planner_schedule.Arithmetic_blocked
+                 { span; variables = [ name ];
+                   description = "unbound arithmetic operand" })
+        | None, None -> (
+            match arithmetic.result.source with
+            | Syntax.Variable name when not (StringSet.mem name bound) ->
+                Ok
+                  (Planner_schedule.Arithmetic_runnable
+                     {
+                       arithmetic_span = source.span;
+                       left_span = source.node.left.span;
+                       operator_span = source.node.operator.span;
+                       right_span = source.node.right.span;
+                       result_span = source.node.result.span;
+                       operator = arithmetic.operator;
+                       left = arithmetic.left;
+                       right = arithmetic.right;
+                       result = arithmetic.result;
+                       left_type = arithmetic.left.typ;
+                       right_type = arithmetic.right.typ;
+                       result_type = arithmetic.result.typ;
+                       result_name = name;
+                     })
+            | Syntax.Variable _ ->
+                Ok
+                  (Planner_schedule.Arithmetic_blocked
+                     {
+                       span = source.node.result.span;
+                       variables = [];
+                       description = "non-fresh arithmetic result";
+                     })
+            | _ ->
+                Ok
+                  (Planner_schedule.Arithmetic_blocked
+                     {
+                       span = source.node.result.span;
+                       variables = [];
+                       description = "arithmetic result is not a fresh variable";
+                     })))
+  | Some _, None | None, Some _ ->
+      Error
+        (make_error "CLOG-E2917" goal.span
+           "checked arithmetic marker is missing or inconsistent")
+  | None, None ->
+      Error
+        (make_error "CLOG-E2917" goal.span
+           "arithmetic scheduler was given a non-arithmetic goal")
+
 let schedule_rule declarations predicate_plans rule =
   let declaration_for goal = declaration_for_goal declarations goal in
   let aggregate_for (_bound : Planner_schedule.StringSet.t)
@@ -577,7 +719,11 @@ let schedule_rule declarations predicate_plans rule =
   let comparison_for bound rule goal =
     comparison_for declarations bound rule goal
   in
-  Planner_schedule.schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule
+  let arithmetic_for bound rule goal =
+    arithmetic_for declarations bound rule goal
+  in
+  Planner_schedule.schedule_rule ~declaration_for ~aggregate_for ~comparison_for
+    ~arithmetic_for rule
 
 let schedule_single_rule checked rule =
   let* declarations = declarations_of_program checked in
@@ -613,6 +759,16 @@ let explain plan =
           rule.goals)
       plan.rules
   in
+  (* M-L: reported only when an arithmetic goal is actually scheduled, so
+     every pre-M-L explain output stays byte-identical. *)
+  let arithmetic_supported =
+    List.exists
+      (fun (rule : rule_plan) ->
+        List.exists
+          (fun (goal : scheduled_goal) -> Option.is_some goal.arithmetic_evidence)
+          rule.goals)
+      plan.rules
+  in
   let explain_schema (declaration : Checked.declaration) =
     String.concat ","
       (List.map
@@ -639,6 +795,10 @@ let explain plan =
       ^ explain_status plan.limitations.duplicate_derivation_analysis;
       "planner-certified terminal Count/Sum scheduling: "
       ^ if aggregate_supported then "Supported (positive finite terminal subset)" else "Deferred";
+      "planner-certified integer mul/div/mod evaluation scheduling: "
+      ^ if arithmetic_supported then
+          "Supported (ground operands; fresh Integer result; truncating div, dividend-sign rem)"
+        else "Deferred";
     ]
   in
   let scc_lines =

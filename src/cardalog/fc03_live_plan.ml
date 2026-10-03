@@ -641,7 +641,8 @@ let validate_reference (analysis : Cardano_relations.t)
         proof = Reference_types.Rule_application
           { predicate = "present"; rule_span = count_observation.aggregate_span; goals = [] };
         count_observation = Some count_observation;
-        comparison_observation = None }
+        comparison_observation = None;
+        arithmetic_observation = None }
     in
     let comparison_witness =
       { Reference_types.scheduled_index = 1;
@@ -653,7 +654,8 @@ let validate_reference (analysis : Cardano_relations.t)
           { predicate = "<comparison>";
             rule_span = comparison_observation.comparison_span; goals = [] };
         count_observation = None;
-        comparison_observation = Some comparison_observation }
+        comparison_observation = Some comparison_observation;
+        arithmetic_observation = None }
     in
     match threshold_row.proof with
     | Reference_types.Rule_application

@@ -62,6 +62,14 @@ type comparison = {
   operator : Syntax.comparison_operator;
   right : term;
 }
+type arithmetic = {
+  source : Syntax.arithmetic;
+  span : Syntax.span;
+  left : term;
+  operator : Syntax.arithmetic_operator;
+  right : term;
+  result : term;
+}
 type binding_state = string list
 type goal = {
   source : Syntax.goal;
@@ -70,6 +78,7 @@ type goal = {
   atom : atom;
   aggregate : aggregate option;
   comparison : comparison option;
+  arithmetic : arithmetic option;
   binding_before : binding_state;
   binding_after : binding_state;
 }
@@ -149,6 +158,20 @@ let reserved_aggregate_error span name =
       Error
         (make_error "CLOG-E2012" span
            (Printf.sprintf "predicate `%s` is reserved as the aggregate builtin" name))
+  | _ -> Ok ()
+(* M-L (gap-closure 2026-10-03): `mul`/`div`/`mod` are reserved as the
+   integer arithmetic evaluation builtins, exactly on the count/sum
+   aggregate-builtin precedent (CLOG-E2012): a user declaration or ground
+   fact under one of these names would silently lose its goals to the
+   evaluation-builtin reading. *)
+let reserved_arithmetic_error span name =
+  match name with
+  | "mul" | "div" | "mod" ->
+      Error
+        (make_error "CLOG-E2915" span
+           (Printf.sprintf
+              "predicate `%s` is reserved as the arithmetic evaluation builtin; spell the evaluation as `%s(Left, Right, Result)` in a rule body"
+              name name))
   | _ -> Ok ()
 let checked_argument (argument : Syntax.argument Syntax.located) =
   {
@@ -285,6 +308,7 @@ let collect_declarations (source : Syntax.program) :
     | Syntax.Predicate declaration ->
         let name = declaration.name.node in
         let* () = reserved_aggregate_error declaration.name.span name in
+        let* () = reserved_arithmetic_error declaration.name.span name in
         if StringMap.mem name environment then
           Error
             (make_error "CLOG-E2010" declaration.name.span
@@ -322,6 +346,7 @@ let collect_declarations (source : Syntax.program) :
 let signature_for (environment : signature StringMap.t)
     (predicate : string Syntax.located) ~arity : (signature, error) result =
   let* () = reserved_aggregate_error predicate.span predicate.node in
+  let* () = reserved_arithmetic_error predicate.span predicate.node in
   match StringMap.find_opt predicate.node environment with
   | Some signature -> Ok signature
   | None when Nongoal.is_dynamic_database_shape predicate.node arity ->
@@ -504,9 +529,19 @@ let check_atom (environment : signature StringMap.t) (variables : variables)
 let binding_state (bound : bound) : binding_state = StringSet.elements bound
 
 let make_checked_goal (source : Syntax.goal Syntax.located) ~negated ~atom
-    ~aggregate ~comparison ~binding_before ~binding_after =
-  { source = source.node; span = source.span; negated; atom; aggregate; comparison;
-    binding_before; binding_after }
+    ~aggregate ~comparison ~arithmetic ~binding_before
+    ~binding_after =
+  {
+    source = source.node;
+    span = source.span;
+    negated;
+    atom;
+    aggregate;
+    comparison;
+    arithmetic;
+    binding_before;
+    binding_after;
+  }
 
 let variable_is_bound bound (source : Syntax.term Syntax.located) =
   match source.node with
@@ -741,9 +776,106 @@ let check_comparison ~bound (_environment : signature StringMap.t)
     Ok
       ( make_checked_goal source ~negated:false
           ~atom:(checked_comparison_atom source) ~aggregate:None
-          ~comparison:(Some checked_comparison) ~binding_before:before
+          ~comparison:(Some checked_comparison) ~arithmetic:None ~binding_before:before
           ~binding_after:before,
         variables, Option.value bound ~default:StringSet.empty )
+let checked_arithmetic_atom (source : Syntax.goal Syntax.located) =
+  {
+    source = source.node.atom.node;
+    span = source.node.atom.span;
+    predicate = "<arithmetic>";
+    arguments = [];
+  }
+
+let arithmetic_result_error span =
+  make_error "CLOG-E2912" span
+    "arithmetic result must be a fresh, unbound Integer variable"
+
+(* M-L (gap-closure 2026-10-03): the checked evaluation form for integer
+   `mul`/`div`/`mod` (WO-M-L). Both operands must be ground BEFORE the goal
+   (CLG-07 "arithmetic after grounding") — bound variables or integer
+   literals; the result must be a fresh, unbound Integer variable, which the
+   goal binds (so a later >=/<= comparison can consume it). `div`/`mod` by a
+   LITERAL zero divisor is refused here, at check time, with a located
+   diagnostic (the static half of the division-by-zero law); a zero divisor
+   that only appears at runtime is refused fail-closed by the reference
+   executor (CLOG-E2918). `div` truncates toward zero; `mod` is the
+   remainder of that truncating division (sign follows the dividend), the
+   exact pair UPLC `divideInteger`/`remainderInteger` lower to. *)
+let check_arithmetic ~bound (_environment : signature StringMap.t)
+    (variables : variables) (source : Syntax.goal Syntax.located)
+    (arithmetic : Syntax.arithmetic Syntax.located) :
+    (goal * variables * bound, error) result =
+  if source.node.negated then
+    Error
+      (make_error "CLOG-E2910" source.span
+         "arithmetic goals cannot be negated")
+  else
+    let bound_set = Option.value bound ~default:StringSet.empty in
+    let before = binding_state bound_set in
+    let check_operand variables operand =
+      let* checked, variables = check_term variables Integer operand in
+      let* () =
+        match bound, operand.node with
+        | Some bound, Syntax.Variable name
+          when not (StringSet.mem name bound) ->
+            Error
+              (make_error "CLOG-E2911" operand.span
+                 (Printf.sprintf
+                    "arithmetic input variable `%s` is not bound before this goal"
+                    name))
+        | _ -> Ok ()
+      in
+      Ok (checked, variables)
+    in
+    let* left, variables = check_operand variables arithmetic.node.left in
+    let* () =
+      match arithmetic.node.operator.node, arithmetic.node.right.node with
+      | (Syntax.Div | Syntax.Mod) as operator, Syntax.Integer_literal value
+        when Z.equal value Z.zero ->
+          let code, verb =
+            match operator with
+            | Syntax.Div -> ("CLOG-E2913", "division")
+            | Syntax.Mod -> ("CLOG-E2914", "modulo")
+            | Syntax.Mul -> assert false
+          in
+          Error
+            (make_error code arithmetic.node.right.span
+               (Printf.sprintf
+                  "%s by the literal integer 0 divisor is refused at check time; %s by zero is undefined"
+                  verb verb))
+      | _ -> Ok ()
+    in
+    let* right, variables = check_operand variables arithmetic.node.right in
+    let* result, variables, bound_after =
+      match arithmetic.node.result.node with
+      | Syntax.Variable name when not (String.equal name "_") ->
+          if StringSet.mem name bound_set then
+            Error (arithmetic_result_error arithmetic.node.result.span)
+          else
+            let* checked, variables =
+              check_term variables Integer arithmetic.node.result
+            in
+            Ok (checked, variables, StringSet.add name bound_set)
+      | _ -> Error (arithmetic_result_error arithmetic.node.result.span)
+    in
+    let checked_arithmetic =
+      {
+        source = arithmetic.node;
+        span = arithmetic.span;
+        left;
+        operator = arithmetic.node.operator.node;
+        right;
+        result;
+      }
+    in
+    Ok
+      ( make_checked_goal source ~negated:false
+          ~atom:(checked_arithmetic_atom source) ~aggregate:None ~comparison:None
+          ~arithmetic:(Some checked_arithmetic) ~binding_before:before
+          ~binding_after:(binding_state bound_after),
+        variables, bound_after )
+
 let check_positive_inputs (bound : bound)
     (arguments : declaration_argument list)
     (sources : Syntax.term Syntax.located list) (span : Syntax.span) :
@@ -883,7 +1015,7 @@ let check_aggregate_goal (environment : signature StringMap.t)
     let* aggregate = checked_aggregate_marker aggregate descriptor value result in
     Ok
       ( make_checked_goal source ~negated:false ~atom ~aggregate:(Some aggregate)
-          ~comparison:None ~binding_before:before
+          ~comparison:None ~arithmetic:None ~binding_before:before
           ~binding_after:(binding_state bound_after),
         variables, bound_after )
 let rec reject_aggregate_local locals (source : Syntax.term Syntax.located) =
@@ -926,15 +1058,23 @@ let check_goal ~aggregate_locals (environment : signature StringMap.t)
         let* () = reject_aggregate_local aggregate_locals comparison.node.left in
         reject_aggregate_local aggregate_locals comparison.node.right
   in
-  match source.node.comparison, source.node.aggregate with
-  | Some comparison, None ->
+  match source.node.comparison, source.node.aggregate, source.node.arithmetic with
+  | Some comparison, None, None ->
       check_comparison ~bound:(Some bound) environment variables source comparison
-  | Some _, Some _ ->
+  | Some _, Some _, _ ->
       Error (make_error "CLOG-E2026" source.span "comparison goal cannot carry an aggregate marker")
-  | None, Some ({ node = (Syntax.Count _ | Syntax.Sum _); _ } as aggregate) ->
+  | Some _, None, Some _ ->
+      Error (make_error "CLOG-E2026" source.span "comparison goal cannot carry an arithmetic marker")
+  | None, Some _, Some _ ->
+      Error
+        (make_error "CLOG-E2917" source.span
+           "arithmetic goal cannot carry an aggregate marker")
+  | None, Some ({ node = (Syntax.Count _ | Syntax.Sum _); _ } as aggregate), None ->
       check_aggregate_goal environment variables bound source aggregate
         ~ground_inputs:true
-  | None, None ->
+  | None, None, Some arithmetic ->
+      check_arithmetic ~bound:(Some bound) environment variables source arithmetic
+  | None, None, None ->
   let rec check_anonymous = function
     | [] -> Ok ()
     | term :: rest -> (
@@ -981,7 +1121,7 @@ let check_goal ~aggregate_locals (environment : signature StringMap.t)
     let* () = check_all source.node.atom.node.arguments in
     Ok
       ( make_checked_goal source ~negated:true ~atom ~aggregate:None
-          ~comparison:None ~binding_before:before ~binding_after:before,
+          ~comparison:None ~arithmetic:None ~binding_before:before ~binding_after:before,
         variables,
         bound )
   else
@@ -995,7 +1135,7 @@ let check_goal ~aggregate_locals (environment : signature StringMap.t)
     in
     Ok
       ( make_checked_goal source ~negated:false ~atom ~aggregate:None
-          ~comparison:None ~binding_before:before
+          ~comparison:None ~arithmetic:None ~binding_before:before
           ~binding_after:(binding_state bound_after),
         variables,
         bound_after )
@@ -1057,6 +1197,11 @@ let check_query (environment : signature StringMap.t)
               (make_error "CLOG-E2025" source.span
                  (aggregate_name aggregate.node
                  ^ " aggregates in source Queries are deferred until query scheduling exists"))
+        | None when Option.is_some source.node.arithmetic ->
+            Error
+              (make_error "CLOG-E2916" source.span
+                 "arithmetic evaluation goals in source Queries are deferred \
+                  until query scheduling exists; use them in rule bodies")
         | None ->
             let* goal, variables, bound =
               check_goal ~aggregate_locals:StringSet.empty environment variables bound source
@@ -1078,6 +1223,9 @@ let check_fact (environment : signature StringMap.t)
             first_variable rest)
   in
   let* () = reserved_aggregate_error source.node.predicate.span source.node.predicate.node in
+  let* () =
+    reserved_arithmetic_error source.node.predicate.span source.node.predicate.node
+  in
   match first_variable source.node.arguments with
   | Some (`Anonymous, term) ->
       Error
@@ -1120,25 +1268,36 @@ let check_program (source : Syntax.program) : (program, error) result =
 let check_declarative_goal (environment : signature StringMap.t)
     (variables : variables) (source : Syntax.goal Syntax.located) :
     (goal * variables, error) result =
-  match source.node.comparison, source.node.aggregate with
-  | Some comparison, None ->
+  match source.node.comparison, source.node.aggregate, source.node.arithmetic with
+  | Some comparison, None, None ->
       check_comparison ~bound:None environment variables source comparison
       |> Result.map (fun (goal, variables, _bound) -> (goal, variables))
-  | Some _, Some _ ->
+  | Some _, Some _, _ ->
       Error (make_error "CLOG-E2026" source.span "comparison goal cannot carry an aggregate marker")
-  | None, Some ({ node = (Syntax.Count _ | Syntax.Sum _); _ } as aggregate) ->
+  | Some _, None, Some _ ->
+      Error (make_error "CLOG-E2026" source.span "comparison goal cannot carry an arithmetic marker")
+  | None, Some _, Some _ ->
+      Error
+        (make_error "CLOG-E2917" source.span
+           "arithmetic goal cannot carry an aggregate marker")
+  | None, Some ({ node = (Syntax.Count _ | Syntax.Sum _); _ } as aggregate), None ->
       let* goal, variables, _bound =
         check_aggregate_goal environment variables StringSet.empty source aggregate
           ~ground_inputs:false
       in
       Ok ({ goal with binding_before = []; binding_after = [] }, variables)
-  | None, None ->
+  | None, None, Some arithmetic ->
+      let* goal, variables, _bound =
+        check_arithmetic ~bound:None environment variables source arithmetic
+      in
+      Ok ({ goal with binding_before = []; binding_after = [] }, variables)
+  | None, None, None ->
       let* atom, variables, _signature =
         check_atom environment variables source.node.atom
       in
       Ok
         ( make_checked_goal source ~negated:source.node.negated ~atom
-            ~aggregate:None ~comparison:None ~binding_before:[]
+            ~aggregate:None ~comparison:None ~arithmetic:None ~binding_before:[]
             ~binding_after:[],
           variables )
 

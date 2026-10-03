@@ -69,6 +69,26 @@ type comparison_evidence = {
   right_type : Checked.typ;
 }
 
+(** M-L (gap-closure 2026-10-03): certification record of a scheduled
+    [mul]/[div]/[mod] evaluation goal — located spans, the operator, the
+    checked Integer operand terms, and the fresh Integer result variable the
+    goal binds. *)
+type arithmetic_evidence = {
+  arithmetic_span : Syntax.span;
+  left_span : Syntax.span;
+  operator_span : Syntax.span;
+  right_span : Syntax.span;
+  result_span : Syntax.span;
+  operator : Syntax.arithmetic_operator;
+  left : Checked.term;
+  right : Checked.term;
+  result : Checked.term;
+  left_type : Checked.typ;
+  right_type : Checked.typ;
+  result_type : Checked.typ;
+  result_name : string;
+}
+
 type scheduled_goal = {
   source_index : int;
   goal : Checked.goal;
@@ -76,6 +96,7 @@ type scheduled_goal = {
   binding_after : Checked.binding_state;
   aggregate_evidence : aggregate_evidence option;
   comparison_evidence : comparison_evidence option;
+  arithmetic_evidence : arithmetic_evidence option;
 }
 
 type rule_plan = {
