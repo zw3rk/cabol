@@ -275,6 +275,43 @@ let v2_atom ~filename cursor =
               rest ))
   | [] -> Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ~filename) "expected an expression")
 
+(* M-P (gap-closure 2026-10-03): the multiplicative expression level —
+   infix [*/div/mod], one precedence level, left-associative, recognized
+   only at the Integer operand slots of the >=-comparison family (the
+   AtLeast bounds, the validity deadlines). [div]/[mod] are recognized in
+   operator position only and stay ordinary identifiers elsewhere, so no
+   existing spelling changes and no new reserved words enter the lexer.
+   Bytes slots (signers, parties, symbols, tokens, digests, tx ids) and
+   the literal-only slots (CountUnique threshold, AuthoritySpent index)
+   keep parsing a single atom — additive-only. *)
+let v2_arith_op_of (token : located_token) : S.arith_op option =
+  match token.token with
+  | Parser.STAR -> Some S.Mul
+  | Parser.IDENT spelling -> (
+      match String.lowercase_ascii spelling with
+      | "div" -> Some S.Div
+      | "mod" -> Some S.Mod
+      | _ -> None)
+  | _ -> None
+
+let rec v2_int_expr ~filename cursor =
+  let* first, cursor = v2_atom ~filename cursor in
+  v2_int_expr_more ~filename first cursor
+
+and v2_int_expr_more ~filename lhs cursor =
+  match cursor with
+  | op_token :: rest when Option.is_some (v2_arith_op_of op_token) -> (
+      let op = Option.get (v2_arith_op_of op_token) in
+      let* rhs, cursor = v2_atom ~filename rest in
+      let lhs_span = S.span_of_expr lhs in
+      let span =
+        { S.filename = lhs_span.S.filename;
+          start_pos = lhs_span.S.start_pos;
+          end_pos = (S.span_of_expr rhs).S.end_pos }
+      in
+      v2_int_expr_more ~filename (S.Arith { op; lhs; rhs; span }) cursor)
+  | _ -> Ok (lhs, cursor)
+
 let deadline_requirement context validity start_token close cursor deadline =
   match deadline with
   | S.Datum_field_ref { field; _ }
@@ -319,11 +356,13 @@ let v2_context_requirement ~filename context cursor start_token =
       Ok (S.V2_signed_by { context; tx = second; signer;
                            span = v2_span start_token close }, cursor)
   | "validity", "startsatorafter" ->
-      let* deadline, cursor = v2_atom ~filename cursor in
+      (* M-P: the deadline is an Integer slot — the multiplicative level
+         parses here. *)
+      let* deadline, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       deadline_requirement context second start_token close cursor deadline
   | "validity", "startsafter" ->
-      let* deadline, cursor = v2_atom ~filename cursor in
+      let* deadline, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok
         ( S.V2_validity_starts_after
@@ -333,7 +372,9 @@ let v2_context_requirement ~filename context cursor start_token =
   | "tx", "valuepaidtoatleast" ->
       let* beneficiary, cursor = v2_atom ~filename cursor in
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
-      let* amount, cursor = v2_atom ~filename cursor in
+      (* M-P: the amount is an Integer slot — the multiplicative level
+         parses here (the beneficiary stays a bytes atom). *)
+      let* amount, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok (S.V2_value_paid_to_at_least
             { context; tx = second; beneficiary; amount;
@@ -375,7 +416,9 @@ let v2_context_requirement ~filename context cursor start_token =
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
       let* token, cursor = v2_atom ~filename cursor in
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
-      let* quantity, cursor = v2_atom ~filename cursor in
+      (* M-P: the quantity is an Integer slot — the multiplicative level
+         parses here. *)
+      let* quantity, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok
         (S.V2_output_pays_asset_at_least
@@ -389,7 +432,9 @@ let v2_context_requirement ~filename context cursor start_token =
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
       let* token, cursor = v2_atom ~filename cursor in
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
-      let* bound, cursor = v2_atom ~filename cursor in
+      (* M-P: the bound is an Integer slot — the multiplicative level
+         parses here. *)
+      let* bound, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok
         (S.V2_asset_paid_to_at_least
@@ -399,7 +444,9 @@ let v2_context_requirement ~filename context cursor start_token =
   | "tx", "outputpayslovelaceatleast" ->
       let* party, cursor = v2_atom ~filename cursor in
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
-      let* lovelace, cursor = v2_atom ~filename cursor in
+      (* M-P: the lovelace bound is an Integer slot — the multiplicative
+         level parses here. *)
+      let* lovelace, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok
         (S.V2_output_pays_lovelace_at_least
@@ -411,7 +458,9 @@ let v2_context_requirement ~filename context cursor start_token =
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
       let* token, cursor = v2_atom ~filename cursor in
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
-      let* bound, cursor = v2_atom ~filename cursor in
+      (* M-P: the bound is an Integer slot — the multiplicative level
+         parses here. *)
+      let* bound, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok
         (S.V2_mints_asset_at_least
@@ -423,7 +472,9 @@ let v2_context_requirement ~filename context cursor start_token =
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
       let* token, cursor = v2_atom ~filename cursor in
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
-      let* bound, cursor = v2_atom ~filename cursor in
+      (* M-P: the bound is an Integer slot — the multiplicative level
+         parses here. *)
+      let* bound, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok
         (S.V2_spends_asset_at_least

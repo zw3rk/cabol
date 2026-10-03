@@ -25,6 +25,14 @@ type ident = {
   span : span;
 }
 
+(** M-P (gap-closure 2026-10-03): the multiplicative expression level.
+    [Mul] spells [*], [Div] spells [div], [Mod] spells [mod] — the two
+    words are recognized only in operator position (they stay ordinary
+    identifiers elsewhere), one precedence level, left-associative.
+    PAS-15(11) opens ONLY this level: comparisons remain [>=]-only and no
+    additive level exists on this surface. *)
+type arith_op = Mul | Div | Mod
+
 type scalar_type =
   | Integer
   | Boolean
@@ -121,6 +129,17 @@ type expr =
   (** The redeemer Constr tag itself, read as an Integer. *)
   | Redeemer_tag of {
       context : ident;
+      span : span;
+    }
+  (** M-P (gap-closure 2026-10-03): infix integer arithmetic, parsed at the
+      Integer operand slots of the [>=]-comparison family only. [span]
+      covers [lhs op rhs]. Static (literal-only) trees fold at resolve;
+      dynamic trees lower on the value-predicate route and refuse, located,
+      on legacy predicate legs. *)
+  | Arith of {
+      op : arith_op;
+      lhs : expr;
+      rhs : expr;
       span : span;
     }
 

@@ -407,7 +407,7 @@ let value_qty b ~value ~cs_term_term ~tn_term_term ~reject
    refuses (R-P's PASC-P5-E022 "unsupported teaching lowering" posture;
    substrate composition is W2's S-C lane). The message travels each site's
    existing diagnostic channel: the builders' Error string, wrapped located
-   by [operand_bytes] / [operand_int], and the check-time
+   by [operand_bytes], and the check-time
    [check_datum_operands] list. *)
 let unsupported_redeemer ~(field : int option) : string =
   match field with
@@ -450,6 +450,15 @@ let int_operand_term ~int_vars (op : P.int_operand) :
   | P.Int_redeemer_field { index; _ } ->
       Error (unsupported_redeemer ~field:(Some index))
   | P.Int_redeemer_tag _ -> Error (unsupported_redeemer ~field:None)
+  (* M-P: arithmetic materializes in CPS (below), never as a pure term —
+     the zero-divisor guard is an effect. [check_int_operand] has already
+     refused arithmetic in every position this pure lookup serves. *)
+  | P.Int_arith { span; _ } ->
+      Error
+        (Printf.sprintf
+           "arithmetic operand at %d:%d has no pure integer term (lowering \
+            bug: the CPS path should have taken it)"
+           span.S.start_pos.line span.S.start_pos.column)
 
 let int_term_of b = function
   | I_lit value -> z b value
@@ -803,12 +812,12 @@ let operand_bytes _b ~span ~operands (op : P.bytes_operand) :
   | Error message ->
       Error (located_diagnostic ~code:placement_code ~span ~message)
 
-let operand_int ~span ~operands (op : P.int_operand) :
-    (int_term, B.Diagnostic.t) result =
-  match int_operand_term ~int_vars:operands.int_vars op with
-  | Ok term -> Ok term
-  | Error message ->
-      Error (located_diagnostic ~code:placement_code ~span ~message)
+(* M-P (gap-closure 2026-10-03): the pure [operand_int] lookup is gone —
+   integer operands materialize through [int_operand_value], which threads
+   the CPS computation an arithmetic tree (div/mod zero-guard) requires.
+   Atom operands still resolve through [int_operand_term]; the check-time
+   [check_datum_operands] list carries every located refusal before
+   building starts. *)
 
 (** A pair of asset operands decoded for a walk. *)
 type asset = {
@@ -817,6 +826,75 @@ type asset = {
 }
 
 let empty_asset = { cs = B_lit ""; tn = B_lit "" }
+
+let loc_of_span (span : S.span) : Cabol_common.Ast.loc =
+  { filename = span.S.filename;
+    line_start = span.S.start_pos.line;
+    line_end = span.S.end_pos.line;
+    col_start = span.S.start_pos.column;
+    col_end = span.S.end_pos.column }
+
+(** M-P (gap-closure 2026-10-03): [k value] for an integer operand in CPS.
+    Atom operands are already-decoded vars or literals and bind immediately;
+    an arithmetic node computes left, then right, then applies the primop,
+    binding the result to a lane-fresh variable. Division and modulo guard
+    the divisor first: zero runs a LOCATED runtime reject — never a default
+    value, never a partial program (the house DIVIDE law). The operator pair
+    is the truncating one: [PDiv] lowers to UPLC [quotientInteger] (toward
+    zero) and [PRemainder] to [remainderInteger] (sign of the dividend), so
+    [(a div b) * b + (a mod b) = a] on all four sign combinations — the
+    backend DEF-A-01 law (src/cps/optimize.ml), which also corrects the
+    work order's parenthetical: UPLC [divideInteger] floors; it is
+    [quotientInteger] that truncates. *)
+let rec int_operand_value b ~span ~operands (op : P.int_operand)
+    (k : int_term -> C.term) : C.term =
+  match op with
+  | P.Int_lit _ | P.Int_datum _ | P.Int_redeemer_field _
+  | P.Int_redeemer_tag _ -> (
+      match int_operand_term ~int_vars:operands.int_vars op with
+      | Ok term -> k term
+      (* Pre-checked by [check_datum_operands]; fail closed rather than
+         guess. *)
+      | Error message -> reject_t b message)
+  | P.Int_arith { op = aop; lhs; rhs; span = arith_span } ->
+      int_operand_value b ~span ~operands lhs (fun l ->
+        int_operand_value b ~span ~operands rhs (fun r ->
+          let l = int_term_of b l in
+          let r = int_term_of b r in
+          match aop with
+          | P.AMul ->
+              let mul_k = fresh b "mma" in
+              let product = fresh b "mmv" in
+              C.TLetCont
+                ( mul_k,
+                  [ product ],
+                  k (I_var product),
+                  C.TPrimApp (C.PMul, [ l; r ], mul_k) )
+          | (P.ADiv | P.AMod) as div_op ->
+              let prim, what =
+                match div_op with
+                | P.ADiv -> (C.PDiv, "division")
+                | _ -> (C.PRemainder, "modulo")
+              in
+              let loc = loc_of_span arith_span in
+              let zero_k = fresh b "mzk" in
+              let is_zero = fresh b "mzv" in
+              let op_k = fresh b "mok" in
+              let quotient = fresh b "mov" in
+              C.TLetCont
+                ( zero_k,
+                  [ is_zero ],
+                  C.TIf
+                    ( v b is_zero,
+                      reject_t b
+                        (Printf.sprintf "pascard-arith: %s by zero at %s:%d:%d"
+                           what loc.filename loc.line_start loc.col_start),
+                      C.TLetCont
+                        ( op_k,
+                          [ quotient ],
+                          k (I_var quotient),
+                          C.TPrimApp (prim, [ l; r ], op_k) ) ),
+                  C.TPrimApp (C.PEq, [ r; i b 0 ], zero_k) )))
 
 (** Existence walk — OutputPaysAssetAtLeast / OutputPaysLovelaceAtLeast:
     accept iff SOME output paid to the party carries at least [quantity]
@@ -829,11 +907,13 @@ let output_existence_leg b ~context_var ~operands ~span ~party
     (C.term, B.Diagnostic.t) result =
   let cs, tn = asset in
   let* party_term = operand_bytes b ~span ~operands party in
-  let* quantity_term = operand_int ~span ~operands quantity in
   let reject = reject_t b reject_message in
   let params = [ fresh b "xws" ] in
   let term =
-    txinfo_fields b ~context_var ~reject (fun ti_fields ->
+    (* M-P: the quantity may be an arithmetic tree — materialize it in CPS
+       (with the zero-divisor guard for div/mod) before the walk. *)
+    int_operand_value b ~span ~operands quantity (fun quantity_term ->
+      txinfo_fields b ~context_var ~reject (fun ti_fields ->
       outputs_list b ~ti_fields (fun outs ->
         guard_non_negative b ~bound:quantity_term ~reject (fun () ->
           fix_term b ~params ~args:[ outs ] ~body:(fun ~self ->
@@ -864,7 +944,7 @@ let output_existence_leg b ~context_var ~operands ~span ~party
                        out)
                     (C.TPrimApp (C.PTailList, [ v b xs ], tail_k)))
                  (C.TPrimApp (C.PHeadList, [ v b xs ], head_k))))
-            (C.TPrimApp (C.PNullList, [ v b xs ], null_k))))))
+            (C.TPrimApp (C.PNullList, [ v b xs ], null_k)))))))
   in
   Ok term
 
@@ -876,11 +956,13 @@ let output_sum_leg b ~context_var ~operands ~span ~party
     (C.term, B.Diagnostic.t) result =
   let cs, tn = asset in
   let* party_term = operand_bytes b ~span ~operands party in
-  let* bound_term = operand_int ~span ~operands bound in
   let reject = reject_t b reject_message in
   let params = [ fresh b "sws"; fresh b "sac"; fresh b "swd" ] in
   let term =
-    txinfo_fields b ~context_var ~reject (fun ti_fields ->
+    (* M-P: the bound may be an arithmetic tree — materialize it in CPS
+       (with the zero-divisor guard for div/mod) before the walk. *)
+    int_operand_value b ~span ~operands bound (fun bound_term ->
+      txinfo_fields b ~context_var ~reject (fun ti_fields ->
       outputs_list b ~ti_fields (fun outs ->
         nil_list b (fun seen0 ->
           let acc0 = fresh b "ac0" in
@@ -975,44 +1057,48 @@ let output_sum_leg b ~context_var ~operands ~span ~party
                              seen_walk)
                           (C.TPrimApp (C.PTailList, [ v b xs ], tail_k)))
                        (C.TPrimApp (C.PHeadList, [ v b xs ], head_k))))
-                  (C.TPrimApp (C.PNullList, [ v b xs ], null_k)))))))
+                  (C.TPrimApp (C.PNullList, [ v b xs ], null_k))))))))
   in
   Ok term
 
 (** Mint-side — MintsAssetAtLeast: the TxInfo mint Value (field 4), the
     spending-context view of the mint field, carries at least [bound] of
-    the asset. *)
+    the asset. The bound may be an arithmetic tree (M-P): materialize it
+    in CPS before the walk. *)
 let mint_leg b ~context_var ~operands ~span ~(asset : bytes_term * bytes_term)
     ~bound ~reject_message ~success : (C.term, B.Diagnostic.t) result =
   let cs, tn = asset in
-  let* bound_term = operand_int ~span ~operands bound in
   let reject = reject_t b reject_message in
   let term =
-    txinfo_fields b ~context_var ~reject (fun ti_fields ->
-      mint_value b ~ti_fields (fun mint_d ->
-        value_qty b ~value:mint_d
-          ~cs_term_term:(bytes_term_of b cs)
-          ~tn_term_term:(bytes_term_of b tn)
-          ~reject
-          (fun q ->
-            guard_non_negative b ~bound:bound_term ~reject (fun () ->
-              at_least b ~bound:bound_term ~have:q (fun ok ->
-                C.TIf (v b ok, success, reject))))))
+    (* M-P: the bound may be an arithmetic tree — materialize it in CPS
+       (with the zero-divisor guard for div/mod) before the walk. *)
+    int_operand_value b ~span ~operands bound (fun bound_term ->
+      txinfo_fields b ~context_var ~reject (fun ti_fields ->
+        mint_value b ~ti_fields (fun mint_d ->
+          value_qty b ~value:mint_d
+            ~cs_term_term:(bytes_term_of b cs)
+            ~tn_term_term:(bytes_term_of b tn)
+            ~reject
+            (fun q ->
+              guard_non_negative b ~bound:bound_term ~reject (fun () ->
+                at_least b ~bound:bound_term ~have:q (fun ok ->
+                  C.TIf (v b ok, success, reject)))))))
   in
   Ok term
 
 (** Input-side — SpendsAssetAtLeast: sum the asset quantity over DISTINCT
     inputs' TxOut Values (TxInInfo = Constr 0 [TxOutRef, TxOut]; dedup by
-    serialized TxInInfo), accept iff ≥ [bound]. *)
+    serialized TxInInfo), accept iff ≥ [bound]. The bound may be an
+    arithmetic tree (M-P): materialize it in CPS before the walk. *)
 let input_sum_leg b ~context_var ~operands ~span
     ~(asset : bytes_term * bytes_term) ~bound ~reject_message ~success :
     (C.term, B.Diagnostic.t) result =
   let cs, tn = asset in
-  let* bound_term = operand_int ~span ~operands bound in
   let reject = reject_t b reject_message in
   let params = [ fresh b "iws"; fresh b "iac"; fresh b "iwd" ] in
   let term =
-    txinfo_fields b ~context_var ~reject (fun ti_fields ->
+    int_operand_value b ~span ~operands bound (fun bound_term ->
+      txinfo_fields b ~context_var ~reject (fun ti_fields ->
       inputs_list b ~ti_fields (fun ins ->
         nil_list b (fun seen0 ->
           let acc0 = fresh b "iac0" in
@@ -1113,20 +1199,13 @@ let input_sum_leg b ~context_var ~operands ~span
                                seen_walk)
                             (C.TPrimApp (C.PTailList, [ v b xs ], tail_k)))
                          (C.TPrimApp (C.PHeadList, [ v b xs ], head_k))))
-                    (C.TPrimApp (C.PNullList, [ v b xs ], null_k)))))))
+                    (C.TPrimApp (C.PNullList, [ v b xs ], null_k))))))))
   in
   Ok term
 
 (* ------------------------------------------------------------------ *)
 (* Program assembly                                                    *)
 (* ------------------------------------------------------------------ *)
-
-let loc_of_span (span : S.span) : Cabol_common.Ast.loc =
-  { filename = span.S.filename;
-    line_start = span.S.start_pos.line;
-    line_end = span.S.end_pos.line;
-    col_start = span.S.start_pos.column;
-    col_end = span.S.end_pos.column }
 
 (** Datum fields needed by the legs, dedup'd in use order. *)
 let datum_needs (body : (P.v2_predicate * S.span) list) :
@@ -1146,10 +1225,12 @@ let datum_needs (body : (P.v2_predicate * S.span) list) :
            [check_datum_operands]'s, at check time. *)
         | P.Bytes_redeemer_field _ -> ()
       in
-      let int_op = function
+      let rec int_op = function
         | P.Int_lit _ -> ()
         | P.Int_datum field -> int_fields := add !int_fields field
         | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
+        (* M-P: an arithmetic tree needs every datum leaf decoded. *)
+        | P.Int_arith { lhs; rhs; _ } -> int_op lhs; int_op rhs
       in
       match pred with
       | P.V2_output_pays_asset_at_least { party; symbol; token; quantity; _ }
@@ -1196,7 +1277,7 @@ let check_datum_operands ~records (body : (P.v2_predicate * S.span) list) :
             [ located_diagnostic ~code:placement_code ~span:index_span
                 ~message:(unsupported_redeemer ~field:(Some index)) ]
       in
-      let check_int (op : P.int_operand) =
+      let rec check_int (op : P.int_operand) =
         match op with
         | P.Int_datum field -> (
             match datum_field_index ~records field with
@@ -1210,6 +1291,8 @@ let check_datum_operands ~records (body : (P.v2_predicate * S.span) list) :
         | P.Int_redeemer_tag index_span ->
             [ located_diagnostic ~code:placement_code ~span:index_span
                 ~message:(unsupported_redeemer ~field:None) ]
+        (* M-P: every arithmetic leaf must be a decodable Integer slot. *)
+        | P.Int_arith { lhs; rhs; _ } -> check_int lhs @ check_int rhs
       in
       match pred with
       | P.V2_output_pays_asset_at_least { party; symbol; token; quantity; _ }

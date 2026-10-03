@@ -36,6 +36,11 @@ let leg_of_predicate = function
   | P.V2_validity_starts_at_or_after
       { deadline = P.Int_redeemer_tag _; _ } ->
       Error "redeemer-field validity bounds use the canonical case route"
+  (* M-P (gap-closure 2026-10-03): dynamic arithmetic lowers only on the
+     Value_predicates route; Canonical_v2's pre-pass refuses it before the
+     teaching route sees it — this arm is totality. *)
+  | P.V2_validity_starts_at_or_after { deadline = P.Int_arith _; _ } ->
+      Error "arithmetic validity bounds use the Value_predicates route"
   | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
       if not (Z.fits_int deadline) then
         Error "deadline is outside the finite backend integer range"
@@ -50,6 +55,9 @@ let leg_of_predicate = function
   | P.V2_validity_starts_after
       { deadline = P.Int_redeemer_field _ | P.Int_redeemer_tag _; _ } ->
       Error "redeemer-field strict StartsAfter uses the canonical case route"
+  (* M-P: totality — refused by Canonical_v2's pre-pass first. *)
+  | P.V2_validity_starts_after { deadline = P.Int_arith _; _ } ->
+      Error "arithmetic strict StartsAfter uses the Value_predicates route"
   | P.V2_value_paid_to_at_least
       {
         beneficiary = P.Bytes_lit (beneficiary, _);

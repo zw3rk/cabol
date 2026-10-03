@@ -255,7 +255,10 @@ let resolve_expr nominal_declarations scope = function
      the other non-expression shapes. *)
   | S.Redeemer_int_field { span; _ }
   | S.Redeemer_bytes_field { span; _ }
-  | S.Redeemer_tag { span; _ } ->
+  | S.Redeemer_tag { span; _ }
+  (* M-P arithmetic is likewise a canonical-v2 operand form only; the
+     script-record surface never constructs it. *)
+  | S.Arith { span; _ } ->
       (fallback_expr span, [])
   | S.Identifier identifier -> (
       match find_binding identifier.S.spelling scope with
@@ -1360,12 +1363,22 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           "expected a PaymentKeyHash element or Datum.<field>";
         P.Bytes_lit ("<invalid>", use_span)
   in
-  let expect_int_operand expr =
+  let rec expect_int_operand expr =
     let named =
       match expr with
       | S.Payment_key_hash_literal { value; span } -> Some (value, span)
       | S.Identifier ident -> Some (ident.S.spelling, ident.S.span)
       | _ -> None
+    in
+    let refuse_literal_zero_divisor rhs rhs_term =
+      match rhs_term with
+      | P.Int_lit b when Z.equal b Z.zero ->
+          add "PASC-P5-E026" (S.span_of_expr rhs)
+            "literal zero divisor: division and modulo by 0 always reject at \
+             run time — this static use is refused here, located, instead of \
+             compiling a program that can only fail";
+          true
+      | _ -> false
     in
     match expr, named with
     | S.Integer_literal { value; _ }, _ -> P.Int_lit value
@@ -1400,6 +1413,40 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
            an integer literal/const, Datum.<field>, \
            Context.Redeemer.IntField(n), or Context.Redeemer.Tag";
         P.Int_lit Z.zero
+    (* M-P (gap-closure 2026-10-03): infix integer arithmetic. Literal-only
+       trees fold here with exact Z arithmetic — the truncating pair
+       (Z.div toward zero, Z.rem sign of the dividend), matching the UPLC
+       lowering (quotientInteger / remainderInteger, the backend DEF-A-01
+       law). A literal zero divisor refuses at check time (PASC-P5-E026);
+       dynamic trees carry [P.Int_arith] to the lowering routes. *)
+    | S.Arith { op; lhs; rhs; span }, _ -> (
+        let lhs_term = expect_int_operand lhs in
+        let rhs_term = expect_int_operand rhs in
+        let pascore_op =
+          match op with
+          | S.Mul -> P.AMul
+          | S.Div -> P.ADiv
+          | S.Mod -> P.AMod
+        in
+        match lhs_term, rhs_term with
+        | P.Int_lit a, P.Int_lit b ->
+            let folded =
+              match op with
+              | S.Mul -> P.Int_lit (Z.mul a b)
+              | S.Div ->
+                  if refuse_literal_zero_divisor rhs rhs_term then
+                    P.Int_lit Z.zero
+                  else P.Int_lit (Z.div a b)
+              | S.Mod ->
+                  if refuse_literal_zero_divisor rhs rhs_term then
+                    P.Int_lit Z.zero
+                  else P.Int_lit (Z.rem a b)
+            in
+            folded
+        | _ ->
+            if op <> S.Mul then
+              ignore (refuse_literal_zero_divisor rhs rhs_term);
+            P.Int_arith { op = pascore_op; lhs = lhs_term; rhs = rhs_term; span })
     | _, Some (name, span) -> (
         match find_int_constant name with
         | Some (_, value, _) -> P.Int_lit value
@@ -1562,6 +1609,19 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
        was validated at resolution time (PASC-P5-E025) and the value is
        decoded (fail-closed) at run time. *)
     | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
+    (* M-P: a dynamic arithmetic tree carries no single literal; its
+       literal leaves are finite-range-checked, while the non-negative law
+       stays a use-site law — a computed bound is checked live by the
+       leg's [guard_non_negative] at run time. *)
+    | P.Int_arith { lhs; rhs; _ } ->
+        let rec leaf = function
+          | P.Int_lit value -> validate_finite code label span value
+          | P.Int_datum _ -> ()
+          | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
+          | P.Int_arith { lhs; rhs; _ } -> leaf lhs; leaf rhs
+        in
+        leaf lhs;
+        leaf rhs
   in
   let resolve_requirement = function
     | S.V2_signed_by { context; signer; span; _ } ->

@@ -23,6 +23,10 @@ type scalar_type =
   | PosixTime
   | ScriptContext
 
+(* M-P (gap-closure 2026-10-03): the multiplicative arithmetic operators —
+   see the [arith_op] documentation in the .mli. *)
+type arith_op = Mul | Div | Mod
+
 type type_ref =
   | Scalar of scalar_type
   | Named of ident
@@ -112,6 +116,14 @@ type expr =
   (** The redeemer Constr tag itself, read as an Integer. *)
   | Redeemer_tag of {
       context : ident;
+      span : span;
+    }
+  (** M-P (gap-closure 2026-10-03): infix integer arithmetic — see the
+      [expr] documentation in the .mli. *)
+  | Arith of {
+      op : arith_op;
+      lhs : expr;
+      rhs : expr;
       span : span;
     }
 
@@ -389,6 +401,7 @@ let span_of_expr = function
   | Redeemer_int_field { span; _ }
   | Redeemer_bytes_field { span; _ }
   | Redeemer_tag { span; _ } -> span
+  | Arith { span; _ } -> span
 
 let span_of_requirement = function
   | Signed_by { span; _ }

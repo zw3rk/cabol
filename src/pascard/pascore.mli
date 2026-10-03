@@ -159,12 +159,29 @@ type bytes_operand =
   | Bytes_datum of string
   | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
 
+(** M-P (gap-closure 2026-10-03): the multiplicative arithmetic operators.
+    [AMul] spells [*], [ADiv] spells [div], [AMod] spells [mod]. *)
+type arith_op = AMul | ADiv | AMod
+
 type int_operand =
   | Int_lit of Z.t
   | Int_datum of string
   | Int_redeemer_field of { index : int; index_span : Surface_ast.span }
   (** The redeemer Constr tag itself, read as an Integer (R-P, 2026-10-03). *)
   | Int_redeemer_tag of Surface_ast.span
+  (** M-P (gap-closure 2026-10-03): dynamic integer arithmetic over the
+      atom operands above — [lhs op rhs], left-associative chains. Literal-
+      only trees fold to [Int_lit] at resolve; dynamic trees lower in CPS on
+      the value-predicate route ([Value_predicates]) with the truncating
+      pair ([div] = quotientInteger toward zero, [mod] = remainderInteger,
+      sign of the dividend) and a located runtime reject on a zero divisor;
+      a dynamic operand on a legacy predicate leg refuses, located. *)
+  | Int_arith of {
+      op : arith_op;
+      lhs : int_operand;
+      rhs : int_operand;
+      span : Surface_ast.span;
+    }
 
 type v2_predicate =
   | V2_signed_by of {

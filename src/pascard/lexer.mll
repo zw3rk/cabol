@@ -187,7 +187,11 @@ rule token_mode v2 = parse
   | ">="          { GE_OP }
   | '<'           { LT_OP }
   | '>'           { GT_OP }
-  | '+'           { PLUS }
+  (* M-P (gap-closure 2026-10-03): the multiplicative operator. A bare star
+     never appeared on any accepted surface before (it was an "unexpected
+     character" lex error), so this rule is additive; the two-character
+     paren-comment opener still wins by longest match. *)
+  | '*'           { STAR }
   | '-'           { MINUS }
   | '='           { EQ }
   | ":="          { ASSIGN }

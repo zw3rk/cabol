@@ -195,6 +195,11 @@ let leg_of_predicate = function
       else Ok (Validity (Z.to_int deadline))
   | P.V2_validity_starts_at_or_after { deadline = P.Int_datum field; _ } ->
       Ok (Validity_datum field)
+  (* M-P (gap-closure 2026-10-03): dynamic arithmetic lowers only on the
+     Value_predicates route; Canonical_v2's pre-pass refuses it before the
+     teaching route sees it — this arm is located totality. *)
+  | P.V2_validity_starts_at_or_after { deadline = P.Int_arith { span; _ }; _ } ->
+      Error (Unsupported span)
   | P.V2_validity_datum_deadline _ -> Ok (Validity_datum "deadline")
   | P.V2_validity_starts_after { span; _ } -> Error (Unsupported span)
   | P.V2_value_paid_to_at_least

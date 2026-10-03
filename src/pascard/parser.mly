@@ -1784,6 +1784,11 @@ let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
 %token WITH AS DO
 %token EQ COLON LPAREN RPAREN COMMA
 %token LT_OP LE_OP GT_OP GE_OP NE_OP PLUS MINUS
+(* M-P (gap-closure 2026-10-03): the v2 token bridge consumes STAR for the
+   multiplicative level; the Menhir grammar itself declares no STAR rule, so
+   the script-record route is unchanged (a bare [*] there was already a lex
+   error and now is a parse error — rejected stays rejected). *)
+%token STAR
 %token ASSIGN SEMI DOT
 %token NEWLINE
 %token EOF

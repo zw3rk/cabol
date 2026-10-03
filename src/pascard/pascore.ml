@@ -240,12 +240,22 @@ type bytes_operand =
   | Bytes_datum of string
   | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
 
+type arith_op = AMul | ADiv | AMod
+
 type int_operand =
   | Int_lit of Z.t
   | Int_datum of string
   | Int_redeemer_field of { index : int; index_span : Surface_ast.span }
   (** The redeemer Constr tag itself, read as an Integer. *)
   | Int_redeemer_tag of Surface_ast.span
+  (* M-P (gap-closure 2026-10-03): dynamic integer arithmetic — see the
+     [int_operand] documentation in the .mli. *)
+  | Int_arith of {
+      op : arith_op;
+      lhs : int_operand;
+      rhs : int_operand;
+      span : Surface_ast.span;
+    }
 
 type v2_predicate =
   | V2_signed_by of {
@@ -332,12 +342,16 @@ let equal_bytes_operand a b =
   | Bytes_redeemer_field a, Bytes_redeemer_field b -> a.index = b.index
   | _ -> false
 
-let equal_int_operand a b =
+let rec equal_int_operand a b =
   match a, b with
   | Int_lit a, Int_lit b -> Z.equal a b
   | Int_datum a, Int_datum b -> String.equal a b
   | Int_redeemer_field a, Int_redeemer_field b -> a.index = b.index
   | Int_redeemer_tag _, Int_redeemer_tag _ -> true
+  | Int_arith a, Int_arith b ->
+      a.op = b.op
+      && equal_int_operand a.lhs b.lhs
+      && equal_int_operand a.rhs b.rhs
   | _ -> false
 
 type v2_action_constructor = {
