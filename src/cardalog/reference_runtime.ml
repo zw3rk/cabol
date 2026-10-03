@@ -426,6 +426,23 @@ let ground_goal_tuple substitution (goal : Checked.goal)
   loop declaration.arguments goal.atom.arguments []
 
 let negative_inspection declaration span grounded_tuple (relation : relation) =
+  (* T-L (gap-closure 2026-10-03, round-2 review F2): a computed relation
+     derives its rows at call time and materializes none, so its
+     [relation.rows] is always empty and a negated ground call would
+     succeed vacuously for every bound — fail-open. Fail closed instead:
+     refuse the inspection with a located diagnostic, mirroring the
+     planner's "negative goal has an out argument" block and its runtime
+     E2617 mirror in [ground_goal_tuple]. Materialized relations keep the
+     ordinary absence law. *)
+  let* () =
+    match relation.computed with
+    | None -> Ok ()
+    | Some _ ->
+        error "CLOG-E2617" span
+          (Printf.sprintf
+             "negative goal over computed relation `%s` has no inspectable absence"
+             declaration.Checked.name)
+  in
   let rec loop inspected = function
     | [] -> Ok (false, List.rev inspected)
     | (row : row) :: rows ->

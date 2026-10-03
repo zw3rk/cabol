@@ -222,6 +222,37 @@ let find_declarations program =
       | Checked.Fact _ | Checked.Rule _ | Checked.Query _ -> None)
     program
 
+(* T-L (gap-closure 2026-10-03, round-2 review F2): the names of this
+   program's computed relations — the classification the reference runtime
+   re-derives per declaration. Computed rows derive at call time and are
+   never materialized, so a negated ground call would inspect an
+   always-empty table and succeed vacuously; the planner refuses negation
+   over them at scheduling (fail-closed), extending its "negative goal has
+   an out argument" refusal. The summed-asset relations carry an
+   `integer::out` total, so their negation is already refused by the
+   out-argument law; the strict fence is the all-In computed relation. *)
+let computed_relation_names (program : Checked.program) : string list =
+  let declarations = find_declarations program in
+  let reserved_declared name =
+    List.exists
+      (fun (declaration : Checked.declaration) ->
+        String.equal declaration.Checked.name name)
+      declarations
+  in
+  List.filter_map
+    (fun (declaration : Checked.declaration) ->
+      let name = declaration.Checked.name in
+      let computed =
+        if String.equal name "tx_validity_strict_before" then true
+        else if String.equal name "sum_output_asset" then
+          reserved_declared "tx_output_value"
+        else if String.equal name "sum_input_asset" then
+          reserved_declared "tx_input_value"
+        else false
+      in
+      if computed then Some name else None)
+    declarations
+
 let syntax_type_equal checked source =
   match (checked, source) with
   | Checked.Integer, Syntax.Integer -> true
@@ -876,7 +907,11 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower
                   "provided tx_mint fixture has no exact declaration"
           in
           let* planner =
-            match Planner.plan ~bounds checked_program with
+            match
+              Planner.plan
+                ~computed_relations:(computed_relation_names checked_program)
+                ~bounds checked_program
+            with
             | Ok planner -> Ok planner
             | Error planner_error -> Error (convert_planner_error planner_error)
           in

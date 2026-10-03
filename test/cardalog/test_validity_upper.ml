@@ -19,6 +19,8 @@ open OUnit2
 
 module R = Cabol_cardalog.Cardano_relations
 module E = Cabol_cardalog.Reference_executor
+module RT = Cabol_cardalog.Reference_runtime
+module RTY = Cabol_cardalog.Reference_types
 module P = Cabol_cardalog.Planner
 module S = Cabol_cardalog.Syntax
 module F = Cabol_cardalog.Fact_catalog
@@ -483,6 +485,118 @@ let test_fence_only_program_receives_the_fixture _ =
     (execute analysis) "gate" [ [ F.Integer (Z.of_int 1001) ] ]
 
 (* ------------------------------------------------------------------ *)
+(* {1 Negation over the computed fence is refused (round-2 review F2)} *)
+
+(* The round-1 probe: the fence's columns are all In, so `not
+   tx_validity_strict_before(D)` scheduled — and the negative path inspects
+   the computed relation's always-empty rows, succeeding vacuously for
+   every ground bound (both the fence and its negation derived in the same
+   program). Round 2 makes it fail closed: the planner refuses the
+   schedule with a located diagnostic, and the runtime inspection backs
+   the refusal up. *)
+
+let negated_fence_program =
+  signatory_decl ^ "\n\
+   " ^ fence_decl
+  ^ "\n\
+   pred deadline(integer::out) is semidet.\n\
+   deadline(1001).\n\
+   pred late() is semidet.\n\
+   late() :- deadline(D), tx_validity_strict_before(D).\n\
+   pred not_late() is semidet.\n\
+   not_late() :- deadline(D), not tx_validity_strict_before(D).\n"
+
+let test_negated_computed_fence_is_refused _ =
+  (* Ground D, finite u < t (1000 < 1001) — exactly the state where the
+     negation would have derived vacuously alongside the fence itself. *)
+  let error =
+    expect_error ~validity_upper:(Z.of_int 1000) negated_fence_program
+      "CLOG-E2301"
+  in
+  assert_contains "the diagnostic is the mode-schedule refusal"
+    error.R.message "has no mode-safe schedule";
+  assert_contains "the diagnostic names the negated fence goal"
+    error.R.message "goal `tx_validity_strict_before`";
+  assert_contains "the diagnostic names the computed-relation block"
+    error.R.message "negative goal over a computed relation";
+  assert_contains "the diagnostic names the offending rule"
+    error.R.message "rule `not_late`";
+  (* The refusal is located at the negated goal (line 8). *)
+  assert_span_is 8 28 error;
+  (* The identical program with the negated rule dropped still accepts,
+     and the fence itself derives — the refusal is caused by the negation,
+     not by the fence. *)
+  let positive_only =
+    signatory_decl ^ "\n\
+     " ^ fence_decl
+    ^ "\n\
+     pred deadline(integer::out) is semidet.\n\
+     deadline(1001).\n\
+     pred late() is semidet.\n\
+     late() :- deadline(D), tx_validity_strict_before(D).\n"
+  in
+  assert_rows_equal "the positive fence still derives next to the refusal"
+    (execute (analyze ~validity_upper:(Z.of_int 1000) positive_only))
+    "late" [ [] ]
+
+let test_negated_computed_fence_is_refused_on_the_infinite_corner _ =
+  (* No fixture = infinite upper bound. The refusal is static and
+     fixture-independent: the negated spelling is rejected in the infinite
+     corner too — the very corner where the vacuous round-1 behavior would
+     have succeeded for every bound. *)
+  let error = expect_error negated_fence_program "CLOG-E2301" in
+  assert_contains "the infinite-corner diagnostic names the computed block"
+    error.R.message "negative goal over a computed relation";
+  assert_span_is 8 28 error
+
+let test_negative_inspection_refuses_computed_relations _ =
+  (* The runtime backstop behind the planner refusal: negative_inspection
+     over a computed relation is a located refusal, never a vacuous
+     absence. The declaration is the fence's real reserved declaration
+     from an analysis; only the runtime relation record is synthetic. *)
+  let analysis = analyze (signatory_decl ^ "\n" ^ fence_decl ^ "\n") in
+  let fence_declaration =
+    (List.find
+       (fun (reserved : R.reserved_declaration) ->
+         String.equal reserved.declaration.C.name "tx_validity_strict_before")
+       analysis.R.reserved_relations)
+      .R.declaration
+  in
+  let span = fence_declaration.C.span in
+  let bound = [ F.Integer (Z.of_int 1001) ] in
+  let computed : RTY.relation =
+    {
+      declaration = fence_declaration;
+      rows = [];
+      computed =
+        Some (RTY.Computed_validity_strict_before (Some (Z.of_int 1000)));
+    }
+  in
+  (match RT.negative_inspection fence_declaration span bound computed with
+   | Ok _ -> assert_failure "the computed fence inspected negatively (vacuous absence)"
+   | Error refusal ->
+       assert_equal ~msg:"runtime refusal code" ~printer:(fun s -> s)
+         "CLOG-E2617" refusal.code;
+       assert_contains "the runtime refusal says absence is not inspectable"
+         refusal.message "no inspectable absence";
+       assert_equal ~msg:"runtime refusal is located at the negative goal"
+         span refusal.span);
+  (* Control: a MATERIALIZED relation with no rows keeps the ordinary
+     absence law — the refusal keys on computed-ness, never on emptiness. *)
+  let materialized : RTY.relation =
+    { declaration = fence_declaration; rows = []; computed = None }
+  in
+  (match RT.negative_inspection fence_declaration span bound materialized with
+   | Ok (matched, inspected) ->
+       assert_bool "absence over an empty materialized relation still holds"
+         (not matched);
+       assert_equal ~msg:"no rows were inspected" 0 (List.length inspected)
+   | Error refusal ->
+       assert_failure
+         ("materialized empty relation lost its negative absence: "
+         ^ refusal.message))
+
+(* ------------------------------------------------------------------ *)
 (* {1 Lower-bound family unchanged (additive-only guard)} *)
 
 let test_lower_bound_semantics_unchanged _ =
@@ -542,6 +656,12 @@ let suite =
          test_upper_fixture_without_a_declaring_view_is_rejected;
          "fence_only_program_receives_the_fixture" >::
          test_fence_only_program_receives_the_fixture;
+         "negated_computed_fence_is_refused" >::
+         test_negated_computed_fence_is_refused;
+         "negated_computed_fence_is_refused_on_the_infinite_corner" >::
+         test_negated_computed_fence_is_refused_on_the_infinite_corner;
+         "negative_inspection_refuses_computed_relations" >::
+         test_negative_inspection_refuses_computed_relations;
          "lower_bound_semantics_unchanged" >:: test_lower_bound_semantics_unchanged;
        ]
 

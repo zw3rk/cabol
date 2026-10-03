@@ -100,11 +100,26 @@ let block_for_positive_goal (declaration : Checked.declaration) bound
   in
   loop bound StringSet.empty declaration.Checked.arguments goal.atom.arguments
 
-let block_for_negative_goal (declaration : Checked.declaration) bound
-    (goal : Checked.goal) =
+let block_for_negative_goal ~computed_for
+    (declaration : Checked.declaration) bound (goal : Checked.goal) =
   let rec loop arguments terms =
     match (arguments, terms) with
-    | [], [] -> None
+    | [], [] ->
+        (* T-L (gap-closure 2026-10-03, round-2 review F2): a computed
+           relation derives its rows at call time and materializes none, so
+           a negated ground call over it would inspect an always-empty
+           table and succeed vacuously — fail-open. Refuse the schedule
+           (fail-closed), extending the existing negative-goal refusals:
+           negation over an all-In computed relation has no inspectable
+           absence, exactly like negation over an out argument. *)
+        if computed_for declaration.Checked.name then
+          Some
+            {
+              span = goal.span;
+              variables = [];
+              description = "negative goal over a computed relation";
+            }
+        else None
     | (argument : Checked.declaration_argument) :: arguments,
       (term : Checked.term) :: terms -> (
         match argument.Checked.mode with
@@ -129,8 +144,10 @@ let block_for_negative_goal (declaration : Checked.declaration) bound
   in
   loop declaration.Checked.arguments goal.atom.arguments
 
-let block_for_goal (declaration : Checked.declaration) bound (goal : Checked.goal) =
-  if goal.Checked.negated then block_for_negative_goal declaration bound goal
+let block_for_goal ~computed_for (declaration : Checked.declaration) bound
+    (goal : Checked.goal) =
+  if goal.Checked.negated then
+    block_for_negative_goal ~computed_for declaration bound goal
   else block_for_positive_goal declaration bound goal
 
 let output_bindings (declaration : Checked.declaration) (goal : Checked.goal) bound =
@@ -160,7 +177,8 @@ let blocked_error (rule : Checked.rule) (goal : Checked.goal) block =
        "rule `%s` has no mode-safe schedule: goal `%s` is blocked (%s; variables: %s)"
        rule.Checked.head.predicate goal.atom.predicate block.description variables)
 
-let schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule =
+let schedule_rule ~declaration_for ~aggregate_for ~comparison_for ~computed_for
+    rule =
   let indexed = List.mapi (fun source_index goal -> (source_index, goal)) rule.Checked.body in
   let rec find_runnable bound = function
     | [] -> Ok None
@@ -184,7 +202,7 @@ let schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule =
             | Error _ as error -> error)
         | None, None ->
             let* declaration = declaration_for goal in
-            match block_for_goal declaration bound goal with
+            match block_for_goal ~computed_for declaration bound goal with
             | None -> Ok (Some (item, Some declaration, None, None))
             | Some _ -> find_runnable bound remaining)
   in
@@ -267,7 +285,7 @@ let schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule =
                 | None, None ->
                     let* declaration = declaration_for goal in
                     let block =
-                      match block_for_goal declaration bound goal with
+                      match block_for_goal ~computed_for declaration bound goal with
                       | Some block -> block
                       | None ->
                           {
