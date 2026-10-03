@@ -45,9 +45,11 @@ revise rounds.
 
 ## Build & test discipline (host-load law)
 
-- Build serialized: `direnv exec . dune build -j 1`. Tests serialized:
-  `direnv exec . dune test -j 1` (your ACL's tests at minimum; the full
-  `dune test -j 1` before you finish). If your work order flags codegen
+- Build serialized: `DUNE_CACHE=enabled direnv exec . dune build -j 1`
+  (the shared dune cache makes your worktree's first build fast once the
+  controller's warm build lands — always keep the variable). Tests
+  serialized: `DUNE_CACHE=enabled direnv exec . dune test -j 1` (your
+  ACL's tests at minimum; the full `dune test -j 1` before you finish). If your work order flags codegen
   impact, also run `direnv exec . make test-golden-uplc` and
   `direnv exec . make compile-examples`.
 - Wall-clock bound any lake/lean command with `scripts/run_lake_timeout.sh`
