@@ -24,7 +24,8 @@
       "Prior goal turn completed currentnative/installed/proof/devnet42 and full81acceptance/full195runtime gates, independent measurement/evidence acceptance, committed all publicraws. This turndispatches exact isolated default-off inner replay instrumentation; source regression commonbuild67527 is confirmedLIVE after below40 preflight.",
       "Status-request continuation: independent four-stream diagnostic review REVISE with four verified findings; corrections dispatched to new isolated worktree without existing-test edits. Narrow current-summary/scheduling review ACCEPT integrated; heavy load 70.109375 prevents actual compiled or live measurement invocation.",
       "Diagnostic R1-R4 correction committed156e89353/result6443a5262 with19new paired guards. Precise one-field fixture patch prepared and explicit approval requested, unapplied. Independent Astra xhigh review dispatched at exact source156. Host load52.4423828125 still holds heavy gates; no live measurement.",
-      "Fresh review ebe89b26d independently resolves R1-R4 and verifies new R5 paired phantom-elapsed defect; raw report archived at7e7ee574d. New exact task worktree preserves6443 partial; bounded R5 WO prepared. Current compiled gate preflight exits75 atload59.1582 before log/process/tests."
+      "Fresh review ebe89b26d independently resolves R1-R4 and verifies new R5 paired phantom-elapsed defect; raw report archived at7e7ee574d. New exact task worktree preserves6443 partial; bounded R5 WO prepared. Current compiled gate preflight exits75 atload59.1582 before log/process/tests.",
+      "R5 source6c/resultb4c committed with10new paired guards; fresh independent report2730 accepts SOURCE ONLY, resolves R1-R5,12edgecontrols and43-file/AST preservation verified. Raw review archiveda26b. Actual63 remains61PASS/2unmodifiedfixtureFAIL; explicit approval pending. Compilerpreflight75 atload47.4775 creates no log/process/tests."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -98,13 +99,13 @@
     "mainnet": "not-run"
   },
   "next": [
-    "C07 17/OX 10/schema 30 passed; public Nix environment correction integrated. Remaining compiled gates held at five-minute load 52.4423828125 above threshold40. No heavy job started.",
+    "Source C07 17/OX 10/schema 30 remain passed; remaining compiler gate preflight75 atfive-minute47.4775390625 exceeds threshold40, no log/process/tests. All owned heavy jobs terminal or unstarted.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "CurrentOCaml/compatibility,CLI tokens/unlowered/property remainpending, serialbelow40 withreviewedpublicenv. Accepted newinstrumentation changes affectmetrics only; final aggregate refresh after finalsource changes require actualnewpin, preserve prior195/81 evidence.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
     "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional.",
-    "Fresh diagnostic review resolves R1-R4 but verifies R5 phantom elapsed with zero added calls; raw report archived. New bounded source/NEW-guard correction worktree ready. Existing fixture one-field approval still pending; no integration/live execution."
+    "All5 diagnostic findings resolved at6c00cd6b2 with independent SOURCE-ONLY ACCEPT archived. Source/new29 guards remain isolated; actualcombined63=61PASS/2oldfixtureFAIL. Wait explicit one-field fixture approval, apply exact patch, run all63 green, qualify final reviewed fixture/source then integrate/measure. No liveinnerreplay measurement yet."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -793,11 +794,11 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 59.158203125,
+    "latestFiveMinuteLoad": 47.4775390625,
     "heavyRunning": false,
     "nextHeavy": "Public env correction now ACCEPT+integrated; refresh clean candidate then pending productOCaml/compatibility/CLI tokens/unlowered/property serially below40. No actualsourcejob running; preserve currentC07/OX/schema/native/live results.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals.",
-    "latestObservationUtc": "2026-10-03T16:03:46.902205+00:00"
+    "latestObservationUtc": "2026-10-03T16:30:11.762925+00:00"
   },
   "newCapturedIntegration": {
     "status": "native-installed-offline-sdk-replay-devnet-qualified",
@@ -945,7 +946,7 @@
       "analysisReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MEASUREMENT-1.json",
       "analysisSha256": "0531909bb610e2a51fbde924d76db6722b773927ef909df80b555e9872e13d79",
       "analysisControls": "12100 explicitinvariants and39validatorcontrols;271rows78pairs/sourcepins/counts/epochs/delta shares verified",
-      "nextFalsifiableExperiment": "Inner replay instrumentation ACCEPT/integrated; fourth-stream wrapper REVISE with four verified diagnostic defects. Isolated source/NEW-guard correction active; no actual inner-replay measurement authorized until fresh source acceptance."
+      "nextFalsifiableExperiment": "Accepted inner instrumentation and final diagnostic source6c. Existing one-field fixture approval/full63green/final qualification required before integration and actual bounded four-stream read-only measurement. No performance fix or improvement claim."
     }
   },
   "captured678InstalledProof": {
@@ -1325,7 +1326,7 @@
   },
   "currentSchedulingSupplement": "lode/midnight-product-work-orders/H-remaining-gates-current.json",
   "walletReplayObservationGlue": {
-    "status": "independent-REVISE-not-integrated-not-executed",
+    "status": "final-source-ACCEPT-fixture-approval-and-full-gate-pending-not-integrated-not-executed",
     "agent": "/root/implement_wallet_replay_observation_glue",
     "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-observation-glue.json",
     "taskBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
@@ -1397,13 +1398,53 @@
       }
     },
     "additionalCorrection": {
-      "status": "bounded-work-order-ready-preserved-new-task-tree",
+      "status": "independent-ACCEPT-source-only-existing-fixture-approval-pending",
       "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-count-elapsed.json",
       "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-count-elapsed-20261004",
       "branch": "midnight/wallet-replay-count-elapsed-20261004",
       "base": "6443a5262c36b389381718f56cf2d4f915fe7b75",
-      "scope": "R5 source + NEW paired guard file only. Prior19/old34/fixture/Make unchanged. Original one-field fixture approval remains pending."
-    }
+      "scope": "R5 source + NEW paired guard file only. Prior19/old34/fixture/Make unchanged. Original one-field fixture approval remains pending.",
+      "agent": "/root/fix_wallet_replay_observation",
+      "sourceCommit": "6c00cd6b2f6f91ac45ce5ff5ef816d7e00bbdb5e",
+      "resultCommit": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946",
+      "sourceSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+      "newGuardSha256": "d171d024b139aa7b89094de8d625e722d3635e652bcb324d85b1b80eb8841ff1",
+      "authorChecks": {
+        "newGuards": 10,
+        "combinedTests": 63,
+        "combinedPassed": 61,
+        "combinedFailed": 2,
+        "errors": 0,
+        "makeExitCode": 2
+      },
+      "freshReview": {
+        "verdict": "ACCEPT",
+        "scope": "SOURCE ONLY; full wrapper/gate/live execution unqualified",
+        "agent": "/root/review_wallet_count_elapsed",
+        "sourcePin": "6c00cd6b2f6f91ac45ce5ff5ef816d7e00bbdb5e",
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-3.json",
+        "sha256": "4aabfb443d4ce20881028b73199edf25740b0365028fcf062757b7d680f43097",
+        "commit": "2730d27248a550e6da01cd9d42992c4bfeea01f9",
+        "integratedCommit": "a26b81810",
+        "resolved": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ],
+        "newGuards": 10,
+        "independentEdgeProbes": 12,
+        "combinedTests": 63,
+        "combinedPassed": 61,
+        "combinedFailed": 2,
+        "combinedSeconds": 6.188,
+        "makeExitCode": 2,
+        "preservation": "All43 files/original38/revision42 manifests,6validators and allothermoduleAST nodes verified; oldfixture017b unchanged."
+      }
+    },
+    "sourceFreshReviewRequired": false,
+    "completeWrapperQualified": false
   },
   "candidateRefresh04": {
     "status": "clean-fast-forward-source-preserved",
@@ -1438,9 +1479,9 @@
   "currentProductOcamlGate": {
     "status": "capacity-preflight-only-not-executed",
     "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
-    "preflightUtc": "2026-10-03T16:03:46.902205+00:00",
+    "preflightUtc": "2026-10-03T16:30:11.762925+00:00",
     "attemptExitCode": 75,
-    "fiveMinuteLoad": 59.158203125,
+    "fiveMinuteLoad": 47.4775390625,
     "threshold": 40,
     "logCreated": false,
     "processSpawned": false,
