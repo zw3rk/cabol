@@ -14,7 +14,8 @@
       "Latest: accepted Dune restoration integrated8b; quoted duplicate guard finding archived and isolated repair dispatched; accepted read-only pipeline observation49885 started below load threshold.",
       "Actual new preprod pipeline observation finished incomplete but preserved176 valid numeric rows and70 paired samples; independent interpretation and fresh quote-guard review now running. This is new measured progress, not a readiness claim.",
       "This continuation: final sourceguard independentlyACCEPTED/integrated/rootMake24PASS; new native derivation evaluated641files exact; pipeline numeric interpretation ACCEPTED and narrow inner-timer writer dispatched.",
-      "Fresh captured678 compiler native build80127 terminalPASS, immutablewq output; newMake3 and unchanged13 source guardsPASS. Inner helper review found a final-duration numeric defect; isolated additive repair is running. No current proof/live or wallet completion claim."
+      "Fresh captured678 compiler native build80127 terminalPASS, immutablewq output; newMake3 and unchanged13 source guardsPASS. Inner helper review found a final-duration numeric defect; isolated additive repair is running. No current proof/live or wallet completion claim.",
+      "Fresh captured678 installed11/offline12/SDK6/replay18 with3realproofs allPASS; new22Node/3Makecentral targetPASS after independentlyaccepted clock fix integration. Currentnewcompiler devnet61316 nowLIVE."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -81,16 +82,16 @@
   },
   "gates": {
     "unit": "Scoped compiler, CLI, runtime, schema and walkthrough checks have passed. Full 81-method acceptance and 195-test Node aggregate remain pending; newer captured source needs fresh source/compatibility gates.",
-    "install": "Captured678/a83 native buildPASS at exactwq. Fresh installed/offline/SDK prerequisite qualification is pending. Older09gd11/offline12/SDK6 remain cd9/captured488 scope.",
-    "replay": "PASS at cd9/captured488:18 steps,3 real proofs,0 transactions. Captured678/a83 not yet qualified.",
-    "devnet": "Historical older compiler PASS:42 steps,5 distinct confirmed transactions,9 reads,3 later status/resume observations. Latest captured source live cycle remains pending.",
+    "install": "PASS at captured678/a83 exactwq:11 installed runtime checks,singleton/polling cleanup,12 automaticcompile/bundle steps and6 mandatory SDK composition checks. No skips.",
+    "replay": "PASS at captured678/a83 exactwq:18 steps,3 real local proofs,0 transactions.",
+    "devnet": "Current captured678/a83 exactwq live cycle is running. Historical42/5 remain older source scope until current gate ends.",
     "preprod": "Funding unverified. Original native OOM and prior incomplete observation preserved. New reviewed pipeline run completed its controller observation but wallet sync remained incomplete: Make2,215.103s,no native OOM signature,owned group absent,176 valid numeric records,70 paired samples,no proof/transaction.",
     "mainnet": "not-run"
   },
   "next": [
-    "Finish narrow final-duration additive fix and fresh review; qualify Make/new three-stream wrapper before any actual inner-helper measurement. No optimization before measured evidence.",
+    "Three-stream inner helper instrumentation and Make source reviewACCEPTED/integrated. Finish capture-wrapper review, then measure fresh180/210+10 all-three sync after current devnet terminal and capacity preflight.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
-    "Captured678/a83 native compiler buildPASS. When capacity permits qualify exactwq installed identity through offline,SDK,replay anddevnet in fresh outside-checkout namespaces. Prior compiler results keep older scope.",
+    "Captured678 native/installed/offline/SDK/replay PASS. Finish current exactwq devnet61316; retain prior compiler scopes unchanged.",
     "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
     "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional."
@@ -780,9 +781,9 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 57.12,
-    "heavyRunning": false,
-    "nextHeavy": "Fresh captured678 native installed/offline/SDK/replay/devnet qualification, then remaining source and aggregate gates; one at a time below40.",
+    "latestFiveMinuteLoad": 31.8759765625,
+    "heavyRunning": true,
+    "nextHeavy": "After owned devnet61316 is terminal and capacity preflight: actual accepted inner-helper measurement or remaining source/aggregate gates, strictly serial.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -846,7 +847,7 @@
     }
   },
   "walletApplyMetrics": {
-    "status": "source-review-revise-final-duration-fix-running",
+    "status": "source-review-accepted-integrated-no-live-measurement",
     "agent": "/root/implement_wallet_apply_metrics",
     "workOrder": "lode/midnight-product-work-orders/H-wallet-apply-metrics.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-20261003",
@@ -867,9 +868,118 @@
       "newGuards": "3/3PASS2.430s",
       "unchangedGuards": "13/13PASS8.043s",
       "reviewAgent": "/root/review_wallet_apply_make",
-      "reviewStatus": "running",
+      "reviewStatus": "ACCEPT",
       "centralTarget": "test-midnight-wallet-apply-metrics",
-      "scope": "Source/mock only; no actual wallet measurement. Full new target awaits corrected helper integration."
+      "scope": "Source/mock only; no actual wallet measurement. Full new target awaits corrected helper integration.",
+      "reviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MAKE-1.json",
+      "independentChecks": "3new/13unchangedMake;6 orchestration controls;RED3failure events reproduced",
+      "integratedCentralTarget": {
+        "terminalSession": 2827,
+        "exitCode": 0,
+        "nodeTests": 22,
+        "nodeDurationMs": 3798.700125,
+        "pythonTests": 3,
+        "pythonElapsedSeconds": 2.822,
+        "command": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=<pinnedvi0> timeout --kill-after=10s 180 make --no-print-directory -j1 test-midnight-wallet-apply-metrics"
+      }
+    },
+    "integratedHead": "100bae20e",
+    "freshReview": {
+      "verdict": "ACCEPT",
+      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-2.json",
+      "sha256": "29ae8c6b42fbe828e478481eec948d0ba6ef03c6fc3e96bc26fc723fd860f55f",
+      "independentChecks": "71Node/13Make,20 recorder probes,11mockCLI probes; unchanged62 preserved. Final-clock finding resolved."
+    },
+    "controllerWrapper": {
+      "sourceSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
+      "pureProbes": 84,
+      "reviewAgent": "/root/review_wallet_apply_wrapper",
+      "status": "independent-review-running",
+      "actualExecution": false
     }
+  },
+  "captured678InstalledProof": {
+    "format": "cabol-midnight-captured678-installed-proof-qualification",
+    "version": 1,
+    "status": "pass",
+    "candidate": "d9a560b342931e928188ba52fb27308b25a5bd6f",
+    "compilerFilesetPin": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "installedCli": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "installedCliSha256": "7d3ad4443096a4323c20394a2669ff5bf9e4d434b521180ad7540175c962c638",
+    "realCompilerSha256": "7e32a2829f9a4f7897b5bac253424fabfc741812a8f4d6c1fdaeb2c315cf9c14",
+    "installedRuntime": {
+      "tests": 11,
+      "failures": 0,
+      "skips": 0,
+      "singleton": "PASS",
+      "pollingCleanup": "PASS"
+    },
+    "sdk": {
+      "tests": 6,
+      "failed": 0,
+      "skipped": 0,
+      "terminalSession": 43921,
+      "exitCode": 0,
+      "outerSeconds": 180,
+      "killGraceSeconds": 10,
+      "startFiveMinuteLoad": 34.59619140625,
+      "target": "make --no-print-directory -j1 test-midnight-product-sdk",
+      "scope": "Actual SDK composition, no wallet/proof/submission. Archived output is raw helper stdout; unchanged helper discards underlying Node TAP."
+    },
+    "offlineSession": 82220,
+    "offlineExitCode": 0,
+    "offlineStartFiveMinuteLoad": 37.03515625,
+    "replaySession": 46459,
+    "replayExitCode": 0,
+    "replayStartFiveMinuteLoad": 33.4169921875,
+    "outerSeconds": 900,
+    "killGraceSeconds": 30,
+    "reports": {
+      "offline": {
+        "status": "pass",
+        "steps": 12,
+        "elapsedSeconds": 38.358,
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-offline-first-pass.json",
+        "sha256": "ddebb1c237c7ec6f0a587a35f690678b6f89457f51a5f97f7b1614d4e486d8f3",
+        "proofs": 0,
+        "transactions": 0
+      },
+      "replay": {
+        "status": "pass",
+        "steps": 18,
+        "elapsedSeconds": 40.45,
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-replay-first-pass.json",
+        "sha256": "6899c85fec57e3047dcd1ba68faca25526307145a4c3108da4072c0acedb5605",
+        "proofs": 3,
+        "transactions": 0
+      },
+      "logs": {
+        "installed-offline": {
+          "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-installed-offline-first-pass.log",
+          "sha256": "caa1e249b50fcd515659adbd4a03b66a206181fde5d406e7c081eb6f3e7716dd"
+        },
+        "sdk": {
+          "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-sdk-first-pass.log",
+          "sha256": "587c3b9dda31ba69f5ac7cf250d30bae9d8e179fdde0080a97e6030024e347a9"
+        },
+        "replay": {
+          "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-replay-first-pass.log",
+          "sha256": "d1843e0ab5571ddf180c86277ab0d8c5a9082517914dca6874e3fd9d568e572f"
+        }
+      }
+    },
+    "scope": "Current captured native compiler installed/offline/SDK and real local proof qualification. No chain/preprod/mainnet claim. Historical older compiler results remain untouched."
+  },
+  "captured678Devnet": {
+    "status": "running",
+    "candidate": "d9a560b342931e928188ba52fb27308b25a5bd6f",
+    "installedCli": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "terminalExecSession": 61316,
+    "startFiveMinuteLoad": 31.8759765625,
+    "outerSeconds": 900,
+    "killGraceSeconds": 30,
+    "newOutsideNamespace": "captured678-devnet",
+    "scope": "Live local devnet board/scalar cycles; final results pending. No public preprod/mainnet transaction."
   }
 }

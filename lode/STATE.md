@@ -64,8 +64,9 @@
 
 The new captured `678d6bbb2` compiler now builds successfully as
 `wq1vhb4khiwjgfbx2nlpz190a74hf6rk`. Its exact wrapper and compiler digests
-are recorded. Fresh installed, offline, SDK, proof and chain qualification
-remain pending. Older results keep their recorded compiler identity.
+are recorded. It passes 11 installed runtime checks, 12 automatic compile/bundle steps,
+six SDK composition checks and 18 replay steps with three real proofs.
+Its fresh devnet cycle is running. Older results keep their compiler identity.
 
 
 
@@ -249,9 +250,11 @@ exceed decode counts in both lanes. Exact queue occupancy and allocation
 ownership remain unmeasured. Independent review accepts this interpretation.
 The default-off inner helper timers pass 62 Node source/mock checks and 13
 Make guards. Independent review found one invalid final-clock duration case;
-a narrow additive fix and fresh review are in progress. The new Make transport
-guards pass 3 new and 13 unchanged checks, with separate review pending.
-These results do not qualify a live helper measurement or a performance fix. No performance fix or
+the additive fix has fresh acceptance with 71 Node and 13 Make checks.
+The new Make transport has independent acceptance with 3 new and 13 unchanged
+guards. The integrated central target passes 22 Node and 3 Make checks.
+Capture-wrapper review is pending. No live helper measurement or performance
+fix is qualified. No performance fix or
 remeasurement has occurred. The enlarged full acceptance suite contains 81
 methods and has not yet run.
 

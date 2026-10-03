@@ -8,8 +8,9 @@ separate; the legacy audit proof gate remains unchanged.
 
 The new captured `678d6bbb2` compiler now builds successfully as
 `wq1vhb4khiwjgfbx2nlpz190a74hf6rk`. Its exact wrapper and compiler digests
-are recorded. Fresh installed, offline, SDK, proof and chain qualification
-remain pending. Older results keep their recorded compiler identity.
+are recorded. It passes 11 installed runtime checks, 12 automatic compile/bundle steps,
+six SDK composition checks and 18 replay steps with three real proofs.
+Its fresh devnet cycle is running. Older results keep their compiler identity.
 
 The captured combined-source Nix compiler `09gd4m95h780nk06rncmzidxa0fz50wy`
 builds successfully. Its own outside-checkout workflow passes 12 offline
@@ -44,9 +45,11 @@ cleaned up. Receive counts exceeded decode counts in both instrumented lanes;
 exact queue occupancy and allocation ownership remain unmeasured. Independent
 review accepts this interpretation. The default-off inner helper timers pass 62 Node source/mock checks and 13
 Make guards. Independent review found one invalid final-clock duration case;
-a narrow additive fix and fresh review are in progress. The new Make transport
-guards pass 3 new and 13 unchanged checks, with separate review pending.
-These results do not qualify a live helper measurement or a performance fix. The full 81-method acceptance suite is still unrun.
+the additive fix has fresh acceptance with 71 Node and 13 Make checks.
+The new Make transport has independent acceptance with 3 new and 13 unchanged
+guards. The integrated central target passes 22 Node and 3 Make checks.
+Capture-wrapper review is pending. No live helper measurement or performance
+fix is qualified. The full 81-method acceptance suite is still unrun.
 
 The publication and approved PID fixture corrections have scoped independent
 acceptance. The four-step walkthrough passes fresh review and 17 static

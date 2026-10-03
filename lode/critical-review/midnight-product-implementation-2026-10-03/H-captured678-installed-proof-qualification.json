@@ -1,0 +1,73 @@
+{
+  "format": "cabol-midnight-captured678-installed-proof-qualification",
+  "version": 1,
+  "status": "pass",
+  "candidate": "d9a560b342931e928188ba52fb27308b25a5bd6f",
+  "compilerFilesetPin": "a83b9c44c56d29d066a990a78eb09779717add77",
+  "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+  "installedCli": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+  "installedCliSha256": "7d3ad4443096a4323c20394a2669ff5bf9e4d434b521180ad7540175c962c638",
+  "realCompilerSha256": "7e32a2829f9a4f7897b5bac253424fabfc741812a8f4d6c1fdaeb2c315cf9c14",
+  "installedRuntime": {
+    "tests": 11,
+    "failures": 0,
+    "skips": 0,
+    "singleton": "PASS",
+    "pollingCleanup": "PASS"
+  },
+  "sdk": {
+    "tests": 6,
+    "failed": 0,
+    "skipped": 0,
+    "terminalSession": 43921,
+    "exitCode": 0,
+    "outerSeconds": 180,
+    "killGraceSeconds": 10,
+    "startFiveMinuteLoad": 34.59619140625,
+    "target": "make --no-print-directory -j1 test-midnight-product-sdk",
+    "scope": "Actual SDK composition, no wallet/proof/submission. Archived output is raw helper stdout; unchanged helper discards underlying Node TAP."
+  },
+  "offlineSession": 82220,
+  "offlineExitCode": 0,
+  "offlineStartFiveMinuteLoad": 37.03515625,
+  "replaySession": 46459,
+  "replayExitCode": 0,
+  "replayStartFiveMinuteLoad": 33.4169921875,
+  "outerSeconds": 900,
+  "killGraceSeconds": 30,
+  "reports": {
+    "offline": {
+      "status": "pass",
+      "steps": 12,
+      "elapsedSeconds": 38.358,
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-offline-first-pass.json",
+      "sha256": "ddebb1c237c7ec6f0a587a35f690678b6f89457f51a5f97f7b1614d4e486d8f3",
+      "proofs": 0,
+      "transactions": 0
+    },
+    "replay": {
+      "status": "pass",
+      "steps": 18,
+      "elapsedSeconds": 40.45,
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-replay-first-pass.json",
+      "sha256": "6899c85fec57e3047dcd1ba68faca25526307145a4c3108da4072c0acedb5605",
+      "proofs": 3,
+      "transactions": 0
+    },
+    "logs": {
+      "installed-offline": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-installed-offline-first-pass.log",
+        "sha256": "caa1e249b50fcd515659adbd4a03b66a206181fde5d406e7c081eb6f3e7716dd"
+      },
+      "sdk": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-sdk-first-pass.log",
+        "sha256": "587c3b9dda31ba69f5ac7cf250d30bae9d8e179fdde0080a97e6030024e347a9"
+      },
+      "replay": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-replay-first-pass.log",
+        "sha256": "d1843e0ab5571ddf180c86277ab0d8c5a9082517914dca6874e3fd9d568e572f"
+      }
+    }
+  },
+  "scope": "Current captured native compiler installed/offline/SDK and real local proof qualification. No chain/preprod/mainnet claim. Historical older compiler results remain untouched."
+}
