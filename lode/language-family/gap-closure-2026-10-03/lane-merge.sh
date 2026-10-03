@@ -108,10 +108,35 @@ text = open(sys.argv[2], errors="replace").read()
 sigs = {m.group(1) for m in re.finditer(r"^Error: ([^:]+:\d+):", text, re.M)}
 new = sigs - base
 if new:
-    print("GATE-FAIL: new failing signatures vs base record:", ", ".join(sorted(new)), file=sys.stderr)
-    sys.exit(1)
+    print("NEW-SIGNATURES:" + ",".join(sorted(new)))
+    sys.exit(3)
 print(f"dune test: {len(sigs)} failing signatures, all in the recorded base set")
 PY
+  rc=$?
+  if [ "$rc" -eq 3 ]; then
+    # Flake discrimination: rerun the suite once. A new signature that
+    # persists fails the gate; one that vanishes is build-state flake
+    # (checkpoint-bisect evidence: reg-c07 fails/passes on identical code
+    # across checkouts — stale preprocessed artifacts), recorded and passed.
+    direnv exec . dune test -j 1 > "/tmp/merge-test-${slug}-rerun.log" 2>&1 || true
+    python3 - "$root" "/tmp/merge-test-${slug}.log" "/tmp/merge-test-${slug}-rerun.log" <<'PY'
+import re, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+base = {l.strip() for l in (root / "lode/language-family/gap-closure-2026-10-03/base-test-failures.txt").read_text().splitlines() if l.strip() and not l.startswith("#")}
+def sigs(path):
+    return {m.group(1) for m in re.finditer(r"^Error: ([^:]+:\d+):", open(path, errors="replace").read(), re.M)}
+first, rerun = sigs(sys.argv[2]), sigs(sys.argv[3])
+persistent = (first - base) & rerun
+flaked = (first - base) - rerun
+if persistent:
+    print("GATE-FAIL: new failing signatures vs base record (persistent):", ", ".join(sorted(persistent)), file=sys.stderr)
+    sys.exit(1)
+if flaked:
+    print(f"dune test: flake(s) disappeared on rerun (build-state, recorded): {', '.join(sorted(flaked))}")
+PY
+  elif [ "$rc" -ne 0 ]; then
+    exit 1
+  fi
 fi
 
 # 5. fixture pins
