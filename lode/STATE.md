@@ -261,8 +261,14 @@ The new Make transport has independent acceptance with 3 new and 13 unchanged
 guards. The integrated central target passes 22 Node and 3 Make checks.
 The capture wrapper has independent acceptance with 254 pure checks. No
 live helper measurement or performance fix is qualified. No performance fix or
-remeasurement has occurred. The enlarged full acceptance suite contains 81
-methods and has not yet run.
+remeasurement has occurred. The fresh inner-helper observation retains 271 numeric records and 78
+paired samples. Wallet sync remains incomplete: Make exit 2 after 188.355
+seconds, no native OOM signature, and owned processes cleaned up. First-to-last
+paired delta windows place more than 99.95% of outer apply time inside the
+original replay/apply helpers in both lanes. Counts and one active epoch match
+throughout. Independent interpretation review is running. These nested elapsed
+spans do not identify CPU or allocation ownership. No performance change or
+cross-run improvement is claimed. The full 81-method acceptance suite is running.
 
 ## Blaster dual-path vocabulary and registry
 

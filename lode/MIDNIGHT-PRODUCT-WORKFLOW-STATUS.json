@@ -92,7 +92,7 @@
     "mainnet": "not-run"
   },
   "next": [
-    "All inner-timer/Make/newwrapper reviewsACCEPTED, currentdevnet61316terminalPASS. Run fresh read-only helper observation only below40; measure before optimizing.",
+    "Independent inner-helper measurement interpretation running; no performancechange. Full81 acceptance9744 running; next195Node and source/compatibility/legacy/property gates serially.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
@@ -784,9 +784,9 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 31.8759765625,
-    "heavyRunning": false,
-    "nextHeavy": "Full81acceptance/full195Node/current source/compatibility/legacy/property gates after below40 preflight. No performance change before independent inner-helper measurement review.",
+    "latestFiveMinuteLoad": 36.34033203125,
+    "heavyRunning": true,
+    "nextHeavy": "After full81acceptance9744terminal and below40 preflight: full195Node/current source/compatibility/legacy/property gates, serially.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -1110,5 +1110,31 @@
     "logSha256": "01602f27f227f9323c466a53fefeba0081959621b684e06996c09b58a1e3d0a5",
     "validation": "Unchanged production v2 gate validator accepts; all steps pass; five distinct confirmed transaction identities, nine reads and three later status/resume observations checked by production validator.",
     "scope": "Real fresh localdevnet deployment,write/read,rejection,recovery cycles for current captured678/a83 exactwq native compiler. No preprod/mainnet or full compatibility/aggregate qualification."
+  },
+  "captured678EvidenceReview": {
+    "status": "ACCEPT",
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CAPTURED678-PREREQUISITES-1.json",
+    "sha256": "cc2809dc3f68e312e066643ca897c25f8e949f55ff8c11d2c54ee5d36cb46c37",
+    "sourceFiles": 641,
+    "prerequisiteNegativeControls": 24,
+    "devnetNegativeControls": 17,
+    "scope": "Exact prerequisiteb3 and separatedevnetb5 publicevidence appendix; no whole81/195/compatibility/preprod claim."
+  },
+  "qualifiedCandidateRefresh": {
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "previous": "d9a560b342931e928188ba52fb27308b25a5bd6f",
+    "compilerFilesByteExactAgainstImmutableSource": 641,
+    "status": "fast-forwarded-source-fileset-identical",
+    "scope": "Reviewed developer helpers/Make and evidence integrated; currentwq compiler qualification scope unchanged."
+  },
+  "fullAcceptance81": {
+    "status": "running",
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "terminalExecSession": 9744,
+    "startFiveMinuteLoad": 36.34033203125,
+    "boundSeconds": 180,
+    "killGraceSeconds": 5,
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -s test/midnight_product/acceptance -p test_*.py -v",
+    "scope": "Full mock orchestration/cleanup/Make/privacy/publication suite; no actual SDK/network qualification."
   }
 }
