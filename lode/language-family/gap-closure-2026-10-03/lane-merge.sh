@@ -59,11 +59,11 @@ sys.exit(0 if ok else 1)
   echo "GATE-FAIL: dossier verdict is not ACCEPT (revise rounds not complete?)" >&2; exit 1
 fi
 
-# 3. merge (no commit yet)
-git merge --no-ff --no-commit "${branch}" >/dev/null
-
+# 3. merge (no commit yet) — the ERR trap must exist BEFORE the merge so a
+# conflict aborts cleanly instead of leaking unmerged paths
 cleanup() { git merge --abort >/dev/null 2>&1 || true; }
 trap cleanup ERR
+git merge --no-ff --no-commit "${branch}" >/dev/null
 
 # 4. build + tests (serialized; retry on build-dir lock contention with the
 #    parallel session — per AGENTS.md, contended runs rerun after contention
