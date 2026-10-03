@@ -24,7 +24,7 @@ const once = (source, anchor, replacement) => {
 /** Exact source-only rewrite. No original arguments/results cross the observer
  * boundary. The IIFEs are synchronous lexical scopes: original calls, receiver,
  * promise handling, errors, Effect operators and queue bound are unchanged. */
-export function transformSource(id, source) {
+export function transformSource(id, source, { transformApply } = {}) {
   const pin = SOURCE_PINS[id];
   if (!pin || typeof source !== 'string' || hash(source) !== pin.sha256) throw failure();
   for (const anchor of pin.anchors) if (source.split(anchor).length !== 2) throw failure();
@@ -80,6 +80,7 @@ export function transformSource(id, source) {
             })(); __cabolOk = 1; return __cabolResult; }
             finally { pipelineObserve(6, ${lane}, __cabolOk, performance.now() - __cabolStart, __cabolCount, __cabolMode, __cabolEvents); }` + source.slice(endAt);
   }
+  if (transformApply) source = transformApply(id, source);
   return `import { pipelineObserve, pipelineLoaded } from ${JSON.stringify(import.meta.url)};\npipelineLoaded(${id});\n` + source;
 }
 
@@ -137,6 +138,7 @@ export function createPipelineRecorder({ sink, now = () => performance.now() }) 
     return 0;
   }
   function sample(baseElapsedMs = null) {
+    if (disposed || failed) return;
     if (baseElapsedMs !== null && !duration(baseElapsedMs)) { fail(); return; }
     const time = now();
     for (const s of lanes) for (const value of Object.values(s))
@@ -155,9 +157,9 @@ export function createPipelineRecorder({ sink, now = () => performance.now() }) 
   } catch { sink.close(); throw failure(); }
   return { observe, sample, failure: rejected,
     assertHealthy() { if (failed) throw failure(); },
-    loaded(id) { if (!natural(id) || id > 2 || (loaded & (1 << id))) fail(); else loaded |= 1 << id; },
+    loaded(id) { if (disposed || failed) return; if (!natural(id) || id > 2 || (loaded & (1 << id))) fail(); else loaded |= 1 << id; },
     assertLoaded() { if (failed || loaded !== 7) throw failure(); },
-    prepared(durationMs) { if (!duration(durationMs)) fail(); else write({ type: 'pipeline-prepared', durationMs }); if (failed) throw failure(); },
+    prepared(durationMs) { if (disposed) return; if (!duration(durationMs)) fail(); else write({ type: 'pipeline-prepared', durationMs }); if (failed) throw failure(); },
     dispose({ complete = false } = {}) {
       if (disposed) return;
       // Streams are partial evidence, even when this local finalization ends.
@@ -184,17 +186,28 @@ export const pipelineLoaded = id => active?.loaded(id);
  * Preload only these public modules, without constructing a wallet or network.
  * Their load probes detect an already-cached uninstrumented module before the
  * caller may createWalletContext. This moves SDK import cost to preparation. */
-export async function preparePipeline({ runtimeRoot, sink, register = registerHooks, importModule = url => import(url), readSource = file => readFileSync(file, 'utf8') }) {
-  let recorder, hook;
+export async function preparePipeline({ runtimeRoot, sink, applySink, register = registerHooks, importModule = url => import(url), readSource = file => readFileSync(file, 'utf8') }) {
+  let recorder, hook, applyRecorder, deactivateApply, applySinkOwned = false, sinkOwned = false;
+  const sources = new Map();
   try {
     if (runtimeRoot !== PINNED_RUNTIME || active) throw failure();
+    const apply = applySink ? await import('./midnight_wallet_apply_metrics.mjs') : undefined;
+    // Another preparation can claim ownership while the optional import awaits.
+    if (active) throw failure();
     const root = join(runtimeRoot, 'share/cabol/midnight/node_modules');
     const entries = SOURCE_PINS.map((pin, id) => {
       const file = realpathSync(join(root, pin.path));
-      return [pathToFileURL(file).href, transformSource(id, readSource(file))];
+      return [pathToFileURL(file).href, transformSource(id, readSource(file), apply ? { transformApply: apply.transformApplySource } : {})];
     });
+    sinkOwned = true;
     recorder = createPipelineRecorder({ sink }); active = recorder;
-    const sources = new Map(entries);
+    if (apply) {
+      // The constructor owns header-failure cleanup once entered.
+      applySinkOwned = true;
+      applyRecorder = apply.createApplyRecorder({ sink: applySink, sourceHashes: SOURCE_PINS.map(p => p.sha256) });
+      deactivateApply = apply.activateApply(applyRecorder);
+    }
+    for (const [url, source] of entries) sources.set(url, source);
     hook = register({ load(url, context, next) {
       if (sources.has(url)) return { format: 'module', source: sources.get(url), shortCircuit: true };
       return next(url, context);
@@ -203,21 +216,29 @@ export async function preparePipeline({ runtimeRoot, sink, register = registerHo
     for (const [url] of entries) await importModule(url);
     recorder.assertLoaded(); recorder.prepared(performance.now() - start);
     let disposed = false;
-    return { sample: recorder.sample, failure: recorder.failure, assertHealthy: recorder.assertHealthy,
+    const rejected = applyRecorder ? Promise.race([recorder.failure, applyRecorder.failure]) : recorder.failure;
+    // Failure may occur during disposal before the caller attaches its race.
+    rejected.catch(() => {});
+    return { sample: applyRecorder ? elapsed => { recorder.sample(elapsed); applyRecorder.sample(elapsed); } : recorder.sample,
+      failure: rejected,
+      assertHealthy() { recorder.assertHealthy(); applyRecorder?.assertHealthy(); },
       dispose(options) {
         if (disposed) return;
         disposed = true;
         let failed = false;
         try { recorder.dispose(options); } catch { failed = true; }
+        try { applyRecorder?.dispose(options); } catch { failed = true; }
         try { hook.deregister(); } catch { failed = true; }
-        finally { if (active === recorder) active = undefined; sources.clear(); }
+        finally { if (active === recorder) active = undefined; deactivateApply?.(); sources.clear(); }
         if (failed) throw failure();
       },
     };
   } catch {
     try { hook?.deregister(); } catch { /* Preserve fixed failure. */ }
     if (active === recorder) active = undefined;
-    try { if (recorder) recorder.dispose(); else sink.close(); } catch { /* Preserve fixed failure. */ }
+    deactivateApply?.(); sources.clear();
+    try { if (applyRecorder) applyRecorder.dispose(); else if (applySink && !applySinkOwned) applySink.close(); } catch { /* Preserve fixed failure. */ }
+    try { if (recorder) recorder.dispose(); else if (!sinkOwned) sink.close(); } catch { /* Preserve fixed failure. */ }
     throw failure();
   }
 }

@@ -257,13 +257,15 @@ export async function runMeasurement({ runtime, profilePath, durationSeconds, re
 }
 
 export function parseArguments(args) {
-  const [runtimeRoot, profilePath, seconds, flag, metricsPath, pipelineFlag, pipelineMetricsPath, ...rest] = args;
+  const [runtimeRoot, profilePath, seconds, flag, metricsPath, pipelineFlag, pipelineMetricsPath, applyFlag, applyMetricsPath, ...rest] = args;
   const duration = Number(seconds);
   if (!isAbsolute(runtimeRoot ?? '') || !isAbsolute(profilePath ?? '') || !Number.isSafeInteger(duration) || duration < 1 || rest.length ||
       (flag !== undefined && (flag !== '--metrics' || !isAbsolute(metricsPath ?? ''))) ||
-      (pipelineFlag !== undefined && (pipelineFlag !== '--pipeline-metrics' || !metricsPath || !isAbsolute(pipelineMetricsPath ?? '') || pipelineMetricsPath === metricsPath))) throw failure();
+      (pipelineFlag !== undefined && (pipelineFlag !== '--pipeline-metrics' || !metricsPath || !isAbsolute(pipelineMetricsPath ?? '') || pipelineMetricsPath === metricsPath)) ||
+      (applyFlag !== undefined && (applyFlag !== '--apply-metrics' || !metricsPath || !pipelineMetricsPath || !isAbsolute(applyMetricsPath ?? '') ||
+        new Set([metricsPath, pipelineMetricsPath, applyMetricsPath].map(p => resolve(p))).size !== 3))) throw failure();
   return { runtimeRoot, profilePath, durationSeconds: Math.min(duration, 180), metricsPath,
-    ...(pipelineMetricsPath ? { pipelineMetricsPath } : {}) };
+    ...(pipelineMetricsPath ? { pipelineMetricsPath } : {}), ...(applyMetricsPath ? { applyMetricsPath } : {}) };
 }
 
 async function main(args) {
@@ -272,7 +274,7 @@ async function main(args) {
   const output = process.stdout.write.bind(process.stdout);
   for (const stream of [process.stdout, process.stderr]) stream.write = (_chunk, encoding, callback) => { (typeof encoding === 'function' ? encoding : callback)?.(); return true; };
   for (const key of ['log', 'info', 'warn', 'error', 'debug', 'dir', 'trace']) console[key] = () => {};
-  let importer, recorder, pipeline, operationEpoch; const controller = new AbortController();
+  let importer, recorder, pipeline, operationEpoch, pipelineSink, applySink; const controller = new AbortController();
   const abort = () => controller.abort(); process.once('SIGTERM', abort); process.once('SIGINT', abort);
   let ok = false;
   try {
@@ -283,7 +285,13 @@ async function main(args) {
       // Preparation import time belongs inside the same 180-second operation.
       operationEpoch = Date.now();
       const { preparePipeline } = await import('./midnight_wallet_pipeline_metrics.mjs');
-      pipeline = await preparePipeline({ runtimeRoot: options.runtimeRoot, sink: openMetricsSink(options.pipelineMetricsPath) });
+      if (options.applyMetricsPath) {
+        pipelineSink = openMetricsSink(options.pipelineMetricsPath);
+        applySink = openMetricsSink(options.applyMetricsPath);
+        const owned = { sink: pipelineSink, applySink };
+        pipelineSink = undefined; applySink = undefined;
+        pipeline = await preparePipeline({ runtimeRoot: options.runtimeRoot, ...owned });
+      } else pipeline = await preparePipeline({ runtimeRoot: options.runtimeRoot, sink: openMetricsSink(options.pipelineMetricsPath) });
     }
     const adapter = await import(base + 'wallet.mjs');
     if (options.metricsPath) { importer = installedImporter(base + 'wallet.mjs'); recorder = createRecorder({ sink: openMetricsSink(options.metricsPath), ...(pipeline ? { onSample: pipeline.sample } : {}) }); }
@@ -293,6 +301,8 @@ async function main(args) {
   finally {
     try { await recorder?.dispose({ stop: !ok }); } catch { ok = false; }
     try { pipeline?.dispose(); } catch { ok = false; }
+    try { applySink?.close(); } catch { ok = false; }
+    try { pipelineSink?.close(); } catch { ok = false; }
     try { importer?.close(); } catch { ok = false; }
     // Signals during final sink/hook cleanup still invalidate the observation.
     if (controller.signal.aborted) ok = false;
