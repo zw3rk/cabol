@@ -33,10 +33,10 @@ const result = await agent("V-K api-compat client fix worker", {
     "",
     "Finding: src/karda/surface.mli's canonical_route now includes `Value_view (your lane's addition), but test/karda/clients/ox_fl_w2_api_compat_client.ml's exhaustive route match (around lines 211-212, the `Fc01 | `Fc03 | `Fc05 | `Array_live | `Unsupported identity arm) lacks the arm, so the fl-w2 api-compat compile fails with warning 8 (partial-match) — fl-w2-installed-client cases 1 and 8 fail on the merged controller tree.",
     "",
-    "Fix BOTH findings (both inside your test/karda/ ACL):
-  (a) add `Value_view to that match arm (the only canonical_route match in the client — grep to confirm);
-  (b) case 8 'public API delta': test/karda/installed_api_baseline.json lacks src/karda/value_view.mli entirely — add value_view.mli to installed_filenames AND a digests entry (compute the digest with the same mechanism the manifest's existing entries use — md5 of the .mli, mirroring how the file's other entries were produced; the suite's digest_of hard-fails on a missing entry).
-Do not touch other clients or src/. Then:",
+    "Fix BOTH findings (both inside your test/karda/ ACL):",
+    "  (a) add `Value_view to that match arm (the only canonical_route match in the client — grep to confirm);",
+    "  (b) case 8 'public API delta': test/karda/installed_api_baseline.json lacks src/karda/value_view.mli entirely — add value_view.mli to installed_filenames AND a digests entry (compute the digest with the same mechanism the manifest's existing entries use — mirroring how the file's other entries were produced; the suite's digest_of hard-fails on a missing entry).",
+    "Do not touch other clients or src/. Then:",
     "1. DUNE_CACHE=enabled direnv exec . dune build -j 1",
     "2. DUNE_CACHE=enabled direnv exec . dune test -j 1 test/karda/ --force 2>&1 | tail -3 (must be green — fl-w2-installed-client included)",
     "3. Extend the lane report lode/language-family/gap-closure-2026-10-03/lanes/VK-REPORT.md with a short 'merge-gate fix' section: the finding, the fix commit, the green suite evidence.",
