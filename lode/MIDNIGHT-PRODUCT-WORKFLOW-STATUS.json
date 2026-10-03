@@ -9,9 +9,9 @@
   "previousGoalTurn": {
     "classification": "progress",
     "evidence": [
-      "approved PID fix independently accepted74/74",
-      "captured combined28b compiler build completed exit0",
-      "current committed original488 merged cleanly into candidate092113f; new compiler/source acceptance still required"
+      "fresh independent ACCEPT of17 walkthrough tests and25 walletmetrics tests plus20probes/10Makeguards",
+      "first actual default-off preprod measurement preserved85numericrecords, incomplete; no allocationcause claim",
+      "current combinedcd9 native retry running under unchanged900+30 cap below loadgate"
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -81,12 +81,12 @@
     "install": "final native/compiler builds, installed11+singleton/poll, actual outside offline12 and mandatorySDK6 pass; publication source fix independently accepted",
     "replay": "actual local prover board POST/CLEAR and scalar scenarios pass; all18steps, no transactions",
     "devnet": "PASS42steps/5distinctconfirmedtransactions/3laterprocessobservations, exact public state and deployed verifierchecks",
-    "preprod": "fundingunverified; readonlyfreshwalletsync hit4GBNodeOOM exit134 beforefullshielded/dustsync, no transactions or completedreport. Sourceallocationcauseunknown.",
+    "preprod": "Fundingunverified. Original fresh sync nativeOOM preserved. First instrumented readonly run incomplete within180/210+10 bounds, heap3978127520bytes, unshieldedstrict only, no nativeOOMsignature or completion record; zero proof/transactions.",
     "mainnet": "not-run"
   },
   "next": [
-    "loadgate then one180s preprod readonly measurement with accepted committed helper and installedruntimevi0, outer210, private0600 native stderr and complete numeric JSONL; no hypothesis/fix before measurements",
-    "repeat combinedcd9 native build under unchanged900+30 cap after capacitypermits; preserve timeout and oldcompiler scope",
+    "Analyze first85-record numeric preprod measurement; second default-off receive/decode/apply/backlog instrumentation needs verified seams before any allocation hypothesis or fix; no heap/token/readiness/deadline changes.",
+    "Poll only current combinedcd9 native retry session53102; unchanged900+30 cap, preserve prior timeout. No duplicate build.",
     "fresh combined-source offline12/SDK6/replay18/devnet42 prerequisite chain with exactnewCLIpath/hash; mandatorySDK6 rawlog preserved this time",
     "actual compatibility/legacy/C07/OX-D03 source gates serialized, enlarged78 acceptance mocks once; no reblessing",
     "preprod funding verifiedfirst then live acceptance, final109 audit and safe localintegration preserving original work; mainnet remainsunqualified"
@@ -509,7 +509,7 @@
     "handoff": "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json",
     "status": "fresh independent ACCEPT at048e827f; captured scope only",
     "authorTests": "14/14 mock tests; fresh reviewer pinned Node24.1 also14/14; independent probes found defects not covered by those tests",
-    "scope": "default-off developer instrumentation only; runtime unchanged. No cause/fix/measurement claim.",
+    "scope": "Default-off developer instrumentation independently accepted. First actual measurement recorded separately; runtime unchanged, allocation cause unknown.",
     "independentReview": {
       "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-METRICS-2.json",
       "sha256": "8d58252096d148f195261a458905c1de9c04b0ec536838d9f3c53f2c37bcef65",
@@ -555,6 +555,31 @@
       "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-timeout.log",
       "sha256": "36b31f2a511959ebcf5e0bdae4cbfc09019107959014898e0e5782c1ee9284d5"
     },
-    "outputLinkRetained": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product"
+    "outputLinkRetained": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "retry": {
+      "status": "running",
+      "ownedExecSession": 53102,
+      "logOutside": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-build-logs/combined-compiler-current-second.log",
+      "candidate": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+      "startedBelowThreshold": "five-minute38.9746",
+      "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee <outside>/public-build-logs/combined-compiler-current-second.log",
+      "qualification": "No new qualification until terminal successful build and fresh exact-identity prerequisite chain."
+    }
+  },
+  "walletSyncMeasurement": {
+    "status": "inconclusive",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-wallet-metrics-first-inconclusive.json",
+    "sha256": "3841807cc7ce7c0f592cdd8992cfadd22a7f50271399a11d0d36fe723657ea7a",
+    "raw": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-wallet-metrics-first-inconclusive.jsonl",
+      "sha256": "87dbb98cdd4ee33beab52ca16f79c04bee15526c16331f870e6620e95ba276b0"
+    },
+    "source": "aacaab0f4",
+    "complete": false,
+    "makeExitCode": 2,
+    "samples": 60,
+    "elapsedSeconds": 220.967,
+    "scope": "Fresh read-only preprod wallet synchronization. No proof, balance, sign, funding or submission requests; funding remains unverified.",
+    "result": "unshieldedstrict10.811s; shielded/dustnon-strict at181.327s; sampledheap3978127520bytes; no nativeOOMsignature; ownership/receive/decode/apply/backlogunmeasured; ownedgroup38985absent"
   }
 }

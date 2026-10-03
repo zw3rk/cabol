@@ -198,8 +198,14 @@ Default-off wallet phase/progress measurements are committed separately from
 runtime behavior. Fresh review accepts the cancellation and phase-accounting
 corrections: 25 pinned-Node mock tests, 20 independent probes and 10 Make guards
 pass. These tests do not measure live wallet performance or identify the
-preprod allocation cause. Actual measurement follows the current serialized
-build and load gate, before any performance hypothesis or fix.
+preprod allocation cause. The first actual measurement now preserves 85 numeric records (60 samples).
+Unshielded first strict sync completes at 10.811 seconds; shielded and dust
+remain incomplete at the last sample, 181.327 seconds. Sampled JavaScript heap
+reaches 3,978,127,520 bytes. The observation ends without a completion record
+and with Make exit 2 after 220.967 seconds. No native OOM signature is recorded
+in this run. These whole-process metrics do not identify allocation ownership
+or receive/decode/apply backlog. Funding and preprod acceptance remain
+unverified. The prior native OOM remains a separate preserved result.
 
 ## Blaster dual-path vocabulary and registry
 
