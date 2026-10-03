@@ -528,6 +528,15 @@ let test_located_diagnostics _ctx =
     (Printf.sprintf
        "purpose: spending\npaid: tx[`fees;`lovelace_at(\"%s\")]\nrequire[\"x\"] paid >= 1\n"
        pkh_a);
+  (* the mint domain has its own unknown-key branch (typed.ml), distinct
+     from the outputs/inputs message; exact span pinned *)
+  assert_refusal ~label:"vk-mint-unknown-key" ~code:"KARD-E2700"
+    ~contains:
+      "line 2, column 18-line 2, column 26: unknown checked-view key \
+       `count_at` for `mint`"
+    (Printf.sprintf
+       "purpose: minting\ncount: tx[`mint;`count_at(\"%s\")]\nrequire[\"x\"] count >= 1\n"
+       pkh_a);
   (* uppercase (non-lowercase) domain is a parse refusal at its own span *)
   assert_refusal ~label:"vk-uppercase-domain" ~code:"karda syntax"
     ~contains:"must be a lowercase backtick symbol"
@@ -540,7 +549,31 @@ let test_located_diagnostics _ctx =
     (Printf.sprintf
        "purpose: spending\nlocked: tx[`outputs;`asset_at(\"%s\";\"%s\")]\nrequire[\"x\"] locked >= 1\n"
        pkh_a cs);
-  (* malformed identity width *)
+  (* wrong arity on the no-party `asset` key: the outputs arm and the mint
+     arm are distinct match branches in Typed.infer, so both are pinned;
+     exact spans pinned against regressions *)
+  assert_refusal ~label:"vk-asset-arity-outputs" ~code:"KARD-E2701"
+    ~contains:
+      "line 2, column 22-line 2, column 27: checked view `outputs;asset \
+       takes 2 arguments, got 1"
+    (Printf.sprintf
+       "purpose: spending\nlocked: tx[`outputs;`asset(\"%s\")]\nrequire[\"x\"] locked >= 1\n"
+       cs);
+  assert_refusal ~label:"vk-asset-arity-mint" ~code:"KARD-E2701"
+    ~contains:
+      "line 2, column 19-line 2, column 24: checked view `mint;asset takes \
+       2 arguments, got 1"
+    (Printf.sprintf
+       "purpose: minting\nminted: tx[`mint;`asset(\"%s\")]\nrequire[\"x\"] minted >= 1\n"
+       cs);
+  (* an inputs-side spelling through the shared side-parameterized arm:
+     the width check fires with its exact span on `inputs` too *)
+  assert_refusal ~label:"vk-inputs-width" ~code:"KARD-E2702"
+    ~contains:
+      "line 2, column 32-line 2, column 38: checked-view party credential \
+       must be exactly 56 hexadecimal characters (28 bytes), got 4 characters"
+    "purpose: spending\nspent: tx[`inputs;`lovelace_at(\"1234\")]\nrequire[\"x\"] spent >= 1\n";
+  (* malformed identity width on the outputs domain *)
   assert_refusal ~label:"vk-hex-width" ~code:"KARD-E2702"
     ~contains:"must be exactly 56 hexadecimal characters"
     "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"1234\")]\nrequire[\"x\"] paid >= 1\n";
