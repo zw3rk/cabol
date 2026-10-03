@@ -165,6 +165,26 @@ let v2_atom ~filename cursor =
                 String.equal (String.lowercase_ascii spelling) "redeemer"
             | _ -> false
           in
+          (* D-P (2026-10-03): [Ctx.Tx.OutputDatum…] shape probe — the
+             middle component spells "tx" and an OutputDatum accessor
+             follows. *)
+          let field_is_tx_output_datum rest2 =
+            let field_is_tx =
+              match field_token.token with
+              | Parser.IDENT spelling ->
+                  String.equal (String.lowercase_ascii spelling) "tx"
+              | _ -> false
+            in
+            match rest2 with
+            | { token = Parser.DOT; _ }
+              :: { token = Parser.IDENT spelling; _ } :: _
+              when field_is_tx
+                   && String.equal
+                        (String.lowercase_ascii spelling)
+                        "outputdatum" ->
+                true
+            | _ -> false
+          in
           let datum_ref () =
             let* field = v2_ident field_token in
             Ok
@@ -179,6 +199,148 @@ let v2_atom ~filename cursor =
           in
           if String.equal (String.lowercase_ascii ident.S.spelling) "datum" then
             datum_ref ()
+          else if field_is_tx_output_datum rest2 then
+            (* D-P (2026-10-03): typed output-datum reads usable as
+               predicate operands — [Ctx.Tx.OutputDatum(out).Tag],
+               [Ctx.Tx.OutputDatum(out).IntField(n)],
+               [Ctx.Tx.OutputDatum(out).BytesField(n)]. [out] selects the
+               zero-based TxInfo.outputs element directly (no search: the
+               FindOutput-style partial lookups stay closed). Any other
+               [Tx.…] shape keeps a located error naming the accessor
+               grammar. *)
+            let accessor_error span message =
+              Error (v2_error ~code:"PASC-P5-E010" span message)
+            in
+            let output_index od_span rest =
+              match rest with
+              | { token = Parser.LPAREN; _ } :: rest1 -> (
+                  match rest1 with
+                  | { token = Parser.INT value; span = index_span } :: rest'
+                    ->
+                      Ok (Z.of_int value, index_span, rest')
+                  | { token = Parser.V2_INT lexeme; span = index_span } ::
+                    rest' -> (
+                      match
+                        (try Some (Z.of_string lexeme)
+                         with Failure _ | Invalid_argument _ -> None)
+                      with
+                      | Some index -> Ok (index, index_span, rest')
+                      | None ->
+                          accessor_error index_span
+                            "invalid integer literal in output-datum index")
+                  | _ ->
+                      accessor_error od_span
+                        (Printf.sprintf
+                           "%s.Tx.OutputDatum expects a non-negative \
+                            zero-based output index: \
+                            %s.Tx.OutputDatum(<output>)"
+                           ident.S.spelling ident.S.spelling))
+              | _ ->
+                  accessor_error od_span
+                    (Printf.sprintf
+                       "expected '(' after %s.Tx.OutputDatum"
+                       ident.S.spelling)
+            in
+            (* [rest3] is what followed the OutputDatum's closing paren. *)
+            let read_tail output output_span rest3 =
+              match rest3 with
+              | { token = Parser.DOT; _ } :: method_token :: rest4 -> (
+                  let* method_name = v2_ident method_token in
+                  let full (end_span : S.span) =
+                    { S.filename = ident.S.span.filename;
+                      start_pos = ident.S.span.start_pos;
+                      end_pos = end_span.S.end_pos }
+                  in
+                  let field_expr index index_span close_span =
+                    let accessor = String.lowercase_ascii
+                        method_name.S.spelling in
+                    if String.equal accessor "intfield" then
+                      S.Output_datum_int_field
+                        { context = ident; output; output_span;
+                          field = index; field_span = index_span;
+                          span = full close_span }
+                    else
+                      S.Output_datum_bytes_field
+                        { context = ident; output; output_span;
+                          field = index; field_span = index_span;
+                          span = full close_span }
+                  in
+                  match
+                    String.lowercase_ascii method_name.S.spelling, rest4
+                  with
+                  | ("intfield" | "bytesfield"),
+                    { token = Parser.LPAREN; _ } :: rest5 -> (
+                      match rest5 with
+                      | { token = Parser.INT value; span = index_span } ::
+                        { token = Parser.RPAREN; span = close_span } ::
+                        rest6 ->
+                          Ok (field_expr (Z.of_int value) index_span close_span,
+                              rest6)
+                      | { token = Parser.V2_INT lexeme; span = index_span } ::
+                        { token = Parser.RPAREN; span = close_span } ::
+                        rest6 -> (
+                          match
+                            (try Some (Z.of_string lexeme)
+                             with Failure _ | Invalid_argument _ -> None)
+                          with
+                          | Some field ->
+                              Ok (field_expr field index_span close_span, rest6)
+                          | None ->
+                              accessor_error index_span
+                                "invalid integer literal in output-datum \
+                                 field index")
+                      | _ ->
+                          accessor_error method_name.S.span
+                            (Printf.sprintf
+                               "%s expects a non-negative integer field \
+                                index: \
+                                %s.Tx.OutputDatum(<output>).%s(<field>)"
+                               method_name.S.spelling ident.S.spelling
+                               method_name.S.spelling))
+                  | "tag", _ ->
+                      Ok
+                        ( S.Output_datum_tag
+                            { context = ident; output; output_span;
+                              span = full method_name.S.span },
+                          rest4 )
+                  | _ ->
+                      accessor_error method_name.S.span
+                        (Printf.sprintf
+                           "unknown output-datum accessor %s.Tx.OutputDatum(\
+                            <output>).%s (forms: …OutputDatum(<output>).Tag | \
+                            …OutputDatum(<output>).IntField(<field>) | \
+                            …OutputDatum(<output>).BytesField(<field>))"
+                           ident.S.spelling method_name.S.spelling))
+              | _ ->
+                  accessor_error field_token.span
+                    (Printf.sprintf
+                       "%s.Tx.OutputDatum(<output>) needs an accessor: Tag, \
+                        IntField(<field>), or BytesField(<field>)"
+                       ident.S.spelling)
+            in
+            (match rest2 with
+             | { token = Parser.DOT; _ } :: { token = Parser.IDENT spelling;
+                                             span = od_span } :: rest3
+               when String.equal
+                      (String.lowercase_ascii spelling)
+                      "outputdatum" -> (
+                 let* output, output_span, rest4 = output_index od_span rest3 in
+                 match rest4 with
+                 | { token = Parser.RPAREN; _ } :: rest5 ->
+                     read_tail output output_span rest5
+                 | _ ->
+                     accessor_error od_span
+                       (Printf.sprintf
+                          "expected ')' after the %s.Tx.OutputDatum output \
+                           index"
+                          ident.S.spelling))
+             | _ ->
+                 accessor_error field_token.span
+                   (Printf.sprintf
+                      "%s.Tx needs an OutputDatum read: \
+                       %s.Tx.OutputDatum(<output>).Tag | \
+                       .IntField(<field>) | .BytesField(<field>)"
+                      ident.S.spelling ident.S.spelling))
           else if field_is_redeemer then
             (* R-P (2026-10-03): typed Constr redeemer reads usable as
                predicate operands — [Ctx.Redeemer.IntField(n)],
@@ -308,6 +470,20 @@ let v2_context_requirement ~filename context cursor start_token =
                a predicate operand (SignedBy, Validity bounds, \
                ValuePaidToAtLeast); no Boolean-typed redeemer read exists, \
                so a require needs a predicate form around it"
+              context.S.spelling second.S.spelling third.S.spelling))
+    else if
+      String.equal (String.lowercase_ascii second.S.spelling) "tx"
+      && String.equal (String.lowercase_ascii third.S.spelling) "outputdatum"
+    then
+      (* D-P (2026-10-03): a bare output-datum read is not a policy either
+         — the same no-Boolean-read law as the redeemer reads. *)
+      Error
+        (v2_error ~code:"PASC-P5-E010" third.S.span
+           (Printf.sprintf
+              "%s.%s.%s is a typed read, not a policy by itself — use it as \
+               a predicate operand (SignedBy, Validity bounds); no \
+               Boolean-typed output-datum read exists, so a require needs a \
+               predicate form around it"
               context.S.spelling second.S.spelling third.S.spelling))
     else Ok ()
   in

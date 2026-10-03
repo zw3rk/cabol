@@ -153,11 +153,20 @@ type pkh_constant = {
     [Bytes_datum] keeps the Datum field spelling; family residuals map that
     name to a Constr index from the declared record's field order.
     [Bytes_redeemer_field] (R-P, 2026-10-03) reads that zero-based field
-    index of the redeemer Constr at run time, decoded as bytes. *)
+    index of the redeemer Constr at run time, decoded as bytes.
+    [Bytes_output_datum_field] (D-P, 2026-10-03) reads the inline datum of
+    the TxInfo.outputs element at [output] (zero-based), decoded as bytes;
+    a missing or hash-only datum is a policy failure at the read. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
   | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
+  | Bytes_output_datum_field of {
+      output : int; (* zero-based TxInfo.outputs index *)
+      output_span : Surface_ast.span;
+      field : int; (* zero-based field index within the datum Constr *)
+      field_span : Surface_ast.span;
+    }
 
 type int_operand =
   | Int_lit of Z.t
@@ -165,6 +174,18 @@ type int_operand =
   | Int_redeemer_field of { index : int; index_span : Surface_ast.span }
   (** The redeemer Constr tag itself, read as an Integer (R-P, 2026-10-03). *)
   | Int_redeemer_tag of Surface_ast.span
+  | Int_output_datum_field of {
+      output : int; (* zero-based TxInfo.outputs index *)
+      output_span : Surface_ast.span;
+      field : int; (* zero-based field index within the datum Constr *)
+      field_span : Surface_ast.span;
+    }
+  (** The output datum Constr's tag itself, read as an Integer
+      (D-P, 2026-10-03). *)
+  | Int_output_datum_tag of {
+      output : int;
+      output_span : Surface_ast.span;
+    }
 
 type v2_predicate =
   | V2_signed_by of {

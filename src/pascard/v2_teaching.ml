@@ -31,11 +31,18 @@ let leg_of_predicate = function
      case route only — the teaching route refuses them. *)
   | P.V2_signed_by { signer = P.Bytes_redeemer_field _; _ } ->
       Error "redeemer-field SignedBy uses the canonical case route"
+  | P.V2_signed_by { signer = P.Bytes_output_datum_field _; _ } ->
+      Error "output-datum-field SignedBy uses the output-datum route"
   | P.V2_validity_starts_at_or_after
       { deadline = P.Int_redeemer_field _; _ }
   | P.V2_validity_starts_at_or_after
       { deadline = P.Int_redeemer_tag _; _ } ->
       Error "redeemer-field validity bounds use the canonical case route"
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_output_datum_field _; _ }
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_output_datum_tag _; _ } ->
+      Error "output-datum-field validity bounds use the output-datum route"
   | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
       if not (Z.fits_int deadline) then
         Error "deadline is outside the finite backend integer range"
@@ -50,6 +57,10 @@ let leg_of_predicate = function
   | P.V2_validity_starts_after
       { deadline = P.Int_redeemer_field _ | P.Int_redeemer_tag _; _ } ->
       Error "redeemer-field strict StartsAfter uses the canonical case route"
+  | P.V2_validity_starts_after
+      { deadline = P.Int_output_datum_field _
+                  | P.Int_output_datum_tag _; _ } ->
+      Error "output-datum-field strict StartsAfter uses the output-datum route"
   | P.V2_value_paid_to_at_least
       {
         beneficiary = P.Bytes_lit (beneficiary, _);
@@ -68,6 +79,8 @@ let leg_of_predicate = function
       Error "datum-bound Sha256 uses the family FC06 route"
   | P.V2_redeemer_sha256 { digest = P.Bytes_redeemer_field _; _ } ->
       Error "redeemer-field Sha256 digests have no canonical route"
+  | P.V2_redeemer_sha256 { digest = P.Bytes_output_datum_field _; _ } ->
+      Error "output-datum-field Sha256 digests have no route here"
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least _ ->

@@ -35,6 +35,7 @@
   bound_coll
   residual_sc
   datum_bound
+  output_datum
   value_predicates
   script_record
   family_fc_residual
@@ -54,6 +55,7 @@
   product_compile
   route_capability
   value_predicates
+  output_datum
   lexer
   parser)
  ; Seal teaching/datum cores into public facades (backend pluc_process pattern).
