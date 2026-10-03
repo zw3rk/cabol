@@ -4,6 +4,13 @@ Lane D-P, worktree `/Users/angerman/Projects/zw3rk/cabol-dp-gap01`, branch
 `family/dp-gap01`, base `ac04a625e`. Work order `work-orders/WO-D-P.md` +
 `work-orders/COMMON-LAWS.md`.
 
+**Round 2 (2026-10-04): report-accuracy revision.** The round-1 review
+(`lode/critical-review/gap-closure-w2/dp/REVIEW.md`, verdict REVISE) found
+no implementation defects; both findings (and the two observations) are
+addressed in §3.4 / §3.3 / §3.5 / §6 item 10 below. No code file changed
+this round — §1's file list and commits below describe the round-1
+implementation exactly as reviewed.
+
 ## 1. Summary
 
 The pascard half of the **output-datum / continuation reads** gap class
@@ -48,6 +55,7 @@ was needed or taken**: every file written is inside the ACL.
 |---|---|
 | `200dfe279` | pascard surface: parse (surface_bridge), typing (surface_resolve, pascore, surface_ast), D-P route lowering (output_datum.ml, canonical_v2 hooks), teaching-route refusals, exhaustiveness arms |
 | `1927c71d3` | 29-case value-level suite (`test/pascard/test_output_datum_reads.ml`) |
+| *(this round)* | report-accuracy corrections only (review findings 1–2 + observations): §3.4 corpus-presence claim fixed and closed with the 8-unit base-vs-HEAD corpus check; threshold-v2 base failure set corrected to {15, 16, 17, 18}; CU-207 stale baseline recorded as controller-side. No code change. |
 
 Files touched: `src/pascard/{surface_ast,surface_ast.mli,surface_bridge,
 surface_resolve,pascore,pascore.mli,canonical_v2,output_datum,v2_teaching,
@@ -160,7 +168,7 @@ All commands serialized (`-j 1`, `DUNE_CACHE=enabled`,
    | Suite case | base `ac04a625e` | this tree |
    |---|---|---|
    | `flagship-envelope:5` "native artifact and sizes" | **FAIL** (rerun at base: `Ran: 16 … FAILED … Failures: 1`, same assertion) | FAIL |
-   | `threshold-v2:15` "v2 size and cost envelopes" | **FAIL** (base fails `:15` and additionally `:17`, `:18` — this tree's set is a strict subset) | FAIL (`:15` only) |
+   | `threshold-v2:15` "v2 size and cost envelopes" | **FAIL** (base fails `:15`, `:16`, `:17`, `:18` — `Ran: 19 … Failures: 4`; round-2 correction, the round-1 text omitted `:16` — this tree's set is a strict subset) | FAIL (`:15` only) |
    | `pascard-pc03-installed-api:0` "Lower and Pascard CMI digests match approved PC-03" | **PASS** (rerun at base: `Ran: 3 … OK`, exit 0) | FAIL — digest moved |
 
    **PC-03 (expected, recorded honestly):** the lane's interface growth
@@ -188,11 +196,36 @@ All commands serialized (`-j 1`, `DUNE_CACHE=enabled`,
    scratch checkout (direnv refused every command, so all exits were 1 —
    a harness artifact, not parse results); rebuilt and rerun with the
    worktree's allowed environment, the base run reproduces exactly the
-   same exits as this tree. No artifact changed its parse outcome. (The
-   CU corpus artifacts R-P also probed live under
-   `examples/corpus-idiomatic/`, which is not present in this lane's
-   worktree snapshot at dispatch — `ls` returns no matches — so the spot
-   set is the 10 FC artifacts + the locked fixture, honestly recorded.)
+   same exits as this tree. No artifact changed its parse outcome.
+
+   **CU-corpus coverage (round-2 correction — the round-1 text here was
+   false and is replaced).** The round-1 report claimed the CU corpus
+   was absent from this lane's worktree at dispatch ("`ls` returns no
+   matches"). That claim was wrong: `examples/corpus-idiomatic/` is
+   git-tracked at this lane's own base — `git ls-tree -r ac04a625e --
+   examples/corpus-idiomatic | wc -l` → 1232 tracked files, `ls
+   examples/corpus-idiomatic/cardano-2026-08-29/ | wc -l` → 154 units on
+   disk, `git status --short examples/` clean throughout the lane. The
+   verification this report skipped is closed by an 8-unit base-vs-HEAD
+   corpus spot-check through `dune exec pascard -- parse`, run first by
+   the round-1 reviewer (dossier `lode/critical-review/gap-closure-w2/dp/REVIEW.md`
+   §checks item 6) and re-run by this lane at round 2 with identical
+   results (base checkout `/tmp/dp2-base`, shared dune cache): CU-001,
+   CU-013, CU-017, CU-035, CU-048 exit 0 parsed-clean (names match
+   baselines); CU-012 exit 1 `[PASC-P5-E010]` at 123:13 and CU-201 exit
+   1 `[PASC-E2001]` at 36:39 (both match baselines exactly); CU-207
+   exit 0 at base AND at HEAD (see the observation below). **base ≡ HEAD
+   on all eight** — the lane changes no corpus artifact's route
+   behavior.
+
+   **CU-207 (observation, controller-owned, recorded only):** the unit's
+   `VERIFICATION.md` baseline records pascard exit 1 (`[PASC-E2306]` at
+   68:8), but `pascard parse` exits 0 (`name: GimbalabsHeliosFaucet`) at
+   the lane's base `ac04a625e` AND at HEAD — the divergence predates the
+   lane (the artifact header names `lane: w1-cu-207-pascard`,
+   2026-09-22). Not a lane defect; the corpus baseline record for this
+   unit needs a controller-side refresh. This lane touches no corpus
+   record.
 
 5. **Full-repo tests** — `DUNE_CACHE=enabled direnv exec . dune test -j 1`
    (full repo, log `/tmp/dp-full-test.log`) — ran to completion; exit 1
@@ -203,7 +236,7 @@ All commands serialized (`-j 1`, `DUNE_CACHE=enabled`,
    | `constant provenance` (test/backend) | 6, 7 | R-P-documented pre-existing family; test/backend is outside this lane's diff surface (git diff touches only `src/pascard/`, `test/pascard/`) |
    | `CPS producer seams` (test/backend) | 0, 1, 10, 11, 12, 13 | same |
    | `flagship-envelope:5` (test/pascard) | 5 | demonstrated FAIL at base (item 3) |
-   | `threshold-v2:15` (test/pascard) | 15 | demonstrated FAIL at base (item 3; base additionally fails 17, 18) |
+   | `threshold-v2:15` (test/pascard) | 15 | demonstrated FAIL at base (item 3; base fails 15, 16, 17, 18 — round-2 correction) |
    | `pascard-pc03-installed-api:0` | 0 | passes at base; failure is the documented pin movement from this lane's interface growth (item 3) |
    | `test_blaster_theorem_keywords` (test/) | 2 | R-P-documented pre-existing family; outside this lane's diff surface |
 
@@ -340,6 +373,46 @@ Still open for this class on pascard (recorded honestly):
    exhaustive-match arms above. All fixed before the value tests were
    written; the committed history is two commits (implementation, then
    tests), each with a green full build.
+10. **Round-2 corrections (report-only; no code change)** — the round-1
+    review (`lode/critical-review/gap-closure-w2/dp/REVIEW.md`, verdict
+    REVISE) found no implementation defects; both findings are
+    report-accuracy defects in this file, fixed per the controller
+    rulings:
+    - **(F1)** §3.4's claim that the CU corpus was absent from this
+      worktree was false (the corpus is tracked at this lane's base —
+      1232 files, 154 units on disk). §3.4 is rewritten to the true
+      state and closed with the 8-unit base-vs-HEAD corpus check:
+      run by the reviewer, re-run by this lane at round 2 — **base ≡
+      HEAD on all eight**.
+    - **(F2)** the threshold-v2 base failure set recorded in §3.3 was
+      incomplete. Both the reviewer's base rerun and this lane's fresh
+      round-2 base rerun show four failures: `:15` "v2 size and cost
+      envelopes", `:16` "v2 CLI matrix", `:17` "DEF-H-08 eval signer
+      default replaced", `:18` "DEF-H-08 compile --source routes by
+      flag position" (`Ran: 19 … Failures: 4`; :16 is plausibly
+      environment-sensitive per the reviewer). The material claim is
+      unchanged and re-verified: this tree fails `:15` only, a strict
+      subset. §3.3 and §3.5 corrected.
+    - **(observation)** CU-207's `VERIFICATION.md` pascard baseline is
+      stale relative to this lane's base (parse exits 0 at base and
+      HEAD; the baseline says exit 1 / `PASC-E2306`) — controller-side
+      corpus-record refresh, recorded in §3.4; this lane touches no
+      corpus record.
+    - **(observation, merge precondition, unchanged)** the PC-03 pin
+      movement (item 6) stands: the controller must re-pin at merge
+      exactly as for R-P (`e09c16cdf` precedent).
+    Round-2 gate reruns, all serialized (`DUNE_CACHE=enabled`, `-j 1`,
+    base checkout `/tmp/dp2-base`): full build exit 0;
+    `test_output_datum_reads.exe` 29/29 OK; `dune test -j 1
+    test/pascard` exit 1 from the same three cases (flagship-envelope:5,
+    threshold-v2:15, pascard-pc03-installed-api:0); threshold-v2 base
+    rerun `Ran: 19 … Failures: 4` (:15, :16, :17, :18); 8-unit corpus
+    check base ≡ HEAD; fixture pins byte-identical before/after; five
+    fixture route exits all exit 1 (the recorded pre-lock baseline).
+    The golden-uplc / compile-examples base-vs-HEAD comparisons of §3.6
+    item 6 are not re-run this round because the round-2 commit changes
+    only this report — the code content is byte-identical to the
+    reviewed round-1 tree.
 
 ## 7. REGISTER PROPOSAL
 
