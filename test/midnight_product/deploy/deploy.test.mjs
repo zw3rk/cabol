@@ -9,6 +9,7 @@ import { transactionStatus, transactionResume } from '../../../runtime/midnight/
 import { createPrivateStore } from '../../../runtime/midnight/private-state.mjs';
 import { createOperation, loadOperation, updateOperation } from '../../../runtime/midnight/journal.mjs';
 import { registerDeployment, resolveDeployment } from '../../../runtime/midnight/registry.mjs';
+import { createSdkProviders } from '../../../runtime/midnight/wallet.mjs';
 
 const address = 'a'.repeat(64), txId = 'b'.repeat(64), txHash = 'c'.repeat(64);
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -238,4 +239,42 @@ test('resume releases a reconciled journal barrier left by an interrupted releas
   assert.equal((await transactionResume(f.options)).exitCode, 6);
   await createOperation(next);
   assert.equal(f.counts.wallet, 0); assert.equal(f.counts.watch, 0);
+});
+
+for (const valid of [true, false]) test(`deployment ${valid ? 'uses supplied' : 'rejects malformed'} bound proof assets without a path provider`, async (t) => {
+  const f = await fixture(t);
+  const snapshot = valid ? Object.freeze({
+    getProverKey: async () => Uint8Array.of(1),
+    getVerifierKey: async () => Uint8Array.of(2),
+    getZKIR: async () => Uint8Array.of(3),
+  }) : {};
+  const load = f.dependencies.loadCheckedContract;
+  f.dependencies.loadCheckedContract = async (options) => ({ ...await load(options), zkConfigProvider: snapshot });
+  let proofAssets;
+  const modules = {
+    '@midnight-ntwrk/midnight-js-http-client-proof-provider': {
+      httpClientProofProvider: (_url, assets) => { proofAssets = assets; return {}; },
+    },
+    '@midnight-ntwrk/midnight-js-network-id': { setNetworkId() {} },
+    '@midnight-ntwrk/midnight-js-indexer-public-data-provider': { indexerPublicDataProvider: () => ({}) },
+    ws: { WebSocket: class {} },
+  };
+  const imports = [];
+  f.dependencies.createSdkProviders = (options) => createSdkProviders({
+    ...options,
+    importModule: async (name) => {
+      imports.push(name);
+      assert.ok(modules[name], 'a checked deployment must not construct a path-backed provider');
+      return modules[name];
+    },
+  });
+  if (valid) {
+    assert.equal((await deploy(f.options)).exitCode, 0);
+    assert.equal(proofAssets, snapshot);
+  } else {
+    await assert.rejects(deploy(f.options), (e) => e.code === 'MIDNIGHT-PRODUCT-ENVIRONMENT');
+    assert.equal(f.counts.submit, 0);
+    assert.deepEqual(imports, []);
+  }
+  assert.equal(imports.some((name) => name.includes('node-zk-config')), false);
 });

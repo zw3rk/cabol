@@ -123,6 +123,7 @@ export async function deploy({
     const providers = await withDeadline({ deadlineEpochMs, action: () =>
       (dependencies.createSdkProviders ?? createSdkProviders)({
         profile, bundleRoot: loaded.root, walletContext, deadlineEpochMs,
+        zkConfigProvider: loaded.zkConfigProvider,
       }),
     });
     const operation = {
