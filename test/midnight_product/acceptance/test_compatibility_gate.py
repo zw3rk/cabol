@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import signal
 from pathlib import Path
 import subprocess
 import sys
@@ -9,6 +10,8 @@ import tempfile
 import time
 import unittest
 from unittest.mock import patch
+
+from test_sdk_gate import install_signal_fixture, probe_entry_signals
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("compatibility", ROOT / "scripts/test/midnight_product_compatibility.py")
@@ -208,6 +211,26 @@ sys.exit(1 if fault=='run-exit' else 0)
             with self.subTest(value=value), self.assertRaises(gate.GateError):
                 self.run_gate(value)
         self.assertFalse((self.root / "argv.jsonl").exists())
+
+    def entry_argv(self):
+        code = """import importlib.util,json,sys
+spec=importlib.util.spec_from_file_location('gate',sys.argv[1]); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.LEAVES=tuple(tuple(row) for row in json.loads(sys.argv[2])); m.GROUPS=tuple(json.loads(sys.argv[3]))
+sys.argv=sys.argv[:1]+sys.argv[4:]
+raise SystemExit(m.main())
+"""
+        return [sys.executable, '-B', '-c', code, str(ROOT / 'scripts/test/midnight_product_compatibility.py'),
+                json.dumps(LEAVES), json.dumps(GROUPS), '--binary', str(self.binary), '--timeout', '10']
+
+    def test_entry_normal_completion_leaves_no_owned_group(self):
+        install_signal_fixture(self.binary, self.root)
+        probe_entry_signals(self, self.entry_argv(), self.root)
+
+    def test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup(self):
+        install_signal_fixture(self.binary, self.root)
+        for signum in (signal.SIGTERM, signal.SIGINT):
+            with self.subTest(signal=signum):
+                probe_entry_signals(self, self.entry_argv(), self.root, signum)
 
     def test_cli_failure_does_not_publish_child_output(self):
         # The default real selection is absent from this marked mock listing.

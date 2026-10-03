@@ -6,12 +6,15 @@ attestations. Neither raw SDK output nor private child environment is published.
 """
 # Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
 import argparse
+from contextlib import contextmanager
+from contextvars import ContextVar
 import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import selectors
+import signal
 import subprocess
 import tempfile
 import time
@@ -25,6 +28,40 @@ TESTS = ("test/midnight_product/deploy/sdk-prepare.test.mjs",
          "test/midnight_product/runtime/sdk-local-outcome.test.mjs")
 LOADER = "test/midnight_product/runtime/test-lock-loader.mjs"
 require = acceptance.require
+# Nested gate/command calls must share cancellation while owning one set of
+# process-wide handlers. The context value exists only for that bounded scope.
+_termination = ContextVar("midnight_gate_termination", default=None)
+
+
+@contextmanager
+def termination_guard():
+    existing = _termination.get()
+    if existing is not None:
+        yield existing
+        return
+    interrupted = False
+
+    def receive(signum, frame):
+        nonlocal interrupted
+        # Never raise asynchronously: Popen registration and cleanup must finish,
+        # even when another SIGTERM/SIGINT arrives during the cleanup grace.
+        interrupted = True
+
+    def checkpoint():
+        require(not interrupted, "Gate interrupted by external signal")
+
+    previous = {}
+    token = _termination.set(checkpoint)
+    try:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            previous[sig] = signal.getsignal(sig)
+            signal.signal(sig, receive)
+        yield checkpoint
+        checkpoint()
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+        _termination.reset(token)
 
 
 def parser():
@@ -63,6 +100,12 @@ def validate_tap(output, returncode):
 
 def command(argv, cwd, env, deadline):
     """Capture bounded output privately; terminate only our owned subprocess."""
+    with termination_guard() as checkpoint:
+        return _command(argv, cwd, env, deadline, checkpoint)
+
+
+def _command(argv, cwd, env, deadline, checkpoint):
+    checkpoint()
     require(time.monotonic() < deadline, "SDK gate deadline exceeded")
     process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -74,6 +117,7 @@ def command(argv, cwd, env, deadline):
                 os.set_blocking(stream.fileno(), False)
                 selector.register(stream, selectors.EVENT_READ, name)
             while selector.get_map() or process.poll() is None:
+                checkpoint()
                 require(time.monotonic() < deadline, "SDK gate deadline exceeded")
                 for key, _ in selector.select(min(0.2, max(0, deadline - time.monotonic()))):
                     block = os.read(key.fileobj.fileno(), 65536)
@@ -164,7 +208,8 @@ def _run(args):
 
 def run(args):
     try:
-        _run(args)
+        with termination_guard():
+            _run(args)
     except acceptance.GateError:
         raise
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):

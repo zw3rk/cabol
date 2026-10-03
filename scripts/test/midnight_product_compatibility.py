@@ -101,6 +101,11 @@ def validate_results(output, returncode, paths, selected):
 
 
 def run(binary, timeout):
+    with sdk.termination_guard():
+        return _run(binary, timeout)
+
+
+def _run(binary, timeout):
     require(type(timeout) is int and timeout > 0, "Compatibility timeout must be a positive integer")
     deadline = time.monotonic() + timeout
     binary = Path(binary).resolve(strict=True)
