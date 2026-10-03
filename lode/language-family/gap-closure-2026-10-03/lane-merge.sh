@@ -18,7 +18,7 @@ set -euo pipefail
 
 slug="${1:?usage: lane-merge.sh <slug> <stage>}"
 stage="${2:?usage: lane-merge.sh <slug> <stage>}"
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"   # controller repo root
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"   # controller repo root
 cd "$root"
 
 branch="family/${slug}-gap01"
