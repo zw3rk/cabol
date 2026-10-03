@@ -58,8 +58,11 @@
       skip).
 
     Own identity is read from the transaction context only: ScriptInfo's
-    Spending TxOutRef is resolved against TxInfo.inputs (bytewise id +
-    integer index match, walk bounded by the enrolled input profile), and
+    Spending TxOutRef is resolved against TxInfo.inputs (a candidate input
+    matches only when BOTH of its TxOutRef components hold — the bytewise
+    transaction id AND the integer output index; input ordering is chosen
+    by the transaction author, so a same-index/different-txid candidate
+    must be skipped — walk bounded by the enrolled input profile), and
     the matched input's address must carry a Script credential whose payload
     becomes the own script hash. A pubkey-credential own input, a missing
     own input, or any malformed shape on the path fails closed (error /
@@ -664,18 +667,24 @@ let own_credential_parts supply span ~txinfo_fields_var ~script_info_var
     let idx_eq_k = fresh supply "own_idx_eq_k" span in
     let idx_eq = fresh supply "own_idx_eq" span in
     (* Named decode levels, innermost body last: TxInInfo → TxOutRef →
-       (id, index) → id equality → index equality → match / advance. Each
-       letcont pairs its body with the producer that computes its boolean. *)
+       (id, index) → id equality → index equality → match / advance. A
+       candidate input matches only when BOTH TxOutRef components hold —
+       bytewise txid AND integer index. A partial match (same index under
+       a different txid: input ordering is attacker-chosen) advances past
+       the candidate. Each letcont pairs its body with the producer that
+       computes its boolean. *)
     let ref_comparisons () =
       Builder.letcont sp in_id_k [ in_id ]
         (Builder.letcont sp in_idx_k [ in_idx ]
            (Builder.letcont sp id_eq_k [ id_eq ]
-              (Builder.letcont sp idx_eq_k [ idx_eq ]
-                 (Builder.if_ sp (v sp idx_eq)
-                    (match_arm ~in_out_data)
-                    (advance acc))
-                 (Builder.prim sp C.PEq
-                    [ v sp in_idx; v sp own_idx ] idx_eq_k))
+              (Builder.if_ sp (v sp id_eq)
+                 (Builder.letcont sp idx_eq_k [ idx_eq ]
+                    (Builder.if_ sp (v sp idx_eq)
+                       (match_arm ~in_out_data)
+                       (advance acc))
+                    (Builder.prim sp C.PEq
+                       [ v sp in_idx; v sp own_idx ] idx_eq_k))
+                 (advance acc))
               (Builder.prim sp C.PEqualsByteString
                  [ v sp in_id; v sp own_id ] id_eq_k))
            (Builder.prim sp C.PUnIData [ v sp in_idx_data ] in_idx_k))
