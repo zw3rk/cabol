@@ -757,31 +757,35 @@ let is_arith_comparison operator =
       false
 
 (* Recognize the lane-M-A parameterized arithmetic shape: parameters all
-   Integer (at least one), body = COMPUTE binds and comparison REQUIRE legs
-   in any order, terminal ACCEPT, no CONTEXT. Anything else is [None] and
-   falls through to the existing routes unchanged. *)
+   Integer (at least one), body = AT LEAST ONE COMPUTE bind plus comparison
+   REQUIRE legs in any order, terminal ACCEPT, no CONTEXT. Anything else is
+   [None] and falls through to the existing routes unchanged. The >=1-bind
+   requirement is the additive-only guard: a zero-bind walk would also
+   capture pre-existing programs that use no new form — an accept-only body
+   would lose the legacy route's purpose guard, and a comparison-only body
+   would stop being the ABAS-E2401 it always was. *)
 let parameterized_arithmetic_plan (validator : Core.validator) :
     Core.binding list option =
   match validator.parameters with
   | [] -> None
   | parameters when List.for_all (is_parameter Core.Integer) parameters -> (
-      let rec walk = function
+      let rec walk saw_compute = function
         | [] -> false
-        | [ { Core.node = Core.Accept; _ } ] -> true
+        | [ { Core.node = Core.Accept; _ } ] -> saw_compute
         | { Core.node = Core.Bind (binding, value); _ } :: rest
           when binding.Core.kind = Core.Let
                && binding.Core.typ = Core.Integer
                && is_arith_expression value ->
-            walk rest
+            walk true rest
         | { Core.node = Core.Require { Core.node = Core.Binary (op, l, r); _ }; _ }
           :: rest
           when is_arith_comparison op
                && is_arith_expression l
                && is_arith_expression r ->
-            walk rest
+            walk saw_compute rest
         | _ -> false
       in
-      if walk validator.body then Some parameters else None)
+      if walk false validator.body then Some parameters else None)
   | _ -> None
 
 (* Lower one checked arithmetic expression to CPS. [k] receives a VALUE term

@@ -346,6 +346,107 @@ let test_chain_uplc_builtins () =
     (includes artifacts.uplc_text "modInteger")
 
 (* ------------------------------------------------------------------ *)
+(* Additive-only pins (review round 2, F1)                             *)
+(*                                                                     *)
+(* The arithmetic plan requires >=1 COMPUTE bind. A body that uses no  *)
+(* new form must keep its pre-lane compile result exactly:             *)
+(*   P2: accept-only  -> legacy structural-accept (purpose-guarded)    *)
+(*   P1: cmp-only     -> ABAS-E2401, exactly as before the lane        *)
+(* ------------------------------------------------------------------ *)
+
+(* P2: [PARAMETER A AS INT / ACCEPT]. The legacy structural-accept route
+   decodes the script context and rejects a non-Spending purpose; the
+   parameter is erased (pre-existing base behavior). The arithmetic plan
+   must NOT capture this shape — its 77-byte unconditional unit would
+   silently drop the purpose guard. *)
+let test_chain_additive_only_accept_only_keeps_legacy_purpose_guard () =
+  let source = String.concat "\n"
+      [ "CONTRACT MaAcceptOnly";
+        "TARGET Cardano.PlutusV3";
+        "VALIDATOR Claim SPENDING";
+        "PARAMETER A AS INT";
+        "ACCEPT";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "" ]
+  in
+  match
+    Adabasic_canonical_cli.compile_source ~filename:"ma-accept-only.abas"
+      source
+  with
+  | { artifacts = None; diagnostics; _ } ->
+      assert_failure
+        (Printf.sprintf "accept-only validator must still compile: %s"
+           (String.concat "; " (List.map Diagnostic.to_string diagnostics)))
+  | { artifacts = Some arts; diagnostics; _ } ->
+      assert_bool
+        (Printf.sprintf "accept-only compile failed: %s"
+           (String.concat "; " (List.map Diagnostic.to_string diagnostics)))
+        (not (Diagnostic.has_error diagnostics));
+      (* Legacy route markers: the route's version name (printed hex-encoded
+         by the residual fragment) and the purpose-guard branch machinery. *)
+      let encoded_version =
+        "x61x64x61x62x61x73x69x63x2dx73x74x72x75x63x74x75x72x61x6cx2dx61x63x63x65x70x74"
+      in
+      assert_bool "artifact is the legacy structural-accept route"
+        (includes arts.uplc_text encoded_version);
+      assert_bool "artifact carries the purpose-guard branch"
+        (includes arts.uplc_text "ifThenElse");
+      assert_bool
+        (Printf.sprintf
+           "artifact must not be the degenerate unconditional unit (%d bytes)"
+           (String.length arts.uplc_text))
+        (String.length arts.uplc_text > 1000);
+      (* The purpose guard really guards: Spending accepts, Minting rejects.
+         The legacy artifact erases the parameter (base behavior), so only
+         the context is applied. *)
+      let verdict =
+        E.run_applied arts.uplc_program [ U.Data (spending_ctx ()) ] in
+      assert_bool "accept-only accepts a Spending context"
+        (E.is_unit_success verdict);
+      let minting_ctx =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~value_encoding:Map_ada
+          (Cabol_kernel.Sc_fixture.Minting
+             { currency_symbol = "ma-accept-only"; redeemer_int = 0;
+               lovelace_have = 0; lovelace_need = 0 })
+      in
+      let foreign = E.run_applied arts.uplc_program [ U.Data minting_ctx ] in
+      assert_bool
+        "accept-only rejects a non-Spending context (purpose guard kept)"
+        (E.is_failure foreign)
+
+(* P1: [PARAMETER A/B AS INT / REQUIRE A >= B / ACCEPT] — comparison-only,
+   no COMPUTE, no new form. This was ABAS-E2401 before the lane and must
+   stay ABAS-E2401 with no artifacts. *)
+let test_chain_additive_only_comparison_only_stays_e2401 () =
+  let source = String.concat "\n"
+      [ "CONTRACT MaCmpOnly";
+        "TARGET Cardano.PlutusV3";
+        "VALIDATOR Claim SPENDING";
+        "PARAMETER A AS INT";
+        "PARAMETER B AS INT";
+        "REQUIRE A >= B";
+        "ACCEPT";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "" ]
+  in
+  match
+    Adabasic_canonical_cli.compile_source ~filename:"ma-cmp-only.abas" source
+  with
+  | { artifacts = Some _; _ } ->
+      assert_failure
+        "comparison-only body must not compile (no new form used: additive law)"
+  | { artifacts = None; diagnostics; _ } ->
+      assert_bool
+        "expected the ABAS-E2401 refusal among the diagnostics"
+        (List.exists
+           (fun diagnostic ->
+              includes diagnostic.Diagnostic.message "[ABAS-E2401]")
+           diagnostics)
+
+(* ------------------------------------------------------------------ *)
 (* Check-time division law and located diagnostics                     *)
 (* ------------------------------------------------------------------ *)
 
@@ -414,8 +515,6 @@ let test_check_parenthesized_zero_divisor () =
   let error = check_error ~filename:"ma-zero-paren.abas" bad in
   assert_equal literal_zero_code error.Syntax.code
 
-(* A non-literal zero divisor must still CHECK (it is a runtime rejection,
-   not a static one) — fail-closed on chain, tested above. *)
 let test_check_dynamic_zero_divisor_checks () =
   match
     Adabasic_canonical_cli.check_source ~filename:"ma-dyn.abas"
@@ -561,6 +660,10 @@ let () =
          "chain-mul" >:: (fun _ -> test_chain_mul ());
          "chain-zero-divisor-fail-closed" >:: (fun _ -> test_chain_zero_divisor_fail_closed ());
          "chain-uplc-builtins" >:: (fun _ -> test_chain_uplc_builtins ());
+         "chain-additive-only-accept-only-keeps-legacy-route" >::
+         (fun _ -> test_chain_additive_only_accept_only_keeps_legacy_purpose_guard ());
+         "chain-additive-only-comparison-only-stays-e2401" >::
+         (fun _ -> test_chain_additive_only_comparison_only_stays_e2401 ());
          "check-literal-zero-divisor-located" >:: (fun _ -> test_check_literal_zero_divisor_located ());
          "check-literal-zero-modulo-located" >:: (fun _ -> test_check_literal_zero_modulo_located ());
          "check-parenthesized-zero-divisor" >:: (fun _ -> test_check_parenthesized_zero_divisor ());
