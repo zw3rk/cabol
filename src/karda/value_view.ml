@@ -64,11 +64,14 @@ type atom = {
 
 (** WO-M-K integer-width arithmetic over view-route operands: compile-time
     integer constants ([ALit], from literals and names bound to them —
-    folded), integer-typed tx[...] views ([AView]), and `` * `` / `` / `` /
-    `` mod `` over those. `` / `` truncates toward zero and `` mod `` keeps
-    the dividend's sign (UPLC ``quotientInteger`` / ``remainderInteger``);
-    a runtime zero divisor fails the transaction through the guard below —
-    constant zero divisors never reach here (typing refuses them). *)
+    folded; every [ALit] is within the host `int` domain — [arith_of]
+    refuses out-of-domain literals and [view_atom] refuses folded
+    out-of-domain constants), integer-typed tx[...] views ([AView]), and
+    `` * `` / `` / `` / `` mod `` over those. `` / `` truncates toward zero
+    and `` mod `` keeps the dividend's sign (UPLC ``quotientInteger`` /
+    ``remainderInteger``); a runtime zero divisor fails the transaction
+    through the guard below — constant zero divisors never reach here
+    (typing refuses them). *)
 and arith =
   | ALit of Z.t
   | AView of T.resolved_view * S.span
@@ -160,7 +163,14 @@ let rec arith_of env (op : I.operation) : (arith, T.error) result =
   match I.node (resolve env op) with
   | I.Constant checked -> (
       match checked.T.form with
-      | T.Checked_integer_literal n -> Ok (ALit n)
+      (* Host-domain narrowing law (typed.ml, "outside the host integer
+         domain"): constant bounds narrow to host ints at lowering, so a
+         literal beyond the host `int` range refuses located — exactly the
+         pre-arithmetic route behavior — instead of being emitted at full
+         [VInteger] precision. [view_atom] folds further constants through
+         [fold_arith] and re-checks the folded leaves, so a constant that
+         only overflows through folding (`price * qty`) refuses too. *)
+      | T.Checked_integer_literal n when Z.fits_int n -> Ok (ALit n)
       | _ ->
           make_error code_not_comparison (I.span op)
             "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
@@ -209,6 +219,32 @@ let rec arith_mentions_view = function
   | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) ->
       arith_mentions_view x || arith_mentions_view y
 
+(** Host-domain check on a FOLDED arithmetic tree. [arith_of] refuses
+    out-of-domain literals, but folding can leave the host `int` domain on
+    its own — `5000000000000 * 5000000000000` multiplies two in-domain
+    literals into a constant that does not fit — and an unfolded constant
+    left of a view (`… * tx[…]`) keeps such a folded [ALit] inside a
+    tree that still lowers. The same narrowing law as [arith_of] applies:
+    refuse located (same KARD-E2704 route refusal), never emit a
+    full-precision [VInteger]. *)
+let rec domain_refusal (span : S.span) (a : arith) : T.error option =
+  match a with
+  | ALit n when not (Z.fits_int n) ->
+      Some
+        { T.code = code_not_comparison;
+          span;
+          message =
+            Printf.sprintf
+              "this bound folds to the integer constant %s, which is \
+               outside the host integer domain; a view comparison's \
+               constant bounds narrow to host ints, so it is refused here"
+              (Z.to_string n) }
+  | ALit _ | AView _ -> None
+  | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) -> (
+      match domain_refusal span x with
+      | Some _ as refusal -> refusal
+      | None -> domain_refusal span y)
+
 let rec fuse env (op : I.operation) : (predicate, T.error) result =
   match I.node (resolve env op) with
   | I.Boolean_and (left, right) ->
@@ -241,8 +277,13 @@ and view_atom env op l r strict =
           make_error code_not_comparison (I.span op)
             "this comparison has no tx[...] view; the value-view route only lowers view comparisons"
         else
-          Ok (Atom { left = fold_arith left; strict; right = fold_arith right;
-                     span = I.span op })
+          let left = fold_arith left and right = fold_arith right in
+          match domain_refusal (I.span op) left with
+          | Some error -> Error error
+          | None -> (
+              match domain_refusal (I.span op) right with
+              | Some error -> Error error
+              | None -> Ok (Atom { left; strict; right; span = I.span op }))
 
 let fuse_plan (plan : I.plan) : (predicate * string * S.span, T.error) result
     =
@@ -547,6 +588,9 @@ let build_program ~(path : string) ~(require_message : string)
   let rec emit_arith (a : arith) ~(k : C.var -> C.term) : C.term =
     match a with
     | ALit n ->
+        (* In the host `int` domain by construction: [arith_of] refuses
+           out-of-domain literals and [view_atom] refuses folded
+           out-of-domain constants, so this emits a narrowed constant. *)
         let v = H.fresh_var "vv_arith_lit" in
         C.TLet (v, C.TValue (C.VInteger n), k v)
     | AView (view, view_span) -> locate view_span (view_amount view ~bind:k)

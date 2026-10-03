@@ -17,7 +17,11 @@
    (same builders as test_value_views.ml); lovelace is the ("", "") asset
    entry (DEF-002). `%` is NOT a modulo spelling — it is the canonical
    line comment — and one pin asserts a program using `%` keeps parsing
-   exactly as it did before this lane (additive-only). *)
+   exactly as it did before this lane (additive-only). Round-2 review
+   adds the host-domain narrowing pins: a view bound outside the host
+   `int` domain — a literal beyond it, a name bound to one, or a constant
+   that only overflows by folding — refuses with KARD-E2704 exactly as at
+   base, never a full-precision VInteger. *)
 
 open OUnit2
 open Cabol_backend
@@ -412,6 +416,64 @@ let test_unit_refusals _ctx =
     ~contains:"requires scalar Integer operands"
     (paid_source "paid >= 2 * \"pair\"")
 
+(** HOST-DOMAIN NARROWING PIN (additive-only, round-2): the route refuses
+    a view bound outside the host `int` domain — a literal beyond it
+    refused exactly as before arithmetic existed (KARD-E2704 at the
+    literal's own span), and a constant that only leaves the domain by
+    FOLDING (`5000000000000 * 5000000000000`) refused too — never a
+    full-precision VInteger emission. The direct-literal pin reproduces
+    the recorded base `ac04a625e` refusal byte-for-byte. *)
+let test_host_domain_pins _ctx =
+  (* the reviewer's round-1 probe: a plain pre-arithmetic view comparison
+     against a 10^32 bound was refused at base and must stay refused *)
+  assert_refusal ~label:"mk-literal-beyond-host-domain" ~code:"KARD-E2704"
+    ~contains:
+      "line 3, column 22-line 3, column 54: a tx[...] view compares \
+       against an integer literal (or a name bound to one); this bound is \
+       neither"
+    ("purpose: spending\npaid: tx[`outputs;`lovelace_at(\""
+    ^ paid_party
+    ^ "\")]\nrequire[\"x\"] paid >= 99999999999999999999999999999999\n");
+  (* a name bound to an out-of-domain literal resolves to the constant and
+     refuses at the literal's own span, as at base *)
+  assert_refusal ~label:"mk-name-bound-beyond-host-domain" ~code:"KARD-E2704"
+    ~contains:
+      "line 3, column 8-line 3, column 40: a tx[...] view compares \
+       against an integer literal (or a name bound to one); this bound is \
+       neither"
+    ("purpose: spending\npaid: tx[`outputs;`lovelace_at(\""
+    ^ paid_party
+    ^ "\")]\nbound: 99999999999999999999999999999999\nrequire[\"x\"] paid >= bound\n");
+  (* folding can leave the domain on its own: two in-domain literals
+     multiply to 2.5e25 — refused, never emitted at full precision *)
+  assert_refusal ~label:"mk-folded-product-beyond-host-domain"
+    ~code:"KARD-E2704"
+    ~contains:
+      "line 3, column 18-line 3, column 55: this bound folds to the \
+       integer constant 25000000000000000000000000, which is outside the \
+       host integer domain"
+    (paid_source "paid >= 5000000000000 * 5000000000000");
+  (* the same guard covers the read side: a folded out-of-domain constant
+     left of the view refuses too *)
+  assert_refusal ~label:"mk-folded-left-beyond-host-domain"
+    ~code:"KARD-E2704"
+    ~contains:
+      "line 3, column 18-line 3, column 59: this bound folds to the \
+       integer constant 25000000000000000000000000, which is outside the \
+       host integer domain"
+    (paid_source "5000000000000 * 5000000000000 * paid >= 0");
+  (* control: an in-range folded bound still folds, compiles, and
+     evaluates at the folded boundary (2.5e15) *)
+  let label = "mk-folded-in-domain-control" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:"mk.karda" (paid_source "paid >= 5000000000000 * 500"))
+  in
+  assert_accept ~label:(label ^ "-exact") arts
+    (spending_ctx ~outputs:[ txout pkh_a (value_map 2_500_000_000_000_000) ] ());
+  assert_reject ~label:(label ^ "-short") arts
+    (spending_ctx ~outputs:[ txout pkh_a (value_map 2_499_999_999_999_999) ] ())
+
 (** The view route lowers literals, names bound to them, integer views,
     and arithmetic over those — a reduction is another route's fold and
     refuses with KARD-E2704. Malformed syntax refuses at its own span. *)
@@ -495,6 +557,7 @@ let suite =
     test_check_time_zero_divisor;
     "unit refusals (KARD-E2030)" >:: test_unit_refusals;
     "route and parse diagnostics" >:: test_route_and_parse_diagnostics;
+    "host-domain narrowing pins (additive-only)" >:: test_host_domain_pins;
     "serializer roundtrip (incl. % comment preservation)" >::
     test_serializer_roundtrip;
   ]
