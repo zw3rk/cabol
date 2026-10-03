@@ -1,0 +1,87 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-wallet-metrics-revise",
+  "date": "2026-10-03",
+  "status": "Both review findings corrected and mock-verified; fresh non-author re-review pending",
+  "provider": "gpt-6-astra",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-metrics-revise-20261003",
+  "branch": "midnight/product-wallet-metrics-revise-20261003",
+  "baseCommit": "bd5fcb4d6251172ba204338b3a1808eaf8c653de",
+  "sourceCommit": "ce2ff91d0a6f2f2f1d3b7145c239562463ad5cbe",
+  "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-METRICS-1.json",
+  "verifiedRawReviewSha256": "0788785391d8c97136805f97d4568d12cd03811376f1b903a9fe8fe4f9376331",
+  "reviewReadBeforeEdits": true,
+  "changes": [
+    {
+      "finding": "WALLET-METRICS-01",
+      "change": "Await the existing bounded adapter close, then reject if cancelled before making success eligible. Keep the abort listener through final disposal, exclude cancelled operations from terminal eligibility, and reject cancellation in final cleanup.",
+      "tests": "Paired normal/cancel-during-close runMeasurement cases in default-off and enabled modes; paired normal/SIGTERM owned CLI cases in both modes. CLI mocks use IPC close-entry and signal-observation rendezvous before releasing close, plus a 5000ms owned-child kill timer."
+    },
+    {
+      "finding": "WALLET-METRICS-02",
+      "change": "Record context.afterStart at createWalletContext fulfillment/rejection, including synchronous throw, and remove context phase reporting from the broad cleanup catch. Close errors remain in context.close and the overall fixed failure.",
+      "tests": "Paired successful close, rejected close, and genuine context rejection. Exactly one context.afterStart with the correct outcome and 100ms fake-clock duration; later close at 500ms cannot change or extend it."
+    }
+  ],
+  "verification": [
+    {
+      "stage": "RED before helper edits",
+      "command": "timeout -k 10 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "nodeVersion": "v24.1.0",
+      "exitCode": 1,
+      "tests": 25,
+      "passed": 20,
+      "failed": 5,
+      "durationMs": 2282.969333,
+      "failures": [
+        "Default-off cancellation during close resolved instead of rejecting.",
+        "Enabled cancellation during close resolved instead of rejecting.",
+        "Rejected close emitted context.afterStart flags [1,0] instead of [1].",
+        "Default-off CLI SIGTERM during close exited0, complete=true.",
+        "Enabled CLI SIGTERM during close exited0, complete=true, terminal count1."
+      ],
+      "controls": "All14 original tests, both direct normal-close controls, genuine context rejection and both CLI normal-close controls passed. All CLI cleanup markers were present; stderr was empty."
+    },
+    {
+      "stage": "GREEN final",
+      "command": "timeout -k 10 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "nodeVersion": "v24.1.0",
+      "exitCode": 0,
+      "tests": 25,
+      "passed": 25,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "durationMs": 1671.789875,
+      "cliResults": [
+        { "metrics": false, "signal": false, "exitCode": 0, "complete": true, "terminals": 0, "cleaned": true, "stderr": "" },
+        { "metrics": false, "signal": true, "exitCode": 1, "complete": false, "terminals": 0, "cleaned": true, "stderr": "" },
+        { "metrics": true, "signal": false, "exitCode": 0, "complete": true, "terminals": 1, "cleaned": true, "stderr": "" },
+        { "metrics": true, "signal": true, "exitCode": 1, "complete": false, "terminals": 0, "cleaned": true, "stderr": "" }
+      ],
+      "cleanup": "Direct enabled controls and cancellations verified no active metric timer or observer and restoration of the original component start method. Cancelled direct close completed exactly once."
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0
+    },
+    {
+      "command": "Python byte-prefix comparison of current test file with git show HEAD:test/midnight_product/runtime/wallet-sync-metrics.test.mjs, before source commit; assert git diff -- Makefile is empty",
+      "exitCode": 0,
+      "result": "Original test file byte-preserved: all14 prior bodies/assertions/deadlines unchanged. New tests appended only. Root Makefile unchanged."
+    }
+  ],
+  "scope": {
+    "files": [
+      "scripts/test/midnight_wallet_sync_metrics.mjs",
+      "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "lode/midnight-product-work-orders/H-wallet-metrics-revise-result.json"
+    ],
+    "helperDiff": "26 lines touched: 18 additions and8 removals, restricted to runMeasurement lifecycle accounting.",
+    "preserved": "Installed adapter behavior, strict three-token readiness, default-off instrumentation policy,180-second operation cap,210-second root outer bound,2000ms stop bound, heap configuration, scalar schema, sink privacy, SDK error redaction, import hooks, prototype/namespace behavior and root Make integration.",
+    "originalAuthorBranch": "Preserved without changes; all revision work used the new isolated branch/worktree.",
+    "notRun": "Root Make4+6 mocks were not rerun because Make integration and CLI argv were unchanged; targeted25 source/mock tests cover both corrected paths. No actual SDK import/execution, wallet, private file, network, Nix/native/Dune build, service, proof or live measurement. No nested agents, fallback or push."
+  },
+  "next": "Controller obtains fresh non-author review before any actual measurement. No performance, optimization, allocation-cause or qualification claim is made."
+}
