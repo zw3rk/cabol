@@ -813,7 +813,9 @@ let datum_fixture_rows ~span ~outputs fixtures =
           if Cabol_kernel.Types.Pub_key_hash.equal next_party party then
             per_party party (Z.succ datum_count) rest
           else
-            let* () = per_party party (Z.succ datum_count) [] in
+            (* Close out [party] with the rows counted so far (the head
+               belongs to the next run), then continue with the next run. *)
+            let* () = per_party party datum_count [] in
             per_party next_party Z.zero rest
     in
     match validated with
