@@ -804,23 +804,34 @@ let datum_fixture_rows ~span ~outputs fixtures =
   in
   let* validated = validate [] [] fixtures in
   let* () =
-    let rec per_party party datum_count = function
-      | [] ->
-          if Z.compare datum_count (party_output_count party) > 0 then
-            datum_fixture_error span "CLOG-E2632" datum_more_than_outputs_error
-          else Ok ()
-      | (next_party, _, _) :: rest ->
-          if Cabol_kernel.Types.Pub_key_hash.equal next_party party then
-            per_party party (Z.succ datum_count) rest
-          else
-            (* Close out [party] with the rows counted so far (the head
-               belongs to the next run), then continue with the next run. *)
-            let* () = per_party party datum_count [] in
-            per_party next_party Z.zero rest
+    (* Order-insensitive: a party's datum rows are totaled across the whole
+       fixture list, never per contiguous run — an interleaved listing
+       [(a,..); (b,..); (a,..)] states the same fixtures as the grouped one
+       and must reach the same verdict (an output carries at most one
+       datum, CLOG-E2632). *)
+    let rec add_party counts party =
+      match counts with
+      | [] -> [ (party, Z.one) ]
+      | (counted_party, count) :: rest ->
+          if Cabol_kernel.Types.Pub_key_hash.equal counted_party party then
+            (counted_party, Z.succ count) :: rest
+          else (counted_party, count) :: add_party rest party
     in
-    match validated with
-    | [] -> Ok ()
-    | (party, _, _) :: _ -> per_party party Z.zero validated
+    let rec close_out = function
+      | [] -> Ok ()
+      | (party, datum_count) :: rest ->
+          let* () =
+            if Z.compare datum_count (party_output_count party) > 0 then
+              datum_fixture_error span "CLOG-E2632"
+                datum_more_than_outputs_error
+            else Ok ()
+          in
+          close_out rest
+    in
+    close_out
+      (List.fold_left
+         (fun counts (party, _, _) -> add_party counts party)
+         [] validated)
   in
   let tag_rows =
     List.map
@@ -909,7 +920,12 @@ let validate_datum_read_goals (program : Checked.program) =
     (fun (statement : Checked.statement) ->
       match statement.form with
       | Checked.Rule rule -> Some rule.body
-      | Checked.Predicate _ | Checked.Fact _ | Checked.Query _ -> None)
+      (* A top-level query goal is a datum read too: its negative
+         tag/index literals get the same located diagnostic as a rule
+         body's (execution alone would fail closed without naming the
+         malformed literal). *)
+      | Checked.Query query -> Some query.goals
+      | Checked.Predicate _ | Checked.Fact _ -> None)
     program
   |> List.concat
   |> first_error
@@ -1280,9 +1296,20 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
               output_datum_bytes_values =
             datum_fixture_rows
               ~span:
+                (* Locate the fixture law at whichever datum-family relation
+                   the module declares — the tag enumeration first, then the
+                   field reads; the internal default span is unreachable
+                   when a datum fixture is supplied (E2512 rejects a datum
+                   fixture with none of the three declared). *)
                 (match registry.output_datum with
                  | Some declaration -> declaration.declaration.span
-                 | None -> default_span)
+                 | None -> (
+                     match registry.output_datum_integer with
+                     | Some declaration -> declaration.declaration.span
+                     | None -> (
+                         match registry.output_datum_bytes with
+                         | Some declaration -> declaration.declaration.span
+                         | None -> default_span)))
               ~outputs (Option.value output_datums ~default:[])
           in
           let* validity_lower =

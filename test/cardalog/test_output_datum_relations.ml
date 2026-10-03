@@ -567,6 +567,35 @@ let test_fixture_malformation_diagnostics _ =
        [ (contract_party, Z.of_int 0, [ R.Datum_integer (Z.of_int 1) ]);
          (contract_party, Z.of_int 0, [ R.Datum_integer (Z.of_int 2) ]) ])
 
+let test_interleaved_datum_rows_are_totaled_across_the_fixture_list _ =
+  (* Order-insensitivity: a party's datum rows are totaled across the whole
+     fixture list, never per contiguous run. The interleaved listing
+     [(aaa,..); (bbb,..); (aaa,..)] states the same fixtures as the grouped
+     one — with two aaa outputs it is accepted, and with one aaa output it
+     states an impossible chain state (two datums on one output) and is
+     rejected with the same located CLOG-E2632 as the grouped control. *)
+  let outputs_one_aaa =
+    [ (pkh "aaa", Z.of_int 100); (pkh "bbb", Z.of_int 40) ]
+  in
+  let outputs_two_aaa =
+    [ (pkh "aaa", Z.of_int 100);
+      (pkh "aaa", Z.of_int 60);
+      (pkh "bbb", Z.of_int 40) ]
+  in
+  let interleaved =
+    [ (pkh "aaa", Z.of_int 0, [ R.Datum_integer (Z.of_int 1) ]);
+      (pkh "bbb", Z.of_int 0, [ R.Datum_integer (Z.of_int 2) ]);
+      (pkh "aaa", Z.of_int 1, [ R.Datum_integer (Z.of_int 3) ]) ]
+  in
+  let accepted =
+    analyze ~outputs:outputs_two_aaa ~output_datums:interleaved datum_module
+  in
+  assert_equal ~msg:"the legal interleaved fixture admits all three rows"
+    (Z.of_int 3) accepted.R.output_datums.R.admitted_count;
+  ignore
+    (expect_error ~outputs:outputs_one_aaa ~output_datums:interleaved
+       datum_module "CLOG-E2632")
+
 let test_fixture_without_declaration_diagnostic _ =
   match
     R.analyze_source ~filename:"dl.clog" ~bounds:(declared_bounds signatory_decl)
@@ -611,6 +640,40 @@ let test_negative_tag_literal_in_bytes_read_is_located _ =
   let error = expect_error source "CLOG-E2633" in
   let line, column = locate source "-3" in
   assert_span_is line column error
+
+let test_negative_tag_literal_in_a_query_goal_is_located _ =
+  (* The goal walk covers top-level query statements too: a negative tag
+     literal in a ?- goal gets the same located malformed-read diagnostic
+     as a rule body's (execution alone would fail closed without naming
+     the literal). *)
+  let source =
+    datum_integer_module ^ "?- tx_output_datum_integer(contract, -1, 0, V).\n"
+  in
+  let error = expect_error source "CLOG-E2633" in
+  let line, column = locate source "-1" in
+  assert_span_is line column error;
+  assert_contains "the diagnostic names the read position" error.R.message
+    "constructor tag"
+
+let test_fixture_malformation_span_names_the_declared_read_relation _ =
+  (* Only the field-read relation is declared: the fixture law is still
+     located at the declared datum relation's span, never at the internal
+     default span. *)
+  let source = datum_integer_module in
+  match
+    R.analyze_source ~filename:"dl.clog" ~bounds:(declared_bounds source)
+      ~outputs:[ (contract_party, Z.of_int 100) ]
+      ~output_datums:
+        [ (contract_party, Z.of_int (-1), [ R.Datum_integer (Z.of_int 5) ]) ]
+      source
+  with
+  | Ok _ -> assert_failure "accepted a negative-tag datum fixture"
+  | Error error ->
+      assert_equal "CLOG-E2628" error.R.code;
+      let line, column = locate source "pred tx_output_datum_integer" in
+      assert_span_is line column error;
+      assert_equal ~msg:"the diagnostic names the declared module's file"
+        "dl.clog" error.R.span.S.start_pos.S.filename
 
 let test_datum_bound_law_caps_the_materialized_table _ =
   (* The enumeration bound is source-visible policy: materializing more
@@ -686,6 +749,8 @@ let suite =
          test_duplicate_declaration_diagnostics;
          "fixture malformation diagnostics" >::
          test_fixture_malformation_diagnostics;
+         "interleaved datum rows are totaled across the fixture list" >::
+         test_interleaved_datum_rows_are_totaled_across_the_fixture_list;
          "fixture without declaration diagnostic" >::
          test_fixture_without_declaration_diagnostic;
          "negative tag literal is a located malformed read" >::
@@ -694,6 +759,10 @@ let suite =
          test_negative_index_literal_is_a_located_malformed_read;
          "negative tag literal in bytes read is located" >::
          test_negative_tag_literal_in_bytes_read_is_located;
+         "negative tag literal in a query goal is located" >::
+         test_negative_tag_literal_in_a_query_goal_is_located;
+         "fixture malformation span names the declared read relation" >::
+         test_fixture_malformation_span_names_the_declared_read_relation;
          "datum bound law caps the materialized table" >::
          test_datum_bound_law_caps_the_materialized_table;
          "explain reports the datum limitation and tables" >::
