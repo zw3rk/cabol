@@ -316,7 +316,7 @@ let test_provenance_and_explain_are_deterministic _ =
           (match row.matched_proof with
           | E.Source_fact { predicate; _ } -> assert_equal "item" predicate
           | E.External_signatory _ | E.External_typed _ | E.Negative_absence _
-          | E.Rule_application _ | E.Computed_sum _ ->
+          | E.Rule_application _ | E.Computed_sum _ | E.Validity_strict_before _ ->
               assert_failure "Count matched proof was not the source fact")
       | _ -> assert_failure "expected one exact Count match")
   | _ -> assert_failure "expected one deterministic Count observation"
