@@ -2,7 +2,7 @@
 // Provider law (goal §1): implementation workers = GLM-5.3-Flash via
 // subagent_model; the controller (session GLM-5.3) merges; reviews run in a
 // SEPARATE later workflow on GLM-5.3 (non-Flash) — never in this run.
-// Twenty lanes (I-*, D-S, D-*, T-*, M-*), one agent per lane, disjoint
+// Twenty-one lanes (I-*, D-S, D-*, T-*, M-*, S-C), one agent per lane, disjoint
 // worktrees created by the controller at dispatch from the post-W1 HEAD
 // (so same-language lanes rebase on W1's merged forms).
 
@@ -57,6 +57,7 @@ const LANES: LaneSpec[] = [
   { id: "M-K", slug: "mk", lang: "karda.md", mission: "karda arithmetic operators (mul/div/mod)", wo: "WO-M-K.md" },
   { id: "M-L", slug: "ml", lang: "cardalog.md", mission: "cardalog arithmetic operators (mul/div/mod)", wo: "WO-M-L.md" },
   { id: "M-C", slug: "mc", lang: "cabol.md", mission: "cabol arithmetic operators (mul/div/mod)", wo: "WO-M-C.md" },
+  { id: "S-C", slug: "sc", lang: "cabol.md", mission: "residual fragment additive combinators (substrate)", wo: "WO-S-C.md" },
   { id: "D-S", slug: "ds", lang: "cabol.md", mission: "datum-schema product provisioning (library)", wo: "WO-D-S.md" },
 ];
 
@@ -97,7 +98,7 @@ artifact.board("lanes", {
   ],
 });
 
-phase("Dispatch the twenty W2 implementation lanes in parallel (identity, datum reads, time fences, arithmetic)");
+phase("Dispatch the twenty-one W2 implementation lanes in parallel (identity, datum reads, time fences, arithmetic, substrate combinators)");
 
 // Anchor the evidence predicate: record each worktree's dispatch-time HEAD and
 // the controller repo's status now, so commit counts and the "no worker wrote
