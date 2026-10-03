@@ -488,7 +488,6 @@ let validity_endpoint ~(upper : bool)
   let ext_fields = H.fresh_var "vv_ext_fields" in
   let raw_d = H.fresh_var "vv_raw_d" in
   let raw = H.fresh_var "vv_raw" in
-  let closure_tail = H.fresh_var "vv_cl_tail" in
   let closure_d = H.fresh_var "vv_cl_d" in
   let closure_pair = H.fresh_var "vv_cl_pair" in
   let closure_tag = H.fresh_var "vv_cl_tag" in
@@ -496,12 +495,14 @@ let validity_endpoint ~(upper : bool)
   let adjusted = H.fresh_var "vv_adjusted" in
   let endpoint = H.fresh_var "vv_endpoint" in
   let k_eff = H.fresh_cont "vv_k_eff" in
-  (* Closure decoded: continue with the effective endpoint on k_eff. *)
+  (* Closure decoded: continue with the effective endpoint on k_eff.
+     access_field_at binds the closure Data itself into closure_d
+     (bound_fields = [Extended; Closure]); closure_pair then holds the
+     raw UnConstrData pair (tag, fields). *)
   let closure_then_effective =
-    H.access_field_at bound_fields P.Interval.Bound.closure_idx closure_tail
-      (H.bind_primop C.PHeadList [ C.TVar closure_tail ] closure_d
-         (H.unpack_constr_fields closure_d closure_pair
-            (H.bind_primop C.PFstPair [ C.TVar closure_pair ] closure_tag
+    H.access_field_at bound_fields P.Interval.Bound.closure_idx closure_d
+      (H.bind_primop C.PUnConstrData [ C.TVar closure_d ] closure_pair
+         (H.bind_primop C.PFstPair [ C.TVar closure_pair ] closure_tag
                (* Closure = Bool: False is Constr 0, True (closed) is
                   Constr 1 — PlutusTx.IsData.Instances. *)
                (H.bind_primop
@@ -514,7 +515,7 @@ let validity_endpoint ~(upper : bool)
                        (if upper then C.PSub else C.PAdd)
                        [ C.TVar raw; C.TValue (C.VInt 1) ]
                        adjusted
-                       (C.TContApp (k_eff, [ C.TVar adjusted ]))))))))
+                       (C.TContApp (k_eff, [ C.TVar adjusted ])))))))
   in
   (* Extended dispatch: Finite continues through the closure decode;
      NegInf/PosInf hit the [infinite] arm. *)
@@ -573,7 +574,9 @@ let validity_endpoint ~(upper : bool)
     H.bind_primop C.PUnConstrData [ C.TVar bound_d ] bound_pair
       (C.TLetCont (k_bound, [ bound_tag ], bound_dispatch, bound_tag_read))
   in
-  (* Interval decode: tag Constr 0 and exactly two fields. *)
+  (* Interval decode: tag Constr 0 and exactly two fields. iv_pair holds
+     the raw UnConstrData pair (tag, fields) — FstPair reads the tag,
+     SndPair the field list. *)
   let interval_fields =
     H.bind_primop C.PSndPair [ C.TVar iv_pair ] iv_fields
       (H.bind_primop C.PTailList [ C.TVar iv_fields ] arity_tail1
@@ -583,7 +586,7 @@ let validity_endpoint ~(upper : bool)
                   H.access_field_at iv_fields bound_idx bound_d bound_unpack,
                   C.TError malformed_msg)))))
   in
-  let interval_tag =
+  let interval_tag_check =
     H.bind_primop
       C.PEq
       [ C.TVar iv_tag; C.TValue (C.VInt P.Interval.constr_tag) ]
@@ -592,8 +595,9 @@ let validity_endpoint ~(upper : bool)
   in
   let interval_walk =
     H.extract_txinfo_field txinfo_var P.TxInfo.valid_range range_d
-      (H.unpack_constr_fields range_d iv_pair
-         (H.bind_primop C.PFstPair [ C.TVar iv_pair ] iv_tag interval_tag))
+      (H.bind_primop C.PUnConstrData [ C.TVar range_d ] iv_pair
+         (H.bind_primop C.PFstPair [ C.TVar iv_pair ] iv_tag
+            interval_tag_check))
   in
   (* The endpoint continuation is in scope for the whole walk. *)
   C.TLetCont (k_eff, [ endpoint ], finite endpoint, interval_walk)
