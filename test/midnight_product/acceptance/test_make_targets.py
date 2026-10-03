@@ -70,6 +70,31 @@ class MakeTargets(unittest.TestCase):
         self.assertIn("Set MIDNIGHT_ACCEPTANCE_PROFILE", result.stderr)
         self.assertFalse(self.capture.exists())
 
+    def test_sdk_gate_uses_literal_paths_and_explicit_deadline(self):
+        literal = self.root / ("runtime $(touch " + str(self.marker) + ") `touch " + str(self.marker) + "`")
+        values = {"MIDNIGHT_RUNTIME_OUTPUT": literal,
+                  "MIDNIGHT_ACCEPTANCE_INSTALLED_CLI": self.root / "installed cli",
+                  "MIDNIGHT_ACCEPTANCE_STATE_DIR": self.root / "private state",
+                  "MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE": self.root / "offline evidence.json",
+                  "MIDNIGHT_TEST_TIMEOUT_SECONDS": 17}
+        result = self.invoke("test-midnight-product-sdk", values)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        args = json.loads(self.capture.read_text())
+        self.assertEqual(args[0], "scripts/test/midnight_product_sdk.py")
+        for flag, key in [("--runtime-output", "MIDNIGHT_RUNTIME_OUTPUT"),
+                          ("--installed-cli", "MIDNIGHT_ACCEPTANCE_INSTALLED_CLI"),
+                          ("--state-dir", "MIDNIGHT_ACCEPTANCE_STATE_DIR"),
+                          ("--offline-evidence", "MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE"),
+                          ("--timeout", "MIDNIGHT_TEST_TIMEOUT_SECONDS")]:
+            self.assertEqual(args[args.index(flag) + 1], str(values[key]))
+        self.assertFalse(self.marker.exists(), "Make evaluated a SDK path as shell code")
+
+    def test_sdk_missing_configuration_stops_before_helper(self):
+        result = self.invoke("test-midnight-product-sdk", {})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Set MIDNIGHT_ACCEPTANCE_STATE_DIR", result.stderr)
+        self.assertFalse(self.capture.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
