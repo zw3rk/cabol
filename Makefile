@@ -35,6 +35,7 @@ export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET
 
 .PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
 .PHONY: test-midnight-product-compatibility
+.PHONY: test-midnight-product-ocaml-environment
 .PHONY: midnight-wallet-sync-metrics
 .PHONY: test-midnight-wallet-apply-metrics
 
@@ -71,9 +72,12 @@ build-midnight-product: ## Build the installed compiler, ZKIR and SDK closure
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#cabol --out-link "$(MIDNIGHT_COMPILER_OUTPUT)"
 
 test-midnight-product-ocaml: ## Check CLI, scalar ABI, tools, lifecycle and bundle validation offline
-	@env -i PATH="$$PATH" OCAMLPATH="$$OCAMLPATH" CAML_LD_LIBRARY_PATH="$$CAML_LD_LIBRARY_PATH" OUNIT_RUNNER=sequential timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe
-	@env -i PATH="$$PATH" OCAMLPATH="$$OCAMLPATH" CAML_LD_LIBRARY_PATH="$$CAML_LD_LIBRARY_PATH" OUNIT_RUNNER=sequential timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j1 test/midnight_product/cli test/midnight_product/abi test/midnight_product/toolchain test/midnight_product/lifecycle
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j1 test/midnight_product/cli test/midnight_product/abi test/midnight_product/toolchain test/midnight_product/lifecycle
 	@env -i PATH="$$PATH" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) python3 scripts/test/midnight_product_cli.py _build/default/src/cabol.exe examples/midnight/privacy_bulletin_board.cabol test/midnight_product/fixtures/protocol-v1.json
+
+test-midnight-product-ocaml-environment: ## Check public OCaml environment isolation with bounded offline mocks
+	@env -i PATH="$$PATH" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/toolchain -p 'test_ocaml_environment.py'
 
 test-midnight-product-node: ## Run runtime unit checks with the pinned installed Node and native lock
 	@test -x "$$MIDNIGHT_RUNTIME_OUTPUT/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
@@ -101,6 +105,7 @@ test-midnight-product-walkthrough: ## Check full source listing, naming, privacy
 	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) python3 scripts/test/midnight_product_walkthrough.py --compiler _build/default/src/cabol.exe
 
 test-midnight-product-unit: ## Run serialized compiler, CLI, runtime and documentation unit checks
+	@$(MAKE) --no-print-directory test-midnight-product-ocaml-environment
 	@$(MAKE) --no-print-directory test-midnight-product-ocaml
 	@$(MAKE) --no-print-directory test-midnight-product-node
 	@$(MAKE) --no-print-directory test-midnight-wallet-apply-metrics
@@ -138,9 +143,9 @@ test-midnight-product: ## Run serialized offline product checks and installed SD
 	@$(MAKE) --no-print-directory test-midnight-product-installed
 
 test-midnight-product-compatibility: ## Run focused managed/replay/serializer, Cardano and asserted LSP compatibility gates
-	@env -i PATH="$$PATH" OCAMLPATH="$$OCAMLPATH" CAML_LD_LIBRARY_PATH="$$CAML_LD_LIBRARY_PATH" OUNIT_RUNNER=sequential timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/test_midnight.exe
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/test_midnight.exe
 	@env -i PATH="$$PATH" timeout --kill-after=10s "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS" python3 scripts/test/midnight_product_compatibility.py --timeout "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS"
-	@env -i PATH="$$PATH" OCAMLPATH="$$OCAMLPATH" CAML_LD_LIBRARY_PATH="$$CAML_LD_LIBRARY_PATH" OUNIT_RUNNER=sequential timeout --kill-after=30s "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS" dune runtest -j1 --force test/integration test/lsp
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s "$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS" dune runtest -j1 --force test/integration test/lsp
 
 verify-midnight-product: ## Run serial unit/install/compatibility gates; live network gates remain explicit
 	@$(MAKE) --no-print-directory test-midnight-product-unit

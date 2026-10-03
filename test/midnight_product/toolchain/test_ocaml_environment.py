@@ -152,6 +152,9 @@ class OcamlEnvironment(unittest.TestCase):
         startup.write_text("touch '" + str(self.marker) + "'\n")
         self.env.update(dict.fromkeys(EXCLUDED, "synthetic fixture only"))
         self.env.update({"BASH_ENV": str(startup), "ENV": str(startup)})
+        literal = " 'quoted' \"double\" $HOME $(touch '" + str(self.marker) + "') `touch '" + str(self.marker) + "'`"
+        self.env["NIX_LDFLAGS"] += literal
+        self.env["NIX_CFLAGS_COMPILE"] += literal
         # MAKEFLAGS and HOME are not needed by Make; the wrapper still excludes them.
         self.env.pop("MAKEFLAGS")
         expected = {
