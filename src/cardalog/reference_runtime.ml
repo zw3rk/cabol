@@ -581,7 +581,7 @@ let computed_in_key arguments terms substitution (goal : Checked.goal) =
       (term : Checked.term) :: terms ->
         if argument.typ <> term.typ then
           error "CLOG-E2612" term.span
-          "checked goal term type does not match its declared relation column"
+            "checked goal term type does not match its declared relation column"
         else (
           match argument.mode with
           | Checked.Out -> in_key arguments terms acc
