@@ -82,6 +82,7 @@ export function validateProfile({ profile, network, requireWallet = false }) {
   if (
     profile.zkir?.version !== "2.1.0" ||
     profile.serializer?.kind !== "cabol-ocaml" ||
+    profile.serializer?.format !== "ir-source-v2" ||
     profile.serializer?.major !== 2 ||
     profile.serializer?.minor !== profile.irMinor ||
     profile.irMinor !== 0

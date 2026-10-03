@@ -270,7 +270,8 @@ export function sdkTransactionSteps({ providers, walletContext }) {
       if (!Array.isArray(ids) || !ids.length) fail("ENVIRONMENT");
       return {
         transaction,
-        txId: ids[0],
+        // Facade 3.0.0 acknowledges the last identifier after balancing merges.
+        txId: ids.at(-1),
         serializedTransaction: transaction.serialize(),
       };
     },

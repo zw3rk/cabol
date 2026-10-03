@@ -9,12 +9,31 @@ import {
   RuntimeError,
 } from "./config.mjs";
 
+/** The pinned wallet prover rewrites the URL to /prove and cannot carry
+ * credential headers. Reject unsupported transports before reading any secret;
+ * never silently send a balancing proof to a different or unauthenticated URL. */
+function validateWalletTransport({ profile }) {
+  const proof = new URL(profile.endpoints.proofServer);
+  if (
+    !["http:", "https:"].includes(proof.protocol) ||
+    proof.pathname !== "/" ||
+    proof.search ||
+    proof.hash ||
+    proof.username ||
+    proof.password ||
+    profile.credentials?.proofServer ||
+    Object.values(profile.credentials ?? {}).some((ref) => ref.header)
+  )
+    fail("ENVIRONMENT");
+}
+
 /** Real facade 3.0.0 adapter. All imports resolve in the installed runtime SDK
  * closure. No environment import path and no spike artifact dependency. */
 async function buildSdkWallet({
   profile,
   seed,
-  deadlineEpochMs,
+  walletSyncDeadlineEpochMs,
+  transactionDeadlineEpochMs,
   signal,
   importModule = (specifier) => import(specifier),
 }) {
@@ -68,13 +87,6 @@ async function buildSdkWallet({
     txHistoryStorage: new unshielded.InMemoryTransactionHistoryStorage(),
     costParameters: { additionalFeeOverhead: 1000n, feeBlocksMargin: 5 },
   };
-  // Non-proof custom HTTP headers are not supported by this pinned wallet API.
-  if (
-    Object.entries(profile.credentials ?? {}).some(
-      ([x, ref]) => x !== "proofServer" && ref.header,
-    )
-  )
-    fail("ENVIRONMENT");
   const keystore = unshielded.createKeystore(unshieldedSeed, profile.networkId);
   const wallet = await facade.WalletFacade.init({
     configuration: config,
@@ -145,14 +157,16 @@ async function buildSdkWallet({
               ),
             ),
           ),
-          rx.timeout({ first: Math.max(1, deadlineEpochMs - Date.now()) }),
+          rx.timeout({
+            first: Math.max(1, walletSyncDeadlineEpochMs - Date.now()),
+          }),
         ),
       ),
     getCoinPublicKey: () => keys.shieldedSecretKeys.coinPublicKey,
     getEncryptionPublicKey: () => keys.shieldedSecretKeys.encryptionPublicKey,
     balance: ({ transaction }) =>
       wallet.balanceUnboundTransaction(transaction, keys, {
-        ttl: new Date(deadlineEpochMs),
+        ttl: new Date(transactionDeadlineEpochMs),
         ...(profile.wallet?.tokenKindsToBalance
           ? { tokenKindsToBalance: profile.wallet.tokenKindsToBalance }
           : {}),
@@ -173,6 +187,7 @@ export async function createWalletContext({
   dependencies = {},
 }) {
   validateProfile({ profile, requireWallet: true });
+  validateWalletTransport({ profile });
   if (profile.wallet.tokenKindsToBalance) {
     if (
       !Array.isArray(requiredTokenKinds) ||
@@ -198,7 +213,8 @@ export async function createWalletContext({
         (dependencies.buildWallet ?? buildSdkWallet)({
           profile,
           seed,
-          deadlineEpochMs: walletDeadline,
+          walletSyncDeadlineEpochMs: walletDeadline,
+          transactionDeadlineEpochMs: deadlineEpochMs,
           signal,
           importModule: dependencies.importModule,
         }),
