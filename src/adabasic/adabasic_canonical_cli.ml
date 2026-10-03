@@ -763,7 +763,11 @@ let is_arith_comparison operator =
    requirement is the additive-only guard: a zero-bind walk would also
    capture pre-existing programs that use no new form — an accept-only body
    would lose the legacy route's purpose guard, and a comparison-only body
-   would stop being the ABAS-E2401 it always was. *)
+   would stop being the ABAS-E2401 it always was. Round-2 review N1: the
+   bind kind required here is [Compute] — set only by the COMPUTE
+   elaboration arm — NOT the generic [Let], which a legacy [LET x = expr]
+   statement also elaborates to (a pure-LET arithmetic body must keep its
+   ABAS-E2401, pinned by the P3 test). *)
 let parameterized_arithmetic_plan (validator : Core.validator) :
     Core.binding list option =
   match validator.parameters with
@@ -773,7 +777,7 @@ let parameterized_arithmetic_plan (validator : Core.validator) :
         | [] -> false
         | [ { Core.node = Core.Accept; _ } ] -> saw_compute
         | { Core.node = Core.Bind (binding, value); _ } :: rest
-          when binding.Core.kind = Core.Let
+          when binding.Core.kind = Core.Compute
                && binding.Core.typ = Core.Integer
                && is_arith_expression value ->
             walk true rest

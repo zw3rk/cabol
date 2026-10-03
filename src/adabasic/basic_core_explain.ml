@@ -266,6 +266,7 @@ and render_statement ~level (statement : Basic_core.statement) =
          (Printf.sprintf "%s %s AS %s = %s"
             (match binding.kind with
              | Basic_core.Let -> "LET"
+             | Basic_core.Compute -> "COMPUTE"
              | Basic_core.Const -> "CONST"
              | Basic_core.Parameter -> "PARAMETER"
              | Basic_core.Dim -> "DIM"

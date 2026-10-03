@@ -525,6 +525,7 @@ let check_live_reduction resolver ~functions environment _scope_keys assigned
 let immutable_kind = function
   | Basic_core.Parameter -> "parameter"
   | Basic_core.Let -> "LET binding"
+  | Basic_core.Compute -> "COMPUTE binding"
   | Basic_core.Const -> "CONST binding"
   | Basic_core.Loop_variable -> "FOR EACH loop variable"
   | Basic_core.Dim -> ""
@@ -1289,11 +1290,14 @@ and check_statement resolver
   | Sum_into (_, _) ->
       error_at source.span "ABAS-A4G-SUM-OUTSIDE-LOOP"
         "SUM is only supported inside a live transaction-output loop"
-  (* Lane M-A: [COMPUTE Fee AS INT = expr] — a fresh immutable LET-kind
+  (* Lane M-A: [COMPUTE Fee AS INT = expr] — a fresh immutable COMPUTE-kind
      local bound to the checked initializer, whose type must equal the
-     declared one. (Core discipline: Bind carries Let/Const, Assign targets
-     Dim — COMPUTE binds at declaration, so it is a Let. Re-computation is a
-     second COMPUTE under a new name, in the language's linear style.) *)
+     declared one. (Round-2 review N1: the kind is its own [Compute]
+     constructor, NOT [Let] — a legacy [LET x = expr] elaborates to a
+     [Let]-kind Bind, and the lowering plans must be able to require the
+     new COMPUTE form specifically. Assign still targets only Dim;
+     re-computation is a second COMPUTE under a new name, in the
+     language's linear style.) *)
   | Compute (name, type_name, source_expression) ->
       (match parse_type resolver type_name with
        | Error error -> Error error
@@ -1313,7 +1317,7 @@ and check_statement resolver
                 else
                   let binding =
                     { Basic_core.declared_name = name.spelling; typ = declared;
-                      kind = Basic_core.Let; span = source.span }
+                      kind = Basic_core.Compute; span = source.span }
                   in
                   (match
                      add_binding environment scope_keys assigned binding

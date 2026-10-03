@@ -89,6 +89,10 @@ type binding_kind =
   | Parameter
   | Dim
   | Let
+  (* Lane M-A: the [COMPUTE name AS Type = expr] statement. Distinct from
+     [Let] so the lowering plans can tell the new COMPUTE form from legacy
+     [LET] spellings at the Core level (round-2 review finding N1). *)
+  | Compute
   | Const
   | Loop_variable
 

@@ -346,12 +346,15 @@ let test_chain_uplc_builtins () =
     (includes artifacts.uplc_text "modInteger")
 
 (* ------------------------------------------------------------------ *)
-(* Additive-only pins (review round 2, F1)                             *)
+(* Additive-only pins (review rounds 2 F1 and 3 N1)                    *)
 (*                                                                     *)
-(* The arithmetic plan requires >=1 COMPUTE bind. A body that uses no  *)
-(* new form must keep its pre-lane compile result exactly:             *)
-(*   P2: accept-only  -> legacy structural-accept (purpose-guarded)    *)
-(*   P1: cmp-only     -> ABAS-E2401, exactly as before the lane        *)
+(* The arithmetic plan requires >=1 bind of the elaboration-level      *)
+(* [Compute] kind (round-3 N1: NOT the generic Let kind, which legacy  *)
+(* LET also elaborates to). A body that uses no new form must keep its *)
+(* pre-lane compile result exactly:                                    *)
+(*   P2: accept-only        -> legacy structural-accept (purpose-gd)   *)
+(*   P1: cmp-only           -> ABAS-E2401, as before the lane          *)
+(*   P3: legacy LET + arith -> ABAS-E2401, as before the lane          *)
 (* ------------------------------------------------------------------ *)
 
 (* P2: [PARAMETER A AS INT / ACCEPT]. The legacy structural-accept route
@@ -438,6 +441,41 @@ let test_chain_additive_only_comparison_only_stays_e2401 () =
   | { artifacts = Some _; _ } ->
       assert_failure
         "comparison-only body must not compile (no new form used: additive law)"
+  | { artifacts = None; diagnostics; _ } ->
+      assert_bool
+        "expected the ABAS-E2401 refusal among the diagnostics"
+        (List.exists
+           (fun diagnostic ->
+              includes diagnostic.Diagnostic.message "[ABAS-E2401]")
+           diagnostics)
+
+(* P3 (review round 3, N1): [PARAMETER A AS INT / LET X = A + 1 /
+   REQUIRE X >= A / ACCEPT] — arithmetic through the PRE-LANE legacy LET
+   statement, no COMPUTE anywhere. It was ABAS-E2401 before the lane; the
+   round-2 >=1-bind floor still admitted it because legacy LET elaborates
+   to a Let-kind Core.Bind exactly like COMPUTE did. The plan now requires
+   the elaboration-level [Compute] binding kind, so this body must stay
+   ABAS-E2401 with no artifacts. *)
+let test_chain_additive_only_legacy_let_arith_stays_e2401 () =
+  let source = String.concat "\n"
+      [ "CONTRACT MaLetArith";
+        "TARGET Cardano.PlutusV3";
+        "VALIDATOR Claim SPENDING";
+        "PARAMETER A AS INT";
+        "LET X = A + 1";
+        "REQUIRE X >= A";
+        "ACCEPT";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "" ]
+  in
+  match
+    Adabasic_canonical_cli.compile_source ~filename:"ma-let-arith.abas" source
+  with
+  | { artifacts = Some _; _ } ->
+      assert_failure
+        "legacy LET-arith body must not compile through the arithmetic plan \
+         (no COMPUTE used: additive law, round-2 finding N1)"
   | { artifacts = None; diagnostics; _ } ->
       assert_bool
         "expected the ABAS-E2401 refusal among the diagnostics"
@@ -734,6 +772,8 @@ let () =
          (fun _ -> test_chain_additive_only_accept_only_keeps_legacy_purpose_guard ());
          "chain-additive-only-comparison-only-stays-e2401" >::
          (fun _ -> test_chain_additive_only_comparison_only_stays_e2401 ());
+         "chain-additive-only-legacy-let-arith-stays-e2401" >::
+         (fun _ -> test_chain_additive_only_legacy_let_arith_stays_e2401 ());
          "check-literal-zero-divisor-located" >:: (fun _ -> test_check_literal_zero_divisor_located ());
          "check-literal-zero-modulo-located" >:: (fun _ -> test_check_literal_zero_modulo_located ());
          "check-parenthesized-zero-divisor" >:: (fun _ -> test_check_parenthesized_zero_divisor ());

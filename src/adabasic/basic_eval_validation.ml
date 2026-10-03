@@ -707,8 +707,9 @@ let preflight_statements declarations functions environment statements =
             (match preflight_binding declarations statement.span binding with
             | Error error -> Error error
             | Ok () when binding.kind <> Basic_core.Let
-                         && binding.kind <> Basic_core.Const ->
-                Error (statement.span, "BIND must contain LET or CONST")
+                         && binding.kind <> Basic_core.Const
+                         && binding.kind <> Basic_core.Compute ->
+                Error (statement.span, "BIND must contain LET, CONST, or COMPUTE")
             | Ok () when String_map.mem (key binding.declared_name) environment ->
                 Error (statement.span, "duplicate visible binding")
             | Ok () ->
