@@ -28,7 +28,7 @@ const LANES: Array<{ id: string; slug: string; verdict: string; rulings: string 
   },
   {
     id: "D-P", slug: "dp", verdict: "REVISE",
-    rulings: "Report-accuracy round (no code changes demanded): F1 — DP-REPORT.md §3.4 falsely claims examples/corpus-idiomatic/ was absent from the worktree (it is git-tracked at your base, 1232 files); correct the section and record the controller-reviewer's 8-unit base-vs-HEAD corpus check (identical behavior) as the closing evidence. F2 — correct the threshold-v2 base failure set to {15,16,17,18}. Note CU-207 and CU-057 stale VERIFICATION baselines as controller-side (record only, do not touch corpus records).",
+    rulings: "Report-accuracy round (no code changes demanded): F1 — DP-REPORT.md §3.4 falsely claims examples/corpus-idiomatic/ was absent from the worktree (it is git-tracked at your base, 1232 files); correct the section and record the controller-reviewer's 8-unit base-vs-HEAD corpus check (identical behavior) as the closing evidence. F2 — correct the threshold-v2 base failure set to {15,16,17,18}. Note CU-207's stale pascard baseline as controller-side (record only, do not touch corpus records); CU-057's stale baseline is D-L's finding (cardalog section) — not yours, do not mention it.",
   },
   {
     id: "D-K", slug: "dk", verdict: "REVISE",
@@ -56,7 +56,7 @@ const LANES: Array<{ id: string; slug: string; verdict: string; rulings: string 
   },
   {
     id: "M-K", slug: "mk", verdict: "REVISE",
-    rulings: "F1 (blocking, additive-only breach): arith_of's Checked_integer_literal arm dropped the base `when Z.fits_int n` guard, so a view comparison against an out-of-host-domain literal flipped from base KARD-E2704 located rejection to compiling at full precision. The liberalization is NOT controller-authorized. Fix: restore the guard (out-of-domain literal → the located KARD-E2704 refusal, as at base); add the pin test (the reviewer's probe: bound 99999999999999999999999999999999 rejects). F2-F4 (alpha drift note, line-opening '*' symmetry, negative-divisor test): record only, no code change demanded.",
+    rulings: "F1 (blocking, additive-only breach): arith_of's Checked_integer_literal arm dropped the base `when Z.fits_int n` guard, so a view comparison against an out-of-host-domain literal flipped from base KARD-E2704 located rejection to compiling at full precision. The liberalization is NOT controller-authorized, including for constants folded out-of-domain by fold_arith (folded out-of-range constants must refuse too, not emit VInteger). Fix: restore the guard (out-of-domain literal → the located KARD-E2704 refusal, as at base); add the pin test (the reviewer's probe: bound 99999999999999999999999999999999 rejects). F2-F4 (alpha drift note, line-opening '*' symmetry, negative-divisor test): record only, no code change demanded.",
   },
   {
     id: "D-S", slug: "ds", verdict: "REVISE",
