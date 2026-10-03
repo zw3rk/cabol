@@ -7,12 +7,12 @@ open Cli_args
 
 (** Stop every CLI route before CPS or artifact production when the core type
     checker finds one of the unsafe scalar-category mismatches. *)
-let require_type_safe program =
+let require_type_safe ?(on_error=fun () -> exit 1) program =
   match Cabol_validation.Type_checker.check_program program with
   | [] -> ()
   | issues ->
       Cli_support.print_type_errors issues;
-      exit 1
+      on_error ()
 
 let parse_command filename copy_dirs =
   match Parse.parse_and_validate_file ~copy_dirs filename with
@@ -169,7 +169,7 @@ let midnight_output_dir (opts : Cli_args.compile_options) =
       let default_uplc = input_base ^ ".uplc" in
       Ok (if f = default_uplc then input_base ^ ".midnight" else f)
 
-let compile_midnight_command (opts : Cli_args.compile_options) program =
+let compile_midnight_legacy_command (opts : Cli_args.compile_options) program =
   (match opts.blaster_dir with
   | None -> ()
   | Some _ -> require_cardano_target "cabol compile --blaster" program);
@@ -199,9 +199,53 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
       in
       List.iter Cli_support.print_midnight_diagnostic result.diagnostics;
       Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
-      if opts.midnight_summary_json then
+      if opts.midnight_summary_json || opts.midnight_product_common.json then
         Printf.printf "%s\n%!" (Cabol_midnight.Cli_summary.to_string result);
       if Cabol_midnight.Backend.has_errors result then exit 1 else exit 0
+
+let compile_error_exit (opts : Cli_args.compile_options) kind =
+  if opts.midnight_product_common.json then
+    exit (Midnight_product_commands.report_error ~json:true (Midnight_product_bridge.error kind))
+  else exit 1
+
+let compile_midnight_command (opts : Cli_args.compile_options) program =
+  (match Cli_support.load_midnight_official_serializer_pin opts.midnight_official_serializer_pin with
+   | Ok _ -> ()
+   | Error _ ->
+       Printf.eprintf "error: [MIDNIGHT-SERIALIZER-PIN-001] Cannot read the serializer provenance pin.\n";
+       compile_error_exit opts "ENVIRONMENT");
+  (* Frozen audit/replay surfaces remain on their explicit legacy route. The
+     ordinary direct compile publishes a ready bundle without claiming proof. *)
+  let configured name =
+    match Sys.getenv_opt name with Some value -> String.trim value <> "" | None -> false
+  in
+  let common = opts.midnight_product_common in
+  let product_selected = common.json || common.profile_path <> None ||
+    common.network <> None || common.state_directory <> None || common.timeout_seconds <> None ||
+    List.exists (fun name -> Sys.getenv_opt name <> None)
+      ["CABOL_MIDNIGHT_PROFILE";"CABOL_MIDNIGHT_DEFAULT_PROFILE";"CABOL_MIDNIGHT_STATE_DIR"] ||
+    (match Midnight_product_config.state_directory common with
+     | Ok state -> Sys.file_exists (Filename.concat state "profiles/active.json")
+     | Error _ -> false) in
+  let legacy_replay = not product_selected && List.exists configured
+    [Cabol_midnight.Backend.official_proof_runner_env_var;
+     Cabol_midnight.Backend.official_proof_runner_replay_input_env_var] in
+  if opts.midnight_backend <> Cabol_midnight.Backend.Official_direct_zkir ||
+     opts.midnight_summary_json || legacy_replay then compile_midnight_legacy_command opts program
+  else begin
+    (match opts.blaster_dir with None -> () | Some _ ->
+      if opts.midnight_product_common.json then compile_error_exit opts "INPUT"
+      else require_cardano_target "cabol compile --blaster" program);
+    if opts.source_map then Printf.eprintf
+      "warning: [MIDNIGHT-SOURCEMAP-SKIP] --source-map applies to Cardano UPLC; Midnight execution metadata carries source references.\n";
+    match midnight_output_dir opts with
+    | Error _ ->
+        Printf.eprintf "error: [MIDNIGHT-OUTPUT-001] Midnight compile requires a bundle directory.\n";
+        compile_error_exit opts "INPUT"
+    | Ok output_dir -> exit (Midnight_product_commands.compile
+        ~common:opts.midnight_product_common ~input_file:opts.input_file ~program ~output_dir
+        ~serializer_pin_path:opts.midnight_official_serializer_pin ~summary_json:false)
+  end
 
 (** Reset the supplies used by the two legacy direct UPLC routes below.
     Backend compilation owns and resets these supplies under the shared
@@ -328,9 +372,9 @@ let compile_command (opts : Cli_args.compile_options) =
        | Cabol_validation.Validator.Valid -> ()
        | Cabol_validation.Validator.Invalid errors ->
            if Cli_support.print_validation_errors opts.input_file errors then
-             exit 1);
+             compile_error_exit opts "INPUT");
 
-      require_type_safe program;
+      require_type_safe ~on_error:(fun () -> compile_error_exit opts "INPUT") program;
 
       if
         program.Cabol_common.Ast.environment.node.compiler_target
@@ -341,7 +385,15 @@ let compile_command (opts : Cli_args.compile_options) =
         Printf.eprintf
           "error: [MIDNIGHT-SUMMARY-001] --midnight-summary-json requires \
            COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n";
-        exit 1
+        compile_error_exit opts "INPUT"
+      end;
+      if opts.midnight_product_common.json ||
+         opts.midnight_product_common.profile_path <> None ||
+         opts.midnight_product_common.network <> None ||
+         opts.midnight_product_common.state_directory <> None ||
+         opts.midnight_product_common.timeout_seconds <> None then begin
+        Printf.eprintf "error: [TARGET-COMMAND] Midnight product compile options require COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n";
+        compile_error_exit opts "INPUT"
       end;
 
       (* BE-007: the pre-backend inline Cardano UPLC path
@@ -353,7 +405,7 @@ let compile_command (opts : Cli_args.compile_options) =
       compile_cardano_via_backend opts program
   | Error err ->
       Parse.print_error err;
-      exit 1
+      compile_error_exit opts "INPUT"
 
 let preprocess_command filename copy_dirs =
   try
@@ -797,9 +849,31 @@ let cip171_command (opts : Cli_args.cip171_options) =
       in
       write_output opts.output (Cabol_common.Cip57.to_string manifest ^ "\n")
 
+let compile_json_requested () =
+  let rec requested = function
+    | [] | "--" :: _ -> false
+    | "--json" :: _ -> true
+    | _ :: rest -> requested rest in
+  match Array.to_list Sys.argv with
+  | _ :: "compile" :: args -> requested args
+  | _ -> false
+
+let reject_compile_json kind =
+  if compile_json_requested () then
+      exit (Midnight_product_commands.report_error ~json:true (Midnight_product_bridge.error kind))
+
 let main () =
   try
-    match Cli_args.parse_args () with
+    (match Midnight_product_cli.parse (Array.to_list Sys.argv |> List.tl) with
+     | Midnight_product_cli.Unhandled -> ()
+     | Midnight_product_cli.Parsed command -> exit (Midnight_product_commands.run command)
+     | Midnight_product_cli.Help help -> print_string help; exit 0
+     | Midnight_product_cli.Error message ->
+         if Array.exists ((=) "--json") Sys.argv then
+           exit (Midnight_product_commands.report_error ~json:true
+             (Midnight_product_bridge.error "INPUT"))
+         else begin Printf.eprintf "error: [MIDNIGHT-PRODUCT-INPUT] %s\n" message; exit 2 end);
+    match Cli_args.parse_args ~raise_errors:(compile_json_requested ()) () with
     | Parse (filename, copy_dirs) -> parse_command filename copy_dirs
     | Ast (filename, copy_dirs) -> ast_command filename copy_dirs
     | Cps (filename, copy_dirs) -> cps_command filename copy_dirs
@@ -813,17 +887,21 @@ let main () =
     | Cip171 opts -> cip171_command opts
   with
   | Failure msg ->
+      reject_compile_json "INPUT";
       Printf.eprintf "Error: %s\n" msg;
       exit 1
   (* DEF-F-08: a missing file, unwritable path, or failed mkdir used to
      escape as a raw unhandled Sys_error/Unix_error crash. *)
   | Sys_error msg ->
+      reject_compile_json "ENVIRONMENT";
       Printf.eprintf "Error: %s\n" msg;
       exit 1
   | Unix.Unix_error (err, fn, arg) ->
+      reject_compile_json "ENVIRONMENT";
       Printf.eprintf "Error: %s: %s: %s\n" fn (Unix.error_message err) arg;
       exit 1
   | Arg.Bad msg ->
+      reject_compile_json "INPUT";
       Printf.eprintf "%s" msg;
       exit 1
   | Arg.Help msg ->

@@ -1,0 +1,53 @@
+{
+  "format": "cabol-midnight-product-work-order",
+  "version": 1,
+  "lane": "B",
+  "task": "Complete direct compilation lifecycle and authoritative offline bundle checking",
+  "provider": "gpt-6-astra",
+  "reasoning": "high",
+  "taskWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-lifecycle-20261003",
+  "taskBranch": "midnight/product-lifecycle-20261003",
+  "base": "controller commit containing this work order",
+  "readFirst": ["CLAUDE.md", "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md", "test/midnight_product/fixtures/protocol-v1.json", "src/midnight/direct_toolchain.mli"],
+  "writeOnly": [
+    "src/midnight/direct_lifecycle.ml", "src/midnight/direct_lifecycle.mli",
+    "src/midnight/direct_package_check.ml", "src/midnight/direct_package_check.mli",
+    "src/midnight/direct_executor_template.ml", "src/midnight/direct_executor_template.mli",
+    "src/midnight/zkir_binary_emit.ml", "src/midnight/zkir_binary_emit.mli",
+    "test/midnight_product/lifecycle/dune", "test/midnight_product/lifecycle/test_lifecycle.ml",
+    "test/midnight_product/lifecycle/test_package_check.ml", "test/midnight_product/lifecycle/fixtures/"
+  ],
+  "doNotWrite": ["backend.ml", "midnight_js_package.ml", "direct_zkir_emit.ml", "shared Dune files", "Makefile", "flake.nix", "schemas", "legacy goldens", "test/test_midnight.ml"],
+  "dependencies": {
+    "toolchain": "Direct_toolchain profile/resolved/validate_tool/run_zkir/run_capture are already at the task base",
+    "emitter": "Controller will add optional explicit ir_minor:int to Direct_zkir_emit.official_ir_source_candidate_files and official_text_json without changing legacy defaults. Do not set environment variables to select an IR minor.",
+    "packageTemplate": "Reuse Midnight_js_package.assemble_index_js and emit_package. New Direct_executor_template is a versioned wrapper around the installed compiler generator, not a new JS implementation.",
+    "classifications": "Backend.proof_circuits, names_for_storage, proof_io_of_body and Direct_zkir_boundary.proof_surface are available. provable-zkir => provable, pure-runtime => pure, impure-witness-runtime => witness-runtime; unavailable executor or emitter for a provable circuit => reject. Assets only for provable."
+  },
+  "api": {
+    "proposal": "Send concrete signatures early. Lifecycle should accept lowered Midnight_ir.t, ABI text, selected resolved tool/profile, source digest and output directory; return checked descriptor plus readiness facts or typed failure. CLI/controller owns source parsing and semantic validation.",
+    "validator": "One non-executing authoritative checker returning frozen validated descriptor JSON. Validate ABI/exec-IR/classes/profile/assets and regenerate exact JS bytes before success. Never execute package code. Node will only recheck bound bytes before use.",
+    "manifest": "Use manifest.json v1 and SHA256 of exact deterministic bytes; compiler name/version, executor name/version/digest, public coherent profile identity with no endpoint credentials, source digest, exact circuit classes and asset records, sorted file records. No self digest, mutable evidence, receipts, readiness flags or private values in the immutable content manifest."
+  },
+  "acceptance": [
+    "Implement every Lane B checklist item in the plan, preserving legacy strong replay gates",
+    "Reuse native serializer and bounded upstream zkir keygen, verify nonempty exact outputs and identity",
+    "Stage under invocation ownership, lock destination, validate before atomic publication; failed repeat preserves last good output",
+    "Reject tampered/rehashed JS without importing it, unsafe paths/symlinks, invalid versions/types, missing/empty keys, mismatched circuit/name/profile sets",
+    "Support pure-only and mixed packages without stale or fictitious proving assets; allow unrelated documentation",
+    "Pair tests for valid/invalid packages, serializer minors 0 and 1, keygen failures, missing output, concurrent lock, interruption, repeat/removed circuits, relocation and stable package identity after external evidence"
+  ],
+  "execution": [
+    "TDD with standalone source-copy tests for new modules. Controller registers production Dune modules and shared library changes.",
+    "Ask root for serial heavyweight Dune/Nix/keygen slot; use dune -j 1 and timeout/run_lake_timeout wall-clock bounds.",
+    "Use real existing generated board/scalar fixtures where practical; no live submission or secret loading in this lane.",
+    "Keep meaningful commits; no push or attribution trailers; report exact tests, commits, dependencies and remaining gaps.",
+    "No additional subagents or provider dispatch. Do not invent readiness, proof verification or mainnet qualification."
+  ],
+  "taskBaseCommit": "3d12b0f9054a3ec0fe01d2bf42c733fa3e5232e7",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
+}

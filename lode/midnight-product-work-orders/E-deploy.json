@@ -1,0 +1,39 @@
+{
+  "format": "cabol-midnight-product-work-order", "version": 1, "lane": "E",
+  "task": "Implement generic checked-bundle deployment and observe-only recovery commands",
+  "provider": "gpt-6-astra", "reasoning": "high",
+  "taskWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-deploy-20261003",
+  "taskBranch": "midnight/product-deploy-20261003",
+  "base": "controller commit containing this work order",
+  "readFirst": ["CLAUDE.md", "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md", "test/midnight_product/fixtures/protocol-v1.json", "runtime/midnight/transactions.mjs", "runtime/midnight/private-state.mjs", "runtime/midnight/wallet.mjs"],
+  "writeOnly": ["runtime/midnight/deploy.mjs", "runtime/midnight/reconcile.mjs", "test/midnight_product/deploy/"],
+  "doNotWrite": ["Lane D foundation modules", "ABI/values", "loader/runner/package locks", "OCaml backend/checker/CLI", "shared build files", "schemas", "legacy tests/goldens"],
+  "dependencies": {
+    "D": "Already integrated foundation ed4362828 and 11748673e. Exact exported APIs in current modules; independent review in progress, incorporate any reviewed follow-up dependency without editing D.",
+    "B": "Only consume frozen cabol-midnight-validated-bundle v1 descriptor. Node bound-byte verification is not a second semantic checker.",
+    "H": "Root owns pending loader/runner. Proposed loadCheckedContract({validatedBundle}) -> {module,abi,root,packageDigest,circuits}; abi is normalized C loadAbi result. Defer dynamic import of ./loader.mjs in production until assembled; tests inject loader. Confirm concrete interface early."
+  },
+  "acceptance": [
+    "Implement every Lane E checklist item in the plan with paired tests and real pinned SDK/ledger adapters, not only injectable mocks",
+    "Validate package/profile/circuit assets before wallet/witness/prover startup; reject pure/local-only deployment when chain operation is unsupported",
+    "Use public createUnprovenDeployTx/ledger preparation APIs and D runTransaction, never rely on SDK post-finalization private-state storage",
+    "Persist encrypted initial private state, maintenance signing authority and serialized transaction before submit; save checked public bundle and registry atomically/idempotently after complete success",
+    "Known address and tx identities enter durable journal before/at submission boundaries, with explicit SDK ID/indexer hash distinction",
+    "Successful default CLI can emit exactly address newline; return safe structured result for root formatter. Pending/unknown returns durable operation ID and exit7 semantics, chain failure exit6",
+    "status/resume observes/reconciles the existing operation only. Repeated resume cannot submit or apply private state twice; partial outcome retains barriers",
+    "Tests cover valid deployment, invalid package/key/profile, insufficient DUST, wrong network, failure/pending, lost acknowledgement, interruption after confirmation and registry save, idempotent signing authority storage",
+    "No raw secrets/provider values in public receipts, errors, logs, bundles or tests' outer output"
+  ],
+  "execution": [
+    "Use installed prepared SDK files for read-only API inspection; no actual wallet seed loading, proof request or chain submission in this lane",
+    "Send export/result shape proposals to root and consuming F/H lanes early",
+    "Run Node tests with minimal child environment; no unbounded processes or heavyweight gates without root scheduling (B currently owns native keygen slot)",
+    "Meaningful commits, no push/trailers, no further agents/provider dispatch; exact tests/dependency commits and limits in handoff"
+  ],
+  "taskBaseCommit": "e09d0651374925aba54a54797b037902753357f6",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
+}

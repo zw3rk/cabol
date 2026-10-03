@@ -60,6 +60,130 @@
   all-Green as of 2026-09-30 (R12/R13; condensed status + readiness record
   below).
 
+## Midnight product integration (2026-10-03)
+
+The product workflow is being assembled on
+`midnight/product-controller-20261003`; the installed build and offline
+compile/check gates pass. Real local proofs also pass for the board and scalar
+contracts. The isolated devnet gate passes; preprod remains unqualified. The detailed current record is
+`lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json`. Earlier spike receipts below
+retain their original scope and names.
+
+The canonical default backend is `direct-zkir`. The old selector
+`official-direct-zkir` and serializer flag remain deprecated input aliases.
+Ordinary product compilation publishes an immutable checked bundle and reports
+`proofVerified: not-requested`; the explicit legacy audit route retains its
+strong proof-success gate. Source and bundle checks are offline. Deploy,
+contract call/read/describe, and operation status/resume are implemented.
+
+Fresh independent source review accepts the runtime, deployment, contract
+operations, and installed runner at `e41915b33` (138 tests, no skips, plus
+SDK network-composition probes). Final compiler validation and CLI fixes at
+`12d6006aa` pass focused paired tests and independent source review. Native
+dependency builds resume only under the recorded host-load threshold. The final
+runtime and compiler now pass their bounded Nix builds. Installed runtime tests
+pass 11/11, plus the SDK singleton and polling cleanup smoke check. The
+outside-checkout compile/check gate now passes all 12 steps and the mandatory
+six-test SDK composition gate passes without skips. The explicit local proof
+gate passes all 18 steps and verifies three proofs. The installed devnet gate
+passes all 42 steps, five confirmed transactions, nine reads and three
+later-process status/resume observations. Preprod remains unqualified. Mainnet remains unqualified
+and the product profile rejects it.
+
+The six shared schema example families passed independent review (30 tests,
+no skips). The installed acceptance driver and Make argument transport also
+passed review at `2851281b8` (21 tests). Its shared report validator now rejects
+all 12 incomplete reports found in the first review. The author's earlier
+full-suite test failure remains unexplained; the independent full suite passed
+with unchanged deadlines. These are source and mock checks, not installed,
+proof, or live-chain acceptance.
+
+A later full integration review (`REVIEW-INTEGRATION-1.json`) found two
+source gaps: native circuit eligibility was absent from source checking, and
+local transaction failures could become chain-failure claims on status/resume.
+Fresh independent reviews accept both fixes at `865ffbd99`. Source eligibility
+passes 6/6, the public CLI script, and a separate 15-command matrix that checks
+the legacy trust gate and preserved output. Transaction review passes 93 Node
+tests, 16 bridge tests, and a paired failure-identity probe without skips. The
+user approved the five existing-test corrections before they were applied.
+Real chain failures retain exit 6; unsent cancellation and transport failures
+use exit 4 without a fabricated chain receipt.
+
+The acceptance report is now version 2. Its driver covers bare deployment
+stdout, later-process status/repeated resume, relocation, failed rebuild,
+exact-byte reads, post-proof bundle checking and nonempty rejection. A mandatory
+six-test SDK gate is wired after installed bundle creation. Review passed all
+35 existing mocks, then reproduced an outer-timeout cleanup defect. Its raw
+REVISE dossier is preserved. The signal fix and six new guards pass the author's
+58-case snapshot with unchanged deadlines. The controller also adds a fifth
+Make check that rejects an ambient synthetic token while retaining public
+OCaml paths and sequential execution. The integrated 59-case source snapshot
+passes fresh review execution with no skips in 163.441 seconds under the same
+180-second deadline. The reviewer separately reproduced child survival in the
+older acceptance driver's signal path. Its raw REVISE is preserved. The separate
+fix at `291b94aeb` protects registration, cleanup, and publication and restores
+handlers; its original 59 tests and combined 67 author tests pass unchanged.
+A sixth controller Make guard brings the suite to 68 tests. The second fresh
+review accepts child cleanup and SDK paths. Its single full-suite attempt
+timed out after 185.073 seconds; 41 tests completed. The timing cause is
+unknown. Separate probes expose GATES-FINAL-02: a final-newline write error
+can leave valid passing JSON after the invocation fails. The raw REVISE is
+preserved before a bounded publication-ownership fix in a new worktree.
+
+Focused managed, replay, serializer, Cardano compilation and asserted LSP gates
+are now wired with single-job Dune and bounded sequential runs. Their 17 mock
+guards pass; actual compatibility execution remains pending. Both wallet
+references are prepared outside the checkout and pass static validation.
+Funding and synchronization remain unverified. The final runtime closure is
+`vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0`; its native
+`fs-ext` import and Classic Level put/get/close install checks pass. The compiler
+closure is `abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product`.
+OCaml/CLI/toolchain/lifecycle checks, 30 schema tests, and 12 walkthrough tests
+pass. The runtime unit gate initially skipped one SDK snapshot case; the
+controller fixes its explicit installed SDK path at `a64a1fc54`. The rerun
+passes 146/146 without skips; all six Make guards pass. These unit seams do not
+qualify proof or chain acceptance. The installed outside-checkout board/scalar
+compile/check gate separately passes all 12 steps in 121.475 seconds, including
+rebuild, relocation, tamper rejection and preservation after failed compilation.
+Its normal run had no interruption or write error; GATES-FINAL-02 remains a
+source defect now has an independently accepted fix at `97be4861e`. The fresh
+72-test suite passes once in 159.476 seconds under the unchanged deadline;
+36 independent paired publication expectations also pass. The earlier failed
+72-test run remains preserved. An existing PID-file publication race is verified
+separately. The user approved its exact producer correction; the author
+passes 74/74 under the unchanged deadline. Fresh independent review is running.
+The actual SDK composition gate passes 6/6 with checked
+installed bundles and no wallet, proof or submission. The first real proof run
+stopped because the task-owned acceptance password failed the SDK character-class
+policy. The corrected environment passes encrypted authentication, and the
+second report verifies board POST/CLEAR and scalar SET-COUNTER proofs in 53.73
+seconds, with no transactions. Both reports retain their exact outcomes. A third
+exact 109-item audit at `20c27a678` records 75 scoped-evidence items, 2 late
+process deviations, 9 pending source reviews, 19 pending execution, 2 deferred
+documentation items, and 2 conditional items. It establishes no new source
+defect. Each audit retains its original pin and does not accept later results
+retroactively. Earlier mock failures remain in
+their raw handoffs; no timeout root cause is asserted.
+
+Preprod funding remains unverified. A bounded read-only observation reached
+unshielded sync, then Node hit its default heap limit before shielded and DUST
+sync completed. It submitted no transaction and produced no completed funding
+report. The owned Node process is absent. The allocation source is unknown;
+default-off instrumentation and measurement precede any performance fix.
+No heap increase, token-kind/readiness reduction, or warm spike-state repair
+qualifies this workflow.
+
+The original branch now has a committed type-checker change outside this
+product branch. A clean combined candidate therefore needs fresh installed
+compiler qualification and a new prerequisite chain. Existing evidence retains
+its original compiler identity. Uncommitted parser, Compact emitter and tests
+on the original branch remain untouched and outside that candidate.
+
+The walkthrough source listing, naming explanation, and privacy graph are
+present. The four-step product recipe waits for installed and live acceptance;
+its current manual recipe is dated historical evidence. No new deployment
+claim follows from source review alone.
+
 ## Blaster dual-path vocabulary and registry
 
 > - **product-closed** — Make/product gates prove generated

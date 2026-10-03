@@ -1,0 +1,37 @@
+{
+  "name": "toolchain",
+  "paths": [
+    "src/midnight/direct_toolchain.ml",
+    "src/midnight/direct_toolchain.mli",
+    "nix/midnight-tools.nix",
+    "scripts/midnight/provision-tools.sh",
+    "test/midnight_product/toolchain/"
+  ],
+  "task": "Implement Lane A from the full plan: typed coherent profile resolution and bounded external tools, version/digest validation and Nix tool provisioning. Existing serializer stays OCaml. Provision zkir, never invoke compactc. Implement tests first for profile precedence, bad/missing tool or pin, version/minor contradiction and timeout child cleanup. New source is not yet listed in production Dune: own standalone test dune may copy the source from its original path for focused unit tests. Return the precise controller Dune/API glue request. Do not modify flake.nix, root Makefile, shared fixtures or backend.",
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "lane": "A",
+  "controller": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "schema": "test/midnight_product/fixtures/protocol-v1.json",
+  "plan": "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-toolchain-20261003",
+  "branch": "midnight/product-toolchain-20261003",
+  "constraints": [
+    "Use gpt-6-astra per project implementation override; do not dispatch external providers or spawn more agents",
+    "Write only listed ACL paths in your isolated worktree",
+    "Do not touch frontend/language-family sources or unrelated user work",
+    "Meaningful commits, no push, no attribution trailers",
+    "Positive and negative regression tests before or with fixes",
+    "No shared Dune/Makefile edits; new standalone test dune under owned test directory is allowed",
+    "Request controller scheduling before heavyweight builds/keygen; bound every long process",
+    "Never print seed/witness/token/password; error redaction must cover runtime errors",
+    "Check new protocols against frozen positive/negative fixture; propose refinements before modifying shared schema",
+    "Return actual commands/outcomes, commits, changed files, incomplete requirements and glue requests; do not overclaim completion"
+  ],
+  "taskBaseCommit": "9193de34e98c9cda5b13b57578cebfafa0c15590",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
+}

@@ -12679,8 +12679,13 @@ let index_access_over_transcript_bound_value circuit =
 let platform_unprovable_pure_circuit_blocker =
   "official-irsource-pure-circuit-platform-unprovable"
 
-let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
+let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compacts = [])
     ?(source_shape_blockers = []) ?(ledger_cells = []) circuit =
+  let ir_minor = match ir_minor with
+    | None -> ir_minor_version_from_env ()
+    | Some (0 | 1 as minor) -> minor
+    | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
+  in
   let name = circuit_name circuit in
   (* Lane S: transcript-binding model trigger. Ledger/witness circuits
      bind per proof-server 8.0.3 rules; pure circuits and exotic-input
@@ -12889,7 +12894,7 @@ let official_ir_source_candidate_json ~contract ?(search_index_compacts = [])
         `Assoc
           [
             ( "version",
-              `Assoc [ ("major", `Int 2); ("minor", `Int (ir_minor_version_from_env ())) ] );
+              `Assoc [ ("major", `Int 2); ("minor", `Int ir_minor) ] );
             ("do_communications_commitment", `Bool true);
             ("num_inputs", `Int num_inputs);
             ("instructions", `List instructions);
@@ -12979,7 +12984,7 @@ let official_ir_source_candidate_validation_json ~circuit result =
         `List (map_lookup_lowering_evidence_json circuit) );
     ]
 
-let circuit_official_text_candidate_json ~contract ~source_official_emitter
+let circuit_official_text_candidate_json ?ir_minor ~contract ~source_official_emitter
     ?(search_index_compacts = []) ?(source_shape_blockers = [])
     ?(ledger_cells = []) circuit =
   let ast =
@@ -13003,7 +13008,7 @@ let circuit_official_text_candidate_json ~contract ~source_official_emitter
     if ready then digest_json (`String text) else (`Null, `Null)
   in
   let ir_source_candidate =
-    official_ir_source_candidate_json ~contract ~search_index_compacts
+    official_ir_source_candidate_json ?ir_minor ~contract ~search_index_compacts
       ~source_shape_blockers ~ledger_cells circuit
   in
   let ir_source_digest, ir_source_digest_algorithm =
@@ -13736,6 +13741,7 @@ let official_ir_source_source_shape_blockers_by_circuit (ir : Midnight_ir.t) =
              ~working_compacts ~search_index_compacts circuit ))
 
 let official_text_json
+    ?ir_minor
     ?official_serializer_pin
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
     ?(source_official_emitter = "contract.direct-zkir-official-emitter.json")
@@ -13775,7 +13781,7 @@ let official_text_json
   let rows =
     List.map
       (fun circuit ->
-        circuit_official_text_candidate_json ~contract ~source_official_emitter
+        circuit_official_text_candidate_json ?ir_minor ~contract ~source_official_emitter
           ~search_index_compacts
           ~source_shape_blockers:(source_shape_blockers_for_circuit circuit)
           ~ledger_cells circuit)
@@ -14145,16 +14151,16 @@ let official_text_candidate_map_files ir =
   official_text_json ir |> assoc_list "circuits"
   |> official_text_candidate_map_file_rows
 
-let official_ir_source_candidate_files ir =
-  official_text_json ir |> assoc_list "circuits"
+let official_ir_source_candidate_files ?ir_minor ir =
+  official_text_json ?ir_minor ir |> assoc_list "circuits"
   |> official_ir_source_candidate_file_rows
 
-let official_ir_source_candidate_map_files ir =
-  official_text_json ir |> assoc_list "circuits"
+let official_ir_source_candidate_map_files ?ir_minor ir =
+  official_text_json ?ir_minor ir |> assoc_list "circuits"
   |> official_ir_source_candidate_map_file_rows
 
-let render_official_text ?official_serializer_pin ?source_encoder_input
+let render_official_text ?ir_minor ?official_serializer_pin ?source_encoder_input
     ?source_official_emitter ?source_official_emitter_map ir =
-  official_text_json ?official_serializer_pin ?source_encoder_input
+  official_text_json ?ir_minor ?official_serializer_pin ?source_encoder_input
     ?source_official_emitter ?source_official_emitter_map ir
   |> Midnight_ir.pp_json

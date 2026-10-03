@@ -1,0 +1,57 @@
+Running phase: unpackPhase
+@nix { "action": "setPhase", "phase": "unpackPhase" }
+unpacking source archive /nix/store/wy8b0ijn3xgsnjz4cjlvyc23kw07mx5v-node-v24.1.0.tar.xz
+source root is node-v24.1.0
+setting SOURCE_DATE_EPOCH to timestamp 1747782753 of file "node-v24.1.0/vcbuild.bat"
+unpackPhase completed in 2 minutes 16 seconds
+Running phase: patchPhase
+@nix { "action": "setPhase", "phase": "patchPhase" }
+applying patch /nix/store/82m4lc89fl843b7vmqpqfdb8cs1b52vf-configure-emulator.patch
+patching file common.gypi
+patching file configure.py
+Hunk #1 succeeded at 113 (offset 1 line).
+Hunk #2 succeeded at 2386 (offset 104 lines).
+patching file node.gyp
+Hunk #1 succeeded at 699 (offset -4 lines).
+Hunk #2 succeeded at 719 (offset -4 lines).
+Hunk #3 succeeded at 1026 (offset 14 lines).
+Hunk #4 succeeded at 1496 (offset 16 lines).
+patching file tools/v8_gypfiles/v8.gyp
+Hunk #1 succeeded at 130 (offset 18 lines).
+Hunk #2 succeeded at 251 (offset 18 lines).
+Hunk #3 succeeded at 480 (offset 25 lines).
+Hunk #4 succeeded at 1895 (offset 50 lines).
+applying patch /nix/store/j4p9lc7z8hi4g40cpqpj3qxb9a7bvanp-configure-armv6-vfpv2.patch
+patching file configure.py
+Hunk #1 succeeded at 49 with fuzz 1 (offset -1 lines).
+applying patch /nix/store/1g2n6y8bg9xs21kdqik5ii6pk1q39622-disable-darwin-v8-system-instrumentation-node19.patch
+patching file tools/v8_gypfiles/features.gypi
+applying patch /nix/store/gx5hri6n4zp538mdvyijplai31r21z1h-bypass-darwin-xcrun-node16.patch
+patching file tools/gyp/pylib/gyp/xcode_emulation.py
+Hunk #1 succeeded at 520 (offset -2 lines).
+patching file deps/npm/node_modules/node-gyp/gyp/pylib/gyp/xcode_emulation.py
+Hunk #1 succeeded at 520 (offset -2 lines).
+applying patch /nix/store/igz0qnjkvwi4f2mn7i13h3ndxl9n5ryi-node-npm-build-npm-package-logic.patch
+patching file deps/npm/node_modules/@npmcli/run-script/lib/set-path.js
+patching file deps/npm/node_modules/pacote/lib/git.js
+Hunk #1 succeeded at 178 (offset -10 lines).
+patching file deps/npm/node_modules/@npmcli/arborist/lib/arborist/build-ideal-tree.js
+Hunk #1 succeeded at 731 (offset -9 lines).
+patching file deps/npm/node_modules/@npmcli/arborist/lib/arborist/load-actual.js
+Hunk #1 succeeded at 133 with fuzz 1 (offset -14 lines).
+applying patch /nix/store/57n0csr7hpdd0y91ljxpiwlfw7fsx3kl-use-correct-env-in-tests.patch
+patching file test/parallel/test-child-process-default-options.js
+patching file test/parallel/test-child-process-env.js
+patching file test/parallel/test-child-process-exec-env.js
+applying patch /nix/store/p2mhv95s89kaqmdynhz6y6asalf8y4dh-bin-sh-node-run-v22.patch
+patching file test/fixtures/run-script/node_modules/.bin/positional-args
+applying patch /nix/store/6w1y3yqjkwhakj5azaffgwfmmry3byaf-9aa57bf8dab2dbfb8b6974fe71d5dbe6daf66244.patch?full_index=1
+patching file deps/sqlite/sqlite.gyp
+patching file deps/sqlite/unofficial.gni
+patching file test/parallel/test-sqlite.js
+Hunk #1 succeeded at 106 (offset 1 line).
+Hunk #2 succeeded at 143 (offset 1 line).
+Hunk #3 succeeded at 211 (offset 1 line).
+Running phase: installPhase
+@nix { "action": "setPhase", "phase": "installPhase" }
+installPhase completed in 57 seconds

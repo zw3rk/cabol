@@ -1,0 +1,352 @@
+{
+  "format": "cabol-independent-lane-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "independent": true,
+    "author": false
+  },
+  "reviewedSnapshot": "e41915b33ebf30c066f92265a81601c322d474a0",
+  "previousReviewedSnapshot": "87b2fbaf6654ab0d597a54ac48b34d0a9cb8261d",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "verdict": "ACCEPT",
+  "acceptanceKind": "Source implementation and bounded offline composition only",
+  "releaseAcceptance": false,
+  "summary": "DF-01 and H-03 are closed at the pinned snapshot. D, E, F and H source composition is accepted. All 138 selected tests passed with zero skips, plus an independent actual-SDK network composition probe and strict bridge matrix. Final installed product, successful real proofs and live-chain qualification remain pending.",
+  "scope": {
+    "focusCommits": [
+      "3d18483d30bb1589e9fef6655eb0f99c17589ddf",
+      "236b432eaf4b08d9f7a35d6342892d0c290d271b",
+      "c11b42348b59f4714360e9d8bd403f216f15fe3b"
+    ],
+    "sourceDelta": "Relative to the preceding reviewed snapshot, runtime changes are limited to config.mjs, wallet.mjs, prove.mjs and runner.mjs: 18 insertions and 7 deletions. Other D/E/F/H runtime code is unchanged.",
+    "D": [
+      "runtime/midnight/config.mjs",
+      "runtime/midnight/wallet.mjs",
+      "runtime/midnight/private-state.mjs",
+      "runtime/midnight/journal.mjs",
+      "runtime/midnight/transactions.mjs",
+      "runtime/midnight/witnesses.mjs",
+      "runtime/midnight/registry.mjs",
+      "test/midnight_product/runtime/"
+    ],
+    "E": [
+      "runtime/midnight/deploy.mjs",
+      "runtime/midnight/reconcile.mjs",
+      "test/midnight_product/deploy/"
+    ],
+    "F": [
+      "runtime/midnight/call.mjs",
+      "runtime/midnight/read.mjs",
+      "runtime/midnight/describe.mjs",
+      "runtime/midnight/prove.mjs",
+      "test/midnight_product/contract-ops/"
+    ],
+    "H": [
+      "runtime/midnight/runner.mjs",
+      "runtime/midnight/loader.mjs",
+      "test/midnight_product/installed/runner.test.mjs",
+      "test/midnight_product/installed/loader.test.mjs"
+    ],
+    "authorityRead": [
+      {
+        "path": "CLAUDE.md",
+        "sha256": "a60279c81c0c5eacc3a3b6f5866d0849294bc67fa075fc6d9b319efc212d8659"
+      },
+      {
+        "path": "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+        "sha256": "ea3e6cb2982d7ff650a1c8b3be240b1c531ef7758a67eb403a4c35e8d63d7355"
+      },
+      {
+        "path": "test/midnight_product/fixtures/protocol-v1.json",
+        "sha256": "c71daa7399099b7e2c514827275492fff0bfe31cc5b1e62e99339362a8bc94ca"
+      },
+      {
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-D-E-F-H-2.json",
+        "sha256": "a1e70a10b5446068521e955c45adafd7eeb442c0e318c6755be1e10d50e1e163"
+      }
+    ],
+    "priorReviewProvenance": "REVIEW-D-E-F-H-2.json reviews source 87b2fbaf6; the dossier itself is absent from that earlier tree. Its preserved raw bytes were read from e41915b33.",
+    "contextFiles": "AGENTS.md at the pinned root refers to CLAUDE.md. No CONTEXT.md exists in the pinned repository tree or the checked ancestors /, /Users, /Users/angerman, /Users/angerman/Projects, /Users/angerman/Projects/zw3rk or the controller root.",
+    "snapshotDiscipline": "Tests and runtime were extracted by git archive from e41915b33 into the temporary directory. Its runtime/node_modules symlink uses only the immutable 661pj candidate dependency closure. No controller working source was used for execution. Later dirty controller CLI/bridge files were excluded.",
+    "excluded": [
+      "Controller OCaml/CLI changes after snapshot",
+      "Fresh compiler/package semantic acceptance",
+      "Final default Nix/native closure",
+      "Installed public CLI release qualification",
+      "Real wallet seeds/passwords/credentials",
+      "Live wallet synchronization, proof service, indexer or chain",
+      "Real proof generation and verification success",
+      "ZKIR key generation",
+      "Mainnet and cross-platform qualification"
+    ]
+  },
+  "laneVerdicts": {
+    "D": {
+      "verdict": "ACCEPT",
+      "blockers": [],
+      "qualification": "Shared network mapping is closed and all SDK wallet/keystore/provider sites consume it. Previous D correctness fixes remain intact in source and regression tests."
+    },
+    "E": {
+      "verdict": "ACCEPT",
+      "blockers": [],
+      "qualification": "Previously accepted deploy/reconcile source remains unchanged. Its provider composition now receives the mapped SDK network and preserves the public durable identity."
+    },
+    "F": {
+      "verdict": "ACCEPT",
+      "blockers": [],
+      "qualification": "Dry ledger construction consumes the shared map. Real SDK constructor/replay and wrong-network negatives pass; this does not claim a successful contract proof."
+    },
+    "H": {
+      "verdict": "ACCEPT",
+      "blockers": [],
+      "qualification": "Strict operation and scalar-kind discriminants reject before dispatch lookup. One-shot, sanitized wire output and loader source tests pass. Final installed/native closure qualification remains open."
+    },
+    "composition": {
+      "verdict": "ACCEPT",
+      "blockers": [],
+      "releaseAcceptance": false,
+      "qualification": "The pinned CLI design runs one request per runner process. The SDK global network is set for every proof/write provider construction; serial profile switches were checked. Concurrent mixed-network sessions embedded in a shared long-lived process are outside this product execution model."
+    }
+  },
+  "findings": [],
+  "closedPreviousFindings": [
+    {
+      "id": "DF-01",
+      "status": "CLOSED",
+      "references": [
+        "runtime/midnight/config.mjs:72",
+        "runtime/midnight/wallet.mjs:81",
+        "runtime/midnight/wallet.mjs:91",
+        "runtime/midnight/wallet.mjs:317",
+        "runtime/midnight/prove.mjs:58",
+        "runtime/midnight/prove.mjs:67",
+        "test/midnight_product/fixtures/protocol-v1.json"
+      ],
+      "evidence": [
+        "sdkNetworkId accepts exactly devnet -> undeployed and preprod -> preprod; unsupported values fail ENVIRONMENT. It does not mutate profile.networkId. The frozen protocol records the same map and public namespace policy.",
+        "All SDK/ledger network uses were enumerated. WalletFacade and shielded/unshielded/dust wallet configurations share the mapped config; unshielded keystore receives config.networkId; midnight-js global network is mapped before transaction preparation; the isolated proof ledger is mapped. Public data provider construction uses explicit endpoints and performs no network-ID transaction construction.",
+        "Package/profile equality checks, registry paths and records, private stores, attachments, reservation IDs, journals, status/resume checks and public proof attestations continue to use the public networkId. Existing cross-network refusal/isolation tests and the new devnet attestation test pass.",
+        "Actual pinned SDK/ledger regression tests accept mapped devnet and preprod dry constructors and replay preparation. They reject devnet or preprod SDK identity against a devnet profile mapped to undeployed.",
+        "The independent probe composes the actual createSdkProviders network selection with actual prepareSdkDeployment and createProofSession, using immutable public scalar assets and transport-only stubs. devnet/preprod/devnet/preprod all select the correct SDK singleton value, pass matching-network constructor wellFormed checks, reject the opposite ledger network, prepare dry calls, and reject proof-erased calls. Constructor checks erase only the no-proof constructor; no transaction is submitted."
+      ]
+    },
+    {
+      "id": "H-03",
+      "status": "CLOSED",
+      "references": [
+        "runtime/midnight/runner.mjs:59",
+        "runtime/midnight/runner.mjs:63",
+        "runtime/midnight/runner.mjs:71",
+        "runtime/midnight/runner.mjs:81",
+        "runtime/midnight/runner.mjs:93",
+        "runtime/midnight/runner.mjs:138"
+      ],
+      "evidence": [
+        "typeof operation === string now precedes Object.hasOwn and every per-operation mandatory check. Typed arguments must be non-array objects with exact string kind before payload-field lookup.",
+        "The independent bridge matrix passes seven canonical operation names and four scalar kinds. It rejects 42 malformed operation variants, ten missing required operation fields, and 20 malformed kind values as MIDNIGHT-PRODUCT-INPUT. All 42 malformed operations also reject through actual dispatch before profile/provider resolution.",
+        "The 11 H tests pass with no skips, covering duplicate/escaped/nested JSON keys, input limit and malformed shapes, invalid UTF-8, raw argumentsFile refusal, expired deadlines, sanitized single-result output, timer exit, SIGTERM, immutable assets and relocated loader behavior.",
+        "The codec downstream uses an exact scalar-kind allowlist and strict value.kind comparison. No analogous coercive operation/scalar-kind dispatch remains on the reviewed wire path."
+      ]
+    },
+    {
+      "id": "D-01 through D-05",
+      "status": "REMAIN CLOSED",
+      "evidence": "Source is unchanged beyond network selection. Fresh full runtime tests cover actual facade acknowledgement IDs, unsupported proof transports before secrets, real native locks and crash release, separate sync/transaction budgets, and serializer format/revision."
+    },
+    {
+      "id": "EF-01 and EF-02",
+      "status": "REMAIN CLOSED",
+      "evidence": "Fresh F/E and loader tests cover first attachment, encrypted bootstrap/restart, pending/lost-ack barriers, account and deployed-key mismatches, and exact bound asset copies after source replacement/removal. New changes do not alter these state or snapshot paths."
+    },
+    {
+      "id": "H-01 and H-02",
+      "status": "SOURCE INTEGRATION REMAINS CLOSED; FINAL INSTALLED GATE OPEN",
+      "evidence": "One-shot/loader regression tests pass against the new source. The earlier review actual SDK singleton and loopback polling cleanup evidence remains applicable to unchanged cleanup/resolver code. That loopback polling probe was not repeated in this pass, and no final closure was built."
+    }
+  ],
+  "criticalInvariants": [
+    "Journal/recovery data and official signed serialization remain durable before the submitting boundary. Unknown, pending and partial outcomes retain reservations; complete success is required for state commit. Resume remains observe/reconcile only and cannot resubmit.",
+    "Private state keeps revision and operation commit markers together; tests confirm idempotent application, account/network isolation, crash recovery and refusal to overwrite signing authority.",
+    "Checked executor and proving assets retain their bound snapshots; provider construction receives those same assets. Network mapping neither rereads mutable artifact paths nor weakens bundle/profile comparisons.",
+    "Proof verification still requires real ledger Proof objects and matching proof-erased transaction identity, then verifies the original proof-bearing call with contract/native proof verification enabled. Only the no-proof constructor is erased to seed isolated state.",
+    "Dry proof scenarios remain isolated. Their private material is stored through the encrypted SDK evidence store; public records contain the public network label, package identity, circuit/count metadata and an opaque evidence reference. No application-state commit is added.",
+    "Successful and failed runner replies retain the frozen envelope, stable error codes and sanitized one-shot output. Nonstring operations never reach provider loading."
+  ],
+  "verification": [
+    {
+      "command": [
+        "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+        "--test",
+        "--test-concurrency=1",
+        "test/midnight_product/runtime/bootstrap.test.mjs",
+        "test/midnight_product/runtime/crash.test.mjs",
+        "test/midnight_product/runtime/lock.test.mjs",
+        "test/midnight_product/runtime/network.test.mjs",
+        "test/midnight_product/runtime/providers.test.mjs",
+        "test/midnight_product/runtime/review-regressions.test.mjs",
+        "test/midnight_product/runtime/runtime.test.mjs",
+        "test/midnight_product/runtime/sdk-identifiers.test.mjs",
+        "test/midnight_product/runtime/sdk-private.test.mjs",
+        "test/midnight_product/runtime/sdk-wallet.test.mjs",
+        "test/midnight_product/runtime/witnesses.test.mjs"
+      ],
+      "environment": {
+        "PATH": "/usr/bin:/bin",
+        "CABOL_TEST_SDK_ROOT": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules",
+        "CABOL_MIDNIGHT_SDK_ROOT": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight"
+      },
+      "timeoutSeconds": 150,
+      "exitCode": 0,
+      "durationSeconds": 88.00449012499303,
+      "cwd": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-review-defh3-7_26cnzc",
+      "environmentMode": "Only the listed environment variables; no inherited environment.",
+      "timeoutMechanism": "Python parent process watchdog sends SIGKILL to its own new process group at the stated bound; cancelled on normal exit.",
+      "description": "All runtime test files: network mapping, synthetic wallet adapter, actual facade identifiers, actual encrypted SDK store/bootstrap, crash boundaries, locks, reservation/CAS/idempotence and redaction.",
+      "outcome": "PASS",
+      "tests": 56,
+      "failures": 0,
+      "skips": 0
+    },
+    {
+      "command": [
+        "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+        "--test",
+        "--test-concurrency=1",
+        "test/midnight_product/contract-ops/operations.test.mjs",
+        "test/midnight_product/contract-ops/package-boundary.test.mjs",
+        "test/midnight_product/contract-ops/sdk-offline.test.mjs"
+      ],
+      "environment": {
+        "PATH": "/usr/bin:/bin",
+        "CABOL_TEST_SDK_ROOT": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules",
+        "CABOL_MIDNIGHT_SDK_ROOT": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+        "CABOL_TEST_RUNTIME_ROOT": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+        "CABOL_TEST_DEPLOY_FIXTURE": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg",
+        "CABOL_MIDNIGHT_SCALAR_BUNDLE": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-pkg",
+        "CABOL_MIDNIGHT_SCALAR_ASSETS": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-zkconfig",
+        "CABOL_MIDNIGHT_BOARD_BUNDLE": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg"
+      },
+      "timeoutSeconds": 120,
+      "exitCode": 0,
+      "durationSeconds": 71.33045058324933,
+      "cwd": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-review-defh3-7_26cnzc",
+      "environmentMode": "Only the listed environment variables; no inherited environment.",
+      "timeoutMechanism": "Python parent process watchdog sends SIGKILL to its own new process group at the stated bound; cancelled on normal exit.",
+      "description": "All F test files: actual SDK offline devnet/preprod constructor/replay, wrong networks, proof-erasure rejection, immutable bound assets, external attachment/recovery, lossless public reads and isolated private proof evidence.",
+      "outcome": "PASS",
+      "tests": 48,
+      "failures": 0,
+      "skips": 0
+    },
+    {
+      "command": [
+        "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+        "--test",
+        "--test-concurrency=1",
+        "test/midnight_product/deploy/deploy.test.mjs",
+        "test/midnight_product/deploy/sdk-prepare.test.mjs",
+        "test/midnight_product/installed/loader.test.mjs",
+        "test/midnight_product/installed/runner.test.mjs"
+      ],
+      "environment": {
+        "PATH": "/usr/bin:/bin",
+        "CABOL_TEST_SDK_ROOT": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules",
+        "CABOL_MIDNIGHT_SDK_ROOT": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+        "CABOL_TEST_RUNTIME_ROOT": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+        "CABOL_TEST_DEPLOY_FIXTURE": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg",
+        "CABOL_MIDNIGHT_SCALAR_BUNDLE": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-pkg",
+        "CABOL_MIDNIGHT_SCALAR_ASSETS": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-zkconfig",
+        "CABOL_MIDNIGHT_BOARD_BUNDLE": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg"
+      },
+      "timeoutSeconds": 100,
+      "exitCode": 0,
+      "durationSeconds": 72.64674604125321,
+      "cwd": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-review-defh3-7_26cnzc",
+      "environmentMode": "Only the listed environment variables; no inherited environment.",
+      "timeoutMechanism": "Python parent process watchdog sends SIGKILL to its own new process group at the stated bound; cancelled on normal exit.",
+      "description": "23 E deployment tests plus 11 H loader/runner tests: offline real SDK preparation, recovery/signing authority, network refusal, bound bytes, strict wire input and one-shot cleanup.",
+      "outcome": "PASS",
+      "tests": 34,
+      "failures": 0,
+      "skips": 0
+    },
+    {
+      "command": [
+        "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+        "review-composition-probe.mjs"
+      ],
+      "environment": {
+        "PATH": "/usr/bin:/bin",
+        "CABOL_MIDNIGHT_SCALAR_BUNDLE": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-pkg",
+        "CABOL_MIDNIGHT_SCALAR_ASSETS": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-zkconfig"
+      },
+      "timeoutSeconds": 60,
+      "exitCode": 0,
+      "durationSeconds": 6.451551792211831,
+      "cwd": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-review-defh3-7_26cnzc",
+      "environmentMode": "Only the listed environment variables; no inherited environment.",
+      "timeoutMechanism": "Python parent process watchdog sends SIGKILL to its own new process group at the stated bound; cancelled on normal exit.",
+      "description": "Independent composed mapping/bridge probe; source is retained verbatim below.",
+      "outcome": "PASS"
+    }
+  ],
+  "testTotals": {
+    "tests": 138,
+    "passed": 138,
+    "failed": 0,
+    "skipped": 0,
+    "runtime": 56,
+    "contractOps": 48,
+    "deploy": 23,
+    "installedSourceTests": 11,
+    "note": "These are the exact selected-file counts in this independent run. The task mentioned an author runtime count of 69; ABI tests outside this delta scope were not included here."
+  },
+  "independentProbe": {
+    "actualSdkTransitions": 4,
+    "wirePositiveCases": 11,
+    "wireNegativeCases": 72,
+    "malformedDispatchCases": 42,
+    "proofOrChainRequests": 0,
+    "method": "Real network singleton, contract SDK and ledger; synthetic zero public wallet keys; previously generated public scalar key/IR bytes copied into an immutable provider; proof and indexer transports stubbed to prevent service use. The missing asset-root path ensures preparation consumes the supplied provider."
+  },
+  "processObservations": [
+    {
+      "id": "PROCESS-OFFLINE-FORMATTER",
+      "severity": "Nonblocking process deviation",
+      "provenance": "Controller task disclosure, not independently observed network telemetry",
+      "observation": "The D author invoked a formatter that fetched Prettier 3.6.2 despite the offline constraint. The controller reports this was acknowledged and stopped.",
+      "assessment": "This should remain in the record as an offline-workflow violation. It does not by itself establish a source correctness defect or credential exposure. This reviewer performed no formatter/package fetch, provider dispatch or external service request. No inference about credentials or fetched content is made."
+    }
+  ],
+  "limits": [
+    "Source ACCEPT is not release acceptance, deployed-contract safety certification, or a proof of all possible executions. The final default Nix/native closure and installed public CLI gates remain unqualified by this review.",
+    "The 661pj runtime supplies cached SDK/native dependencies and predates final source assembly. The new source was tested from a pinned temporary snapshot against that closure, not from a freshly built final installation.",
+    "Public legacy board/scalar fixtures and explicit trusted descriptors isolate the SDK/runtime seams. This pass did not establish fresh compilation or OCaml semantic acceptance of those fixtures.",
+    "No real wallet secrets, funded wallet synchronization/balancing, proof-server request, successful contract proof, chain submission, live indexer outcome or devnet/preprod product cycle was used. Synthetic passwords/state are used only by existing encrypted-store tests.",
+    "Actual SDK constructors may create ephemeral synthetic maintenance authority as part of offline transaction preparation; no wallet key provisioning or ZKIR/proving-key generation was performed.",
+    "No heavyweight build, Nix invocation, package installation, performance optimization, subagent or model-provider dispatch occurred. Reported timings are evidence of bounded completion, not performance findings.",
+    "Privacy/recovery tests combine real encrypted/native components with synthetic transaction/provider seams. They do not simulate power loss or prove live complete/partial chain outcomes.",
+    "Other controller working-tree changes observed after extraction are outside this pinned-snapshot verdict. Only this JSON dossier is written into the repository."
+  ],
+  "reviewSafety": {
+    "authorizedRepositoryWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-D-E-F-H-3.json",
+    "sourceEdits": false,
+    "testEdits": false,
+    "temporarySnapshotAndProbeFiles": true,
+    "additionalAgents": false,
+    "modelProviderDispatches": false,
+    "externalNetworkUse": false,
+    "commits": false,
+    "pushes": false
+  },
+  "rawTestOutputs": {
+    "runtime": "✔ bootstrap initializes once under concurrent access, clones recovery, and leaves application state uncommitted (878.356166ms)\n✔ bootstrap authentication and initializer failures do not persist recovery or change revision (622.348625ms)\n✔ optional registry lookup distinguishes absent records from corrupt schema and IO failures (204.933375ms)\n✔ attached registry bindings are immutable across account and binding changes; deployed bytes stay unchanged (1007.323ms)\n✔ encrypted bootstrap survives process death and wrong-password retry cannot overwrite it (16081.981917ms)\n✔ SIGKILL at prepared preserves the operation and safe resume (2107.585333ms)\n✔ SIGKILL at signed preserves the operation and safe resume (1726.812667ms)\n✔ SIGKILL at submitting preserves the operation and safe resume (1708.711917ms)\n✔ SIGKILL at pending preserves the operation and safe resume (2550.486083ms)\n✔ SIGKILL at unknown preserves the operation and safe resume (1508.914917ms)\n✔ SIGKILL at confirmed-success preserves the operation and safe resume (1961.603416ms)\n✔ SIGKILL at confirmed-failure preserves the operation and safe resume (1804.969791ms)\n✔ SIGKILL at reconciled preserves the operation and safe resume (1323.756583ms)\n✔ dead process lock owner cannot leave a permanent write lock (505.473875ms)\n✔ D-03 stale legacy tickets with reused live PID cannot block kernel lock ownership (429.596625ms)\n✔ D-03 a genuine live owner is never stolen, and release preserves the lock inode (838.161334ms)\n✔ D-03 canonical aliases contend, callback failure unlocks, and symlink lockfiles reject (600.330625ms)\n✔ D-03 four separate processes grant only one durable wallet reservation (1109.639417ms)\n✔ SDK network mapping is closed and preserves public profile identity (10.345375ms)\n✔ SDK provider network selection uses ledger identity without changing profile or registry labels (553.271583ms)\n✔ real pinned ledger accepts mapped local network and rejects the public devnet label against local state (493.472667ms)\n✔ profile explicit invalid is fatal, network mismatch and unresolved wallet refs rejected (113.118666ms)\n✔ wallet adapter closes after sync timeout and does not expose raw provider errors (33.400542ms)\n✔ registry isolates networks and strips unknown private receipt fields (319.488459ms)\n✔ public reads create no wallet/proof provider and explicit token kinds fail closed (3.119875ms)\n✔ bundle cache copies exactly validated bytes, detects tampering and rejects path escapes (716.254208ms)\n✔ wallet adapter exposes only public account and bounded provider methods (5.957ms)\n✔ bundle cache returns a physical root for canonical and symlinked state directories (711.14675ms)\n✔ checked proof providers use immutable supplied assets without importing a path provider (131.243875ms)\n✔ explicit malformed proof asset providers fail closed without path fallback (2.87675ms)\n✔ D-02 unsupported wallet proof transport fails before seed, credentials, or SDK access (4.872084ms)\n✔ D-04 fast sync does not shorten the transaction TTL, even after sync budget passes (223.857209ms)\n✔ D-04 wallet sync timeout still closes the wallet within the shorter sync budget (1004.665542ms)\n✔ D-05 exact serializer format is part of profile validation (0.669625ms)\n✔ D-02 proof-only providers retain supported credentials without initializing a wallet (85.262625ms)\n✔ profile serializer revision defaults to the released pin and rejects explicit contradictions (2.443667ms)\n✔ profile environment precedence preserves canonical and legacy overrides before installed default (56.456167ms)\n✔ durable reservation blocks another process-shaped invocation and pending release (1260.283417ms)\n✔ private state CAS is atomic and operation application is idempotent (474.761083ms)\n✔ send timeout retains barrier, restart reconciliation commits once and never sends (1550.453416ms)\n✔ local rejection contacts no prover, and partial success retains reservations (1400.138292ms)\n✔ redaction never forwards arbitrary provider diagnostics (0.805875ms)\n✔ parallel reservations allow exactly one writer (241.626584ms)\n✔ success-save interruption remains reserved and repeated resume repairs the hook (1059.202209ms)\n✔ mismatched chain identity never commits private state (434.1355ms)\n✔ D-01 actual facade 1-identifier acknowledgement reaches normal reconciliation (23170.18775ms)\n✔ D-01 actual facade 2-identifier acknowledgement reaches normal reconciliation (665.761708ms)\n✔ D-01 unrelated acknowledgement preserves reservations and never commits state (625.803125ms)\n✔ real pinned SDK encrypts state/recovery and rejects a wrong password across reopen (8032.440166ms)\n✔ real adapter follows pinned SDK facade construction and balance/sync kinds on preprod (58.9625ms)\n✔ real adapter follows pinned SDK facade construction and balance/sync kinds on devnet (11.230833ms)\n✔ no witnesses needs no config and no secret provisioning (11.106792ms)\n✔ explicit declarative initialization and result copied with correct bytes (24.890458ms)\n✔ missing mapping, extra names, wrong bytes and async module are rejected without mutation (3.897959ms)\n✔ synchronous computed callbacks validate arguments and executor unit results (2.549209ms)\n✔ a returned rejected Promise is rejected and cannot leak through unhandled rejection (2.373917ms)\nℹ tests 56\nℹ suites 0\nℹ pass 56\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 86793.583041\n",
+    "contract-ops": "✔ scalar call preserves all scalar types, commits only after success, and reuses saved identity (1496.831667ms)\n✔ call failure does not commit private state (593.878ms)\n✔ call pending does not commit private state (1238.109792ms)\n✔ call partial does not commit private state (2943.356042ms)\n✔ reject unknown before private providers (422.470583ms)\n✔ reject pure before private providers (264.885792ms)\n✔ reject witness-runtime before private providers (259.454625ms)\n✔ reject unsupported before private providers (229.311292ms)\n✔ reject count before private providers (75.125291ms)\n✔ reject type before private providers (13.937209ms)\n✔ reject raw-string before private providers (10.174833ms)\n✔ reject network before private providers (13.66425ms)\n✔ reject digest before private providers (128.116792ms)\n✔ reject keys before private providers (24.816625ms)\n✔ reject missing-package before private providers (101.689791ms)\n✔ read returns complete typed public ledger and describe is offline without profile (225.160416ms)\n✔ deployed verifier check uses exact emitted names and public SDK check (43.303458ms)\n✔ dry proof records opaque public evidence and encrypted input/proofs; application state is untouched (172.4755ms)\n✔ dry empty cannot attest success (29.768ms)\n✔ dry no-calls cannot attest success (32.591959ms)\n✔ dry replay cannot attest success (95.2655ms)\n✔ dry proof cannot attest success (91.765208ms)\n✔ dry verification cannot attest success (90.170584ms)\n✔ state-changing real witness is isolated and its actual replay state remains encrypted (146.499542ms)\n✔ only an isolated constructor with one deploy and zero proof-bearing actions may erase proofs (1.117334ms)\n✔ ambiguous emitted aliases are refused before wallet even with an injected loader (80.478334ms)\n✔ a different wallet account cannot open the saved contract private store (62.185583ms)\n✔ public read excludes working, linkage and witness declarations even if a decoder exposes them (36.931084ms)\n✔ external scalar attaches after identity check, commits only on chain success and reconnects later (2242.536292ms)\n✔ external mismatched-key rejects before wallet and attachment (25.865291ms)\n✔ external missing-witness-config rejects before wallet and attachment (27.216292ms)\n✔ explicit witness bootstrap survives local rejection without changing application state (1341.312292ms)\n✔ attached pending preserves bootstrap, blocks writes and reconciles exactly once (761.22125ms)\n✔ attached lost-ack preserves bootstrap, blocks writes and reconciles exactly once (684.217875ms)\n✔ attachment survives interruption before bootstrap and does not overwrite a different account (452.626708ms)\n✔ interruption after encrypted bootstrap reuses the configured secret without advancing application revision (930.428792ms)\n✔ concurrent external first use selects one durable account binding and one bootstrap (765.708458ms)\n✔ a corrupt registry record is not mistaken for an absent external binding (161.382042ms)\n✔ dry proof attestation retains the public devnet profile label (478.711417ms)\n✔ bound valid package describes without profile, wallet or network (263.313791ms)\n✔ real checked loader rejects tamper before wallet (165.253584ms)\n✔ real checked loader rejects missing-key before wallet (138.869958ms)\n✔ real checked loader rejects schema before wallet (185.69175ms)\n✔ deployed identity and SDK asset reads use the loaded byte snapshot after source replacement (5049.809042ms)\n✔ real pinned SDK constructs an isolated ledger and prepares a scalar call without private providers (29956.563166ms)\n✔ real board SDK replay rejects vacant clear, occupied post and wrong secret; accepts post and owner clear (8332.454708ms)\n✔ real scalar SDK preparation uses a checked snapshot after original executor and assets are removed (2958.668042ms)\n✔ real SDK dry constructors and replay map devnet to undeployed, preserve preprod and reject a mismatched network (2717.918459ms)\nℹ tests 48\nℹ suites 0\nℹ pass 48\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 70471.272583\n",
+    "deploy-installed": "✔ deployment persists before send and registers complete success; status is public-only (6032.239125ms)\n✔ reject tamper before wallet and witnesses (619.873167ms)\n✔ reject missing-key before wallet and witnesses (600.366417ms)\n✔ reject pure before wallet and witnesses (7.442167ms)\n✔ reject network before wallet and witnesses (415.163583ms)\n✔ reject profile before wallet and witnesses (236.331625ms)\n✔ chain failure retains correct result and barriers (3463.393417ms)\n✔ chain pending retains correct result and barriers (1465.104417ms)\n✔ chain partial retains correct result and barriers (1799.234166ms)\n✔ insufficient DUST aborts before send and closes wallet with a redacted error (1024.986875ms)\n✔ lost acknowledgement resumes from cached recovery after original deletion, never resends (2241.148084ms)\n✔ interruption before registry save resumes idempotently (5628.907583ms)\n✔ interruption after registry save resumes idempotently (2962.076042ms)\n✔ pinned SDK preparation uses initializer, verifier assets and private constructor output (0.950666ms)\n✔ a missing or expired transaction stays unknown across bounded resumes (3757.567125ms)\n✔ partial outcome cannot commit state or signing authority on repeated resume (3590.616167ms)\n✔ resume refuses another network before public or private providers (2199.375959ms)\n✔ conflicting stored signing authority is never overwritten (4667.039583ms)\n✔ interrupted unsent preparation is cancelled by resume without submit or observation (1111.340583ms)\n✔ resume releases a reconciled journal barrier left by an interrupted release (1164.527666ms)\n✔ deployment uses supplied bound proof assets without a path provider (2438.691291ms)\n✔ deployment rejects malformed bound proof assets without a path provider (305.756625ms)\n✔ pinned SDK prepares a legacy public board fixture offline with synthetic keys (11430.309208ms)\n✔ checked snapshot loads outside checkout and supports relocated checked descriptor (814.638583ms)\n✔ tamper, descriptor mismatch, traversal and internal symlink fail before import (550.758542ms)\n✔ bound proving assets retain verified bytes after mutation and return isolated copies (491.022959ms)\n✔ strict wire parser accepts scalar types and rejects malformed/duplicate/unknown shapes (154.754625ms)\n✔ UUID utility works outside checkout without SDK or state/profile (1309.277917ms)\n✔ operation and scalar kind are exact strings before operation-specific checks (2.065458ms)\n✔ malformed request emits exactly one redacted result (1111.257417ms)\n✔ invalid UTF-8 is an input error (756.904584ms)\n✔ expired deadline runs before providers or imports (667.224458ms)\n✔ one-shot flush exits despite live timer; errors redact arbitrary values (2511.344625ms)\n✔ SIGTERM while input is open terminates only owned child (992.007917ms)\nℹ tests 34\nℹ suites 0\nℹ pass 34\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 71516.071041\n",
+    "composition": "{\"actualSdkComposition\":[{\"publicNetwork\":\"devnet\",\"mapped\":\"undeployed\",\"deploymentAccepted\":true,\"wrongNetworkRejected\":true,\"dryReplayPrepared\":true,\"proofErasedCallRejected\":true},{\"publicNetwork\":\"preprod\",\"mapped\":\"preprod\",\"deploymentAccepted\":true,\"wrongNetworkRejected\":true,\"dryReplayPrepared\":true,\"proofErasedCallRejected\":true},{\"publicNetwork\":\"devnet\",\"mapped\":\"undeployed\",\"deploymentAccepted\":true,\"wrongNetworkRejected\":true,\"dryReplayPrepared\":true,\"proofErasedCallRejected\":true},{\"publicNetwork\":\"preprod\",\"mapped\":\"preprod\",\"deploymentAccepted\":true,\"wrongNetworkRejected\":true,\"dryReplayPrepared\":true,\"proofErasedCallRejected\":true}]}\n{\"strictBridgeMatrix\":{\"positive\":11,\"negative\":72,\"malformedDispatches\":42,\"providerAccess\":\"none\"}}\n"
+  },
+  "rawIndependentProbeSource": "import assert from 'node:assert/strict';\nimport { registerHooks } from 'node:module';\nimport { readFile } from 'node:fs/promises';\nimport { join } from 'node:path';\nimport { pathToFileURL } from 'node:url';\nimport { installRuntimeResolver } from './runtime/midnight/loader.mjs';\nimport { createSdkProviders } from './runtime/midnight/wallet.mjs';\nimport { prepareSdkDeployment } from './runtime/midnight/deploy.mjs';\nimport { createProofSession, assertProofConstructor } from './runtime/midnight/prove.mjs';\nimport { loadAbi } from './runtime/midnight/abi.mjs';\nimport { checkedCall } from './runtime/midnight/call.mjs';\nimport { parseRequest, dispatch } from './runtime/midnight/runner.mjs';\ninstallRuntimeResolver();\nconst hook = registerHooks({ resolve(specifier, context, next) {\n if (specifier.startsWith('@midnight-ntwrk/')) return next(specifier, { ...context, parentURL:new URL('./runtime/midnight/loader.mjs',import.meta.url).href });\n return next(specifier,context);\n} });\nconst ledger = await import('@midnight-ntwrk/ledger-v8');\nconst network = await import('@midnight-ntwrk/midnight-js-network-id');\nconst { NodeZkConfigProvider } = await import('@midnight-ntwrk/midnight-js-node-zk-config-provider');\nconst profileBase = JSON.parse(await readFile('./test/midnight_product/fixtures/protocol-v1.json')).profile;\nconst bundle = process.env.CABOL_MIDNIGHT_SCALAR_BUNDLE, assets = process.env.CABOL_MIDNIGHT_SCALAR_ASSETS;\nconst loaded = { root: '/deliberately-unavailable-after-binding', abi: await loadAbi({ path: join(bundle, 'contract.midnight-abi.json') }), module: await import(pathToFileURL(join(bundle, 'contract/index.js'))), circuits: [{ compactName: 'set_counter', class: 'provable' }] };\nconst pathProvider = new NodeZkConfigProvider(assets);\nconst bound = new Map(await Promise.all(['getVerifierKey','getProverKey','getZKIR'].map(async (key) => [key, await pathProvider[key]('set_counter')])));\nconst zkConfigProvider = Object.freeze(Object.fromEntries([...bound].map(([key, value]) => [key, async (name) => { assert.equal(name, 'set_counter'); return value.slice(); }])));\nconst transportStubs = {\n '@midnight-ntwrk/midnight-js-http-client-proof-provider': { httpClientProofProvider: () => ({ proveTx() { assert.fail('no proof service permitted'); } }) },\n '@midnight-ntwrk/midnight-js-indexer-public-data-provider': { indexerPublicDataProvider: () => ({}) },\n ws: { WebSocket: class {} },\n};\nconst importModule = (name) => Object.hasOwn(transportStubs, name) ? transportStubs[name] : import(name);\nconst walletContext = { walletProvider: { getCoinPublicKey: () => '00'.repeat(32), getEncryptionPublicKey: () => '00'.repeat(32) }, midnightProvider: {} };\nconst results = [];\nfor (const publicNetwork of ['devnet','preprod','devnet','preprod']) {\n const mapped = publicNetwork === 'devnet' ? 'undeployed' : 'preprod';\n const other = publicNetwork === 'devnet' ? 'preprod' : 'undeployed';\n const profile = { ...structuredClone(profileBase), networkId: publicNetwork };\n const providers = await createSdkProviders({ profile, zkConfigProvider, walletContext, deadlineEpochMs: Date.now()+15000, importModule });\n assert.equal(network.getNetworkId(), mapped);\n const prepared = await prepareSdkDeployment({ loaded, witnesses: {}, initialPrivateState: {}, providers });\n assertProofConstructor({ transaction: prepared.transaction, ContractDeploy: ledger.ContractDeploy });\n const strictness = new ledger.WellFormedStrictness();\n strictness.enforceBalancing = false; strictness.verifySignatures = false;\n strictness.verifyContractProofs = true; strictness.verifyNativeProofs = true; strictness.enforceLimits = true;\n assert.doesNotThrow(() => prepared.transaction.eraseProofs().wellFormed(ledger.LedgerState.blank(mapped), strictness, new Date()));\n assert.throws(() => prepared.transaction.eraseProofs().wellFormed(ledger.LedgerState.blank(other), strictness, new Date()), /invalid network ID/);\n const session = await createProofSession({ loaded, witnesses: {}, initialPrivateState: {}, providers, profile });\n const invocation = checkedCall({ loaded, entrypoint: 'SET-COUNTER', arguments: [{ kind:'uint', decimal:'17' }] });\n const call = await session.prepare(invocation);\n await assert.rejects(session.accept({ prepared: call, transaction: call.private.unprovenTx.eraseProofs() }), { code:'MIDNIGHT-PRODUCT-REJECT' });\n assert.equal(profile.networkId, publicNetwork);\n results.push({ publicNetwork, mapped, deploymentAccepted:true, wrongNetworkRejected:true, dryReplayPrepared:true, proofErasedCallRejected:true });\n}\nconsole.log(JSON.stringify({ actualSdkComposition:results }));\nconst operations = ['deploy','call','read','describe','prove','transaction-status','transaction-resume'];\nconst base = { format:'cabol-midnight-product-request', version:1, stateDirectory:'/tmp/review-no-state', deadlineEpochMs:Date.now()+10000, validatedBundle:{}, entrypoint:'SET-COUNTER', operationId:'review-id' };\nlet positive=0, negative=0;\nconst inputError = (error) => error.code === 'MIDNIGHT-PRODUCT-INPUT';\nfor (const operation of operations) {\n assert.equal(parseRequest(JSON.stringify({ ...base, operation })).operation, operation);positive++;\n for (const invalid of [[operation], [[operation]], {}, null, false, 1]) {\n  const value = { ...base, operation:invalid };\n  assert.throws(() => parseRequest(JSON.stringify(value)), inputError);\n  await assert.rejects(dispatch(value), inputError);negative++;\n }\n}\nfor (const operation of ['deploy','call','transaction-status','transaction-resume']) {\n const value = { ...base, operation };delete value.operationId;\n assert.throws(() => parseRequest(JSON.stringify(value)), inputError);negative++;\n}\nfor (const operation of ['deploy','call','read','describe','prove']) {\n const value = { ...base, operation };delete value.validatedBundle;\n assert.throws(() => parseRequest(JSON.stringify(value)), inputError);negative++;\n}\n{ const value = { ...base, operation:'call' };delete value.entrypoint;assert.throws(() => parseRequest(JSON.stringify(value)), inputError);negative++; }\nfor (const [kind, payload] of [['uint',{decimal:'42'}], ['field',{decimal:'42'}], ['bytes',{hex:'00'}], ['boolean',{value:true}]]) {\n assert.equal(parseRequest(JSON.stringify({...base,operation:'call',arguments:[{kind,...payload}]})).arguments[0].kind,kind);positive++;\n for (const invalid of [[kind],null,false,1,{}]) {assert.throws(() => parseRequest(JSON.stringify({...base,operation:'call',arguments:[{kind:invalid,...payload}]})),inputError);negative++;}\n}\nconsole.log(JSON.stringify({ strictBridgeMatrix:{positive,negative,malformedDispatches:42,providerAccess:'none'} }));\n\nhook.deregister();\n"
+}

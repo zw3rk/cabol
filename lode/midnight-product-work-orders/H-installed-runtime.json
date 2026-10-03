@@ -1,0 +1,39 @@
+{
+  "format": "cabol-midnight-product-work-order", "version": 1, "lane": "H",
+  "task": "Assemble the installed Node runtime, checked loader, one-shot bridge and pinned Nix closure",
+  "provider": "gpt-6-astra", "reasoning": "high",
+  "taskWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-installed-20261003",
+  "taskBranch": "midnight/product-installed-20261003",
+  "readFirst": ["CLAUDE.md", "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md", "test/midnight_product/fixtures/protocol-v1.json", "runtime/midnight/abi.mjs", "runtime/midnight/config.mjs", "runtime/midnight/deploy.mjs", "src/midnight/direct_package_check.mli"],
+  "writeOnly": ["runtime/midnight/runner.mjs", "runtime/midnight/loader.mjs", "runtime/midnight/package.json", "runtime/midnight/package-lock.json", "nix/midnight-runtime.nix", "scripts/test/midnight_product_installed*", "test/midnight_product/installed/"],
+  "doNotWrite": ["OCaml CLI/backend/checker", "shared Makefile/flake/dune", "D foundation", "E deployment", "F call/read/prove/describe", "legacy tests and goldens"],
+  "dependencies": {
+    "B": "Only frozen validated-bundle descriptor from authoritative offline OCaml checker. Node verifies bound physical paths, exact bytes/digests before import; do not create independent semantic acceptance policy.",
+    "C": "loadAbi({abi}) returns frozen normalized {raw,entries,witnessCallbacks,storage}.",
+    "D": "Current foundation exported APIs; transaction ID/deadline/lock/profile/prover credential review remediation is pending. Do not edit D.",
+    "E": "Integrated deploy({validatedBundle,profile,network?,stateDirectory,deadlineEpochMs,witnessConfigPath?,operationId?}); transactionStatus/transactionResume same profile/state/deadline + operationId. Return public {operationId,phase,status,exitCode,address/receipt}. Inspect exact APIs.",
+    "F": "Not started. Runner may use operation-scoped dynamic imports of future call/read/prove/describe modules and pin callable interface with root early. Avoid importing write SDK dependencies for offline/UUID paths."
+  },
+  "acceptance": [
+    "Implement loadCheckedContract({validatedBundle}) -> {module,abi,root,packageDigest,circuits}, only import after rechecking bound canonical files/digests and descriptor identity. Generated module exports Contract, ledger, pureCircuits, contractReferenceLocations; initialState is Contract method.",
+    "Force one installed compact-runtime 0.16.0 module instance for generated contracts and all SDK libraries despite compact-js 2.5.0 nested 0.15.0 requirements. Use explicit lock overrides and Node24 registerHooks with installed-root resolver if necessary; no NODE_PATH/manual spike links.",
+    "Pin Node24, compact-runtime0.16.0, compact-js2.5.0, MidnightJS4.0.4, ledger-v8 8.1.2, wallet facade3.0.0 and all directly imported dependency versions. Native/WASM closure must work from outside checkout.",
+    "Install through Nix runtime derivation with deterministic lockfile; root owns flake integration and OCaml executable wrapping. Report exact wrapper/runtime-root/tool-profile environment needed.",
+    "Runner takes one bounded JSON stdin request, emits one versioned JSON stdout result and sanitized stderr, redacts errors through D. Strict request shape/duplicates/unknown fields/operation checks, deadline applies before providers.",
+    "Provide --new-operation-id utility using node:crypto randomUUID, UUID newline only, no SDK or secret/provider startup. Root calls it and reports operation ID before writes so timeout has recovery handle.",
+    "Flush stdout completion then explicitly exit one-shot process so pinned SDK indexer subscriptions cannot poll after deadline/return; A owns group cleanup. Include actual pinned SDK HTTP polling fixture verifying process exit/owned cleanup, no unrelated signals.",
+    "Tests include malformed protocol, stdout capture, outside checkout, spaces/metacharacters paths, relocation/tamper/internal symlink/descriptor mismatch, signal/deadline cleanup, single runtime instance. No raw secrets/provider values in test output.",
+    "No chain transactions, wallet seed access, proof requests or native keygen in this initial bounded slice; installed mock/real offline SDK preparation may run with public fixtures. Live acceptance scheduled later by controller."
+  ],
+  "execution": [
+    "Read installed prepared SDK only for API inspection at original build/midnight-testnet-spike/dapp/node_modules. It contains two compact-runtime copies and is NOT accepted as coherent installed closure.",
+    "Prefer Nix provisioning; package-lock generation using Nix-provided npm permitted without bare package installation. Discuss npmDepsHash/build scheduling with root. Heavy Nix builds serialize under root scheduling; report need first.",
+    "Minimal child environment, bounded jobs, meaningful commits, no push/trailers, no further agents/provider dispatch. Author never own independent reviewer."
+  ],
+  "taskBaseCommit": "52d1eee7e9cd5a360e75f5170404917bfb54516c",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
+}

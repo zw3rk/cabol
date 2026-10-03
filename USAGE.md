@@ -46,6 +46,198 @@ cabol compile --no-optimize contract.cabol
 
 ## Subcommands
 
+### Midnight product commands
+
+These commands use a source with `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`.
+The direct backend is the default. The interface below is implemented;
+installed-package and fresh live acceptance remain pending. Build the product
+with `make build-midnight-product`; its output is
+`build/midnight-product-cabol/bin/cabol`. The equivalent Nix entry points are
+`nix build .#cabol` and `nix run .#cabol -- --help`. The
+[bulletin-board walkthrough](lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html)
+retains its earlier manual recipe until those gates pass. Its
+[evidence report](lode/critical-review/midnight-g5-preprod-direct-2026-10-02/REPORT.html)
+records the historical run.
+
+```text
+cabol check SOURCE.cabol [-I DIR] [--json]
+cabol compile SOURCE.cabol -o BUNDLE [--profile PROFILE.json] [--json]
+cabol check BUNDLE [--json]
+cabol check BUNDLE --prove SCENARIOS.json [--witness-config WITNESSES.json]
+cabol deploy BUNDLE [--witness-config WITNESSES.json] [--json]
+cabol contract ADDRESS --describe [--package BUNDLE]
+cabol contract ADDRESS --read [--package BUNDLE]
+cabol contract ADDRESS ENTRYPOINT [ARGS...] [--package BUNDLE]
+cabol contract ADDRESS ENTRYPOINT --args ARGS.json [--package BUNDLE]
+cabol transaction OPERATION-ID status
+cabol transaction OPERATION-ID resume
+```
+
+`check SOURCE` parses, type-checks, and checks the supported target surface.
+It does not compile or generate keys. `compile` emits the executor, ABI,
+circuits, keys, and deterministic manifest. `check BUNDLE` checks package
+integrity offline. Neither offline check unlocks a wallet or runs a prover.
+`check BUNDLE --prove` uses explicit private scenarios and a prover. A valid
+proof attestation is separate from package integrity and from chain acceptance.
+
+`deploy` prints only the confirmed contract address to stdout by default.
+Progress and the recovery operation ID go to stderr. `--json` requests a
+structured receipt. The local deployment registry binds network, address,
+bundle root, and package digest. Keep that bundle for later calls. For an
+unregistered address, supply `--package`; an address does not identify its ABI
+or network. Public reads use the indexer and decode the ABI's ledger fields.
+Description and read do not unlock the wallet or request a proof.
+
+The CLI matches source names such as `POST-MESSAGE` and emitted aliases such
+as `post_message`, ignoring ASCII letter case. It rejects unknown or ambiguous
+names. JavaScript callbacks use the exact ABI `compactName`. Only circuits
+classified `provable` can be submitted as chain calls. `pure`,
+`witness-runtime`, and `unsupported` are separate classifications.
+
+Readiness fields have separate meanings: `compileSucceeded` and
+`artifactReady` concern the package; `deploymentReady` concerns the selected
+deployment surface, not chain acceptance; `proofVerified` is
+`not-requested` until a proof check succeeds. A source check reports false
+for compile, artifact, and deployment readiness. Inspect the command result
+and the transaction receipt status before claiming an on-chain result.
+
+#### Profile, state directory, and deadlines
+
+Common options are `--profile PATH`, `--network devnet|preprod`,
+`--state-dir PATH`, `--witness-config PATH`, `--timeout SECONDS`, and `--json`.
+The deadline must be a positive whole number no greater than 86400 seconds.
+Runtime operations default to the profile's `transactionSeconds`; compile
+uses the bounded tool budget per circuit. An invalid explicit profile fails;
+it does not fall back to another network.
+
+Profile selection is: explicit `--profile`; otherwise `--network` selects
+`STATE_DIR/profiles/NETWORK.json`; otherwise
+`STATE_DIR/profiles/active.json` supplies an absolute `profilePath`; otherwise
+`CABOL_MIDNIGHT_PROFILE`, then legacy `CABOL_MIDNIGHT_OFFICIAL_PROFILE`, then
+`CABOL_MIDNIGHT_DEFAULT_PROFILE`. The installed wrapper supplies that final
+fallback as its pinned preprod profile. An explicit `--network` selects the
+user's profile file; it does not select the installed fallback.
+The state directory is `--state-dir`, then `CABOL_MIDNIGHT_STATE_DIR`, then
+`$XDG_STATE_HOME/cabol/midnight`, or `$HOME/.local/state/cabol/midnight`.
+
+The profile format is `cabol-midnight-profile`, version 1. The
+[protocol fixture](test/midnight_product/fixtures/protocol-v1.json) contains
+its field layout and pinned versions. Its null tool and secret paths are
+unresolved placeholders, not a working profile. A prepared profile needs the
+validated ZKIR path and SHA-256, runtime pins, network endpoints, serializer
+identity, and positive timeouts. Wallet writes need absolute `wallet.seedFile`
+and `wallet.passwordFile` paths. Store private file references, not secret
+contents, in the profile. The seed file contains the raw SDK hexadecimal seed,
+not a wallet recovery phrase. Optional endpoint credentials use a `tokenFile`
+and exactly one of `header` or `queryParameter`.
+
+Use a matching local proof server and an already funded, synced wallet with
+spendable DUST. The proof server processes private inputs. Devnet and preprod
+are the supported profile names; this interface makes no mainnet compatibility
+claim. The installed wrapper supplies the runtime runner and tools manifest.
+For a development build, the prepared runtime runner must be an absolute executable path in
+`CABOL_MIDNIGHT_RUNTIME_RUNNER` (legacy alias `CABOL_MIDNIGHT_RUNTIME`).
+Development tool overrides use `CABOL_MIDNIGHT_ZKIR` and
+`CABOL_MIDNIGHT_ZKIR_SHA256`; the resolver validates their identity.
+
+`devnet` maps to the SDK local-ledger identity `undeployed`; `preprod` maps to
+the SDK identity `preprod`. The product labels remain the profile and registry
+network IDs. These are distinct profiles that require separate acceptance
+tests; a passing preprod run does not qualify devnet or mainnet.
+
+#### Arguments and witness setup
+
+Positional arguments follow ABI order. `--args` accepts a JSON array or an
+object keyed by ABI source/Compact argument aliases; do not combine it with
+positional values. `--` makes subsequent argument text literal. Integers and
+fields use unsigned decimal strings; booleans use `true` or `false`. The
+typed JSON forms are:
+
+```json
+[
+  {"kind":"uint","decimal":"18446744073709551615"},
+  {"kind":"field","decimal":"42"},
+  {"kind":"bytes","hex":"00ff"},
+  {"kind":"boolean","value":true}
+]
+```
+
+This illustrates the four scalar forms, not a bulletin-board call. Values
+must fit their ABI types. `PIC X` accepts UTF-8 text up to its byte limit and
+pads shorter text with zero bytes. Text is never truncated. `hex:` positional
+values and typed byte JSON must have the exact ABI length. `OCTET-VECTOR`
+requires exact bytes. Read output preserves byte values as hex, including
+zero bytes; the old manual walkthrough client instead displays decoded text.
+Composite boundary values are not supported.
+
+For this board, save the following non-secret configuration as
+`board-witnesses.json` and pass `--witness-config board-witnesses.json` on
+deployment and calls:
+
+```json
+{
+  "format": "cabol-midnight-witness-config",
+  "version": 1,
+  "callbacks": {
+    "get_local_witness": {
+      "kind": "state-field",
+      "path": ["secretKey"],
+      "type": {"kind": "bytes", "length": 32},
+      "initialize": {"kind": "random-bytes", "length": 32}
+    }
+  }
+}
+```
+
+This creates the field only when absent, using the runtime's secure random
+source. Existing private state retains its author secret. Keep the encrypted
+state directory and its password for subsequent writes. The witness returns
+`[nextPrivateState, value]`; it must be synchronous and must match the exact
+ABI callback names, argument count, and types. A trusted local module mapping
+uses `kind: "module"`, `version: 1`, an absolute `modulePath`, and `exportName`;
+the module also exports `version = 1`. Bundle code cannot select a witness
+module implicitly. The callback receives `{ privateState, ...context }` and
+the declared arguments. For the board, its value is a 32-byte `Uint8Array`.
+
+Proof scenarios use format `cabol-midnight-proof-scenarios`, version 1, with a
+nonempty `scenarios` array. Each scenario supplies `privateState` and a
+nonempty `calls` array of `entrypoint` and typed `arguments`. Calls run in
+order from an isolated constructor state. Scenario private values and proof
+bytes belong to encrypted evidence, separate from application private state.
+A dry proof check does not submit a transaction. It needs the profile's
+`wallet.passwordFile` to encrypt evidence, but does not use the wallet seed
+or balance funds.
+
+#### Errors and recovery
+
+Exit codes are 0 success, 1 internal failure, 2 invalid input, 3 invalid
+package, 4 unavailable environment, 5 local contract rejection, 6 chain
+failure, and 7 unresolved outcome or reserved/conflicting private state.
+Product errors use the `MIDNIGHT-PRODUCT-` prefix and redact private values.
+With `--json`, inspect the structured error and any `operationId`.
+
+A timeout does not establish chain failure. Use the saved operation ID with
+`transaction ... status` or `transaction ... resume`. Resume reconciles the
+existing submission; it does not submit again. Pending operations reserve
+dependent private state until their outcome can be resolved.
+
+#### Legacy audit and replay route
+
+`direct-zkir` is the canonical backend name; `official-direct-zkir` remains
+an input alias. `--midnight-serializer-pin` is canonical;
+`--midnight-official-serializer-pin` remains a provenance-input alias.
+Ordinary product compile uses CABOL's OCaml serializer. For the direct
+backend, ambient legacy proof-runner/replay variables select frozen audit
+only when no product selection is present. Product selection means a common
+`--json`, `--profile`, `--network`, `--state-dir`, or `--timeout` option;
+`CABOL_MIDNIGHT_PROFILE`, `CABOL_MIDNIGHT_DEFAULT_PROFILE`, or
+`CABOL_MIDNIGHT_STATE_DIR` being set; or an active profile file. These take
+precedence over ambient legacy runner/replay variables.
+`--midnight-summary-json` explicitly selects the frozen audit route even
+with product selection. Use `--json` for product compile output. The audit
+route retains its proof gate; product compilation does not claim proof
+verification or chain acceptance.
+
 ### Compile + evaluate with pluc
 ```bash
 cabol run contract.cabol -- '(con data (Constr 0 []))'

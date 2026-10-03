@@ -1,0 +1,77 @@
+{
+  "format": "cabol-midnight-gate-signals-handoff",
+  "version": 1,
+  "date": "2026-10-03",
+  "status": "Source and mock regressions implemented; fresh independent review and all actual SDK/native/product gates remain controller-owned and pending.",
+  "workOrder": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-gate-signals.json",
+  "base": "03f2fbf1f2b1fd10703af6dfc8406d02798b6300",
+  "sourceCommit": "94dc8f559d030aba89904aea3d616ba2e80d475b",
+  "branch": "midnight/product-gate-signals-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-gate-signals-20261003",
+  "finding": "ACCEPTANCE-V2-SDK-01",
+  "rawReview": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ACCEPTANCE-V2-SDK-1.json",
+    "sha256": "f9c805a95a2dce2512a8975fceb01d338c91092b1988b03a81a4bfb34af1d108",
+    "verdict": "REVISE",
+    "readBeforeEdits": true
+  },
+  "change": "One shared termination_guard records SIGTERM/SIGINT cancellation without throwing inside signal handlers. A context-scoped checkpoint is shared by SDK run(), compatibility run(), and the reused command() boundary. Command polling raises the fixed GateError and unwinds existing owned-child cleanup. Signals remain controlled during spawn registration and cleanup; repeated signals cannot throw through that cleanup. The outer scope restores the exact prior handlers on success or exception. All existing deadlines, output limits, report validation, test selection and result semantics are unchanged.",
+  "regressions": [
+    "Both helper run-entry paths complete normally without a surviving recorded owned process group.",
+    "Both helper run-entry paths reject external SIGTERM and SIGINT. Repeated alternating signals arrive after the child acknowledges cleanup; the owned group is absent afterward, unrelated mock remains alive, exit is failure, elapsed cleanup is below the existing five-second outer kill-after grace, and no private marker/traceback is published.",
+    "Direct reused SDK command() under equal ten-second outer/internal deadlines returns timeout 124 with no surviving known child group.",
+    "Nested library guard scopes restore previous handlers after normal completion, repeated cancellation and ordinary exception."
+  ],
+  "sourceSha256": {
+    "scripts/test/midnight_product_sdk.py": "90153b4be310fe12bab87aeb6d6d7bdebe62ce4d792fe046eb124143f80e5911",
+    "scripts/test/midnight_product_compatibility.py": "7f6c8bed9dd05c9af59decde3fd29ae8750f5df80f2d5f143cc3ce56e3ec9f25",
+    "test/midnight_product/acceptance/test_sdk_gate.py": "01ee05a15c97b1fd7ea9d19439a60bceba5874504db7140519651b10e36b082d",
+    "test/midnight_product/acceptance/test_compatibility_gate.py": "193d18ffa6e8277a744b22f26377820f8fb04e56cd06c72b9ea94fc149b25c42"
+  },
+  "checks": [
+    {
+      "phase": "initial invocation error",
+      "cwd": "worktree root",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest -v test_sdk_gate.SdkGateTests.test_entry_normal_completion_leaves_no_owned_group test_sdk_gate.SdkGateTests.test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup test_compatibility_gate.MockProcessTests.test_entry_normal_completion_leaves_no_owned_group test_compatibility_gate.MockProcessTests.test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup > /tmp/cabol-h-signals-red.log 2>&1",
+      "result": "Exit 1: module imports failed because the selected module invocation was started at repository root. Corrected only the invocation cwd."
+    },
+    {
+      "phase": "RED",
+      "cwd": "test/midnight_product/acceptance",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest -v test_sdk_gate.SdkGateTests.test_entry_normal_completion_leaves_no_owned_group test_sdk_gate.SdkGateTests.test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup test_compatibility_gate.MockProcessTests.test_entry_normal_completion_leaves_no_owned_group test_compatibility_gate.MockProcessTests.test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup > /tmp/cabol-h-signals-red-2.log 2>&1",
+      "result": "4 tests in 7.064 seconds; both normal controls passed, both external-signal test methods failed in both SIGTERM/SIGINT subcases because known owned groups survived. Four expected regression failures; only recorded mock groups were killed by test cleanup."
+    },
+    {
+      "phase": "GREEN",
+      "cwd": "worktree root",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*gate.py' > /tmp/cabol-h-signals-green.log 2>&1",
+      "result": "32/32 tests passed in 35.119 seconds; zero skips. Includes all SDK and compatibility helper tests, six new signal/normal/restoration/outer-timeout methods and existing protected assertions."
+    },
+    {
+      "phase": "GREEN full local composition",
+      "cwd": "worktree root",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py' > /tmp/cabol-h-signals-full.log 2>&1",
+      "result": "58/58 tests passed in 127.686 seconds; exit 0, zero skips. Composition: 22 acceptance driver, 13 SDK helper, 19 compatibility helper, 4 Make tests. Current controller adds one later Make test outside this source pin."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 20 python3 -B -c 'import ast; from pathlib import Path; paths = [Path(\"scripts/test/midnight_product_sdk.py\"), Path(\"scripts/test/midnight_product_compatibility.py\"), Path(\"test/midnight_product/acceptance/test_sdk_gate.py\"), Path(\"test/midnight_product/acceptance/test_compatibility_gate.py\")]; [ast.parse(path.read_text(), filename=str(path)) for path in paths]; print(\"4 Python syntax checks passed\")'",
+      "result": "4 Python syntax checks passed."
+    },
+    {
+      "command": "git diff --check; git diff --cached --check",
+      "result": "Both passed before source commit."
+    }
+  ],
+  "rawLogSha256": {
+    "/tmp/cabol-h-signals-red.log": "72ed229c419012282a6062f8801805b942539bce30031007c808df35d8a1bc87",
+    "/tmp/cabol-h-signals-red-2.log": "0147c51868c42dac0eccbb9e110c15d7883b1cb80f10b55ff58bfde60188c78f",
+    "/tmp/cabol-h-signals-green.log": "8e21304c21dff5dc5fdbddcddb1de48e12c6b8234805cbb66e1f09a6239a7053",
+    "/tmp/cabol-h-signals-full.log": "b616314ea38dcf939539ee4c4d0a7e83d21e790cafe08cc0f59c3283b3ebd926"
+  },
+  "limits": [
+    "Source/mock execution only. No actual SDK, Nix/Dune/native build, compatibility binary, keygen, wallet, proof, chain/network, container, download, secret access, push or nested agent ran.",
+    "The original clean acceptance-driver worktree was preserved. Only the four source/test files plus this new result JSON changed in the new task worktree.",
+    "Controller Make/privacy changes after 03f2fbf1f are outside this snapshot and were neither copied nor edited. Root integration has one additional Make test.",
+    "Prior raw REVISE and failed author runs remain unchanged; this remediation does not establish a cause for their unrelated timing observations. Independent fresh review remains required."
+  ]
+}

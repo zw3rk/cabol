@@ -1,0 +1,558 @@
+{
+  "format": "cabol-midnight-independent-integration-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "reviewedCommit": "3f4e054dd930ec1de481a0e7f41c9ea00981d316",
+  "baselineCommit": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
+  "reviewer": {
+    "agent": "/root/review_product_integration",
+    "provider": "gpt-6-astra",
+    "reasoningEffort": "xhigh",
+    "context": "fresh fork, no prior author context",
+    "provenance": "Controller explicitly confirmed gpt-6-astra/xhigh/fork-none dispatch metadata in the assigned task. Reviewer did not author any reviewed change. No subagents were dispatched."
+  },
+  "verdict": "REVISE",
+  "releaseAcceptance": false,
+  "summary": "The assembled source has two new integration findings: source checking omits the provable IrSource supported-subset gate, and local failure provenance is lost across preparation, journaling and status/resume. The latter also misclassifies an actual SDK preparation transport failure as contract rejection. Both are reproduced offline with paired controls. No artifact, proof, installed closure or live network qualification is asserted.",
+  "scope": {
+    "authorityRead": [
+      "AGENTS.md / CLAUDE.md",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+      "test/midnight_product/fixtures/protocol-v1.json",
+      "lode/STATE.md Midnight product section",
+      "lode/CURRENT-LIMITATIONS.md",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+      "Prior REVIEW-A-C-1, B-2, B-CONTROLLER-3/4, D-C2-1, D-E-F-H-2/3, E-F-1, G-1/2, SCHEMA-1 and H-ACCEPTANCE-1/2 dossiers"
+    ],
+    "contextFiles": "No additional applicable CONTEXT.md or nested AGENTS.md/CLAUDE.md was found in the checked ancestry or scoped tree.",
+    "integrationPaths": [
+      "CLI grammar/default/legacy route selection and strict JSON transport",
+      "Source lowering, scalar names/values, direct lifecycle, authoritative non-executing bundle validation",
+      "Regenerated executor and bound runtime/module/proving-asset snapshots",
+      "Network/profile/tool identity and runtime credential/provider boundaries",
+      "Deployment, attachment/bootstrap, call, public read and explicit proof scenarios",
+      "Encrypted state, maintenance authority, reservations, revision CAS, journal transitions and idempotent observe-only resume",
+      "Installed Nix compiler/tools/runtime packaging and Make gate composition"
+    ],
+    "method": "Read the exact pinned source and baseline diff. Working-tree source reads began at clean pinned HEAD; subsequent critical citations and probes use git show/archive of the immutable pin. Runtime probes used disposable git archives, synthetic state/callbacks and the existing immutable fs-ext/SDK dependency closure. Compiler probes used the existing binary only after comparing 274 available build-source mirrors against the pin, with no mismatches. No source or test files were changed.",
+    "excluded": [
+      "Heavyweight builds, Nix evaluation/build, native compilation, real key generation, prover, wallet, seed/password/token reads, SDK network access, Docker, downloads, pushes, commits and child agents",
+      "Later source changes, the concurrent checklist audit as independent verification, actual installed/proof/live gates",
+      "Unavailable authorized CUA visual preview; no alternative bypass"
+    ]
+  },
+  "sourcePins": [
+    {
+      "path": "Makefile",
+      "sha256": "a60421e94547a5d3b697242b4c77a67016aa61491c5bfea19987ffbec4386c34"
+    },
+    {
+      "path": "flake.nix",
+      "sha256": "ee5769caf5d45d41c9baa5491f85dfb3dcd7445a492fe3a75caa3de5d5ec5545"
+    },
+    {
+      "path": "nix/cabol.nix",
+      "sha256": "53e92ab256c96990f4cf18813256c8cc5ca4294c5c5ee64b19416a3a7b0529c7"
+    },
+    {
+      "path": "nix/midnight-runtime.nix",
+      "sha256": "626db32d8e725b9543ade456f9ab17a5c0c19191b6f6be20aaaea635453cf55b"
+    },
+    {
+      "path": "nix/midnight-tools.nix",
+      "sha256": "0a79f17978229eab9d88ee47ada24da8895cd6993c6d135ea65a265a58f9b733"
+    },
+    {
+      "path": "runtime/midnight/abi.mjs",
+      "sha256": "6cfbbf4ed219c99c4e03a4449f1533dd5e8bae1c5ba763456964d2fe97d838f4"
+    },
+    {
+      "path": "runtime/midnight/call.mjs",
+      "sha256": "cbe28dfcb600271aaff7bf5e84b139906681379d45dab8f2c6de408c124f9b1c"
+    },
+    {
+      "path": "runtime/midnight/config.mjs",
+      "sha256": "6685c57214c33925352ef173026d7f87f38371b77c29e7052a65982e382b92cc"
+    },
+    {
+      "path": "runtime/midnight/deploy.mjs",
+      "sha256": "ea80307fcf5b9eda519c68c0a102abe8978fae4fddf595397f9e45ff61ac88d4"
+    },
+    {
+      "path": "runtime/midnight/describe.mjs",
+      "sha256": "c272f88e07f25e5c88f0451fe40a8f5c6a35a213404030a414f71a7cc865a575"
+    },
+    {
+      "path": "runtime/midnight/journal.mjs",
+      "sha256": "9d410551c61b4cafaf8734292c71fe918dc030993c6a81d731a2d1efe0f5d821"
+    },
+    {
+      "path": "runtime/midnight/loader.mjs",
+      "sha256": "641e55eda39a684ee6d05b2d5fdc6155f5c7b3c9806764f929ae11b98b220095"
+    },
+    {
+      "path": "runtime/midnight/package-lock.json",
+      "sha256": "3c7abdc745a2800e3471c2a96222047be09487c0c9763db953f68d9b1a2892c8"
+    },
+    {
+      "path": "runtime/midnight/package.json",
+      "sha256": "f09eb0e8fbbcca022551a1f7ee7672c0f85215ca54469436e285ac2e1ba70a03"
+    },
+    {
+      "path": "runtime/midnight/private-state.mjs",
+      "sha256": "6123894ea5c7b1e3c5f2a54d4f833e2242370476f7a4bfa0264be3630fc9dcb9"
+    },
+    {
+      "path": "runtime/midnight/prove.mjs",
+      "sha256": "59746ba674b82c7acdca3095f113029af933ccd522487740619bc74624b3daa9"
+    },
+    {
+      "path": "runtime/midnight/read.mjs",
+      "sha256": "3be80de94b593aedd207e0232d22839a2ede4671feb7093b62488ff68b8b4d0c"
+    },
+    {
+      "path": "runtime/midnight/reconcile.mjs",
+      "sha256": "b583b9546a186e90b60057550e069ff5a2d287438f5c113bedd74e8c249a61b5"
+    },
+    {
+      "path": "runtime/midnight/registry.mjs",
+      "sha256": "9bef4c93844c9bcaabddbbcf016f2a436177c387ee2ce181d406b58832c4c554"
+    },
+    {
+      "path": "runtime/midnight/runner.mjs",
+      "sha256": "22630cf9b6998a7ab0f84a3523e25eda13146f370a461c1705b7d64db3866ab4"
+    },
+    {
+      "path": "runtime/midnight/transactions.mjs",
+      "sha256": "88deca86ba650e7c07d8440f3bab1d5e644a4a7413121feb74e7446b0bf10ac8"
+    },
+    {
+      "path": "runtime/midnight/values.mjs",
+      "sha256": "4c4c5d49d01971e05caeef2364dad856fb3e0343fc676e32aa4519a820463768"
+    },
+    {
+      "path": "runtime/midnight/wallet.mjs",
+      "sha256": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15"
+    },
+    {
+      "path": "runtime/midnight/witnesses.mjs",
+      "sha256": "ce4b21952ecbfbe72af6549e0e2e3fe9b159c02aaeac30bb0ea29235fa5e7119"
+    },
+    {
+      "path": "src/batch_compile.ml",
+      "sha256": "f3c3051d7baa6e4f6d28bd2f4719cbb87b1b1a7056911c034bc949bc63c6c7d7"
+    },
+    {
+      "path": "src/cabol.ml",
+      "sha256": "410e25890597e40abc4a08ceb7b7df3abf683b1114729cf77e7eaaabe72cf541"
+    },
+    {
+      "path": "src/cli_args.ml",
+      "sha256": "8f90b6d5d4380e394746460802a81ec0e38dd3083235f680318733026df73513"
+    },
+    {
+      "path": "src/cli_args.mli",
+      "sha256": "31469e73a3a3df21d30dc6048283f1a3297d4cef42f8d74f973bd13d29f7c6fc"
+    },
+    {
+      "path": "src/dune",
+      "sha256": "ef0350a046ca113842668c25137b84e19593d91f531d8237d055d4305181db6f"
+    },
+    {
+      "path": "src/midnight/backend.ml",
+      "sha256": "5c3623edd2ddf3f9fcb13ae13d3ec5bf3b4f5580a4f9c6c7161949e925be35fb"
+    },
+    {
+      "path": "src/midnight/backend.mli",
+      "sha256": "91430de6fb0b5a6dd3d20d5397ed0ed553e3da766459c380eec3258e96e18ff6"
+    },
+    {
+      "path": "src/midnight/direct_executor_template.ml",
+      "sha256": "a37e2549149dfc116b759f75524c6043547b38f593094fb0f79f041d04f78ddb"
+    },
+    {
+      "path": "src/midnight/direct_executor_template.mli",
+      "sha256": "a898030aae64c80e507fb20fb2de5356b572ba2071724b09fe3df6f5e363783c"
+    },
+    {
+      "path": "src/midnight/direct_lifecycle.ml",
+      "sha256": "cf1736640acd910a598a66c09a55f410e9d949e9a0f26b3f60d3c3b666f654aa"
+    },
+    {
+      "path": "src/midnight/direct_lifecycle.mli",
+      "sha256": "c83d574024c0cde27ede80c4dc23279d3ef648753f0bde56ce7af18a1d08e04c"
+    },
+    {
+      "path": "src/midnight/direct_package_check.ml",
+      "sha256": "cedd6ca7f3ea3d98ce32103d1ead156cc12a57d9896018cce09343bea1414b52"
+    },
+    {
+      "path": "src/midnight/direct_package_check.mli",
+      "sha256": "08cb54dd788037d4c994aec88372e26e7d7beab1fd1fe9b81480c1582aa180fd"
+    },
+    {
+      "path": "src/midnight/direct_toolchain.ml",
+      "sha256": "93f5022ea3c185d813d1c1e4a757898d6069d023df660edb6fc44ce5471d06e5"
+    },
+    {
+      "path": "src/midnight/direct_toolchain.mli",
+      "sha256": "d1586a116d1505ba2aa9ec083e8599812eb98ca67cb3049b2c3de714479506f7"
+    },
+    {
+      "path": "src/midnight/direct_zkir_emit.ml",
+      "sha256": "e6ae831e6cad12ff8f8d50281ff500ce09d20219c261cba2ba4616dade8984bb"
+    },
+    {
+      "path": "src/midnight/direct_zkir_emit.mli",
+      "sha256": "0c9a37b8826b7162feb870da72a1980775477a11a4f60bbe3e6273546799cc2f"
+    },
+    {
+      "path": "src/midnight/dune",
+      "sha256": "1e5a3c9a88a0ddd4543dc41850c3a064de03cd6f374029a663c7b393904f17fe"
+    },
+    {
+      "path": "src/midnight/input_adapter.ml",
+      "sha256": "ccc91032af9b7ca02213c059b50781aa7fb858bb76581b8627d72431510aec87"
+    },
+    {
+      "path": "src/midnight/midnight_ir.ml",
+      "sha256": "b0c4d2cc0ea5d1e827890bc8cd9cbc596490c53112088e3deef5257ec360a211"
+    },
+    {
+      "path": "src/midnight/midnight_ir.mli",
+      "sha256": "1dab8df85c8aff7764b9605a652bae171b45df1967c10f2fb2b466af21efbc02"
+    },
+    {
+      "path": "src/midnight_product_bridge.ml",
+      "sha256": "884da38cfca4830d68d1ffda3b495bf0b5d4acc2e5530c201870a9f5875108b4"
+    },
+    {
+      "path": "src/midnight_product_bridge.mli",
+      "sha256": "6345f136764257b52cdb8b55548398207a47d3cca9c2ae5d1adbdf572283a88b"
+    },
+    {
+      "path": "src/midnight_product_cli.ml",
+      "sha256": "2a7946bd5ec70f632eef0bc3834bf3f2bd2876adfd46826233984f9e68dbc678"
+    },
+    {
+      "path": "src/midnight_product_cli.mli",
+      "sha256": "ded2cf058041e63f709af785325dc53662c9f9ff77b9dfaa0b3ae2f5a8f34d91"
+    },
+    {
+      "path": "src/midnight_product_commands.ml",
+      "sha256": "b97f6f6201f46b1a35274eceec6ab505543c9c09d9037e6f930dfbf31bd4e124"
+    },
+    {
+      "path": "src/midnight_product_commands.mli",
+      "sha256": "ae6eb446bc7597f56811ffedba4e22bd91ee8e3e18aa61fa131b6a177c0a9629"
+    },
+    {
+      "path": "src/midnight_product_config.ml",
+      "sha256": "be993e6a9977217cba6a789a53718d2e5f66d32444e89d945cfc61c93b7969d9"
+    },
+    {
+      "path": "src/midnight_product_config.mli",
+      "sha256": "abc04d50ed81448c24a3ed6fb698c9dee8da92a4b8bd678928e4e10b305b6b3b"
+    },
+    {
+      "path": "src/midnight_product_json.ml",
+      "sha256": "a783731c4a6e14b6af001996bcd7d39d30bbcdb2638dca4ba1950dc0022a04e3"
+    },
+    {
+      "path": "src/midnight_product_json.mli",
+      "sha256": "796ed1be3a987eb475b8155cfb8ec7adf26f9a2c0f12532fbdec599489098d51"
+    },
+    {
+      "path": "src/midnight_product_values.ml",
+      "sha256": "a60db6cb8cf476a9bef01f759c810080ea14e624efd50310ca8508d87b23303e"
+    },
+    {
+      "path": "src/midnight_product_values.mli",
+      "sha256": "8e3531dc32be17e32851eca21c7fe419a6851cf77c3fa03b47c82126e92d9479"
+    }
+  ],
+  "findings": [
+    {
+      "id": "INTEGRATION-01",
+      "priority": "P2",
+      "severity": "medium",
+      "status": "open",
+      "title": "Apply the provable lowering supported-subset gate during offline source checking",
+      "primaryReference": "src/midnight_product_commands.ml:33",
+      "supportingReferences": [
+        "src/midnight_product_commands.ml:45",
+        "src/midnight_product_commands.ml:193",
+        "src/midnight/direct_lifecycle.ml:62",
+        "src/midnight/direct_lifecycle.ml:139",
+        "src/midnight/direct_zkir_emit.ml:13708",
+        "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md:87"
+      ],
+      "finding": "lowered/check_source accepts the executor type/body validator as the entire supported-subset check. A structurally provable scalar ledger circuit can pass that validator while the direct IrSource emitter refuses its working-state merge. The new check command reports sourceChecked=true/class=provable even though ordinary product compile cannot produce the required circuit artifact; the lifecycle later detects the missing candidate and the CLI hides the source restriction as ENVIRONMENT/4.",
+      "impact": "The first documented offline workflow step blesses known unsupported source. Users receive a generic environment error when compiling source that cannot succeed with the selected supported toolchain. The compiler remains fail-closed; this finding does not claim unproven or unsound assets are published.",
+      "reproduction": {
+        "sourceOrigin": "Pinned existing cross-target merge regression in test/test_midnight.ml, with a scalar ledger disclosure replacing its pure return. No test expectation was modified.",
+        "failingSource": "\nIDENTIFICATION DIVISION.\nCONTRACT-ID. EVALUATE-CROSS-TARGET-WORKING-MERGE.\n\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 RESULT-A PIC 9 VALUE 0.\n01 RESULT-B PIC 9 VALUE 0.\n\nLEDGER-STORAGE SECTION.\n01 COUNTER PIC 9 VALUE 0.\n\nLINKAGE SECTION.\n01 RUN-INPUTS.\n    05 MODE-IN PIC 9.\n    05 THEN-VALUE PIC 9.\n    05 ELSE-VALUE PIC 9.\n\nPROCEDURE DIVISION.\nENTRY-POINT RUN USING MODE-IN THEN-VALUE ELSE-VALUE.\n    EVALUATE MODE-IN\n        WHEN 1\n            MOVE RESULT-B TO RESULT-A\n            MOVE THEN-VALUE TO RESULT-B\n        WHEN OTHER\n            MOVE ELSE-VALUE TO RESULT-A\n            MOVE RESULT-A TO RESULT-B\n    END-EVALUATE.\n    MOVE RESULT-A TO COUNTER WITH DISCLOSURE.\n    EXIT-CIRCUIT.\n\nEND CONTRACT EVALUATE-CROSS-TARGET-WORKING-MERGE.\n",
+        "pairedControlSource": "\nIDENTIFICATION DIVISION.\nCONTRACT-ID. EVALUATE-CROSS-TARGET-WORKING-MERGE.\n\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 RESULT-A PIC 9 VALUE 0.\n01 RESULT-B PIC 9 VALUE 0.\n\nLEDGER-STORAGE SECTION.\n01 COUNTER PIC 9 VALUE 0.\n\nLINKAGE SECTION.\n01 RUN-INPUTS.\n    05 MODE-IN PIC 9.\n    05 THEN-VALUE PIC 9.\n    05 ELSE-VALUE PIC 9.\n\nPROCEDURE DIVISION.\nENTRY-POINT RUN USING MODE-IN THEN-VALUE ELSE-VALUE.\n    EVALUATE MODE-IN\n        WHEN 1\n            MOVE THEN-VALUE TO RESULT-A\n            MOVE THEN-VALUE TO RESULT-B\n        WHEN OTHER\n            MOVE ELSE-VALUE TO RESULT-A\n            MOVE ELSE-VALUE TO RESULT-B\n    END-EVALUATE.\n    MOVE RESULT-A TO COUNTER WITH DISCLOSURE.\n    EXIT-CIRCUIT.\n\nEND CONTRACT EVALUATE-CROSS-TARGET-WORKING-MERGE.\n",
+        "compiler": "_build/default/src/cabol.exe",
+        "compilerSha256": "ec02e3e845c834375839d37036dd70b66e7068d123b041a84eda955a39f5e057",
+        "commands": [
+          "env -i PATH=/usr/bin:/bin COMPILER check SOURCE.cabol --json",
+          "env -i PATH=/usr/bin:/bin CABOL_MIDNIGHT_IR_MINOR=0 COMPILER compile SOURCE.cabol --midnight-summary-json -o LEGACY_OUTPUT",
+          "env -i PATH=/usr/bin:/bin COMPILER compile BLOCKED.cabol --json --profile PROFILE.json --state-dir STATE -o PRODUCT_OUTPUT"
+        ],
+        "profile": "Copy protocol-v1.json.profile, set zkir.path=/cabol-integration-nonexistent-zkir and zkir.sha256 to 64 zeros. This provides syntactically valid unresolved tool references; no native tool is invoked. The existing source restriction is reached before tool validation or key generation.",
+        "observed": [
+          {
+            "case": "blocked check",
+            "exitCode": 0,
+            "sourceChecked": true,
+            "circuitClass": "provable"
+          },
+          {
+            "case": "control check",
+            "exitCode": 0,
+            "sourceChecked": true,
+            "circuitClass": "provable"
+          },
+          {
+            "case": "blocked minor-0 IrSource",
+            "ready": false,
+            "blockers": [
+              "official-irsource-source-mutable-branch-state-merge-not-lowered"
+            ]
+          },
+          {
+            "case": "control minor-0 IrSource",
+            "ready": true,
+            "blockers": []
+          },
+          {
+            "case": "blocked product compile",
+            "exitCode": 4,
+            "errorCode": "MIDNIGHT-PRODUCT-ENVIRONMENT",
+            "outputPublished": false
+          }
+        ],
+        "legacyQualification": "Both legacy audit commands exit 1 because no proof runner/key tool is configured. Only emitted candidate eligibility is used as evidence, never the legacy compile exit as proof of this finding. The same ready/blocked split was also observed at legacy default minor 1."
+      },
+      "requiredChange": "During source checking, reuse the current direct emitter eligibility for each structurally provable circuit at the explicitly supported minor. Require exact complete eligible candidate coverage before returning sourceChecked=true. Keep pure and witness-runtime circuits local/key-free. Surface the specific unsupported-source reason as INPUT during check and compile before tool/provider access; do not relax any emitter blocker.",
+      "requiredTests": [
+        "Negative: the exact scalar ledger cross-target merge refuses offline check as unsupported source, without keygen, runtime or provider access.",
+        "Positive: the independent-assignment scalar ledger control remains accepted.",
+        "Positive: supported pure and witness-runtime source remains accepted without fictitious proving assets.",
+        "Negative: product compile reports a source error for the same blocked case and leaves a previous valid output intact."
+      ]
+    },
+    {
+      "id": "INTEGRATION-02",
+      "priority": "P2",
+      "severity": "medium",
+      "status": "open",
+      "title": "Preserve local failure provenance through preparation and transaction status",
+      "primaryReference": "runtime/midnight/transactions.mjs:144",
+      "supportingReferences": [
+        "runtime/midnight/transactions.mjs:152",
+        "runtime/midnight/transactions.mjs:185",
+        "runtime/midnight/deploy.mjs:91",
+        "runtime/midnight/reconcile.mjs:19",
+        "runtime/midnight/call.mjs:41",
+        "runtime/midnight/call.mjs:129",
+        "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md:143",
+        "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md:245"
+      ],
+      "finding": "Every pre-send failure is recorded as confirmed-failure with receipt.status=failure and then reconciled. operationResult maps every reconciled failure to exit 6, so later status/resume reports a confirmed chain failure for local contract rejection, local environment failure and cancellation of an unsent prepared/signed operation. Separately, an untyped SDK/provider error during prepare is always converted to REJECT/5. The call path performs a fresh indexer query inside prepareSdkCall, and that query rejection is not converted to a typed environment error.",
+      "impact": "Machine consumers cannot distinguish a local rejected/cancelled attempt or indexer outage from a submitted transaction rejected by the chain. An indexer failure can first appear as a contract rejection and then as a chain failure for the same operation. Reservations are correctly released for these unsent cases and no private state was committed in the probes; the finding does not allege duplicate submission or funds loss.",
+      "reproduction": {
+        "method": "Run pinned runTransaction and operationResult in a disposable git archive with the real existing fs-ext lock addon, a synthetic revision-0 private store, fixed public identifiers and named callbacks. Inspect each resulting journal. Then run pinned prepareSdkCall through actual midnight-js-contracts 4.0.4 and the existing public scalar executor; inject an offline queryZSwapAndContractState throwing ECONNRESET. No network request, wallet, prover or key generation occurs.",
+        "matrix": [
+          {
+            "case": "local RuntimeError(REJECT)",
+            "immediate": "MIDNIGHT-PRODUCT-REJECT",
+            "proofs": 0,
+            "submissions": 0,
+            "commits": 0,
+            "txIdPresent": false,
+            "statusExit": 6,
+            "status": "failure"
+          },
+          {
+            "case": "local RuntimeError(ENVIRONMENT)",
+            "immediate": "MIDNIGHT-PRODUCT-ENVIRONMENT",
+            "proofs": 0,
+            "submissions": 0,
+            "commits": 0,
+            "txIdPresent": false,
+            "statusExit": 6,
+            "status": "failure"
+          },
+          {
+            "case": "raw preparation provider error",
+            "immediate": "MIDNIGHT-PRODUCT-REJECT",
+            "proofs": 0,
+            "submissions": 0,
+            "commits": 0,
+            "txIdPresent": false,
+            "statusExit": 6,
+            "status": "failure"
+          },
+          {
+            "case": "resume unsent prepared operation",
+            "immediate": "resolved",
+            "proofs": 0,
+            "submissions": 0,
+            "commits": 0,
+            "txIdPresent": false,
+            "statusExit": 6,
+            "status": "failure"
+          },
+          {
+            "case": "observed chain failure control",
+            "immediate": "resolved",
+            "proofs": 1,
+            "submissions": 1,
+            "commits": 0,
+            "txIdPresent": true,
+            "statusExit": 6,
+            "status": "failure"
+          },
+          {
+            "case": "complete success control",
+            "immediate": "resolved",
+            "proofs": 1,
+            "submissions": 1,
+            "commits": 1,
+            "txIdPresent": true,
+            "statusExit": 0,
+            "status": "success"
+          }
+        ],
+        "actualSdkResult": {
+          "errorCode": "MIDNIGHT-PRODUCT-REJECT",
+          "immediateExitCode": 5,
+          "queries": 1,
+          "proofs": 0,
+          "submissions": 0,
+          "journalPhase": "reconciled",
+          "status": "failure",
+          "statusExitCode": 6,
+          "txIdPresent": false
+        },
+        "sdkEvidence": "Immutable closure midnight-js-contracts/dist/index.mjs:871 awaits publicDataProvider.queryZSwapAndContractState; createUnprovenCallTx at :1029 calls the state-fetch path before circuit construction. The pinned CABOL call wrapper at call.mjs:130 propagates its raw error, and transactions.mjs:152 labels it REJECT.",
+        "dependencies": {
+          "node": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+          "sdkRoot": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+          "publicScalarExecutor": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-pkg/contract/index.js"
+        },
+        "note": "The existing public scalar executor is only an input to the offline SDK adapter reproduction. It is not substituted for product package validation and provides no installed, proof or live acceptance evidence.",
+        "matrixScript": "// Run Node 24 --input-type=module from a disposable git archive of the pin.\n// Environment: PATH=/usr/bin:/bin and LOCK=<immutable fs-ext/fs-ext.js path>.\nimport {registerHooks} from 'node:module';\nimport {pathToFileURL} from 'node:url';\nimport {join} from 'node:path';\nregisterHooks({resolve(s,c,n){return n(s==='fs-ext'?pathToFileURL(process.env.LOCK).href:s,c);}});\nconst {runTransaction,reconcileOperation}=await import('./runtime/midnight/transactions.mjs');\nconst {loadOperation,createOperation}=await import('./runtime/midnight/journal.mjs');\nconst {operationResult}=await import('./runtime/midnight/deploy.mjs');\nconst {RuntimeError}=await import('./runtime/midnight/config.mjs');\nfor(const label of ['local-reject','local-env','raw-provider-error','chain-failure','success','unsent-resume']) {\n const stateDirectory=join(process.cwd(),label),operationId=label;\n let submissions=0,proofs=0,commits=0,staged=null;\n const privateStore={networkId:'preprod',accountId:'account',read:async()=>({revision:0,state:{}}),stageRecovery:async o=>{staged=o.recovery},commitOperation:async()=>{commits++;return 1},getRecovery:async()=>staged};\n const operation={operationId,kind:'call',networkId:'preprod',packageDigest:'c'.repeat(64),accountId:'account',privateStateId:'private',contractAddress:'a'.repeat(64),expectedStateRevision:0};\n const watch=async()=>({status:label==='success'?'success':'failure',txId:'b'.repeat(64)});\n let immediate='resolved';\n try {\n  if(label==='unsent-resume') {\n   await createOperation({stateDirectory,operation});\n   await reconcileOperation({stateDirectory,operationId,privateStore,watch,deadlineEpochMs:Date.now()+10000});\n  } else await runTransaction({stateDirectory,operation,privateStore,deadlineEpochMs:Date.now()+10000,\n   prepare:async()=>{\n    if(label==='local-reject')throw new RuntimeError('REJECT');\n    if(label==='local-env')throw new RuntimeError('ENVIRONMENT');\n    if(label==='raw-provider-error')throw Object.assign(new Error('synthetic offline indexer failure'),{code:'ECONNRESET'});\n    return {transaction:{},recovery:{nextPrivateState:{}}};\n   },\n   prove:async x=>{proofs++;return x},balance:async x=>x,\n   sign:async x=>({transaction:x,txId:'b'.repeat(64),serializedTransaction:new Uint8Array([1])}),\n   submit:async()=>{submissions++;return 'b'.repeat(64)},watch\n  });\n } catch(e) {immediate=e.code;}\n const operationRecord=await loadOperation({stateDirectory,operationId});\n console.log(JSON.stringify({label,immediate,proofs,submissions,commits,result:operationResult({operation:operationRecord}),txIdPresent:Object.hasOwn(operationRecord,'txId')}));\n}",
+        "actualSdkScript": "// Run Node 24 --input-type=module from a disposable git archive of the pin.\n// Environment: only PATH=/usr/bin:/bin. No network/secret/prover access.\nimport {registerHooks} from 'node:module';\nimport {pathToFileURL} from 'node:url';\nimport {join} from 'node:path';\nconst sdk='/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight';\nconst anchor=pathToFileURL(join(sdk,'probe.mjs')).href;\nregisterHooks({resolve(s,c,n){\n if(s==='fs-ext')return n(pathToFileURL(join(sdk,'node_modules/fs-ext/fs-ext.js')).href,c);\n if(s==='@midnight-ntwrk/compact-runtime'||s.startsWith('@midnight-ntwrk/')&&!c.parentURL?.includes('/node_modules/'))return n(s,{...c,parentURL:anchor});\n return n(s,c);\n}});\nconst {prepareSdkCall}=await import('./runtime/midnight/call.mjs');\nconst {runTransaction}=await import('./runtime/midnight/transactions.mjs');\nconst {loadOperation}=await import('./runtime/midnight/journal.mjs');\nconst {operationResult}=await import('./runtime/midnight/deploy.mjs');\nconst root='/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-pkg';\nconst loaded={root,module:await import(pathToFileURL(join(root,'contract/index.js')))};\nlet queries=0,proofs=0,sends=0;\nconst providers={privateStateProvider:{get:async()=>({})},publicDataProvider:{queryZSwapAndContractState:async()=>{queries++;throw Object.assign(new Error('synthetic offline connection reset'),{code:'ECONNRESET'})}},walletProvider:{getCoinPublicKey:()=>'00'.repeat(32),getEncryptionPublicKey:()=>'00'.repeat(32)}};\nconst stateDirectory=join(process.cwd(),'state'),operationId='actual-sdk-query';\nconst operation={kind:'call',operationId,networkId:'preprod',accountId:'account',privateStateId:'private',contractAddress:'a'.repeat(64),packageDigest:'c'.repeat(64),expectedStateRevision:0};\ntry {\n await runTransaction({stateDirectory,operation,privateStore:{networkId:'preprod',accountId:'account',read:async()=>({revision:0})},deadlineEpochMs:Date.now()+10000,\n  prepare:()=>prepareSdkCall({loaded,witnesses:{},providers,contractAddress:operation.contractAddress,privateStateId:'private',entry:{compactName:'set_counter'},args:[17n]}),\n  prove:()=>{proofs++},submit:()=>{sends++}\n });\n} catch(e) {\n console.log(JSON.stringify({code:e.code,exitCode:e.exitCode,queries,proofs,sends,result:operationResult({operation:await loadOperation({stateDirectory,operationId})})}));\n}"
+      },
+      "requiredChange": "Record a sanitized local failure/cancellation origin independently of an observed chain outcome and preserve it in status/resume. Reserve confirmed-chain-failure exit 6 for a chain-observed failure. At the provider/preparation boundary, map transport/environment failures to ENVIRONMENT while retaining true local executor/witness rejection classes. Preserve unsent reservation release, pending/unknown reservations, observe-only resume and idempotent state commits.",
+      "requiredTests": [
+        "Negative: local rejection/environment failure with zero submissions never becomes confirmed chain failure on status or repeated resume.",
+        "Negative: actual SDK preparation with a rejected fresh indexer query reports ENVIRONMENT, not REJECT, and creates no proof/submission/private commit.",
+        "Negative: resuming prepared and signed but unsent journals records cancellation/not-submitted without a chain-failure claim.",
+        "Positive: genuinely observed FailEntirely retains chain-failure exit 6; SucceedEntirely retains success and one private commit.",
+        "Positive: unknown/partial outcomes keep reservations and resume never sends again."
+      ]
+    }
+  ],
+  "verification": [
+    {
+      "check": "Exact prebuilt source mirrors",
+      "result": "PASS",
+      "comparedFiles": 274,
+      "mismatches": 0,
+      "compilerSha256": "ec02e3e845c834375839d37036dd70b66e7068d123b041a84eda955a39f5e057",
+      "qualification": "Not a new build. These are the available Dune build-source mirrors; this check binds the exercised compiler source to the review pin."
+    },
+    {
+      "check": "Offline source/IrSource paired probes, including explicit minor 0",
+      "result": "FINDING REPRODUCED",
+      "subprocessTimeoutSeconds": 15,
+      "parentTimeoutSeconds": 55,
+      "environment": "Only PATH=/usr/bin:/bin; CABOL_MIDNIGHT_IR_MINOR=0 for the explicit legacy minor-0 runs. Product source probes pass explicit temporary state/profile paths."
+    },
+    {
+      "check": "Six-case journal/operationResult outcome matrix",
+      "result": "FINDING REPRODUCED WITH CHAIN FAILURE/SUCCESS CONTROLS",
+      "exitCode": 0,
+      "timeoutSeconds": 30,
+      "environment": "Only PATH=/usr/bin:/bin and explicit LOCK path to immutable fs-ext addon; code/source copied from git archive of reviewed commit."
+    },
+    {
+      "check": "Actual SDK prepareSdkCall indexer-error composition",
+      "result": "FINDING REPRODUCED",
+      "exitCode": 0,
+      "timeoutSeconds": 30,
+      "environment": "Only PATH=/usr/bin:/bin; explicit immutable SDK resolver anchor and public scalar executor path inside probe."
+    }
+  ],
+  "reviewedCompositionEvidence": [
+    {
+      "area": "Artifact trust and readiness",
+      "references": [
+        "src/midnight/direct_package_check.ml:86",
+        "src/midnight/direct_executor_template.ml:34",
+        "src/midnight/direct_lifecycle.ml:122",
+        "runtime/midnight/loader.mjs:86"
+      ],
+      "observation": "Package acceptance checks deterministic manifest bytes, exact required assets, ABI/exec consistency and regenerated executor bytes without importing bundle JS. Runtime consumers bind code and proving keys/IR to immutable verified snapshots. Ordinary compile reports proof not requested; explicit proof checks retain ledger proof verification."
+    },
+    {
+      "area": "Single SDK runtime and network identity",
+      "references": [
+        "runtime/midnight/loader.mjs:16",
+        "runtime/midnight/config.mjs:74",
+        "runtime/midnight/wallet.mjs:80",
+        "runtime/midnight/prove.mjs:57"
+      ],
+      "observation": "Generated executors and SDK users resolve one compact-runtime module; devnet profile maps to undeployed SDK/ledger identity and preprod remains preprod. Unsupported mainnet remains rejected."
+    },
+    {
+      "area": "Recovery safety",
+      "references": [
+        "runtime/midnight/transactions.mjs:87",
+        "runtime/midnight/transactions.mjs:110",
+        "runtime/midnight/private-state.mjs:135",
+        "runtime/midnight/journal.mjs:202",
+        "runtime/midnight/reconcile.mjs:28"
+      ],
+      "observation": "Recovery and signed transaction identity are persisted before send; unresolved outcomes retain durable reservations. CAS plus operation commit markers prevents repeat private-state application. Resume has no submit callback. INTEGRATION-02 concerns honest outcome/error reporting, not weakening these barriers."
+    },
+    {
+      "area": "Public/private boundary",
+      "references": [
+        "runtime/midnight/read.mjs:31",
+        "runtime/midnight/witnesses.mjs:141",
+        "runtime/midnight/prove.mjs:151",
+        "runtime/midnight/values.mjs:55"
+      ],
+      "observation": "Public reads initialize public data only; witness values and prospective private state are cloned/validated; dry proof evidence uses separate encrypted storage and an opaque public reference; byte output is lossless typed hex. No new secret-bearing source/log path was found in the read scope."
+    },
+    {
+      "area": "Compatibility and packaging",
+      "references": [
+        "src/cabol.ml:216",
+        "src/cli_args.ml:153",
+        "nix/cabol.nix:29",
+        "nix/midnight-runtime.nix:60",
+        "nix/midnight-tools.nix:37"
+      ],
+      "observation": "Canonical direct-zkir and legacy aliases/routes remain distinct; explicit legacy summary keeps the old proof gate. Nix source installs pinned tools, runner and dependency closure; source-level coherence does not establish a successful final installed build."
+    }
+  ],
+  "remainingQualification": [
+    "Fix and independently re-review both integration findings at the new exact source pin.",
+    "Final native/default Nix closure and outside-checkout compile/check gates remain pending under controller scheduling.",
+    "Actual explicit proofs and serial devnet/preprod product cycles remain pending; prior spike receipts and source ACCEPTs cannot qualify them.",
+    "Full aggregate compatibility/product gates were not rerun in this review; existing scoped review evidence retains its original scope.",
+    "The final walkthrough recipe and authorized visual QA remain gated by the recorded installation/live evidence and preview availability.",
+    "Mainnet stays unsupported and rejected; no compatibility or deployment-ready inference is made."
+  ],
+  "executionNotes": [
+    "One initial source-mirror inventory call lost its execution-session result handle and was not counted as verification. The completed bounded 274-file pin check and subsequent retained-output probes are the evidence used here.",
+    "A redundant archive inventory was manually interrupted when it was slower than intended; it made no source/test changes and supplies no acceptance evidence.",
+    "Only this review JSON is written in the repository; ephemeral archive/probe files are removed after each completed run. No commits were made."
+  ]
+}

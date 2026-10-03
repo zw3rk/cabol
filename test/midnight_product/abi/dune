@@ -1,0 +1,4 @@
+(test
+ (name test_names)
+ (modules test_names)
+ (libraries cabol.midnight cabol.parser cabol.common))

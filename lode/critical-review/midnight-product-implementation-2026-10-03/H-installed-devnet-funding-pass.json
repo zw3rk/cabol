@@ -1,0 +1,55 @@
+{
+  "format": "cabol-wallet-funding-observation",
+  "version": 1,
+  "networkId": "devnet",
+  "strictlySynced": {
+    "shielded": true,
+    "unshielded": true,
+    "dust": true
+  },
+  "allSynced": true,
+  "elapsedSeconds": 22,
+  "transactionsSubmitted": 0,
+  "diagnosticPhases": [
+    {
+      "phase": "seed-file-read"
+    },
+    {
+      "phase": "import:rxjs"
+    },
+    {
+      "phase": "import:ws"
+    },
+    {
+      "phase": "import:@midnight-ntwrk/ledger-v8"
+    },
+    {
+      "phase": "import:@midnight-ntwrk/wallet-sdk-hd"
+    },
+    {
+      "phase": "import:@midnight-ntwrk/wallet-sdk-facade"
+    },
+    {
+      "phase": "import:@midnight-ntwrk/wallet-sdk-shielded"
+    },
+    {
+      "phase": "import:@midnight-ntwrk/wallet-sdk-unshielded-wallet"
+    },
+    {
+      "phase": "import:@midnight-ntwrk/wallet-sdk-dust-wallet"
+    },
+    {
+      "phase": "facade-init"
+    },
+    {
+      "phase": "wallet-start"
+    },
+    {
+      "phase": "import:@midnight-ntwrk/ledger-v8"
+    }
+  ],
+  "unshieldedNight": "250000000000000",
+  "shieldedNight": "250000000000000",
+  "dust": "1250000000000000000000000",
+  "spendableDustCoins": 5
+}
