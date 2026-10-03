@@ -189,12 +189,63 @@ END CONTRACT test-call-vc-probes.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+(* T-C gap-closure (WO-T-C): the inclusive upper-bound validity fence
+   primitive parses on the plain CALL surface (the VALIDATE TIME-RANGE
+   IS AT OR BEFORE spelling desugars to exactly this shape in
+   src/parser/parser.mly; the semantic fence tests live in
+   test_call_cps.ml, which links the backend). *)
+let test_call_tc_fence_primitive_parses _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-call-tc-fence.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-EXPIRY PIC S9(18) USAGE COMP-5 VALUE 1000.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "validate-time-at-or-before" USING WS-EXPIRY.
+        GO-BACK.
+
+END CONTRACT test-call-tc-fence.
+|} in
+  match Parse.parse_string ~filename:"test_call_tc_fence.cabol" code with
+  | Ok prog ->
+      let proc = prog.procedure.node in
+      let stmts = List.concat (List.concat_map (fun p -> p.node.sentences) proc.paragraphs) in
+      let calls = List.filter_map
+          (fun s -> match s.node with
+             | CallStmt { call_target = CallLiteral name; using_params; returning } ->
+                 Some (name, List.length using_params, returning)
+             | _ -> None)
+          stmts
+      in
+      assert_equal ~printer:string_of_int
+        ~msg:"the fence primitive CALL should parse" 1 (List.length calls);
+      (match calls with
+       | [ (name, arity, returning) ] ->
+           assert_equal ~printer:(fun s -> s) "validate-time-at-or-before" name;
+           assert_equal ~printer:string_of_int 1 arity;
+           assert_equal ~printer:(function None -> "none" | Some _ -> "some")
+             None returning
+       | _ -> assert_failure "unexpected call list")
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+
 let suite =
   "CALL Statement Tests" >::: [
     "test_call_basic" >:: test_call_basic;
     "test_call_identifier" >:: test_call_identifier;
     "test_call_no_params" >:: test_call_no_params;
     "test_call_vc_value_probe_spellings" >:: test_call_vc_value_probe_spellings;
+    "test_call_tc_fence_primitive_parses" >:: test_call_tc_fence_primitive_parses;
   ]
 
 let () =

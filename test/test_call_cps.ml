@@ -9057,6 +9057,483 @@ END CONTRACT test-vc-malformed.
 
 
 
+(* ------------------------------------------------------------------ *)
+(* T-C gap-closure (WO-T-C, gap-closure-2026-10-03): the inclusive     *)
+(* upper-bound validity fence VALIDATE TIME-RANGE IS AT OR BEFORE      *)
+(* <operand>, the fail-closed infinite-upper-bound corner, and the     *)
+(* readable upper endpoint FUNCTION TX-VALID-TO() (reused, not         *)
+(* re-added). The parser desugars the new spelling into the            *)
+(* validate-time-at-or-before CALL-registry primitive (src/cps/        *)
+(* transform.ml) because the shared validate_type ADT lives in         *)
+(* src/common/ast.ml, outside the lane ACL.                            *)
+(*                                                                     *)
+(* Tests are value-level: the full pipeline (parse -> CPS -> backend)  *)
+(* is evaluated on hand-built V3 ScriptContexts whose txInfo           *)
+(* .valid_range (field 7) carries the Interval under test — closed vs  *)
+(* strict closure, boundary ticks t-1/t/t+1, and NegInf/PosInf.        *)
+(* ------------------------------------------------------------------ *)
+
+module Tc_eval = Cabol_backend.Eval_reference
+
+(* Bound pieces (Plutus Interval): Bound = Constr 0 [Extended, Closure];
+   Extended = NegInf Constr 0 [] | Finite Constr 1 [I t] | PosInf
+   Constr 2 []; Closure = Data Bool (Constr 1 [] closed/inclusive,
+   Constr 0 [] strict/exclusive). *)
+let tc_finite_ext t =
+  Cabol_uplc.Uplc_ast.Constr (Z.of_int 1, [Cabol_uplc.Uplc_ast.I (Z.of_int t)])
+let tc_neg_inf_ext = Cabol_uplc.Uplc_ast.Constr (Z.zero, [])
+let tc_pos_inf_ext = Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, [])
+let tc_closed_cl = Cabol_uplc.Uplc_ast.Constr (Z.one, [])
+let tc_strict_cl = Cabol_uplc.Uplc_ast.Constr (Z.zero, [])
+let tc_bound ext closure =
+  Cabol_uplc.Uplc_ast.Constr (Z.zero, [ext; closure])
+
+(* The c01 teaching context with txInfo.valid_range (field 7) spliced. *)
+let tc_ctx ~upper_ext ~upper_cl =
+  let sc =
+    Cabol_kernel.Sc_fixture.to_script_context_data
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+  in
+  let vr =
+    Cabol_uplc.Uplc_ast.Constr
+      (Z.zero,
+       [tc_bound (tc_finite_ext 0) tc_closed_cl; tc_bound upper_ext upper_cl])
+  in
+  match sc with
+  | Cabol_uplc.Uplc_ast.Constr (t, txinfo :: rest) -> (
+      match txinfo with
+      | Cabol_uplc.Uplc_ast.Constr (tt, fields) ->
+          Cabol_uplc.Uplc_ast.Constr
+            ( t,
+              Cabol_uplc.Uplc_ast.Constr
+                (tt, List.mapi (fun i f -> if i = 7 then vr else f) fields)
+              :: rest )
+      | d -> Cabol_uplc.Uplc_ast.Constr (t, d :: rest))
+  | d -> d
+
+type tc_outcome =
+  | Tc_accept
+  | Tc_reject of string
+  | Tc_compile_failed of string
+  | Tc_unsupported of string
+
+let tc_eval source sc =
+  match Parse.parse_string ~filename:"tc_fence.cabol" source with
+  | Error err -> Tc_compile_failed ("parse: " ^ Parse.format_error err)
+  | Ok ast -> (
+      try
+        let cps_prog = Transform.transform_program ast in
+        let field_info = Field_analysis.analyze_program ast cps_prog in
+        let input : Cabol_backend.Backend_input.t =
+          { program = cps_prog;
+            source_files = [];
+            field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+            language_id = "cabol";
+            language_version = "0.0.0";
+            purpose = None;
+            source_map_locs = None }
+        in
+        match
+          (Cabol_backend.Compile.compile_from_cps
+             (Cabol_backend.Backend_config.default ())
+             input).artifacts
+        with
+        | None -> Tc_compile_failed "compile_from_cps produced no artifacts"
+        | Some arts -> (
+            match Tc_eval.evaluate_validator_with_data arts sc with
+            | Tc_eval.Success _ -> Tc_accept
+            | Tc_eval.Failure msg -> Tc_reject msg
+            | Tc_eval.Unsupported msg -> Tc_unsupported msg)
+      with
+      | Cabol_cps.Transform_error.Error e ->
+          Tc_compile_failed (Cabol_cps.Transform_error.to_string e))
+
+let tc_expect_accept ~label source sc =
+  match tc_eval source sc with
+  | Tc_accept -> ()
+  | Tc_reject msg | Tc_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
+  | Tc_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* [Tc_unsupported] is a distinct failure here on purpose: an evaluator
+   gap must never count as a rejection (no faked gates). *)
+let tc_expect_reject ~label source sc =
+  match tc_eval source sc with
+  | Tc_reject _ -> ()
+  | Tc_accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | Tc_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | Tc_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* Fence contract template; [stmt] is the PROCEDURE statement under
+   test. WS bound 1000 (POSIX ms). *)
+let tc_fence_source stmt =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TC-FENCE.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-EXPIRY PIC S9(18) USAGE COMP-5 VALUE 1000.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TX.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 TC-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT TC-FENCE.
+|}
+    stmt
+
+(* 1-based line of the first occurrence of [needle] (reg_M8 idiom). *)
+let tc_line_of source needle =
+  let n = String.length needle in
+  let rec find i =
+    if i + n > String.length source then invalid_arg ("not found: " ^ needle)
+    else if String.sub source i n = needle then i
+    else find (i + 1)
+  in
+  let idx = find 0 in
+  let before = String.sub source 0 idx in
+  List.length (String.split_on_char '\n' before)
+
+let tc_inclusive_src =
+  tc_fence_source "        VALIDATE TIME-RANGE IS AT OR BEFORE WS-EXPIRY."
+
+let tc_strict_src =
+  tc_fence_source "        VALIDATE TIME-RANGE IS BEFORE WS-EXPIRY."
+
+(* (a)+(b) Positive semantics + boundary ticks against the WS bound
+   1000. Closed upper bound v ("valid through v", effective end v):
+   inclusive accepts iff v <= 1000; strict iff v < 1000. Strict upper
+   bound v (effective end v-1): inclusive accepts iff v-1 <= 1000;
+   strict iff v-1 < 1000. *)
+let test_tc_at_or_before_boundary_ticks _ =
+  let closed_upper v =
+    tc_ctx ~upper_ext:(tc_finite_ext v) ~upper_cl:tc_closed_cl
+  in
+  let strict_upper v =
+    tc_ctx ~upper_ext:(tc_finite_ext v) ~upper_cl:tc_strict_cl
+  in
+  (* closed upper bounds t-1 / t / t+1 *)
+  tc_expect_accept ~label:"closed upper t-1 (999)" tc_inclusive_src
+    (closed_upper 999);
+  tc_expect_accept ~label:"closed upper t (1000)" tc_inclusive_src
+    (closed_upper 1000);
+  tc_expect_reject ~label:"closed upper t+1 (1001)" tc_inclusive_src
+    (closed_upper 1001);
+  (* strict upper bounds v = t / t+1 / t+2 (effective end 999/1000/1001) *)
+  tc_expect_accept ~label:"strict upper v=t (eff 999)" tc_inclusive_src
+    (strict_upper 1000);
+  tc_expect_accept ~label:"strict upper v=t+1 (eff 1000)" tc_inclusive_src
+    (strict_upper 1001);
+  tc_expect_reject ~label:"strict upper v=t+2 (eff 1001)" tc_inclusive_src
+    (strict_upper 1002)
+
+(* Strict vs non-strict discriminated on identical contexts (the
+   one-tick corner class CU-112 et al. record): on a closed upper
+   bound equal to the bound t the inclusive fence accepts while the
+   strict fence rejects; same split on a strict upper bound whose
+   effective end equals t. *)
+let test_tc_strict_vs_inclusive_one_tick _ =
+  let closed_at_t =
+    tc_ctx ~upper_ext:(tc_finite_ext 1000) ~upper_cl:tc_closed_cl
+  in
+  tc_expect_accept ~label:"inclusive accepts closed bound == t"
+    tc_inclusive_src closed_at_t;
+  tc_expect_reject ~label:"strict rejects closed bound == t" tc_strict_src
+    closed_at_t;
+  let strict_eff_at_t =
+    tc_ctx ~upper_ext:(tc_finite_ext 1001) ~upper_cl:tc_strict_cl
+  in
+  tc_expect_accept ~label:"inclusive accepts strict bound eff == t"
+    tc_inclusive_src strict_eff_at_t;
+  tc_expect_reject ~label:"strict rejects strict bound eff == t"
+    tc_strict_src strict_eff_at_t
+
+(* (c) Infinite upper bound: the fence demands a finite upper bound.
+   PosInf / NegInf make the inclusive fence FALSE — its own clean
+   TError (the message is stripped by codegen, so the evaluator sees
+   the "error term" failure), fail-closed, never a wall clock, never
+   a sentinel integer. A lowering WITHOUT the Extended-tag gate would
+   crash with "headList: empty list" instead — this assertion is what
+   witnesses the gate. *)
+let test_tc_infinite_upper_bound_fail_closed _ =
+  let check ~label ctx =
+    match tc_eval tc_inclusive_src ctx with
+    | Tc_reject "error term" -> ()
+    | Tc_reject msg ->
+        assert_failure
+          (Printf.sprintf
+             "%s: expected the fence's own error term (Extended-tag gate), \
+              got %s" label msg)
+    | Tc_accept ->
+        assert_failure
+          (Printf.sprintf "%s: fence must fail closed, never accept" label)
+    | Tc_unsupported msg | Tc_compile_failed msg ->
+        assert_failure (Printf.sprintf "%s: %s" label msg)
+  in
+  check ~label:"PosInf upper"
+    (tc_ctx ~upper_ext:tc_pos_inf_ext ~upper_cl:tc_closed_cl);
+  check ~label:"NegInf upper"
+    (tc_ctx ~upper_ext:tc_neg_inf_ext ~upper_cl:tc_closed_cl)
+
+(* The strict fence's infinite corner on its pre-existing lowering
+   (untouched by this lane — see TC-REPORT): rejection today comes
+   from a runtime headList error on the empty Extended field list,
+   not from the fence's own diagnostic. What this test pins is the
+   fail-closed PROPERTY: never an accept on a non-finite upper
+   bound. *)
+let test_tc_strict_fence_infinite_corner_fail_closed _ =
+  let check ~label ctx =
+    match tc_eval tc_strict_src ctx with
+    | Tc_reject _ -> ()
+    | Tc_accept ->
+        assert_failure
+          (Printf.sprintf "%s + IS BEFORE must reject (fail closed)" label)
+    | Tc_unsupported msg | Tc_compile_failed msg ->
+        assert_failure (Printf.sprintf "%s + IS BEFORE: %s" label msg)
+  in
+  check ~label:"PosInf upper"
+    (tc_ctx ~upper_ext:tc_pos_inf_ext ~upper_cl:tc_closed_cl);
+  check ~label:"NegInf upper"
+    (tc_ctx ~upper_ext:tc_neg_inf_ext ~upper_cl:tc_closed_cl)
+
+(* Literal bound (integer operand path): same ticks as the WS bound. *)
+let test_tc_literal_bound_fence _ =
+  let src =
+    tc_fence_source "        VALIDATE TIME-RANGE IS AT OR BEFORE 1000."
+  in
+  let closed_upper v =
+    tc_ctx ~upper_ext:(tc_finite_ext v) ~upper_cl:tc_closed_cl
+  in
+  tc_expect_accept ~label:"literal bound, closed t" src (closed_upper 1000);
+  tc_expect_reject ~label:"literal bound, closed t+1" src (closed_upper 1001)
+
+(* CPS shape: the inclusive fence compares with lessThanEqualsInteger
+   (and must not use the strict comparison); the untouched strict
+   fence keeps lessThanInteger and must not have gained the inclusive
+   one. The Extended-tag gate itself is witnessed semantically by
+   test_tc_infinite_upper_bound_fail_closed (a gate-free lowering
+   crashes with the headList error, not the fence's error term). *)
+let test_tc_fence_cps_shape _ =
+  let shape src ~label =
+    match Parse.parse_string ~filename:"tc_shape.cabol" src with
+    | Ok prog ->
+        let cps = Transform.transform_program prog in
+        (count_primop Cps_ast.PLte cps.body, count_primop Cps_ast.PLt cps.body)
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
+  in
+  let inclusive_lte, inclusive_lt = shape tc_inclusive_src ~label:"inclusive" in
+  (* bound_effective_endpoint duplicates the comparison continuation into
+     its strict/closed branches, so >= 1, not exactly 1 *)
+  assert_bool "inclusive fence lowers to lessThanEqualsInteger"
+    (inclusive_lte >= 1);
+  assert_equal
+    ~msg:"inclusive fence must not use the strict lessThanInteger"
+    ~printer:string_of_int 0 inclusive_lt;
+  let strict_lte, strict_lt = shape tc_strict_src ~label:"strict" in
+  assert_bool "strict fence keeps its lessThanInteger lowering (untouched)"
+    (strict_lt >= 1);
+  assert_equal
+    ~msg:"strict fence must not gain the inclusive comparison"
+    ~printer:string_of_int 0 strict_lte
+
+(* (d) Located runtime diagnostic: the fence's reject term is wrapped
+   in TLocated carrying the fence statement's exact file:line:col. *)
+let test_tc_fence_reject_is_located _ =
+  match Parse.parse_string ~filename:"tc_fence_loc.cabol" tc_inclusive_src with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let expected_line = tc_line_of tc_inclusive_src "VALIDATE TIME-RANGE" in
+      let rec contains_error = function
+        | Cps_ast.TError _ -> true
+        | Cps_ast.TLocated (_, term) -> contains_error term
+        | Cps_ast.TPrimApp (_, args, _k) -> List.exists contains_error args
+        | Cps_ast.TLet (_, bound, body) ->
+            contains_error bound || contains_error body
+        | Cps_ast.TLetCont (_, _, handler, body) ->
+            contains_error handler || contains_error body
+        | Cps_ast.TApp (fn, args) ->
+            contains_error fn || List.exists contains_error args
+        | Cps_ast.TContApp (_, args) -> List.exists contains_error args
+        | Cps_ast.TIf (c, t, e) ->
+            contains_error c || contains_error t || contains_error e
+        | Cps_ast.TSelect (term, _) -> contains_error term
+        | Cps_ast.THalt term -> contains_error term
+        | Cps_ast.TValue _ | Cps_ast.TVar _ -> false
+      in
+      let rec find_at_line line = function
+        | Cps_ast.TLocated (loc, inner)
+          when loc.Cabol_common.Ast.line_start = line && contains_error inner ->
+            Some (loc, inner)
+        | Cps_ast.TLocated (_, inner) -> find_at_line line inner
+        | Cps_ast.TPrimApp (_, args, _k) -> List.find_map (find_at_line line) args
+        | Cps_ast.TLet (_, bound, body) ->
+            List.find_map (find_at_line line) [ bound; body ]
+        | Cps_ast.TLetCont (_, _, handler, body) ->
+            List.find_map (find_at_line line) [ handler; body ]
+        | Cps_ast.TApp (fn, args) ->
+            List.find_map (find_at_line line) (fn :: args)
+        | Cps_ast.TContApp (_, args) -> List.find_map (find_at_line line) args
+        | Cps_ast.TIf (c, t, e) -> List.find_map (find_at_line line) [ c; t; e ]
+        | Cps_ast.TSelect (term, _) | Cps_ast.THalt term ->
+            find_at_line line term
+        | Cps_ast.TValue _ | Cps_ast.TVar _ | Cps_ast.TError _ -> None
+      in
+      (match find_at_line expected_line cps.body with
+       | Some (loc, _) ->
+           assert_equal
+             ~msg:"fence reject diagnostic column points at the statement start"
+             ~printer:string_of_int 8
+             loc.Cabol_common.Ast.col_start;
+           assert_bool "diagnostic names the source file"
+             (String.equal loc.Cabol_common.Ast.filename "tc_fence_loc.cabol")
+       | None ->
+           assert_failure
+             (Printf.sprintf
+                "no located error term found at the fence statement line %d"
+                expected_line))
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+(* Compile-time refusal of a non-integer bound, located at the fence
+   statement (reject-on-malformed, no defaults). *)
+let test_tc_malformed_bound_located _ =
+  let src =
+    tc_fence_source "        VALIDATE TIME-RANGE IS AT OR BEFORE \"not-a-time\"."
+  in
+  let expected_line = tc_line_of src "VALIDATE TIME-RANGE" in
+  match Parse.parse_string ~filename:"tc_fence_bad.cabol" src with
+  | Ok prog ->
+      (try
+         ignore (Transform.transform_program prog);
+         assert_failure "expected located refusal of a string-literal bound"
+       with
+       | Cabol_cps.Transform_error.Error
+           (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
+           assert_bool "refusal names the fence"
+           (try
+              ignore
+                (Str.search_forward (Str.regexp_string "IS AT OR BEFORE") msg 0);
+              true
+            with Not_found -> false);
+           assert_equal
+             ~msg:"refusal line points at the fence statement"
+             ~printer:string_of_int expected_line
+             loc.Cabol_common.Ast.line_start;
+           assert_equal ~printer:string_of_int 8
+             loc.Cabol_common.Ast.col_start
+       | Cabol_cps.Transform_error.Error other ->
+           assert_failure
+             ("expected Located error, got: "
+             ^ Cabol_cps.Transform_error.to_string other))
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+(* Missing bound is a located parse error on the fence statement's
+   line. *)
+let test_tc_missing_bound_parse_error _ =
+  let src = tc_fence_source "        VALIDATE TIME-RANGE IS AT OR BEFORE." in
+  let expected_line = tc_line_of src "VALIDATE TIME-RANGE" in
+  match Parse.parse_string ~filename:"tc_missing.cabol" src with
+  | Ok _ ->
+      assert_failure "expected a parse error for a fence without a bound"
+  | Error err ->
+      assert_equal
+        ~msg:"missing-bound parse error points at the fence statement line"
+        ~printer:string_of_int expected_line err.line
+
+(* Direct CALL misuse of the fence primitive refuses with a located
+   diagnostic (V-C convention for post-2026-10 registry entries).
+   The misused template puts the CALL on the same line the well-formed
+   template reserves for ACCEPT. *)
+let test_tc_call_misuse_located _ =
+  let call_line = tc_line_of tc_inclusive_src "        VALIDATE TIME-RANGE" in
+  vc_expect_located_error
+    "validate-time-at-or-before takes exactly one USING bound (POSIX ms) \
+     and no RETURNING variable"
+    call_line 8
+    (tc_fence_source "        CALL \"validate-time-at-or-before\".");
+  vc_expect_located_error
+    "validate-time-at-or-before takes exactly one USING bound (POSIX ms) \
+     and no RETURNING variable"
+    call_line 8
+    (tc_fence_source
+       "        CALL \"validate-time-at-or-before\" USING WS-EXPIRY \
+        RETURNING WS-EXPIRY.")
+
+(* The validity-interval UPPER bound stays readable as a value through
+   the existing FUNCTION TX-VALID-TO() (commit 3b93b07ee, reused — not
+   re-added, not shadowed): the closure-decoded effective endpoint
+   (strict upper v -> v-1, closed -> v) compared with LE-INTEGER. *)
+let test_tc_valid_to_readable_endpoint _ =
+  let src =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TC-VALID-TO-READ.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-END PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-LIMIT PIC S9(18) USAGE COMP-5 VALUE 1000.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TX.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 TC-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION TX-VALID-TO() TO WS-END.
+        IF WS-END IS GREATER THAN WS-LIMIT
+           REJECT BECAUSE "validity end past the limit"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT TC-VALID-TO-READ.
+|}
+  in
+  (* strict upper 1001 -> effective end 1000 <= 1000: accept *)
+  tc_expect_accept ~label:"tx-valid-to strict 1001 reads 1000" src
+    (tc_ctx ~upper_ext:(tc_finite_ext 1001) ~upper_cl:tc_strict_cl);
+  (* strict upper 1002 -> effective end 1001 > 1000: reject *)
+  tc_expect_reject ~label:"tx-valid-to strict 1002 reads 1001" src
+    (tc_ctx ~upper_ext:(tc_finite_ext 1002) ~upper_cl:tc_strict_cl);
+  (* closed upper 1000 -> effective end 1000 <= 1000: accept *)
+  tc_expect_accept ~label:"tx-valid-to closed 1000 reads 1000" src
+    (tc_ctx ~upper_ext:(tc_finite_ext 1000) ~upper_cl:tc_closed_cl)
+
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -9332,6 +9809,28 @@ let suite =
       test_vc_compile_value_of_nth_input_asset;
     "test_vc_compile_value_of_nth_output_asset" >::
       test_vc_compile_value_of_nth_output_asset;
+    "test_tc_at_or_before_boundary_ticks" >::
+      test_tc_at_or_before_boundary_ticks;
+    "test_tc_strict_vs_inclusive_one_tick" >::
+      test_tc_strict_vs_inclusive_one_tick;
+    "test_tc_infinite_upper_bound_fail_closed" >::
+      test_tc_infinite_upper_bound_fail_closed;
+    "test_tc_strict_fence_infinite_corner_fail_closed" >::
+      test_tc_strict_fence_infinite_corner_fail_closed;
+    "test_tc_literal_bound_fence" >::
+      test_tc_literal_bound_fence;
+    "test_tc_fence_cps_shape" >::
+      test_tc_fence_cps_shape;
+    "test_tc_fence_reject_is_located" >::
+      test_tc_fence_reject_is_located;
+    "test_tc_malformed_bound_located" >::
+      test_tc_malformed_bound_located;
+    "test_tc_missing_bound_parse_error" >::
+      test_tc_missing_bound_parse_error;
+    "test_tc_call_misuse_located" >::
+      test_tc_call_misuse_located;
+    "test_tc_valid_to_readable_endpoint" >::
+      test_tc_valid_to_readable_endpoint;
     "test_vc_located_diagnostics" >:: test_vc_located_diagnostics;
   ]
 
