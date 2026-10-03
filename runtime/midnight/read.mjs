@@ -1,6 +1,4 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { checkedContract } from './describe.mjs';
 import { fail, withDeadline } from './config.mjs';
 import { createPublicDataProvider } from './wallet.mjs';
@@ -14,7 +12,7 @@ export function checkAddress(contractAddress) {
 export async function verifyDeployedIdentity({ loaded, contractState, importModule = (s) => import(s) }) {
   if (!contractState) fail('PACKAGE');
   const keys = await Promise.all(loaded.circuits.filter((c) => c.class === 'provable').map(async (c) =>
-    [c.compactName, new Uint8Array(await readFile(join(loaded.root, 'keys', `${c.compactName}.verifier`)))],
+    [c.compactName, await loaded.zkConfigProvider.getVerifierKey(c.compactName)],
   ));
   try {
     const { verifyContractState } = await importModule('@midnight-ntwrk/midnight-js-contracts');

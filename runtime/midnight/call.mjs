@@ -80,7 +80,7 @@ export async function call(options) {
       return structuredClone(preparedWitnesses.initialPrivateState);
     };
     const providers = await withDeadline({ deadlineEpochMs, action: () =>
-      (dependencies.createSdkProviders ?? createSdkProviders)({ profile, bundleRoot: loaded.root,
+      (dependencies.createSdkProviders ?? createSdkProviders)({ profile, bundleRoot: loaded.root, zkConfigProvider: loaded.zkConfigProvider,
         walletContext, privateStateProvider, deadlineEpochMs }) });
     // The SDK fetches a fresh public state during preparation. Check it too, to
     // prevent a key rotation between the public preflight and local execution.

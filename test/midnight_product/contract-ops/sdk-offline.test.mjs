@@ -68,7 +68,7 @@ test('real board SDK replay rejects vacant clear, occupied post and wrong secret
       const { compileContract } = await import('../../../runtime/midnight/call.mjs');
       setNetworkId('preprod');
       const abi = await loadAbi({ path: join(boardRoot, 'contract.midnight-abi.json') });
-      const loaded = { root: boardAssets, abi, module: await import(pathToFileURL(join(boardRoot, 'contract/index.js'))),
+      const loaded = { root: boardAssets, zkConfigProvider: new NodeZkConfigProvider(boardAssets), abi, module: await import(pathToFileURL(join(boardRoot, 'contract/index.js'))),
         circuits: ['post_message', 'clear_message'].map((compactName) => ({ compactName, class: 'provable' })) };
       const witnesses = { get_local_witness: ({ privateState }) => [privateState, privateState.secret] };
       const compiledContract = await compileContract({ loaded, witnesses });

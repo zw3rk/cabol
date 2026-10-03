@@ -25,7 +25,7 @@ async function fixture(t) {
   t.after(() => rm(stateDirectory, { recursive: true, force: true }));
   const profile = JSON.parse(await readFile(new URL('../fixtures/profile-preprod-v1.json', import.meta.url)));
   profile.wallet = { seedFile: '/unavailable/seed', passwordFile: '/unavailable/password' };
-  const loaded = { root: stateDirectory, packageDigest, circuits: [{ sourceName: entry.sourceName, compactName: entry.compactName, class: 'provable' }],
+  const loaded = { root: stateDirectory, packageDigest, zkConfigProvider: { getVerifierKey: async () => new Uint8Array([1, 2]) }, circuits: [{ sourceName: entry.sourceName, compactName: entry.compactName, class: 'provable' }],
     abi: { raw: { contract: 'Scalar' }, entries: [entry], witnessCallbacks: [], storage: entry.publicArgs.map((row) => ({ ...row, storage: 'ledger' })) },
     module: { contractName: 'Scalar', Contract: class {}, ledger: () => ({ count: 18446744073709551615n,
       bytes: new Uint8Array([0, 255]), flag: true, field: 42n }) } };
@@ -51,7 +51,7 @@ async function fixture(t) {
     createWalletContext: async () => { counts.wallet++; return { accountId: 'account', close: async () => {} }; },
     createPrivateStore: async () => store,
     prepareWitnesses: async ({ initialPrivateState }) => { counts.witnesses++; return { witnesses: {}, initialPrivateState: structuredClone(initialPrivateState) }; },
-    createSdkProviders: async () => ({ publicDataProvider: { ...publicProvider } }),
+    createSdkProviders: async ({ zkConfigProvider }) => { assert.equal(zkConfigProvider, loaded.zkConfigProvider); return { publicDataProvider: { ...publicProvider } }; },
     prepareSdkCall: async ({ args }) => { assert.deepEqual(args, [18446744073709551615n, new Uint8Array([0, 255]), true, 42n]);
       return { transaction: {}, recovery: { nextPrivateState: { secret: new Uint8Array([9]), counter: 1n } } }; },
     sdkTransactionSteps: () => ({ prove: async (tx) => { counts.prove++; return tx; }, balance: async (tx) => tx,
@@ -139,7 +139,7 @@ async function proofFixture(t) {
     assert.equal(stateDirectory, join(f.stateDirectory, 'proof-evidence')); assert.equal(accountId, 'proof-check');
     return { read: async () => ({ state: null }), stageRecovery: async (r) => encrypted.push(r) };
   };
-  f.dependencies.createSdkProviders = async () => ({ proofProvider: { proveTx: async () => ({ serialize: () => new Uint8Array([6]) }) } });
+  f.dependencies.createSdkProviders = async ({ zkConfigProvider }) => { assert.equal(zkConfigProvider, f.loaded.zkConfigProvider); return { proofProvider: { proveTx: async () => ({ serialize: () => new Uint8Array([6]) }) } }; };
   f.dependencies.createProofSession = async ({ initialPrivateState }) => {
     let count = initialPrivateState.counter;
     return { prepare: async () => ({ private: { unprovenTx: {}, nextPrivateState: { counter: ++count } } }), accept: async () => {} };

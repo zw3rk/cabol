@@ -125,7 +125,7 @@ export async function prove(options) {
   });
   const evidenceScope = { contractAddress: loaded.packageDigest, privateStateId: evidenceRef, operationId: evidenceRef };
   await evidenceStore.read(evidenceScope);
-  const providers = await (dependencies.createSdkProviders ?? createSdkProviders)({ profile, bundleRoot: loaded.root,
+  const providers = await (dependencies.createSdkProviders ?? createSdkProviders)({ profile, bundleRoot: loaded.root, zkConfigProvider: loaded.zkConfigProvider,
     walletContext: { walletProvider: {}, midnightProvider: {} }, deadlineEpochMs });
   const proofs = [], executions = [], circuits = new Set();
   for (const scenario of scenarios) {
