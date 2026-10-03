@@ -424,6 +424,13 @@ let rec check_expr resolver
                     match operand.node with
                     | Basic_core.Int value -> Z.sign value = 0
                     | Basic_core.Parenthesized inner -> literal_zero inner
+                    | Basic_core.Unary
+                        ((Basic_core.Negate | Basic_core.Positive), inner) ->
+                        (* Review round 2: [-(0)] / [+(0)] (nested spellings
+                           included) are still the literal zero. A negated
+                           non-literal stays dynamic — the runtime zero-check
+                           rejects it, unchanged. *)
+                        literal_zero inner
                     | _ -> false
                   in
                   if (operator = Divide || operator = Mod)

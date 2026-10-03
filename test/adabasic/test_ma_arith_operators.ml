@@ -515,6 +515,76 @@ let test_check_parenthesized_zero_divisor () =
   let error = check_error ~filename:"ma-zero-paren.abas" bad in
   assert_equal literal_zero_code error.Syntax.code
 
+(* Review round 2 (F2): a NEGATED literal zero is still a literal zero —
+   the check catches [A / -(0)] at the "-" position; [+(0)] and nested
+   spellings stay caught too, while a negated NON-literal divisor remains
+   dynamic (the runtime zero-check rejects it, unchanged). *)
+let test_check_negated_zero_divisor_located () =
+  let bad = String.concat "\n"
+      [ "CONTRACT MaZeroNeg";
+        "TARGET Cardano.PlutusV3";
+        "VALIDATOR Claim SPENDING";
+        "PARAMETER A AS INT";
+        "COMPUTE X AS INT = A / -(0)";
+        "REQUIRE X >= 0";
+        "ACCEPT";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "" ]
+  in
+  let error = check_error ~filename:"ma-zero-neg.abas" bad in
+  assert_equal ~msg:"negated-zero divisor code" literal_zero_code
+    error.Syntax.code;
+  assert_equal ~msg:"negated zero token line" 5 error.Syntax.span.start.line;
+  assert_equal ~msg:"negated zero token column" 24
+    error.Syntax.span.start.column;
+  let zero_spelling operator divisor =
+    String.concat "\n"
+      [ "CONTRACT MaZeroSpell";
+        "TARGET Cardano.PlutusV3";
+        "VALIDATOR Claim SPENDING";
+        "PARAMETER A AS INT";
+        "COMPUTE X AS INT = A " ^ operator ^ " " ^ divisor;
+        "REQUIRE X >= 0";
+        "ACCEPT";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "" ]
+  in
+  List.iter
+    (fun (operator, divisor) ->
+       let error =
+         check_error ~filename:"ma-zero-spell.abas"
+           (zero_spelling operator divisor) in
+       assert_equal
+         ~msg:(Printf.sprintf "%s %s must stay a literal-zero divisor"
+                 operator divisor)
+         literal_zero_code error.Syntax.code)
+    [ ("MOD", "-(0)"); ("MOD", "+(0)"); ("/", "-(-(0))"); ("/", "+(0)") ];
+  let dynamic = String.concat "\n"
+      [ "CONTRACT MaZeroDyn";
+        "TARGET Cardano.PlutusV3";
+        "VALIDATOR Claim SPENDING";
+        "PARAMETER A AS INT";
+        "PARAMETER B AS INT";
+        "COMPUTE X AS INT = A / -(B)";
+        "REQUIRE X >= 0";
+        "ACCEPT";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "" ]
+  in
+  match
+    Adabasic_canonical_cli.check_source ~filename:"ma-zero-dyn.abas" dynamic
+  with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "negated dynamic divisor must still check: %s"
+           (Syntax.error_to_string error))
+
+(* A non-literal zero divisor must still CHECK (it is a runtime rejection,
+   not a static one) — fail-closed on chain, tested above. *)
 let test_check_dynamic_zero_divisor_checks () =
   match
     Adabasic_canonical_cli.check_source ~filename:"ma-dyn.abas"
@@ -667,6 +737,7 @@ let () =
          "check-literal-zero-divisor-located" >:: (fun _ -> test_check_literal_zero_divisor_located ());
          "check-literal-zero-modulo-located" >:: (fun _ -> test_check_literal_zero_modulo_located ());
          "check-parenthesized-zero-divisor" >:: (fun _ -> test_check_parenthesized_zero_divisor ());
+         "check-negated-zero-divisor-located" >:: (fun _ -> test_check_negated_zero_divisor_located ());
          "check-dynamic-zero-divisor-checks" >:: (fun _ -> test_check_dynamic_zero_divisor_checks ());
          "mod-is-a-soft-keyword" >:: (fun _ -> test_mod_is_a_soft_keyword ());
          "malformed-mod-is-located" >:: (fun _ -> test_malformed_mod_is_located ());
