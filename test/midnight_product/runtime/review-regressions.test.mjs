@@ -270,3 +270,42 @@ test("profile serializer revision defaults to the released pin and rejects expli
     );
   }
 });
+test("profile environment precedence preserves canonical and legacy overrides before installed default", async (t) => {
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { loadProfile } = await import("../../../runtime/midnight/config.mjs");
+  const stateDirectory = await mkdtemp(
+    join(tmpdir(), "cabol-profile-precedence-"),
+  );
+  t.after(() => rm(stateDirectory, { recursive: true, force: true }));
+  const paths = {};
+  for (const name of ["canonical", "legacy", "installed"]) {
+    const p = profile();
+    p.name = name;
+    paths[name] = join(stateDirectory, name + ".json");
+    await writeFile(paths[name], JSON.stringify(p));
+  }
+  const env = {
+    CABOL_MIDNIGHT_PROFILE: paths.canonical,
+    CABOL_MIDNIGHT_OFFICIAL_PROFILE: paths.legacy,
+    CABOL_MIDNIGHT_DEFAULT_PROFILE: paths.installed,
+  };
+  assert.equal((await loadProfile({ stateDirectory, env })).name, "canonical");
+  delete env.CABOL_MIDNIGHT_PROFILE;
+  assert.equal((await loadProfile({ stateDirectory, env })).name, "legacy");
+  delete env.CABOL_MIDNIGHT_OFFICIAL_PROFILE;
+  assert.equal((await loadProfile({ stateDirectory, env })).name, "installed");
+  await assert.rejects(
+    loadProfile({
+      stateDirectory,
+      profilePath: join(stateDirectory, "missing.json"),
+      env,
+    }),
+    (error) => error.code === "MIDNIGHT-PRODUCT-ENVIRONMENT",
+  );
+  await assert.rejects(
+    loadProfile({ stateDirectory, env: {} }),
+    (error) => error.code === "MIDNIGHT-PRODUCT-ENVIRONMENT",
+  );
+});

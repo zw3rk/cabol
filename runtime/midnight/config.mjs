@@ -138,7 +138,7 @@ export function validateProfile({ profile, network, requireWallet = false }) {
   normalized.serializer.revision ??= serializerRevision;
   return normalized;
 }
-/** Explicit path > active profile > canonical environment > legacy environment. */
+/** Explicit path > active profile > canonical/legacy environment > installed default. */
 export async function loadProfile({
   stateDirectory,
   profilePath,
@@ -170,7 +170,9 @@ export async function loadProfile({
       }
     }
     selected ??=
-      env.CABOL_MIDNIGHT_PROFILE ?? env.CABOL_MIDNIGHT_OFFICIAL_PROFILE;
+      env.CABOL_MIDNIGHT_PROFILE ??
+      env.CABOL_MIDNIGHT_OFFICIAL_PROFILE ??
+      env.CABOL_MIDNIGHT_DEFAULT_PROFILE;
     if (!selected) fail("ENVIRONMENT");
     return validateProfile({
       profile: JSON.parse(await readFile(selected, "utf8")),
