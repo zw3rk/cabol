@@ -23,12 +23,13 @@
    walks over the ScriptContext (Plutus V3 Data shapes, the same teaching
    ABI the backend fragments walk). The walks are complete fix-point
    traversals — the same no-numeric-cap law as signer membership (KRD-10);
-   nothing is truncated. Every view named in a require is accessed
-   (eagerly, before the boolean combination), so malformed ledger
-   structure fails at the CEK (unMap/unConstr/unList on the wrong shape)
-   even where a short-circuit reading might have accepted: fail-closed,
-   mirroring the validity view's rejection of malformed bounds on access.
-   Absent assets are quantity 0. The `script` party never reaches this
+   nothing is truncated. Comparisons short-circuit like the substrate
+   fragments (`&` / `|` through letconts): a view walks only where the
+   boolean evaluation reaches it, and a REACHED view is then accessed
+   whole — malformed ledger structure fails at the CEK
+   (unMap/unConstr/unList on the wrong shape): fail-closed, mirroring the
+   validity view's rejection of malformed bounds on access. Absent assets
+   are quantity 0. The `script` party never reaches this
    route: typing refuses it (KARD-E2705) until own-script identity lands;
    it is never approximated. *)
 
@@ -270,44 +271,54 @@ let when_at_pubkey ~(out_flds : C.var) ~(pkh_ref : C.term)
   H.access_field_at out_flds P.TxOut.address addr_d addr_fields
 
 (** Sum one asset (or ADA, with the ("", "") refs) over the outputs/
-    resolved inputs carried by a pubkey address. *)
+    resolved inputs carried by a pubkey address.  Mirrors the substrate
+    walk shape: the per-element delta is computed as a value (0 or the
+    read amount) and the recursion happens once, outside the branch. *)
 let sum_at_pubkey_step ~is_input ~(pkh_ref : C.term) ~(policy_ref : C.term)
     ~(name_ref : C.term) ~(head : C.var) ~(acc : C.var) ~(self : C.var)
     ~(lst : C.var) : C.term =
-  let out_flds = H.fresh_var "vv_sum_oflds" in
   let value_d = H.fresh_var "vv_sum_value" in
   let outer_pairs = H.fresh_var "vv_sum_outer" in
   let amt = H.fresh_var "vv_sum_amt" in
+  let delta = H.fresh_var "vv_sum_delta" in
   let new_acc = H.fresh_var "vv_sum_acc1" in
   let k_add = H.fresh_cont "vv_sum_k_add" in
   let recurse = walk_tail ~self ~lst ~new_acc in
-  let take_amount =
+  let read_amount out_flds =
     H.access_field_at out_flds P.TxOut.value value_d
       (H.bind_primop C.PUnMapData [ C.TVar value_d ] outer_pairs
          (C.TLet
             ( amt,
               H.value_of_asset_lookup ~policy_data_term:policy_ref
                 ~name_data_term:name_ref (C.TVar outer_pairs),
-              C.TLetCont (k_add, [ new_acc ], recurse,
-                C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar amt ], k_add)) )))
+              C.TVar amt )))
   in
-  txout_flds_of_head ~prefix:"vv_sum" ~is_input ~head
-    ~continue:(fun out_flds ->
-      when_at_pubkey ~out_flds ~pkh_ref ~if_match:take_amount ~if_no:recurse)
+  let delta_term =
+    txout_flds_of_head ~prefix:"vv_sum" ~is_input ~head
+      ~continue:(fun out_flds ->
+        when_at_pubkey ~out_flds ~pkh_ref ~if_match:(read_amount out_flds)
+          ~if_no:(C.TValue (C.VInt 0)))
+  in
+  C.TLet (delta, delta_term,
+    C.TLetCont (k_add, [ new_acc ], recurse,
+      C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar delta ], k_add)))
 
 (** Count the outputs/inputs carried by a pubkey address. *)
 let count_at_pubkey_step ~is_input ~(pkh_ref : C.term) ~(head : C.var)
     ~(acc : C.var) ~(self : C.var) ~(lst : C.var) : C.term =
+  let delta = H.fresh_var "vv_cnt_delta" in
   let new_acc = H.fresh_var "vv_cnt_acc1" in
   let k_add = H.fresh_cont "vv_cnt_k_add" in
   let recurse = walk_tail ~self ~lst ~new_acc in
-  let bump =
-    C.TLetCont (k_add, [ new_acc ], recurse,
-      C.TPrimApp (C.PAdd, [ C.TVar acc; C.TValue (C.VInt 1) ], k_add))
+  let delta_term =
+    txout_flds_of_head ~prefix:"vv_cnt" ~is_input ~head
+      ~continue:(fun out_flds ->
+        when_at_pubkey ~out_flds ~pkh_ref ~if_match:(C.TValue (C.VInt 1))
+          ~if_no:(C.TValue (C.VInt 0)))
   in
-  txout_flds_of_head ~prefix:"vv_cnt" ~is_input ~head
-    ~continue:(fun out_flds ->
-      when_at_pubkey ~out_flds ~pkh_ref ~if_match:bump ~if_no:recurse)
+  C.TLet (delta, delta_term,
+    C.TLetCont (k_add, [ new_acc ], recurse,
+      C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar delta ], k_add)))
 
 (** Sum one asset across every output, no address filter. *)
 let anywhere_asset_step ~(policy_ref : C.term) ~(name_ref : C.term)
@@ -330,7 +341,9 @@ let anywhere_asset_step ~(policy_ref : C.term) ~(name_ref : C.term)
                  C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar amt ], k_add)) ))))
 
 (** Fold TxInfo list field [field_idx] with a fix walker from accumulator
-    zero — a complete traversal, no numeric cap (KRD-10's law). *)
+    zero — a complete traversal, no numeric cap (KRD-10's law).  The
+    walker is [fix (\self.\lst.\acc. …)] applied to [lst; 0], the same
+    shape the substrate's value walks use. *)
 let fold_list ~prefix ~field_idx
     ~(step : head:C.var -> acc:C.var -> self:C.var -> lst:C.var -> C.term) :
     C.term =
@@ -343,22 +356,25 @@ let fold_list ~prefix ~field_idx
   let is_empty = H.fresh_var (prefix ^ "_empty") in
   let k_empty = H.fresh_cont (prefix ^ "_k_empty") in
   let body =
+    let head_inspection = step ~head ~acc ~self ~lst in
     C.TLetCont (k_empty, [ is_empty ],
-      C.TIf (C.TVar is_empty, C.TVar acc, step ~head ~acc ~self ~lst),
+      C.TIf (C.TVar is_empty, C.TVar acc,
+        H.bind_primop C.PHeadList [ C.TVar lst ] head head_inspection),
       C.TPrimApp (C.PNullList, [ C.TVar lst ], k_empty))
   in
   let fix =
     C.TApp (C.TValue (C.VBuiltin "fix"),
       [ C.TApp (C.TValue (C.VBuiltin "lambda"),
           [ C.TVar self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar lst; body ]) ])
-      ])
+            C.TApp (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar lst;
+                C.TApp (C.TValue (C.VBuiltin "lambda"),
+                  [ C.TVar acc; body ]) ]) ]) ])
   in
   H.extract_txinfo_field txinfo_var field_idx field_d
     (H.bind_primop C.PUnListData [ C.TVar field_d ] lst
-       (C.TLet (acc, C.TValue (C.VInt 0),
-          C.TLet (walker, fix,
-            C.TApp (C.TVar walker, [ C.TVar lst; C.TVar acc ])))))
+       (C.TLet (walker, fix,
+          C.TApp (C.TVar walker, [ C.TVar lst; C.TValue (C.VInt 0) ]))))
 
 let side_field_idx = function
   | T.View_outputs -> P.TxInfo.outputs

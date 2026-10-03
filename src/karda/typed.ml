@@ -915,6 +915,63 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
           Error { code = "KARD-E2007"; span = message.span;
                   message = "duplicate binding check encountered a require statement" })
   | None ->
+      (* WO-VK: a binding named `tx` shadows the context the checked views
+         read. The view itself names no `tx` dependency, so the per-view
+         name check in {!check_value_view} cannot see the shadowing — this
+         program-level pass can. *)
+      let shadowing_error =
+        let rec expr_mentions_view (e : Syntax.expr Syntax.located) =
+          match e.Syntax.node with
+          | Syntax.Value_view _ -> true
+          | Syntax.Array_literal values | Syntax.Generic_each (_, values) ->
+              List.exists expr_mentions_view values
+          | Syntax.Int_each value
+          | Syntax.Credential_each value
+          | Syntax.Lovelace_of value
+          | Syntax.Sha256_of value
+          | Syntax.Reduction (_, value)
+          | Syntax.Scan value -> expr_mentions_view value
+          | Syntax.Alignment { left; right; on; missing } ->
+              expr_mentions_view left || expr_mentions_view right
+              || expr_mentions_view on || expr_mentions_view missing
+          | Syntax.Membership (l, r)
+          | Syntax.Equality_each (l, r)
+          | Syntax.Mask_where (l, r)
+          | Syntax.Greater_equal (l, r)
+          | Syntax.Greater_than (l, r)
+          | Syntax.Boolean_and (l, r)
+          | Syntax.Boolean_or (l, r) ->
+              expr_mentions_view l || expr_mentions_view r
+          | Syntax.Lookup (source, key, default) ->
+              expr_mentions_view source || expr_mentions_view key
+              || Option.fold ~none:false ~some:expr_mentions_view default
+          | Syntax.String_literal _ | Syntax.Integer_literal _
+          | Syntax.Name _ | Syntax.Projection _ -> false
+        in
+        if List.exists (fun (name, _) -> String.equal name "tx") binding_statements
+        then
+          let rec first_view = function
+            | [] -> None
+            | (statement : Syntax.statement Syntax.located) :: rest -> (
+                match statement.node with
+                | Syntax.Binding binding when expr_mentions_view binding.value ->
+                    Some binding.value.Syntax.span
+                | Syntax.Require require when expr_mentions_view require.predicate ->
+                    Some require.predicate.Syntax.span
+                | _ -> first_view rest)
+          in
+          Option.map
+            (fun span ->
+               { code = "KARD-E2703";
+                 span;
+                 message =
+                   "`tx` is a bound name in this scope; the checked view tx[...] reads the transaction context and requires `tx` unbound — rename the binding" })
+            (first_view program)
+        else None
+      in
+      (match shadowing_error with
+       | Some error -> Error error
+       | None ->
       let initial = { states = []; values = [] } in
       let statement_for name =
         List.assoc_opt name binding_statements
@@ -1104,7 +1161,7 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
       in
       (match check_statements initial [] program with
        | Error error -> Error error
-       | Ok checked -> Ok checked)
+       | Ok checked -> Ok checked))
 
 let fc03_schema ~guard_id ~source ?maximum () =
   match maximum with
