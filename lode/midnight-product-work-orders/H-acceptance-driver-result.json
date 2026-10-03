@@ -2,9 +2,9 @@
   "format": "cabol-midnight-acceptance-driver-handoff",
   "version": 1,
   "date": "2026-10-03",
-  "status": "HA-01 source remediation complete. Fresh independent review and composed test rerun remain pending; installed/proof/live execution remains controller-owned.",
+  "status": "HA-01 received scoped independent ACCEPT. Subsequent installed-coverage extension is implemented with 22/22 driver tests passing and requires fresh independent review. Actual installed/proof/live execution remains controller-owned.",
   "base": "e41915b33ebf30c066f92265a81601c322d474a0",
-  "sourceCommits": ["b9dbedf25", "e6b7da04a", "608b385e8"],
+  "sourceCommits": ["b9dbedf25", "e6b7da04a", "608b385e8", "d55fc5323"],
   "taskBranch": "midnight/product-acceptance-driver-20261003",
   "files": [
     "scripts/test/midnight_product_acceptance.py",
@@ -27,13 +27,13 @@
     "output": "A new JSON file in an existing directory is required. Existing evidence is never overwritten. Progress contains fixed step labels only. Raw stdout/stderr remain bounded in memory and are never saved or printed. Public evidence contains no witness, scenario, seed, token, private state, or guessed-input digest. Credential files are not read by the driver."
   },
   "gates": {
-    "offline": "Source-check board/scalar with unavailable private references; compile both freshly, recompile into each output and require stable package identity; authoritative bundle check; bind source/profile/compiler/executor identity; corrupt the run-local scalar executor and require package rejection. No transaction or proof command.",
-    "replay": "Require same-network offline evidence; repeat offline preparation; reject empty replay; require verified board POST/CLEAR and scalar proof attestations through explicit local prover scenarios. Never submit a chain transaction.",
-    "devnet": "Require devnet offline/replay evidence and explicit --live. Prove both families again, then generic deploy/describe/read/call/read cycles. Require reconciled receipts with distinct SDK IDs and indexer hashes, block hashes and nondecreasing block heights. Read enforces all expected typed fields and uses installed deployed-verifier-key verification. Board vacant clear, occupied post, wrong-secret clear and unknown entry reject; scalar Uint64 maximum succeeds and overflow rejects. Rejected calls preserve the public state, including the exact posted author key.",
+    "offline": "Source-check board/scalar with unavailable private references; compile both freshly, recompile into each output and require stable identity; authoritative bundle checks bind source/profile/compiler/executor. Reject syntactically invalid scalar rebuild over the last-good output with JSON exit 2, then check that output unchanged. Copy the public scalar bundle to an outside-checkout path containing spaces and literal shell metacharacters and check the same identity. Tamper only a separate public copy and require package rejection. Keep good original and relocated bundles. No transaction or proof command.",
+    "replay": "Require same-network offline evidence; repeat offline preparation; reject empty replay and a nonempty valid board scenario that clears a vacant board. Require verified board POST/CLEAR and scalar proof attestations through explicit local prover scenarios, then authoritative bundle checks prove the immutable manifest/profile/source/artifact bindings remain unchanged. Use the relocated scalar bundle. Never submit a chain transaction.",
+    "devnet": "Require devnet offline/replay evidence and explicit --live. Prove both families again. Deploy board without --json and require exactly 64 hex characters plus newline; bind its stderr operation ID through a separate transaction status command and two resume commands with unavailable private providers and an unchanged full result. Scalar deployment retains JSON output and uses the relocated bundle. Then perform generic describe/read/call/read cycles, with successful board POST using its full 64-byte hex payload. Require five unique confirmed write receipts, three same-operation observations, nine exact typed public reads and deployed-verifier-key checks. Negative calls retain existing vacant/occupied/wrong-secret/unknown/overflow assertions. Rejected calls preserve the exact posted author key and public state.",
     "preprod": "Require its own preprod offline/replay evidence and devnet full-cycle evidence, then explicit --live. Uses the same generic board/scalar workflow, retaining separate network identities. No mainnet mode exists.",
-    "prerequisites": "One explicit v1 gate validator serves prerequisite admission and final pass publication. Require exact unique offline/replay/live step sets (9/12/33) with fixed expected and actual exits, complete family compiler/executor/public-profile/source/package identities, exact unique circuit coverage and bounded integer proof/scenario counts, five ordered coherent receipts with unique operation IDs/transaction IDs/indexer hashes and nondecreasing block heights, command-to-receipt operation-ID binding, and all nine unique reads bound to the correct deployment address/package. Only successful installed-product reports qualify, within the explicit age bound and with the same immutable CLI path/hash, source hashes and public tool/runtime/serializer pins. Mock reports cannot qualify. Network-bound package/profile digests need not match across networks. This validates consistency of controller-held evidence, not cryptographic authenticity.",
+    "prerequisites": "The current acceptance report is version 2, deliberately selected before any qualified installed version-1 report existed. One validator serves admission and final publication, requiring exact offline/replay/live step sets (12/18/42), all prior identity/proof/receipt/read rules, and three complete observations bound to the original board deployment ID/address/receipt. Repeated observation IDs are allowed only for these fixed observation steps; new write operation IDs remain unique. Version-1 acceptance reports cannot qualify a version-2 prerequisite. CLI/bridge/manifest/replay-input formats remain version 1. Evidence is trusted controller-local consistency evidence, not cryptographic authentication; cross-network package/profile digests remain distinct.",
     "readonly": "Read and describe use a private derived profile retaining public compatibility pins and indexer credentials, with missing wallet/password/witness paths and an unavailable loopback prover. Successful ledger reads validate the runtime's deployed verifier-key path. This is black-box dependency-unavailability evidence, not an independent network packet capture.",
-    "tamper": "Append a comment only to this run's generated scalar executor after all consumers finish. Leave that isolated bundle deliberately invalid. Do not copy artifacts, repair manifests, alter the registry's immutable bundle, or reuse the corrupted output in later gates."
+    "tamper": "Public bundle copying is limited to the explicitly authorized relocation and separate negative tamper fixtures, never artifact repair or a deployment workaround. Append a comment only to the separate tamper copy's executor. Original board/scalar outputs and the relocated scalar output remain intact for subsequent SDK checks. Do not alter the registry's immutable bundle or reuse the corrupted copy."
   },
   "tests": [
     {"command": "python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'", "phase": "red", "result": "Failed because the driver did not yet exist."},
@@ -47,7 +47,7 @@
     {"command": "git diff --check", "result": "Pass."}
   ],
   "testNotes": [
-    "Before HA-01 there were 14 unique driver tests. Historical initial implementation runs below predate the remediation. See reviewRemediation for the latest 19-test run and focused rerun; no fully green composed aggregate is claimed.",
+    "Before HA-01 there were 14 driver tests. reviewRemediation preserves its historical 19-test run. REVIEW-H-ACCEPTANCE-2 independently accepted the unchanged 21-test composition (19 driver plus 2 Make). The later coverageExtension records the current 22/22 driver run; its composed Make/SDK helper integration remains controller-owned.",
     "Mock subprocesses run the actual driver but cannot qualify an installed/live gate. Validator-only fabricated fixtures remain inside disposable test directories and are never handed off as real acceptance evidence.",
     "A focused invocation using the dotted test.midnight_product namespace failed because the Python stdlib test package shadows this repository directory. The corrected commands run from test/midnight_product/acceptance and pass.",
     "No Nix build, Dune build, keygen, prover, Docker, wallet/seed read, chain request, download, push or subagent dispatch occurred in this worktree."
@@ -92,8 +92,33 @@
       "No Nix/Dune/native/SDK/keygen/proof/live/network/wallet/secret/download/agent activity occurred. No installed or live acceptance follows from these mock tests."
     ]
   },
+  "coverageExtension": {
+    "base": "35cae75e2",
+    "sourceCommit": "d55fc5323",
+    "priorScopedReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-2.json: ACCEPT at controller 2851281b8, 21/21 tests in 104.113 seconds. HA-01 is not reopened by this distinct coverage task.",
+    "reportVersionDecision": "Controller explicitly directed REPORT_VERSION=2 for the new mandatory installed coverage. No actual qualified installed v1 report exists. Historical v1 review evidence is preserved unchanged and is not interpreted as v2. Only the acceptance-report machine contract changes; product CLI, bridge, manifests and frozen replay inputs retain their existing versions.",
+    "stepCounts": {"offline": 12, "replay": 18, "devnet": 42, "preprod": 42},
+    "observationSteps": ["board-deploy-status", "board-deploy-resume-1", "board-deploy-resume-2"],
+    "newOfflineSteps": ["scalar-failed-rebuild", "scalar-preserved-check", "scalar-relocated-check"],
+    "newReplaySteps": ["board-vacant-replay-rejected", "board-post-proof-check", "scalar-post-proof-check"],
+    "preservedBundlePaths": ["stateDirectory/acceptance/runId/board bundle $ literal", "stateDirectory/acceptance/runId/scalar bundle $ literal"],
+    "fixturePaths": {"relocated": "stateDirectory/acceptance/runId/scalar relocated $(literal) `path`", "tamper": "stateDirectory/acceptance/runId/scalar tamper $(literal) `path`"},
+    "observations": "Three separate CLI invocations observe the same deployment; they never append duplicate writes to the five-transaction list. The initial status binds the bare address and stderr operation ID to a full confirmed result. Both resumes must return the same complete JSON result, with JSON scalar types preserved. Published observation fields are restricted to public receipt identities, phase, exit code and private-provider-unavailability evidence.",
+    "failedRebuildScope": "Syntactic source rejection before publication, followed by a real bundle identity check. No claim about native compiler/keygen interruption is added; existing lifecycle units cover that separately.",
+    "checks": [
+      {"cwd": "test/midnight_product/acceptance", "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_driver.PrerequisiteTests.test_bare_deployment_output_and_failure_stdout", "phase": "RED", "result": "1 test failed in 0.002 seconds because the required bare-output decoder did not yet exist."},
+      {"cwd": "test/midnight_product/acceptance", "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_driver.PrerequisiteTests", "result": "6 tests passed in 0.664 seconds, including exact address/newline, noise/extra-line/JSON rejection, empty pending/failure stdout, unchanged negative JSON envelopes, complete report modes, observation consistency and historical-v1 rejection."},
+      {"command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py' > /tmp/cabol-h-coverage-unit.log 2>&1", "result": "22 tests passed in 96.825 seconds. No skips or weakened assertions/deadlines. Mock command deadline remains 2 seconds, gate deadline 30 seconds, and dedicated timeout cases 1 second.", "logSha256": "bf84b0480aa169c388cb4c280f566513607387856434ea0b1a52702bedf06359"},
+      {"command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 20 python3 -B -c 'import ast; from pathlib import Path; paths = [Path(\"scripts/test/midnight_product_acceptance.py\"), Path(\"test/midnight_product/acceptance/test_driver.py\"), Path(\"test/midnight_product/acceptance/mock_cli.py\")]; [ast.parse(path.read_text(), filename=str(path)) for path in paths]; print(\"3 Python syntax checks passed\")'", "result": "Pass: all 3 Python files."},
+      {"command": "git diff --check; git diff --cached --check", "result": "Pass."}
+    ],
+    "limits": [
+      "This is mock/source coverage only. No installed executable, SDK, native tool, keygen, service, proof, wallet, network, live transaction, download or nested agent ran.",
+      "No controller Makefile, shared schema fixture, post-install SDK helper or raw review dossier changed. Fresh independent review and controller integration/execution are required."
+    ]
+  },
   "remaining": [
-    "Fresh independent HA-01 source/test re-review and composed suite rerun; author is not reviewer.",
+    "Fresh independent review of the installed-coverage extension and composed suite integration; author is not reviewer.",
     "Controller-owned Make integration and final installed binary build/closure verification.",
     "Actual offline compilation, local proof replay, devnet full cycles and separately authorized preprod execution with real configured input references.",
     "Update product readiness only from the resulting real evidence; no live acceptance is claimed here."
