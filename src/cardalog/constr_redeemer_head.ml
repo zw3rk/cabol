@@ -224,7 +224,10 @@ let check_schema (program : Checked.program) : (schema, error) result =
           Ok { span = declaration.span; fields = kinds })
 
 (** One lowered clause: the pattern tag, its field kinds, and the post-pattern
-    body legs in source order. *)
+    body legs in source order. The lowering nests them last-first (each leg
+    wraps the fragment of the one before it), so at runtime the LAST listed
+    leg runs first; all legs are conjunctive pure guards, so accept/reject is
+    order-independent — only the reject-message priority is reversed. *)
 type leg =
   | Signer of {
       goal_span : Syntax.span;
@@ -307,7 +310,10 @@ let deadline_operand table (term : Checked.term) =
 (** The CLG-07 grounding refusal for a comparison deadline operand that is a
     variable neither bound by the clause's redeemer pattern nor a literal.
     The declarative checker does not schedule goals, so this route owns the
-    located grounding diagnostic. *)
+    located grounding diagnostic. Note: a [payment_key_hash] field in the
+    deadline position never reaches this diagnostic — the checked type law
+    (CLOG-E2004) refuses the comparison first, before the route (verified by
+    probe, round-2 review F8 disposition). *)
 let validity_leg_error table (term : Checked.term) span =
   let named_unbound =
     match variable_name term with
@@ -599,9 +605,16 @@ let build_plan ~(filename : string) (program : Checked.program) :
     if List.length (List.sort_uniq compare tags) = List.length tags then Ok ()
     else
       let duplicated = List.find_all (fun tag -> List.mem tag (List.tl tags)) tags in
-      let culprit =
-        List.find (fun (clause : clause) -> clause.tag = List.hd duplicated) clauses
+      let duplicated_tag = List.hd duplicated in
+      (* Locate the SECOND occurrence: the first clause of the tag already
+         reads as a legitimate arm; the repeat is the actionable span
+         (review F6). *)
+      let occurrences =
+        List.find_all
+          (fun (clause : clause) -> clause.tag = duplicated_tag)
+          clauses
       in
+      let culprit = List.nth occurrences 1 in
       error code_tag culprit.tag_span
         "constr_redeemer clause tags must be distinct (each tag is one dispatch \
          arm)"
@@ -618,26 +631,35 @@ let build_plan ~(filename : string) (program : Checked.program) :
     in
     if extras = [] then Ok ()
     else
-      error code_inventory (default_span filename)
+      let offending = List.hd extras in
+      (* Locate at the offending declaration (review F5), like every other
+         refusal in this route. *)
+      let span =
+        match find_declaration program offending with
+        | Some (declaration : Checked.declaration) -> declaration.span
+        | None -> default_span filename
+      in
+      error code_inventory span
         (Printf.sprintf
            "unrelated predicate declaration `%s` in the constr_redeemer route \
             (allowed: the constr_redeemer schema, the entry predicate, \
             tx_signatory, tx_validity_lower)"
-           (List.hd extras))
+           offending)
   in
   let* () =
-    if
-      List.exists
+    match
+      List.find_opt
         (fun (statement : Checked.statement) ->
           match statement.form with
           | Checked.Fact _ | Checked.Query _ -> true
           | Checked.Predicate _ | Checked.Rule _ -> false)
         program
-    then
-      error code_inventory (default_span filename)
-        "facts and queries are not in the constr_redeemer route (the policy is \
-         the entry clauses alone)"
-    else Ok ()
+    with
+    | None -> Ok ()
+    | Some statement ->
+        error code_inventory statement.span
+          "facts and queries are not in the constr_redeemer route (the policy \
+           is the entry clauses alone)"
   in
   let* () =
     if uses_signer then
@@ -758,7 +780,8 @@ let fragment_of_clause ~scope (clause : clause) :
   (* Project the payload fields so the whole declared schema decodes before
      any leg consumes a binder: every enumerated field is projected and
      decoded even when ignored (an ignored position is checked, LD-D1).
-     Field 0 wraps innermost, the last field outermost. *)
+     Field 0 is projected first and wraps outermost; the last field wraps
+     innermost, directly around the legs. *)
   let count = List.length clause.fields in
   let rec project_fields index inner =
     if index >= count then Ok inner

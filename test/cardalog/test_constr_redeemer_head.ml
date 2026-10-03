@@ -600,6 +600,63 @@ let test_cli_compile_surfaces_located_route_refusal _ =
              "the stale unlocated bounded-auth envelope is replaced"
              (not (contains_substring "CLOG-LC2-E-SIGNATORY" result.cli_stderr))))
 
+(** {1 Diagnostic location/quality (round-2 review F5, F6, F8)} *)
+
+let test_inventory_refusals_locate_the_offender _ =
+  (* The unrelated-declaration refusal points at that declaration (F5). *)
+  let error =
+    expect_refusal R.code_inventory
+      (String.concat "\n"
+         [ "pred helper(integer::out) is semidet.";
+           validity_decl;
+           "pred constr_redeemer(integer::in) is semidet.";
+           "pred claim() is semidet.";
+           "claim() :- constr_redeemer(1), tx_validity_lower(L), L >= 5." ])
+  in
+  assert_equal ~msg:"unrelated declaration located at its own line" 1
+    error.R.span.S.start_pos.S.line;
+  (* The facts/queries refusal points at the offending statement (F5). *)
+  let error =
+    expect_refusal R.code_inventory
+      (String.concat "\n"
+         [ signatory_decl;
+           "pred constr_redeemer(integer::in, payment_key_hash::out) is \
+            semidet.";
+           "pred claim(payment_key_hash::out) is semidet.";
+           "claim(Who) :- constr_redeemer(1, Who), tx_signatory(Who).";
+           "tx_signatory(\"82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b\")."
+         ])
+  in
+  assert_equal ~msg:"fact located at its own line" 5
+    error.R.span.S.start_pos.S.line
+
+let test_duplicate_tag_locates_the_second_occurrence _ =
+  let error =
+    expect_refusal R.code_tag
+      (String.concat "\n"
+         [ signatory_decl;
+           "pred constr_redeemer(integer::in, payment_key_hash::out) is \
+            semidet.";
+           "pred claim(payment_key_hash::out) is semidet.";
+           "claim(Who) :- constr_redeemer(1, Who), tx_signatory(Who).";
+           "claim(Key) :- constr_redeemer(1, Key), tx_signatory(Key)." ])
+  in
+  assert_equal ~msg:"duplicate tag located at its second occurrence" 5
+    error.R.span.S.start_pos.S.line
+
+let test_bytes_field_deadline_is_refused_by_the_checker_first _ =
+  (* Review F8 disposition probe: `L >= Who` with Who a payment_key_hash
+     field never reaches the route's validity diagnostic — the checked type
+     law refuses it first, located at the operand (so the route's generic
+     shape message cannot surface for a bytes-field deadline). *)
+  expect_checker_error "CLOG-E2004" 4 64
+    (String.concat "\n"
+       [ validity_decl;
+         "pred constr_redeemer(integer::in, payment_key_hash::out) is \
+          semidet.";
+         "pred claim() is semidet.";
+         "claim() :- constr_redeemer(1, Who), tx_validity_lower(L), L >= Who." ])
+
 let suite =
   "constr_redeemer payload clause schema (R-L)"
   >::: [
@@ -632,6 +689,12 @@ let suite =
          test_unmarked_programs_still_route_as_before;
          "CLI compile surfaces the located route refusal" >::
          test_cli_compile_surfaces_located_route_refusal;
+         "inventory refusals locate the offender" >::
+         test_inventory_refusals_locate_the_offender;
+         "duplicate tag located at its second occurrence" >::
+         test_duplicate_tag_locates_the_second_occurrence;
+         "bytes-field deadline refused by the checker first" >::
+         test_bytes_field_deadline_is_refused_by_the_checker_first;
          "canonical plan shapes" >:: test_canonical_plan_shapes;
        ]
 
