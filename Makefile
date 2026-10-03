@@ -559,7 +559,7 @@ test-adabasic-examples: examples-adabasic ## Gate: examples/adabasic compile (de
 .PHONY: test-adabasic-registration-inventory
 
 test-adabasic-registration-inventory: ## Verify complete AdaBasic test registrations without building
-	@env -i PATH="$$PATH" timeout --kill-after=5s 30 python3 -B test/adabasic/test_dune_registration_inventory.py
+	@env -i PATH="$$PATH" timeout --kill-after=5s 30 python3 -B -m unittest discover -s test/adabasic -p 'test_dune_registration_*.py'
 
 test-adabasic: test-adabasic-registration-inventory ## Run cabol.adabasic prototype smoke + examples (Gate 4)
 	@echo "Running AdaBasic smoke tests (test/adabasic)..."
