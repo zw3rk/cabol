@@ -36,6 +36,18 @@ let tests = "Midnight profile selection" >::: [
     match load ~getenv:(env ["HOME","/tmp/home";"CABOL_MIDNIGHT_PROFILE",profile])
       {common with profile_path=Some "/missing explicit profile"} with
     | Error _ -> () | Ok _ -> assert_failure "explicit profile ignored"));
+  "installed default profile works without user selection" >:: (fun _ -> temporary (fun profile ->
+    write profile (fixture ());
+    match load ~getenv:(env ["HOME","/tmp/home";"CABOL_MIDNIGHT_DEFAULT_PROFILE",profile]) common with
+    | Ok selected -> assert_equal profile selected.profile_path
+    | Error _ -> assert_failure "installed default unavailable"));
+  "invalid user profile cannot fallback to installed default" >:: (fun _ -> temporary (fun profile ->
+    write profile (fixture ());
+    List.iter (fun variable ->
+      match load ~getenv:(env ["HOME","/tmp/home";variable,"/missing selected profile";
+        "CABOL_MIDNIGHT_DEFAULT_PROFILE",profile]) common with
+      | Error _ -> () | Ok _ -> assert_failure "invalid user choice silently ignored")
+      ["CABOL_MIDNIGHT_PROFILE";"CABOL_MIDNIGHT_OFFICIAL_PROFILE"]));
   "wrong network and mainnet fail closed" >:: (fun _ -> temporary (fun profile ->
     write profile (fixture ());
     List.iter (fun network -> match load ~getenv:(env ["HOME","/tmp/home"])

@@ -51,7 +51,8 @@ let load ?(getenv=Sys.getenv_opt) (common:Midnight_product_cli.common) = guard (
         end else
           let selected = match getenv "CABOL_MIDNIGHT_PROFILE" with
             | Some selected -> Some selected
-            | None -> getenv "CABOL_MIDNIGHT_OFFICIAL_PROFILE" in
+            | None -> (match getenv "CABOL_MIDNIGHT_OFFICIAL_PROFILE" with
+                | Some selected -> Some selected | None -> getenv "CABOL_MIDNIGHT_DEFAULT_PROFILE") in
           (match selected with Some selected -> path selected | None -> fail "ENVIRONMENT") in
   let profile_json = read_json "ENVIRONMENT" selected in
   let tool_profile = match Cabol_midnight.Direct_toolchain.profile_of_json profile_json with

@@ -2,6 +2,36 @@
 
 LOCKED_SURFACE_OCCURRENCE_TIMEOUT_SECONDS ?= 1800
 
+MIDNIGHT_BUILD_TIMEOUT_SECONDS ?= 900
+MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180
+MIDNIGHT_RUNTIME_OUTPUT ?= build/midnight-product-runtime
+MIDNIGHT_COMPILER_OUTPUT ?= build/midnight-product-cabol
+
+.PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-ocaml test-midnight-product-node test-midnight-product-installed
+
+##@ Midnight product
+build-midnight-runtime: ## Build the pinned SDK and native runtime closure
+	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#midnight-runtime --out-link "$(MIDNIGHT_RUNTIME_OUTPUT)"
+
+build-midnight-product: ## Build the installed compiler, ZKIR and SDK closure
+	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#cabol --out-link "$(MIDNIGHT_COMPILER_OUTPUT)"
+
+test-midnight-product-ocaml: ## Check CLI, scalar ABI, tools, lifecycle and bundle validation offline
+	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j1 test/midnight_product/cli test/midnight_product/abi test/midnight_product/toolchain test/midnight_product/lifecycle
+
+test-midnight-product-node: ## Run runtime unit checks with the pinned installed Node and native lock
+	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
+	@env -i PATH="$$PATH" CABOL_TEST_SDK_ROOT="$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))/share/cabol/midnight/node_modules" CABOL_TEST_LOCK_MODULE="$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/abi/*.test.mjs test/midnight_product/runtime/*.test.mjs test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs test/midnight_product/contract-ops/package-boundary.test.mjs
+
+test-midnight-product-installed: ## Check installed SDK singleton and bounded polling cleanup outside the checkout
+	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
+	@env -i PATH="$$PATH" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) bash scripts/test/midnight_product_installed.sh "$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))"
+
+test-midnight-product: ## Run serialized offline product checks and installed SDK checks
+	@$(MAKE) --no-print-directory test-midnight-product-ocaml
+	@$(MAKE) --no-print-directory test-midnight-product-node
+	@$(MAKE) --no-print-directory test-midnight-product-installed
+
 # Default target
 help: ## Show this help message
 	@echo "CABOL Compiler - Available targets:"

@@ -168,6 +168,17 @@
 
         # Direct compilation needs ZKIR key generation, without Compact.
         packages.midnight-tools = pkgs.callPackage ./nix/midnight-tools.nix {};
+        packages.midnight-runtime = pkgs.callPackage ./nix/midnight-runtime.nix {};
+        packages.cabol = pkgs.callPackage ./nix/cabol.nix {
+          midnightTools = config.packages.midnight-tools;
+          midnightRuntime = config.packages.midnight-runtime;
+        };
+        packages.default = config.packages.cabol;
+        apps.cabol = {
+          type = "app";
+          program = "${config.packages.cabol}/bin/cabol";
+        };
+        apps.default = config.apps.cabol;
 
         # The proof runner also needs the SMT solvers on PATH. Keep a single
         # store-backed tool surface for the nix proof targets so they do not
