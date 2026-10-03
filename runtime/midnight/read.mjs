@@ -35,7 +35,7 @@ export async function read(options) {
   const loaded = await checkedContract(options);
   const { contractState } = await publicContract({ ...options, loaded });
   const ledger = loaded.module.ledger(contractState.data);
-  const fields = loaded.abi.storage.map((row) => {
+  const fields = loaded.abi.storage.filter((row) => row.storage === 'ledger').map((row) => {
     if (!Object.hasOwn(ledger, row.compactName)) fail('PACKAGE');
     return { sourceName: row.sourceName, compactName: row.compactName,
       value: encodeValue({ type: row, value: ledger[row.compactName] }) };

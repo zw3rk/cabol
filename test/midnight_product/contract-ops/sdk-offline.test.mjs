@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { loadAbi } from '../../../runtime/midnight/abi.mjs';
 import { createProofSession } from '../../../runtime/midnight/prove.mjs';
+import { read } from '../../../runtime/midnight/read.mjs';
 import { checkedCall, prepareSdkCall } from '../../../runtime/midnight/call.mjs';
 
 const sdkRoot = process.env.CABOL_MIDNIGHT_SDK_ROOT;
@@ -23,6 +24,10 @@ test('real pinned SDK constructs an isolated ledger and prepares a scalar call w
       return next(specifier, context);
     } });
     try {
+      for (const [name, version] of [['compact-runtime', '0.16.0'], ['compact-js', '2.5.0'], ['midnight-js-contracts', '4.0.4']]) {
+        const metadata = JSON.parse(await readFile(join(sdkRoot, 'node_modules/@midnight-ntwrk', name, 'package.json')));
+        assert.equal(metadata.version, version);
+      }
       const { NodeZkConfigProvider } = await import('@midnight-ntwrk/midnight-js-node-zk-config-provider');
       const { setNetworkId } = await import('@midnight-ntwrk/midnight-js-network-id');
       setNetworkId('preprod');
@@ -72,6 +77,14 @@ test('real board SDK replay rejects vacant clear, occupied post and wrong secret
       const deployed = await createUnprovenDeployTxFromVerifierKeys(zkConfigProvider, '00'.repeat(32),
         { compiledContract, initialPrivateState: privateState }, '00'.repeat(32));
       const contractState = deployed.public.initialContractState;
+      const profile = JSON.parse(await readFile(new URL('../fixtures/profile-preprod-v1.json', import.meta.url)));
+      const publicRead = () => read({ profile, validatedBundle: { manifest: { profile } },
+        contractAddress: deployed.public.contractAddress, deadlineEpochMs: Date.now() + 10000,
+        dependencies: { loadCheckedContract: async () => loaded,
+          createPublicDataProvider: async () => ({ queryContractState: async () => contractState }) } });
+      const initial = await publicRead();
+      assert.deepEqual(initial.ledger.map((row) => row.compactName), ['board_status', 'current_message', 'author_public_key']);
+      assert.equal(initial.ledger[0].value.decimal, '0');
       const providers = { zkConfigProvider,
         walletProvider: { getCoinPublicKey: () => '00'.repeat(32), getEncryptionPublicKey: () => '00'.repeat(32) },
         publicDataProvider: { queryZSwapAndContractState: async () => [new ZswapChainState(), contractState, LedgerParameters.initialParameters()] },
@@ -91,6 +104,9 @@ test('real board SDK replay rejects vacant clear, occupied post and wrong secret
         args: [new Uint8Array(Buffer.from(postArgs[0].hex, 'hex'))] });
       contractState.data = new ChargedState(replay.public.nextContractState);
       privateState = replay.private.nextPrivateState;
+      const occupied = await publicRead();
+      assert.equal(occupied.ledger[0].value.decimal, '1');
+      assert.equal(occupied.ledger[1].value.hex, postArgs[0].hex);
       await assert.rejects(prepare('POST-MESSAGE', postArgs));
       privateState = { ...privateState, secret: new Uint8Array(32).fill(2) };
       await assert.rejects(prepare('CLEAR-MESSAGE', []));

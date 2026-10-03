@@ -26,7 +26,7 @@ async function fixture(t) {
   const profile = JSON.parse(await readFile(new URL('../fixtures/profile-preprod-v1.json', import.meta.url)));
   profile.wallet = { seedFile: '/unavailable/seed', passwordFile: '/unavailable/password' };
   const loaded = { root: stateDirectory, packageDigest, circuits: [{ sourceName: entry.sourceName, compactName: entry.compactName, class: 'provable' }],
-    abi: { raw: { contract: 'Scalar' }, entries: [entry], witnessCallbacks: [], storage: entry.publicArgs },
+    abi: { raw: { contract: 'Scalar' }, entries: [entry], witnessCallbacks: [], storage: entry.publicArgs.map((row) => ({ ...row, storage: 'ledger' })) },
     module: { contractName: 'Scalar', Contract: class {}, ledger: () => ({ count: 18446744073709551615n,
       bytes: new Uint8Array([0, 255]), flag: true, field: 42n }) } };
   const validatedBundle = { manifest: { profile }, packageDigest };
@@ -216,4 +216,34 @@ test('only an isolated constructor with one deploy and zero proof-bearing action
     const transaction = valid(); change(transaction);
     assert.throws(() => assertProofConstructor({ transaction, ContractDeploy }), { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
   }
+});
+
+
+test('ambiguous emitted aliases are refused before wallet even with an injected loader', async (t) => {
+  const f = await fixture(t);
+  f.loaded.abi.entries = [entry, { ...entry, compactName: 'other' }];
+  await assert.rejects(call(f.options), { code: 'MIDNIGHT-PRODUCT-INPUT' });
+  assert.equal(f.counts.wallet, 0);
+});
+
+test('a different wallet account cannot open the saved contract private store', async (t) => {
+  const f = await fixture(t);
+  let closed = false;
+  f.dependencies.createWalletContext = async () => ({ accountId: 'different', close: async () => { closed = true; } });
+  f.dependencies.createPrivateStore = async () => assert.fail('must not open another account state');
+  await assert.rejects(call(f.options), { code: 'MIDNIGHT-PRODUCT-INPUT' });
+  assert(closed);
+});
+
+
+test('public read excludes working, linkage and witness declarations even if a decoder exposes them', async (t) => {
+  const f = await fixture(t);
+  f.loaded.abi.storage.push(...['working', 'linkage', 'witness'].map((storage) => ({
+    sourceName: `PRIVATE-${storage}`, compactName: `private_${storage}`, compactType: 'Uint<64>', storage,
+  })));
+  const ledger = f.loaded.module.ledger();
+  f.loaded.module.ledger = () => ({ ...ledger, private_working: 101n, private_linkage: 102n, private_witness: 103n });
+  const result = await read(f.options);
+  assert.deepEqual(result.ledger.map((row) => row.value), args);
+  assert(!JSON.stringify(result).includes('private_'));
 });
