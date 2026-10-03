@@ -28,17 +28,21 @@ integer literals as the attested consumption, composed with `&` / `|`.
 |---|---|
 | `src/karda/syntax.ml` / `syntax.mli` | `view_arg` gains `View_int_arg` / `View_type_arg`; the shared view-argument parser accepts integers and backtick symbols for every key (unknown-key refusals stay at the key's own span, KARD-E2700); `validate_view` + serializer extended |
 | `src/karda/typed.ml` / `typed.mli` | `resolved_view` gains `View_datum_tag` / `View_datum_field`; `datum_field_type = Datum_field_int` (the D-S hook); `check_value_view` arms with located refusals (new codes KARD-E2707 / KARD-E2708); view-equality admission over a unit literal; unknown-key messages name the new keys |
-| `src/karda/value_view.ml` | atom comparison generalised to `Cmp_ge / Cmp_gt / Cmp_eq`; `I.Equality` fuses; the continuation-datum read: presence count → exactly-one law → first-datum walk (inline datum, or DatumHash resolved through `TxInfo.datums` via `bind_pair_lookup`) → declared-tag check → static field chain → `unIData` |
+| `src/karda/value_view.ml` | atom comparison generalised to `Cmp_ge / Cmp_gt / Cmp_eq`; `I.Equality` fuses; the continuation-datum read: presence count → exactly-one law → first-datum walk (inline datum, or DatumHash resolved through `TxInfo.datums` via `bind_pair_lookup`) → declared-tag check → static field chain → `unIData`; round 2 (F2): the wrapper-dispatch comment corrected to the skipped-as-absent semantics (code unchanged) |
 | `src/karda/audit_plan.ml` | datum-view renderings for audit rows |
 | `test/karda/test_k1a_serializer_core.ml` | local mirror made exhaustive over the two new argument forms (additive; no assertion touched) |
-| `test/karda/test_datum_views.ml` | new value-level suite (12 cases) |
+| `test/karda/test_datum_views.ml` | new value-level suite (12 cases); round 2 (F2): + the unknown-ledger-shapes pin (13 cases) |
 | `test/karda/dune` | suite registered |
+| `test/karda/installed_api_baseline.json` | round 2 (F1): the conscious public-API manifest delta — `digests.syntax.mli` / `digests.typed.mli` re-pinned to `Digest.to_hex` of the current bytes (gate `test_fl_w2_installed_client`) |
 
 **Commits**
 
 1. `9a38db798` — karda(D-K): checked datum views — continuation output datum reads
 2. `6f24c9b35` — karda(D-K): value-level tests for the continuation datum views
-3. *(this commit)* — the lane report
+3. `168dd6f9f` — gap-closure(D-K): lane report — karda continuation datum views
+4. `4ab8789e6` — karda(D-K): reconcile the installed-API manifest digests (review F1)
+5. `4def713dd` — karda(D-K): unknown ledger shapes are skipped as absent — comment corrected to the code, behavior pinned (review F2)
+6. *(this commit)* — the round-2 report corrections (F2 wording, F3 attribution, F4 note, forced-run evidence)
 
 ## 2. Semantics table
 
@@ -55,8 +59,17 @@ carrier — the ordinary change-output shape is skipped. Script (tag 1) and
 pubkey (tag 0) payment credentials both match (the hash is the credential's
 first field in both shapes): the validator's own continuation output — own
 script's outputs first — and a datum-carrying pubkey output read identically.
-Malformed shapes (unknown wrapper/credential tags) fail the read rather than
-counting as absent.
+Unrecognised shapes (an OutputDatum wrapper tag beyond 0/1/2, a
+payment-credential tag beyond pubkey/script) are treated as
+non-carriers/non-parties — never matched — so the read then fails closed
+through the exactly-one carrier law, not at the dispatch point; an ignored
+shape can only drive the count toward zero and can never make the read
+accept a datum it does not carry. (Round 1's text claimed a TError at the
+dispatch point; the code and the design comment on
+`when_credential_is_party` both say skipped-as-absent, so the text was
+corrected and the behavior pinned — `test_datum_views.ml` "unknown ledger
+shapes fail closed": wrapper tag 3 and credential tag 2 reject; an unknown
+wrapper shape at the party alongside the honest carrier accepts.)
 
 **Datum-module dependency (WO constraint 2):** `src/family_datums/` (lane
 D-S) had **not** landed at dispatch — verified (`ls src/` shows no
@@ -72,7 +85,8 @@ All builds/tests serialized with `DUNE_CACHE=enabled … -j 1`.
 - `dune build -j 1` with the lane: **exit 0** (clean; only the route's
   pre-existing structural size warnings on the walker shapes).
 - New suite: `./_build/default/test/karda/test_datum_views.exe` →
-  **`Ran: 12 tests in: 0.32 seconds. OK`** —
+  **`Ran: 13 tests in: 0.95 seconds. OK`** (round 2 adds the
+  unknown-ledger-shapes pin, 13 cases) —
   (a) check-positive per form (field/tag reads, `>=`/`>`/`=`, GEN-3 named
   bound, literal-on-the-left `=`); (b) semantic CEK cases: exact next state
   (stale stage 1 and over-advanced stage 3 both reject), deadline bound
@@ -104,22 +118,73 @@ All builds/tests serialized with `DUNE_CACHE=enabled … -j 1`.
   also FAILS (constant-provenance 4 errors, cps-producer-seams 11 errors,
   threshold-v2 4 failures, flagship-envelope 1 failure, blaster-keywords 1
   failure — the run-to-run counts of these suite-blocks vary; every one of
-  the five fails both with and without the lane). **Zero karda failures**
-  anywhere in the full-suite log. Because five executables fail, `dune test`
-  as a whole exits non-zero; the lane's own scope (all of test/karda) is
-  green. The pipeline wrapping the run masked its exit code in the
-  transcript, so the exit code itself is reported as "non-zero by the five
-  pre-existing failures" rather than a captured number.
+  the five fails both with and without the lane). Because five executables
+  fail, `dune test` as a whole exits non-zero. **Round-2 correction of the
+  round-1 claim "zero karda failures anywhere in the full-suite log":** the
+  unforced full-suite run did NOT exercise
+  `test_fl_w2_installed_client` — the test `skip_if (not (install_ready ()))`
+  when the `@install` output is absent, and dune's action cache keys the
+  action on its declared dependencies (clients, manifest, baseline glob —
+  not `src/karda/*.mli`), so the run replayed a stale pass/skip. The
+  reviewer's forced run (`dune runtest -j 1 --force test/karda`) exposed the
+  real lane-head state: the gate was RED because this lane changed
+  `src/karda/syntax.mli` and `src/karda/typed.mli` without the conscious
+  manifest delta. That was this lane's miss (an evidence blind spot the
+  report failed to disclose); it is fixed by the round-2 manifest
+  reconciliation below, and the forced-run evidence replaces the old claim.
+- **Round 2 — F1 fix and forced-run evidence** (all commands run at the
+  fixed head, serialized `-j 1`):
+  - `DUNE_CACHE=enabled direnv exec . dune build -j 1` → **exit 0**.
+  - `DUNE_CACHE=enabled direnv exec . dune build @install` → **exit 0**
+    (the installed-client gate's precondition).
+  - `DUNE_CACHE=enabled direnv exec . dune runtest -j 1 --force
+    --display=short test/karda` → **exit 0** — all **69** test executables
+    run forced; the decisive blocks:
+    ```
+    test_fl_w2_installed_client alias test/karda/runtest
+    ..........
+    Ran: 10 tests in: 10.15 seconds.
+    OK
+    ```
+    ```
+    test_audit_plan alias test/karda/runtest
+    ......
+    Ran: 6 tests in: 1.10 seconds.
+    OK
+    ```
+    ```
+    test_datum_views alias test/karda/runtest
+    .............
+    Ran: 13 tests in: 1.02 seconds.
+    OK
+    ```
+    final tail: `test_l4_public_compile_gate … Ran: 1 tests in: 5.19
+    seconds. OK`; log `/tmp/dk2_forced_runtest.log`.
+  - Manifest delta (the same conscious mechanism as the W1-vk lane's
+    `cdafa229d`): `test/karda/installed_api_baseline.json`
+    `digests.syntax.mli` `1a101bc6ca09f2ec41afe8afbd70442a` →
+    `ca0ce3acd24f7e381391a9e66380ebd4`, `digests.typed.mli`
+    `a1bb300bf801d46067fb74224e667e33` →
+    `d29c43be5da4a3beb84e693b070cdcf9` — `Digest.to_hex` (MD5) of the
+    current `src/karda/syntax.mli` / `typed.mli` bytes; every other entry
+    (incl. `audit_plan.mli`, `value_view.mli`) verified unchanged.
 - CLI route at the lane head:
   `dune exec karda -- check /tmp/dk_cli.karda` → **exit 0** (`ok:`) on a
   two-view escrow program; `dune exec karda -- compile … -o …uplc` →
   **exit 0** with the residual carrying 73 `unIData`/`unConstrData`/
   `equalsInteger` occurrences.
 
-Pre-existing breakage demonstrated (not caused by this lane):
-`test/karda/test_audit_plan.exe` fails 3/6 ("JSON golden fc01/fc03/fc05 not
-equal") **at the branch base too** — verified via `git stash` (same 3
-failures with the lane's changes removed, then `git stash pop`).
+**Round-2 correction (F3) — the round-1 `test_audit_plan` paragraph was
+mis-attributed.** The 3/6 "JSON golden fc01/fc03/fc05 not equal" failures
+reproduce ONLY when the executable is invoked directly
+(`./_build/default/test/karda/test_audit_plan.exe`, incl. from
+`_build/default/test/karda`); under the actual dune gate the same
+executable **passes 6/6** ("Ran: 6 tests … OK" — see the forced-run tail
+above). It is an execution-environment artifact of direct runs, NOT a
+pre-existing suite failure and not a karda gate failure; the merge
+bookkeeping should carry no phantom pre-existing karda failure. (Round 1
+demonstrated the direct-exec failures at the branch base via `git stash` —
+the demonstration was real, the attribution was wrong.)
 
 ## 4. Fixture pin check
 
@@ -181,10 +246,15 @@ syntax line 1, column 1-line 1, column 1: unexpected character`), cardalog 1
    self-authored output at the script credential cannot re-order the read).
    An alternative "first carrier wins" reading is weaker and was rejected.
    Flagged for the reviewer's confirmation.
-3. **Pre-existing `test_audit_plan` golden failures** — 3/6 JSON-golden
-   mismatches, demonstrated at the branch base via `git stash`. Not mine;
-   not fixed (outside lane scope and the fix would touch frozen audit
-   goldens).
+3. **`test_audit_plan` direct-exec artifact (round-2 re-attribution)** —
+   the 3/6 "JSON golden fc01/fc03/fc05 not equal" failures reproduce only
+   when the executable is invoked directly
+   (`./_build/default/test/karda/test_audit_plan.exe`); under the dune gate
+   it passes 6/6 (forced-run tail in §3). An execution-environment artifact
+   of direct runs — NOT a pre-existing suite failure, as round 1's finding 3
+   wrongly said. Not fixed (no dune-gate failure exists to fix; the golden
+   comparison's cwd sensitivity is a pre-existing test-harness property
+   outside this lane's findings).
 4. **Single-require law** — the checked-view route (pre-existing,
    `KARD-E2204` "array program requires exactly one require statement")
    admits one require per program; the KRD-07 guard-clause idiom composes as
@@ -215,6 +285,14 @@ syntax line 1, column 1-line 1, column 1: unexpected character`), cardalog 1
    existing programs compile identically (full suite + byte-identical
    locked-fixture pins). (b) register files — controller-owned; proposal in
    §7. (c) bytes/PKH datum fields — see finding 1.
+9. **Round-2 hygiene (review F4)** — the round-1 session left an untracked
+   `script(1)` capture (`typescript`, 900 bytes) at the worktree root;
+   deleted in round 2 (it was never committed, so no diff-range violation).
+   The same transcript is embedded mid-message in round-1 commit `6f24c9b35`
+   (between "party width (E2702)," and "party (E2705),"); history was NOT
+   rewritten — recorded here per the review's directive. No attribution
+   trailers in any commit (round-1 review verified; round-2 commits follow
+   the same law).
 
 ## 7. REGISTER PROPOSAL
 
@@ -265,3 +343,19 @@ karda's diagnostic verbatim-identical to the baseline), and the two CLI
 routes on an escrow-ladder program (both exit 0). The base-commit
 demonstration for the five pre-existing failures ran in a throwaway clone at
 `ac04a625e` (deleted afterwards; no controller-repo write).
+
+**Round 2** (at the fixed head, before this commit): `dune build -j 1`
+→ exit 0; `dune build @install` → exit 0; `dune runtest -j 1 --force
+--display=short test/karda` → exit 0 (69 executables; log
+`/tmp/dk2_forced_runtest.log`, decisive blocks quoted in §3);
+`test_datum_views.exe` direct → `Ran: 13 tests in: 0.95 seconds. OK`;
+`test_audit_plan.exe` direct → exit 1, `FAILED: Cases: 6 Tried: 6 …
+Failures: 3` (both from the worktree root and from
+`_build/default/test/karda` — the F3 artifact, reproduced this round);
+after-pin `shasum -a 256` → five digests byte-identical to the table above;
+the five after-pin route exits → all 1 (cabol `CABOL-SYNTAX-ERROR` 10:36,
+pascard `PASC-E2001`, adabasic `ABAS-E2101`, karda `karda syntax line 1,
+column 1-line 1, column 1: unexpected character` verbatim, cardalog
+`CLOG-LC2-E-PARSE`). The stray `typescript` worktree-root file was deleted
+(F4); the transcript paste inside round-1 commit `6f24c9b35` is recorded in
+§6 finding 9, history not rewritten.
