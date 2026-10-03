@@ -66,6 +66,7 @@ export const runtimePins = Object.freeze({
   walletFacade: "3.0.0",
   proofServer: "8.0.3",
 });
+const serializerRevision = "b3551952593f44e82308ca4802bfb849453ea199";
 export function validateProfile({ profile, network, requireWallet = false }) {
   if (
     !profile ||
@@ -85,6 +86,8 @@ export function validateProfile({ profile, network, requireWallet = false }) {
     profile.serializer?.format !== "ir-source-v2" ||
     profile.serializer?.major !== 2 ||
     profile.serializer?.minor !== profile.irMinor ||
+    (profile.serializer?.revision !== undefined &&
+      profile.serializer.revision !== serializerRevision) ||
     profile.irMinor !== 0
   )
     fail("ENVIRONMENT");
@@ -131,7 +134,9 @@ export function validateProfile({ profile, network, requireWallet = false }) {
   if (requireWallet)
     for (const key of ["seedFile", "passwordFile"])
       if (!isAbsolute(profile.wallet?.[key] ?? "")) fail("ENVIRONMENT");
-  return structuredClone(profile);
+  const normalized = structuredClone(profile);
+  normalized.serializer.revision ??= serializerRevision;
+  return normalized;
 }
 /** Explicit path > active profile > canonical environment > legacy environment. */
 export async function loadProfile({

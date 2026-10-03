@@ -247,3 +247,26 @@ test("D-02 proof-only providers retain supported credentials without initializin
     else assert.equal(seen.url.searchParams.get("access_token"), token);
   }
 });
+test("profile serializer revision defaults to the released pin and rejects explicit contradictions", () => {
+  const revision = "b3551952593f44e82308ca4802bfb849453ea199";
+  const missing = profile();
+  delete missing.serializer.revision;
+  assert.equal(
+    validateProfile({ profile: missing }).serializer.revision,
+    revision,
+  );
+  assert.equal(missing.serializer.revision, undefined);
+  const explicit = profile();
+  explicit.serializer.revision = revision;
+  assert.equal(
+    validateProfile({ profile: explicit }).serializer.revision,
+    revision,
+  );
+  for (const wrong of ["different-revision", null]) {
+    explicit.serializer.revision = wrong;
+    assert.throws(
+      () => validateProfile({ profile: explicit }),
+      (error) => error.code === "MIDNIGHT-PRODUCT-ENVIRONMENT",
+    );
+  }
+});

@@ -165,7 +165,7 @@ export async function cacheBundle({ stateDirectory, validatedBundle }) {
             if (!existing.equals(staged)) fail("PACKAGE");
           }
         }
-        return dest;
+        return await realpath(dest);
       } catch {
         fail("PACKAGE");
       } finally {

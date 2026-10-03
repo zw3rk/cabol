@@ -210,3 +210,37 @@ test("wallet adapter exposes only public account and bounded provider methods", 
   await context.close();
   assert.equal(closes, 1);
 });
+test("bundle cache returns a physical root for canonical and symlinked state directories", async (t) => {
+  const { createHash } = await import("node:crypto");
+  const { realpath, symlink } = await import("node:fs/promises");
+  const stateDirectory = await temp(t);
+  const alias = stateDirectory + "-alias";
+  await symlink(stateDirectory, alias);
+  t.after(() => rm(alias, { force: true }));
+  const source = join(stateDirectory, "source");
+  await mkdir(source);
+  const manifest = Buffer.from('{"test":"authoritative descriptor"}');
+  await writeFile(join(source, "manifest.json"), manifest);
+  const validatedBundle = {
+    format: "cabol-midnight-validated-bundle",
+    version: 1,
+    root: await realpath(source),
+    packageDigest: createHash("sha256").update(manifest).digest("hex"),
+    files: [],
+  };
+  for (const stateRoot of [await realpath(stateDirectory), alias]) {
+    const cached = await cacheBundle({
+      stateDirectory: stateRoot,
+      validatedBundle,
+    });
+    assert.equal(cached, await realpath(cached));
+    assert.equal(
+      cached,
+      join(
+        await realpath(stateDirectory),
+        "bundles",
+        validatedBundle.packageDigest,
+      ),
+    );
+  }
+});
