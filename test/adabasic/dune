@@ -1,11 +1,853 @@
+; AdaBasic package smoke (Gate 4): compile_from_cps under No_fields.
+
+(tests
+ (names test_adabasic test_basic_eval test_signer_present test_bounded_for_each
+  test_a4g_fc05_syntax_core test_a4g_fc05_reference
+  test_ox_f05_mandatory_end_if test_woi_remediation)
+ (modules test_adabasic test_basic_eval test_signer_present test_bounded_for_each
+  test_a4g_fc05_syntax_core test_a4g_fc05_reference
+  test_ox_f05_mandatory_end_if test_woi_remediation)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (package cabol))
+
+(rule
+ (targets adabasic_a2_properties_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/fixtures/structured_property_gate.abas)
+ (action
+  (with-stdout-to %{targets}
+   (echo
+    "let cli = \""
+    %{dep:../../src/adabasic/adabasic_main.exe}
+    "\"\nlet sample = \""
+    %{dep:../../examples/adabasic/fixtures/structured_property_gate.abas}
+    "\"\n"))))
+
+(test
+ (name test_a2_properties)
+ (modules test_a2_properties adabasic_a2_properties_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix yojson adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/fixtures/structured_property_gate.abas
+       ../../examples/adabasic/shared_signer.abas
+       adabasic_a2_properties_paths.ml)
+ (action
+  (setenv ADABASIC_A2_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_A2_SAMPLE
+    %{dep:../../examples/adabasic/fixtures/structured_property_gate.abas}
+    (setenv ADABASIC_A2_SHARED_SIGNER
+      %{dep:../../examples/adabasic/shared_signer.abas}
+      (setenv OUNIT_RUNNER sequential
+       (run %{test})))))))
+
+(test
+ (name test_a4g_fc05_residual)
+ (modules test_a4g_fc05_residual)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (package cabol))
+
+(test
+ (name test_a4g_fc03_live)
+ (modules test_a4g_fc03_live)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/multisig_fc03.abas)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_a4g_fc03_cli)
+ (modules test_a4g_fc03_cli a4g_fc03_test_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/multisig_fc03.abas)
+ (action
+  (setenv ADABASIC_A4G_FC03_SOURCE
+    %{dep:../../examples/adabasic/identity/multisig_fc03.abas}
+    (setenv ADABASIC_A4G_FC03_CLI
+      %{dep:../../src/adabasic/adabasic_main.exe}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test}))))))
+
+(rule
+ (targets a4g_fc03_test_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/multisig_fc03.abas)
+ (action
+  (with-stdout-to %{targets}
+   (echo
+    "let source = \""
+    %{dep:../../examples/adabasic/identity/multisig_fc03.abas}
+    "\"\nlet cli = \""
+    %{dep:../../src/adabasic/adabasic_main.exe}
+    "\"\n"))))
+
+(test
+ (name test_a4g_fc05_cli)
+ (modules test_a4g_fc05_cli a4g_test_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/recovery_vault_fc05.abas)
+ (action
+  (setenv ADABASIC_A4G_SOURCE
+    %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
+    (setenv ADABASIC_A4G_CLI
+      %{dep:../../src/adabasic/adabasic_main.exe}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test}))))))
+
+(test
+ (name test_a4g_fc05_contract_install)
+ (modules test_a4g_fc05_contract_install)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(rule
+ (targets a4g_test_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/recovery_vault_fc05.abas)
+ (action
+  (with-stdout-to %{targets}
+   (echo
+    "let source = \""
+    %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
+    "\"\nlet cli = \""
+    %{dep:../../src/adabasic/adabasic_main.exe}
+    "\"\n"))))
+
+(test
+ (name test_a4h_fc01_live)
+ (modules test_a4h_fc01_live)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_adabasic_installed_api)
+ (modules test_adabasic_installed_api)
+ (libraries ounit2 unix adabasic_test_support)
+ (deps (glob_files installed_api_baseline/*))
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_a4h_fc01_cli)
+ (modules test_a4h_fc01_cli a4h_fc01_test_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/vesting_fc01.abas)
+ (action
+  (setenv ADABASIC_A4H_FC01_SOURCE
+    %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
+    (setenv ADABASIC_A4H_FC01_CLI
+      %{dep:../../src/adabasic/adabasic_main.exe}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test}))))))
+
+(rule
+ (targets a4h_fc01_test_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/vesting_fc01.abas)
+ (action
+  (with-stdout-to %{targets}
+   (echo
+    "let source = \""
+    %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
+    "\"\nlet cli = \""
+    %{dep:../../src/adabasic/adabasic_main.exe}
+    "\"\n"))))
+
+(test
+ (name test_a5_checked_explain)
+ (modules test_a5_checked_explain)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_A5_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_a4i_contract_cli)
+ (modules test_a4i_contract_cli)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/vesting_fc01.abas
+       ../../examples/adabasic/identity/multisig_fc03.abas
+       ../../examples/adabasic/identity/recovery_vault_fc05.abas)
+ (action
+  (setenv ADABASIC_A4I_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_A4I_VESTING
+    %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
+    (setenv ADABASIC_A4I_AUTHORIZE
+     %{dep:../../examples/adabasic/identity/multisig_fc03.abas}
+     (setenv ADABASIC_A4I_RECOVERY
+      %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test}))))))))
+
+(test
+ (name test_a1a_contract_tools)
+ (modules test_a1a_contract_tools)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/vesting_fc01.abas
+       ../../examples/adabasic/identity/multisig_fc03.abas
+       ../../examples/adabasic/identity/recovery_vault_fc05.abas)
+ (action
+  (setenv ADABASIC_A1A_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_A1A_VESTING
+    %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
+    (setenv ADABASIC_A1A_AUTHORIZE
+     %{dep:../../examples/adabasic/identity/multisig_fc03.abas}
+     (setenv ADABASIC_A1A_RECOVERY
+      %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test}))))))))
+
+(test
+ (name test_a1b_contract_cost)
+ (modules test_a1b_contract_cost)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/vesting_fc01.abas
+       ../../examples/adabasic/identity/multisig_fc03.abas
+       ../../examples/adabasic/identity/recovery_vault_fc05.abas)
+ (action
+  (setenv ADABASIC_A1B_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_A1B_VESTING
+    %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
+    (setenv ADABASIC_A1B_AUTHORIZE
+     %{dep:../../examples/adabasic/identity/multisig_fc03.abas}
+     (setenv ADABASIC_A1B_RECOVERY
+      %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test}))))))))
+
+(test
+ (name test_a1c_eval_route)
+ (modules test_a1c_eval_route)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_A1C_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_a4j_datum_bound)
+ (modules test_a4j_datum_bound)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_a4k_scriptcontext_record)
+ (modules test_a4k_scriptcontext_record)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_a4l_narrowing)
+ (modules test_a4l_narrowing)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_membership_expression)
+ (modules test_membership_expression)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_a4m_family_fc05_fc06)
+ (modules test_a4m_family_fc05_fc06)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+       ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas
+       ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas)
+ (action
+  (setenv ADABASIC_A4M_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_A4M_FC05_CLAIM
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas}
+    (setenv ADABASIC_A4M_FC05_CANCEL
+     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas}
+     (setenv ADABASIC_A4M_FC05_PORT
+      %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+      (setenv ADABASIC_A4M_FC06_PORT
+       %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas}
+        (setenv ADABASIC_A4M_FC06_REFUND
+         %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas}
+         (setenv OUNIT_RUNNER sequential
+          (run %{test}))))))))))
+
+(executable
+ (name test_a4n_family_evidence_route)
+ (modules test_a4n_family_evidence_route)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2 unix)
+ (link_deps ../../src/adabasic/adabasic_main.exe))
+
+(rule
+ (alias runtest)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas
+       ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas)
+ (action
+  (setenv ADABASIC_A4N_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_A4N_FC05_CLAIM
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas}
+    (setenv ADABASIC_A4N_FC05_CANCEL
+     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas}
+     (setenv ADABASIC_A4N_FC06_REFUND
+      %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas}
+      (setenv OUNIT_RUNNER sequential
+       (run %{exe:test_a4n_family_evidence_route.exe}))))))))
+
+(copy_files# ../family/family_frozen_data.ml)
+(copy_files# ../family/family_strict_json.ml)
+
+(test
+ (name test_contract_context_fc0506)
+ (modules test_contract_context_fc0506 family_frozen_data family_strict_json)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2 yojson)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+  ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas
+  ../../test/family/frozen_semantic_cases.json)
+ (action
+  (setenv ADABASIC_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+   (setenv ADABASIC_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas}
+    (setenv ADABASIC_FROZEN_SEMANTIC
+     %{dep:../../test/family/frozen_semantic_cases.json}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+(test
+ (name test_ox_f07_nongoal_negatives)
+ (modules test_ox_f07_nongoal_negatives)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_OX_F07_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(rule
+ (target ox_source_truth_paths.ml)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+  ../../examples/adabasic/always_accept.abas
+  ../../examples/adabasic/shared_signer.abas
+  ../../examples/adabasic/shared_valid_from.abas
+  ../../examples/adabasic/legacy/shared_paid_to.abas
+  ../../examples/adabasic/legacy/shared_signer_count.abas)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '%s\\n' \
+'(* Generated by dune from exact dep paths; do not edit. *)' \
+'let fc05_port = \"%{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}\"' \
+'let always_accept = \"%{dep:../../examples/adabasic/always_accept.abas}\"' \
+'let shared_signer = \"%{dep:../../examples/adabasic/shared_signer.abas}\"' \
+'let shared_valid_from = \"%{dep:../../examples/adabasic/shared_valid_from.abas}\"' \
+'let legacy_shared_paid_to = \"%{dep:../../examples/adabasic/legacy/shared_paid_to.abas}\"' \
+'let legacy_shared_signer_count = \"%{dep:../../examples/adabasic/legacy/shared_signer_count.abas}\"'"))))
+
+; Build-graph deps for `dune exec` from a clean archive (action-only / setenv
+; deps are not enough — they apply to runtest, not to building the .exe).
+(rule
+ (target ox_cli_path_source_truth.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces adabasic_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\""))))
+
+(rule
+ (target ox_cli_path_overflow.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces adabasic_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\""))))
+
+(rule
+ (target ox_cli_path_generic_atomic.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces adabasic_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\""))))
+
+(rule
+ (target adabasic_critical_fix_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf 'let cli = \"%s\"\\nlet fc05_port = \"%s\"\\n' \"$(realpath %{exe:../../src/adabasic/adabasic_main.exe})\" \"$(realpath %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas})\""))))
+
+(test
+ (name test_ox_source_truth_p0)
+ (modules test_ox_source_truth_p0 ox_source_truth_paths ox_cli_path_source_truth)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str unix ounit2)
+ (deps
+  ../../src/adabasic/adabasic_main.exe
+  ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+  ../../examples/adabasic/always_accept.abas
+  ../../examples/adabasic/shared_signer.abas
+  ../../examples/adabasic/shared_valid_from.abas
+  ../../examples/adabasic/legacy/shared_paid_to.abas
+  ../../examples/adabasic/legacy/shared_signer_count.abas)
+ (action
+  (setenv ADABASIC_OX_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_FC05_PORT
+     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas}
+    (setenv ADABASIC_ALWAYS_ACCEPT
+      %{dep:../../examples/adabasic/always_accept.abas}
+     (setenv ADABASIC_SHARED_SIGNER
+       %{dep:../../examples/adabasic/shared_signer.abas}
+      (setenv ADABASIC_SHARED_VALID_FROM
+        %{dep:../../examples/adabasic/shared_valid_from.abas}
+       (setenv ADABASIC_LEGACY_SHARED_PAID_TO
+         %{dep:../../examples/adabasic/legacy/shared_paid_to.abas}
+        (setenv ADABASIC_LEGACY_SHARED_SIGNER_COUNT
+          %{dep:../../examples/adabasic/legacy/shared_signer_count.abas}
+         (setenv OUNIT_RUNNER sequential
+          (run %{test})))))))))))
+
+(test
+ (name test_purpose_overflow_p0)
+ (modules test_purpose_overflow_p0 ox_cli_path_overflow)
+ (libraries cabol.adabasic cabol.backend cabol.kernel unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_PURPOSE_OVERFLOW_CLI
+    %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_generic_atomic_publish_p0)
+ (modules test_generic_atomic_publish_p0 ox_cli_path_generic_atomic)
+ (libraries cabol.backend unix ounit2 yojson)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_GENERIC_ATOMIC_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_critical_source_truth_fix)
+ (modules test_critical_source_truth_fix adabasic_critical_fix_paths)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_fc0304_exact_bindings)
+ (modules test_fc0304_exact_bindings)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (deps
+  ../../examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas
+  ../../examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas)
+ (action
+  (setenv ADABASIC_FC03_PORT
+    %{dep:../../examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas}
+   (setenv ADABASIC_FC04_PORT
+     %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test}))))))
+
+; External client linked only against @install lib/cabol/adabasic.
+(test
+ (name test_installed_source_truth_client)
+ (modules test_installed_source_truth_client)
+ (libraries unix ounit2)
+ (deps (package cabol))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Installed executable contract for the exact family public compile profile.
+(test
+ (name test_l4_public_compile)
+ (modules test_l4_public_compile)
+ (libraries cabol.adabasic adabasic_public_profile_private cabol.backend cabol.common unix ounit2 yojson)
+ (deps
+  (package cabol)
+  ../../test/family/family_contract_coverage.json
+  (glob_files ../../examples/family/contracts/*/adabasic/*.abas))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_d123_public_routes)
+ (modules test_d123_public_routes)
+ (libraries cabol.adabasic cabol.backend cabol.uplc cabol.common unix ounit2
+   yojson zarith)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../test/family/frozen_semantic_cases.json
+       (glob_files ../../examples/family/contracts/*/adabasic/*.abas))
+ (action
+  (setenv ADABASIC_D123_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_FROZEN_SEMANTIC
+     %{dep:../../test/family/frozen_semantic_cases.json}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test}))))))
+
+(test
+ (name test_typed_immutable_const)
+ (modules test_typed_immutable_const)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_gen1_source_validator_names)
+ (modules test_gen1_source_validator_names)
+ (libraries cabol.adabasic cabol.backend unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/recovery_vault_fc05.abas)
+ (action
+  (setenv ADABASIC_GEN1_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_GEN1_RECOVERY
+    %{dep:../../examples/adabasic/identity/recovery_vault_fc05.abas}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+(test
+ (name test_gen2_datum_records)
+ (modules test_gen2_datum_records)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_gen3_aliases_control)
+ (modules test_gen3_aliases_control)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_gen4_helpers_compile)
+ (modules test_gen4_helpers_compile)
+ (libraries cabol.adabasic cabol.backend unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_GEN4_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_gen5_nested_mint)
+ (modules test_gen5_nested_mint)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_gen6_hashlock)
+ (modules test_gen6_hashlock)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.uplc ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_gen7_purposes)
+ (modules test_gen7_purposes)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.uplc ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_gen8_flagship_general)
+ (modules test_gen8_flagship_general)
+ (libraries cabol.adabasic cabol.backend unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_GEN8_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_gen9_cli_honesty)
+ (modules test_gen9_cli_honesty)
+ (libraries unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_GEN9_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_gen10_context_purpose)
+ (modules test_gen10_context_purpose)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.uplc ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_gen11_bounded_horn)
+ (modules test_gen11_bounded_horn)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.uplc ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_compile_contract_enrolled_bounds)
+ (modules test_compile_contract_enrolled_bounds)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_parameterized_enrolled_signers)
+ (modules test_parameterized_enrolled_signers)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.uplc ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_second_dim_assignment)
+ (modules test_second_dim_assignment)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Test-private sidecar: extract the exact nested implementation from the
+; existing private runtime unit. Prefix the public Syntax alias so the helper
+; type-checks outside [cabol_adabasic]. Not installed.
+(rule
+ (target adabasic_cps_spans_test_private.ml)
+ (deps ../../src/adabasic/basic_signer_runtime.ml)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '%s\\n' \
+'(* Generated test-private AdaBasic CPS sidecar. Not installed. *)' \
+'module Syntax = Cabol_adabasic.Syntax'; \
+sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
+
+(test
+ (name test_ox_b05_cps_spans)
+ (modules test_ox_b05_cps_spans adabasic_cps_spans_test_private)
+ (libraries cabol.adabasic cabol.backend cabol.cps cabol.kernel ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_b05_source_coordinates)
+ (modules test_b05_source_coordinates)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (deps ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas
+       ../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas
+       ../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas)
+ (action
+  (setenv ADABASIC_B05_CLAIM
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas}
+   (setenv ADABASIC_B05_CANCEL
+     %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas}
+    (setenv ADABASIC_B05_REFUND
+      %{dep:../../examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+(test
+ (name test_rb01_enrolled_routes)
+ (modules test_rb01_enrolled_routes family_frozen_data family_strict_json)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc ounit2 yojson unix)
+ (deps ../../test/family/family_contract_coverage.json
+       ../../test/family/frozen_semantic_cases.json
+       (glob_files ../../examples/family/contracts/*/adabasic/*.abas))
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+(test
+ (name test_b05_operand_origins)
+ (modules test_b05_operand_origins adabasic_cps_spans_test_private)
+ (libraries cabol.adabasic cabol.backend cabol.cps ounit2)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+(test
+ (name test_m29_cost_diagnostics)
+ (modules test_m29_cost_diagnostics)
+ (libraries cabol.adabasic cabol.backend unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_M29_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_m30_eval_exit_codes)
+ (modules test_m30_eval_exit_codes)
+ (libraries cabol.adabasic unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/shared_signer.abas
+       ../../examples/adabasic/legacy/hello_gate.abas)
+ (action
+  (setenv ADABASIC_M30_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_M30_SHARED_SIGNER
+     %{dep:../../examples/adabasic/shared_signer.abas}
+    (setenv ADABASIC_M30_HELLO_GATE
+      %{dep:../../examples/adabasic/legacy/hello_gate.abas}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+(test
+ (name test_m31_surface_split_census)
+ (modules test_m31_surface_split_census)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../src/adabasic/residual_sc_legs.ml
+       ../../src/adabasic/residual_sc_record.ml
+       ../../src/adabasic/residual_sc_narrowing.ml
+       ../../src/adabasic/residual_sc_surface.ml)
+ (action
+  (setenv ADABASIC_M31_LEGS %{dep:../../src/adabasic/residual_sc_legs.ml}
+   (setenv ADABASIC_M31_RECORD %{dep:../../src/adabasic/residual_sc_record.ml}
+    (setenv ADABASIC_M31_NARROWING
+      %{dep:../../src/adabasic/residual_sc_narrowing.ml}
+     (setenv ADABASIC_M31_FACADE
+       %{dep:../../src/adabasic/residual_sc_surface.ml}
+      (setenv OUNIT_RUNNER sequential
+       (run %{test}))))))))
+
+(test
+ (name test_menv_precise_codes)
+ (modules test_menv_precise_codes)
+ (libraries cabol.adabasic unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_MENV_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(test
+ (name test_l34_is_map_dim)
+ (modules test_l34_is_map_dim)
+ (libraries cabol.adabasic ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_l35_source_map_honesty)
+ (modules test_l35_source_map_honesty)
+ (libraries cabol.adabasic unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/identity/vesting_fc01.abas)
+ (action
+  (setenv ADABASIC_L35_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_L35_SOURCE
+     %{dep:../../examples/adabasic/identity/vesting_fc01.abas}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+(test
+ (name test_l36_single_parse)
+ (modules test_l36_single_parse)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_l37_fixture_table)
+ (modules test_l37_fixture_table)
+ (libraries cabol.adabasic ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_rt_a1_classifier)
+ (modules test_rt_a1_classifier)
+ (libraries cabol.adabasic unix ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_RT_A1_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+(rule
+ (targets woi_i06_cli_paths.ml)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (with-stdout-to %{targets}
+   (echo
+    "let cli = \""
+    %{dep:../../src/adabasic/adabasic_main.exe}
+    "\"\n"))))
+
+(test
+ (name test_woi_i06_cli)
+ (modules test_woi_i06_cli woi_i06_cli_paths)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv ADABASIC_WOI_I06_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates.
-; Gap-closure 2026-10-03 lane R-A: SELECT CASE redeemer payload binds.
 (test
  (name test_va_value_predicates)
  (modules test_va_value_predicates)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
- (deps ../../src/adabasic/adabasic_main.exe))
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
 
+; Gap-closure 2026-10-03 lane R-A: SELECT CASE redeemer payload binds.
 (test
  (name test_ra_select_case_binds)
  (modules test_ra_select_case_binds)
