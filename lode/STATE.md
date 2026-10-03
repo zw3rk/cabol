@@ -188,8 +188,13 @@ compiler before proof or chain qualification.
 The new installed compiler passes its own outside-checkout 12-step offline
 gate in 34.595 seconds, all 11 runtime checks, singleton/polling cleanup and
 all six mandatory SDK composition checks with zero skips. New current packages
-and exact compiler identity are recorded separately. Current proof, devnet,
-compatibility and preprod qualification remain pending.
+and exact compiler identity are recorded separately. The current compiler
+then passes its own 18-step replay gate in 80.243 seconds, verifying three
+real proofs across the board and scalar packages with zero transactions.
+Its raw v2 report passes the production validator. Reviewed developer helpers
+and evidence are merged into candidate `6b6c1d25b`; compiler, runtime, Nix and
+replay inputs are byte-identical to the qualified `cd9c65c6e` scope. Current
+devnet, source compatibility and preprod qualification remain pending.
 Original work and untracked files remain untouched. Old evidence keeps its
 original scope.
 
@@ -213,11 +218,13 @@ and with Make exit 2 after 220.967 seconds. No native OOM signature is recorded
 in this run. These whole-process metrics do not identify allocation ownership
 or receive/decode/apply backlog. Funding and preprod acceptance remain
 unverified. The prior native OOM remains a separate preserved result.
-The deeper pipeline probes are committed with 44 source/mock tests and 13 Make
-guards. Fresh review requires two corrections before any live use: consistent
-completion publication on finalization failure and exact decoder evaluation
-order. A separate writer is adding paired regressions. The enlarged full
-acceptance suite now contains 81 methods and has not yet run.
+The deeper pipeline probes and both requested corrections are committed.
+Fresh independent review accepts provisional stream completion with a final
+CLI authority, and exact decoder factory/getter evaluation order. All 49 Node
+source/mock tests and 13 Make guards pass, with separate fault, order, source
+and epoch probes. The original tests remain unchanged. No actual pipeline
+measurement or performance fix has run. The enlarged full acceptance suite
+contains 81 methods and has not yet run.
 
 ## Blaster dual-path vocabulary and registry
 

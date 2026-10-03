@@ -2,26 +2,34 @@
 
 **Product integration update — 2026-10-03:** the canonical default backend is
 `direct-zkir`; `official-direct-zkir` remains a deprecated input alias. The
-new product compile/check/deploy/contract/status/resume path is implemented
-on `midnight/product-controller-20261003`. Ordinary compile readiness and
-runtime proof verification are separate; the legacy audit proof gate remains
-unchanged. Offline paired tests and independent runtime source review pass.
-Final default Nix installation, outside-checkout board/scalar compile/check,
-and all six SDK composition checks pass. Three fresh local proofs pass through the installed CLI, with post-proof
-bundle checks. The isolated devnet product cycle passes all 42 checks and five confirmed
-transactions. Preprod remains unqualified: read-only wallet sync hit Node
-heap exhaustion before shielded/DUST sync completed; no public-network spend
-was made. The report-publication
-write-error fix passes independent review and all 72 mocks; a separately verified
-PID-file fixture correction passes fresh independent review and all 74 tests.
-The four-step CLI walkthrough now passes fresh review and 17 static checks.
-Default-off wallet measurement code passes fresh review and 25 mock tests;
-actual measurement and any verified performance fix remain pending. A new
-combined-source compiler build reached its 900-second timeout without new
-qualification; its cause is unknown and old evidence is not relabeled. Mainnet is unqualified and rejected by the
-supported profiles. See `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` for exact
-evidence and pending gates. The dated spike records below do not qualify the
-new installed commands.
+compile/check/deploy/contract/status/resume path is implemented in isolated
+product worktrees. Ordinary compilation and runtime proof verification are
+separate; the legacy audit proof gate remains unchanged.
+
+The current combined-source Nix compiler `09gd4m95h780nk06rncmzidxa0fz50wy`
+builds successfully. Its own outside-checkout workflow passes 12 offline
+steps, 11 installed runtime checks, singleton/polling cleanup, six SDK
+composition checks and 18 replay steps with three real proofs. These results
+bind the captured compiler source and exact binary. The prior 900-second
+build timeout is preserved; its cause remains unknown. The earlier 42-step
+devnet cycle and five confirmed transactions qualify the older installed
+compiler. Current compiler devnet, compatibility and preprod gates remain
+pending. Mainnet is unqualified and rejected by the supported profiles.
+
+Preprod wallet synchronization remains incomplete. The first run hit the
+default Node heap limit. A later fresh read-only measurement preserves 60
+numeric samples but ends without completion. It records no native OOM
+signature and does not establish allocation ownership or cause. No
+public-network transaction was submitted in these runs. Default-off pipeline
+instrumentation now has fresh independent acceptance, 49 Node source/mock
+tests and 13 Make guards; its actual measurement and any performance fix
+remain pending. The full 81-method acceptance suite is still unrun.
+
+The publication and approved PID fixture corrections have scoped independent
+acceptance. The four-step walkthrough passes fresh review and 17 static
+checks; visual QA is unavailable. See
+`lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` for exact identities, records and
+pending gates. The dated spike records below retain their historical scope.
 
 **As of:** 2026-09-30 (post R12/R13 + devnet AND Preprod deploy spikes;
 readiness inventory 12/12 Green, suite 709/709 exit 0, first honest
