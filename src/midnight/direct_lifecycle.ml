@@ -123,7 +123,7 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
    Fun.protect ~finally:(fun()->ignore(Unix.sigprocmask Unix.SIG_SETMASK blocked))(fun()->
      Unix.rename link dest;published:=true);
    sync_dir parent;
-   {descriptor;compile_succeeded=true;artifact_ready=true;deployment_ready=true;proof_verified="not-requested";artifacts= !artifacts})))
+   {descriptor;compile_succeeded=true;artifact_ready=true;deployment_ready=provable<>[];proof_verified="not-requested";artifacts= !artifacts})))
 let compile ?on_diagnostic ~ir ~abi_text ~toolchain ~source_digest ~output_dir ()=
  guard(fun()->
    let exec_ir_text=Exec_ir_emit.render ir in

@@ -16,6 +16,7 @@ let ()=
    let repeated=lifecycle_ok(build ~which:"board" dir output) in
    check(identity repeated.descriptor=identity first.descriptor)"deterministic repeat differs";
    let pure=lifecycle_ok(build dir output) in
+   check(not pure.deployment_ready && pure.compile_succeeded && pure.artifact_ready)"pure-only package claimed deployment readiness";
    check(pure.artifacts=[] && Array.length(Sys.readdir(Filename.concat output "keys"))=0)"removed circuits retained keys";
    check(identity pure.descriptor<>identity first.descriptor)"changed contract did not change identity";
    let before=Unix.readlink output in
@@ -55,6 +56,7 @@ let ()=
    let result=lifecycle_ok(Direct_lifecycle.publish_prepared ~abi_text:(Yojson.Safe.to_string abi) ~exec_ir_text:(Yojson.Safe.to_string exec)
      ~ir_sources:["post_message",source;"clear_message",source] ~toolchain ~source_digest:(hash "mixed") ~output_dir ()) in
    check(List.length result.artifacts=6)"mixed package produced fictitious pure assets";
+   check(result.deployment_ready)"mixed package with provable circuits lost deployment readiness";
    ignore(checker_ok(Direct_package_check.check ~root:output_dir)));
  print_endline "lifecycle: serializer minors, keygen failure/missing/empty, repeat/removal, physical destination, lock, interruption, pure and mixed publication passed"
 
@@ -91,6 +93,7 @@ let ()=temp(fun dir->
  let result=lifecycle_ok(Direct_lifecycle.publish_prepared ~abi_text:(Yojson.Safe.to_string abi) ~exec_ir_text:(Yojson.Safe.to_string exec)
    ~ir_sources:[] ~toolchain ~source_digest:(hash "witness") ~output_dir:(Filename.concat dir "witness")()) in
  check(result.artifacts=[])"witness-only package fabricated proving assets";
+ check(not result.deployment_ready)"witness-only package claimed deployment readiness";
  let circuit=List.hd(list(get "circuits" result.descriptor)) in
  check(get "class" circuit=`String "witness-runtime")"witness classification lost";
  print_endline "witness-only package: local execution class without proving assets passed")
