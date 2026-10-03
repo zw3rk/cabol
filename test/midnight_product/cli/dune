@@ -1,0 +1,8 @@
+(copy_files ../../../src/midnight_product_cli.ml)
+(copy_files ../../../src/midnight_product_cli.mli)
+
+(test
+ (name test_product_cli)
+ (modules test_product_cli midnight_product_cli)
+ (libraries ounit2)
+ (action (run %{test} -runner sequential)))

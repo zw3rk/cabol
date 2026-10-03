@@ -146,12 +146,12 @@ let parse_args () =
     | "compact-managed-zkir" -> Cabol_midnight.Backend.Compact_managed_zkir
     | "experimental-direct-handoff" ->
         Cabol_midnight.Backend.Experimental_direct_handoff
-    | "official-direct-zkir" -> Cabol_midnight.Backend.Official_direct_zkir
+    | "direct-zkir" | "official-direct-zkir" -> Cabol_midnight.Backend.Official_direct_zkir
     | other ->
         raise
           (Arg.Bad
              (Printf.sprintf
-                "unknown --midnight-backend %S; expected compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir"
+                "unknown --midnight-backend %S; expected direct-zkir, compact-managed-zkir, or experimental-direct-handoff"
                 other))
   in
   
@@ -218,7 +218,7 @@ let parse_args () =
      "N Timeout seconds passed to generated blaster tactics (default: 10)");
     ("--midnight-backend", Arg.String (fun s ->
        midnight_backend := midnight_backend_of_string s),
-     "MODE Midnight backend mode: compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir (default: official-direct-zkir)");
+     "MODE Midnight backend: direct-zkir (default), compact-managed-zkir, or experimental-direct-handoff; official-direct-zkir is a deprecated alias");
     ("--midnight-summary-json", Arg.Set midnight_summary_json,
      " Print a machine-readable Midnight artifact summary JSON object to stdout");
     ("--json", Arg.Unit (fun () ->
@@ -240,6 +240,11 @@ let parse_args () =
     ("--midnight-managed-reference-root",
      Arg.String (fun s -> midnight_managed_reference_root := Some s),
      "DIR Read managed Midnight ZKIR/key reference artifacts from DIR for direct comparison");
+    ( "--midnight-serializer-pin",
+      Arg.String
+        (fun s ->
+          midnight_official_serializer_pin := Some s),
+      "FILE Explicit serializer provenance pin (normally supplied by the tool profile)" );
     ( "--midnight-official-serializer-pin",
       Arg.String
         (fun s ->
@@ -248,7 +253,7 @@ let parse_args () =
               ~cli_path:s ()
           in
           midnight_official_serializer_pin := path),
-      "FILE Load an official Midnight ZKIR serializer pin JSON file" );
+      "FILE Deprecated alias of --midnight-serializer-pin" );
   ] in
   
   let usage_msg =

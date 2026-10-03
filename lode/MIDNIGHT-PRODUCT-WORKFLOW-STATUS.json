@@ -6,20 +6,35 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: inspected current state and created isolated controller worktree",
+  "previousGoalTurn": "progress: clean controller baseline, protocol freeze, bounded work orders and parallel implementation",
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
-      "status": "queued"
+      "status": "implementing",
+      "agent": "/root/implement_toolchain",
+      "branch": "midnight/product-toolchain-20261003",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-toolchain-20261003",
+      "workOrder": "lode/midnight-product-work-orders/A-toolchain.json",
+      "evidence": "Focused toolchain suite passed before bridge transport extension; Nix provisioning not yet validated"
     },
     "B": {
       "status": "queued"
     },
     "C": {
-      "status": "queued"
+      "status": "implementing",
+      "agent": "/root/implement_abi",
+      "branch": "midnight/product-abi-20261003",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-abi-20261003",
+      "workOrder": "lode/midnight-product-work-orders/C-abi.json",
+      "evidence": "13 scalar Node cases passed; source collisions reproduced with failing standalone tests, refusal fix underway"
     },
     "D": {
-      "status": "queued"
+      "status": "implementing",
+      "agent": "/root/implement_runtime",
+      "branch": "midnight/product-runtime-20261003",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-runtime-20261003",
+      "workOrder": "lode/midnight-product-work-orders/D-runtime.json",
+      "evidence": "First five dependency-injected transaction/recovery cases passed; real SDK adapters underway"
     },
     "E": {
       "status": "queued"
@@ -43,8 +58,9 @@
     "mainnet": "not-run"
   },
   "next": [
-    "dispatch A/C/D separate worktrees",
-    "implement CLI parsing/bridge and readiness glue",
+    "finish CLI parsing red-to-green and consume shared bounded transport",
+    "fresh review A/C/D, dispatch B and E/F in freed slots",
+    "implement compile readiness glue without weakening legacy replay gates",
     "fresh review and serial integration gates"
   ],
   "invariants": [
