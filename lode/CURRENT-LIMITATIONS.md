@@ -59,7 +59,9 @@ paired delta windows place more than 99.95% of outer apply time inside the
 original replay/apply helpers in both lanes. Counts and one active epoch match
 throughout. Independent interpretation review is running. These nested elapsed
 spans do not identify CPU or allocation ownership. No performance change or
-cross-run improvement is claimed. The full 81-method acceptance suite is running.
+cross-run improvement is claimed. The full 81-method acceptance suite passes in 140.321 seconds with no
+failures, errors or skips. The 195-test Node aggregate and current source
+compatibility gates remain pending.
 
 The publication and approved PID fixture corrections have scoped independent
 acceptance. The four-step walkthrough passes fresh review and 17 static
