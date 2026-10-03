@@ -1250,15 +1250,30 @@ let leg_of_predicate b ~context_var ~operands ~success (pred, span) :
                  leg builder disagree over %s)"
                 placement_code (pretty_predicate_name other)))
 
+(** The effective purpose under the repo's source-wins convention
+    (DEF-H-07): the program's own declaration wins; a caller override
+    applies only when the program declares none; neither defaults to
+    Spending — exactly [Canonical_v2.admit_canonical_typed]. *)
+let effective_purpose
+    ~(purpose : Cabol_kernel.Script_context.purpose option)
+    (program : P.v2_program) : Cabol_kernel.Script_context.purpose =
+  match program.P.purpose, purpose with
+  | Some declared, _ -> declared
+  | None, Some override -> override
+  | None, None -> Cabol_kernel.Script_context.Spending
+
 (** Placement / purpose checks for the value route. An empty list admits
     the program; operand shape checks ran at resolve time, datum-field
-    indexability runs in [check_program]. *)
+    indexability runs in [check_program]. A non-Spending EFFECTIVE purpose
+    refuses located (PASC-P5-E013) — including a source-declared
+    [purpose minting] with value predicates, which would otherwise compile
+    silently into a Spending-gated residual the CLI can never satisfy. *)
 let purpose_diagnostics
     ~(purpose : Cabol_kernel.Script_context.purpose option)
     (program : P.v2_program) : B.Diagnostic.t list =
-  match purpose with
-  | Some Cabol_kernel.Script_context.Spending | None -> []
-  | Some _ ->
+  match effective_purpose ~purpose program with
+  | Cabol_kernel.Script_context.Spending -> []
+  | _ ->
       [
         located_diagnostic ~code:"PASC-P5-E013" ~span:program.P.span
           ~message:"v2 canonical residuals support only Spending purpose";

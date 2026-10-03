@@ -575,6 +575,36 @@ let test_diagnostics _ =
     ~code:"PASC-P5-E025" ~line:8 mixed_src
 
 (* ------------------------------------------------------------------ *)
+(* 8b. Round-2 review F-1: the DECLARED purpose rides the value route  *)
+(*     under the source-wins convention — a non-Spending declaration   *)
+(*     refuses located (PASC-P5-E013) instead of silently compiling a  *)
+(*     Spending-gated residual.                                        *)
+(* ------------------------------------------------------------------ *)
+
+let test_purpose_declaration _ =
+  let minting_src =
+    Printf.sprintf
+      "program VpProbe;\nparams Context\npurpose minting\ntype D record\n  \
+       beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n  \
+       require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n  \
+       accept\nend.\n"
+  in
+  (* Located at the program span (the program keyword, line 1). *)
+  assert_diagnostic ~msg:"declared minting purpose refuses located"
+    ~code:"PASC-P5-E013" ~line:1 minting_src;
+  let outcome = CV2.compile_source ~filename minting_src in
+  assert_bool "declared minting purpose compiles no artifacts"
+    (Option.is_none outcome.Cabol_backend.Compile.artifacts);
+  (* Control: the same shape declaring Spending admits and evaluates. *)
+  let spending_src =
+    shell2 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 4);\n"
+  in
+  let arts = compile_ok ~msg:"declared spending purpose admits" spending_src in
+  assert_unit ~msg:"declared spending evaluates"
+    (eval arts
+       (Fix.to_script_context_data ~mint:asset_10 (Fix.c01_accept_fixture ())))
+
+(* ------------------------------------------------------------------ *)
 (* 9. Additivity: the existing route-register surface is unchanged     *)
 (* ------------------------------------------------------------------ *)
 
@@ -630,6 +660,8 @@ let suite =
          "SpendsAssetAtLeast input-side sum" >:: test_spends_asset;
          "residual structure + source map" >:: test_residual_structure;
          "located diagnostics" >:: test_diagnostics;
+         "declared purpose source-wins (PASC-P5-E013)"
+         >:: test_purpose_declaration;
          "additive: FC05 vault still compiles"
          >:: test_additive_fc05_still_compiles;
        ]
