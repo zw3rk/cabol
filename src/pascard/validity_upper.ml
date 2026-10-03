@@ -266,12 +266,12 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
   (* Finite = Constr 1 [POSIXTime]: unwrap the value list, UnIData the
      integer, then apply the closure-honoring effective endpoint. *)
   let decode_upper_value ~closure_data ext_fields =
+    (* [proj_field] yields the Finite payload's POSIXTime Data term
+       directly (the backend walk takes the same head of the constructor
+       fields list). *)
     Vp.proj_field b ~fields:ext_fields
-      ~index:P3.Interval.Extended.finite_value_idx (fun posix_list ->
-        let hd_k = Vp.fresh b "vu_hd" in
-        let posix_d = Vp.fresh b "vu_posix" in
-        Vp.lc b hd_k [ posix_d ]
-          (Vp.un_int b ~d:posix_d (fun upper_val ->
+      ~index:P3.Interval.Extended.finite_value_idx (fun posix_d ->
+        Vp.un_int b ~d:posix_d (fun upper_val ->
                Vp.un_constr b ~scrut:closure_data (fun closure_tag _cfields ->
                    let cl_k = Vp.fresh b "vu_cl" in
                    let closed = Vp.fresh b "vu_closed" in
@@ -288,7 +288,6 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
                                  sub_k )) ))
                      (C.TPrimApp
                         ( C.PEq, [ Vp.v b closure_tag; Vp.i b 1 ], cl_k )))))
-          (C.TPrimApp (C.PHeadList, [ Vp.v b posix_list ], hd_k)))
   in
   (* UpperBound = Constr 0 [Extended, Closure]: decode both sides and
      demand the Extended side be FINITE (tag 1). PosInf (2) — the infinite
@@ -319,9 +318,10 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
   in
   Vp.txinfo_fields b ~context_var ~reject (fun ti_fields ->
       Vp.proj_field b ~fields:ti_fields ~index:P3.TxInfo.valid_range
-        (fun at7 ->
-          let range_k = Vp.fresh b "vu_rng" in
-          let range = Vp.fresh b "vu_rng_v" in
+        (fun range_data ->
+          (* [proj_field] unwraps the field: [range_data] IS the Interval
+             Constr (the backend walk reaches it with tails + PHeadList on
+             the TxInfo fields list — the same projection). *)
           let range_body range_data =
             Vp.expect_constr b ~scrut:range_data
               ~tag:P3.Interval.constr_tag ~reject (fun range_fields ->
@@ -352,9 +352,7 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
                   (C.TPrimApp
                      (C.PTailList, [ Vp.v b range_fields ], t1_k)))
           in
-          Vp.lc b range_k [ range ]
-            (range_body range)
-            (C.TPrimApp (C.PHeadList, [ Vp.v b at7 ], range_k))))
+          range_body range_data))
 
 let ends_leg b ~context_var ~operands ~span ~strict ~(bound : P.int_operand)
     ~reject_message ~success : (C.term, B.Diagnostic.t) result =

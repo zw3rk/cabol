@@ -345,7 +345,7 @@ let v2_context_requirement ~filename context cursor start_token =
             { context; validity = second; bound;
               span = v2_span start_token close },
           cursor )
-  | "validity", "endsatobefore" ->
+  | "validity", "endsatorbefore" ->
       let* bound, cursor = v2_atom ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok

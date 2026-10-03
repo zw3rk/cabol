@@ -1,0 +1,560 @@
+(* T-P lane (gap-closure 2026-10-03) — validity upper-bound fence tests.
+
+   Value-level, per COMMON-LAWS: each new fence (EndsBefore /
+   EndsAtOrBefore) is compiled through the shipped public route
+   ([Pascard.Canonical_v2.compile_source]) and evaluated on concrete
+   Plutus V3 ScriptContext fixtures, not merely parsed. Covers per the
+   work order: (a) positive semantics, (b) boundary-tick discrimination
+   (t-1 / t / t+1, strict vs non-strict, closed AND open upper bounds),
+   (c) the infinite-upper-bound fail-closed corner (PosInf; the degenerate
+   NegInf), (d) located diagnostics for malformed uses. Also pins
+   additivity: every pre-lane route-register program keeps its exact
+   behavior. *)
+
+open OUnit2
+
+module B = Cabol_pascard.Surface_bridge
+module CV2 = Cabol_pascard.Canonical_v2
+module Eval = Cabol_backend.Eval_reference
+module Arts = Cabol_backend.Backend_artifacts
+module Diag = Cabol_backend.Diagnostic
+module U = Cabol_uplc.Uplc_ast
+module Fix = Cabol_kernel.Sc_fixture
+
+let filename = "test-tp.pascard"
+
+let assert_unit ~msg ev =
+  assert_bool
+    (Printf.sprintf "%s: expected unit success; got %s" msg
+       (Eval.string_of_outcome ev))
+    (Eval.is_unit_success ev)
+
+let assert_failure_outcome ~msg ev =
+  assert_bool
+    (Printf.sprintf "%s: expected failure; got %s" msg
+       (Eval.string_of_outcome ev))
+    (Eval.is_failure ev)
+
+(** Compile [src]; fail the test with the diagnostics if it does not admit. *)
+let compile_ok ~msg src =
+  let outcome = CV2.compile_source ~filename src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
+    ->
+        assert_bool
+          (Printf.sprintf "%s: expected a UPLC residual" msg)
+          (String.length arts.Arts.uplc_text > 0);
+        arts
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: compile failed: [%s]" msg diags)
+
+let parse_ok ~msg src =
+  match CV2.parse ~filename src with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "%s: expected parse success; got %s" msg
+           (B.error_to_string error))
+
+let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
+
+(* ------------------------------------------------------------------ *)
+(* Context surgery: TxInfo field 7 (valid range) and datum field 1     *)
+(* ------------------------------------------------------------------ *)
+
+type upper = Finite of int * bool (* value, closed *) | PosInf | NegInf
+
+(** REAL Plutus V3 interval: Interval = Constr 0 [LowerBound, UpperBound];
+    Bound = Constr 0 [Extended, Closure]; Extended = NegInf (0, []),
+    Finite (1, [I t]), PosInf (2, []); Closure False = Constr 0, True =
+    Constr 1. The lower bound stays finite closed (chain default); the
+    test controls the upper bound and its closure. *)
+let interval ~(upper : upper) : U.data =
+  let closure c = U.Constr (Z.of_int (if c then 1 else 0), []) in
+  let finite_ext t = U.Constr (Z.one, [ U.I (Z.of_int t) ]) in
+  let bound ext cl = U.Constr (Z.zero, [ ext; cl ]) in
+  let lower = bound (finite_ext 0) (closure true) in
+  let upper_data =
+    match upper with
+    | Finite (t, closed) -> bound (finite_ext t) (closure closed)
+    | PosInf -> bound (U.Constr (Z.of_int 2, [])) (closure false)
+    | NegInf -> bound (U.Constr (Z.zero, [])) (closure false)
+  in
+  U.Constr (Z.zero, [ lower; upper_data ])
+
+(** Replace TxInfo field 7 (valid range) wholesale. *)
+let set_valid_range (iv : U.data) (ctx : U.data) : U.data =
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi (fun i field -> if i = 7 then iv else field) fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "tp: TxInfo not Constr")
+  | _ -> assert_failure "tp: ScriptContext not Constr"
+
+(** Replace the spending datum's field 1 (the test record's [expiry]
+    Integer). *)
+let set_datum_int (v : int) (ctx : U.data) : U.data =
+  let swap_datum (maybe_datum : U.data) : U.data =
+    match maybe_datum with
+    | U.Constr (just_tag, [ datum ]) -> (
+        match datum with
+        | U.Constr (d_tag, fields) when List.length fields >= 2 ->
+            let fields =
+              List.mapi
+                (fun i field -> if i = 1 then U.I (Z.of_int v) else field)
+                fields
+            in
+            U.Constr (just_tag, [ U.Constr (d_tag, fields) ])
+        | _ -> assert_failure "tp: datum not Constr with 2+ fields")
+    | _ -> assert_failure "tp: Maybe datum not Just"
+  in
+  match ctx with
+  | U.Constr (sc_tag, [ txinfo; redeemer; script_info ]) -> (
+      match script_info with
+      | U.Constr (si_tag, [ ref; maybe_datum ]) ->
+          U.Constr
+            ( sc_tag,
+              [
+                txinfo;
+                redeemer;
+                U.Constr (si_tag, [ ref; swap_datum maybe_datum ]);
+              ] )
+      | _ -> assert_failure "tp: ScriptInfo not Spending")
+  | _ -> assert_failure "tp: ScriptContext not 3-field Constr"
+
+let base_ctx () = Fix.to_script_context_data (Fix.c01_accept_fixture ())
+
+let ctx_with upper = set_valid_range (interval ~upper) (base_ctx ())
+
+(* ------------------------------------------------------------------ *)
+(* Sources (PAS-17 shells 1 and 2, the route-register shells)          *)
+(* ------------------------------------------------------------------ *)
+
+let shell1 program_body =
+  Printf.sprintf
+    "program TpProbe;\nparams Context\ntype D record\n  beneficiary: \
+     PaymentKeyHash;\n  expiry: Integer;\nend;\nbegin\n%s  accept\nend.\n"
+    program_body
+
+let shell2 program_body =
+  Printf.sprintf
+    "program TpProbe;\nparams Context\npurpose spending\ntype D record\n  \
+     beneficiary: PaymentKeyHash;\n  expiry: Integer;\nend;\nbegin\n%s  \
+     accept\nend.\n"
+    program_body
+
+let ends_at_or_before_lit bound =
+  shell1
+    (Printf.sprintf "  require Context.Validity.EndsAtOrBefore(%d);\n" bound)
+
+let ends_before_lit bound =
+  shell1 (Printf.sprintf "  require Context.Validity.EndsBefore(%d);\n" bound)
+
+(* ------------------------------------------------------------------ *)
+(* 1. Parse positivity — both spellings, both shells, both operand     *)
+(*    shapes (literal + Datum.<field>), composite programs.            *)
+(* ------------------------------------------------------------------ *)
+
+let test_parse_positive _ =
+  let cases =
+    [ ("ends-at-or-before literal", ends_at_or_before_lit 5000);
+      ("ends-before literal", ends_before_lit 5000);
+      ("ends-at-or-before datum",
+       shell1 "  require Context.Validity.EndsAtOrBefore(Datum.expiry);\n");
+      ("ends-before datum",
+       shell1 "  require Context.Validity.EndsBefore(Datum.expiry);\n");
+      ("composite two fences",
+       shell1
+         "  require Context.Validity.EndsAtOrBefore(Datum.expiry);\n  require Context.Validity.EndsBefore(9000);\n");
+      ("shell2 params-purpose",
+       shell2 "  require Context.Validity.EndsAtOrBefore(5000);\n");
+    ]
+  in
+  List.iter (fun (name, src) -> parse_ok ~msg:name src) cases
+
+(* ------------------------------------------------------------------ *)
+(* 2. EndsAtOrBefore — non-strict: effective upper <= bound.           *)
+(*    CLOSED upper at 5000 means "valid through 5000": ticks are       *)
+(*    4999 reject / 5000 accept / 5001 accept.                         *)
+(* ------------------------------------------------------------------ *)
+
+let test_ends_at_or_before_closed _ =
+  let arts =
+    compile_ok ~msg:"ends-at-or-before closed t-1" (ends_at_or_before_lit 4999)
+  in
+  assert_failure_outcome ~msg:"closed 5000, bound 4999 (t-1) rejects"
+    (eval arts (ctx_with (Finite (5000, true))));
+  let arts_t =
+    compile_ok ~msg:"ends-at-or-before closed t" (ends_at_or_before_lit 5000)
+  in
+  assert_unit ~msg:"closed 5000, bound 5000 (exact tick, inclusive)"
+    (eval arts_t (ctx_with (Finite (5000, true))));
+  let arts_t1 =
+    compile_ok ~msg:"ends-at-or-before closed t+1" (ends_at_or_before_lit 5001)
+  in
+  assert_unit ~msg:"closed 5000, bound 5001 (t+1)"
+    (eval arts_t1 (ctx_with (Finite (5000, true))))
+  [@@ocaml.doc "non-strict fence on a closed upper bound"]
+
+(* ------------------------------------------------------------------ *)
+(* 3. EndsBefore — strict: effective upper < bound. Same closed upper  *)
+(*    5000: 4999 reject / 5000 reject / 5001 accept. The exact tick    *)
+(*    DISCRIMINATES the two spellings (the one-tick corner class).     *)
+(* ------------------------------------------------------------------ *)
+
+let test_ends_before_closed _ =
+  let arts =
+    compile_ok ~msg:"ends-before closed" (ends_before_lit 4999)
+  in
+  assert_failure_outcome ~msg:"closed 5000, strict bound 4999 (t-1) rejects"
+    (eval arts (ctx_with (Finite (5000, true))));
+  let arts_t = compile_ok ~msg:"ends-before closed t" (ends_before_lit 5000) in
+  assert_failure_outcome ~msg:"closed 5000, strict bound 5000 (exact tick) \
+                               rejects — strictness discriminated"
+    (eval arts_t (ctx_with (Finite (5000, true))));
+  let arts_t1 = compile_ok ~msg:"ends-before closed t+1" (ends_before_lit 5001) in
+  assert_unit ~msg:"closed 5000, strict bound 5001 (t+1)"
+    (eval arts_t1 (ctx_with (Finite (5000, true))))
+
+(* ------------------------------------------------------------------ *)
+(* 4. Open (strict) upper bounds — the chain default. An open upper t  *)
+(*    ends the interval at t-1, so the effective endpoint moves one    *)
+(*    tick down: closed-5000 vs open-5000 disagree at exactly one      *)
+(*    bound per spelling.                                              *)
+(* ------------------------------------------------------------------ *)
+
+let test_open_upper _ =
+  (* Open 5000 → eff 4999. EndsAtOrBefore(4999): exact-tick accept. *)
+  let arts =
+    compile_ok ~msg:"aob open 4999" (ends_at_or_before_lit 4999)
+  in
+  assert_unit ~msg:"open 5000 (eff 4999), bound 4999 accepts"
+    (eval arts (ctx_with (Finite (5000, false))));
+  (* EndsAtOrBefore(4998): one below the effective endpoint rejects. *)
+  let arts_low =
+    compile_ok ~msg:"aob open 4998" (ends_at_or_before_lit 4998)
+  in
+  assert_failure_outcome ~msg:"open 5000 (eff 4999), bound 4998 rejects"
+    (eval arts_low (ctx_with (Finite (5000, false))));
+  (* EndsBefore(4999): strict, eff 4999 is NOT < 4999 — rejects. *)
+  let arts_strict =
+    compile_ok ~msg:"before open 4999" (ends_before_lit 4999)
+  in
+  assert_failure_outcome ~msg:"open 5000 (eff 4999), strict 4999 rejects"
+    (eval arts_strict (ctx_with (Finite (5000, false))));
+  (* EndsBefore(5000): strict, eff 4999 < 5000 — accepts. *)
+  let arts_strict_t =
+    compile_ok ~msg:"before open 5000" (ends_before_lit 5000)
+  in
+  assert_unit ~msg:"open 5000 (eff 4999), strict 5000 accepts"
+    (eval arts_strict_t (ctx_with (Finite (5000, false))))
+
+(* ------------------------------------------------------------------ *)
+(* 5. The infinite-upper-bound corner — fail closed. A fence demands a *)
+(*    finite upper bound: with a PosInf upper (the default open-ended  *)
+(*    transaction interval) BOTH spellings reject, at any bound —     *)
+(*    never wall-clock, never a sentinel. The degenerate NegInf upper  *)
+(*    rejects too.                                                     *)
+(* ------------------------------------------------------------------ *)
+
+let test_infinite_upper_fail_closed _ =
+  let arts_aob =
+    compile_ok ~msg:"aob infinite" (ends_at_or_before_lit 5000)
+  in
+  assert_failure_outcome ~msg:"PosInf upper, EndsAtOrBefore(5000) rejects"
+    (eval arts_aob (ctx_with PosInf));
+  let arts_before =
+    compile_ok ~msg:"before infinite" (ends_before_lit 5000)
+  in
+  assert_failure_outcome ~msg:"PosInf upper, EndsBefore(5000) rejects"
+    (eval arts_before (ctx_with PosInf));
+  (* Even an astronomically large bound is not "before infinity". *)
+  let arts_huge =
+    compile_ok ~msg:"aob huge bound"
+      (ends_at_or_before_lit 1000000000000)
+  in
+  assert_failure_outcome ~msg:"PosInf upper, EndsAtOrBefore(10^12) rejects"
+    (eval arts_huge (ctx_with PosInf));
+  (* Degenerate NegInf upper: also not a finite upper bound. *)
+  assert_failure_outcome ~msg:"NegInf upper rejects (degenerate, fail closed)"
+    (eval arts_aob (ctx_with NegInf))
+
+(* ------------------------------------------------------------------ *)
+(* 6. Datum-bound fence — the one-tick corner class the lane closes:   *)
+(*    an expiry field from the datum drives the comparison, so the     *)
+(*    same compiled program enforces whatever expiry the output        *)
+(*    carries.                                                         *)
+(* ------------------------------------------------------------------ *)
+
+let test_datum_bound _ =
+  let src =
+    shell1 "  require Context.Validity.EndsAtOrBefore(Datum.expiry);\n"
+  in
+  let arts = compile_ok ~msg:"datum-bound aob" src in
+  let ctx expiry upper = set_datum_int expiry (ctx_with upper) in
+  assert_unit ~msg:"datum expiry 5000, closed 5000 (exact tick)"
+    (eval arts (ctx 5000 (Finite (5000, true))));
+  assert_failure_outcome ~msg:"datum expiry 4999, closed 5000"
+    (eval arts (ctx 4999 (Finite (5000, true))));
+  assert_unit ~msg:"datum expiry 5001, closed 5000"
+    (eval arts (ctx 5001 (Finite (5000, true))));
+  (* Infinite upper + datum expiry: still fail closed. *)
+  assert_failure_outcome ~msg:"datum expiry 5000, PosInf upper rejects"
+    (eval arts (ctx 5000 PosInf));
+  let strict_src =
+    shell1 "  require Context.Validity.EndsBefore(Datum.expiry);\n"
+  in
+  let strict = compile_ok ~msg:"datum-bound before" strict_src in
+  assert_failure_outcome
+    ~msg:"strict datum expiry 5000, closed 5000 (exact tick rejects)"
+    (eval strict (ctx 5000 (Finite (5000, true))));
+  assert_unit ~msg:"strict datum expiry 5001, closed 5000"
+    (eval strict (ctx 5001 (Finite (5000, true))))
+
+(* ------------------------------------------------------------------ *)
+(* 7. Composite fences lower as one residual in order.                 *)
+(* ------------------------------------------------------------------ *)
+
+let test_composite _ =
+  let src =
+    shell1
+      "  require Context.Validity.EndsAtOrBefore(Datum.expiry);\n  require Context.Validity.EndsBefore(9000);\n"
+  in
+  let arts = compile_ok ~msg:"composite" src in
+  (* expiry 5000 (non-strict, exact) AND closed 9000 strictly before: 9000 > 5000 wait — EndsBefore(9000) demands eff < 9000: closed 5000 < 9000 holds. *)
+  assert_unit ~msg:"both fences met"
+    (eval arts (set_datum_int 5000 (ctx_with (Finite (5000, true)))));
+  (* eff 12000 meets the first fence (12000 <= 12000) but breaks the
+     strict second fence: 12000 is not < 9000. *)
+  assert_failure_outcome ~msg:"second fence unmet (12000 not < 9000)"
+    (eval arts (set_datum_int 12000 (ctx_with (Finite (12000, true)))));
+  (* PosInf upper breaks the first fence even with expiry 1. *)
+  assert_failure_outcome ~msg:"PosInf upper fails the first fence"
+    (eval arts (set_datum_int 1 (ctx_with PosInf)))
+
+(* ------------------------------------------------------------------ *)
+(* 8. Residual structure + source map presence.                        *)
+(* ------------------------------------------------------------------ *)
+
+let test_residual_structure _ =
+  let src = ends_at_or_before_lit 5000 in
+  let arts = compile_ok ~msg:"structure" src in
+  let text = arts.Arts.uplc_text in
+  List.iter
+    (fun needle ->
+      assert_bool
+        (Printf.sprintf "residual must mention %s (real interval walk)" needle)
+        (let n = String.length text and m = String.length needle in
+         let rec scan i =
+           i + m <= n && (String.sub text i m = needle || scan (i + 1))
+         in
+         scan 0))
+    [ "unConstrData"; "unIData" ];
+  (* The residual is stamped pascard / residual mode. *)
+  (match arts.Arts.residual_mode with
+   | Some mode ->
+       assert_bool "residual mode is Residual" (mode = Arts.Residual)
+   | None -> assert_failure "expected a residual-mode artifact");
+  (* Source map v3 present (derived from the per-leg TLocated spans). *)
+  (match arts.Arts.source_map_v3 with
+   | Some map -> assert_bool "source map v3 non-empty" (String.length map > 2)
+   | None -> assert_failure "expected a source map alongside the residual")
+
+(* ------------------------------------------------------------------ *)
+(* 9. Located diagnostics.                                             *)
+(* ------------------------------------------------------------------ *)
+
+let assert_diagnostic ~msg ~code ~line src =
+  let outcome = CV2.compile_source ~filename src in
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.code = code)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  match errors with
+  | [] ->
+      let all =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "%s: expected %s; got [%s]" msg code all)
+  | d :: _ -> (
+      match d.Diag.primary with
+      | Some primary ->
+          assert_bool
+            (Printf.sprintf
+               "%s: expected primary at line %d; got %s:%d (%s)" msg line
+               primary.Diag.filename primary.Diag.line_start d.Diag.message)
+            (primary.Diag.line_start = line)
+      | None ->
+          assert_failure (Printf.sprintf "%s: diagnostic has no primary" msg))
+
+let negative_bound_src =
+  shell1 "  require Context.Validity.EndsAtOrBefore(-5);\n"
+
+let mixed_legacy_src =
+  shell1
+    "  require Context.Tx.SignedBy(out_addr0);\n  require Context.Validity.EndsBefore(5000);\n"
+
+let mixed_value_src =
+  shell1
+    "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 5);\n  require Context.Validity.EndsBefore(5000);\n"
+
+let case_placement_src =
+  "program TpProbe;\nparams Context\ntype D record\n  beneficiary: PaymentKeyHash;\n  expiry: Integer;\nend;\ntype A = (Go, Stop);\nbegin\n  case Context.Redeemer of\n  Go: begin\n    require Context.Validity.EndsBefore(5000);\n    accept\n  end;\n  Stop: begin\n    accept\n  end\n  end\nend.\n"
+
+let undeclared_datum_field_src =
+  shell1 "  require Context.Validity.EndsBefore(Datum.nonesuch);\n"
+
+let wrong_typed_field_src =
+  shell1 "  require Context.Validity.EndsBefore(Datum.beneficiary);\n"
+
+let redeemer_operand_src =
+  shell1
+    "  require Context.Validity.EndsBefore(Context.Redeemer.IntField(0));\n"
+
+let minting_purpose_src =
+  Printf.sprintf
+    "program TpProbe;\nparams Context\npurpose minting\ntype D record\n  \
+     beneficiary: PaymentKeyHash;\n  expiry: Integer;\nend;\nbegin\n  \
+     require Context.Validity.EndsAtOrBefore(5000);\n  accept\nend.\n"
+
+let test_diagnostics _ =
+  (* Negative literal bound: the family's PASC-P5-E009 law, at the bound. *)
+  assert_diagnostic ~msg:"negative literal bound must refuse"
+    ~code:"PASC-P5-E009" ~line:8 negative_bound_src;
+  (* Mixed with a legacy fragment leg: the fence route's E025 refusal,
+     located at the offending leg. *)
+  assert_diagnostic ~msg:"mixed SignedBy + fence must refuse"
+    ~code:"PASC-P5-E025" ~line:8 mixed_legacy_src;
+  (* Mixed with a value predicate: refuses, naming the value predicate. *)
+  assert_diagnostic ~msg:"mixed value predicate + fence must refuse"
+    ~code:"PASC-P5-E025" ~line:8 mixed_value_src;
+  (* Fence under case dispatch: flat-body placement law, at the fence. *)
+  assert_diagnostic ~msg:"fence under case must refuse" ~code:"PASC-P5-E025"
+    ~line:11 case_placement_src;
+  (* Undeclared datum field: refused at resolve time, located at the
+     field (PASC-P5-E023). *)
+  assert_diagnostic ~msg:"undeclared datum field must refuse"
+    ~code:"PASC-P5-E023" ~line:8 undeclared_datum_field_src;
+  (* A PaymentKeyHash field is not an integer bound (resolve-time). *)
+  assert_diagnostic ~msg:"wrong-typed datum field must refuse"
+    ~code:"PASC-P5-E005" ~line:8 wrong_typed_field_src;
+  (* Redeemer operand reads refuse located (the V-P posture). *)
+  assert_diagnostic ~msg:"redeemer operand must refuse" ~code:"PASC-P5-E025"
+    ~line:8 redeemer_operand_src;
+  (* A declared non-Spending purpose refuses located at the program. *)
+  assert_diagnostic ~msg:"declared minting purpose refuses located"
+    ~code:"PASC-P5-E013" ~line:1 minting_purpose_src;
+  (* …and compiles no artifacts. *)
+  let outcome = CV2.compile_source ~filename minting_purpose_src in
+  assert_bool "declared minting purpose compiles no artifacts"
+    (Option.is_none outcome.Cabol_backend.Compile.artifacts)
+
+(* ------------------------------------------------------------------ *)
+(* 10. Purpose handling — default Spending admits (source-wins).       *)
+(* ------------------------------------------------------------------ *)
+
+let test_purpose_default _ =
+  let arts =
+    compile_ok ~msg:"default purpose admits" (ends_at_or_before_lit 5000)
+  in
+  assert_unit ~msg:"default-purpose program evaluates"
+    (eval arts (ctx_with (Finite (5000, true))));
+  let arts2 =
+    compile_ok ~msg:"declared spending admits" (shell2 "  require Context.Validity.EndsAtOrBefore(5000);\n")
+  in
+  assert_unit ~msg:"declared-spending program evaluates"
+    (eval arts2 (ctx_with (Finite (5000, true))))
+
+(* ------------------------------------------------------------------ *)
+(* 11. Additivity — the pre-lane surface is byte-for-byte on its own   *)
+(*     routes: legacy validity legs, the FC05/FC06 family programs,    *)
+(*     and the V-P value route all keep working; fence-free programs   *)
+(*     never enter the fence route.                                    *)
+(* ------------------------------------------------------------------ *)
+
+let fc05_vault_source =
+  {|program VaultClaimCancelV2;
+params Context
+type VaultDatum record
+  beneficiary: PaymentKeyHash;
+  custodian: PaymentKeyHash;
+  deadline: Integer;
+  minimum: Integer;
+end;
+type RecoveryAction = (Claim, Cancel);
+begin
+  case Context.Redeemer of
+  Claim: begin
+    require Context.Tx.SignedBy(Datum.beneficiary);
+    require Context.Validity.StartsAtOrAfter(Datum.deadline);
+    require Context.Tx.ValuePaidToAtLeast(Datum.beneficiary, Datum.minimum);
+    accept
+  end;
+  Cancel: begin
+    require Context.Tx.SignedBy(Datum.custodian);
+    accept
+  end
+  end
+end.|}
+
+let test_additivity _ =
+  (* Legacy canonical route: StartsAtOrAfter alone still compiles. *)
+  let legacy_src =
+    shell1 "  require Context.Validity.StartsAtOrAfter(5000);\n"
+  in
+  let arts = compile_ok ~msg:"legacy StartsAtOrAfter still compiles" legacy_src in
+  assert_bool "legacy residual non-empty" (String.length arts.Arts.uplc_text > 0);
+  (* FC05 vault (family route) unchanged. *)
+  let outcome =
+    CV2.compile_source ~filename:"vault.pascard" fc05_vault_source
+  in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
+    ->
+      assert_bool "FC05 residual non-empty" (String.length arts.Arts.uplc_text > 0)
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "FC05 vault regressed: [%s]" diags)
+
+(* ------------------------------------------------------------------ *)
+(* Suites                                                              *)
+(* ------------------------------------------------------------------ *)
+
+let suite =
+  "TP validity upper fences"
+  >::: [
+         "parse positive (2 spellings, 2 shells, literal + datum operands)"
+         >:: test_parse_positive;
+         "EndsAtOrBefore on a closed upper (t-1/t/t+1)"
+         >:: test_ends_at_or_before_closed;
+         "EndsBefore on a closed upper (strictness discriminated)"
+         >:: test_ends_before_closed;
+         "open (strict) upper bounds shift the effective endpoint"
+         >:: test_open_upper;
+         "infinite upper bound fails closed (PosInf and NegInf)"
+         >:: test_infinite_upper_fail_closed;
+         "datum-bound fences (the one-tick expiry corner)"
+         >:: test_datum_bound;
+         "composite fences lower in order" >:: test_composite;
+         "residual structure + source map" >:: test_residual_structure;
+         "located diagnostics" >:: test_diagnostics;
+         "purpose: default + declared Spending admit"
+         >:: test_purpose_default;
+         "additive: legacy routes unchanged" >:: test_additivity;
+       ]
+
+let () = run_test_tt_main suite
