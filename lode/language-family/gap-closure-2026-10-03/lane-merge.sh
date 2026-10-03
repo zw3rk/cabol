@@ -174,7 +174,6 @@ else
   python3 scripts/test/family/route_sweep.py --langs "$lang" \
     --out "lode/language-family/gap-closure-2026-10-03/sweep-${stage}-${slug}-merge.jsonl" | tail -4
 fi
-  --out "lode/language-family/gap-closure-2026-10-03/sweep-${stage}-${slug}-merge.jsonl" | tail -4
 
 # 7. commit the merge
 trap - ERR
