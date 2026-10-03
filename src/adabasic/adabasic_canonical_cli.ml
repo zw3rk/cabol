@@ -908,6 +908,8 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Transaction_validity_starts_at_or_after _
     | Core.Transaction_validity_starts_after _
     | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
+    | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
+    | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _
     | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
     | Core.Unary _ | Core.Binary _ -> false
   in
@@ -963,6 +965,27 @@ let normalize_compile_constants (contract : Core.contract) =
           Core.Sha2_256_equals
             { preimage = expression constants preimage;
               digest = expression constants digest }
+      | Core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound } ->
+          Core.Outputs_pay_asset_at_least
+            { beneficiary = expression constants beneficiary;
+              policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Inputs_pay_asset_at_least { policy; name; bound } ->
+          Core.Inputs_pay_asset_at_least
+            { policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Mints_asset_at_least { policy; name; bound } ->
+          Core.Mints_asset_at_least
+            { policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Output_paid_any_asset { beneficiary; policy; name } ->
+          Core.Output_paid_any_asset
+            { beneficiary = expression constants beneficiary;
+              policy = expression constants policy;
+              name = expression constants name }
       | Core.Call (signature, arguments) ->
           Core.Call (signature, List.map (expression constants) arguments)
       | Core.Field_projection (receiver, field) ->
