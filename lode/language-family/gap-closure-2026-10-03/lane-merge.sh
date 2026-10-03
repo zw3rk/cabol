@@ -31,7 +31,11 @@ case "$slug" in
   ds) lang=cabol ;;  # datum library hook is cabol-side
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
 esac
-dossier="lode/critical-review/gap-closure-${stage}/${slug}/REVIEW.md"
+dossier="lode/critical-review/gap-closure-${stage}/${slug}/REVIEW-R2.md"
+# fall back to the round-1 dossier when no round-2 ran (single-round lanes)
+if ! git cat-file -e "${branch}:${dossier}" 2>/dev/null; then
+  dossier="lode/critical-review/gap-closure-${stage}/${slug}/REVIEW.md"
+fi
 
 echo "== lane-merge $slug (lang=$lang, branch=$branch, stage=$stage) =="
 
