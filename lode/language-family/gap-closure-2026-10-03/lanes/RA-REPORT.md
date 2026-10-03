@@ -28,6 +28,10 @@ Lane commits on `family/ra-gap01`:
 3. `5380ef68e` — keep the MATCH route redeemer-field site name byte-for-byte
 4. `8b2106745` — value-level tests for SELECT CASE redeemer payload binds
 5. `b1e975cbe` — update installed-interface digests for the additive AST extension
+6. `44eedfcc7` — lane report
+7. `cde585c2f` — fix CASE bind group ordering (bind name/type were swapped):
+   the double-reverse in `parse_case_binds` is fixed so the shipped tree
+   matches the state the 12 tests ran in.
 
 ## 2. Semantics table
 
