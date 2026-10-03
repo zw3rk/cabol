@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { deploy, prepareSdkDeployment } from '../../../runtime/midnight/deploy.mjs';
 import { transactionStatus, transactionResume } from '../../../runtime/midnight/reconcile.mjs';
 import { createPrivateStore } from '../../../runtime/midnight/private-state.mjs';
-import { createOperation, loadOperation } from '../../../runtime/midnight/journal.mjs';
+import { createOperation, loadOperation, updateOperation } from '../../../runtime/midnight/journal.mjs';
 import { registerDeployment, resolveDeployment } from '../../../runtime/midnight/registry.mjs';
 
 const address = 'a'.repeat(64), txId = 'b'.repeat(64), txHash = 'c'.repeat(64);
@@ -221,4 +221,21 @@ test('interrupted unsent preparation is cancelled by resume without submit or ob
   const result = await transactionResume(f.options);
   assert.equal(result.exitCode, 6); assert.equal(result.phase, 'reconciled');
   assert.equal(f.counts.wallet, 0); assert.equal(f.counts.submit, 0); assert.equal(f.counts.watch, 0);
+});
+
+test('resume releases a reconciled journal barrier left by an interrupted release', async (t) => {
+  const f = await fixture(t);
+  const operation = {
+    kind: 'deploy', operationId: 'operation-1', networkId: f.profile.networkId,
+    packageDigest: f.validatedBundle.packageDigest, accountId: 'account',
+    privateStateId: 'private-operation-1', expectedStateRevision: 0,
+  };
+  await createOperation({ stateDirectory: f.stateDirectory, operation });
+  await updateOperation({ ...f.options, patch: { phase: 'confirmed-failure', receipt: { status: 'failure' } } });
+  await updateOperation({ ...f.options, patch: { phase: 'reconciled' } });
+  const next = { stateDirectory: f.stateDirectory, operation: { ...operation, operationId: 'operation-2' } };
+  await assert.rejects(createOperation(next), /reserved/);
+  assert.equal((await transactionResume(f.options)).exitCode, 6);
+  await createOperation(next);
+  assert.equal(f.counts.wallet, 0); assert.equal(f.counts.watch, 0);
 });

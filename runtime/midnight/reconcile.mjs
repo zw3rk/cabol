@@ -1,6 +1,6 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
 import { fail, RuntimeError, validateProfile, readSecret } from './config.mjs';
-import { loadOperation } from './journal.mjs';
+import { loadOperation, releaseOperation } from './journal.mjs';
 import { createPrivateStore } from './private-state.mjs';
 import { createPublicDataProvider } from './wallet.mjs';
 import { reconcileOperation, classifyFinalized } from './transactions.mjs';
@@ -30,7 +30,12 @@ export async function transactionStatus(options) {
 export async function transactionResume(options) {
   const { stateDirectory, operationId, profile, deadlineEpochMs, dependencies = {} } = options;
   const operation = await checkedOperation(options);
-  if (operation.phase === 'reconciled') return operationResult({ operation });
+  if (operation.phase === 'reconciled') {
+    // A crash can occur after marking reconciled but before releasing the
+    // reservations. Complete that public, idempotent cleanup without secrets.
+    await releaseOperation({ stateDirectory, operationId });
+    return operationResult({ operation });
+  }
   try {
     const privateStore = await (dependencies.createPrivateStore ?? createPrivateStore)({
       stateDirectory, networkId: operation.networkId, accountId: operation.accountId,
