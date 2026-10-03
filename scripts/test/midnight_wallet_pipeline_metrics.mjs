@@ -186,12 +186,14 @@ export const pipelineLoaded = id => active?.loaded(id);
  * Preload only these public modules, without constructing a wallet or network.
  * Their load probes detect an already-cached uninstrumented module before the
  * caller may createWalletContext. This moves SDK import cost to preparation. */
-export async function preparePipeline({ runtimeRoot, sink, applySink, register = registerHooks, importModule = url => import(url), readSource = file => readFileSync(file, 'utf8') }) {
+export async function preparePipeline({ runtimeRoot, sink, applySink, replaySink, register = registerHooks, importModule = url => import(url), readSource = file => readFileSync(file, 'utf8') }) {
   let recorder, hook, applyRecorder, deactivateApply, applySinkOwned = false, sinkOwned = false;
+  let replayRecorder, deactivateReplay, replaySinkOwned = false;
   const sources = new Map();
   try {
-    if (runtimeRoot !== PINNED_RUNTIME || active) throw failure();
+    if (runtimeRoot !== PINNED_RUNTIME || active || (replaySink && !applySink)) throw failure();
     const apply = applySink ? await import('./midnight_wallet_apply_metrics.mjs') : undefined;
+    const replay = replaySink ? await import('./midnight_wallet_replay_metrics.mjs') : undefined;
     // Another preparation can claim ownership while the optional import awaits.
     if (active) throw failure();
     const root = join(runtimeRoot, 'share/cabol/midnight/node_modules');
@@ -199,6 +201,10 @@ export async function preparePipeline({ runtimeRoot, sink, applySink, register =
       const file = realpathSync(join(root, pin.path));
       return [pathToFileURL(file).href, transformSource(id, readSource(file), apply ? { transformApply: apply.transformApplySource } : {})];
     });
+    if (replay) for (const [id, pin] of replay.REPLAY_SOURCE_PINS.entries()) {
+      const file = realpathSync(join(root, pin.path));
+      entries.push([pathToFileURL(file).href, replay.transformReplaySource(id, readSource(file))]);
+    }
     sinkOwned = true;
     recorder = createPipelineRecorder({ sink }); active = recorder;
     if (apply) {
@@ -207,6 +213,11 @@ export async function preparePipeline({ runtimeRoot, sink, applySink, register =
       applyRecorder = apply.createApplyRecorder({ sink: applySink, sourceHashes: SOURCE_PINS.map(p => p.sha256) });
       deactivateApply = apply.activateApply(applyRecorder);
     }
+    if (replay) {
+      replaySinkOwned = true;
+      replayRecorder = replay.createReplayRecorder({ sink: replaySink });
+      deactivateReplay = replay.activateReplay(replayRecorder);
+    }
     for (const [url, source] of entries) sources.set(url, source);
     hook = register({ load(url, context, next) {
       if (sources.has(url)) return { format: 'module', source: sources.get(url), shortCircuit: true };
@@ -214,29 +225,31 @@ export async function preparePipeline({ runtimeRoot, sink, applySink, register =
     } });
     const start = performance.now();
     for (const [url] of entries) await importModule(url);
-    recorder.assertLoaded(); recorder.prepared(performance.now() - start);
+    recorder.assertLoaded(); replayRecorder?.assertLoaded(); recorder.prepared(performance.now() - start);
     let disposed = false;
-    const rejected = applyRecorder ? Promise.race([recorder.failure, applyRecorder.failure]) : recorder.failure;
+    const rejected = applyRecorder ? Promise.race([recorder.failure, applyRecorder.failure, ...(replayRecorder ? [replayRecorder.failure] : [])]) : recorder.failure;
     // Failure may occur during disposal before the caller attaches its race.
     rejected.catch(() => {});
-    return { sample: applyRecorder ? elapsed => { recorder.sample(elapsed); applyRecorder.sample(elapsed); } : recorder.sample,
+    return { sample: applyRecorder ? elapsed => { recorder.sample(elapsed); applyRecorder.sample(elapsed); replayRecorder?.sample(elapsed); } : recorder.sample,
       failure: rejected,
-      assertHealthy() { recorder.assertHealthy(); applyRecorder?.assertHealthy(); },
+      assertHealthy() { recorder.assertHealthy(); applyRecorder?.assertHealthy(); replayRecorder?.assertHealthy(); },
       dispose(options) {
         if (disposed) return;
         disposed = true;
         let failed = false;
         try { recorder.dispose(options); } catch { failed = true; }
         try { applyRecorder?.dispose(options); } catch { failed = true; }
+        try { replayRecorder?.dispose(options); } catch { failed = true; }
         try { hook.deregister(); } catch { failed = true; }
-        finally { if (active === recorder) active = undefined; deactivateApply?.(); sources.clear(); }
+        finally { if (active === recorder) active = undefined; deactivateApply?.(); deactivateReplay?.(); sources.clear(); }
         if (failed) throw failure();
       },
     };
   } catch {
     try { hook?.deregister(); } catch { /* Preserve fixed failure. */ }
     if (active === recorder) active = undefined;
-    deactivateApply?.(); sources.clear();
+    deactivateApply?.(); deactivateReplay?.(); sources.clear();
+    try { if (replayRecorder) replayRecorder.dispose(); else if (replaySink && !replaySinkOwned) replaySink.close(); } catch { /* Preserve fixed failure. */ }
     try { if (applyRecorder) applyRecorder.dispose(); else if (applySink && !applySinkOwned) applySink.close(); } catch { /* Preserve fixed failure. */ }
     try { if (recorder) recorder.dispose(); else if (!sinkOwned) sink.close(); } catch { /* Preserve fixed failure. */ }
     throw failure();
