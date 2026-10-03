@@ -27,5 +27,11 @@
   "execution": [
     "Minimal-env Node tests, no real wallet seed loading/proof requests/chain writes in initial slice. Heavy Nix/native build slot currently H; request before any heavyweight gate.",
     "Share interface/scenario proposals early with root and H. No further agents/provider dispatch. Semantic commits/no push/trailers. Exact commits/tests/limits in handoff, independent review later."
-  ]
+  ],
+  "taskBaseCommit": "0080126acf62027044e5990d286a356eb6cd5549",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
 }

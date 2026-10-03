@@ -17,5 +17,11 @@
     "Static QA source extraction equality/compiler parse, link checks, SVG accessibility, mobile CSS/keyboard semantics. Prior visual preview was blocked; do not bypass or retry another preview tool. Record visual QA unavailable.",
     "USAGE document implemented command syntax/defaults/errors/readiness and separate legacy replay behavior honestly; no mainnet compatibility claim. User-facing prose brief precise. No extra Markdown docs."
   ],
-  "execution": ["Separate worktree only, no subagents, no heavy native/keygen/SDK/network jobs, sanitized child environment, coordinate integration and source digest change with root, meaningful owned commits, no push/trailers."]
+  "execution": ["Separate worktree only, no subagents, no heavy native/keygen/SDK/network jobs, sanitized child environment, coordinate integration and source digest change with root, meaningful owned commits, no push/trailers."],
+  "taskBaseCommit": "967cd9a0792b93846dd3e6b7d95331831ae7d4dc",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
 }

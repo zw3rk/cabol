@@ -29,5 +29,11 @@
     "Send export/result shape proposals to root and consuming F/H lanes early",
     "Run Node tests with minimal child environment; no unbounded processes or heavyweight gates without root scheduling (B currently owns native keygen slot)",
     "Meaningful commits, no push/trailers, no further agents/provider dispatch; exact tests/dependency commits and limits in handoff"
-  ]
+  ],
+  "taskBaseCommit": "e09d0651374925aba54a54797b037902753357f6",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
 }

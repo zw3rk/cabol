@@ -29,5 +29,11 @@
     "Read installed prepared SDK only for API inspection at original build/midnight-testnet-spike/dapp/node_modules. It contains two compact-runtime copies and is NOT accepted as coherent installed closure.",
     "Prefer Nix provisioning; package-lock generation using Nix-provided npm permitted without bare package installation. Discuss npmDepsHash/build scheduling with root. Heavy Nix builds serialize under root scheduling; report need first.",
     "Minimal child environment, bounded jobs, meaningful commits, no push/trailers, no further agents/provider dispatch. Author never own independent reviewer."
-  ]
+  ],
+  "taskBaseCommit": "52d1eee7e9cd5a360e75f5170404917bfb54516c",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
 }

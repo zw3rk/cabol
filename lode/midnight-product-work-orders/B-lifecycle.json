@@ -43,5 +43,11 @@
     "Use real existing generated board/scalar fixtures where practical; no live submission or secret loading in this lane.",
     "Keep meaningful commits; no push or attribution trailers; report exact tests, commits, dependencies and remaining gaps.",
     "No additional subagents or provider dispatch. Do not invent readiness, proof verification or mainnet qualification."
-  ]
+  ],
+  "taskBaseCommit": "3d12b0f9054a3ec0fe01d2bf42c733fa3e5232e7",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
 }
