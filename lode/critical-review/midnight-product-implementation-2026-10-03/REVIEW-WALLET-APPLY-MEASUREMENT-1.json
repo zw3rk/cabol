@@ -1,0 +1,639 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "task": "H-wallet-apply-measurement-review",
+  "verdict": "ACCEPT",
+  "summary": "Accept the archived numeric interpretation at the reviewed pin. The predeclared >=80% helper-share hypothesis is supported for both lanes over the matched observed window: shielded 99.9606%, DUST 99.9526%. The run remains incomplete. These nested elapsed spans do not establish CPU ownership, allocation ownership, a root cause, or a performance improvement.",
+  "reviewer": {
+    "requestedModel": "gpt-6-astra",
+    "requestedReasoning": "xhigh",
+    "taskName": "review_wallet_apply_measurement",
+    "freshContext": true,
+    "author": false,
+    "nestedAgents": 0,
+    "providerFallbacks": 0,
+    "provenance": "Requested Astra xhigh is controller-supplied dispatch provenance. This report does not attest the serving backend model."
+  },
+  "provenance": {
+    "reviewedHead": "ecfe3c72f5a22b07dd296b95e5f26fccc0e3aa89",
+    "branch": "midnight/wallet-apply-measurement-review-20261003",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-measurement-review-20261003",
+    "initialStatus": "clean",
+    "observationSourceHead": "b5a6603d05a2e5b3a19cbd743517bb01adf4b821",
+    "qualificationSha256": "a450c3c16eb0016ac44e615c0adcf5d604896d457c17d26eef1f2fd479176dc4",
+    "wrapperPath": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py",
+    "wrapperSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
+    "measuredHelpersUnchangedAtReview": true,
+    "runtimeAdapterUnchangedSincePriorMeasurement": true,
+    "priorWrapperReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-WRAPPER-1.json",
+      "sha256": "42ae93ff17648e7e19757bcf5d19512a4d9feb14084668d9b843b9082f936dc5",
+      "verdict": "ACCEPT",
+      "reportedIndependentChecks": 254,
+      "limit": "Prior review result read for provenance. This review did not rerun its full source/mock qualification."
+    }
+  },
+  "scope": {
+    "onlyWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MEASUREMENT-1.json",
+    "instructions": "Read checkout AGENTS.md -> CLAUDE.md and supplied global rules. Checked root and each reviewed lode/scripts/runtime parent path for subordinate AGENTS.md and CONTEXT.md; none were present. Read current STATE/GAPS/ROADMAP excerpts, the original hypothesis work order, prior pipeline interpretation, corrected helper sources and public qualification records.",
+    "outsideCheckoutReadAllowlist": "Only the exact public wrapper program above and five public SDK source files listed in installedPublicSourceSha256. Wrapper import executes standard-library imports and definitions only; main(), read_rows() and read_apply_rows() were not called.",
+    "notPerformed": [
+      "Actual SDK imports or execution; wallet, network, proof, signing, funding or transaction operations.",
+      "Profiles, seeds, private metric originals, wallet state, native stderr or ambient environment reads.",
+      "Compilers, Nix/Dune/builds, services, performance changes, cryptographic implementation changes or custom DUST changes.",
+      "Nested agents, model fallbacks, other-worktree writes or push."
+    ]
+  },
+  "findings": [],
+  "outcome": {
+    "status": "wallet-incomplete",
+    "terminalExecSession": 17134,
+    "controllerPublicationExitCode": 0,
+    "makeExitCode": 2,
+    "elapsedSeconds": 188.355,
+    "finished": true,
+    "controllerFailure": false,
+    "complete": false,
+    "operationSeconds": 180,
+    "makeOuterSeconds": 210,
+    "makeKillGraceSeconds": 10,
+    "controllerEmergencyCapSeconds": 240,
+    "ownedGroup": 83911,
+    "ownedGroupAbsent": true,
+    "nativeOomSignature": false,
+    "walletSynchronizationQualified": false,
+    "fundingVerified": false,
+    "productReadiness": false,
+    "authority": "Publication exit 0 means that the controller published evidence. Make exited 2; complete is false; none of the three streams has a terminal. Only same-invocation fixed CLI COMPLETE/complete:true after cleanup, successful Make exit and valid final stream markers could establish observation completion. No native child exit cause is inferred from Make 2.",
+    "provenanceLimit": "Session number, process-group absence, absence of an OOM signature, and read-only invocation scope are qualified controller observations. This reviewer did not inspect live processes, native stderr or private inputs. Signature absence and a sampled heap peak do not establish absence of all memory failure modes."
+  },
+  "archiveVerification": [
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-apply-first-observation.json",
+      "sha256": "1dbdbd909801f4149881d7476385c402d4f993376acea01596fc397a2b4ba961",
+      "bytes": 385387,
+      "verified": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-apply-first-base.jsonl",
+      "sha256": "808308476711ac5e28399faa6cbe2b0540fd1cdb0a63ab2a96e47fd013fa25ff",
+      "bytes": 92034,
+      "verified": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-apply-first-pipeline.jsonl",
+      "sha256": "f14fa00df1168bbfb0dea9c4a00670250ded3efb2f1d3bf5d641245e7f8e999a",
+      "bytes": 125392,
+      "verified": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-apply-first-apply.jsonl",
+      "sha256": "3bc6589dc98f0847fd69f9fc7c950bf542cb2bd62dc955fa1e5c3bd88426c5b6",
+      "bytes": 29342,
+      "verified": true
+    }
+  ],
+  "numericVerification": {
+    "rows": {
+      "base": 112,
+      "pipeline": 80,
+      "apply": 79
+    },
+    "totalRows": 271,
+    "basePhases": 33,
+    "pipelinePreparationRows": 1,
+    "pairedPeriodicSamples": 78,
+    "terminals": 0,
+    "partialArchivedTails": false,
+    "assertionChecks": 12100,
+    "validatorControls": 39,
+    "method": "Unique JSON keys and strict JSON numbers; exact archived digests/byte sizes and embedded/raw row equality; closed schemas and fixed tags/pins checked with the pinned public pure validators. Additional independent invariants check all pairings, scalar bounds, monotonic clocks/counters, lane order, epochs, counter equalities, nested marginal spans, peak heap and qualification arithmetic.",
+    "pairing": "Each base elapsedMs equals the corresponding pipeline and apply baseElapsedMs exactly. All 78 keys are strictly increasing and non-null. Raw stream elapsedMs origins differ; they are not paired by raw clock equality.",
+    "epochStatus": "Every sampled lane has epochs=1, activeEpochs=1, associationValid=1 and occupancyAvailable=1; latestEpoch is shielded 1 and DUST 2. Closed epochs, late callbacks, decoder/apply failures and synchronous offer throws are zero throughout the observed samples.",
+    "countReconciliation": "At every paired sample helperCalls=helperSucceeded=replayBatches=applyCalls=applySucceeded; helperFailed=0. Empty/progress-only batches are zero. receivedPayloads=offeredCalls, decodeStarted=decodeSucceeded, and applyInputStarted=applyInputCompleted=replayEventInputs. Cumulative counters/timers are nondecreasing. These sampled facts do not assert post-sample cleanup epoch state."
+  },
+  "hypothesis": {
+    "id": "WALLET-APPLY-HELPER-SHARE-1",
+    "workOrder": "lode/midnight-product-work-orders/H-wallet-apply-metrics.json",
+    "workOrderSha256": "24d2a2f913f62a8dd495b3807edc39f61d533e3ce5e7c47045d777fde7924070",
+    "predeclaredStatement": "In each lane, the original CoreWallet.replayEvents or CoreWallet.applyEvents helper accounts for at least 80% of that lane's measured outer apply elapsed time over a matched valid sample window.",
+    "threshold": 0.8,
+    "window": {
+      "sampleIndexes": [
+        0,
+        77
+      ],
+      "pairedBaseElapsedMs": [
+        2087.465916,
+        178706.919875
+      ],
+      "baseSpanSeconds": 176.619453959,
+      "pipelineSpanSeconds": 176.619090375,
+      "applySpanSeconds": 176.619145375
+    },
+    "calculation": "For each lane: (last helperTotalMs - first helperTotalMs) / (last applyTotalMs - first applyTotalMs). Count/epoch validity is required before evaluating the ratio. Both first totals happen to be zero; the calculation still explicitly subtracts the baseline.",
+    "lanes": [
+      {
+        "lane": "shielded",
+        "firstOuterMs": 0,
+        "firstHelperMs": 0,
+        "outerDeltaMs": 63761.48740300024,
+        "helperDeltaMs": 63736.33611800022,
+        "residualDeltaMs": 25.151285000021744,
+        "share": 0.9996055411185587,
+        "percent": 99.96055411185587,
+        "helperCallsDelta": 800,
+        "completedInputsDelta": 7977,
+        "pendingDecodeInputs": 27724,
+        "pendingApplyInputs": 21,
+        "adjacentPositiveWindows": 77,
+        "minimumAdjacentHelperShare": 0.9955121552243751
+      },
+      {
+        "lane": "dust",
+        "firstOuterMs": 0,
+        "firstHelperMs": 0,
+        "outerDeltaMs": 66444.18428100004,
+        "helperDeltaMs": 66412.66007999989,
+        "residualDeltaMs": 31.52420100015297,
+        "share": 0.9995255536456459,
+        "percent": 99.95255536456459,
+        "helperCallsDelta": 799,
+        "completedInputsDelta": 7965,
+        "pendingDecodeInputs": 105345,
+        "pendingApplyInputs": 21,
+        "adjacentPositiveWindows": 76,
+        "minimumAdjacentHelperShare": 0.9957899127007104
+      }
+    ],
+    "status": "SUPPORTED_FOR_OBSERVED_WINDOW",
+    "interpretation": "The unchanged CoreWallet helper invocation occupies almost all measured outer apply elapsed span in each lane. Outer-minus-inner residual is 25.151285 ms for shielded and 31.524201 ms for DUST across this window. This supports localizing the next probe inside each helper, not replacing any helper or identifying an inner operation as the cause.",
+    "diagnosticSubwindows": {
+      "selection": "Post hoc diagnostic slices use the nearest base sample to 30, 60, 90, 120 and 150 seconds plus endpoints; they are not newly claimed predeclared independent experiments.",
+      "windows": [
+        {
+          "indexes": [
+            0,
+            13
+          ],
+          "startBaseMs": 2087.465916,
+          "endBaseMs": 30087.23675,
+          "lanes": [
+            {
+              "lane": "shielded",
+              "outerMs": 10812.064489999982,
+              "helperMs": 10808.31079499998,
+              "share": 0.9996528234729385
+            },
+            {
+              "lane": "dust",
+              "outerMs": 10908.300288000013,
+              "helperMs": 10902.068212000024,
+              "share": 0.99942868496141
+            }
+          ]
+        },
+        {
+          "indexes": [
+            13,
+            27
+          ],
+          "startBaseMs": 30087.23675,
+          "endBaseMs": 61313.410082999995,
+          "lanes": [
+            {
+              "lane": "shielded",
+              "outerMs": 13140.52423999994,
+              "helperMs": 13135.409950999976,
+              "share": 0.9996108002309073
+            },
+            {
+              "lane": "dust",
+              "outerMs": 11860.577752999994,
+              "helperMs": 11855.44899800001,
+              "share": 0.9995675796654437
+            }
+          ]
+        },
+        {
+          "indexes": [
+            27,
+            39
+          ],
+          "startBaseMs": 61313.410082999995,
+          "endBaseMs": 90340.202666,
+          "lanes": [
+            {
+              "lane": "shielded",
+              "outerMs": 10758.50504700002,
+              "helperMs": 10751.880416999964,
+              "share": 0.9993842425159336
+            },
+            {
+              "lane": "dust",
+              "outerMs": 10732.679081000035,
+              "helperMs": 10725.713917000001,
+              "share": 0.9993510321190574
+            }
+          ]
+        },
+        {
+          "indexes": [
+            39,
+            52
+          ],
+          "startBaseMs": 90340.202666,
+          "endBaseMs": 120030.368291,
+          "lanes": [
+            {
+              "lane": "shielded",
+              "outerMs": 11309.16791900013,
+              "helperMs": 11305.021459000083,
+              "share": 0.9996333541044093
+            },
+            {
+              "lane": "dust",
+              "outerMs": 11635.916956000001,
+              "helperMs": 11630.271794,
+              "share": 0.9995148502673793
+            }
+          ]
+        },
+        {
+          "indexes": [
+            52,
+            65
+          ],
+          "startBaseMs": 120030.368291,
+          "endBaseMs": 150983.73825,
+          "lanes": [
+            {
+              "lane": "shielded",
+              "outerMs": 9884.232708000214,
+              "helperMs": 9881.332453000068,
+              "share": 0.9997065776286511
+            },
+            {
+              "lane": "dust",
+              "outerMs": 10873.550618999929,
+              "helperMs": 10870.075580999925,
+              "share": 0.9996804136825433
+            }
+          ]
+        },
+        {
+          "indexes": [
+            65,
+            77
+          ],
+          "startBaseMs": 150983.73825,
+          "endBaseMs": 178706.919875,
+          "lanes": [
+            {
+              "lane": "shielded",
+              "outerMs": 7856.992998999951,
+              "helperMs": 7854.381043000147,
+              "share": 0.999667562895864
+            },
+            {
+              "lane": "dust",
+              "outerMs": 10433.159584000066,
+              "helperMs": 10429.081577999925,
+              "share": 0.9996091302958314
+            }
+          ]
+        }
+      ],
+      "adjacent": "All 77 positive shielded adjacent deltas and 76 positive DUST adjacent deltas support >=80%; minimum ratios are 0.9955121552 and 0.9957899127 respectively. The one zero-work DUST interval has no defined ratio. Adjacent windows are correlated samples, not independent trials."
+    }
+  },
+  "sourceInterpretation": [
+    {
+      "source": "scripts/test/midnight_wallet_apply_metrics.mjs:17-33,53-59",
+      "meaning": "The helper timer starts after original receiver/property/argument evaluation and includes the synchronous Reflect.apply dispatch and original helper execution. The end clock precedes applyObserve. Successful returns and failures update scalar counters. Argument preparation is excluded; this is not a native-only, crypto-only or CPU timer."
+    },
+    {
+      "source": "scripts/test/midnight_wallet_pipeline_metrics.mjs:65-83,125-150,222; scripts/test/midnight_wallet_sync_metrics.mjs:125-144",
+      "meaning": "Outer apply covers the synchronous capability body, including the nested helper and progress work. The single base sampling callback invokes pipeline then apply sampling with the exact same base key. Snapshots use sequential local clocks. Helper spans are contained in outer spans and must not be added to them."
+    },
+    {
+      "source": "scripts/test/midnight_wallet_pipeline_metrics.mjs:109-150",
+      "meaning": "The received-minus-decode-started and decoded-minus-apply-started fields are boundary-count differences only while unique active epoch association holds. Exact queue size, offer settlement and retained allocation ownership remain unavailable, as the fixed header and null settlement fields state."
+    },
+    {
+      "source": "scripts/test/midnight_wallet_apply_metrics.mjs:62-75; scripts/test/midnight_wallet_sync_metrics.mjs:284-311",
+      "meaning": "The corrected terminal duration is validated before emission; terminal records would still be provisional. The operation anchor precedes pipeline preparation, and final CLI authority follows recorder/hook/importer cleanup. This run has no terminal records and no completion claim."
+    },
+    {
+      "source": "Pinned shielded CoreWallet.js:109-112; pinned DUST CoreWallet.js:51-59",
+      "meaning": "Shielded replayEvents includes wallet.state.replayEvents, coin collection/hash-map work and returned wallet construction. DUST applyEvents includes wallet.state.replayEvents, processTtls, nonce collection, pendingDust filtering and returned wallet construction. Static source identifies candidate timing boundaries only; the present measurements do not split them."
+    }
+  ],
+  "remainingObservedWork": {
+    "lastBaseLanes": [
+      {
+        "lane": "shielded",
+        "emissions": 801,
+        "firstStateMs": 2047.8969580000003,
+        "firstStrictMs": null,
+        "sinceProgressMs": 10.200542000005953,
+        "appliedIndex": 142079,
+        "highestRelevantWalletIndex": 1584370,
+        "highestIndex": 0,
+        "highestRelevantIndex": 0,
+        "connected": 1,
+        "strict": 0,
+        "ratePerSecond": 3187.093026691765,
+        "reset": 0
+      },
+      {
+        "lane": "unshielded",
+        "emissions": 9,
+        "firstStateMs": 2051.929333,
+        "firstStrictMs": 3785.557375,
+        "sinceProgressMs": 174921.3625,
+        "appliedId": 632929,
+        "highestTransactionId": 632929,
+        "connected": 1,
+        "strict": 1,
+        "ratePerSecond": 0,
+        "reset": 0
+      },
+      {
+        "lane": "dust",
+        "emissions": 800,
+        "firstStateMs": 2053.6485000000002,
+        "firstStrictMs": null,
+        "sinceProgressMs": 126.84362500000861,
+        "appliedIndex": 8881,
+        "highestRelevantWalletIndex": 1584371,
+        "highestIndex": 0,
+        "highestRelevantIndex": 0,
+        "connected": 1,
+        "strict": 0,
+        "ratePerSecond": 64.04324048907802,
+        "reset": 0
+      }
+    ],
+    "lastBoundaryDifferences": {
+      "shielded": {
+        "received": 35722,
+        "decoded": 7998,
+        "receivedMinusDecoded": 27724,
+        "decodedMinusApplyStarted": 21
+      },
+      "dust": {
+        "received": 113331,
+        "decoded": 7986,
+        "receivedMinusDecoded": 105345,
+        "decodedMinusApplyStarted": 21
+      }
+    },
+    "interpretation": "Shielded and DUST are never strict in the samples. Unshielded is strict by the final sample. Progress cursors are not event-input counts; no cursor subtraction is interpreted as work remaining or a completion-time forecast.",
+    "heapPeakBytes": 1109962888,
+    "heapSizeLimitBytes": 4496293888,
+    "cleanupPhaseRows": [
+      {
+        "type": "phase",
+        "phase": "unshielded.stop",
+        "startMs": 179052.62441599998,
+        "durationMs": 30.628917000023648,
+        "ok": 1
+      },
+      {
+        "type": "phase",
+        "phase": "shielded.stop",
+        "startMs": 179052.432625,
+        "durationMs": 7180.002291000012,
+        "ok": 1
+      },
+      {
+        "type": "phase",
+        "phase": "dust.stop",
+        "startMs": 179052.65875,
+        "durationMs": 7534.686457999982,
+        "ok": 1
+      },
+      {
+        "type": "phase",
+        "phase": "facade.stop",
+        "startMs": 179052.397833,
+        "durationMs": 7535.189707999991,
+        "ok": 1
+      },
+      {
+        "type": "phase",
+        "phase": "context",
+        "startMs": 2.6298750000000837,
+        "durationMs": 186585.168791,
+        "ok": 0
+      },
+      {
+        "type": "phase",
+        "phase": "shielded.stop",
+        "startMs": 186588.989916,
+        "durationMs": 0.2594169999938458,
+        "ok": 1
+      },
+      {
+        "type": "phase",
+        "phase": "unshielded.stop",
+        "startMs": 186589.06533299998,
+        "durationMs": 2.9214580000261776,
+        "ok": 1
+      },
+      {
+        "type": "phase",
+        "phase": "dust.stop",
+        "startMs": 186589.07974999998,
+        "durationMs": 2.952041000011377,
+        "ok": 1
+      },
+      {
+        "type": "phase",
+        "phase": "facade.stop",
+        "startMs": 186588.981541,
+        "durationMs": 3.078584000002593,
+        "ok": 1
+      }
+    ],
+    "cleanupInterpretation": "First facade.stop spans 7535.189708 ms after the final periodic sample. Shielded and DUST stop spans nest within facade.stop and overlap each other; they must not be summed as unique time or CPU. The context phase ends unsuccessfully. No sampled memory/helper counters cover the later cleanup interval."
+  },
+  "clocks": {
+    "offsetRangesMs": {
+      "pipelineMinusBase": [
+        1035.8880000000063,
+        1055.2211680000037
+      ],
+      "applyMinusBase": [
+        1035.5029170000053,
+        1055.8818759999995
+      ]
+    },
+    "pipelinePrepared": [
+      {
+        "type": "pipeline-prepared",
+        "durationMs": 1033.495416
+      }
+    ],
+    "limit": "All elapsed timers may include scheduling pauses, GC and observer effects. Recorder observerTotalMs does not bound all instrumentation overhead. Do not turn cumulative counts into rates; any future rate must use a counter difference divided by its matching elapsed interval."
+  },
+  "priorComparison": {
+    "priorReviewPath": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-MEASUREMENT-1.json",
+    "priorReviewSha256": "f331399c9086302f8769d2bb9f9306095acce559cf6585d8e309f9f2ca908c9b",
+    "claim": "No cross-run performance-improvement claim is supported.",
+    "reason": "The runtime wallet adapter is unchanged from the prior reviewed measurement and original SDK pins match. The intervention adds probes and argument transport, not a performance fix. Host load and workload conditions were not controlled across observations; exact launch load was not archived. Added probes, preparation and scheduling can perturb a warming replay. Neither run reached settled all-three synchronization.",
+    "priorAdviceResolved": "The prior >=80% CoreWallet helper-share question now has measured support for this valid incomplete window. The optional shielded batch-size proposal remains a separate, untested behavioral hypothesis; these results do not authorize or justify a batch change."
+  },
+  "nextExperiment": {
+    "status": "PROPOSED_ONLY; not implemented or executed by this review",
+    "id": "WALLET-INNER-REPLAY-SHARE-1",
+    "question": "Within each measured CoreWallet helper, does the original wallet.state.replayEvents invocation account for at least 80% of helper elapsed span?",
+    "why": "The accepted finding narrows the measured dominant outer span to the CoreWallet helper. Each helper still contains multiple operations; one nested replay-call boundary per lane is the smallest additional split before attributing cost to the rest.",
+    "instrumentation": "Add a default-off scalar count/success/failure/total/max elapsed timer around only each original wallet.state.replayEvents invocation in exact hash-guarded in-memory CoreWallet source. Preserve receiver/property/getter/argument evaluation order, single evaluation, return/error identity and invocation order. Start timing after argument preparation. Keep the existing outer/helper counters and shared base sample key. Do not store or publish SDK objects, keys, state, events, argument values or per-event records. Installed source files remain unchanged.",
+    "dustBoundary": "Time the original replayEvents invocation alone. Preserve the subsequent processTtls property lookup, call, receiver and timestamp semantics exactly; no custom DUST constructor, batching configuration, TTL change or filtering change.",
+    "predeclaredDecision": "Evaluate each lane separately over the first-to-last matched valid periodic window using delta inner-replay elapsed / delta helper elapsed. Require matching inner-call/helper-call deltas, successful nested completion, unique active epochs, finite bounded timers, positive denominator and marginal nesting. Below 0.8 rejects the proposed statement for that lane. Invalid/missing pairs, count mismatches, failure or detected material probe disturbance make the result inconclusive. Above 0.8 localizes elapsed span further; it still establishes no root cause, CPU ownership or allocation ownership.",
+    "validation": "Before any live run, add paired positive/negative offline mock checks for source pin/anchor failure, getters/arguments/call/throw order, exact original returns/errors, DUST replay-to-processTtls chaining, scalar privacy, count/pulse pairing, invalid clocks, finalization and cleanup. Commit instrumentation before measurement and obtain fresh non-author review. A controller can then qualify a public wrapper and schedule one bounded read-only observation under the established capacity gate.",
+    "fixedInvariants": [
+      "No cryptographic implementation or algorithm changes; no replacement of ledger/replay/crypto calls.",
+      "No custom DUST, batching, queue/backpressure, event filtering, duplicate dropping or input truncation changes.",
+      "No heap-size, deadline or readiness relaxation; keep default heap, 180-second operation including preparation, 210+10 Make bounds, all-three strict readiness, final CLI authority and owned-group cleanup.",
+      "No warm-cache or restored-wallet intervention; retain the same fresh-start scope and record numeric launch/load conditions for interpreting disturbance.",
+      "No proof, funding, signing or transaction action. No causal improvement claim from instrumentation-only runs."
+    ],
+    "limit": "This is a falsifiable instrumentation proposal. No implementation, live run, cryptographic change or performance optimization is authorized merely by this report. If replay share is low, the residual remains a composite span until separately measured."
+  },
+  "verification": {
+    "numericProbe": {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=5s 30 /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 -B - <<'PY'\nimport copy, hashlib, importlib.util, json, math, pathlib, signal, statistics\nsignal.alarm(30)\nd = pathlib.Path('lode/critical-review/midnight-product-implementation-2026-10-03')\nchecks = 0\ndef check(value, label):\n    global checks\n    checks += 1\n    if not value: raise AssertionError(label)\ndef unique(pairs):\n    out = {}\n    for k,v in pairs:\n        if k in out: raise ValueError('Duplicate key')\n        out[k] = v\n    return out\ndef parse(raw): return json.loads(raw, object_pairs_hook=unique, parse_constant=lambda x: (_ for _ in ()).throw(ValueError(x)))\ndef sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()\nq = parse((d/'H-wallet-apply-first-qualification.json').read_bytes())\no = parse((d/'H-wallet-apply-first-observation.json').read_bytes())\nwrapper = pathlib.Path('/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py')\ncheck(sha(wrapper) == q['wrapperSha256'] == '5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3', 'wrapper pin')\nspec = importlib.util.spec_from_file_location('public_numeric_validator', wrapper)\nw = importlib.util.module_from_spec(spec); spec.loader.exec_module(w)\narchives = []\nfor kind in ['observation','base','pipeline','apply']:\n    entry = q['records'][kind]; p = d / ('H-wallet-apply-first-' + kind + ('.json' if kind == 'observation' else '.jsonl'))\n    check(entry['path'] == str(p), 'allowlisted archive path')\n    raw = p.read_bytes()\n    check(len(raw) == entry['bytes'] and hashlib.sha256(raw).hexdigest() == entry['sha256'], 'archive bytes/digest')\n    archives.append(dict(entry, verified=True))\nrows = {}\nfor kind in ['base','pipeline','apply']:\n    raw = (d/('H-wallet-apply-first-'+kind+'.jsonl')).read_bytes()\n    check(raw.endswith(b'\\n') and len(raw) <= 2*1024*1024, 'complete bounded raw lines')\n    rows[kind] = [parse(line) for line in raw.splitlines()]\n    check(len(rows[kind]) <= 1024, 'row bound')\n    check(rows[kind] == o[kind+'Records'], 'embedded/raw equality')\n    check(len(rows[kind]) == q['rows'][kind], 'declared row count')\n    for row in rows[kind]:\n        if kind == 'apply': w.validate_apply(row)\n        else: w.validate(row, kind == 'pipeline')\n    check(sum(r['type'].endswith('header') for r in rows[kind]) == 1, 'one header')\n    check(not any(r['type'].endswith('terminal') for r in rows[kind]), 'no terminal')\ncheck(sum(map(len, rows.values())) == 271, 'total row count')\nsamples = {kind:[r for r in items if r['type'] in ['sample','pipeline-sample','apply-sample']] for kind,items in rows.items()}\nb,p,a = (samples[k] for k in ['base','pipeline','apply'])\ncheck(len(b) == len(p) == len(a) == q['pairedSamples'] == 78, 'paired count')\ncheck(w.paired(rows['base'],rows['pipeline'],rows['apply']), 'wrapper pairing')\nfor i,(br,pr,ar) in enumerate(zip(b,p,a)):\n    check(br['elapsedMs'] == pr['baseElapsedMs'] == ar['baseElapsedMs'], 'exact base timestamps')\n    check(pr['baseElapsedMs'] is not None and ar['baseElapsedMs'] is not None, 'periodic samples only')\n    if i:\n        for before,after in [(b[i-1],br),(p[i-1],pr),(a[i-1],ar)]:\n            check(after['elapsedMs'] > before['elapsedMs'], 'monotone clocks')\n        check(math.isclose(br['intervalMs'],br['elapsedMs']-b[i-1]['elapsedMs'],abs_tol=1e-8), 'base interval')\n        check(math.isclose(pr['intervalMs'],pr['elapsedMs']-p[i-1]['elapsedMs'],abs_tol=1e-8), 'pipeline interval')\n    for lane,(pl,al) in enumerate(zip(pr['lanes'],ar['lanes'])):\n        check(pl['lane'] == al['lane'] == ['shielded','dust'][lane], 'lane order')\n        check(all(pl[k] == 1 for k in ['epochs','activeEpochs','associationValid','occupancyAvailable']) and pl['latestEpoch'] == lane+1, 'unique active epochs')\n        check(all(pl[k] == 0 for k in ['closedEpochs','lateCallbacks','decodeFailed','applyFailed','offerSynchronousThrows','emptyBatches','progressOnlyBatches']), 'no failed association')\n        check(pl['receivedPayloads'] == pl['offeredCalls'] and pl['decodeStarted'] == pl['decodeSucceeded'], 'receive/decode equality')\n        check(pl['applyInputStarted'] == pl['applyInputCompleted'] == pl['replayEventInputs'], 'input counts reconcile')\n        check(pl['applyCalls'] == pl['applySucceeded'] == pl['replayBatches'] == al['helperCalls'] == al['helperSucceeded'] and al['helperFailed'] == 0, 'outer/helper counts reconcile')\n        check(pl['pendingDecodeInputs'] == pl['receivedPayloads']-pl['decodeStarted'] and pl['pendingApplyInputs'] == pl['decodeSucceeded']-pl['applyInputStarted'], 'boundary differences')\n        check(all(pl[k] is None for k in ['offerPending','offerSettled','offerRejected']), 'unavailable settlements')\n        check(al['helperTotalMs'] <= pl['applyTotalMs'] and al['helperMaxMs'] <= pl['applyMaxMs'], 'nested elapsed bounds')\n        for obj in [pl,al]:\n            for k,v in obj.items():\n                if k != 'lane' and v is not None:\n                    check(type(v) in (int,float) and math.isfinite(v) and 0 <= v <= 9007199254740991, 'strict numeric scalar')\n        if i:\n            for prev,cur in [(p[i-1]['lanes'][lane],pl),(a[i-1]['lanes'][lane],al)]:\n                for k,v in cur.items():\n                    if k != 'lane' and v is not None and not k.startswith('pending'):\n                        check(v >= prev[k], 'monotone lane counters/timers')\n            dh = al['helperTotalMs']-a[i-1]['lanes'][lane]['helperTotalMs']\n            do = pl['applyTotalMs']-p[i-1]['lanes'][lane]['applyTotalMs']\n            check(0 <= dh <= do+1e-8, 'marginal nested elapsed')\nfor key in ['helperSha256','runtime','sourceHashes','operationSeconds','outerSeconds','makeExitCode','elapsedSeconds','finished','controllerFailure','ownedGroupAbsent','nativeOomSignature','numericStreamsValid','pairingValid','complete']:\n    check(o[key] == q[key], 'qualification/observation '+key)\ncheck(q['executionSourceHead'] == o['sourceHead'], 'execution source pin')\ncheck(q['publicationExitCode'] == 0 and o['makeExitCode'] == 2 and o['complete'] is False, 'publication distinct from completion')\ncheck(not any(o[k] for k in ['partialBaseRecord','partialPipelineRecord','partialApplyRecord']), 'no partial archived tail')\ncheck(not w.completed_three(2,{},rows['base'],rows['pipeline'],rows['apply'],False,True), 'incomplete authority')\nsourceHashes = {}\nfor name in ['scripts/test/midnight_wallet_sync_metrics.mjs','scripts/test/midnight_wallet_pipeline_metrics.mjs','scripts/test/midnight_wallet_apply_metrics.mjs']:\n    sourceHashes[name] = sha(pathlib.Path(name))\n    check(sourceHashes[name] == q['helperSha256'][name], 'helper source pin')\nsdk = pathlib.Path('/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules')\nsdkNames = ['@midnight-ntwrk/wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js','@midnight-ntwrk/wallet-sdk-shielded/dist/v1/Sync.js','@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/Sync.js','@midnight-ntwrk/wallet-sdk-shielded/dist/v1/CoreWallet.js','@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/CoreWallet.js']\nsdkHashes = [{'path':str(sdk/name),'sha256':sha(sdk/name)} for name in sdkNames]\ncheck([x['sha256'] for x in sdkHashes[:3]] == w.PINS == o['sourceHashes'] == rows['pipeline'][0]['sourceHashes'] == rows['apply'][0]['sourceHashes'], 'SDK/header pins')\ncheck(max(r['heapUsedBytes'] for r in b) == q['heapPeakBytes'], 'sampled peak heap')\ncheck(all(r['lanes'][j]['strict'] == 0 for r in b for j in [0,2]), 'shielded/dust incomplete samples')\ncheck(all(r['heapSizeLimitBytes'] == 4496293888 for r in b), 'default observed heap limit')\nindices = [0]+[min(range(len(b)),key=lambda i: abs(b[i]['elapsedMs']-t*1000)) for t in [30,60,90,120,150]]+[77]\nwindows = []\nfor start,end in zip(indices,indices[1:]):\n    windows.append({'indexes':[start,end],'startBaseMs':b[start]['elapsedMs'],'endBaseMs':b[end]['elapsedMs'],'lanes':[]})\n    for lane in range(2):\n        outer = p[end]['lanes'][lane]['applyTotalMs']-p[start]['lanes'][lane]['applyTotalMs']\n        inner = a[end]['lanes'][lane]['helperTotalMs']-a[start]['lanes'][lane]['helperTotalMs']\n        windows[-1]['lanes'].append({'lane':['shielded','dust'][lane],'outerMs':outer,'helperMs':inner,'share':inner/outer if outer else None})\nlanes = []\nfor lane in range(2):\n    firstP,lastP = p[0]['lanes'][lane],p[-1]['lanes'][lane]\n    firstA,lastA = a[0]['lanes'][lane],a[-1]['lanes'][lane]\n    outer = lastP['applyTotalMs']-firstP['applyTotalMs']; inner = lastA['helperTotalMs']-firstA['helperTotalMs']\n    declared = q['lanes'][lane]\n    for k,v in {'windowStartBaseElapsedMs':b[0]['elapsedMs'],'windowEndBaseElapsedMs':b[-1]['elapsedMs'],'deltaOuterApplyMs':outer,'deltaInnerHelperMs':inner,'deltaHelperCalls':lastA['helperCalls']-firstA['helperCalls'],'deltaOuterApplyCalls':lastP['applyCalls']-firstP['applyCalls'],'deltaHelperShare':inner/outer,'lastReceived':lastP['receivedPayloads'],'lastDecoded':lastP['decodeSucceeded'],'lastReceivedMinusDecoded':lastP['receivedPayloads']-lastP['decodeSucceeded'],'lastHelperCalls':lastA['helperCalls']}.items():\n        check(declared[k] == v, 'qualification lane derived '+k)\n    check(declared['uniqueActiveEpochThroughout'] and declared['matchedHelperReplayCounts'] and declared['hypothesisSupported'] and declared['hypothesisThreshold'] == .8 and inner/outer >= .8, 'hypothesis qualified')\n    adjacent = [(a[j]['lanes'][lane]['helperTotalMs']-a[j-1]['lanes'][lane]['helperTotalMs'])/(p[j]['lanes'][lane]['applyTotalMs']-p[j-1]['lanes'][lane]['applyTotalMs']) for j in range(1,78) if p[j]['lanes'][lane]['applyTotalMs'] > p[j-1]['lanes'][lane]['applyTotalMs']]\n    lanes.append({'lane':lastP['lane'],'firstOuterMs':firstP['applyTotalMs'],'firstHelperMs':firstA['helperTotalMs'],'outerDeltaMs':outer,'helperDeltaMs':inner,'residualDeltaMs':outer-inner,'share':inner/outer,'percent':100*inner/outer,'helperCallsDelta':lastA['helperCalls']-firstA['helperCalls'],'completedInputsDelta':lastP['applyInputCompleted']-firstP['applyInputCompleted'],'pendingDecodeInputs':lastP['pendingDecodeInputs'],'pendingApplyInputs':lastP['pendingApplyInputs'],'adjacentPositiveWindows':len(adjacent),'minimumAdjacentHelperShare':min(adjacent)})\nprint(json.dumps({'status':'PASS','assertionChecks':checks,'validatedRows':{k:len(v) for k,v in rows.items()},'pairedSamples':78,'archiveVerification':archives,'qualificationSha256':sha(d/'H-wallet-apply-first-qualification.json'),'wrapperSha256':sha(wrapper),'sourceHashes':sourceHashes,'installedPublicSourceHashes':sdkHashes,'hypothesisWorkOrderSha256':sha(pathlib.Path('lode/midnight-product-work-orders/H-wallet-apply-metrics.json')),'priorReviewSha256':sha(d/'REVIEW-WALLET-PIPELINE-MEASUREMENT-1.json'),'baseWindowMs':[b[0]['elapsedMs'],b[-1]['elapsedMs']],'baseWindowSeconds':(b[-1]['elapsedMs']-b[0]['elapsedMs'])/1000,'pipelineWindowSeconds':(p[-1]['elapsedMs']-p[0]['elapsedMs'])/1000,'applyWindowSeconds':(a[-1]['elapsedMs']-a[0]['elapsedMs'])/1000,'lanes':lanes,'diagnosticSubwindows':windows,'clockOffsetsMs':{'pipelineMinusBase':[min(pr['elapsedMs']-br['elapsedMs'] for br,pr in zip(b,p)),max(pr['elapsedMs']-br['elapsedMs'] for br,pr in zip(b,p))],'applyMinusBase':[min(ar['elapsedMs']-br['elapsedMs'] for br,ar in zip(b,a)),max(ar['elapsedMs']-br['elapsedMs'] for br,ar in zip(b,a))]},'lastBaseLanes':b[-1]['lanes'],'phaseRows':[r for r in rows['base'] if r['type']=='phase' and (r['phase'].endswith('.stop') or r['phase']=='context')],'pipelinePrepared':[r for r in rows['pipeline'] if r['type']=='pipeline-prepared'],'heapPeakBytes':max(r['heapUsedBytes'] for r in b)},allow_nan=False))\nPY",
+      "exitCode": 0,
+      "wallSeconds": 0.087401416,
+      "assertionChecks": 12100,
+      "validatedRows": 271,
+      "outcome": "PASS: archive integrity, closed schemas, embedded/raw equality, exact source pins, 78 periodic pairings, epochs/counts, marginal nesting and independent arithmetic."
+    },
+    "validatorControls": {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 60 /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 -B - <<'PY'\nimport copy, hashlib, importlib.util, json, pathlib, signal\nsignal.alarm(60)\nd=pathlib.Path('lode/critical-review/midnight-product-implementation-2026-10-03')\npath=pathlib.Path('/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py')\nassert hashlib.sha256(path.read_bytes()).hexdigest()=='5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3'\nspec=importlib.util.spec_from_file_location('public_numeric_validator_controls',path)\nw=importlib.util.module_from_spec(spec);spec.loader.exec_module(w)\nrows={kind:[json.loads(line) for line in (d/('H-wallet-apply-first-'+kind+'.jsonl')).read_text().splitlines()] for kind in ['base','pipeline','apply']}\npassed=[]\ndef good(name, fn):\n    assert fn() is not False,name\n    passed.append(name)\ndef bad(name,fn):\n    try: fn()\n    except (ValueError,TypeError,KeyError): passed.append(name);return\n    raise AssertionError(name)\nsample=copy.deepcopy(rows['apply'][-1])\nfor kind in rows:\n    good(kind+' archived header',lambda kind=kind: w.validate_apply(rows[kind][0]) if kind=='apply' else w.validate(rows[kind][0],kind=='pipeline'))\n    changed=copy.deepcopy(rows[kind][-1]);changed['privatePayload']='forbidden'\n    bad(kind+' unknown row key',lambda changed=changed,kind=kind: w.validate_apply(changed) if kind=='apply' else w.validate(changed,kind=='pipeline'))\ngood('valid apply sample',lambda:w.validate_apply(sample))\nfor key in ['elapsedMs','baseElapsedMs']:\n    for value in [-1,float('nan'),float('inf'),9007199254740992,True,'123']:\n        changed=copy.deepcopy(sample);changed[key]=value\n        bad('apply '+key+' invalid '+repr(value),lambda changed=changed:w.validate_apply(changed))\nfor key in ['helperCalls','helperSucceeded','helperFailed']:\n    changed=copy.deepcopy(sample);changed['lanes'][0][key]=1.5\n    bad('fractional '+key,lambda changed=changed:w.validate_apply(changed))\nchanged=copy.deepcopy(sample);changed['lanes'][0]['helperCalls']+=1\nbad('inconsistent helper count',lambda:w.validate_apply(changed))\nchanged=copy.deepcopy(sample);changed['lanes'][0]['helperMaxMs']=changed['lanes'][0]['helperTotalMs']+1\nbad('max exceeds total',lambda:w.validate_apply(changed))\nchanged=copy.deepcopy(sample);changed['lanes'].reverse()\nbad('reversed lane order',lambda:w.validate_apply(changed))\nfor kind in ['pipeline','apply']:\n    changed=copy.deepcopy(rows[kind][0]);changed['sourceHashes'][0]='0'*64\n    bad(kind+' changed pin',lambda changed=changed,kind=kind:w.validate_apply(changed) if kind=='apply' else w.validate(changed,True))\ngood('valid pairing',lambda:w.paired(rows['base'],rows['pipeline'],rows['apply']))\nfor mode in ['missing','altered','duplicated','reordered']:\n    changed=copy.deepcopy(rows['apply'])\n    if mode=='missing': changed.pop()\n    elif mode=='altered': changed[-1]['baseElapsedMs']+=1\n    elif mode=='duplicated': changed.append(copy.deepcopy(changed[-1]))\n    else: changed[-1],changed[-2]=changed[-2],changed[-1]\n    assert not w.paired(rows['base'],rows['pipeline'],changed)\n    passed.append(mode+' apply pairing rejected')\nterminal={'type':'apply-terminal','elapsedMs':1,'complete':0,'provisional':1,'completionAuthority':'cli'}\ngood('valid provisional apply terminal',lambda:w.validate_apply(terminal))\nfor key,value in [('complete',1),('provisional',0),('completionAuthority','stream'),('elapsedMs',-1)]:\n    changed=copy.deepcopy(terminal);changed[key]=value\n    bad('invalid terminal '+key,lambda changed=changed:w.validate_apply(changed))\ndiagnostic={'format':'cabol-wallet-sync-observation','version':1,'complete':True,'code':'COMPLETE'}\nassert not w.completed_three(0,diagnostic,rows['base'],rows['pipeline'],rows['apply'],False,True)\npassed.append('CLI claim without terminals rejected')\nassert not w.completed_three(2,diagnostic,rows['base'],rows['pipeline'],rows['apply'],False,True)\npassed.append('Make 2 completion rejected')\nprint(json.dumps({'status':'PASS','controls':len(passed),'cases':passed,'scope':'Pure validator functions and in-memory public-row copies only; main/read_rows/read_apply_rows not called.'}))\nPY",
+      "exitCode": 0,
+      "wallSeconds": 0.234297333,
+      "controls": 39,
+      "cases": [
+        "base archived header",
+        "base unknown row key",
+        "pipeline archived header",
+        "pipeline unknown row key",
+        "apply archived header",
+        "apply unknown row key",
+        "valid apply sample",
+        "apply elapsedMs invalid -1",
+        "apply elapsedMs invalid nan",
+        "apply elapsedMs invalid inf",
+        "apply elapsedMs invalid 9007199254740992",
+        "apply elapsedMs invalid True",
+        "apply elapsedMs invalid '123'",
+        "apply baseElapsedMs invalid -1",
+        "apply baseElapsedMs invalid nan",
+        "apply baseElapsedMs invalid inf",
+        "apply baseElapsedMs invalid 9007199254740992",
+        "apply baseElapsedMs invalid True",
+        "apply baseElapsedMs invalid '123'",
+        "fractional helperCalls",
+        "fractional helperSucceeded",
+        "fractional helperFailed",
+        "inconsistent helper count",
+        "max exceeds total",
+        "reversed lane order",
+        "pipeline changed pin",
+        "apply changed pin",
+        "valid pairing",
+        "missing apply pairing rejected",
+        "altered apply pairing rejected",
+        "duplicated apply pairing rejected",
+        "reordered apply pairing rejected",
+        "valid provisional apply terminal",
+        "invalid terminal complete",
+        "invalid terminal provisional",
+        "invalid terminal completionAuthority",
+        "invalid terminal elapsedMs",
+        "CLI claim without terminals rejected",
+        "Make 2 completion rejected"
+      ],
+      "outcome": "PASS: positive records plus negative unknown keys, corrupt numbers, fractional/count mismatches, wrong lane order/pins, pairing corruption and false completion claims. All mutations were in memory."
+    },
+    "sourcePinProbe": {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=5s 30 /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 -B - <<'PY'\nimport hashlib,json,pathlib,signal,subprocess\nsignal.alarm(30)\nrun=lambda args:subprocess.run(args,capture_output=True,text=True,timeout=10,check=True).stdout.strip()\nassert run(['git','rev-parse','HEAD'])=='ecfe3c72f5a22b07dd296b95e5f26fccc0e3aa89'\nassert run(['git','branch','--show-current'])=='midnight/wallet-apply-measurement-review-20261003'\nassert not run(['git','status','--porcelain'])\nassert not run(['git','diff','--exit-code','84d42b10e4f8b0515e9a5dfcab0f4a5aedda33cf','b5a6603d05a2e5b3a19cbd743517bb01adf4b821','--','runtime/midnight/wallet.mjs'])\nassert not run(['git','diff','--exit-code','b5a6603d05a2e5b3a19cbd743517bb01adf4b821','HEAD','--','scripts/test/midnight_wallet_apply_metrics.mjs','scripts/test/midnight_wallet_pipeline_metrics.mjs','scripts/test/midnight_wallet_sync_metrics.mjs'])\nbase=pathlib.Path('lode/critical-review/midnight-product-implementation-2026-10-03')\npins=[]\nfor p in [pathlib.Path('CLAUDE.md'),pathlib.Path('Makefile'),pathlib.Path('runtime/midnight/wallet.mjs'),base/'REVIEW-WALLET-APPLY-WRAPPER-1.json',base/'REVIEW-WALLET-APPLY-METRICS-2.json',pathlib.Path('lode/midnight-product-work-orders/H-wallet-apply-metrics.json'),base/'REVIEW-WALLET-PIPELINE-MEASUREMENT-1.json']:\n pins.append({'path':str(p),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})\nreview=json.loads((base/'REVIEW-WALLET-APPLY-WRAPPER-1.json').read_text())\nprint(json.dumps({'status':'PASS','head':run(['git','rev-parse','HEAD']),'branch':run(['git','branch','--show-current']),'initialStatus':'clean','runtimeAdapterUnchangedSincePriorMeasurement':True,'measuredHelpersUnchangedAtReview':True,'readPins':pins,'priorWrapperVerdict':review['verdict'],'priorWrapperSummary':review['summary']}))\nPY",
+      "exitCode": 0,
+      "wallSeconds": 1.475368917,
+      "outcome": "PASS: exact review HEAD/branch, initially clean worktree, unchanged measured helper files, unchanged runtime wallet adapter since prior observation and public read digests."
+    },
+    "bounds": "Numeric and pin probes: env -i, pinned Python -B, timeout 30 seconds + 5-second kill grace and signal.alarm(30). Validator controls: timeout 60 seconds + 10-second kill grace and signal.alarm(60). Read/arithmetic only; no native SDK graph.",
+    "skipped": "No runtime suites, actual SDK runs or project builds: this is a public numeric-evidence interpretation review. Instrumentation/mock gate results remain scoped to their prior independent reviews. The smallest useful next check is the proposed inner-call instrumentation's offline paired semantics tests."
+  },
+  "reviewSourceSha256": {
+    "scripts/test/midnight_wallet_sync_metrics.mjs": "aa4128260cc7caf8cc6f6b3337e7be1810ff206526dd33695cc2687ee6c59efc",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs": "c7a4bc2863ebcc05faf6d55befaa3371d19b2936a260868f2d2f27b17ddc26ba",
+    "scripts/test/midnight_wallet_apply_metrics.mjs": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03"
+  },
+  "installedPublicSourceSha256": [
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js",
+      "sha256": "49a9ef852f1714669d18134bcae885526948acf483a8a42268664e5181a94a2c"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/v1/Sync.js",
+      "sha256": "aed823dedc6bc885badfc7c86ae69f87ff5845231d81f868399078097e0fb0ca"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/Sync.js",
+      "sha256": "deffa9157d9eb70fc5dd5e86157146f885b5758b604726fe622cb8429dad6ed9"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/v1/CoreWallet.js",
+      "sha256": "326a1b38e94048d8414dd364efe1a5bd2ef75a9c7690a50d69d8deb167646b84"
+    },
+    {
+      "path": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/CoreWallet.js",
+      "sha256": "93d9dba83755bf1d082d449223a65413bb10cfa99f6a87abb1ba48e169546128"
+    }
+  ],
+  "additionalReadPins": [
+    {
+      "path": "CLAUDE.md",
+      "sha256": "a60279c81c0c5eacc3a3b6f5866d0849294bc67fa075fc6d9b319efc212d8659"
+    },
+    {
+      "path": "Makefile",
+      "sha256": "145b77d5e1f04bbcf18736309813601936e01068c077c479d679252558588c86"
+    },
+    {
+      "path": "runtime/midnight/wallet.mjs",
+      "sha256": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15"
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-WRAPPER-1.json",
+      "sha256": "42ae93ff17648e7e19757bcf5d19512a4d9feb14084668d9b843b9082f936dc5"
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-2.json",
+      "sha256": "29ae8c6b42fbe828e478481eec948d0ba6ef03c6fc3e96bc26fc723fd860f55f"
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-wallet-apply-metrics.json",
+      "sha256": "24d2a2f913f62a8dd495b3807edc39f61d533e3ce5e7c47045d777fde7924070"
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-MEASUREMENT-1.json",
+      "sha256": "f331399c9086302f8769d2bb9f9306095acce559cf6585d8e309f9f2ca908c9b"
+    }
+  ],
+  "limits": [
+    "Support applies to one incomplete measured window. It does not prove complete synchronization, funding or product readiness.",
+    "Nested monotonic elapsed spans are not exclusive CPU, native execution, memory ownership or a sum of distinct wall-time categories.",
+    "Periodic samples omit unsampled extrema and later cleanup behavior. Unique active epochs at the last sample do not imply a process leak.",
+    "Closed-schema public evidence and digests establish archived content and consistency, not an independent re-observation of private diagnostics or a backend identity attestation.",
+    "No performance fix or controlled before/after experiment has occurred. More progress or lower sampled heap across differently instrumented, uncontrolled fresh runs is not causal improvement.",
+    "The next proposed inner-replay split is not a root-cause claim. Crypto, custom DUST, heap, deadlines, readiness and warm-cache changes remain excluded."
+  ],
+  "disposition": "ACCEPT this evidence interpretation and the observed-window support for WALLET-APPLY-HELPER-SHARE-1. Keep wallet synchronization, funding and preprod readiness incomplete/unverified. No product behavior changed."
+}
