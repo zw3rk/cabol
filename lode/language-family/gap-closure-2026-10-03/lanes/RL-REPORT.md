@@ -3,7 +3,10 @@
 Lane R-L, gap-closure 2026-10-03. Worktree `cabol-rl-gap01`, branch
 `family/rl-gap01`, branch point `15406823b` (base for pre-existing-breakage
 evidence: `0de2afb39`, the lane's checkout base; WO-named diff base
-`28895d532`). Reviewer: queued (independent GLM-5.3 review expected).
+`28895d532`). Review: round 1 independent GLM-5.3 fresh-context review
+(dossier `lode/critical-review/gap-closure-w1/rl/REVIEW.md`) — **REVISE**;
+this revision is the round-2 fix round applying that dossier plus the
+controller rulings. Round-2 findings dispositions are recorded in §6a.
 
 ## 1. Summary
 
@@ -13,8 +16,10 @@ CardaLog entry clause pattern-match the redeemer's constructor tag AND bind
 its payload fields as typed Out variables. The author's own declaration is
 the schema (`pred constr_redeemer(integer::in, <field>::out, …) is
 semidet.`): argument 0 is the constructor tag as a `integer::in` pattern
-position (the checked In discipline makes it a ground literal — exactly a
-tag pattern), arguments 1.. enumerate the payload fields positionally as
+position (declared In — the tag is a pattern position; a variable tag
+passes the declarative checker and is refused by the route itself with
+located CLOG-E2902, per round-1 review F3), arguments 1.. enumerate the
+payload fields positionally as
 `integer::out` (integer field) or `payment_key_hash::out` (byte field,
 usable as a signer key). Tag mismatch is ordinary clause failure: multiple
 clauses over one entry predicate lower to one dispatch arm each, and a
@@ -30,15 +35,27 @@ projected and decoded even when ignored).
 - `src/cardalog/family_ports.ml` — one hook: `Constr_redeemer_head.try_compile`
   is tried FIRST in `try_compile_checked`'s recognizer list; programs without
   the marker fall through unchanged (additive-only).
+- `src/cardalog/cardalog_tooling.ml` — round 2 (review F2): one additive
+  match arm admitting the route's CLOG-E29xx range in `is_family_fe`, so the
+  route's located refusals surface on the default `cardalog compile` route.
 - `src/cardalog/dune` — added `constr_redeemer_head` to the library modules.
 - `test/cardalog/test_constr_redeemer_head.ml` (new) + `test/cardalog/dune`
-  stanza — 20 value-level tests.
+  stanza — 24 value-level tests (round 2 adds the CLI refusal test and the
+  diagnostic-location tests).
+- `test/cardalog/test_ox_h11_installed_client.ml` — round 2 (review F1): the
+  new public module landed in that suite's sanctioned baseline/strip tables
+  (its own mechanism), so a forced run against a current `@install` tree
+  passes.
 
 **Commits.**
 
 - `69614af7e` gap-closure(rl): constr_redeemer clause schema relation + family-port recognizer
 - `8fa7101d6` gap-closure(rl): constr_redeemer value-level tests + route hardening
-- (this commit) lane report
+- (round 1 commit) lane report
+- `b62ab28cf` test(cardalog): land constr_redeemer_head in the OX-H11 installed-API pins (review F1)
+- `f48b8a786` fix(cardalog): surface located CLOG-E29xx route refusals on the default compile route (review F2)
+- `3f9d188` fix(cardalog): located inventory refusals, second-occurrence duplicate tag, corrected projection comment (review F4/F5/F6; F8 probed)
+- (this commit) lane report round 2 — honesty corrections + finding dispositions
 
 **Route honesty (stated up front).** `dune exec cardalog -- check` accepts
 ONLY the L-C2 bounded-auth shape (`prepare_bounded_auth_structured` →
@@ -51,8 +68,11 @@ general-surface program — `cardalog check` on the pre-lock exemplar
 general typed route: programs using it check through
 `Syntax.parse` → `Checked.check_declarative_program` → the new recognizer
 and compile via `dune exec cardalog -- compile` with a sourced residual and
-source map. Every existing program's route outcome is unchanged: the
-recognizer returns `None` without the marker (test
+source map. On the default compile route a marked-but-malformed program now
+surfaces the route's LOCATED CLOG-E29xx refusal (round-2 review F2 fixed the
+bounded-auth fall-through whitelist; before the fix the stale unlocated
+bounded-auth envelope replaced it). Every existing program's route outcome is
+unchanged: the recognizer returns `None` without the marker (test
 `unmarked programs still route as before` exercises the fall-through through
 `Family_ports.try_compile`), and the locked fixture's `check` diagnostic is
 byte-for-byte the recorded baseline (§4).
@@ -62,7 +82,7 @@ byte-for-byte the recorded baseline (§4).
 | Form | Surface spelling | Argument types | Return / binding | Lowering (one sentence) | Failure mode on missing/malformed data |
 |---|---|---|---|---|---|
 | Redeemer payload schema | `pred constr_redeemer(integer::in, integer::out \| payment_key_hash::out, …) is semidet.` | arg 0 = tag (`integer::in`, must be a non-negative literal at the goal); args 1.. = payload fields | binds each field variable (Out) at the goal; `_`-prefixed fields bind but may stay unconsumed | `dispatch_redeemer_constr` with one arm per clause (exact tag `PEq` + exact field-arity list check), then `with_redeemer_field` per enumerated field (`UnIData` for integer, `UnBData` for bytes), then the clause legs | wrong tag/arity on the redeemer = ordinary clause failure (next clause tries; no arm = reject "no constr_redeemer clause matches"); field of the wrong Data shape at its schema type = decode failure = reject (fail-closed) |
-| Tag pattern position | `constr_redeemer(1, …)` | integer literal | the clause's dispatch tag | compile-time `constr_tag` on the arm | negative/oversized literal refused CLOG-E2902 at the literal; a non-literal tag is refused by the checked In discipline (unground input) before the route |
+| Tag pattern position | `constr_redeemer(1, …)` | integer literal | the clause's dispatch tag | compile-time `constr_tag` on the arm | negative/oversized literal refused CLOG-E2902 at the literal; a non-literal (variable) tag passes the declarative checker and is refused by the ROUTE with located CLOG-E2902 at the tag — the checked In discipline does not fire on the CLI-reachable declarative path (round-1 review F3 corrected this row's mechanism) |
 | Integer payload field | `…, integer::out)` used as `tx_validity_lower(L), L >= Field` (or `Field <= L`) | integer | binds the decoded `IData` | `validity_starts_at_or_after_bound ~deadline_var:<field binder>` (literal deadline: `validity_starts_at_or_after`) | unbound deadline variable refused by the route at the operand (CLOG-E2909, CLG-07 grounding); wrong direction (`L <= Field`) refused CLOG-E2909; field decode failure rejects on-chain |
 | Byte payload field | `…, payment_key_hash::out)` used as `tx_signatory(Field)` | payment_key_hash (28 bytes) | binds the decoded `BData` | `signer_present_bound ~pkh_var:<field binder>` (complete-list bound walk) | non-signer = reject "required redeemer-field signer did not sign"; non-bytes field decode failure rejects |
 | Ignored field | `constr_redeemer(2, Who, _Memo)` | any declared field type | CLG-05 named ignore | still projected and decoded at its declared schema type (ignored ≠ unchecked, LD-D1) | wrong type/arity of an ignored field still rejects |
@@ -73,6 +93,13 @@ byte-for-byte the recorded baseline (§4).
 goals; anything else in a marked program is refused with a located route
 diagnostic (a recognized program never falls through). The route fixes
 purpose = Spending (the clause-head validator idiom of CLG-03/CLG-04).
+
+**Execution-order note (round-1 review F4, documented per the ruling —
+semantics unchanged):** the post-pattern legs lower nested last-first, so the
+LAST listed leg runs first at runtime; every leg is a conjunctive pure guard
+and every payload field is projected and decoded before any leg consumes a
+binder, so accept/reject is order-independent — only the reject-message
+priority is reversed.
 
 **Position on "clause head":** the WO's locked-surface spelling puts the
 redeemer pattern inside the entry's head
@@ -95,11 +122,11 @@ All builds/tests serialized per the host-load law
 
 - **Library + workspace build:** `direnv exec . dune build -j 1` → exit 0.
 - **Lane test suite:** `direnv exec . dune test -j 1 test/cardalog/test_constr_redeemer_head`
-  (via `dune exec …test_constr_redeemer_head.exe`) tail:
+  (via `dune exec …test_constr_redeemer_head.exe`) tail (round 2, 24 tests):
 
   ```
-  ....................
-  Ran: 20 tests in: 0.35 seconds.
+  ........................
+  Ran: 24 tests in: 0.38 seconds.
   OK
   ```
 
@@ -117,13 +144,44 @@ All builds/tests serialized per the host-load law
   at line 5; CLOG-E2002 string literal in an integer field at 3:32;
   parse-level arity-conflict position at 3:13; the scheduling checker's
   CLOG-E2003 CLG-07 law at 5:64), artifact discipline (source map present,
-  names the input file, deterministic re-compile), and the unmarked-program
-  regression through `Family_ports.try_compile`.
-- **Full suite:** `direnv exec . dune test -j 1` → exit 1, with **zero
-  failures in `test/cardalog`** (the lane's 20 tests and every existing
-  cardalog suite pass). The 7 failing suites are all OUTSIDE the ACL and are
-  demonstrated pre-existing at the base commit `0de2afb39` (fresh worktree,
-  same commands, same failing case names):
+  names the input file, deterministic re-compile), the unmarked-program
+  regression through `Family_ports.try_compile`, and the round-2 additions:
+  the CLI-level refusal test (`cardalog compile` on a marked-but-malformed
+  program surfaces located CLOG-E2902 at the clause line, not the stale
+  bounded-auth envelope — review F2), the inventory refusals located at the
+  offending declaration/fact (F5), the duplicate tag located at its SECOND
+  occurrence (F6), and the bytes-field-as-deadline checker-first refusal
+  CLOG-E2004 at 4:64 (F8 disposition probe).
+- **Forced cardalog scope (the F1 check):** `DUNE_CACHE=enabled direnv exec
+  . dune test -j 1 --force test/cardalog` against a fully-built
+  (`dune build -j 1 @install` current) tree → **exit 0, every cardalog
+  suite green**, including `ox-h11-installed-client` with the new public
+  module in its pinned tables.
+- **Full suite:** `direnv exec . dune test -j 1` → exit 1; the 7 failing
+  suites are all OUTSIDE the ACL and are demonstrated pre-existing at the
+  base commit `0de2afb39` (fresh worktree, same commands, same failing case
+  names). Round-2 rerun at the fixed tree: exit 1 with the SAME 7 failing
+  suites — `test/backend` ×2 (`test_constant_provenance`, 2 failures;
+  `test_cps_producer_seams`, 6 errors), `test/pascard` ×3
+  (`test_threshold_v2`, `test_flagship_envelope`, `test_pc03_installed_api`),
+  `test/adabasic` (`test_a4g_fc05_residual`), `test`
+  (`blaster_theorem_keywords`) — and **zero failures in `test/cardalog`**,
+  this time on a fully-built tree (identified from the run log's dune-file
+  refs; log kept at `/tmp/rl_full_test.log` during the round).
+  **Honesty correction of this §3 (round-1 review F1):** the
+  round-1 report claimed "zero failures in `test/cardalog`" here. That
+  claim was FALSE for a fully-built tree: the round-1 author's
+  `_build/install` was stale at the moment of the run (the public module
+  had been added to the library but `@install` had not been rebuilt), so
+  the `ox-h11-installed-client` inventory assertion ran against the OLD
+  41-CMI install and passed — the exact partially-built-tree masking mode
+  this §3 itself documents for pascard (`pc03-installed-api`) but was not
+  re-checked for cardalog. The round-1 reviewer's forced run
+  (`dune test -j 1 --force test/cardalog` on a current install) failed
+  exactly that suite: 42 installed CMIs vs the suite's pinned
+  `baseline_public_cmis` of 41. Round 2 lands the new public interface in
+  that suite's own sanctioned baseline/strip tables and the forced run is
+  green (bullet above). The 7 failing suites outside the ACL are unchanged:
 
   | Failing suite (my tree) | Base-commit run |
   |---|---|
@@ -135,14 +193,18 @@ All builds/tests serialized per the host-load law
   | `test/adabasic` a4g-fc05-residual:12 | fails at base, identical case `a4g-fc05-residual:12:source map references` |
   | `test` blaster_theorem_keywords:2 | fails at base, identical case `test_blaster_theorem_keywords:2:ordinary_names_emit_byte_identically` |
 
-- **Goldens (codegen impact):** `direnv exec . make test-golden-uplc` →
+- **Goldens (codegen impact; round-1 evidence, not re-run in round 2 —
+  the round-2 edits touch only cardalog diagnostics/tests, outside the
+  CABOL golden corpus path):** `direnv exec . make test-golden-uplc` →
   exit 2 with exactly ONE failing golden, `always_accept`; the identical
   single-golden failure (same golden, same exit) reproduces at base
   `0de2afb39` — pre-existing, not from this lane. No golden for cardalog's
   new form was added because examples/goldens outside the ACL are
   controller-owned; the lane's determinism/artifact assertions cover the new
   lowering's output discipline inside `test/cardalog`.
-- **Examples:** `direnv exec . make compile-examples` → exit 2, 161 ✗ in my
+- **Examples (round-1 evidence, not re-run in round 2 — same reasoning as
+  the goldens bullet):** `direnv exec . make compile-examples` → exit 2,
+  161 ✗ in my
   tree and 161 ✗ at base (identical failure mass; the ✗-list cutoff differs
   by one slot between runs — `examples/complex/prediction_market_outcome_mint.cabol`
   vs `examples/family/contracts/FC02-hello-owner/cabol/ref.cabol` — and both
@@ -153,7 +215,10 @@ All builds/tests serialized per the host-load law
 
 ## 4. Fixture pin check
 
-Digests before and after are byte-identical:
+Digests before and after are byte-identical (re-run at the round-2 tree:
+same five digests; all five route exits again exit 1 at exactly the
+recorded baseline positions — cabol 10:36, pascard 2:5, adabasic 2:1,
+karda 1:1, cardalog 1:33):
 
 ```
 e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  family_vesting_claim.cabol
@@ -235,6 +300,51 @@ Route exits (before → after, all unchanged):
    allow/deny shape, fixture redeemer is an integer stand-in, not a Constr);
    (c) a new backend fragment for tag binding — outside the ACL (finding 2).
 
+### 6a. Round-2 review dispositions (dossier `lode/critical-review/gap-closure-w1/rl/REVIEW.md` + controller rulings)
+
+- **F1 (blocking) — FIXED.** `test_ox_h11_installed_client` pins updated
+  through the suite's own sanctioned mechanism (baseline_public_cmis +
+  baseline_interfaces digest + the CL-H12/WO-K-style strip of the approved
+  facade alias, keeping the pre-R-L facade digest); report §3 false
+  "zero failures in `test/cardalog`" claim corrected above, with the
+  stale-`_build/install` masking recorded. Verified by the forced
+  cardalog-scope run against a current install tree (§3, exit 0).
+- **F2 (blocking) — FIXED.** `is_family_fe` admits the route's E29xx range
+  (one additive match arm — smaller than renumbering, which would churn
+  every diagnostic and test); CLI-level test added asserting
+  `cardalog compile` on a marked-but-malformed program exits 1 with the
+  located CLOG-E2902 at the offending clause line and NOT the stale
+  `CLOG-LC2-E-SIGNATORY` envelope.
+- **F3 (minor) — FIXED.** §2 tag-pattern row now states the variable-tag
+  refusal comes from the route (located CLOG-E2902), not the checked In
+  discipline; the declarative checker passes such programs (reviewer's
+  probe, confirmed by the route-level CLI test reaching the route).
+- **F4 (minor) — FIXED per ruling (document, don't reorder).** The
+  backwards projection comment is corrected in code (field 0 wraps
+  outermost, last field innermost); the reverse-order leg execution is
+  documented once in §2 with the unchanged-semantics reasoning.
+- **F5 (minor) — FIXED.** Both inventory refusals locate at the offending
+  declaration's / first offending fact-or-query statement's own span
+  (cheap: `Checked.statement.span` already existed); pinned by tests at
+  lines 1 and 5.
+- **F6 (minor) — FIXED (cheap).** Duplicate-tag refusal locates the second
+  occurrence; pinned by a test at line 5.
+- **F7 (minor) — FIXED.** §7's paste block re-fenced with a 4-backtick
+  outer fence so the inner ```prolog block and the DON'T counter-example
+  stay inside the verbatim region.
+- **F8 (minor) — NOT fixed; finding's premise unreachable (disclosed, not
+  waived silently).** Probe (this round, both spellings `Who` and `_Who`,
+  through `cardalog check` AND `cardalog compile`): the checked type law
+  refuses the bytes-field-in-deadline-position comparison BEFORE the route
+  — `CLOG-E2004 … variable `Who` was previously used as payment_key_hash
+  and is used as integer here` at the operand span — and every route
+  engagement is gated by that same declarative checker
+  (`Family_ports.try_compile` → `check_declarative_program`). The route's
+  generic shape message for this shape can therefore never surface to a
+  user; changing it would add untestable dead code to verified round-1
+  logic. Recorded as a route-code comment plus a checker-first regression
+  test (CLOG-E2004 at 4:64) instead.
+
 ## 7. REGISTER PROPOSAL
 
 Amendment to `sections/cardalog.md` — CLG-15 row (controller applies;
@@ -247,9 +357,11 @@ with:
 > | redeemer-pattern clause heads (policy-bearing redeemer) | typed pre-lock route: `constr_redeemer(Tag, Field…)` (RL-1 below); locked-surface in-head form still pending route (CLG-04 head spelling) |
 
 and append a new rule after CLG-08 (numbering as CLG-08a until the
-controller renumbers; proposed id **CLG-20**):
+controller renumbers; proposed id **CLG-20**). The paste block below is
+fenced with four backticks so the inner ```prolog block stays verbatim
+(round-1 review F7):
 
-```markdown
+````markdown
 ### CLG-20 — Redeemer payload binding: `constr_redeemer(Tag, Field…)` (typed route; pending locked-surface route)
 
 **DO** declare the payload schema as the relation's own declaration and open
@@ -282,4 +394,4 @@ mandatory — it is superseded AS AN OPTION by this form; the tag-fact ladder
 surface (module skeleton + `script_context(…)` heads) the in-head spelling
 of this pattern is still CLG-15-pending-route; do not hand-write the locked
 head form into typed-route artifacts.
-```
+````
