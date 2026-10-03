@@ -3,7 +3,8 @@
 Lane: **V-L** (`family/vl-gap01`, worktree `cabol-vl-gap01`), work order
 `lode/language-family/gap-closure-2026-10-03/work-orders/WO-VL.md`, common
 laws `work-orders/COMMON-LAWS.md`. Implementing worker: GLM-5.3-Flash.
-Date: 2026-10-03.
+Date: 2026-10-03 (round 1; REVISE fixes round 2 same day, review dossier
+`lode/critical-review/gap-closure-w1/vl/REVIEW.md`).
 
 ## 1. Summary
 
@@ -42,6 +43,13 @@ Lane commits (on `family/vl-gap01`):
 - `60ce1ca39` — gap-closure(v-l): value-relation test evidence (22 cases),
   lane report, semantic corrections (fixture byte canonicalization,
   validate_registry sum-guard, planner_aggregate literal whitelist).
+- `e82a1f639` — gap-closure(v-l,r2): fresh CLOG-E2589 for the unreachable
+  tx_mint tuple-shape backstop (review finding 3, ruling F3).
+- `cc33f4ee3` — gap-closure(v-l,r2): tx_output_lovelace malformed-use
+  diagnostics; pin mint-mode and input-arity spans (review finding 1,
+  ruling F1).
+- `4b6f50ce8` — gap-closure(v-l,r2): sum aggregate over a computed relation
+  is rejected, CLOG-E2617 (review finding 2 test half, ruling F2).
 
 ## 2. Semantics table
 
@@ -76,11 +84,13 @@ computed lowering.
 
 ## 3. Test evidence
 
-New suite `test/cardalog/test_value_relations.ml` — 22 cases, all green:
+New suite `test/cardalog/test_value_relations.ml` — 23 cases, all green
+(22 in round 1; round 2 added the sum-over-computed rejection case and
+the lovelace malformed-use rows, and pinned the mint/input spans):
 
 ```
 $ direnv exec . dune exec test/cardalog/test_value_relations.exe
-Ran: 22 tests in: 0.16 seconds.
+Ran: 23 tests in: 0.16 seconds.
 OK
 ```
 
@@ -97,16 +107,24 @@ OK
   `computed-sum-proof relation=sum_output_asset enumeration=tx_output_value`
   in the explain tree.
 - Located diagnostics (c): declaration signature codes
-  (`CLOG-E2550/E2551/E2552/E2553/E2554/E2577/E2570`), input-mirror
-  arity/duplicate (`CLOG-E2562`, `CLOG-E2100` at 4:6), sum-without-
+  (`CLOG-E2550/E2551/E2552/E2553/E2554/E2577/E2570`), lovelace
+  declaration codes (`CLOG-E2556` at 2:6, `CLOG-E2558` at 2:43,
+  `CLOG-E2559` at 2:65 — round 2), input-mirror
+  arity/duplicate (`CLOG-E2562` at 2:6 — span pinned round 2;
+  `CLOG-E2100` at 4:6), mint mode span pinned at 2:31 (round 2),
+  sum-without-
   enumeration (`CLOG-E2586`/`CLOG-E2587` at the declaring statement),
   malformed fixture structure (`CLOG-E2513`), repeated mint key
   (`CLOG-E2588` at execution), unground sum key (`CLOG-E2301` at 6:20),
   unknown relation (`CLOG-E2001`), missing finite bound (`CLOG-E2302` at
   the declaration statement), fixture without declaration (`CLOG-E2512`),
   negated computed call (`CLOG-E2301`, "negative goal has an out
-  argument"), Count over a computed relation (`CLOG-E2617`), and hex
-  literal laws (`CLOG-E2013` at 5:38 and 5:98).
+  argument"), Count over a computed relation (`CLOG-E2617`), Sum over a
+  computed relation (`CLOG-E2617` at execution — round 2, backs the
+  REGISTER PROPOSAL DON'T example), and hex
+  literal laws (`CLOG-E2013` at 5:38 and 5:98). Every pinned span is
+  verified by OUnit expected/actual equality (`assert_span_is`), not by
+  construction.
 
 Whole-directory and whole-tree runs (all serialized, shared dune cache):
 
@@ -117,6 +135,28 @@ $ DUNE_CACHE=enabled direnv exec . dune runtest test/cardalog -j 1
 # ox_h11_installed_client (2), cardano_relations, bounded_auth, fc01/fc03/fc05 lives
 $ DUNE_CACHE=enabled direnv exec . dune test -j 1            # full tree: exit 1
 ```
+
+Round-2 re-run at the fixed HEAD (`e82a1f639`+`cc33f4ee3`+`4b6f50ce8`,
+all serialized, shared dune cache), per the revise-round gate list:
+
+```
+$ DUNE_CACHE=enabled direnv exec . dune build -j 1                    # exit 0
+$ DUNE_CACHE=enabled direnv exec . dune test -j 1 test/cardalog       # exit 0
+# zero FAILED lines in the full scoped output (grep -c FAILED -> 0);
+# includes reference_executor, ox_h11_installed_client (digest pins),
+# cardano_relations, c4g_extensional, bounded_auth, fc01/fc03/fc05 lives
+$ DUNE_CACHE=enabled direnv exec . dune exec test/cardalog/test_value_relations.exe
+Ran: 23 tests in: 0.16 seconds.
+OK
+```
+
+The full-tree `dune test -j 1` was **not** re-run in round 2 (the revise
+ask scopes the gates to the serialized build, the language-scoped tests,
+the fixture pins and the ruling-specific tests); the round-1 full-tree
+record above stands, and the round-2 diff touches only
+`src/cardalog/cardano_relations.ml`,
+`test/cardalog/test_value_relations.ml` and this report — all inside the
+green cardalog scope or the report file.
 
 **Full-tree `dune test -j 1` is red at HEAD — and identically red at the
 pristine branch base; the failures are pre-existing and outside the lane's
@@ -165,7 +205,10 @@ karda check    -> exit 1 (unexpected character at 1:1)
 cardalog check -> exit 1 (CLOG-LC2-E-PARSE: ...clog:1:33-1:33: invalid character '[')
 ```
 
-After the lane's changes (recomputed at the finished tree):
+After the lane's changes (recomputed at the finished tree, and re-verified
+at the round-2 HEAD with identical digests and identical route exits —
+this round's run: all five `shasum -a 256` digests below reproduced, and
+the five routes again exit 1 with the same diagnostics):
 
 ```
 e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  family_vesting_claim.cabol
@@ -249,7 +292,14 @@ is not the route-landing lane).
    composition over computed rows, that is a one-line follow-up in
    `Reference_aggregate.validate_sum_evidence` plus a computed path inside
    `sum_rows` — recorded here as a design alternative rejected for this
-   round.
+   round. **Controller ruling (round 2): the WO's "usable as `sum/3`
+   inputs" clause is RECORDED AS DEFERRED** — both readings need
+   aggregate-layer substrate changes, backlogged to the S-C/backlog lane.
+   The rejection behavior itself is now test-backed:
+   `test_sum_aggregate_over_computed_relation_is_rejected` (round 2)
+   executes a fully ground `sum(sum_output_asset(...), T, X)` and asserts
+   the `CLOG-E2617` failure, so the REGISTER PROPOSAL DON'T example is no
+   longer untested.
 6. **Design alternatives rejected:** (a) materializing the summed
    relations as eager group-by tables — cannot honor "absent asset = 0"
    for unqueried keys (a det call would find 0 rows and fail determinism
@@ -274,6 +324,24 @@ is not the route-landing lane).
    relations are reference-model semantics; no golden `.uplc` corpus
    changes), and COMMON-LAWS gates those targets on that flag. The full
    `dune test -j 1` run includes the golden/CLI suites unchanged.
+9. **Round-2 disposition of the w1 review**
+   (`lode/critical-review/gap-closure-w1/vl/REVIEW.md`, verdict REVISE,
+   no blocking findings). Finding 1 (per-form located-diagnostic tests
+   incomplete): fixed in `cc33f4ee3` — `tx_output_lovelace` now has
+   malformed-use rows (arity `CLOG-E2556` @2:6, mode `CLOG-E2558` @2:43,
+   determinism `CLOG-E2559` @2:65) and the `tx_mint` mode (`CLOG-E2570`
+   @2:31) and `tx_input_value` arity (`CLOG-E2562` @2:6) cases assert
+   their spans. Finding 2 (WO "usable as `sum/3` inputs" undelivered,
+   DON'T example untested): clause deferred by controller ruling (see
+   item 5); the sum-rejection test landed in `4b6f50ce8`. Finding 3
+   (`CLOG-E2619` naming two unrelated conditions): fixed in
+   `e82a1f639` — the unreachable tx_mint tuple-shape backstop now uses
+   fresh `CLOG-E2589` from this lane's open `E2586..E2588` block
+   (verified unused repo-wide before assignment); `CLOG-E2619` keeps its
+   single aggregate-subset meaning; no `.mli` or interface change, so the
+   OX-H11 digest pins needed no recompute. Finding 4 (synthetic span on
+   fixture-data errors): no action, per the review's own "no action
+   required". No implementation semantics changed in round 2.
 
 ## 7. REGISTER PROPOSAL
 
