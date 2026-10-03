@@ -243,3 +243,120 @@ test('sink close failure remains a fixed failure even after operation completion
   await assert.rejects(runMeasurement({ runtime, profilePath: '/mock', durationSeconds: 1, recorder }), e => String(e) === 'Error: Wallet sync measurement failed');
   assert.equal(active, 0);
 });
+
+// Revision regressions: preserve the original fourteen tests above unchanged.
+for (const enabled of [false, true]) {
+  for (const cancelDuringClose of [false, true]) {
+    test(`close settlement ${enabled ? 'metrics' : 'default-off'} ${cancelDuringClose ? 'cancelled' : 'normal'}`, async () => {
+      const h = enabled ? harness() : undefined;
+      const originalStart = h?.components.shielded.start;
+      const facade = h ? await h.initialize() : undefined;
+      const controller = new AbortController();
+      let enteredClose, releaseClose, closed = 0;
+      const entered = new Promise(resolve => { enteredClose = resolve; });
+      const runtime = { loadProfile: async () => ({}), async createWalletContext(options) {
+        assert.equal(Object.hasOwn(options, 'dependencies'), enabled);
+        await facade?.start();
+        return { async close() {
+          enteredClose(); await new Promise(resolve => { releaseClose = resolve; });
+          await facade?.stop(); closed++;
+        } };
+      } };
+      const run = runMeasurement({ runtime, profilePath: '/mock', durationSeconds: 1, recorder: h?.recorder, signal: controller.signal });
+      const outcome = run.then(() => 'RESOLVED', () => 'REJECTED');
+      await entered;
+      if (cancelDuringClose) controller.abort();
+      releaseClose();
+      assert.equal(await outcome, cancelDuringClose ? 'REJECTED' : 'RESOLVED');
+      assert.equal(closed, 1);
+      if (h) {
+        assert.equal(h.records.filter(r => r.type === 'terminal').length, cancelDuringClose ? 0 : 1);
+        assert.deepEqual(h.records.filter(r => r.phase === 'context.afterStart').map(r => r.ok), [1]);
+        assert.equal(h.active(), 0); assert.deepEqual(Object.keys(h.observers), []);
+        assert.equal(h.components.shielded.start, originalStart);
+      }
+    });
+  }
+}
+
+for (const outcome of ['normal', 'close-rejected', 'context-rejected']) {
+  test(`context phase settles once independently of cleanup: ${outcome}`, async () => {
+    const h = harness(), facade = await h.initialize();
+    let closes = 0;
+    const runtime = { loadProfile: async () => ({}), async createWalletContext() {
+      await facade.start(); h.time(100);
+      if (outcome === 'context-rejected') throw new Error(SECRET);
+      return { async close() {
+        closes++; h.time(500); await facade.stop();
+        if (outcome === 'close-rejected') throw new Error(SECRET);
+      } };
+    } };
+    const run = runMeasurement({ runtime, profilePath: '/mock', durationSeconds: 1, recorder: h.recorder });
+    if (outcome === 'normal') await run; else await assert.rejects(run, /measurement failed/);
+    const phases = h.records.filter(r => r.phase === 'context.afterStart');
+    assert.deepEqual(phases.map(r => r.ok), [outcome === 'context-rejected' ? 0 : 1]);
+    assert.equal(phases[0].durationMs, 100);
+    assert.deepEqual(h.records.filter(r => r.phase === 'context.close').map(r => r.ok), outcome === 'context-rejected' ? [] : [outcome === 'normal' ? 1 : 0]);
+    assert.equal(h.records.filter(r => r.type === 'terminal').length, outcome === 'normal' ? 1 : 0);
+    assert.equal(closes > 0, outcome !== 'context-rejected');
+    assert.equal(h.active(), 0); assert.deepEqual(Object.keys(h.observers), []);
+    assert.ok(!JSON.stringify(h.records).includes(SECRET));
+  });
+}
+
+for (const enabled of [false, true]) {
+  for (const sendSignal of [false, true]) {
+    test(`CLI controlled close ${enabled ? 'metrics' : 'default-off'} ${sendSignal ? 'SIGTERM' : 'normal'}`, async t => {
+      const { spawn } = await import('node:child_process');
+      const { existsSync } = await import('node:fs');
+      const dir = realpathSync(mkdtempSync(join(tmpdir(), 'wallet-close-regression-')));
+      let child, killTimer, closed;
+      try {
+        const base = join(dir, 'share/cabol/midnight'); mkdirSync(base, { recursive: true });
+        const cleaned = join(dir, 'cleaned'), metrics = join(dir, 'metrics.jsonl');
+        writeFileSync(join(base, 'config.mjs'), 'export async function loadProfile() { return {}; }');
+        writeFileSync(join(base, 'loader.mjs'), 'export function installRuntimeResolver() {}');
+        writeFileSync(join(base, 'wallet.mjs'), `import { writeFileSync } from 'node:fs';
+          export async function createWalletContext(options) {
+            if (('dependencies' in options) !== ${enabled}) throw Error('instrumentation mismatch');
+            return { async close() {
+              process.once('SIGTERM', () => process.send('signal-observed'));
+              process.send('close-entered');
+              await new Promise(resolve => { process.once('message', resolve); });
+              writeFileSync(${JSON.stringify(cleaned)}, 'mock-cleaned');
+            } };
+          }`);
+        const entry = new URL('../../../scripts/test/midnight_wallet_sync_metrics.mjs', import.meta.url).pathname;
+        child = spawn(process.execPath, [entry, dir, '/mock-profile', '1', ...(enabled ? ['--metrics', metrics] : [])], { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+        killTimer = setTimeout(() => child.kill('SIGKILL'), 5000);
+        let stdout = '', stderr = '';
+        child.stdout.on('data', chunk => { stdout += chunk; }); child.stderr.on('data', chunk => { stderr += chunk; });
+        closed = new Promise(resolve => child.once('close', (code, signal) => resolve({ code, signal })));
+        const entered = new Promise((resolve, reject) => {
+          child.once('message', message => message === 'close-entered' ? resolve() : reject(Error('unexpected mock rendezvous')));
+          child.once('error', reject); child.once('exit', () => reject(Error('mock exited before rendezvous')));
+        });
+        await entered;
+        if (sendSignal) {
+          const observed = new Promise((resolve, reject) => {
+            child.once('message', message => message === 'signal-observed' ? resolve() : reject(Error('unexpected signal rendezvous')));
+            child.once('exit', () => reject(Error('mock exited before signal observation')));
+          });
+          assert.equal(child.kill('SIGTERM'), true); await observed;
+        }
+        child.send('release-close');
+        const result = await closed, diagnostic = JSON.parse(stdout);
+        const terminals = enabled ? readFileSync(metrics, 'utf8').trim().split('\n').map(JSON.parse).filter(r => r.type === 'terminal').length : 0;
+        t.diagnostic(JSON.stringify({ enabled, sendSignal, code: result.code, complete: diagnostic.complete, terminals, cleaned: existsSync(cleaned) }));
+        assert.equal(result.signal, null); assert.equal(result.code, sendSignal ? 1 : 0);
+        assert.deepEqual(diagnostic, { format: 'cabol-wallet-sync-observation', version: 1, complete: !sendSignal, code: sendSignal ? 'MEASUREMENT_FAILED' : 'COMPLETE' });
+        assert.equal(terminals, enabled && !sendSignal ? 1 : 0);
+        assert.equal(existsSync(cleaned), true); assert.equal(stderr, '');
+      } finally {
+        clearTimeout(killTimer);
+        if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+        await closed; rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+}

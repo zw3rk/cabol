@@ -215,21 +215,31 @@ export async function runMeasurement({ runtime, profilePath, durationSeconds, re
     const deadlineEpochMs = epoch() + Math.min(180, durationSeconds) * 1000;
     const profile = await Promise.race([invoke('profile.load', () => runtime.loadProfile({ profilePath, requireWallet: true })), cancel, ...(recorder ? [recorder.failure] : [])]);
     if (cancelled) throw failure();
-    const pending = invoke('context', () => runtime.createWalletContext({ profile, deadlineEpochMs, requiredTokenKinds: [...LANES],
-      ...(recorder ? { dependencies: { readSecret: recorder.wrap('seed.read', runtime.readSecret), importModule: s => recorder.importModule(s, importModule) } } : {}) }));
+    let pending;
+    try {
+      pending = invoke('context', () => runtime.createWalletContext({ profile, deadlineEpochMs, requiredTokenKinds: [...LANES],
+        ...(recorder ? { dependencies: { readSecret: recorder.wrap('seed.read', runtime.readSecret), importModule: s => recorder.importModule(s, importModule) } } : {}) }));
+    } catch (error) { recorder?.contextFinished(false); throw error; }
     // Adapter deadlines own SDK cancellation. A late context is still closed.
-    const owned = Promise.resolve(pending).then(async value => { if (cancelled) { await value.close(); throw failure(); } context = value; return value; });
+    // This phase ends at context settlement, independently of later close.
+    const owned = Promise.resolve(pending).then(async value => {
+      recorder?.contextFinished(true);
+      if (cancelled) { await value.close(); throw failure(); }
+      context = value; return value;
+    }, error => { recorder?.contextFinished(false); throw error; });
     await Promise.race([owned, cancel, ...(recorder ? [recorder.failure] : [])]);
-    recorder?.contextFinished(true);
     await invoke('context.close', () => context.close()); context = undefined;
+    // Finish the adapter's bounded close even after abort, but never publish
+    // an interrupted observation as successful.
+    if (cancelled) throw failure();
     succeeded = true;
-  } catch { cancelled = true; recorder?.contextFinished(false); throw failure(); }
+  } catch { cancelled = true; throw failure(); }
   finally {
-    signal?.removeEventListener('abort', abort);
     let clean = true;
     if (context) { try { await context.close(); } catch { clean = false; } }
-    try { await recorder?.dispose({ stop: !succeeded, complete: succeeded && clean }); } catch { clean = false; }
-    if (!clean) throw failure();
+    try { await recorder?.dispose({ stop: !succeeded, complete: succeeded && clean && !cancelled }); } catch { clean = false; }
+    signal?.removeEventListener('abort', abort);
+    if (!clean || cancelled) throw failure();
   }
 }
 
