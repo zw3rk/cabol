@@ -31,13 +31,14 @@ export MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE 
 export MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG
 export MIDNIGHT_ACCEPTANCE_SCENARIOS MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS
 export MIDNIGHT_RUNTIME_OUTPUT MIDNIGHT_TEST_TIMEOUT_SECONDS MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS
-export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET_SYNC_METRICS_FILE MIDNIGHT_WALLET_PIPELINE_METRICS_FILE MIDNIGHT_WALLET_APPLY_METRICS_FILE
+export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET_SYNC_METRICS_FILE MIDNIGHT_WALLET_PIPELINE_METRICS_FILE MIDNIGHT_WALLET_APPLY_METRICS_FILE MIDNIGHT_WALLET_REPLAY_METRICS_FILE
 
 .PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
 .PHONY: test-midnight-product-compatibility
 .PHONY: test-midnight-product-ocaml-environment
 .PHONY: midnight-wallet-sync-metrics
 .PHONY: test-midnight-wallet-apply-metrics
+.PHONY: test-midnight-wallet-replay-observation
 
 define run_midnight_acceptance
 	@test -n "$$MIDNIGHT_ACCEPTANCE_PROFILE" && test -n "$$MIDNIGHT_ACCEPTANCE_STATE_DIR" || { echo "Set MIDNIGHT_ACCEPTANCE_PROFILE and MIDNIGHT_ACCEPTANCE_STATE_DIR (outside a checkout)." >&2; exit 2; }
@@ -60,11 +61,13 @@ midnight-wallet-sync-metrics: ## Observe fresh wallet sync read-only; metrics st
 	@test -n "$$MIDNIGHT_WALLET_SYNC_PROFILE" || { echo "Set MIDNIGHT_WALLET_SYNC_PROFILE to an absolute profile path." >&2; exit 2; }
 	@test -z "$$MIDNIGHT_WALLET_PIPELINE_METRICS_FILE" || test -n "$$MIDNIGHT_WALLET_SYNC_METRICS_FILE" || { echo "Set MIDNIGHT_WALLET_SYNC_METRICS_FILE when requesting pipeline metrics." >&2; exit 2; }
 	@test -z "$$MIDNIGHT_WALLET_APPLY_METRICS_FILE" || { test -n "$$MIDNIGHT_WALLET_SYNC_METRICS_FILE" && test -n "$$MIDNIGHT_WALLET_PIPELINE_METRICS_FILE"; } || { echo "Set MIDNIGHT_WALLET_SYNC_METRICS_FILE and MIDNIGHT_WALLET_PIPELINE_METRICS_FILE when requesting apply metrics." >&2; exit 2; }
+	@test -z "$$MIDNIGHT_WALLET_REPLAY_METRICS_FILE" || { test -n "$$MIDNIGHT_WALLET_SYNC_METRICS_FILE" && test -n "$$MIDNIGHT_WALLET_PIPELINE_METRICS_FILE" && test -n "$$MIDNIGHT_WALLET_APPLY_METRICS_FILE"; } || { echo "Set base, pipeline and apply metrics when requesting replay metrics." >&2; exit 2; }
 	@test -x "$$MIDNIGHT_RUNTIME_OUTPUT/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 2; }
 	@runtime_output="$$(cd "$$MIDNIGHT_RUNTIME_OUTPUT" && pwd -P)" && \
 	set --; if [ -n "$$MIDNIGHT_WALLET_SYNC_METRICS_FILE" ]; then set -- --metrics "$$MIDNIGHT_WALLET_SYNC_METRICS_FILE"; fi; \
 	if [ -n "$$MIDNIGHT_WALLET_PIPELINE_METRICS_FILE" ]; then set -- "$$@" --pipeline-metrics "$$MIDNIGHT_WALLET_PIPELINE_METRICS_FILE"; fi; \
 	if [ -n "$$MIDNIGHT_WALLET_APPLY_METRICS_FILE" ]; then set -- "$$@" --apply-metrics "$$MIDNIGHT_WALLET_APPLY_METRICS_FILE"; fi; \
+	if [ -n "$$MIDNIGHT_WALLET_REPLAY_METRICS_FILE" ]; then set -- "$$@" --replay-metrics "$$MIDNIGHT_WALLET_REPLAY_METRICS_FILE"; fi; \
 	env -i PATH="$$PATH" timeout --kill-after=10s 210 "$$runtime_output/share/cabol/midnight/node" \
 	  scripts/test/midnight_wallet_sync_metrics.mjs "$$runtime_output" "$$MIDNIGHT_WALLET_SYNC_PROFILE" "$$MIDNIGHT_WALLET_SYNC_SECONDS" "$$@"
 
@@ -96,6 +99,9 @@ test-midnight-wallet-apply-metrics: ## Check inner wallet timers and Make transp
 	@runtime_output="$$(cd "$$MIDNIGHT_RUNTIME_OUTPUT" && pwd -P)" && \
 	env -i PATH="$$PATH" timeout --kill-after=10s 90 "$$runtime_output/share/cabol/midnight/node" --test --test-concurrency=1 test/midnight_product/metrics/*.test.mjs
 	@env -i PATH="$$PATH" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_make*.py'
+
+test-midnight-wallet-replay-observation: ## Check four-stream observation and Make transport with pure offline mocks
+	@env -i PATH="$$PATH" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_*replay*.py'
 
 test-midnight-product-installed: ## Check installed SDK singleton and bounded polling cleanup outside the checkout
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
