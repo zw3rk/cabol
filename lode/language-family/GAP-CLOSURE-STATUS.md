@@ -48,22 +48,24 @@ classes over LIMITATIONS.md bullets, overlapping, frequency signal):
 - `scripts/test/family/gap_census.py` — the gap census (re-run at close for
   the retired-class before/after evidence).
 
-## Stage W1 (P0: value algebra ×5 + redeemer binding ×4) — IN FLIGHT
+## Stage W1 (P0: value algebra ×5 + redeemer binding ×4) — REVIEW IN FLIGHT
 
-Lanes dispatched (worktrees `../cabol-<lane>-gap01`, branches
-`family/<lane>-gap01`): V-C, V-P, V-A, V-K, V-L, R-P, R-A, R-K, R-L.
-Work orders: `work-orders/`. H-1 remainder (T-30-style full matrix re-run)
-runs at stage boundaries via the committed sweep script.
+**Authoring complete 2026-10-03: 9/9 lanes done, 0 blocked, every branch
+verified (3–8 commits each; ACL audit clean across all nine diffs;
+controller-repo status delta during the run = the controller's own
+mid-run commits + a parallel midnight-session commit fc2a4c785, not
+worker writes).** One escalation ruled on (R-P substrate tag combinator,
+ACL amendment dwfq-a796225f-1, recorded in WO-RP). Lane reports:
+`lanes/*-REPORT.md` on each branch. Notable cross-lane findings feeding
+W2: three lanes recorded `src/backend/residual_sc_fragment` combinators
+as ACL-blocked follow-ups (V-P leg composition, V-A CONTEXT mixing,
+R-K/R-P bound integer compares) → new S-C substrate lane added to W2.
 
-Authoring run `dwfrun-a796225f-d846-49a6-a225-1727ff6177a8` (GLM-5.3-Flash
-workers, nine parallel lanes; both pre-submission script-review gates ran:
-authoring REVISE→fixed (vacuous commit predicate + WO citations), review
-REVISE→fixed (dossier-verification phase + mandatory-report law)).
-`w1-review.dwf.ts` (GLM-5.3 reviewers) is gated and submission-ready;
-`lane-merge.sh` is the controller serial merge gate. W2 (20 lanes:
-I-*, D-S, D-*, T-*, M-*) work orders + authoring script are drafted and
-committed; dispatch follows the W1 merge wave (worktrees fork from merged
-HEAD so same-language lanes stack).
+Review run `dwfrun-9006a697` (nine fresh-context GLM-5.3 reviewers)
+dispatched after two gate passes (full gate: 4 findings; focused re-gate
+of the ACL-amendment delta: 3 findings, incl. a run-blocking
+nested-backtick syntax error — all applied). Merges proceed serially per
+ACCEPT via `lane-merge.sh`.
 
 H-3 census (committed `h3-census.txt`): 118 lane-id zero-padding
 mismatches, 76 purpose-separator drifts, 103 date drifts, 3 stale
