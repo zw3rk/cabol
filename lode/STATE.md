@@ -79,8 +79,10 @@ Fresh independent source review accepts the runtime, deployment, contract
 operations, and installed runner at `e41915b33` (138 tests, no skips, plus
 SDK network-composition probes). Final compiler validation and CLI fixes at
 `12d6006aa` pass focused paired tests and independent source review. Native
-dependency builds are held during high host load after a bounded inconclusive
-attempt. Mainnet remains unqualified and the product profile rejects it.
+dependency builds resume only under the recorded host-load threshold. The final
+runtime now passes its bounded Nix build and native install checks. The compiler
+build and outside-checkout gates remain pending. Mainnet remains unqualified
+and the product profile rejects it.
 
 The six shared schema example families passed independent review (30 tests,
 no skips). The installed acceptance driver and Make argument transport also
@@ -110,16 +112,23 @@ REVISE dossier is preserved. The signal fix and six new guards pass the author's
 58-case snapshot with unchanged deadlines. The controller also adds a fifth
 Make check that rejects an ambient synthetic token while retaining public
 OCaml paths and sequential execution. The integrated 59-case source snapshot
-awaits fresh review. Actual installed execution remains pending.
+passes fresh review execution with no skips in 163.441 seconds under the same
+180-second deadline. The reviewer separately reproduced child survival in the
+older acceptance driver's signal path; its final verdict and remediation remain
+pending. Actual installed execution remains pending.
 
 Focused managed, replay, serializer, Cardano compilation and asserted LSP gates
 are now wired with single-job Dune and bounded sequential runs. Their 17 mock
 guards pass; actual compatibility execution remains pending. Both wallet
 references are prepared outside the checkout and pass static validation.
-Funding and synchronization remain unverified. Current compiler/runtime Nix
-derivations evaluate successfully; native/default builds remain held under
-high host load. The 109-item second audit retains its original source pin and
-does not accept later fixes retroactively. Earlier mock failures remain in
+Funding and synchronization remain unverified. The final runtime closure is
+`vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0`; its native
+`fs-ext` import and Classic Level put/get/close install checks pass. A third
+exact 109-item audit at `20c27a678` records 75 scoped-evidence items, 2 late
+process deviations, 9 pending source reviews, 19 pending execution, 2 deferred
+documentation items, and 2 conditional items. It establishes no new source
+defect. Each audit retains its original pin and does not accept later results
+retroactively. Earlier mock failures remain in
 their raw handoffs; no timeout root cause is asserted.
 
 The walkthrough source listing, naming explanation, and privacy graph are

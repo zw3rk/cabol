@@ -6,7 +6,7 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: native source eligibility and local transaction provenance independently ACCEPT at865ffbd99; new acceptancev2/SDK review35/35 passes but finds outer SIGTERM cleanup defect, raw preserved and signal fix integrated. Focused compatibility/helper17 guards and author58-test signal snapshot pass; root minimal-env Make5/5 pass. Fresh integrated59 review next. Both external wallet references resolve; static profiles pass. Nix current derivatives evaluate, native/proof/live still held above load40.",
+  "previousGoalTurn": "progress: approved five test corrections applied and independently accepted; final integrated59 mocks pass163.441s unchanged180deadline, reviewer probing reproducible acceptance-driver signal gap. Third exact109 source audit preserved. Final runtime Nix build passes after scheduling at load5min39.89; compiler/outside-checkout/proof/live still pending.",
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -71,15 +71,15 @@
   },
   "gates": {
     "unit": "Scoped integration fixes independently accepted at865ffbd99. H acceptancev2/source35/35 passes but source review REVISE for external SIGTERM orphan. New signal helper+compatibility author58/58 passes127.686s; rootMake5/5 passes7.875s. Final integrated59-case review and full serial product aggregate pending.",
-    "install": "partial only: earlier runtime native/SDK closure passed; final compiler/runtime split closure and outside-checkout command gates pending",
+    "install": "final runtime closure/native install checks pass at a918992b5; final compiler/default closure and outside-checkout SDK/bundle gates pending",
     "replay": "not-run",
     "devnet": "not-run",
     "preprod": "not-run",
     "mainnet": "not-run"
   },
   "next": [
-    "fresh independent combined review of acceptancev2/mandatorySDK/compatibility selection/signal cancellation/root Make privacy with59-test snapshot and unchanged deadlines",
-    "final native/default Nix build after five-minute host load below recorded40 threshold; no unrelated process signals",
+    "preserve final gate review; remediate reproduced acceptance-driver signal leak with paired tests and fresh review",
+    "final compiler/default Nix build serially after runtime pass and five-minute load below40",
     "outside-checkout installed offline compile/check then mandatorySDK, actual local proof, isolated devnet and funding-first preprod gates serially",
     "actual focused compatibility and strong legacy gates; four-step walkthrough replacement after installed/live qualification; exact109 final audit and integrate without push"
   ],
@@ -192,13 +192,11 @@
     "cli": "Python matrix passed including blocked compile with invalid profile returnsINPUT2 and supported counterpart returnsENVIRONMENT4; no real keys/providers"
   },
   "capacityHold": {
-    "condition": "five-minute host load above recorded40 build threshold",
-    "latestLoad": "100.37/141.23/164.05",
+    "condition": "schedule new heavy gates only when five-minute host load below recorded40 threshold; serialized controller builds",
+    "latestLoad": "16.28/29.69/60.29",
     "thresholdSource": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WORK-ORDER.md:59",
     "blockedGates": [
-      "native/default installedbuild",
-      "heavy focused compatibility",
-      "proof/devnet/preprod services and qualification"
+      "next heavy gate when load rises above threshold"
     ],
     "sourceWorkStillProgressing": true,
     "claim": "No root-cause diagnosis for any timeout; no unrelated process signals."
@@ -219,5 +217,38 @@
     "privacyMake": "49ff900ea",
     "status": "implemented-source-review-and-actual-execution-pending",
     "authorEvidence": "17new guards; combined52/52 at taskbase865ffbd99 in105.879s. Selected real OUnit cases must report success; deselected cases explicitly not passes. No real test_midnight execution."
+  },
+  "checklistAudit3": {
+    "sourcePin": "20c27a678",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-3.json",
+    "sha256": "4eb8e60036b798b635135007847d7a457dd1c0d2ca635810533c350535604289",
+    "counts": {
+      "scopedEvidence": 75,
+      "lateLaneProcess": 2,
+      "implementedPendingReview": 9,
+      "executionOnly": 19,
+      "deferredDocumentation": 2,
+      "conditional": 2
+    },
+    "total": 109,
+    "newSourceDefects": 0,
+    "laterExecutionAccepted": false
+  },
+  "finalRuntimeBuild": {
+    "status": "pass-native-install-checks",
+    "sourcePin": "a918992b5",
+    "derivation": "/nix/store/2xfghbrlqman0s7cnn5pg760iakd161x-cabol-midnight-runtime-1.0.0.drv",
+    "output": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "dependencies": "/nix/store/hrixkm201w4ykz24lc939fj1rxxmk8ky-cabol-midnight-runtime-dependencies-1.0.0",
+    "command": "env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#midnight-runtime --out-link build/midnight-product-runtime",
+    "exitCode": 0,
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-final-runtime-pass.log",
+    "logSha256": "9a09839568152b7701b7fa47848a58f28cf2699a8d2372aeff7584f72df8e7ed",
+    "checks": [
+      "fs-ext import",
+      "ClassicLevel put/get/close",
+      "runtime UUID wrapper"
+    ],
+    "limits": "Native/runtime build only. Installed compiler, outside-checkout SDK/bundle gates, proofs and chain qualification remain pending. No wall-time benchmark claim."
   }
 }

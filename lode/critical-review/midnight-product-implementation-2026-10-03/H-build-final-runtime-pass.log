@@ -1,0 +1,70 @@
+these 2 derivations will be built:
+  /nix/store/6kb7j9rm8x30cvcpm7n0klrxb521773h-cabol-midnight-runtime-dependencies-1.0.0.drv
+  /nix/store/2xfghbrlqman0s7cnn5pg760iakd161x-cabol-midnight-runtime-1.0.0.drv
+building '/nix/store/6kb7j9rm8x30cvcpm7n0klrxb521773h-cabol-midnight-runtime-dependencies-1.0.0.drv'...
+cabol-midnight-runtime-dependencies> Running phase: unpackPhase
+cabol-midnight-runtime-dependencies> unpacking source archive /nix/store/jjc1r2dnlfkp590mzwpcmwhr43pfcfls-source
+cabol-midnight-runtime-dependencies> source root is source
+cabol-midnight-runtime-dependencies> Running phase: patchPhase
+cabol-midnight-runtime-dependencies> Executing npmConfigHook
+cabol-midnight-runtime-dependencies> Configuring npm
+cabol-midnight-runtime-dependencies> Validating consistency between /nix/var/nix/builds/nix-19243-629737049/source/package-lock.json and /nix/store/33gbgfvzm9mp1ikxwxl41prj420d58wh-cabol-midnight-runtime-1.0.0-npm-deps/package-lock.json
+cabol-midnight-runtime-dependencies> Setting npm_config_cache to /nix/store/33gbgfvzm9mp1ikxwxl41prj420d58wh-cabol-midnight-runtime-1.0.0-npm-deps
+cabol-midnight-runtime-dependencies> Installing dependencies
+cabol-midnight-runtime-dependencies> npm warn Unknown env config "nodedir". This will stop working in the next major version of npm.
+cabol-midnight-runtime-dependencies> npm warn Unknown env config "platform". This will stop working in the next major version of npm.
+cabol-midnight-runtime-dependencies> npm warn Unknown env config "arch". This will stop working in the next major version of npm.
+cabol-midnight-runtime-dependencies> npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+cabol-midnight-runtime-dependencies> npm warn deprecated @substrate/connect@0.8.11: versions below 1.x are no longer maintained
+cabol-midnight-runtime-dependencies> 
+cabol-midnight-runtime-dependencies> added 179 packages, and audited 180 packages in 1m
+cabol-midnight-runtime-dependencies> 
+cabol-midnight-runtime-dependencies> 21 packages are looking for funding
+cabol-midnight-runtime-dependencies>   run `npm fund` for details
+cabol-midnight-runtime-dependencies> 
+cabol-midnight-runtime-dependencies> found 0 vulnerabilities
+cabol-midnight-runtime-dependencies> patching script interpreter paths in node_modules
+cabol-midnight-runtime-dependencies> node_modules/node-gyp-build/bin.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+cabol-midnight-runtime-dependencies> node_modules/node-gyp-build/build-test.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+cabol-midnight-runtime-dependencies> node_modules/node-gyp-build/optional.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+cabol-midnight-runtime-dependencies> node_modules/loose-envify/cli.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+cabol-midnight-runtime-dependencies> node_modules/nan/tools/1to2.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+cabol-midnight-runtime-dependencies> node_modules/msgpackr-extract/bin/download-prebuilds.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+cabol-midnight-runtime-dependencies> node_modules/node-gyp-build-optional-packages/bin.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+cabol-midnight-runtime-dependencies> node_modules/node-gyp-build-optional-packages/build-test.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+cabol-midnight-runtime-dependencies> node_modules/node-gyp-build-optional-packages/optional.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+cabol-midnight-runtime-dependencies> node_modules/fetch-retry/.husky/pre-commit: interpreter directive changed from "#!/bin/sh" to "/nix/store/8ivrpmp3arvxbr6imdwm2d28q9cjsqvi-bash-5.2p37/bin/sh"
+cabol-midnight-runtime-dependencies> npm warn Unknown env config "nodedir". This will stop working in the next major version of npm.
+cabol-midnight-runtime-dependencies> npm warn Unknown env config "platform". This will stop working in the next major version of npm.
+cabol-midnight-runtime-dependencies> npm warn Unknown env config "arch". This will stop working in the next major version of npm.
+cabol-midnight-runtime-dependencies> rebuilt dependencies successfully
+cabol-midnight-runtime-dependencies> patching script interpreter paths in node_modules
+cabol-midnight-runtime-dependencies> Finished npmConfigHook
+cabol-midnight-runtime-dependencies> patchPhase completed in 1 minutes 17 seconds
+cabol-midnight-runtime-dependencies> Running phase: updateAutotoolsGnuConfigScriptsPhase
+cabol-midnight-runtime-dependencies> Running phase: configurePhase
+cabol-midnight-runtime-dependencies> no configure script, doing nothing
+cabol-midnight-runtime-dependencies> npm warn Unknown env config "build-from-source". This will stop working in the next major version of npm.
+cabol-midnight-runtime-dependencies> npm warn Unknown env config "nodedir". This will stop working in the next major version of npm.
+cabol-midnight-runtime-dependencies> npm warn Unknown env config "platform". This will stop working in the next major version of npm.
+cabol-midnight-runtime-dependencies> npm warn Unknown env config "arch". This will stop working in the next major version of npm.
+cabol-midnight-runtime-dependencies> rebuilt dependencies successfully
+cabol-midnight-runtime-dependencies> configurePhase completed in 4 minutes 22 seconds
+cabol-midnight-runtime-dependencies> Running phase: buildPhase
+cabol-midnight-runtime-dependencies> no Makefile or custom buildPhase, doing nothing
+cabol-midnight-runtime-dependencies> Running phase: installPhase
+cabol-midnight-runtime-dependencies> Running phase: fixupPhase
+cabol-midnight-runtime-dependencies> checking for references to /nix/var/nix/builds/nix-19243-629737049/ in /nix/store/hrixkm201w4ykz24lc939fj1rxxmk8ky-cabol-midnight-runtime-dependencies-1.0.0...
+cabol-midnight-runtime-dependencies> patching script interpreter paths in /nix/store/hrixkm201w4ykz24lc939fj1rxxmk8ky-cabol-midnight-runtime-dependencies-1.0.0
+cabol-midnight-runtime-dependencies> Running phase: installCheckPhase
+building '/nix/store/2xfghbrlqman0s7cnn5pg760iakd161x-cabol-midnight-runtime-1.0.0.drv'...
+cabol-midnight-runtime> Running phase: unpackPhase
+cabol-midnight-runtime> unpacking source archive /nix/store/zhfzan8ibc3nnsy9vsf576xgkdgfypq3-midnight
+cabol-midnight-runtime> source root is midnight
+cabol-midnight-runtime> Running phase: patchPhase
+cabol-midnight-runtime> Running phase: updateAutotoolsGnuConfigScriptsPhase
+cabol-midnight-runtime> Running phase: installPhase
+cabol-midnight-runtime> Running phase: fixupPhase
+cabol-midnight-runtime> checking for references to /nix/var/nix/builds/nix-19243-629737050/ in /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0...
+cabol-midnight-runtime> patching script interpreter paths in /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0
+cabol-midnight-runtime> Running phase: installCheckPhase
