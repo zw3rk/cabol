@@ -1212,7 +1212,7 @@
     "qualificationRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-source-C07-OX-qualification.json"
   },
   "walletInnerReplayMetrics": {
-    "status": "isolated-authored-independent-review-running",
+    "status": "independent-ACCEPT-integrated-no-live-measurement",
     "agent": "/root/implement_wallet_inner_replay_metrics",
     "workOrder": "lode/midnight-product-work-orders/H-wallet-inner-replay-metrics.json",
     "taskBaseCommit": "7360613be6878fd62d0a5f6907bab895b7d0c80c",
@@ -1220,12 +1220,20 @@
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-metrics-20261003",
     "hypothesis": "WALLET-INNER-REPLAY-SHARE-1:>=80% marginal replay/helper elapsed with matchedcounts/pairedbase/uniqueepoch/positivefinite timing; invalid makesinconclusive,belowthresholdfalsifies. No optimization or actualinnerreplaymeasurement.",
     "scope": "Five public SDKmodule sources hash-guarded only in memory; no cryptographic,SDK/Nix,batch/filter/TTL/scheduling/heap/deadline/readiness/warmstate/transaction changes. Existing71Node/81Python methods/fixtures preserved; newtestfileonly.",
-    "freshReviewRequired": true,
+    "freshReviewRequired": false,
     "implementationCommit": "84c5fb65c0c0c82d707f18a397f38d23e253dd6b",
     "resultCommit": "3d5e1259a7f746a40edc316aea2f7597991e3448",
     "authorChecks": "83Node=71preserved+12new;13unchangedMake;3unchangedapplyMake PASS. No actual SDK measurement.",
     "reviewAgent": "/root/review_wallet_inner_replay_metrics",
-    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-review-20261003"
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-review-20261003",
+    "integratedImplementation": "a25152661",
+    "review": {
+      "verdict": "ACCEPT",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-INNER-REPLAY-METRICS-1.json",
+      "sha256": "f3e0348f38a147b51aff33aa24ac9d48f0546ae5eadcfd6a8e96768c3075380b",
+      "checks": "83Node/13Make/3applyMake plus27independentprobes;206baselinefiles and81Pythonmethods preserved",
+      "scope": "Instrumentation only. New fourth-stream Make/wrapper and live observation not qualified."
+    }
   },
   "currentCompiledSchema": {
     "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
@@ -1256,12 +1264,16 @@
     "scope": "Frozen schema checks through actual current compiled CLI plus native lock seam; no new installed, proof or chain claim."
   },
   "ocamlPublicEnvironment": {
-    "status": "isolated-author-in-progress",
+    "status": "isolated-authored-independent-review-running",
     "workOrder": "lode/midnight-product-work-orders/H-ocaml-public-environment.json",
     "agent": "/root/implement_ocaml_public_environment",
     "taskBase": "881b9271397ea71ca29f2153d9f141de6178df14",
     "freshReviewRequired": true,
-    "scope": "Only four Dune public-env recipes, new small shell transport and paired pure tests; old81 acceptance/13Make untouched; no compiler/runtime/flake change."
+    "scope": "Only four Dune public-env recipes, new small shell transport and paired pure tests; old81 acceptance/13Make untouched; no compiler/runtime/flake change.",
+    "authorHead": "854e56b31cd759a385f5872b5c4a505e44a29b4c",
+    "checks": "NEW13tests and13unchangedMake guards PASS;81oldacceptancemethods byte-preserved",
+    "reviewAgent": "/root/review_ocaml_public_environment",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-ocaml-public-env-review-20261003"
   },
   "currentCliTokens": {
     "status": "capacity-preflight-only-not-executed",
@@ -1272,5 +1284,21 @@
     "duneStarted": false,
     "testsStarted": false,
     "scope": "No current CLI token qualification inferred. Retry serially below40."
+  },
+  "checklistAudit5": {
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-5.json",
+    "sha256": "f2b606c155fea0904d8ca7fdf471e4c3ce8c47514af1e3fa756c3ff842f20756",
+    "snapshot": "904de4085ea3c1259c4e592372d28506ef6a37d9",
+    "verdict": "REVISE-goal-incomplete",
+    "checkboxes": 109,
+    "otherRequirements": 84,
+    "dispositions": {
+      "completionProven": 29,
+      "scopedEvidence": 67,
+      "pending": 7,
+      "conditional": 3,
+      "contradiction": 3
+    },
+    "boundary": "Snapshot audit preserved verbatim; post-pin C0717/OX10/schema30 PASS and881docs correction remain separate. Two historical WO timing deviations cannot be retroactively corrected; record transparently. No new product implementation defect established."
   }
 }
