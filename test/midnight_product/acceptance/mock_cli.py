@@ -85,8 +85,10 @@ def confirmed(address):
                "blockHash": "c" * 64, "blockHeight": count}
     if fault == "missing-block":
         receipt.pop("blockHeight")
+    operation_id = str(uuid.uuid4())
+    print("Operation: " + operation_id, file=sys.stderr, flush=True)
     emit({"phase": "pending" if fault == "pending" else "reconciled", "status": "success", "exitCode": 0,
-          "operationId": str(uuid.uuid4()), "contractAddress": address, "txId": receipt["txId"], "receipt": receipt})
+          "operationId": operation_id, "contractAddress": address, "txId": receipt["txId"], "receipt": receipt})
 if args[0] == "deploy":
     bundle = Path(args[1])
     family = json.loads((bundle / "manifest.json").read_text())["family"]

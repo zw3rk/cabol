@@ -29,6 +29,13 @@ LIMIT = 2 * 1024 * 1024
 PINS = {"nodeMajor": 24, "compactRuntime": "0.16.0", "compactJs": "2.5.0",
         "midnightJs": "4.0.4", "walletFacade": "3.0.0", "proofServer": "8.0.3"}
 FORMAT = "cabol-midnight-product-acceptance"
+SERIALIZER = {"kind": "cabol-ocaml", "format": "ir-source-v2", "major": 2, "minor": 0,
+              "revision": "b3551952593f44e82308ca4802bfb849453ea199"}
+READ_FAMILIES = {"board-initial": "board", "board-after-vacant-rejection": "board", "board-posted": "board",
+                 "board-after-rejections": "board", "board-cleared": "board", "board-after-unknown": "board",
+                 "scalar-initial": "scalar", "scalar-updated": "scalar", "scalar-after-rejection": "scalar"}
+RECEIPT_ORDER = [("board", "deploy"), ("board", "post"), ("board", "clear"), ("scalar", "deploy"), ("scalar", "set")]
+PROOF_CIRCUITS = {"board": {"post_message", "clear_message"}, "scalar": {"set_counter"}}
 
 
 class GateError(Exception):
@@ -74,8 +81,139 @@ def is_hex(value, length=64):
 
 
 def checked_uuid(value):
-    require(isinstance(value, str) and str(uuid.UUID(value)) == value, "Invalid operation identifier")
+    try:
+        require(isinstance(value, str) and str(uuid.UUID(value)) == value, "Invalid operation identifier")
+    except ValueError:
+        raise GateError("Invalid operation identifier") from None
     return value
+
+
+def required_prerequisites(mode, network):
+    return {"offline": set(), "replay": {("offline", network)},
+            "devnet": {("offline", "devnet"), ("replay", "devnet")},
+            "preprod": {("offline", "preprod"), ("replay", "preprod"), ("devnet", "devnet")}}[mode]
+
+
+def gate_steps_v1(mode):
+    """Fixed v1 command contract: 9 offline, 12 replay, 33 live steps."""
+    steps = {family + "-" + suffix: 0 for family in ("board", "scalar")
+             for suffix in ("source-check", "compile", "recompile", "bundle-check")}
+    steps["scalar-tamper"] = 3
+    if mode != "offline":
+        steps.update({"empty-replay-rejected": 2, "board-prove": 0, "scalar-prove": 0})
+    if mode in ("devnet", "preprod"):
+        steps.update({family + "-" + step: 0 for family, step in RECEIPT_ORDER})
+        steps.update({step: 0 for step in READ_FAMILIES})
+        steps.update({"board-describe": 0, "scalar-describe": 0, "board-vacant-clear": 5,
+                      "board-occupied-post": 5, "board-wrong-secret": 5, "board-unknown-entry": 2, "scalar-bad-argument": 2})
+    return steps
+
+
+def index_rows(rows, fields, expected):
+    require(isinstance(rows, list) and len(rows) == len(expected), "Gate evidence row count mismatch")
+    indexed = {}
+    for row in rows:
+        require(isinstance(row, dict) and all(isinstance(row.get(field), str) for field in fields),
+                "Malformed gate evidence row")
+        key = tuple(row[field] for field in fields)
+        require(key not in indexed, "Duplicate gate evidence row")
+        indexed[key] = row
+    require(set(indexed) == set(expected), "Gate evidence coverage mismatch")
+    return indexed
+
+
+def validate_gate_report(report, *, evidence_kind="installed-product"):
+    """Validate the complete v1 gate, for both admission and final publication.
+
+    This checks consistency of controller-held evidence, not authenticity.
+    Mock reports can be validated by tests, but never admitted as prerequisites.
+    """
+    require(isinstance(report, dict) and report.get("format") == FORMAT and
+            type(report.get("version")) is int and report["version"] == 1 and
+            report.get("status") == "pass" and report.get("evidenceKind") == evidence_kind,
+            "Report is not a successful supported gate")
+    mode, network = report.get("mode"), report.get("networkId")
+    require(mode in ("offline", "replay", "devnet", "preprod") and network in ("devnet", "preprod") and
+            (mode not in ("devnet", "preprod") or mode == network), "Gate mode and network mismatch")
+    checked_uuid(report.get("runId"))
+    require(all(type(report.get(key)) is int and report[key] > 0 for key in ("startedEpochSeconds", "finishedEpochSeconds")) and
+            report["startedEpochSeconds"] <= report["finishedEpochSeconds"] and
+            type(report.get("elapsedSeconds")) in (int, float) and math.isfinite(report["elapsedSeconds"]) and report["elapsedSeconds"] >= 0,
+            "Invalid gate timestamps")
+    installed = report.get("installedCli")
+    require(isinstance(installed, str) and Path(installed).is_relative_to(STORE) and
+            Path(installed).name == "cabol" and Path(installed).parent.name == "bin" and
+            ".." not in Path(installed).parts and is_hex(report.get("installedCliSha256")), "Invalid installed compiler identity")
+    for field in ("sources", "packages"):
+        require(isinstance(report.get(field), dict) and set(report[field]) == set(PROOF_CIRCUITS) and
+                all(is_hex(value) for value in report[field].values()), "Missing source or package identities")
+    pins = report.get("pins")
+    require(isinstance(pins, dict) and is_hex(pins.get("zkirSha256")) and type(pins.get("irMinor")) is int and
+            pins == {"runtime": PINS, "zkirVersion": "2.1.0", "zkirSha256": pins.get("zkirSha256"),
+                     "irMinor": 0, "serializer": SERIALIZER}, "Invalid public compatibility pins")
+    artifacts = report.get("artifacts")
+    require(isinstance(artifacts, dict) and set(artifacts) == set(PROOF_CIRCUITS), "Missing artifact identities")
+    names = ("compilerName", "compilerVersion", "executorName", "executorVersion")
+    for row in artifacts.values():
+        require(isinstance(row, dict) and set(row) == {*names, "executorSha256", "publicProfileSha256"} and
+                all(isinstance(row.get(key), str) and re.fullmatch(r"[A-Za-z0-9._-]{1,100}", row[key]) for key in names) and
+                is_hex(row.get("executorSha256")) and is_hex(row.get("publicProfileSha256")), "Incomplete artifact identity")
+    require(artifacts["board"] == artifacts["scalar"], "Family compiler, executor or public profile identities differ")
+    prerequisite_rows = index_rows(report.get("prerequisites"), ("mode", "networkId"), required_prerequisites(mode, network))
+    require(all(is_hex(row.get("sha256")) for row in prerequisite_rows.values()), "Missing prerequisite evidence identity")
+    expected_steps = gate_steps_v1(mode)
+    steps = index_rows(report.get("steps"), ("step",), {(step,) for step in expected_steps})
+    command_ids = set()
+    for (step,), row in steps.items():
+        require(row.get("passed") is True and row.get("ownedProcessGroupStopped") is True and
+                all(type(row.get(key)) is int and row[key] == expected_steps[step] for key in ("exitCode", "expectedExitCode")),
+                "Gate command outcome mismatch")
+        if "operationId" in row:
+            operation_id = checked_uuid(row["operationId"])
+            require(operation_id not in command_ids, "Duplicate command operation identifier")
+            command_ids.add(operation_id)
+    proofs = index_rows(report.get("proofs"), ("family",), set() if mode == "offline" else {(family,) for family in PROOF_CIRCUITS})
+    evidence_refs = set()
+    for (family,), row in proofs.items():
+        circuits = row.get("circuits")
+        require(isinstance(circuits, list) and all(isinstance(circuit, str) for circuit in circuits) and
+                len(circuits) == len(PROOF_CIRCUITS[family]) and set(circuits) == PROOF_CIRCUITS[family] and
+                row.get("proofVerified") is True and row.get("packageDigest") == report["packages"][family] and
+                type(row.get("scenarioCount")) is int and type(row.get("proofCount")) is int and
+                1 <= row["scenarioCount"] <= row["proofCount"] <= 2**53 - 1 and
+                row["proofCount"] >= len(PROOF_CIRCUITS[family]), "Incomplete or unbound proof evidence")
+        evidence_ref = checked_uuid(row.get("evidenceRef"))
+        require(evidence_ref not in evidence_refs, "Duplicate proof evidence reference")
+        evidence_refs.add(evidence_ref)
+    live = mode in ("devnet", "preprod")
+    receipts = index_rows(report.get("transactions"), ("family", "step"), RECEIPT_ORDER if live else [])
+    require(list(receipts) == (RECEIPT_ORDER if live else []), "Transaction evidence order mismatch")
+    addresses, tx_ids, tx_hashes, operation_ids = {}, set(), set(), set()
+    height = 0
+    for (family, step), row in receipts.items():
+        operation_id = checked_uuid(row.get("operationId"))
+        require(row.get("status") == "success" and is_hex(row.get("contractAddress")) and
+                row.get("packageDigest") == report["packages"][family] and
+                type(row.get("blockHeight")) is int and height <= row["blockHeight"] <= 2**53 - 1 and
+                all(isinstance(row.get(key), str) and re.fullmatch(r"[a-fA-F0-9]{32,256}", row[key])
+                    for key in ("txId", "txHash", "blockHash")), "Incomplete confirmed transaction evidence")
+        if step == "deploy":
+            addresses[family] = row["contractAddress"].lower()
+        require(row["contractAddress"].lower() == addresses[family] and row["txId"].lower() not in tx_ids and
+                row["txHash"].lower() not in tx_hashes and operation_id not in operation_ids and
+                steps[(family + "-" + step,)].get("operationId") == operation_id,
+                "Incoherent transaction or operation identity")
+        tx_ids.add(row["txId"].lower())
+        tx_hashes.add(row["txHash"].lower())
+        operation_ids.add(operation_id)
+        height = row["blockHeight"]
+    require(not live or len(set(addresses.values())) == 2, "Family deployments share an address")
+    reads = index_rows(report.get("reads"), ("step", "family"), READ_FAMILIES.items() if live else [])
+    for (_, family), row in reads.items():
+        require(is_hex(row.get("contractAddress")) and row["contractAddress"].lower() == addresses[family] and
+                row.get("packageDigest") == report["packages"][family] and
+                all(row.get(key) is True for key in ("ledgerAssertionsPassed", "verifierKeysCheckedByInstalledRead", "privateProvidersUnavailable")),
+                "Incomplete or unbound public read evidence")
 
 
 def stop_owned_process(process):
@@ -174,9 +312,7 @@ class Acceptance:
         require(zkir.get("version") == "2.1.0" and is_hex(zkir.get("sha256")), "Missing pinned ZKIR identity")
         tool = Path(zkir.get("path", "")).resolve(strict=True)
         require(tool.is_relative_to(STORE) and digest(tool) == zkir["sha256"], "ZKIR must match installed tool digest")
-        serializer = {
-            "kind": "cabol-ocaml", "format": "ir-source-v2", "major": 2, "minor": 0,
-            "revision": "b3551952593f44e82308ca4802bfb849453ea199"}
+        serializer = SERIALIZER
         supplied_serializer = dict(self.profile.get("serializer", {}))
         supplied_serializer.setdefault("revision", serializer["revision"])
         require(self.profile.get("irMinor") == 0 and supplied_serializer == serializer,
@@ -226,60 +362,19 @@ class Acceptance:
         write_json(self.readonly, readonly)
 
     def prerequisites(self):
-        required = {"offline": set(), "replay": {("offline", self.args.network)},
-                    "devnet": {("offline", "devnet"), ("replay", "devnet")},
-                    "preprod": {("offline", "preprod"), ("replay", "preprod"), ("devnet", "devnet")}}[self.args.mode]
+        required = required_prerequisites(self.args.mode, self.args.network)
         found = set()
         for name in self.args.prerequisite:
             path = Path(name).resolve(strict=True)
             report = load_json(path)
-            require(report.get("format") == FORMAT and report.get("version") == 1 and report.get("status") == "pass" and
-                    report.get("evidenceKind") == "installed-product", "Prerequisite is not a successful installed gate")
-            require(report.get("installedCliSha256") == self.report["installedCliSha256"] and
-                    report.get("installedCli") == self.report["installedCli"] and
-                    report.get("sources") == self.report["sources"] and report.get("pins") == self.report["pins"],
+            validate_gate_report(report)
+            require(all(report[key] == self.report[key] for key in
+                        ("installedCliSha256", "installedCli", "sources", "pins")),
                     "Prerequisite compiler, source or profile pins differ")
-            age = int(time.time()) - report.get("finishedEpochSeconds", 0)
+            age = int(time.time()) - report["finishedEpochSeconds"]
             require(0 <= age <= self.args.max_evidence_age, "Prerequisite evidence is stale or future dated")
-            require(set(report.get("packages", {})) == {"board", "scalar"} and
-                    all(is_hex(value) for value in report["packages"].values()), "Prerequisite lacks package identities")
-            pair = (report.get("mode"), report.get("networkId"))
+            pair = (report["mode"], report["networkId"])
             require(pair in required and pair not in found, "Unexpected or duplicate prerequisite")
-            if pair[0] in ("replay", "devnet"):
-                proofs = report.get("proofs", [])
-                require(len(proofs) == 2 and {row.get("family") for row in proofs} == {"board", "scalar"},
-                        "Prerequisite lacks both proof attestations")
-                for row in proofs:
-                    require(row.get("proofVerified") is True and row.get("packageDigest") == report["packages"][row["family"]] and
-                            type(row.get("proofCount")) is int and row["proofCount"] > 0,
-                            "Prerequisite proof is not verified or package bound")
-                    checked_uuid(row.get("evidenceRef"))
-            if pair[0] == "devnet":
-                require(len(report.get("transactions", [])) == 5 and len(report.get("reads", [])) == 9,
-                        "Prerequisite lacks full devnet cycle evidence")
-                require({(row.get("family"), row.get("step")) for row in report["transactions"]} ==
-                        {("board", "deploy"), ("board", "post"), ("board", "clear"), ("scalar", "deploy"), ("scalar", "set")},
-                        "Prerequisite lacks distinct confirmed operations")
-                for row in report["transactions"]:
-                    require(row.get("status") == "success" and type(row.get("blockHeight")) is int and row["blockHeight"] >= 0 and
-                            is_hex(row.get("contractAddress")) and row.get("packageDigest") == report["packages"][row["family"]] and
-                            all(isinstance(row.get(key), str) and re.fullmatch(r"[a-fA-F0-9]{32,256}", row[key])
-                                for key in ("txId", "txHash", "blockHash")), "Prerequisite lacks confirmed chain receipt")
-                    checked_uuid(row.get("operationId"))
-                for row in report["reads"]:
-                    require(row.get("ledgerAssertionsPassed") is True and row.get("verifierKeysCheckedByInstalledRead") is True and
-                            row.get("privateProvidersUnavailable") is True and row.get("family") in report["packages"] and
-                            row.get("packageDigest") == report["packages"][row["family"]], "Prerequisite lacks checked public read")
-            steps = report.get("steps", [])
-            required_steps = {family + "-" + suffix for family in ("board", "scalar")
-                              for suffix in ("source-check", "compile", "recompile", "bundle-check")} | {"scalar-tamper"}
-            if pair[0] in ("replay", "devnet"):
-                required_steps |= {"board-prove", "scalar-prove", "empty-replay-rejected"}
-            if pair[0] == "devnet":
-                required_steps |= {"board-vacant-clear", "board-occupied-post", "board-wrong-secret", "board-unknown-entry", "scalar-bad-argument"}
-            require(required_steps <= {row.get("step") for row in steps} and all(row.get("passed") is True and
-                    row.get("exitCode") == row.get("expectedExitCode") and row.get("ownedProcessGroupStopped") is True
-                    for row in steps), "Prerequisite steps are incomplete or failed")
             found.add(pair)
             self.report["prerequisites"].append({"mode": pair[0], "networkId": pair[1], "sha256": digest(path)})
         require(found == required, "Required earlier gate evidence missing")
@@ -490,7 +585,6 @@ class Acceptance:
         with executor.open("ab") as stream:
             stream.write(b"\n// acceptance tamper\n")
         self.command("scalar-tamper", ["check", str(bundles["scalar"])], expected=3, readonly=True)
-        self.report["status"] = "pass"
 
     def run(self):
         output = Path(self.args.output).resolve()
@@ -498,6 +592,10 @@ class Acceptance:
         require(not output.exists() and output.parent.is_dir(), "Evidence output must be a new file in an existing directory")
         try:
             self.execute()
+            candidate = {**self.report, "status": "pass", "finishedEpochSeconds": int(time.time()),
+                         "elapsedSeconds": round(time.monotonic() - self.start, 3)}
+            validate_gate_report(candidate, evidence_kind="mock-orchestration" if self.mocked else "installed-product")
+            self.report = candidate
         except GateError as error:
             self.report["failure"] = str(error)
         except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
