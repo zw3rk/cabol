@@ -11,7 +11,8 @@
     "evidence": [
       "Prior turn: realcurrent09gd replay18PASS and pipeline+controllerwrapperindependentACCEPT, candidate6b merged with unchangedfilesets.",
       "This turn: sourcecaptured678 integratedasa83 with original29pathsexact; inheritedregistrationloss verified and routedtoisolatedwriter.",
-      "Latest: accepted Dune restoration integrated8b; quoted duplicate guard finding archived and isolated repair dispatched; accepted read-only pipeline observation49885 started below load threshold."
+      "Latest: accepted Dune restoration integrated8b; quoted duplicate guard finding archived and isolated repair dispatched; accepted read-only pipeline observation49885 started below load threshold.",
+      "Actual new preprod pipeline observation finished incomplete but preserved176 valid numeric rows and70 paired samples; independent interpretation and fresh quote-guard review now running. This is new measured progress, not a readiness claim."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -81,12 +82,12 @@
     "install": "PASS at cd9/captured488: installed09gd,11 runtime checks,singleton/polling cleanup,offline12,SDK6. Captured678/a83 compiler fileset requires a new native build and fresh prerequisite evidence.",
     "replay": "PASS at cd9/captured488:18 steps,3 real proofs,0 transactions. Captured678/a83 not yet qualified.",
     "devnet": "Historical older compiler PASS:42 steps,5 distinct confirmed transactions,9 reads,3 later status/resume observations. Latest captured source live cycle remains pending.",
-    "preprod": "Funding unverified; original fresh sync OOM and first incomplete numeric measurement preserved. Reviewed pipeline measurement now active, read-only, operation180/Make210+10/default heap, no proof or transaction.",
+    "preprod": "Funding unverified. Original native OOM and prior incomplete observation preserved. New reviewed pipeline run completed its controller observation but wallet sync remained incomplete: Make2,215.103s,no native OOM signature,owned group absent,176 valid numeric records,70 paired samples,no proof/transaction.",
     "mainnet": "not-run"
   },
   "next": [
-    "Finish the active accepted preprod pipeline observation (exec49885); preserve complete/incomplete outcome and cleanup evidence. Analyze validated numerics before any hypothesis or performance fix.",
-    "Finish isolated quoted-name registration guard repair after raw REVISE at2f617, then obtain fresh independent Astra xhigh review. Accepted Dune restoration is already integrated; existing test bodies remain unchanged.",
+    "Finish independent pipeline numeric interpretation at84d42b10e. Actual180/defaultheap observation incomplete Make2/noOOMsignature/cleanupPASS. Use measured findings to define a narrow falsifiable hypothesis or next instrumentation before any runtime fix.",
+    "Finish fresh independent quoted-name guard review atd394a35ef (author24source testsPASS); integrate corrected guard only after ACCEPT, then run root source-only Make guard. Accepted Dune restoration already integrated.",
     "When capacity permits, build the captured678/a83 compiler fileset and qualify that exact installed identity through offline,SDK,replay and devnet gates in fresh outside-checkout namespaces. Runtime files are unchanged; prior source evidence keeps its scope.",
     "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
@@ -201,15 +202,15 @@
     "cli": "Python matrix passed including blocked compile with invalid profile returnsINPUT2 and supported counterpart returnsENVIRONMENT4; no real keys/providers"
   },
   "capacityHold": {
-    "status": "one-owned-heavy-measurement-running",
+    "status": "heavy-gates-held",
     "fiveMinuteThreshold": 40,
     "lastObservedLoad": [
-      62.20361328125,
-      72.22119140625,
-      57.5849609375
+      62.23681640625,
+      55.27490234375,
+      52.560546875
     ],
-    "heavyOwnedExecSession": 49885,
-    "scope": "Pipeline observation started after verified5-minute37.94<40; no concurrent heavy build/gate. No unrelated-process signals."
+    "heavyOwnedExecSession": null,
+    "scope": "Pipeline session49885 terminal and owned group cleaned up. New heavy starts only after immediate5-minute<40 preflight; no unrelated signals."
   },
   "sdkSignalReview": {
     "verdict": "REVISE",
@@ -702,7 +703,19 @@
       "scope": "Source/mock only; no actual pipeline measurement or measured performance claim."
     },
     "completionContract": "Both version2 metric streams are provisional, terminalcomplete0/provisional1/completionAuthoritycli. Same invocation fixed CLI complete:true/code COMPLETE and exit0 only after all cleanup is authoritative. Prior v1 complete1 wrapper must not interpret this new contract.",
-    "next": "Comparable fresh all-three strict preprod180/210+10 read-only measurement after controller wrapper review and capacity preflight. Queue flow/timing only; allocation cause remains unknown."
+    "next": "Comparable fresh all-three strict preprod180/210+10 read-only measurement after controller wrapper review and capacity preflight. Queue flow/timing only; allocation cause remains unknown.",
+    "actualMeasurement": {
+      "status": "incomplete",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-qualification.json",
+      "rawObservationSha256": "4fda2e6f094afe385d80de9afb27d095ca95ab79ed989af9ffeff704f7342897",
+      "baseRows": 104,
+      "pipelineRows": 72,
+      "samplesPerStream": 70,
+      "heapPeakBytes": 1138531352,
+      "analysisAgent": "/root/review_wallet_pipeline_measurement",
+      "analysisPin": "84d42b10e",
+      "scope": "Incoming-minus-decoded count increases in both lanes; allocation ownership and exact queue occupancy remain unmeasured. No optimization claim."
+    }
   },
   "checklistAudit4": {
     "sourcePin": "7d9b60b32",
@@ -729,7 +742,7 @@
     "sha256": "2282716716b98e49e47f9524a19638711a4cffedae85a0ac34fff4876712844c"
   },
   "walletPipelineControllerWrapper": {
-    "status": "accepted-measurement-in-progress",
+    "status": "actual-observation-published-wallet-incomplete",
     "publicSource": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py",
     "reviewAgent": "/root/review_pipeline_measurement_wrapper",
     "pureProbes": "RED2/8 typecoercion failures; corrected GREEN14/14. Private source/reference only, no SDK/network.",
@@ -740,10 +753,18 @@
     "nextCommand": "env -i PATH=\"$PATH\" timeout --kill-after=10s 240 python3 -B /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py --execute",
     "controllerEmergencyCapSeconds": 240,
     "capMeaning": "Make retains210+10 and operation180. Additional controller emergency bound covers output parsing/publication and owned cleanup; it does not extend the wallet deadline.",
-    "ownedExecSession": 49885,
+    "ownedExecSession": null,
     "ownedGroup": 26428,
     "startFiveMinuteLoad": 37.94,
-    "executionSourceHead": "c0c28027a"
+    "executionSourceHead": "c0c28027a",
+    "terminalExecSession": 49885,
+    "makeExitCode": 2,
+    "elapsedSeconds": 215.103,
+    "complete": false,
+    "ownedGroupAbsent": true,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-qualification.json",
+    "recordSha256": "a15372b81c6a44b255702aaaeb0a5c79db7d39912118de99c01c7908893c9e4f",
+    "next": "Independent numeric interpretation running; no performance fix or remeasurement yet."
   },
   "currentDevnet": {
     "status": "not-started-capacity-hold",
@@ -754,8 +775,8 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 37.94,
-    "heavyRunning": true,
+    "latestFiveMinuteLoad": 55.27490234375,
+    "heavyRunning": false,
     "nextHeavy": "After terminal pipeline observation and capacity preflight: captured678/a83 native compiler, fresh installed prerequisite/live chain and remaining source/mock/compatibility gates serially.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
@@ -783,12 +804,14 @@
     "finding": "Guard initiallyrejects legitimate unrelatedadditionalstanzas. Lossprotection and restoration sound.",
     "revision": "2f6171895b3f14e2c39e785b75dfe2944ebfe62e",
     "revisionAuthorEvidence": "14 sourceguardsGREEN under30+5;6existingmethods/76pins/Dune/175filesunchanged. No fullfamily gate.",
-    "freshReviewAgent": "/root/review_adabasic_registration_final",
-    "freshReviewStatus": "REVISE at2f617 for quoted protected-name duplicate bypass; restoration/additive policy separately accepted.",
+    "freshReviewAgent": "/root/review_adabasic_registration_quoted",
+    "freshReviewStatus": "Fresh independent review running atd394a35ef; guard integration awaits ACCEPT.",
     "makeGlue": "02eb71375 sourceonlydiscovery; root test/test-adabasic prerequisites. DryrunPASS; actualinvokeafterindependentACCEPT.",
     "freshReviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-2.json",
     "freshReviewSha256": "a05aca4010fa9ba81dea86d337bcf429c8de5b99d524b1126068f6f27db558a8",
     "quotedNameWorkOrder": "lode/midnight-product-work-orders/H-adabasic-registration-quoted-names-revise.json",
-    "quotedNameRepairAgent": "/root/fix_adabasic_registration_preservation"
+    "quotedNameRepairAgent": "/root/fix_adabasic_registration_preservation",
+    "quotedNameRevision": "d394a35ef3234ba8939a160f0a4fa4927f3b28f0",
+    "quotedNameAuthorEvidence": "24methodsGREEN,14oldmethods/classes and76pins/Dune855/175filesunchanged;276quoted+276escapedduplicatecontrols,76deletion+76exactduplicates,69changedbare+131mutations. Source-only."
   }
 }

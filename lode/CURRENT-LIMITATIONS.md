@@ -33,9 +33,13 @@ numeric samples but ends without completion. It records no native OOM
 signature and does not establish allocation ownership or cause. No
 public-network transaction was submitted in these runs. Default-off pipeline
 instrumentation now has fresh independent acceptance, 49 Node source/mock
-tests and 13 Make guards. Its actual read-only measurement is now running
-with the default heap and existing 180-second operation limit. Any performance
-fix remains pending. The full 81-method acceptance suite is still unrun.
+tests and 13 Make guards. Its actual read-only measurement retained 176 valid
+numeric records and 70 paired samples. Wallet sync remained incomplete, with
+Make exit 2 after 215.103 seconds, no native OOM signature and owned processes
+cleaned up. Receive counts exceeded decode counts in both instrumented lanes;
+exact queue occupancy and allocation ownership remain unmeasured. Independent
+interpretation and any performance fix remain pending. The full 81-method
+acceptance suite is still unrun.
 
 The publication and approved PID fixture corrections have scoped independent
 acceptance. The four-step walkthrough passes fresh review and 17 static

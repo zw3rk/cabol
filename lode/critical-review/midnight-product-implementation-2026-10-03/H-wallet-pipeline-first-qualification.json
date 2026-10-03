@@ -115,5 +115,7 @@
       "bytes": 112417
     }
   ],
-  "scope": "Read-only fresh preprod synchronization. Private native stderr, wallet material and profiles are excluded. Measured incoming-minus-decoded input counts are not exact queue occupancy or allocation ownership. No performance fix or remeasurement has occurred."
+  "scope": "Read-only fresh preprod synchronization. Private native stderr, wallet material and profiles are excluded. Measured incoming-minus-decoded input counts are not exact queue occupancy or allocation ownership. No performance fix or remeasurement has occurred.",
+  "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 240 python3 -B /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py --execute",
+  "internalCommand": "make --no-print-directory -j1 midnight-wallet-sync-metrics"
 }
