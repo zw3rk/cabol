@@ -53,6 +53,15 @@ Commits on `family/vp-gap01`:
 - `546713ee0` gap-closure(vp): pascard value/token predicate family (5 forms)
 - `575133ff8` gap-closure(vp): seal value_predicates as a private module
 
+Round-2 (review-fix) commits on the same branch:
+
+- `098170f9b` gap-closure(vp, r2): F-1 — declared purpose refuses located on
+  the value route
+- `548fa53d7` gap-closure(vp, r2): F-3 — negative-bound guard on the two
+  existence legs
+- `9df81e503` gap-closure(vp, r2): F-2 — a second cs-identical Value entry
+  rejects
+
 ## 2. Semantics table
 
 Value walks decode the real Plutus V3 ledger shapes (mirroring
@@ -62,28 +71,45 @@ mint=4; TxInInfo = Constr 0 [TxOutRef, TxOut]; TxOut = Constr 0
 [Address, Value, …]; Address = Constr 0 [Credential, …]; Credential =
 Constr 0 [PubKeyHash] | Constr 1 [ScriptHash]; Value = Map CurrencySymbol
 (Map TokenName Integer); Ada = ("", ""). Programs ride the S-02 Spending
-purpose gate (canonical route is Spending-only — the PASC-P5-E013 law
-stands; a non-Spending purpose refuses located).
+purpose gate; the EFFECTIVE purpose is source-wins (round-2 F-1): the
+program's own `purpose` declaration wins over any caller override, and a
+program that declares none defaults to Spending — exactly
+`admit_canonical_typed`. A non-Spending effective purpose refuses located
+(PASC-P5-E013) at check and compile — so a source-declared `purpose
+minting` with value predicates refuses instead of silently compiling a
+Spending-gated residual (the canonical route is Spending-only; the
+PASC-P5-E013 law stands).
 
 | Form | Argument types | Return | Lowering (one sentence) | Absent / malformed |
 |---|---|---|---|---|
-| `OutputPaysAssetAtLeast` | party: bytes op; cs, tn: bytes ops; n: int op | require guard (Bool) | `fix` loop over TxInfo.outputs; per output: TxOut/Address tag checks, credential bytes (PubKey tag 0 OR Script tag 1) equal `party`, then the Value-map lookup qty ≥ n short-circuits to the next leg | absent asset = 0 for that output; non-Constr shapes / non-Map Value / non-bytes key / non-int qty error the UPLC builtin (fail closed); WRONG tags reject before projection |
-| `AssetPaidToAtLeast` | same, bound: int op | require guard | same walk threaded with (sum, seen-list): sums qty over party-matching outputs, skipping `PEqualsData`-identical serialized outputs (the backend's documented Set semantics for the same-class lovelace walk), then `bound ≤ sum` | absent = 0 (bound 0 accepts); duplicate matching entries in ONE Value map reject (backend mint-walk law); negative datum bound rejects at run time (`PLt` guard), negative literal bound refuses at check time (PASC-P5-E009) |
-| `OutputPaysLovelaceAtLeast` | party: bytes op; n: int op | require guard | the existence walk with the asset pair ("", "") | absent lovelace = 0; malformed as above |
-| `MintsAssetAtLeast` | cs, tn: bytes ops; bound: int op | require guard | projects TxInfo field 4 and applies the shared Value-map lookup, then `bound ≤ qty` | absent entry = 0; malformed mint Value fails closed; duplicate matching entries reject |
+| `OutputPaysAssetAtLeast` | party: bytes op; cs, tn: bytes ops; n: int op | require guard (Bool) | `fix` loop over TxInfo.outputs; per output: TxOut/Address tag checks, credential bytes (PubKey tag 0 OR Script tag 1) equal `party`, then the Value-map lookup qty ≥ n short-circuits to the next leg; the negative-bound guard is hoisted before the walk (round-2 F-3) | absent asset = 0 for that output; non-Constr shapes / non-Map Value / non-bytes key / non-int qty error the UPLC builtin (fail closed); WRONG tags reject before projection; a negative live (datum) quantity rejects before the walk |
+| `AssetPaidToAtLeast` | same, bound: int op | require guard | same walk threaded with (sum, seen-list): sums qty over party-matching outputs, skipping `PEqualsData`-identical serialized outputs (the backend's documented Set semantics for the same-class lovelace walk), then `bound ≤ sum` | absent = 0 (bound 0 accepts); duplicate matching entries reject at both map levels (a second matching token within one token map; a second cs-identical symbol entry — the backend mint-walk law, round-2 F-2); negative datum bound rejects at run time (`PLt` guard), negative literal bound refuses at check time (PASC-P5-E009) |
+| `OutputPaysLovelaceAtLeast` | party: bytes op; n: int op | require guard | the existence walk with the asset pair ("", ""); same hoisted negative-bound guard (round-2 F-3) | absent lovelace = 0; malformed as above; a negative live (datum) quantity rejects before the walk |
+| `MintsAssetAtLeast` | cs, tn: bytes ops; bound: int op | require guard | projects TxInfo field 4 and applies the shared Value-map lookup, then `bound ≤ qty` | absent entry = 0; malformed mint Value fails closed; duplicate matching entries reject at both map levels (round-2 F-2) |
 | `SpendsAssetAtLeast` | cs, tn: bytes ops; bound: int op | require guard | `fix` loop over TxInfo.inputs (field 0); per TxInInfo (Constr 0 [TxOutRef, TxOut]): dedup by serialized TxInInfo, then the TxOut's Value-map lookup accumulates the sum, then `bound ≤ sum` | absent = 0; malformed TxInInfo fails closed; no party filter (any input owner counts) |
 
 Operand policy (policy-visible, per WO §Design 4):
 
 - **Absent-as-0**: missing (cs, tn) entries count as quantity 0, so bound 0
-  always accepts and bounds ≤ 0 reject only via the negative-bound guard.
+  always accepts and bounds ≤ 0 reject only via the negative-bound guard —
+  which round 2 applies on every leg (round-1 F-3): the three sum legs at
+  the threshold, the two existence legs hoisted before the walk. Literal
+  negative bounds refuse at check time (PASC-P5-E009); a negative live
+  (datum) bound rejects at run time on every leg.
 - **Reject-on-malformed**: wrong constructor tags (TxOut/Address/TxInInfo
   not Constr 0, Credential tag ∉ {0,1}) reject the leg; non-Constr /
   non-Map / non-bytes / non-Integer payloads error the UPLC builtin — the
   validator fails closed either way.
-- **Duplicate matching (cs, tn) entries** in one Value map reject
-  (ledger-legal Values never have them; mirrors the backend's "a second
-  entry for our own policy is rejected rather than merged").
+- **Duplicates reject at both map levels** (round-2 F-2): a second
+  matching token name within one token map, and a second symbol entry
+  identical to the queried symbol, reject the leg — the backend mint-walk
+  law ("a second entry for our own policy is rejected rather than
+  merged"; `Residual_sc_fragment.ml`: "reject it rather than letting the
+  first match stand"). Reachable only with hand-forged Value Data
+  (ledger-legal Values have unique map keys); round 1 scanned only the
+  FIRST cs-identical entry, so the round-1 report's reject claim
+  overstated the code — the walk now continues after a cs match and
+  rejects the duplicate.
 - **Party matching** is raw byte equality against either credential kind —
   a party may be a key hash (28 B) or a script hash (28 B). Quoted
   party literals must be exactly 56-hex (the `decode_quoted_pkh` law);
@@ -104,9 +130,9 @@ All commands serialized (`-j 1`, `DUNE_CACHE=enabled`, `direnv exec .`),
 run in this worktree during this lane.
 
 - `dune build -j 1` → exit 0 (full project).
-- New suite `test/pascard/test_vp_value_predicates` (9 cases, OUnit,
-  sequential): **OK, 9/9** —
-  `Ran: 9 tests in: 1.60 seconds. OK`.
+- New suite `test/pascard/test_vp_value_predicates` (12 cases after round 2,
+  OUnit, sequential): **OK, 12/12** —
+  `Ran: 12 tests in: 3.26 seconds. OK`.
   Coverage: parse-positive across both canonical shells and all operand
   spellings (teaching idents, quoted hex incl. empty token name,
   `Datum.<field>`, composite two-leg program, `purpose spending` shell);
@@ -122,14 +148,53 @@ run in this worktree during this lane.
   odd / hex-shaped operands at `file:8`, PASC-P5-E009 negative bound,
   PASC-P5-E025 case placement at `file:11` and legacy-mixing at `file:8`);
   FC05 vault additivity (still compiles).
-- `dune test -j 1 ./test/pascard --force` → exit 1 with **exactly the same
-  three failures as the base commit**, verified by re-running the suite at
-  `0de2afb39` in a scratch worktree: `flagship-envelope:5`,
+- Round-2 review-fix tests (three new cases): **declared purpose
+  source-wins** — a shell-2 program declaring `purpose minting` with a
+  value predicate refuses with a located PASC-P5-E013 (primary at the
+  program keyword, line 1) and compiles no artifacts; the same shape
+  declaring `purpose spending` admits and evaluates (F-1). **Duplicate
+  Value entries reject at both map levels** — hand-forged
+  `[(cs,{(tn,5)}), (cs,{(tn,7)})]` mint with bound 5 rejects (round 1
+  accepted 5), duplicate tn within one map rejects, single entries 5/7
+  accept, an unrelated second policy is skipped, and the same law holds on
+  the output route (F-2). **Existence legs negative datum bound** —
+  `OutputPaysAssetAtLeast(…, Datum.minimum)` rejects at minimum −5 with the
+  output carrying the asset (positive minimums 5/11 keep the existence
+  semantics); the lovelace twin rejects at −5 too (F-3).
+- Non-vacuity check (round-2 evidence): the three new tests were run
+  against the ROUND-1 tree (`git worktree add --detach` at the pre-fix
+  commit `edbcb88bd`, round-1 `value_predicates.ml` + the new test file):
+  `FAILED: Cases: 12 Tried: 12 … Failures: 3` — exactly the three new
+  cases, with `second cs-identical entry rejects: expected failure; got
+  Success(unit)`, `datum minimum -5 rejects: expected failure; got
+  Success(unit)`, and `declared minting purpose refuses located: expected
+  PASC-P5-E013; got [BE-UPLC-STRUCT-W warnings]` (the silently compiled
+  Spending-gated residual the review's probe saw). Scratch worktree
+  removed afterwards.
+- Round-2 gate re-run (this worktree, after the review-fix commits):
+  `dune build -j 1` → exit 0; `dune test -j 1 ./test/pascard --force` →
+  exit 1 with `Ran:`-lines 56 suites, 53 OK, 3 FAILED — the identical
+  three pre-existing failures (`flagship-envelope:5:native artifact and
+  sizes`, `threshold-v2:15:v2 size and cost envelopes`,
+  `pascard-pc03-installed-api:0:Lower and Pascard CMI digests match
+  approved PC-03`); the VP suite runs 12/12 OK inside it. Fixture pins
+  re-hashed: all five digests byte-identical to §4; all five route exits
+  still 1 with the recorded baseline diagnostics (`PASC-E2001` at
+  `:2:5`, `[ABAS-E2101]`, karda syntax 1:1, `CLOG-LC2-E-PARSE`). The
+  round-1 FULL-project `dune test -j 1 --force` record below was NOT
+  re-run this round (the round-2 brief scopes the gates to the serialized
+  build, the language-scoped suite, the fixture pins, and the
+  ruling-specific tests; the round-1 full run plus its at-base
+  verification remains the standing evidence that no full-tree failure
+  is attributable to this lane).
+- `dune test -j 1 ./test/pascard --force` (round 1) → exit 1 with **exactly
+  the same three failures as the base commit**, verified by re-running the
+  suite at `0de2afb39` in a scratch worktree: `flagship-envelope:5`,
   `pascard-pc03-installed-api:0` (approved CMI digest pins),
   `threshold-v2:15` (size envelopes). OK-count: 53 suites green on my
   branch vs 52 at base (the +1 is the new VP suite). Zero new failures.
-- Full `dune test -j 1 --force` (whole project) → 338 suites OK; every
-  failing case was re-run at base and fails there too, or is
+- Full `dune test -j 1 --force` (whole project, round 1) → 338 suites OK;
+  every failing case was re-run at base and fails there too, or is
   contention-flaky and passes isolated on my branch: backend
   `constant provenance` / `CPS producer seams` (fail at base),
   adabasic `a4g-fc05-residual` incl. `:12:source map references` (fails at
@@ -235,17 +300,40 @@ have rejected on shape grounds.
    `output_file`); the test asserts a non-empty Source Map v3 ships with
    the residual. Per-predicate spans are exact; inner generated binders
    attribute to the enclosing require line.
-6. **Menhir route (PAS-17 shells 3/4) not extended**: the script-record
-   grammar (`parser.mly`) does not accept the new spellings; corpus
-   artifacts on shells 3/4 keep their existing surface. Extending that
-   route requires the same backend fragment seam (its plans lower through
-   `Residual_sc_fragment`), so it is out of this lane's reach and recorded
-   rather than half-wired. Shells 1/2 are the route-register shells the
-   corpus campaign translates to (PAS-17).
+6. **Menhir route (PAS-17 shells 3/4) not extended — controller ruling
+   (round-2 F-4): route-landing (Q-R) scope, disclosed limitation, no code
+   change.** The script-record grammar (`parser.mly`) does not accept the
+   new spellings; corpus artifacts on shells 3/4 keep rejecting them
+   (additive: a previously rejected program stays rejected). Controller
+   ruling 2026-10-03: shells 3/4 support for the predicate family lands
+   with the route-landing (Q-R) work — which also needs the backend
+   fragment seam those plans lower through — not in this lane. Shells 1/2
+   are the route-register shells the corpus campaign translates to
+   (PAS-17).
 7. Datum byte operands are typed `PaymentKeyHash` in the declared record
    (the only evidenced byte field type on this surface, PAS-04); a 28-byte
    currency symbol reads naturally as a `Datum.<field>`, token names
    longer than 28 bytes must be literals.
+8. **Round-2 review dispositions** (dossier
+   `lode/critical-review/gap-closure-w1/vp/REVIEW.md`, verdict REVISE):
+   - **F-1 (blocking) — fixed** (`098170f9b`): the value route computes
+     the effective purpose source-wins (mirroring
+     `Canonical_v2.admit_canonical_typed`) and refuses a non-Spending
+     effective purpose located (PASC-P5-E013) at check and compile; the
+     missing located-diagnostic test is added and was verified to fail on
+     the round-1 tree. No substrate/ACL-exception change was needed.
+   - **F-2 — fixed** (`9df81e503`): the reject option, aligned with the
+     backend law the report cites — the walk continues after a cs match
+     and a second cs-identical symbol entry rejects (plus the pre-existing
+     within-map duplicate rejection, now actually exercised by a test);
+     report/comments restated to the implemented law.
+   - **F-3 — fixed** (`548fa53d7`): the extend option — `guard_non_negative`
+     now wraps the two existence legs (hoisted before the walk); report
+     updated to say the guard applies on every leg.
+   - **F-4 — recorded, no code change** (item 6 above): controller ruling
+     puts shells 3/4 support in route-landing (Q-R) scope; the report's
+     §2 semantics-table purpose line the finding contradicted is
+     rewritten (source-wins effective purpose, refuses located).
 
 ## 7. REGISTER PROPOSAL
 
@@ -284,7 +372,9 @@ count once); `OutputPaysLovelaceAtLeast` = lovelace-only existence twin
 (Ada is ("", "")); `MintsAssetAtLeast` = the TxInfo mint field;
 `SpendsAssetAtLeast` = across spent inputs. Party matches a PubKey or
 Script credential by raw bytes. Absent asset = 0; malformed ledger shapes
-fail closed; duplicate matching map entries reject.
+fail closed; duplicate matching map entries reject (either map level).
+The guards are Spending-only: a program declaring another purpose refuses
+(PASC-P5-E013).
 
 **DON'T** — no value expressions or arithmetic (`Value.Singleton(…) + …`,
 `mint = expected`, PAS-15(12)); no other comparison direction (`<`, `=`,
