@@ -669,14 +669,18 @@
     "fixHandoff": "lode/midnight-product-work-orders/H-wallet-pipeline-revise-result.json",
     "fixVerification": "Author RED0/5, GREEN49/49 Node and13/13 unchanged Make guards. Existing44Node/13Make byte-identical. Source/mock scope only; no actual pipeline measurement.",
     "freshReview": {
-      "status": "running",
+      "status": "independent-ACCEPT",
       "agent": "/root/review_wallet_pipeline_fixed",
       "pin": "625ee7b7d6ca28ff12b461dbdcd9381ed760344b",
       "requestedModel": "gpt-6-astra",
       "reasoning": "xhigh",
-      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-2.json"
+      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-2.json",
+      "sha256": "12687c54a4577a6c8acec6c4b8d5f761b5d3d42aeb5f6e8c57b63312daca1f83",
+      "tests": "49/49 Node +13/13 Make;14 source/load guards,12 finalization cases,224 completecallback order comparisons,18 epoch cases",
+      "scope": "Source/mock only; no actual pipeline measurement or measured performance claim."
     },
-    "completionContract": "Both version2 metric streams are provisional, terminalcomplete0/provisional1/completionAuthoritycli. Same invocation fixed CLI complete:true/code COMPLETE and exit0 only after all cleanup is authoritative. Prior v1 complete1 wrapper must not interpret this new contract."
+    "completionContract": "Both version2 metric streams are provisional, terminalcomplete0/provisional1/completionAuthoritycli. Same invocation fixed CLI complete:true/code COMPLETE and exit0 only after all cleanup is authoritative. Prior v1 complete1 wrapper must not interpret this new contract.",
+    "next": "Comparable fresh all-three strict preprod180/210+10 read-only measurement after controller wrapper review and capacity preflight. Queue flow/timing only; allocation cause remains unknown."
   },
   "checklistAudit4": {
     "sourcePin": "7d9b60b32",
@@ -701,5 +705,17 @@
     "scope": "Real local proof verification for current combined-source compiler. No chain transaction, preprod/mainnet or later source identity qualification.",
     "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-replay-qualification.json",
     "sha256": "2282716716b98e49e47f9524a19638711a4cffedae85a0ac34fff4876712844c"
+  },
+  "walletPipelineControllerWrapper": {
+    "status": "prepared-not-executed",
+    "publicSource": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py",
+    "reviewAgent": "/root/review_pipeline_measurement_wrapper",
+    "pureProbes": "RED2/8 typecoercion failures; corrected GREEN14/14. Private source/reference only, no SDK/network."
+  },
+  "currentDevnet": {
+    "status": "not-started-capacity-hold",
+    "prerequisites": "current12offline+18replay pass at exact09gd",
+    "attempt": "read-only preflight exit75 before commands/files; five-minute load43.41455 >=40",
+    "scope": "No new current installed live qualification. Historical42/5 remains old compiler scope."
   }
 }
