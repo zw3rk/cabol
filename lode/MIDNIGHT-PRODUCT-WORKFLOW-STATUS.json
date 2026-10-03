@@ -6,7 +6,7 @@
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
-  "previousGoalTurn": "progress: final builds, Node146, schema30, walkthrough12, actual outside-checkout12-step compile/check and mandatorySDK6 pass. Fresh review accepts cleanup/SDKpaths but single68 timeout inconclusive and exposes final-newline write publication gap; raw preserved, bounded followup created. Real proof/live/compatibility still pending.",
+  "previousGoalTurn": "progress: final native/compiler/installed/offline12+SDK6 pass. Actual localproof18steps/3proofsPASS after verified setup password-policy correction; historicalfailretained. Publication fix independentlyACCEPT72mocks/36paired expectations. PIDfixturecorrection approvalpending. Isolated devnet serviceshealthy, fundingprobe ongoing, no chain submissions yet. Heavy compatibility/preprod/finalrecipe/all109audit pending.",
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
   "lanes": {
     "A": {
@@ -70,17 +70,17 @@
     }
   },
   "gates": {
-    "unit": "OCaml/CLI/toolchain/lifecycle, schema30, walkthrough12 and configured Node146 pass. Author67 and Make6 pass. Fresh68 single attempt timed out185.073s after41completed; unknown timing cause. Cleanup/SDKpath scoped acceptance; publication defect remains.",
-    "install": "final native/compiler builds, installed11+singleton/poll and actual outside offline12steps +mandatorySDK6 pass; publication error path source blocker remains",
-    "replay": "not-run",
+    "unit": "OCaml/CLI/toolchain/lifecycle, schema30, walkthrough12, Node146, Make6 pass. Fresh full72 once PASS159.476s under unchanged180+5; historical failed72 remainsfailed and older68timeoutinconclusive. Independent publication36 expectations PASS.",
+    "install": "final native/compiler builds, installed11+singleton/poll, actual outside offline12 and mandatorySDK6 pass; publication source fix independently accepted",
+    "replay": "actual local prover board POST/CLEAR and scalar scenarios pass; all18steps, no transactions",
     "devnet": "not-run",
     "preprod": "not-run",
     "mainnet": "not-run"
   },
   "next": [
-    "bounded publication writer ownership fix GATES-FINAL-02 with paired failure/normal controls then fresh independent review",
-    "real local prover scenarios then isolated devnet, funding-first preprod and heavy compatibility gates serially below load40",
-    "actual focused compatibility and strong legacy gates; four-step walkthrough replacement after installed/live qualification; exact109 final audit and integrate without push"
+    "approved test-fixture producer correction if user approves; preserve all assertions and deadlines with paired publication controls",
+    "isolated devnet funding and42stepcycle; preprod offline/replay, funding-first preprodcycle; heavy compatibility/legacy gates sequential belowload40",
+    "qualified four-step WALKTHROUGH recipe then staticQA; exact109 final audit and controller integration withoutpush"
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -342,7 +342,7 @@
     "fullSuite": "Single68 attempt incomplete at unchanged180+5s outer, -9 after185.073167s; 41completed. Timing cause unknown.",
     "independent": "21/21 standard signal probes pass,4callback-error controls,2literal/symlink Make controls,outer normal/timeout pass;33captured groups all absent",
     "failure": "Final-newline ENOSPC after complete json.dump leaves valid pass on no-signal and TERM/INT directrun/main failure; published flag false skips cleanup",
-    "status": "raw preserved before edits; bounded author active in new worktree"
+    "status": "GATES-FINAL-02 fixed and independentlyACCEPT at97be4861e; original full68 timeout remainsinconclusive"
   },
   "installedOffline": {
     "status": "pass-normal-execution",
@@ -366,5 +366,72 @@
     "exitCode": 0,
     "tests": "6passed0failed0skipped, checked actual board/scalar bundles first",
     "limits": "Actual SDK composition only; no wallet/proof/submission."
+  },
+  "realReplay": {
+    "sourcePin": "97be4861e",
+    "status": "pass",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-replay-devnet-second-pass.json",
+    "steps": 18,
+    "elapsedSeconds": 53.73,
+    "proofs": [
+      {
+        "circuits": [
+          "clear_message",
+          "post_message"
+        ],
+        "evidenceRef": "83245b21-c2af-4bf0-8f47-3a9a74b37616",
+        "family": "board",
+        "packageDigest": "5745a69fd7d6b53bc8f94b2b4f3cea34f10ffbfce45845e7cd49a78921eea8ea",
+        "proofCount": 2,
+        "proofVerified": true,
+        "scenarioCount": 1
+      },
+      {
+        "circuits": [
+          "set_counter"
+        ],
+        "evidenceRef": "42212b8e-f10d-4534-989a-839d274525fc",
+        "family": "scalar",
+        "packageDigest": "31909b87e4664bb78c9ff027a4e7bfac640f3a3fee6ac9486dbf8407e0ef1bea",
+        "proofCount": 1,
+        "proofVerified": true,
+        "scenarioCount": 1
+      }
+    ],
+    "transactions": 0,
+    "limits": "Real local proof verification only; no chain outcome."
+  },
+  "acceptancePasswordCorrection": {
+    "evidence": "First replay failed vacantCLEAR exit4 before providers/witnesses/proving. Safe fixed phase classifier verified official SDK password-character-class-policy. Task-owned outside password references replaced privately using standard secure randomness; encrypted auth/providers/witness/session PASS, vacantprepareREJECT. No runtime bug inferred.",
+    "failureRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-replay-devnet-first-fail.json",
+    "privateValuesLogged": false
+  },
+  "publicationFix": {
+    "source": "f1484b495",
+    "handoff": "97be4861e",
+    "status": "independent-ACCEPT",
+    "tests": "new18casesPASS; author full72 FAILED71+1existingfixtureerror, unchanged affected6subcasesPASS. Raw preserved, no protected edits.",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1.json",
+    "sha256": "a5a52f774ee45a867f7c655a9cd58e733634c139bc9d52560adedaa34b88df68",
+    "independent": "72/72PASS159.476s one attempt unchanged180+5;36paired expectationsPASS;32capturedgroupsabsent"
+  },
+  "pidFixtureCorrection": {
+    "finding": "PUBLICATION-REVIEW-FIXTURE-01",
+    "status": "user-approval-pending",
+    "file": "test/midnight_product/acceptance/test_driver_signals.py:68",
+    "proposal": "write owned.tmp, close it, rename to owned; every assertion/deadline unchanged",
+    "evidence": "deterministic producer-open pause causes unchanged existence reader and teardown int(read_text) ValueError empty; atomicallypublished controlparses; no testedityet"
+  },
+  "ownedServices": {
+    "containers": [
+      "cabol-product-20261003-proof-server",
+      "cabol-product-20261003-node",
+      "cabol-product-20261003-indexer"
+    ],
+    "status": "allhealthy",
+    "proverImageId": "sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab",
+    "ports": "loopbackonly6301/9945/8089",
+    "noDownloads": true,
+    "cleanup": "ownedservicesstop/remove at closeout; do not affectothers"
   }
 }

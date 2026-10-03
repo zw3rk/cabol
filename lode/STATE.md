@@ -64,7 +64,8 @@
 
 The product workflow is being assembled on
 `midnight/product-controller-20261003`; the installed build and offline
-compile/check gates pass. Real-proof and live-chain acceptance remain open. The detailed current record is
+compile/check gates pass. Real local proofs also pass for the board and scalar
+contracts. Live-chain acceptance remains open. The detailed current record is
 `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json`. Earlier spike receipts below
 retain their original scope and names.
 
@@ -83,8 +84,8 @@ dependency builds resume only under the recorded host-load threshold. The final
 runtime and compiler now pass their bounded Nix builds. Installed runtime tests
 pass 11/11, plus the SDK singleton and polling cleanup smoke check. The
 outside-checkout compile/check gate now passes all 12 steps and the mandatory
-six-test SDK composition gate passes without skips. Proof and live gates
-remain pending. Mainnet remains unqualified
+six-test SDK composition gate passes without skips. The explicit local proof
+gate passes all 18 steps and verifies three proofs. Live gates remain pending. Mainnet remains unqualified
 and the product profile rejects it.
 
 The six shared schema example families passed independent review (30 tests,
@@ -143,8 +144,17 @@ qualify proof or chain acceptance. The installed outside-checkout board/scalar
 compile/check gate separately passes all 12 steps in 121.475 seconds, including
 rebuild, relocation, tamper rejection and preservation after failed compilation.
 Its normal run had no interruption or write error; GATES-FINAL-02 remains a
-source release blocker. The actual SDK composition gate passes 6/6 with checked
-installed bundles and no wallet, proof or submission. A third
+source defect now has an independently accepted fix at `97be4861e`. The fresh
+72-test suite passes once in 159.476 seconds under the unchanged deadline;
+36 independent paired publication expectations also pass. The earlier failed
+72-test run remains preserved. An existing PID-file publication race is verified
+separately; its exact test-only correction awaits user approval.
+The actual SDK composition gate passes 6/6 with checked
+installed bundles and no wallet, proof or submission. The first real proof run
+stopped because the task-owned acceptance password failed the SDK character-class
+policy. The corrected environment passes encrypted authentication, and the
+second report verifies board POST/CLEAR and scalar SET-COUNTER proofs in 53.73
+seconds, with no transactions. Both reports retain their exact outcomes. A third
 exact 109-item audit at `20c27a678` records 75 scoped-evidence items, 2 late
 process deviations, 9 pending source reviews, 19 pending execution, 2 deferred
 documentation items, and 2 conditional items. It establishes no new source

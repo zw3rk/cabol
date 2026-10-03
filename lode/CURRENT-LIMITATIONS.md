@@ -7,9 +7,10 @@ on `midnight/product-controller-20261003`. Ordinary compile readiness and
 runtime proof verification are separate; the legacy audit proof gate remains
 unchanged. Offline paired tests and independent runtime source review pass.
 Final default Nix installation, outside-checkout board/scalar compile/check,
-and all six SDK composition checks pass. Fresh proofs and devnet/preprod
-product cycles remain open. A report-publication write-error defect remains
-a source release blocker; a bounded fix and fresh review are in progress. Mainnet is unqualified and rejected by the
+and all six SDK composition checks pass. Three fresh local proofs pass through the installed CLI, with post-proof
+bundle checks. Devnet/preprod product cycles remain open. The report-publication
+write-error fix passes independent review and all 72 mocks; a separately verified
+PID-file test-fixture correction awaits user approval. Mainnet is unqualified and rejected by the
 supported profiles. See `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` for exact
 evidence and pending gates. The dated spike records below do not qualify the
 new installed commands.

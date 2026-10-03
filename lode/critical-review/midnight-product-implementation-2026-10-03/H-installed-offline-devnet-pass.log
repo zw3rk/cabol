@@ -1,0 +1,56 @@
+✔ checked snapshot loads outside checkout and supports relocated checked descriptor (1573.176291ms)
+✔ tamper, descriptor mismatch, traversal and internal symlink fail before import (1563.396542ms)
+✔ bound proving assets retain verified bytes after mutation and return isolated copies (693.351625ms)
+✔ strict wire parser accepts scalar types and rejects malformed/duplicate/unknown shapes (412.173417ms)
+✔ UUID utility works outside checkout without SDK or state/profile (2393.043792ms)
+✔ operation and scalar kind are exact strings before operation-specific checks (13.837875ms)
+✔ malformed request emits exactly one redacted result (967.568125ms)
+✔ invalid UTF-8 is an input error (631.429417ms)
+✔ expired deadline runs before providers or imports (1293.528084ms)
+✔ one-shot flush exits despite live timer; errors redact arbitrary values (2582.56275ms)
+✔ SIGTERM while input is open terminates only owned child (1153.149584ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11423.89275
+Installed singleton runtime and pinned SDK HTTP polling cleanup: PASS
+acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile running
+acceptance: board-compile running
+acceptance: board-compile running
+acceptance: board-compile running
+acceptance: board-compile running
+acceptance: board-compile running
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile running
+acceptance: board-recompile running
+acceptance: board-recompile running
+acceptance: board-recompile running
+acceptance: board-recompile running
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: scalar-tamper started
+acceptance: scalar-tamper passed
+acceptance: pass
