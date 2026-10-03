@@ -247,6 +247,7 @@ def hypothesis(streams, disturbed):
             require(all(row['lanes'][0 if index == 0 else 2]['reset'] == 0
                         for row in samples['base']))
             totals = []
+            timed_calls = []
             epoch = None
             for p, a, r in zip(samples['pipeline'], samples['apply'], samples['replay']):
                 p, a, r = p['lanes'][index], a['lanes'][index], r['lanes'][index]
@@ -275,10 +276,15 @@ def hypothesis(streams, disturbed):
                     numeric(value)
                 require(r['replayTotalMs'] <= a['helperTotalMs'] <= p['applyTotalMs'])
                 totals.append((*counts, p['applyTotalMs'], a['helperTotalMs'], r['replayTotalMs']))
-            for first, last in zip(totals, totals[1:]):
+                timed_calls.append((p['applyCalls'], a['helperCalls'], r['replayCalls']))
+            for first, last, first_calls, last_calls in zip(totals, totals[1:], timed_calls, timed_calls[1:]):
                 require(all(left <= right for left, right in zip(first, last)))
                 pipeline_ms, helper_ms, replay_ms = [right - left for left, right in zip(first[-3:], last[-3:])]
                 require(0 <= replay_ms <= helper_ms <= pipeline_ms)
+                # Each producer records completed calls and elapsed time together.
+                # Outer calls include empty/progress batches; zero-time work is valid.
+                require(all(after > before or elapsed == 0 for before, after, elapsed in
+                            zip(first_calls, last_calls, (pipeline_ms, helper_ms, replay_ms))))
             # Index zero is the replay batch count; each adjacent interval above
             # must be valid before the full-window elapsed share can be used.
             count = totals[-1][0] - totals[0][0]
