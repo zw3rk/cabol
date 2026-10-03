@@ -6,6 +6,17 @@ branch point `ac04a625e` (the W1 wave-complete merge). Work order:
 `work-orders/WO-I-A.md`; common laws: `work-orders/COMMON-LAWS.md`
 (binding).
 
+**Round 2 (2026-10-04):** the round-1 review
+(`lode/critical-review/gap-closure-w2/ia/REVIEW.md`, verdict REVISE) found
+one blocking soundness bug — F1: the own-input walk matched ScriptInfo's
+Spending TxOutRef against TxInfo.inputs by output **index only**; the txid
+comparison was computed and discarded. Per the controller rulings this
+round fixes F1 (branch on `id_eq` **and** `idx_eq`), adds the missing
+same-index/different-txid reject tests (F2, ahead-of and replacing the
+true own input), and corrects the semantics table + module header (F3).
+All evidence below was re-run against the fixed tree; the round-1 body is
+otherwise unchanged and still accurate. Dispositions: §6 item 8.
+
 ## 1. Summary
 
 Three typed predicate builtins are now sanctioned in REQUIRE position on
@@ -63,7 +74,12 @@ Commits on `family/ia-gap01`:
    nodes
 3. `775a87556` — gap-closure(ia): residual lowering for own-script identity
    legs + lane test suite
-4. (this commit) — lane report.
+4. `cc22fc928` — gap-closure(ia): lane report (round 1)
+5. `cf33587d1` — gap-closure(ia): own-input walk branches on txid AND index
+   (review F1; includes the F3 module-header correction)
+6. `a73841f09` — gap-closure(ia): same-index/different-txid spoofer reject
+   tests (review F2)
+7. (this commit) — round-2 report revision (review F3, report half).
 
 ## 2. Semantics table
 
@@ -77,7 +93,7 @@ row); a datum-field bound carries the runtime non-negative guard.
 
 | Surface form | Operand types | Return | Lowering (one sentence) | Missing/malformed data |
 |---|---|---|---|---|
-| `OWN_SCRIPT_CREDENTIAL_EQ(c)` | `c`: a `Credential`-typed datum field read (no literal spelling exists — FAM-2/ABA-16) | Boolean (REQUIRE position) | Resolve the own script hash: ScriptInfo Spending tag 1 → field 0 `TxOutRef` (Constr 0 [id bytes, index]) → bounded walk over `TxInfo.inputs` (≤64) matching both components bytewise/numerically → the matched input's Address must carry a Credential with Constr tag 1 whose payload bytes are the own hash; then decode `c` (Constr tag 0 or 1, field count 1, payload = `UnBData` field 0) and `PEqualsByteString` payload vs own payload. | Missing own input, pubkey-tag (tag 0) own input, operand credential tag ∉ {0,1}, wrong arity anywhere on the path: fail closed (reject). Equality is bytewise on the payload only (WO-I-A constraint 3), so a PubKey-tag operand with an equal payload compares equal — asserted by test. |
+| `OWN_SCRIPT_CREDENTIAL_EQ(c)` | `c`: a `Credential`-typed datum field read (no literal spelling exists — FAM-2/ABA-16) | Boolean (REQUIRE position) | Resolve the own script hash: ScriptInfo Spending tag 1 → field 0 `TxOutRef` (Constr 0 [id bytes, index]) → bounded walk over `TxInfo.inputs` (≤64) matching a candidate only when BOTH TxOutRef components hold — bytewise txid AND integer index (a partial match advances past the candidate; fixed in round 2, review F1) → the matched input's Address must carry a Credential with Constr tag 1 whose payload bytes are the own hash; then decode `c` (Constr tag 0 or 1, field count 1, payload = `UnBData` field 0) and `PEqualsByteString` payload vs own payload. | Missing own input, pubkey-tag (tag 0) own input, same-index/different-txid foreign input (never adopted — regression-tested in both placements), operand credential tag ∉ {0,1}, wrong arity anywhere on the path: fail closed (reject). Equality is bytewise on the payload only (WO-I-A constraint 3), so a PubKey-tag operand with an equal payload compares equal — asserted by test. |
 | `OUTPUTS_PAY_ASSET_AT_LEAST_TO_OWN_SCRIPT(p, n, q)` | `p`,`n`: ByteString datum fields; `q`: non-negative Integer datum field or integer literal | Boolean | Resolve own payload as above; bounded outputs walk (≤8): per output, keep only Script-credential (tag 1) addresses whose payload equals the own payload (PubKey-credential outputs skip), find (p,n) in the chain-shaped Value map, sum, `PLte [q; total]`. | Absent asset = 0 (`>= 0` holds, `>= 1` fails); other scripts' outputs skip; malformed TxOut/Address/Credential shapes fail closed; >8 outputs → reject. |
 | `OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT(p, n)` | `p`,`n`: ByteString datum fields | Boolean | Same own-payload matching; presence — the first own-script output carrying quantity ≥ 1 of (p,n) succeeds, exhausted list fails. | As `OUTPUTS_…TO_OWN_SCRIPT`; quantity 0 is not "any". |
 
@@ -90,24 +106,49 @@ they do not compose with the older CONTEXT residual legs (see §6.3).
 ## 3. Test evidence
 
 All runs serialized per the host-load law (`DUNE_CACHE=enabled`,
-`-j 1`, `OUNIT_RUNNER=sequential`).
+`-j 1`, `OUNIT_RUNNER=sequential`), re-run 2026-10-04 against the fixed
+tree (round-2 commits `cf33587d1` + `a73841f09`).
 
 - Build: `DUNE_CACHE=enabled direnv exec . dune build -j 1` → exit 0.
 - Lane suite: `DUNE_CACHE=enabled OUNIT_RUNNER=sequential direnv exec .
   dune exec test/adabasic/test_ia_own_script_identity.exe` →
-  `Ran: 12 tests in: 1.18 seconds. OK` — parse-positive ×3 spellings,
+  `Ran: 13 tests in: 1.94 seconds. OK` — parse-positive ×3 spellings,
   check-positive/route ×3, OWN_SCRIPT_CREDENTIAL_EQ concrete semantics
   (accept on equal script credential, reject on foreign payload, the
   bytewise-payload law via an equal-payload PubKey-tag operand, malformed
   tag rejects), fail-closed paths (missing own input; pubkey-locked own
-  input), presence semantics (own qty≥1, zero-qty, pubkey-output skip,
-  other-script skip), outputs-total semantics (5≥5 / 5≥6, other-script
-  skip, absent-asset bound 0/1), multiple lane-I-A legs composing,
-  lane-I-A + lane-V-A legs composing, located diagnostics ×9 assertions
-  (ABAS-E2262/E2263/E2264/E2265 and reused ABAS-E2255/E2256/E2257/
-  E2261 with exact 1-based line/column), reserved FUNCTION name,
-  mixed-body fail-closed, and the V-A-only Credential-field additive
-  guard.
+  input), **same-index/different-txid spoofer never becomes the own
+  input** (review F2: foreign script-locked input sharing the own output
+  index under a different txid, ahead of AND replacing the true own
+  input, all three predicates, attacker-flavored datum/output — both
+  placements reject; plus the positive counterpart that the honest own
+  input is still matched when the spoofer precedes it), presence
+  semantics (own qty≥1, zero-qty, pubkey-output skip, other-script skip),
+  outputs-total semantics (5≥5 / 5≥6, other-script skip, absent-asset
+  bound 0/1), multiple lane-I-A legs composing, lane-I-A + lane-V-A legs
+  composing, located diagnostics ×9 assertions (ABAS-E2262/E2263/E2264/
+  E2265 and reused ABAS-E2255/E2256/E2257/E2261 with exact 1-based
+  line/column), reserved FUNCTION name, mixed-body fail-closed, and the
+  V-A-only Credential-field additive guard.
+- **F2 regression power demonstrated:** with the round-1 (pre-fix)
+  lowering restored (`git checkout 7de407ba8 --
+  src/adabasic/basic_value_residual.ml`, i.e. the exact tree the review
+  flagged) the same suite fails:
+  `FAILED: Cases: 13 Tried: 13 Errors: 0 Failures: 1 …` with
+  `OWN_SCRIPT_CREDENTIAL_EQ(Self): same-index/different-txid spoofer
+  ahead: expected reject, got success` — the wrong-accept F1 predicted.
+  The fixed file was then restored (`git checkout HEAD -- …`; working
+  tree verified clean).
+- **F1 artifact evidence (fixed tree):** compiling the two identity
+  forms via `dune exec adabasic -- compile <form>.abas -o …` (outputs to
+  /tmp) now (a) emits no unused-binding warning for `own_id_eq` /
+  `own_in_id` / `own_id` — the round-1 dead-code triple; the remaining
+  warnings are exactly the F4 cosmetics (`own_cred_pkh`,
+  `own_presence_pkh`, `own_txout_value_data`) plus unused datum decodes
+  — and (b) the txid comparison survives in the generated UPLC:
+  `grep -o equalsByteString … | wc -l` = 3 on the
+  OWN_SCRIPT_CREDENTIAL_EQ artifact (round 1: 2) and 4 on the
+  OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT artifact (round 1: 3).
 - Sibling adabasic suites: `test_va_value_predicates.exe` → `Ran: 10 tests
   … OK`; `test_ra_select_case_binds.exe` → `Ran: 12 tests … OK`.
 - Adabasic gate: `DUNE_CACHE=enabled OUNIT_RUNNER=sequential direnv exec .
@@ -116,11 +157,14 @@ All runs serialized per the host-load law (`DUNE_CACHE=enabled`,
   `examples/adabasic` compile) → OK.
 - Full workspace suite: `DUNE_CACHE=enabled OUNIT_RUNNER=sequential
   direnv exec . dune test -j 1` → exits 1; the failing set is exactly five
-  suites, **none of them adabasic**, and the same five fail identically at
-  the branch base `ac04a625e` (proven by `git archive ac04a625e` into
-  `/tmp/ia_base`, built there with the same dev shell, and run with the
-  same `dune test -j 1` command; first HEAD run had overlapped other dune
-  builds and was rerun in isolation per the host-load law — same result):
+  suites, **none of them adabasic** (zero adabasic mentions in the run
+  log), and the same five fail identically at the branch base
+  `ac04a625e` (proven by `git archive ac04a625e` into `/tmp/ia_base`,
+  built there with the same dev shell, and run with the same
+  `dune test -j 1` command; first HEAD run had overlapped other dune
+  builds and was rerun in isolation per the host-load law — same result;
+  **re-run 2026-10-04 after the round-2 fix: identical five, identical
+  counts**):
 
   | failing suite | HEAD | base `ac04a625e` | verdict |
   |---|---|---|---|
@@ -149,7 +193,8 @@ other and to the stage-0 pins:
 | `family_vesting_claim.clog` | `a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5` |
 
 Route exits, before and after (identical; the pre-lock rejection baseline
-is unchanged):
+is unchanged; **re-checked 2026-10-04 after the round-2 fix — same five
+digests byte-identical, same five route exits**):
 
 | route | exit before | exit after |
 |---|---|---|
@@ -259,6 +304,32 @@ different lane), and general expression-position Credential values
    identity leg, plus the standard bounded outputs walk per probe. No
    `pluc` measurement was taken (out of scope for this lane; the enrolled
    bounds are the profile the backend already enforces elsewhere).
+8. **Round-2 review dispositions** (dossier
+   `lode/critical-review/gap-closure-w2/ia/REVIEW.md`, controller rulings
+   binding):
+   - **F1 (blocking) — fixed** (`cf33587d1`): `ref_comparisons` now
+     branches on `id_eq` first (`Builder.if_` on the `PEqualsByteString`
+     txid comparison) and descends into the `idx_eq` chain only on match;
+     a same-index/different-txid candidate advances past. Both components
+     must hold.
+   - **F2 (blocking, tied to F1) — fixed** (`a73841f09`): the
+     same-index/different-txid reject case added for all three predicates
+     in both placements (ahead of / replacing the true own input), plus
+     the honest-input positive counterpart. Demonstrated to catch F1:
+     the new case fails on the pre-fix tree (`expected reject, got
+     success`), passes on the fixed tree (§3).
+   - **F3 (minor) — fixed** (`cf33587d1` + this commit): the module
+     header comment now states the both-components law explicitly, and
+     the §2 semantics-table row states the both-must-hold match and the
+     same-index/different-txid failure mode. Round-1 wording elsewhere
+     ("both components") described the intended, now-implemented,
+     behavior.
+   - **F4 (minor) — no action** (per dossier: cosmetic dead-binding
+     warnings for ignored pubkey/value decodes, consistent with the V-A
+     lane's shape). After the F1 fix the round-1 `own_id_eq`/`own_in_id`/
+     `own_id` warnings are gone; the F4 cosmetics remain (§3).
+   - **F5 (minor, pre-existing, disclosed) — no action** (per dossier:
+     `test_adabasic.ml` unwiring predates the lane; §6.5 stands).
 
 ## 7. REGISTER PROPOSAL
 
@@ -280,7 +351,8 @@ across outputs paid to my own script ≥ Bound), and
 `OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT(Policy, TokenName)` (at least one
 output at my own script carrying a nonzero quantity). The own credential
 is resolved from the ScriptContext alone — ScriptInfo's Spending TxOutRef
-matched against the transaction inputs — so the forms are SPENDING-only;
+matched against the transaction inputs (both components must hold:
+bytewise txid AND output index) — so the forms are SPENDING-only;
 the operand of the equality form is a `Credential`-typed datum field read
 (credentials carry no literal spelling, ABA-16/FAM-2), and the probe
 operands follow ABA-25's law. A missing or pubkey-locked own input, a
@@ -312,5 +384,7 @@ Authored 2026-10-03/04 by the lane I-A worker (GLM-5.3-Flash implementation
 agent) from WO-I-A, COMMON-LAWS, the ABA register
 (`corpus-translation-2026-09-17/sections/adabasic.md`), the lane V-A report
 and route (`basic_value_residual.ml`), and the VA exemplar suite
-(`test_va_value_predicates.ml`). All evidence commands were run in this
-worktree as recorded above.
+(`test_va_value_predicates.ml`). Round 2 (2026-10-04) applies the round-1
+review rulings (F1/F2/F3) and re-runs every evidence command in this
+worktree as recorded above; the round-1 review dossier is at
+`lode/critical-review/gap-closure-w2/ia/REVIEW.md`.
