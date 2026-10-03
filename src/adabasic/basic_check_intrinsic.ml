@@ -415,15 +415,19 @@ let check_beneficiary_operand check ~intrinsic ~(type_code : string)
 
 let check_bytestring_operand check ~intrinsic ~(type_code : string)
     (source : Syntax_ast.expr) =
-  match check source with
-  | Error error -> Error error
-  | Ok checked when checked.Core.typ <> Core.ByteString ->
-      error_at source.span type_code
-        (Printf.sprintf
-           "%s argument must be a ByteString datum field (policy and token \
-            names carry no literal spelling on this surface)"
-           intrinsic)
-  | Ok checked -> Ok checked
+  let refuse () =
+    error_at source.span type_code
+      (Printf.sprintf
+         "%s argument must be a ByteString datum field (policy and token \
+          names carry no literal spelling on this surface)" intrinsic)
+  in
+  match source.node with
+  | String _ -> refuse ()
+  | _ -> (
+      match check source with
+      | Error error -> Error error
+      | Ok checked when checked.Core.typ <> Core.ByteString -> refuse ()
+      | Ok checked -> Ok checked)
 
 let check_integer_bound_operand check ~intrinsic ~(type_code : string)
     (source : Syntax_ast.expr) =
