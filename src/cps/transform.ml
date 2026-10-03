@@ -2755,6 +2755,24 @@ and tx_valid_to ctx call =
         "tx-valid-to takes no USING params and requires a \
          RETURNING variable")
 
+(** [validate-time-at-or-before bound] — the inclusive upper-bound
+    fence (T-C gap-closure 2026-10-03, WO-T-C). Accepts iff the tx
+    validity range's effective inclusive upper endpoint is <= the
+    bound; a non-finite (NegInf / PosInf) upper bound fails closed
+    (TError at the statement location). Lowered by
+    [Transform_validate.validate_time_at_or_before_fence]; the parser
+    desugars [VALIDATE TIME-RANGE IS AT OR BEFORE <operand>] into this
+    registry entry because the shared [validate_type] ADT is outside
+    the lane ACL. Exactly one USING param, no RETURNING. *)
+and validate_time_at_or_before ctx call =
+  match call.using_params, call.returning with
+  | [ bound_op ], None ->
+      Transform_validate.validate_time_at_or_before_fence ctx bound_op
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "validate-time-at-or-before takes exactly one USING bound \
+         (POSIX ms) and no RETURNING variable")
+
 (** [value-spent-of-asset policy name] — folds over
     [txInfo.inputs], summing [(policy, name)] amount across every
     spent input's resolved value. Returns the total. Used to gate
@@ -3878,6 +3896,9 @@ and transform_call_stmt ctx call =
     ("value-of-nth-output-asset",   value_of_nth_output_asset);
     ("tx-valid-from",               tx_valid_from);
     ("tx-valid-to",                 tx_valid_to);
+    (* T-C gap-closure: inclusive upper-bound validity fence; the
+       parser desugars VALIDATE TIME-RANGE IS AT OR BEFORE into it. *)
+    ("validate-time-at-or-before",  validate_time_at_or_before);
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);
     ("count-tx-outputs-at-script",  count_tx_outputs_at_script);
