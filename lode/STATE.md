@@ -266,7 +266,8 @@ paired samples. Wallet sync remains incomplete: Make exit 2 after 188.355
 seconds, no native OOM signature, and owned processes cleaned up. First-to-last
 paired delta windows place more than 99.95% of outer apply time inside the
 original replay/apply helpers in both lanes. Counts and one active epoch match
-throughout. Independent interpretation review is running. These nested elapsed
+throughout. Independent review accepts the observed-window interpretation.
+These nested elapsed
 spans do not identify CPU or allocation ownership. No performance change or
 cross-run improvement is claimed. The full 81-method acceptance suite passes in 140.321 seconds with no
 failures, errors or skips. The 195-test Node aggregate and current source

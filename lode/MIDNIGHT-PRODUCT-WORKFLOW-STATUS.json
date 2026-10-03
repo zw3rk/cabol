@@ -89,11 +89,11 @@
     "install": "PASS at captured678/a83 exactwq:11 installed runtime checks,singleton/polling cleanup,12 automaticcompile/bundle steps and6 mandatory SDK composition checks. No skips.",
     "replay": "PASS at captured678/a83 exactwq:18 steps,3 real local proofs,0 transactions.",
     "devnet": "PASS at currentcaptured678/a83 exactwq:42 steps,5 distinct confirmed transactions,9reads,3laterstatus/resume observations. Public preprod/mainnet unqualified.",
-    "preprod": "Funding and acceptance unverified. New read-only inner-helper observation walletincomplete:Make2/188.355s/noOOM/cleanupabsent,271validrows/78pairedsamples; root matched delta interpretation supports>=80% helper-share hypothesis, independent review pending. No optimization or public transaction.",
+    "preprod": "Funding and acceptance unverified. New read-only inner-helper observation walletincomplete:Make2/188.355s/noOOM/cleanupabsent,271validrows/78pairs. IndependentACCEPT observeddelta helper-share hypothesis99.9606%shielded/99.9526%DUST; no optimization or public transaction.",
     "mainnet": "not-run"
   },
   "next": [
-    "Finish independent inner-helper measurement interpretation; no performancechange. Full81 acceptancePASS; next195Node and source/compatibility/schema/legacy/property gates serially.",
+    "Inner-helper observed-window interpretationACCEPT. No performancechange. Full81 acceptancePASS;195Node54363running; current source/compatibility/schema/legacy/property gates remain required.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
@@ -785,9 +785,9 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 36.34033203125,
-    "heavyRunning": false,
-    "nextHeavy": "Full195Node then currentcompiled source/compatibility/schema/legacy/property gates serially, each after below40 preflight.",
+    "latestFiveMinuteLoad": 38.35009765625,
+    "heavyRunning": true,
+    "nextHeavy": "After54363terminal and below40preflight: current source/compatibility/schema/legacy/property gates serially.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -906,7 +906,7 @@
       "independentChecks": 254
     },
     "actualMeasurement": {
-      "status": "finished-wallet-incomplete-interpretation-review-pending",
+      "status": "finished-wallet-incomplete-interpretation-ACCEPT",
       "executionSourceHead": "b5a6603d05a2e5b3a19cbd743517bb01adf4b821",
       "ownedExecSession": null,
       "ownedGroup": 83911,
@@ -932,7 +932,11 @@
         "shielded": 0.9996055411185587,
         "dust": 0.9995255536456459
       },
-      "hypothesisStatus": "supported by root delta-window interpretation; independent review pending; no performance change"
+      "hypothesisStatus": "Supported within observed matched windows; no CPU,allocation,rootcause or improvement claim",
+      "analysisReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MEASUREMENT-1.json",
+      "analysisSha256": "0531909bb610e2a51fbde924d76db6722b773927ef909df80b555e9872e13d79",
+      "analysisControls": "12100 explicitinvariants and39validatorcontrols;271rows78pairs/sourcepins/counts/epochs/delta shares verified",
+      "nextFalsifiableExperiment": "Time unchanged inner wallet.state.replayEvents calls while preserving all batching,scheduling,processTtls,pending-work and cryptography; independentreview proposes it, no sourcechange authored yet."
     }
   },
   "captured678InstalledProof": {
@@ -1147,5 +1151,16 @@
     "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-acceptance81-first-pass.log",
     "sha256": "65173e122bd139515f2c7c25727a362c8e6cbdc75cb5a14510b306f6e29eee22",
     "scope": "Complete mock subprocess orchestration,publication,PID/signal/deadline cleanup,SDK/compat result validation and Make transport suite. Zero actual SDK/chain qualification is inferred from its marked mocks. Real installed/proof/devnet gates are separate records."
+  },
+  "fullNode195": {
+    "status": "running",
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "terminalExecSession": 54363,
+    "startFiveMinuteLoad": 38.35009765625,
+    "outerSeconds": 180,
+    "killGraceSeconds": 30,
+    "target": "make --no-print-directory -j1 test-midnight-product-node",
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "scope": "Serialized runtime/ABI/deploy/contract source/unit plus actual pinned SDK/native dependency seams. No proof/live network qualification inferred."
   }
 }
