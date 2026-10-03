@@ -95,6 +95,28 @@ class MakeTargets(unittest.TestCase):
         self.assertIn("Set MIDNIGHT_ACCEPTANCE_STATE_DIR", result.stderr)
         self.assertFalse(self.capture.exists())
 
+    def test_node_unit_gate_provides_installed_sdk_without_ambient_secrets(self):
+        runtime = self.root / "runtime with spaces"
+        node = runtime / "share/cabol/midnight/node"
+        node.parent.mkdir(parents=True)
+        node.write_text("#!" + sys.executable + "\nimport json,os,sys\n"
+                        "record={'argv':sys.argv[1:]}\n"
+                        "record.update({k:os.environ.get(k) for k in "
+                        "['CABOL_MIDNIGHT_SDK_ROOT','CABOL_TEST_SDK_ROOT',"
+                        "'CABOL_TEST_LOCK_MODULE','SYNTHETIC_SECRET_TOKEN']})\n"
+                        "with open(" + repr(str(self.capture)) + ",'x') as f: json.dump(record,f)\n")
+        node.chmod(0o700)
+        self.env['SYNTHETIC_SECRET_TOKEN'] = 'fixture only'
+        result = self.invoke('test-midnight-product-node', {'MIDNIGHT_RUNTIME_OUTPUT': runtime})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        row = json.loads(self.capture.read_text())
+        sdk = str(node.parent.resolve())
+        self.assertEqual(row['CABOL_MIDNIGHT_SDK_ROOT'], sdk)
+        self.assertEqual(row['CABOL_TEST_SDK_ROOT'], sdk + '/node_modules')
+        self.assertEqual(row['CABOL_TEST_LOCK_MODULE'], sdk + '/node_modules/fs-ext/fs-ext.js')
+        self.assertIsNone(row['SYNTHETIC_SECRET_TOKEN'])
+        self.assertIn('test/midnight_product/contract-ops/package-boundary.test.mjs', row['argv'])
+
     def test_compatibility_is_serial_and_preserves_only_public_tool_environment(self):
         code = ("#!" + sys.executable + "\nimport json,os,sys\n"
                 "record={'argv':sys.argv[1:],'name':os.path.basename(sys.argv[0])}\n"

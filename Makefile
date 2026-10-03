@@ -60,8 +60,9 @@ test-midnight-product-ocaml: ## Check CLI, scalar ABI, tools, lifecycle and bund
 	@env -i PATH="$$PATH" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) python3 scripts/test/midnight_product_cli.py _build/default/src/cabol.exe examples/midnight/privacy_bulletin_board.cabol test/midnight_product/fixtures/protocol-v1.json
 
 test-midnight-product-node: ## Run runtime unit checks with the pinned installed Node and native lock
-	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
-	@env -i PATH="$$PATH" CABOL_TEST_SDK_ROOT="$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))/share/cabol/midnight/node_modules" CABOL_TEST_LOCK_MODULE="$(abspath $(MIDNIGHT_RUNTIME_OUTPUT))/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/abi/*.test.mjs $(MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS) test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs test/midnight_product/contract-ops/package-boundary.test.mjs
+	@test -x "$$MIDNIGHT_RUNTIME_OUTPUT/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
+	@runtime_output="$$(cd "$$MIDNIGHT_RUNTIME_OUTPUT" && pwd -P)" && \
+	env -i PATH="$$PATH" CABOL_MIDNIGHT_SDK_ROOT="$$runtime_output/share/cabol/midnight" CABOL_TEST_SDK_ROOT="$$runtime_output/share/cabol/midnight/node_modules" CABOL_TEST_LOCK_MODULE="$$runtime_output/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$$runtime_output/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/abi/*.test.mjs $(MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS) test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs test/midnight_product/contract-ops/package-boundary.test.mjs
 
 test-midnight-product-schema: ## Validate frozen positive/negative schemas through production seams offline
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
