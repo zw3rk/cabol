@@ -108,20 +108,34 @@ type view_side =
   | View_outputs
   | View_inputs
 
-(** A party resolved from a view argument: a 28-byte payment credential with
-    its argument span.  The symbolic [`` `script ``] party never reaches here —
-    it is refused at typing (KARD-E2705) until own-script identity lands. *)
+(** Where a view identity argument comes from.  A quoted hex argument is
+    width-decoded to bytes at typing; the symbolic [`` `script ``] argument is
+    the running script's own identity — derived from the ScriptContext's
+    script info at lowering (WO-I-K), never a literal and never a label hash. *)
+type identity_source =
+  | Fixed of Bytes.t
+      (** A quoted hex identity, width-decoded at typing. *)
+  | Own_script
+      (** The running script's own credential payload (its script hash): the
+          payment credential of the spending ScriptInfo's own reference
+          resolved against the transaction inputs, or the minting
+          ScriptInfo's currency symbol.  Malformed shapes fail closed. *)
+
+(** A party resolved from a view argument with its argument span. *)
 type view_party = {
-  party_bytes : Bytes.t;
+  party : identity_source;
   party_span : Syntax.span;
 }
 
-(** A fully resolved view: spellings checked, identities width-decoded. *)
+(** A fully resolved view: spellings checked, identity arguments resolved.
+    Party and policy-id (currency symbol) slots accept [Own_script]; a token
+    name never does — a token name is data, never the running script's
+    identity. *)
 type resolved_view =
   | View_lovelace_at of view_side * view_party
-  | View_asset_at of view_side * view_party * Bytes.t * Bytes.t
-  | View_asset_anywhere of Bytes.t * Bytes.t
-  | View_mint_asset of Bytes.t * Bytes.t
+  | View_asset_at of view_side * view_party * identity_source * Bytes.t
+  | View_asset_anywhere of identity_source * Bytes.t
+  | View_mint_asset of identity_source * Bytes.t
   | View_count_at of view_side * view_party
 
 type checked_expr = {

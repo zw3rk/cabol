@@ -13,9 +13,10 @@
    Fixtures assemble the real Plutus V3 Data shapes (ScriptContext /
    TxInfo / TxOut / TxInInfo / Map Value) the walks traverse, following
    src/kernel/sc_fixture.ml; lovelace is the ("", "") asset entry
-   (DEF-002). The `script` party is refused at typing (own-script
-   identity is the I-* substrate lane) and its refusal is pinned here
-   rather than approximated. *)
+   (DEF-002). The `script` party was the one refusal (own-script identity
+   was the I-* lane's dependency); WO-I-K landed it — the party checks
+   with a context-derived own credential, and its semantics live in
+   test_ik_own_script.ml. *)
 
 open OUnit2
 open Cabol_backend
@@ -577,9 +578,12 @@ let test_located_diagnostics _ctx =
   assert_refusal ~label:"vk-hex-width" ~code:"KARD-E2702"
     ~contains:"must be exactly 56 hexadecimal characters"
     "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"1234\")]\nrequire[\"x\"] paid >= 1\n";
-  (* `script` party: the own-script dependency is refused, never approximated *)
-  assert_refusal ~label:"vk-script-party" ~code:"KARD-E2705"
-    ~contains:"own credential"
+  (* The `script` party was refused here under WO-VK (KARD-E2705, the
+     provisional own-script dependency); WO-I-K sanctioned it — the party
+     checks and lowers with a context-derived own credential. Its positive
+     semantics, fail-closed derivation, and the retired-refusal flip are
+     pinned in test_ik_own_script.ml (ik-script-party-checks). *)
+  assert_check_positive ~label:"vk-script-party-now-checks"
     "purpose: spending\nmine: tx[`outputs;`count_at(`script)]\nrequire[\"x\"] mine >= 1\n";
   (* tx bound as a name *)
   assert_refusal ~label:"vk-tx-bound" ~code:"KARD-E2703"
