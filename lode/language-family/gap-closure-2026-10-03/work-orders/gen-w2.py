@@ -191,10 +191,11 @@ for k, lang in LANG_OF.items():
         "base_note": BASE_COMMIT_NOTE,
     })
 for k in ["P", "A", "K", "L"]:
+    dlang = LANG_OF[k]
     LANES.append({
-        "id": f"D-{k}", "slug": f"d{k.lower()}", "title": f"{lang} output-datum / continuation reads",
+        "id": f"D-{k}", "slug": f"d{k.lower()}", "title": f"{dlang} output-datum / continuation reads",
         "pri": "P1", "rep": f"D{k}",
-        "mission": (f"Close the {lang} half of the **output-datum/continuation reads** gap class "
+        "mission": (f"Close the {dlang} half of the **output-datum/continuation reads** gap class "
                     f"(gap-closure census: 375 hits across the family; GAP-ANALYSIS §1 class 4): "
                     f"state-machine contracts cannot verify their own next state, so advancing arms "
                     f"key fail-closed after their expressible prefix."),

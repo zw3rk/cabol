@@ -1,4 +1,4 @@
-# WORK ORDER — Lane D-K (cabol output-datum / continuation reads)
+# WORK ORDER — Lane D-K (karda output-datum / continuation reads)
 
 Stage W2 (P1). Worktree `/Users/angerman/Projects/zw3rk/cabol-dk-gap01`,
 branch `family/dk-gap01`; branch point: the controller HEAD at W2 dispatch (the controller records it in the dispatch notice).
@@ -6,7 +6,7 @@ Common laws: `work-orders/COMMON-LAWS.md` (binding — read it first).
 
 ## Mission
 
-Close the cabol half of the **output-datum/continuation reads** gap class (gap-closure census: 375 hits across the family; GAP-ANALYSIS §1 class 4): state-machine contracts cannot verify their own next state, so advancing arms key fail-closed after their expressible prefix.
+Close the karda half of the **output-datum/continuation reads** gap class (gap-closure census: 375 hits across the family; GAP-ANALYSIS §1 class 4): state-machine contracts cannot verify their own next state, so advancing arms key fail-closed after their expressible prefix.
 
 ## Design constraints (controller-set)
 
