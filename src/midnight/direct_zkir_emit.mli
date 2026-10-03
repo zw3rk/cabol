@@ -1739,6 +1739,7 @@ val witness_private_input_lowering_json :
        list ]
   list
 val official_ir_source_candidate_json :
+  ?ir_minor:int ->
   contract:string ->
   ?search_index_compacts:string list ->
   ?source_shape_blockers:string list ->
@@ -1765,6 +1766,7 @@ val official_ir_source_candidate_validation_json :
          | `String of string ])
        list ]
 val circuit_official_text_candidate_json :
+  ?ir_minor:int ->
   contract:string ->
   source_official_emitter:string ->
   ?search_index_compacts:string list ->
@@ -1896,6 +1898,7 @@ val official_ir_source_source_shape_blockers_for_circuit :
 val official_ir_source_source_shape_blockers_by_circuit :
   Midnight_ir.t -> (string * string list) list
 val official_text_json :
+  ?ir_minor:int ->
   ?official_serializer_pin:official_serializer_pin ->
   ?source_encoder_input:string ->
   ?source_official_emitter:string ->
@@ -2024,10 +2027,11 @@ val official_text_candidate_files :
 val official_text_candidate_map_files :
   Midnight_ir.t -> (string * string * string) list
 val official_ir_source_candidate_files :
-  Midnight_ir.t -> (string * string * string) list
+  ?ir_minor:int -> Midnight_ir.t -> (string * string * string) list
 val official_ir_source_candidate_map_files :
-  Midnight_ir.t -> (string * string * string) list
+  ?ir_minor:int -> Midnight_ir.t -> (string * string * string) list
 val render_official_text :
+  ?ir_minor:int ->
   ?official_serializer_pin:official_serializer_pin ->
   ?source_encoder_input:string ->
   ?source_official_emitter:string ->

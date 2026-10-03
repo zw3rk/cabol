@@ -5,4 +5,17 @@
  (name test_product_cli)
  (modules test_product_cli midnight_product_cli)
  (libraries ounit2)
- (action (run %{test} -runner sequential)))
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   ./%{test} -runner sequential)))
+
+(test
+ (name test_product_emitter)
+ (modules test_product_emitter)
+ (libraries cabol.midnight cabol.parser ounit2 yojson unix)
+ (deps ../../../examples/midnight/privacy_bulletin_board.cabol)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   CABOL_MIDNIGHT_IR_MINOR=1
+   CABOL_BOARD_SOURCE=%{dep:../../../examples/midnight/privacy_bulletin_board.cabol}
+   ./%{test} -runner sequential)))
