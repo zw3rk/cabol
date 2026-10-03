@@ -39,7 +39,35 @@
       payments, and collapsing them would undercount a real transaction.
     - The running script's own outputs are not addressable: an own-script
       credential would need ScriptInfo reference resolution (lane I-*
-      substrate), so only the pubkey variants ship (WO-VA constraint 2). *)
+      substrate), so only the pubkey variants ship (WO-VA constraint 2).
+
+    Gap-closure 2026-10-03 lane I-A extends this route with the own-script
+    identity + credential equality legs (WO-I-A):
+
+    - OWN_SCRIPT_CREDENTIAL_EQ(credential) — the datum-declared Credential
+      equals the running script's own script credential. Equality is
+      bytewise on the credential payload (WO-I-A constraint 3); both
+      well-formed credential shapes (PubKey tag 0, Script tag 1) are
+      decoded, a wrong tag or field shape fails closed.
+    - OUTPUTS_PAY_ASSET_AT_LEAST_TO_OWN_SCRIPT(policy, name, bound) and
+      OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT(policy, name) — the party-keyed
+      forms of the two beneficiary-carrying lane V-A probes, with the
+      beneficiary fixed to the running script's own script credential: an
+      output counts only when its address carries a Script credential (tag
+      1) whose payload equals the own payload (PubKey-credential outputs
+      skip).
+
+    Own identity is read from the transaction context only: ScriptInfo's
+    Spending TxOutRef is resolved against TxInfo.inputs (bytewise id +
+    integer index match, walk bounded by the enrolled input profile), and
+    the matched input's address must carry a Script credential whose payload
+    becomes the own script hash. A pubkey-credential own input, a missing
+    own input, or any malformed shape on the path fails closed (error /
+    reject); the compiler never hashes a label to invent an identity
+    (FAM-2). The own-credential block is emitted only when the body states
+    at least one identity leg, and Credential-typed datum fields are planned
+    only for such bodies, so every lane-V-A-only program keeps its exact
+    previous route and diagnostics. *)
 
 module Core = Basic_core
 module Builder = Cabol_backend.Cps_builder
@@ -507,6 +535,221 @@ let address_parts supply span ~label ~addr_data ~reject_message ~on_pubkey
           (Builder.prim sp C.PUnConstrData
              [ v sp cred_data ] cred_pair_k)))
 
+(* Lane I-A: Address decode with credential-kind dispatch. Address = Constr 0
+   [Credential, Maybe Staking]; the Credential is Constr 0 [PubKey hash] or
+   Constr 1 [Script hash]. A well-formed PubKey credential hands its hash
+   bytes to [on_pubkey]; a well-formed Script credential hands its payload to
+   [on_script]; a wrong Address/Credential tag or arity errors [reject]
+   (fail closed). *)
+let address_credential supply span ~label ~addr_data ~reject_message
+    ~on_pubkey ~on_script =
+  let sp = sp_of span in
+  let addr_fields = fresh supply (label ^ "_addr_fields") span in
+  let cred_data = fresh supply (label ^ "_cred_data") span in
+  let cred_pair_k = fresh supply (label ^ "_cred_pair_k") span in
+  let cred_pair = fresh supply (label ^ "_cred_pair") span in
+  let cred_tag_k = fresh supply (label ^ "_cred_tag_k") span in
+  let cred_tag = fresh supply (label ^ "_cred_tag") span in
+  let is_pub_k = fresh supply (label ^ "_cred_is_pub_k") span in
+  let is_pub = fresh supply (label ^ "_cred_is_pub") span in
+  let is_script_k = fresh supply (label ^ "_cred_is_script_k") span in
+  let is_script = fresh supply (label ^ "_cred_is_script") span in
+  let cred_fields_k = fresh supply (label ^ "_cred_fields_k") span in
+  let cred_fields = fresh supply (label ^ "_cred_fields") span in
+  let payload_data_k = fresh supply (label ^ "_payload_data_k") span in
+  let payload_data = fresh supply (label ^ "_payload_data") span in
+  let payload_k = fresh supply (label ^ "_payload_k") span in
+  let payload = fresh supply (label ^ "_payload") span in
+  let pk_fields_k = fresh supply (label ^ "_pk_fields_k") span in
+  let pk_fields = fresh supply (label ^ "_pk_fields") span in
+  let pk_data_k = fresh supply (label ^ "_pk_data_k") span in
+  let pk_data = fresh supply (label ^ "_pk_data") span in
+  let pk_k = fresh supply (label ^ "_pk_k") span in
+  let pkh = fresh supply (label ^ "_pkh") span in
+  let credential_fields () =
+    Builder.letcont sp cred_fields_k [ cred_fields ]
+      (Builder.letcont sp payload_data_k [ payload_data ]
+         (Builder.letcont sp payload_k [ payload ]
+            (on_script payload)
+            (Builder.prim sp C.PUnBData [ v sp payload_data ] payload_k))
+         (Builder.prim sp C.PHeadList [ v sp cred_fields ] payload_data_k))
+      (Builder.prim sp C.PSndPair [ v sp cred_pair ] cred_fields_k)
+  in
+  constr_tagged supply span ~label:(label ^ "-address") ~from_data:addr_data
+    ~tag:0 ~reject_message ~fields_var:addr_fields
+    (list_field supply span ~label:(label ^ "-cred") ~from_var:addr_fields
+       ~index:0 ~field_var:cred_data
+       (Builder.letcont sp cred_pair_k [ cred_pair ]
+          (Builder.letcont sp cred_tag_k [ cred_tag ]
+             (Builder.letcont sp is_pub_k [ is_pub ]
+                (Builder.if_ sp (v sp is_pub)
+                   (Builder.letcont sp pk_fields_k [ pk_fields ]
+                      (Builder.letcont sp pk_data_k [ pk_data ]
+                         (Builder.letcont sp pk_k [ pkh ]
+                            (on_pubkey pkh)
+                            (Builder.prim sp C.PUnBData
+                               [ v sp pk_data ] pk_k))
+                         (Builder.prim sp C.PHeadList
+                            [ v sp pk_fields ] pk_data_k))
+                      (Builder.prim sp C.PSndPair
+                         [ v sp cred_pair ] pk_fields_k))
+                   (Builder.letcont sp is_script_k [ is_script ]
+                      (Builder.if_ sp (v sp is_script)
+                         (credential_fields ())
+                         (Builder.error sp reject_message))
+                      (Builder.prim sp C.PEq
+                         [ v sp cred_tag; i sp 1 ] is_script_k)))
+                (Builder.prim sp C.PEq [ v sp cred_tag; i sp 0 ] is_pub_k))
+             (Builder.prim sp C.PFstPair [ v sp cred_pair ] cred_tag_k))
+          (Builder.prim sp C.PUnConstrData
+             [ v sp cred_data ] cred_pair_k)))
+
+(* Lane I-A: resolve the running script's own script credential payload and
+   deliver it to [own_var] inside [body]. The path is context-only (FAM-2):
+   ScriptInfo.Spending.TxOutRef (bytes id + integer index) is matched against
+   TxInfo.inputs; the matched input's address must carry a Script credential
+   (tag 1) whose payload becomes the own script hash. A missing own input, a
+   pubkey-credential own input, or any malformed shape on the path fails
+   closed. The inputs walk is bounded by the enrolled input profile. *)
+let own_credential_parts supply span ~txinfo_fields_var ~script_info_var
+    ~own_var ~body =
+  let sp = sp_of span in
+  let own_k = fresh supply "own_credential_k" span in
+  let si_fields = fresh supply "own_script_info_fields" span in
+  let ref_data = fresh supply "own_ref_data" span in
+  let ref_fields = fresh supply "own_ref_fields" span in
+  let ref_id_data = fresh supply "own_ref_id_data" span in
+  let ref_idx_data = fresh supply "own_ref_idx_data" span in
+  let own_id_k = fresh supply "own_id_k" span in
+  let own_id = fresh supply "own_id" span in
+  let own_idx_k = fresh supply "own_idx_k" span in
+  let own_idx = fresh supply "own_idx" span in
+  let inputs_data = fresh supply "own_inputs_data" span in
+  let reject = "AdaBasic own-script identity failed" in
+  let match_arm ~in_out_data =
+    (* The ref matched: the own input's address must be script-locked, and
+       its Script credential payload is the running script's own hash. *)
+    txout_parts supply span ~label:"own-txout" ~txout_data:in_out_data
+      ~reject_message:reject
+      ~body:(fun ~addr_data ~value_data ->
+         ignore value_data;
+         address_credential supply span ~label:"own-cred" ~addr_data
+           ~reject_message:
+             "AdaBasic own script input is not script-locked"
+           ~on_pubkey:(fun _payload ->
+              Builder.error sp "AdaBasic own script input is not script-locked")
+           ~on_script:(fun payload ->
+              Builder.cont_app sp own_k [ v sp payload ]))
+  in
+  let walk_body ~head ~acc ~advance =
+    (* TxInInfo = Constr 0 [TxOutRef, TxOut]; compare both reference
+       components against ScriptInfo's. *)
+    let txin_fields = fresh supply "own_txin_fields" span in
+    let in_ref_data = fresh supply "own_in_ref_data" span in
+    let in_out_data = fresh supply "own_in_out_data" span in
+    let in_ref_fields = fresh supply "own_in_ref_fields" span in
+    let in_id_data = fresh supply "own_in_id_data" span in
+    let in_idx_data = fresh supply "own_in_idx_data" span in
+    let in_id_k = fresh supply "own_in_id_k" span in
+    let in_id = fresh supply "own_in_id" span in
+    let in_idx_k = fresh supply "own_in_idx_k" span in
+    let in_idx = fresh supply "own_in_idx" span in
+    let id_eq_k = fresh supply "own_id_eq_k" span in
+    let id_eq = fresh supply "own_id_eq" span in
+    let idx_eq_k = fresh supply "own_idx_eq_k" span in
+    let idx_eq = fresh supply "own_idx_eq" span in
+    (* Named decode levels, innermost body last: TxInInfo → TxOutRef →
+       (id, index) → id equality → index equality → match / advance. Each
+       letcont pairs its body with the producer that computes its boolean. *)
+    let ref_comparisons () =
+      Builder.letcont sp in_id_k [ in_id ]
+        (Builder.letcont sp in_idx_k [ in_idx ]
+           (Builder.letcont sp id_eq_k [ id_eq ]
+              (Builder.letcont sp idx_eq_k [ idx_eq ]
+                 (Builder.if_ sp (v sp idx_eq)
+                    (match_arm ~in_out_data)
+                    (advance acc))
+                 (Builder.prim sp C.PEq
+                    [ v sp in_idx; v sp own_idx ] idx_eq_k))
+              (Builder.prim sp C.PEqualsByteString
+                 [ v sp in_id; v sp own_id ] id_eq_k))
+           (Builder.prim sp C.PUnIData [ v sp in_idx_data ] in_idx_k))
+        (Builder.prim sp C.PUnBData [ v sp in_id_data ] in_id_k)
+    in
+    let decode_ref_int () =
+      list_field supply span ~label:"own-in-idx" ~from_var:in_ref_fields
+        ~index:1 ~field_var:in_idx_data (ref_comparisons ())
+    in
+    let decode_ref_id () =
+      list_field supply span ~label:"own-in-id" ~from_var:in_ref_fields
+        ~index:0 ~field_var:in_id_data (decode_ref_int ())
+    in
+    let decode_own_ref () =
+      constr_tagged supply span ~label:"own-in-ref" ~from_data:in_ref_data
+        ~tag:0 ~reject_message:reject ~fields_var:in_ref_fields
+        (exact_list supply span ~label:"own-in-TxOutRef"
+           ~from_var:in_ref_fields ~expected:2 (decode_ref_id ()))
+    in
+    let decode_txin_ref () =
+      list_field supply span ~label:"own-txin-out" ~from_var:txin_fields
+        ~index:1 ~field_var:in_out_data (decode_own_ref ())
+    in
+    constr_tagged supply span ~label:"own-txin" ~from_data:head ~tag:0
+      ~reject_message:reject ~fields_var:txin_fields
+      (exact_list supply span ~label:"own-TxInInfo" ~from_var:txin_fields
+         ~expected:2
+         (list_field supply span ~label:"own-txin-ref"
+            ~from_var:txin_fields ~index:0 ~field_var:in_ref_data
+            (decode_txin_ref ())))
+  in
+  (* Named decode levels (innermost body last): ScriptInfo → Spending →
+     TxOutRef → (id, index) → bounded inputs walk, delivering the matched
+     credential payload to continuation [own_k]. *)
+  let decode_ref_index body =
+    Builder.letcont sp own_id_k [ own_id ]
+      (Builder.letcont sp own_idx_k [ own_idx ] body
+         (Builder.prim sp C.PUnIData [ v sp ref_idx_data ] own_idx_k))
+      (Builder.prim sp C.PUnBData [ v sp ref_id_data ] own_id_k)
+  in
+  let decode_own_ref body =
+    constr_tagged supply span ~label:"own-ref" ~from_data:ref_data ~tag:0
+      ~reject_message:reject ~fields_var:ref_fields
+      (exact_list supply span ~label:"own-TxOutRef" ~from_var:ref_fields
+         ~expected:2
+         (list_field supply span ~label:"own-ref-id" ~from_var:ref_fields
+            ~index:0 ~field_var:ref_id_data
+            (list_field supply span ~label:"own-ref-idx"
+               ~from_var:ref_fields ~index:1 ~field_var:ref_idx_data
+               (decode_ref_index body))))
+  in
+  let inputs_walk =
+    list_field supply span ~label:"own-inputs" ~from_var:txinfo_fields_var
+      ~index:Layout.TxInfo.inputs ~field_var:inputs_data
+      (bounded_fold supply span ~label:"own-input" ~list_data:inputs_data
+         ~bound:max_inputs
+         ~overflow_message:"AdaBasic own-script identity input overflow"
+         ~on_nil:(fun _ ->
+            Builder.error sp "AdaBasic own-script identity input not found")
+         ~per_element:(fun ~head ~tail ~acc ~advance ->
+            ignore tail;
+            walk_body ~head ~acc ~advance))
+  in
+  let decode_script_info body =
+    constr_tagged supply span ~label:"own-script-info"
+      ~from_data:script_info_var ~tag:Layout.ScriptInfo.spending_tag
+      ~reject_message:
+        "AdaBasic own-script identity requires a SPENDING script purpose"
+      ~fields_var:si_fields
+      (exact_list supply span ~label:"own-ScriptInfo" ~from_var:si_fields
+         ~expected:2
+         (list_field supply span ~label:"own-ScriptInfo"
+            ~from_var:si_fields
+            ~index:Layout.ScriptInfo.Spending.tx_out_ref_idx
+            ~field_var:ref_data
+            (decode_own_ref body)))
+  in
+  Builder.letcont sp own_k [ own_var ] body (decode_script_info inputs_walk)
+
 (* ------------------------------------------------------------------ *)
 (* Leg construction                                                    *)
 
@@ -642,6 +885,152 @@ let presence_leg supply span ~txinfo_fields_var ~beneficiary_term
                  ~on_skip:(fun () -> advance acc))))
 
 (* ------------------------------------------------------------------ *)
+(* Lane I-A identity leg construction                                  *)
+
+(* OWN_SCRIPT_CREDENTIAL_EQ: the datum-declared Credential equals the own
+   script credential. Both well-formed shapes decode the same way — the
+   payload hash is field 0 — so a PubKey-tag operand with an equal payload
+   compares equal bytewise (WO-I-A constraint 3); any other tag fails
+   closed. *)
+let own_credential_eq_leg supply span ~own_var ~cred_data ~reject ~success =
+  let sp = sp_of span in
+  let pair_k = fresh supply "credeq_pair_k" span in
+  let pair = fresh supply "credeq_pair" span in
+  let tag_k = fresh supply "credeq_tag_k" span in
+  let tag = fresh supply "credeq_tag" span in
+  let is_pub_k = fresh supply "credeq_is_pub_k" span in
+  let is_pub = fresh supply "credeq_is_pub" span in
+  let is_script_k = fresh supply "credeq_is_script_k" span in
+  let is_script = fresh supply "credeq_is_script" span in
+  let payload_path () =
+    let fields_k = fresh supply "credeq_fields_k" span in
+    let fields = fresh supply "credeq_fields" span in
+    let payload_data_k = fresh supply "credeq_payload_data_k" span in
+    let payload_data = fresh supply "credeq_payload_data" span in
+    let payload_k = fresh supply "credeq_payload_k" span in
+    let payload = fresh supply "credeq_payload" span in
+    let eq_k = fresh supply "credeq_eq_k" span in
+    let eq = fresh supply "credeq_eq" span in
+    Builder.letcont sp fields_k [ fields ]
+      (Builder.letcont sp payload_data_k [ payload_data ]
+         (Builder.letcont sp payload_k [ payload ]
+            (Builder.letcont sp eq_k [ eq ]
+               (Builder.if_ sp (v sp eq) success (Builder.error sp reject))
+               (Builder.prim sp C.PEqualsByteString
+                  [ v sp payload; v sp own_var ] eq_k))
+            (Builder.prim sp C.PUnBData [ v sp payload_data ] payload_k))
+         (Builder.prim sp C.PHeadList [ v sp fields ] payload_data_k))
+      (Builder.prim sp C.PSndPair [ v sp pair ] fields_k)
+  in
+  Builder.letcont sp pair_k [ pair ]
+    (Builder.letcont sp tag_k [ tag ]
+       (Builder.letcont sp is_pub_k [ is_pub ]
+          (Builder.if_ sp (v sp is_pub)
+             (payload_path ())
+             (Builder.letcont sp is_script_k [ is_script ]
+                (Builder.if_ sp (v sp is_script)
+                   (payload_path ())
+                   (Builder.error sp reject))
+                (Builder.prim sp C.PEq [ v sp tag; i sp 1 ] is_script_k)))
+       (Builder.prim sp C.PEq [ v sp tag; i sp 0 ] is_pub_k))
+    (Builder.prim sp C.PFstPair [ v sp pair ] tag_k))
+    (Builder.prim sp C.PUnConstrData [ v sp cred_data ] pair_k)
+
+(* Total quantity of (policy, name) across outputs paid to the running
+   script's own script credential >= bound: an output counts only when its
+   address carries a Script credential (tag 1) whose payload equals the own
+   payload; PubKey-credential outputs skip. *)
+let outputs_own_leg supply span ~txinfo_fields_var ~own_var ~policy_term
+    ~name_term ~bound_term ~reject ~success =
+  let sp = sp_of span in
+  let outputs_data = fresh supply "own_outputs_data" span in
+  list_field supply span ~label:"own-outputs" ~from_var:txinfo_fields_var
+    ~index:Layout.TxInfo.outputs ~field_var:outputs_data
+    (bounded_fold supply span ~label:"own-outputs"
+       ~list_data:outputs_data ~bound:max_outputs
+       ~overflow_message:outputs_overflow
+       ~on_nil:(fun acc ->
+          threshold supply span ~lhs_term:bound_term ~rhs_var:acc ~reject
+            ~success)
+       ~per_element:(fun ~head ~tail ~acc ~advance ->
+          ignore tail;
+          txout_parts supply span ~label:"own-outputs-txout"
+            ~txout_data:head ~reject_message:reject
+            ~body:(fun ~addr_data ~value_data ->
+               address_credential supply span ~label:"own-outputs"
+                 ~addr_data ~reject_message:reject
+                 ~on_pubkey:(fun _pkh -> advance acc)
+                 ~on_script:(fun payload ->
+                    let matches = fresh supply "own_outputs_matches" span in
+                    let matches_k =
+                      fresh supply "own_outputs_matches_k" span
+                    in
+                    Builder.letcont sp matches_k [ matches ]
+                       (Builder.if_ sp (v sp matches)
+                          (value_lookup supply span ~policy_term ~name_term
+                             ~value_data ~bound:max_policies ~reject
+                             ~found:(fun q ->
+                               let acc2 =
+                                 fresh supply "own_outputs_acc2" span
+                               in
+                               let add_k =
+                                 fresh supply "own_outputs_add_k" span
+                               in
+                               Builder.letcont sp add_k [ acc2 ]
+                                 (advance acc2)
+                                 (Builder.prim sp C.PAdd
+                                    [ v sp acc; v sp q ] add_k)))
+                          (advance acc))
+                       (Builder.prim sp C.PEqualsByteString
+                          [ v sp payload; v sp own_var ] matches_k)))))
+
+(* Presence: at least one output paid to the running script's own script
+   credential carrying any nonzero quantity of (policy, name). *)
+let presence_own_leg supply span ~txinfo_fields_var ~own_var ~policy_term
+    ~name_term ~reject ~success =
+  let sp = sp_of span in
+  let outputs_data = fresh supply "own_presence_outputs_data" span in
+  list_field supply span ~label:"own-presence-outputs"
+    ~from_var:txinfo_fields_var ~index:Layout.TxInfo.outputs
+    ~field_var:outputs_data
+    (bounded_fold supply span ~label:"own-presence-outputs"
+       ~list_data:outputs_data ~bound:max_outputs
+       ~overflow_message:outputs_overflow
+       ~on_nil:(fun _acc -> Builder.error sp reject)
+       ~per_element:(fun ~head ~tail ~acc ~advance ->
+          ignore tail;
+          txout_parts supply span ~label:"own-presence-txout"
+            ~txout_data:head ~reject_message:reject
+            ~body:(fun ~addr_data ~value_data ->
+               address_credential supply span ~label:"own-presence"
+                 ~addr_data ~reject_message:reject
+                 ~on_pubkey:(fun _pkh -> advance acc)
+                 ~on_script:(fun payload ->
+                    let matches =
+                      fresh supply "own_presence_matches" span
+                    in
+                    let matches_k =
+                      fresh supply "own_presence_matches_k" span
+                    in
+                    Builder.letcont sp matches_k [ matches ]
+                      (Builder.if_ sp (v sp matches)
+                         (value_lookup supply span ~policy_term ~name_term
+                            ~value_data ~bound:max_policies ~reject
+                            ~found:(fun q ->
+                              let any_k =
+                                fresh supply "own_presence_any_k" span
+                              in
+                              let any = fresh supply "own_presence_any" span in
+                              Builder.letcont sp any_k [ any ]
+                                (Builder.if_ sp (v sp any) success
+                                   (advance acc))
+                                (Builder.prim sp C.PLte
+                                   [ i sp 1; v sp q ] any_k)))
+                         (advance acc))
+                      (Builder.prim sp C.PEqualsByteString
+                         [ v sp payload; v sp own_var ] matches_k)))))
+
+(* ------------------------------------------------------------------ *)
 (* Operand resolution against the live datum field bindings            *)
 
 let rec strip (expression : Core.expr) =
@@ -662,6 +1051,9 @@ let find_binder binders binding =
 
 type byte_operand = Bytes_const of bytes | Bytes_var of string
 type int_operand = Int_const of int | Int_var of string
+(* Lane I-A: a Credential operand resolves to the raw-Data variable of a live
+   datum field binding; its Constr shape is decoded by the equality leg. *)
+type cred_operand = Cred_var of string
 
 (* A leg whose operands are resolved to terms/var names. *)
 type resolved_leg =
@@ -669,6 +1061,9 @@ type resolved_leg =
   | RInputs of byte_operand * byte_operand * int_operand
   | RMints of byte_operand * byte_operand * int_operand
   | RPresence of byte_operand * byte_operand * byte_operand
+  | ROwn_credential_eq of cred_operand
+  | ROutputs_own of byte_operand * byte_operand * int_operand
+  | RPresence_own of byte_operand * byte_operand
 
 let resolve_beneficiary ~what ~binders (source : Core.expr) =
   let source = strip source in
@@ -716,6 +1111,33 @@ let resolve_bytestring ~what ~role ~binders (source : Core.expr) =
             names carry no literal spelling on this surface)"
            what role)
 
+(* Lane I-A: a Credential operand must name an exact live Credential datum
+   field binding (no literal spelling exists — FAM-2/ABA-16: identity comes
+   from the transaction context only). *)
+let resolve_credential ~what ~binders (source : Core.expr) =
+  let source = strip source in
+  match source.Core.node with
+  | Core.Name binding -> (
+      match find_binder binders binding with
+      | Some var when binding.Core.typ = Core.Credential ->
+          Ok (Cred_var var)
+      | Some _ ->
+          error_at source.Core.span malformed_core
+            (Printf.sprintf "%s operand must name a Credential datum field"
+               what)
+      | None ->
+          error_at source.Core.span malformed_core
+            (Printf.sprintf
+               "%s operand does not name an exact live datum field binding"
+               what))
+  | _ ->
+      error_at source.Core.span malformed_core
+        (Printf.sprintf
+           "%s operand must be a Credential datum field read (credentials \
+            carry no literal spelling on this surface; identity comes from \
+            the transaction context only)"
+           what)
+
 let resolve_bound ~what ~binders (source : Core.expr) =
   let source = strip source in
   match source.Core.node with
@@ -747,28 +1169,37 @@ let int_term sp = function Int_const n -> i sp n | Int_var name -> v sp name
 (* ------------------------------------------------------------------ *)
 (* Datum decode and leg chaining                                       *)
 
-type datum_element = Elem_bytes | Elem_int
+type datum_element = Elem_bytes | Elem_int | Elem_data
 
 let datum_element (typ : Core.typ) =
   match typ with
   | Core.PaymentKeyHash | Core.TxId | Core.ByteString -> Some Elem_bytes
   | Core.PosixTime | Core.Lovelace | Core.Integer -> Some Elem_int
+  (* Lane I-A: a Credential datum field is bound as raw Data (its Constr tag
+     and payload are decoded by the equality leg itself). *)
+  | Core.Credential -> Some Elem_data
   | _ -> None
 
 (* Plan the datum bindings up front: every declared field gets its CPS
    variable name before any term is built, and an unsupported field type is
-   a located refusal here — no partly planned body can exist. *)
-let plan_datum_binders supply (fields : Core.record_field list) =
+   a located refusal here — no partly planned body can exist. [allow_credential]
+   opens the Credential field type for lane I-A bodies only: a lane-V-A-only
+   body keeps its exact previous refusal (additive-only law). *)
+let plan_datum_binders supply ~allow_credential
+    (fields : Core.record_field list) =
   List.fold_left
     (fun acc (field : Core.record_field) ->
       let* binders = acc in
+      let unsupported () =
+        error_at field.Core.span malformed_core
+          (Printf.sprintf
+             "unsupported datum field type for %S under the lane V-A value \
+              predicates (expected byte-typed or integer-typed fields)"
+             field.Core.field_name)
+      in
       match datum_element field.Core.typ with
-      | None ->
-          error_at field.Core.span malformed_core
-            (Printf.sprintf
-               "unsupported datum field type for %S under the lane V-A value \
-                predicates (expected byte-typed or integer-typed fields)"
-               field.Core.field_name)
+      | None -> unsupported ()
+      | Some Elem_data when not allow_credential -> unsupported ()
       | Some _ ->
           let binding =
             { Core.declared_name = field.Core.field_name;
@@ -799,10 +1230,15 @@ let rec bind_datum_fields supply ~datum_fields_var ~index ~binders fields
         fresh supply ("datum_" ^ field.Core.field_name ^ "_decode_k")
           field.Core.span
       in
-      let prim_op =
+      let producer =
         match datum_element field.Core.typ with
-        | Some Elem_bytes -> C.PUnBData
-        | Some Elem_int | None -> C.PUnIData
+        | Some Elem_bytes ->
+            Builder.prim sp C.PUnBData [ v sp fdata ] decode_k
+        | Some Elem_int | None ->
+            Builder.prim sp C.PUnIData [ v sp fdata ] decode_k
+        (* A Credential field (Elem_data) is delivered raw: its Constr shape
+           is decoded by the lane I-A equality leg, not here. *)
+        | Some Elem_data -> v sp fdata
       in
       match List.nth_opt binders index with
       | None -> invalid_arg "lane V-A datum binder plan lost a field"
@@ -814,8 +1250,7 @@ let rec bind_datum_fields supply ~datum_fields_var ~index ~binders fields
           list_field supply field.Core.span
             ~label:("datum-" ^ field.Core.field_name)
             ~from_var:datum_fields_var ~index ~field_var:fdata
-            (Builder.letcont sp decode_k [ var ] inner
-               (Builder.prim sp prim_op [ v sp fdata ] decode_k)))
+            (Builder.letcont sp decode_k [ var ] inner producer))
 
 (* Resolve one lane-V-A REQUIRE leg's operands against the planned datum
    bindings before any term is built: an operand that is not an exact live
@@ -829,6 +1264,11 @@ let resolve_leg _supply _span ~binders (expression : Core.expr) =
     | Core.Inputs_pay_asset_at_least _ -> "INPUTS_PAY_ASSET_AT_LEAST"
     | Core.Mints_asset_at_least _ -> "MINTS_ASSET_AT_LEAST"
     | Core.Output_paid_any_asset _ -> "OUTPUT_PAID_ANY_ASSET"
+    | Core.Own_script_credential_eq _ -> "OWN_SCRIPT_CREDENTIAL_EQ"
+    | Core.Outputs_pay_asset_at_least_own_script _ ->
+        "OUTPUTS_PAY_ASSET_AT_LEAST_TO_OWN_SCRIPT"
+    | Core.Output_paid_any_asset_own_script _ ->
+        "OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT"
     | _ -> "value predicate"
   in
   match (strip expression).Core.node with
@@ -853,19 +1293,39 @@ let resolve_leg _supply _span ~binders (expression : Core.expr) =
       let* policy = resolve_bytestring ~what ~role:"policy" ~binders policy in
       let* name = resolve_bytestring ~what ~role:"name" ~binders name in
       Ok (RPresence (beneficiary, policy, name)))
+  | Core.Own_script_credential_eq { credential } -> (
+      let* credential = resolve_credential ~what ~binders credential in
+      Ok (ROwn_credential_eq credential))
+  | Core.Outputs_pay_asset_at_least_own_script { policy; name; bound } -> (
+      let* policy = resolve_bytestring ~what ~role:"policy" ~binders policy in
+      let* name = resolve_bytestring ~what ~role:"name" ~binders name in
+      let* bound = resolve_bound ~what ~binders bound in
+      Ok (ROutputs_own (policy, name, bound)))
+  | Core.Output_paid_any_asset_own_script { policy; name } -> (
+      let* policy = resolve_bytestring ~what ~role:"policy" ~binders policy in
+      let* name = resolve_bytestring ~what ~role:"name" ~binders name in
+      Ok (RPresence_own (policy, name)))
   | _ ->
       error_at expression.Core.span malformed_core
         "not a lane V-A value predicate"
 
 (* Build one resolved leg wrapping [success]. A datum-field bound
-   additionally carries the runtime non-negative guard. *)
-let build_leg supply span ~txinfo_fields_var (leg : resolved_leg) ~success =
+   additionally carries the runtime non-negative guard. [own] carries the
+   own-script credential payload variable; it is [Some] exactly when the body
+   states at least one lane I-A identity leg (planned in [lower]). *)
+let build_leg supply span ~txinfo_fields_var ~own (leg : resolved_leg)
+    ~success =
   let reject = "AdaBasic value REQUIRE failed" in
   let sp = sp_of span in
   let guard bound body =
     match bound with
     | Int_var name -> nonnegative_guard supply span ~var:name ~reject body
     | Int_const _ -> body
+  in
+  let own_var () =
+    match own with
+    | Some own_var -> own_var
+    | None -> invalid_arg "lane I-A identity leg planned without own credential"
   in
   match leg with
   | ROutputs (beneficiary, policy, name, bound) ->
@@ -892,6 +1352,21 @@ let build_leg supply span ~txinfo_fields_var (leg : resolved_leg) ~success =
         ~beneficiary_term:(byte_term sp beneficiary)
         ~policy_term:(byte_term sp policy)
         ~name_term:(byte_term sp name) ~reject ~success
+  | ROwn_credential_eq (Cred_var cred_var) ->
+      own_credential_eq_leg supply span ~own_var:(own_var ())
+        ~cred_data:cred_var ~reject ~success
+  | ROutputs_own (policy, name, bound) ->
+      guard bound
+        (outputs_own_leg supply span ~txinfo_fields_var
+           ~own_var:(own_var ())
+           ~policy_term:(byte_term sp policy)
+           ~name_term:(byte_term sp name)
+           ~bound_term:(int_term sp bound) ~reject ~success)
+  | RPresence_own (policy, name) ->
+      presence_own_leg supply span ~txinfo_fields_var
+        ~own_var:(own_var ())
+        ~policy_term:(byte_term sp policy)
+        ~name_term:(byte_term sp name) ~reject ~success
 
 (* ScriptInfo (purpose-gated Spending) → Just datum → Constr 0 fields, then
    the resolved legs. The gate already dominates the body; these decodes
@@ -899,7 +1374,7 @@ let build_leg supply span ~txinfo_fields_var (leg : resolved_leg) ~success =
    a named message. *)
 let datum_and_legs supply span ~script_info_var ~datum_fields_var
     ~field_count ~(fields : Core.record_field list)
-    ~(binders : (Core.binding * string) list) ~txinfo_fields_var
+    ~(binders : (Core.binding * string) list) ~txinfo_fields_var ~own
     ~(resolved : resolved_leg list) ~accept =
   let si_fields = fresh supply "script_info_fields" span in
   let md_data = fresh supply "maybe_datum" span in
@@ -935,9 +1410,16 @@ let datum_and_legs supply span ~script_info_var ~datum_fields_var
                             ~binders fields
                             (List.fold_right
                                (fun leg success ->
-                                 build_leg supply span ~txinfo_fields_var leg
-                                   ~success)
+                                 build_leg supply span ~txinfo_fields_var ~own
+                                   leg ~success)
                                resolved accept)))))))))
+
+let is_identity_expression (expression : Core.expr) =
+  match (strip expression).Core.node with
+  | Core.Own_script_credential_eq _
+  | Core.Outputs_pay_asset_at_least_own_script _
+  | Core.Output_paid_any_asset_own_script _ -> true
+  | _ -> false
 
 let backend_config () =
   let config = Config.default () in
@@ -963,7 +1445,14 @@ let lower ~output_file ~filename ~source (contract : Core.contract)
   let accept =
     Builder.halt (sp_of accept_span) (Builder.unit (sp_of accept_span))
   in
-  let* binders = plan_datum_binders supply record.Core.fields in
+  (* Lane I-A: the own-credential block and Credential datum fields exist
+     only for bodies stating at least one identity leg; lane-V-A-only bodies
+     keep their exact previous route and diagnostics. *)
+  let has_identity = List.exists is_identity_expression legs in
+  let* binders =
+    plan_datum_binders supply ~allow_credential:has_identity
+      record.Core.fields
+  in
   let rec resolve_all acc = function
     | [] -> Ok (List.rev acc)
     | expression :: rest -> (
@@ -972,10 +1461,19 @@ let lower ~output_file ~filename ~source (contract : Core.contract)
         | Ok leg -> resolve_all (leg :: acc) rest)
   in
   let* resolved = resolve_all [] legs in
+  let own = if has_identity then Some (fresh supply "own_credential" span) else None in
   let body =
     datum_and_legs supply span ~script_info_var ~datum_fields_var
       ~field_count:(List.length record.Core.fields)
-      ~fields:record.Core.fields ~binders ~txinfo_fields_var ~resolved ~accept
+      ~fields:record.Core.fields ~binders ~txinfo_fields_var ~own ~resolved
+      ~accept
+  in
+  let body =
+    match own with
+    | None -> body
+    | Some own_var ->
+        own_credential_parts supply span ~txinfo_fields_var
+          ~script_info_var ~own_var ~body
   in
   let body =
     Gate.gate_term ~sp ~context_var
@@ -1018,7 +1516,7 @@ let is_value_expression (expression : Core.expr) =
   match (strip expression).Core.node with
   | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
   | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _ -> true
-  | _ -> false
+  | _ -> is_identity_expression expression
 
 (* [Require leg]* then ACCEPT; anything else in the body declines. *)
 let rec value_legs acc statements =

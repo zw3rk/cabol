@@ -873,6 +873,14 @@ let map_expr f (expression : Core.expr) =
     | Core.Output_paid_any_asset { beneficiary; policy; name } ->
         Core.Output_paid_any_asset
           { beneficiary = f beneficiary; policy = f policy; name = f name }
+    | Core.Own_script_credential_eq { credential } ->
+        Core.Own_script_credential_eq { credential = f credential }
+    | Core.Outputs_pay_asset_at_least_own_script { policy; name; bound } ->
+        Core.Outputs_pay_asset_at_least_own_script
+          { policy = f policy; name = f name; bound = f bound }
+    | Core.Output_paid_any_asset_own_script { policy; name } ->
+        Core.Output_paid_any_asset_own_script
+          { policy = f policy; name = f name }
     | Core.Call (signature, arguments) ->
         Core.Call (signature, List.map f arguments)
     | Core.Field_projection (receiver, field) ->

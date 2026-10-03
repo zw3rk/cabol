@@ -910,6 +910,9 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
     | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
     | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _
+    | Core.Own_script_credential_eq _
+    | Core.Outputs_pay_asset_at_least_own_script _
+    | Core.Output_paid_any_asset_own_script _
     | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
     | Core.Unary _ | Core.Binary _ -> false
   in
@@ -985,6 +988,18 @@ let normalize_compile_constants (contract : Core.contract) =
           Core.Output_paid_any_asset
             { beneficiary = expression constants beneficiary;
               policy = expression constants policy;
+              name = expression constants name }
+      | Core.Own_script_credential_eq { credential } ->
+          Core.Own_script_credential_eq
+            { credential = expression constants credential }
+      | Core.Outputs_pay_asset_at_least_own_script { policy; name; bound } ->
+          Core.Outputs_pay_asset_at_least_own_script
+            { policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Output_paid_any_asset_own_script { policy; name } ->
+          Core.Output_paid_any_asset_own_script
+            { policy = expression constants policy;
               name = expression constants name }
       | Core.Call (signature, arguments) ->
           Core.Call (signature, List.map (expression constants) arguments)
