@@ -203,12 +203,13 @@ existing `09gd` results retain their `cd9`/captured-`488` scope.
 
 The refresh also verified an inherited AdaBasic merge regression: the Dune
 file dropped 66 prior test registrations and support stanzas. An isolated
-writer restores all prior stanzas and retains RA, with six pure source guards
-green and fresh review pending. Existing test bodies and assertions remain
-unchanged. A bounded registration guard is wired into root and AdaBasic test
-drivers. Full restored AdaBasic gates are still pending; this is coverage
-preservation, not family acceptance. Original work and untracked files remain
-untouched.
+writer restored all prior stanzas and retained RA. The independently accepted
+Dune restoration is integrated in `8b5066dfd`; all 175 existing source, test
+and example files remain unchanged. The new guard passes 14 author tests, but
+fresh review found a quoted-name duplicate bypass. Its isolated repair is
+pending. Root and AdaBasic test drivers are wired to the guard; the guard
+files await corrected source acceptance before integration. Full restored
+AdaBasic gates remain pending. Original work and untracked files are untouched.
 
 The four-step WALKTHROUGH now uses compile/check, deploy, POST/read and
 CLEAR/read commands after captured installed devnet acceptance. It retains

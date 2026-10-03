@@ -10,7 +10,8 @@
     "classification": "progress",
     "evidence": [
       "Prior turn: realcurrent09gd replay18PASS and pipeline+controllerwrapperindependentACCEPT, candidate6b merged with unchangedfilesets.",
-      "This turn: sourcecaptured678 integratedasa83 with original29pathsexact; inheritedregistrationloss verified and routedtoisolatedwriter."
+      "This turn: sourcecaptured678 integratedasa83 with original29pathsexact; inheritedregistrationloss verified and routedtoisolatedwriter.",
+      "Latest: accepted Dune restoration integrated8b; quoted duplicate guard finding archived and isolated repair dispatched; accepted read-only pipeline observation49885 started below load threshold."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -76,20 +77,20 @@
     }
   },
   "gates": {
-    "unit": "OCaml/CLI/toolchain/lifecycle, schema30, walkthrough12, Node146, Make6 pass. Fresh independent PID combined74/74 PASS133.306s under unchanged180+5; historical failed72 remainsfailed and older68timeoutinconclusive. Independent publication36 expectations PASS.",
-    "install": "final native/compiler builds, installed11+singleton/poll, actual outside offline12 and mandatorySDK6 pass; publication source fix independently accepted",
-    "replay": "actual local prover board POST/CLEAR and scalar scenarios pass; all18steps, no transactions",
-    "devnet": "PASS42steps/5distinctconfirmedtransactions/3laterprocessobservations, exact public state and deployed verifierchecks",
-    "preprod": "Fundingunverified. Original fresh sync nativeOOM preserved. First instrumented readonly run incomplete within180/210+10 bounds, heap3978127520bytes, unshieldedstrict only, no nativeOOMsignature or completion record; zero proof/transactions.",
+    "unit": "Scoped compiler, CLI, runtime, schema and walkthrough checks have passed. Full 81-method acceptance and 195-test Node aggregate remain pending; newer captured source needs fresh source/compatibility gates.",
+    "install": "PASS at cd9/captured488: installed09gd,11 runtime checks,singleton/polling cleanup,offline12,SDK6. Captured678/a83 compiler fileset requires a new native build and fresh prerequisite evidence.",
+    "replay": "PASS at cd9/captured488:18 steps,3 real proofs,0 transactions. Captured678/a83 not yet qualified.",
+    "devnet": "Historical older compiler PASS:42 steps,5 distinct confirmed transactions,9 reads,3 later status/resume observations. Latest captured source live cycle remains pending.",
+    "preprod": "Funding unverified; original fresh sync OOM and first incomplete numeric measurement preserved. Reviewed pipeline measurement now active, read-only, operation180/Make210+10/default heap, no proof or transaction.",
     "mainnet": "not-run"
   },
   "next": [
-    "Poll /root/fix_wallet_pipeline_metrics exactWO WPM1/2; newpairedregressions andpreserve44tests13guards, then freshindependentAstraxhighreview before anypipelineSDKrun.",
-    "Loadgate then capture currentSDKNodeTAP privately via prepared<outside>/diagnostics/capture-current-sdk.py; normalhelper6PASSalreadyarchived, do not relabel helperlog asNodeTAP.",
-    "Current09gd offline12/SDK6 arePASS. Loadgate then currentreplay18 (requiresoffline-second.json) andcurrentdevnet42 (freshreplay+offline); exactCLIhash/packages pinned. No re-runjustbecauseoldauditcutoff.",
-    "Run H-remaining-gates-runbook source/regression/compatibility/CLI/unlowered/property serial; full now81mocks once (old78+new3) unchanged180+5. Neither81 nor190Nodeaggregate hasrun.",
-    "Preprod remainsfundingunverified. AfterindependentpipelineACCEPT makeonefreshreadonlycomparable180/210all3/defaultheap measure. Onlymeasureddata->hypothesis->fix->remeasure. Fundingverifiedfirst beforepreprodoffline/replay/live; no mainnet.",
-    "Finalcurrent109auditand safeintegrationpreservingoriginalwork; visual/mainnetconditional, no pushes, cleanup onlytask-ownedservices atcloseout."
+    "Finish the active accepted preprod pipeline observation (exec49885); preserve complete/incomplete outcome and cleanup evidence. Analyze validated numerics before any hypothesis or performance fix.",
+    "Finish isolated quoted-name registration guard repair after raw REVISE at2f617, then obtain fresh independent Astra xhigh review. Accepted Dune restoration is already integrated; existing test bodies remain unchanged.",
+    "When capacity permits, build the captured678/a83 compiler fileset and qualify that exact installed identity through offline,SDK,replay and devnet gates in fresh outside-checkout namespaces. Runtime files are unchanged; prior source evidence keeps its scope.",
+    "Run source C07 now17/OX10, focused compatibility, CLI,unlowered and property checks serially; run full81 acceptance and195 Node aggregate once. Do not relabel selected/deselected cases or skipped gates.",
+    "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
+    "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -200,15 +201,15 @@
     "cli": "Python matrix passed including blocked compile with invalid profile returnsINPUT2 and supported counterpart returnsENVIRONMENT4; no real keys/providers"
   },
   "capacityHold": {
-    "status": "heavy-gates-held",
+    "status": "one-owned-heavy-measurement-running",
     "fiveMinuteThreshold": 40,
     "lastObservedLoad": [
       62.20361328125,
       72.22119140625,
       57.5849609375
     ],
-    "heavyOwnedExecSession": null,
-    "scope": "All currentheavyhandles terminal: native53102PASS, offline53443PASS, SDK33788PASS. Capturefollowuppreflightexit75 beforestartup. Holdnewheavygates when5minute>=40, no unrelated signals."
+    "heavyOwnedExecSession": 49885,
+    "scope": "Pipeline observation started after verified5-minute37.94<40; no concurrent heavy build/gate. No unrelated-process signals."
   },
   "sdkSignalReview": {
     "verdict": "REVISE",
@@ -728,7 +729,7 @@
     "sha256": "2282716716b98e49e47f9524a19638711a4cffedae85a0ac34fff4876712844c"
   },
   "walletPipelineControllerWrapper": {
-    "status": "independent-ACCEPT-not-executed",
+    "status": "accepted-measurement-in-progress",
     "publicSource": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py",
     "reviewAgent": "/root/review_pipeline_measurement_wrapper",
     "pureProbes": "RED2/8 typecoercion failures; corrected GREEN14/14. Private source/reference only, no SDK/network.",
@@ -738,7 +739,11 @@
     "independentChecks": "106 purePython probes +17 static checks; source hash/syntax/JSON rechecked. No SDK/network or private-file reads.",
     "nextCommand": "env -i PATH=\"$PATH\" timeout --kill-after=10s 240 python3 -B /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py --execute",
     "controllerEmergencyCapSeconds": 240,
-    "capMeaning": "Make retains210+10 and operation180. Additional controller emergency bound covers output parsing/publication and owned cleanup; it does not extend the wallet deadline."
+    "capMeaning": "Make retains210+10 and operation180. Additional controller emergency bound covers output parsing/publication and owned cleanup; it does not extend the wallet deadline.",
+    "ownedExecSession": 49885,
+    "ownedGroup": 26428,
+    "startFiveMinuteLoad": 37.94,
+    "executionSourceHead": "c0c28027a"
   },
   "currentDevnet": {
     "status": "not-started-capacity-hold",
@@ -749,9 +754,9 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 97.32177734375,
-    "heavyRunning": false,
-    "nextHeavy": "After capacity: comparable accepted preprod runtime-only measurement; new a83-source native compiler and exact new prerequisite chain, source C07 now17/OX10, compatibility/legacy/property/full81 gates serially. No old compiler identity relabeling.",
+    "latestFiveMinuteLoad": 37.94,
+    "heavyRunning": true,
+    "nextHeavy": "After terminal pipeline observation and capacity preflight: captured678/a83 native compiler, fresh installed prerequisite/live chain and remaining source/mock/compatibility gates serially.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -770,7 +775,7 @@
   "registrationPreservation": {
     "workOrder": "lode/midnight-product-work-orders/H-adabasic-registration-preservation.json",
     "source": "0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa",
-    "sourceIntegration": "pending-corrected-guard-review",
+    "sourceIntegration": "Accepted Dune restoration only integrated in8b5066dfd; new guard files not yet integrated.",
     "restoration": "Exact prior848-line Dune +RA855lines;76whole stanzas,68testnames+1executable. VA actionpreserved. All175existingFEfilesunchanged.",
     "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-1.json",
     "rawReviewSha256": "bd7057652a6e0204649bbaf995a5480d2990a2dab889461d2f03f4bac93c3eaf",
@@ -779,7 +784,11 @@
     "revision": "2f6171895b3f14e2c39e785b75dfe2944ebfe62e",
     "revisionAuthorEvidence": "14 sourceguardsGREEN under30+5;6existingmethods/76pins/Dune/175filesunchanged. No fullfamily gate.",
     "freshReviewAgent": "/root/review_adabasic_registration_final",
-    "freshReviewStatus": "running-at2f617",
-    "makeGlue": "02eb71375 sourceonlydiscovery; root test/test-adabasic prerequisites. DryrunPASS; actualinvokeafterindependentACCEPT."
+    "freshReviewStatus": "REVISE at2f617 for quoted protected-name duplicate bypass; restoration/additive policy separately accepted.",
+    "makeGlue": "02eb71375 sourceonlydiscovery; root test/test-adabasic prerequisites. DryrunPASS; actualinvokeafterindependentACCEPT.",
+    "freshReviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-2.json",
+    "freshReviewSha256": "a05aca4010fa9ba81dea86d337bcf429c8de5b99d524b1126068f6f27db558a8",
+    "quotedNameWorkOrder": "lode/midnight-product-work-orders/H-adabasic-registration-quoted-names-revise.json",
+    "quotedNameRepairAgent": "/root/fix_adabasic_registration_preservation"
   }
 }

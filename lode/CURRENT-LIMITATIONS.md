@@ -21,10 +21,11 @@ older source scope. Devnet, compatibility and preprod gates remain pending.
 Mainnet is unqualified and rejected by the supported profiles.
 
 That captured upstream merge also removed 66 existing AdaBasic test
-registrations and support stanzas. An isolated restoration has six pure source
-guards green and is under fresh review. It changes registrations only;
-existing test bodies/assertions remain intact. Full restored family gates
-have not run.
+registrations and support stanzas. The independently accepted restoration is
+integrated. Existing test bodies and assertions remain intact. A new source
+guard passes 14 author tests, but independent review found a quoted-name
+duplicate bypass. Its isolated repair and fresh review are pending. Full
+restored family gates have not run.
 
 Preprod wallet synchronization remains incomplete. The first run hit the
 default Node heap limit. A later fresh read-only measurement preserves 60
@@ -32,8 +33,9 @@ numeric samples but ends without completion. It records no native OOM
 signature and does not establish allocation ownership or cause. No
 public-network transaction was submitted in these runs. Default-off pipeline
 instrumentation now has fresh independent acceptance, 49 Node source/mock
-tests and 13 Make guards; its actual measurement and any performance fix
-remain pending. The full 81-method acceptance suite is still unrun.
+tests and 13 Make guards. Its actual read-only measurement is now running
+with the default heap and existing 180-second operation limit. Any performance
+fix remains pending. The full 81-method acceptance suite is still unrun.
 
 The publication and approved PID fixture corrections have scoped independent
 acceptance. The four-step walkthrough passes fresh review and 17 static
