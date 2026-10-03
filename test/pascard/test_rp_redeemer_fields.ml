@@ -235,6 +235,28 @@ begin
   end
 end.|}
 
+(* Mixed operand combos for ValuePaidToAtLeast (literal beneficiary +
+   IntField amount) refuse: only the three uniform combos lower
+   (lit/lit, datum/datum, field/field) — R-P report §2 consumption
+   matrix, pinned here per review finding 3. The refusal is located at
+   the require statement (first unsupported span), PASC-P5-E022. *)
+let mixed_combo_source =
+  {|program MixedCombo;
+params Context
+purpose spending;
+type Act = (Go, Stop);
+begin
+  case Context.Redeemer of
+  Go: begin
+    require Context.Tx.ValuePaidToAtLeast("a3b8c4d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5", Context.Redeemer.IntField(0));
+    accept
+  end;
+  Stop: begin
+    accept
+  end
+  end
+end.|}
+
 (* Context.Redeemer.Sha256 keeps its exact prior semantics (additive-only
    law): literal digest + accept shell still compiles and evaluates — the
    matching preimage accepts, other bytes reject, exactly as GEN-6 pinned
@@ -402,6 +424,11 @@ let test_digest_slot_located _ =
     ~label:"redeemer read as digest" ~code:"PASC-P5-E010" ~line:8 ~col:37
     digest_slot_source
 
+let test_mixed_paid_combo_located _ =
+  assert_single_error
+    ~label:"mixed paid combo (literal beneficiary + IntField amount)"
+    ~code:"PASC-P5-E022" ~line:8 ~col:5 mixed_combo_source
+
 (* ------------------------------------------------------------------ *)
 (* Additive-only: the evidenced Sha256 family is unchanged             *)
 (* ------------------------------------------------------------------ *)
@@ -444,6 +471,7 @@ let () =
           >:: test_negative_index_located;
           "unknown context is located" >:: test_unknown_context_located;
           "redeemer read as digest is located" >:: test_digest_slot_located;
+          "mixed paid combo is located" >:: test_mixed_paid_combo_located;
           "prior Sha256 semantics unchanged"
           >:: test_sha256_prior_semantics_unchanged;
         ])
