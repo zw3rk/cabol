@@ -9,9 +9,9 @@
   "previousGoalTurn": {
     "classification": "progress",
     "evidence": [
-      "approved PID fix independently accepted74/74",
-      "captured combined28b compiler build completed exit0",
-      "current committed original488 merged cleanly into candidate092113f; new compiler/source acceptance still required"
+      "Current combined compiler build, installed offline12, SDK6, source2 and walkthrough17 passes are archived with exact identities.",
+      "Both independently reproduced pipeline findings have committed paired fixes; fresh non-author Astra xhigh review is running.",
+      "Three task-owned devnet containers were freshly observed running healthy; no new live qualification claim."
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
@@ -81,14 +81,16 @@
     "install": "final native/compiler builds, installed11+singleton/poll, actual outside offline12 and mandatorySDK6 pass; publication source fix independently accepted",
     "replay": "actual local prover board POST/CLEAR and scalar scenarios pass; all18steps, no transactions",
     "devnet": "PASS42steps/5distinctconfirmedtransactions/3laterprocessobservations, exact public state and deployed verifierchecks",
-    "preprod": "fundingunverified; readonlyfreshwalletsync hit4GBNodeOOM exit134 beforefullshielded/dustsync, no transactions or completedreport. Sourceallocationcauseunknown.",
+    "preprod": "Fundingunverified. Original fresh sync nativeOOM preserved. First instrumented readonly run incomplete within180/210+10 bounds, heap3978127520bytes, unshieldedstrict only, no nativeOOMsignature or completion record; zero proof/transactions.",
     "mainnet": "not-run"
   },
   "next": [
-    "review and commit default-off wallet metrics, then bounded fresh preprod measurement before any cause/fix; funding remains unverified",
-    "refresh clean combined candidate for current original committed source; fresh immutable compiler prerequisite chain, preserve unrelated work",
-    "run heavy compatibility and legacy gates serially below five-minute load40",
-    "qualified four-step walkthrough, final requirement audit, safe local integration without push"
+    "Poll /root/fix_wallet_pipeline_metrics exactWO WPM1/2; newpairedregressions andpreserve44tests13guards, then freshindependentAstraxhighreview before anypipelineSDKrun.",
+    "Loadgate then capture currentSDKNodeTAP privately via prepared<outside>/diagnostics/capture-current-sdk.py; normalhelper6PASSalreadyarchived, do not relabel helperlog asNodeTAP.",
+    "Current09gd offline12/SDK6 arePASS. Loadgate then currentreplay18 (requiresoffline-second.json) andcurrentdevnet42 (freshreplay+offline); exactCLIhash/packages pinned. No re-runjustbecauseoldauditcutoff.",
+    "Run H-remaining-gates-runbook source/regression/compatibility/CLI/unlowered/property serial; full now81mocks once (old78+new3) unchanged180+5. Neither81 nor190Nodeaggregate hasrun.",
+    "Preprod remainsfundingunverified. AfterindependentpipelineACCEPT makeonefreshreadonlycomparable180/210all3/defaultheap measure. Onlymeasureddata->hypothesis->fix->remeasure. Fundingverifiedfirst beforepreprodoffline/replay/live; no mainnet.",
+    "Finalcurrent109auditand safeintegrationpreservingoriginalwork; visual/mainnetconditional, no pushes, cleanup onlytask-ownedservices atcloseout."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -199,16 +201,15 @@
     "cli": "Python matrix passed including blocked compile with invalid profile returnsINPUT2 and supported counterpart returnsENVIRONMENT4; no real keys/providers"
   },
   "capacityHold": {
-    "condition": "schedule new heavy gates only when five-minute host load below recorded40 threshold; serialized controller builds",
-    "latestLoad": "76.18/70.38/56.61 at2026-10-03 17:54:31 KST",
-    "thresholdSource": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WORK-ORDER.md:59",
-    "blockedGates": [
-      "combined092 native build and focused source/compatibility gates",
-      "fresh combined-source installed prerequisite chain",
-      "actual preprod measurements until five-minute load below40"
+    "status": "heavy-gates-held",
+    "fiveMinuteThreshold": 40,
+    "lastObservedLoad": [
+      62.20361328125,
+      72.22119140625,
+      57.5849609375
     ],
-    "sourceWorkStillProgressing": true,
-    "claim": "No root-cause diagnosis for any timeout; no unrelated process signals."
+    "heavyOwnedExecSession": null,
+    "scope": "All currentheavyhandles terminal: native53102PASS, offline53443PASS, SDK33788PASS. Capturefollowuppreflightexit75 beforestartup. Holdnewheavygates when5minute>=40, no unrelated signals."
   },
   "sdkSignalReview": {
     "verdict": "REVISE",
@@ -453,7 +454,13 @@
     "proverImageId": "sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab",
     "ports": "loopbackonly6301/9945/8089",
     "noDownloads": true,
-    "cleanup": "ownedservicesstop/remove at closeout; do not affectothers"
+    "cleanup": "ownedservicesstop/remove at closeout; do not affectothers",
+    "freshReadOnlyObservation": {
+      "terminalSession": 43575,
+      "exitCode": 0,
+      "allThreeRunningHealthy": true,
+      "scope": "Status/health only; no current compiler proof/live acceptance."
+    }
   },
   "actualDevnet": {
     "status": "pass",
@@ -506,11 +513,17 @@
     "scope": "Evaluation only, no new compiler output or build qualification. Do not infer a source/timeout cause. Further Nix work scheduled after capacity hold."
   },
   "walletMetrics": {
-    "source": "b1edec7ba",
+    "source": "aacaab0f4",
     "handoff": "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json",
-    "status": "fresh independent review found cancellation and phase-accounting defects; raw verdict pending, no live measurement",
+    "status": "fresh independent ACCEPT at048e827f; captured scope only",
     "authorTests": "14/14 mock tests; fresh reviewer pinned Node24.1 also14/14; independent probes found defects not covered by those tests",
-    "scope": "default-off developer instrumentation only; runtime unchanged. No cause/fix/measurement claim."
+    "scope": "Default-off developer instrumentation independently accepted. First actual measurement recorded separately; runtime unchanged, allocation cause unknown.",
+    "independentReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-METRICS-2.json",
+      "sha256": "8d58252096d148f195261a458905c1de9c04b0ec536838d9f3c53f2c37bcef65",
+      "verdict": "ACCEPT"
+    },
+    "reviewedTests": "25/25 pinnedNode24.1;7 preserved +13 fresh independent probes;10 Make guards; no live measurement"
   },
   "walletMetricsMake": {
     "target": "midnight-wallet-sync-metrics",
@@ -523,10 +536,186 @@
     "scope": "mock argument/env/deadline transport only; no wallet/SDK startup; existing tests untouched"
   },
   "qualifiedWalkthrough": {
-    "source": "2ab7f4278",
+    "source": "75e58341d",
     "handoff": "lode/midnight-product-work-orders/G-qualified-walkthrough-result.json",
     "authorTests": "16/16 static tests, original12 AST-identical, source/REPORT byte-identical; captured native sourcecheck passes",
-    "status": "fresh independent review found missing profile in describe recipe; raw verdict pending, correct recipe before acceptance",
-    "visualQA": "unavailable; no bypass"
+    "status": "fresh independent ACCEPT at048e827f; captured scope only",
+    "visualQA": "unavailable; no bypass",
+    "independentReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-2.json",
+      "sha256": "2e2c52b684b8914f9cd717211f0f0eb928d8f92721597708bfb618a8cc1172a4",
+      "verdict": "ACCEPT"
+    },
+    "reviewedTests": "17/17;3 omitted-profile negative controls; original16methods/source/REPORT preserved; captured12/18/42 raw evidence independently checked"
+  },
+  "combinedCompilerCurrent": {
+    "candidate": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "status": "inconclusive-timeout",
+    "ownedExecSession": null,
+    "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-build-logs/combined-compiler-current.log",
+    "derivation": "/nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "source": "/nix/store/g8qjfahh30lr35dq1qd5m23mgsg3drks-source",
+    "startedBelowThreshold": "18:25 load20.17/36.36/51.05; no new heavy gate while above40",
+    "qualification": "The900s timeout ended the client. No new compiler output or qualification; cause unknown. Do not restart an apparently live handle: session69587 is authoritatively terminal. Further build only after loadgate, no protected deadline weakening.",
+    "exitCode": 124,
+    "terminalSession": 69587,
+    "log": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-timeout.log",
+      "sha256": "36b31f2a511959ebcf5e0bdae4cbfc09019107959014898e0e5782c1ee9284d5"
+    },
+    "outputLinkRetained": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "retry": {
+      "format": "cabol-midnight-combined-compiler-build",
+      "version": 1,
+      "date": "2026-10-03",
+      "status": "pass",
+      "sourceCommit": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+      "capturedTarget": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+      "output": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product",
+      "derivation": "/nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+      "source": "/nix/store/g8qjfahh30lr35dq1qd5m23mgsg3drks-source",
+      "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee <outside>/public-build-logs/combined-compiler-current-second.log",
+      "exitCode": 0,
+      "terminalExecSession": 53102,
+      "buildPhaseSeconds": 523,
+      "startFiveMinuteLoad": 38.974609375,
+      "binaryFilesSha256": {
+        ".cabol-wrapped": "37d69731a4014730f134496c182ef4dc46335e7402c9fb3a8a1ad7b4ed53b70a",
+        "cabol": "f4ad5c0e6f4432bc37b8b4941f85a2ef07f5429859618c00bcc0de65949c0413"
+      },
+      "runtimeSourceFilesExact": 17,
+      "log": {
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-pass.log",
+        "sha256": "ef861a54733014b971ee06a07de5b88c6d950ce752cd616770c7027f352033aa"
+      },
+      "scope": "Current combined-source native compiler build only. Fresh installed/offline/SDK/proof/live and compatibility qualification follows; no reuse or relabeling of old evidence. Prior900s timeout is preserved and its cause remains unknown.",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-pass.json",
+      "recordSha256": "a32969c96b929452d1dd9d777de8629d5a72e58121ae7a387dfacde0d39d8dde",
+      "ownedExecSession": null
+    }
+  },
+  "walletSyncMeasurement": {
+    "status": "inconclusive",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-wallet-metrics-first-inconclusive.json",
+    "sha256": "3841807cc7ce7c0f592cdd8992cfadd22a7f50271399a11d0d36fe723657ea7a",
+    "raw": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-wallet-metrics-first-inconclusive.jsonl",
+      "sha256": "87dbb98cdd4ee33beab52ca16f79c04bee15526c16331f870e6620e95ba276b0"
+    },
+    "source": "aacaab0f4",
+    "complete": false,
+    "makeExitCode": 2,
+    "samples": 60,
+    "elapsedSeconds": 220.967,
+    "scope": "Fresh read-only preprod wallet synchronization. No proof, balance, sign, funding or submission requests; funding remains unverified.",
+    "result": "unshieldedstrict10.811s; shielded/dustnon-strict at181.327s; sampledheap3978127520bytes; no nativeOOMsignature; ownership/receive/decode/apply/backlogunmeasured; ownedgroup38985absent"
+  },
+  "currentInstalledOffline": {
+    "status": "pass",
+    "source": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-offline-sdk-qualification.json",
+    "sha256": "58703054632a8a20320f79117f551ddcb0ffd513c8f71d6b65fbba2ffc42aa76",
+    "steps": 12,
+    "elapsedSeconds": 34.595,
+    "installedCli": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "installedCliSha256": "f4ad5c0e6f4432bc37b8b4941f85a2ef07f5429859618c00bcc0de65949c0413",
+    "runtimeSmoke": "11/11 no skips + singleton/pollPASS",
+    "previousFailedSetupPreserved": true,
+    "raw": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-installed-offline-pass.json",
+      "sha256": "6f0967eda4ce8695adbc8a1c32412a6a76aecf80ea5bcaf3c589faef51d58624"
+    }
+  },
+  "currentMandatorySdk": {
+    "status": "pass",
+    "tests": 6,
+    "failed": 0,
+    "skipped": 0,
+    "exitCode": 0,
+    "terminalSession": 33788,
+    "target": "make --no-print-directory -j1 test-midnight-product-sdk",
+    "outerSeconds": 180,
+    "killGraceSeconds": 10,
+    "log": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-mandatory-sdk-helper-pass.log",
+      "sha256": "587c3b9dda31ba69f5ac7cf250d30bae9d8e179fdde0080a97e6030024e347a9"
+    },
+    "scope": "Actual SDK composition after two authoritative currentCLI bundlechecks. Zero wallet/proof/submission. This is raw helper stdout; underlying Node TAP remains privately discarded by the unchanged production helper. A controller-only bounded capture follow-up is prepared but not started because capacity preflight exit75. Do not call this log raw Node TAP."
+  },
+  "walletPipelineMetrics": {
+    "source": "2f0e55931",
+    "authorTests": "44/44 (19new+25existingunchanged) pinnedNode24.1 under90+10; no SDK/network",
+    "makeSource": "e21767751",
+    "makeRed": "3 tests1pass2fail3.013s",
+    "makeGreen": "new3/3 pass2.548s; all13guardsPASS13.111s under60+5",
+    "fullAcceptanceMethods": 81,
+    "fullAcceptanceRun": false,
+    "review": {
+      "verdict": "REVISE",
+      "sourcePin": "e21767751",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-1.json",
+      "sha256": "261c5278ddc24c588595c93e9275b1dca6bef3f3ef20891d4eef8a94d0dd995f",
+      "findings": [
+        "WPM-1",
+        "WPM-2"
+      ],
+      "scope": "Source/mock review only; no actual pipeline SDK/network measurement. Finalization and exactdecoderorder need fixes before rootmeasurement."
+    },
+    "fixWorkOrder": "lode/midnight-product-work-orders/H-wallet-pipeline-revise.json",
+    "fixAgent": "/root/fix_wallet_pipeline_metrics",
+    "fixSource": "fa0c5d4f7",
+    "fixOriginalSource": "ca7213ddc90d4309372e18eb8d573d9f06a8f0f1",
+    "fixHandoff": "lode/midnight-product-work-orders/H-wallet-pipeline-revise-result.json",
+    "fixVerification": "Author RED0/5, GREEN49/49 Node and13/13 unchanged Make guards. Existing44Node/13Make byte-identical. Source/mock scope only; no actual pipeline measurement.",
+    "freshReview": {
+      "status": "independent-ACCEPT",
+      "agent": "/root/review_wallet_pipeline_fixed",
+      "pin": "625ee7b7d6ca28ff12b461dbdcd9381ed760344b",
+      "requestedModel": "gpt-6-astra",
+      "reasoning": "xhigh",
+      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-2.json",
+      "sha256": "12687c54a4577a6c8acec6c4b8d5f761b5d3d42aeb5f6e8c57b63312daca1f83",
+      "tests": "49/49 Node +13/13 Make;14 source/load guards,12 finalization cases,224 completecallback order comparisons,18 epoch cases",
+      "scope": "Source/mock only; no actual pipeline measurement or measured performance claim."
+    },
+    "completionContract": "Both version2 metric streams are provisional, terminalcomplete0/provisional1/completionAuthoritycli. Same invocation fixed CLI complete:true/code COMPLETE and exit0 only after all cleanup is authoritative. Prior v1 complete1 wrapper must not interpret this new contract.",
+    "next": "Comparable fresh all-three strict preprod180/210+10 read-only measurement after controller wrapper review and capacity preflight. Queue flow/timing only; allocation cause remains unknown."
+  },
+  "checklistAudit4": {
+    "sourcePin": "7d9b60b32",
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-4.json",
+    "sha256": "ef66c28a6137af3c6d0647cf1666f14a407dd515d2f2169fab30e007a55b8e9c",
+    "counts": {
+      "scopedEvidence": 82,
+      "lateProcessDeviations": 2,
+      "executionPendingAtCutoff": 23,
+      "conditional": 2
+    },
+    "scope": "109 exactitems at originalcutoff. Latercurrentoffline12/SDK6/source2/walkthrough17 observations distinct; no retroactive acceptance."
+  },
+  "currentRealReplay": {
+    "status": "pass",
+    "candidate": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "steps": 18,
+    "elapsedSeconds": 80.243,
+    "terminalSession": 13210,
+    "exitCode": 0,
+    "transactions": 0,
+    "scope": "Real local proof verification for current combined-source compiler. No chain transaction, preprod/mainnet or later source identity qualification.",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-replay-qualification.json",
+    "sha256": "2282716716b98e49e47f9524a19638711a4cffedae85a0ac34fff4876712844c"
+  },
+  "walletPipelineControllerWrapper": {
+    "status": "prepared-not-executed",
+    "publicSource": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py",
+    "reviewAgent": "/root/review_pipeline_measurement_wrapper",
+    "pureProbes": "RED2/8 typecoercion failures; corrected GREEN14/14. Private source/reference only, no SDK/network."
+  },
+  "currentDevnet": {
+    "status": "not-started-capacity-hold",
+    "prerequisites": "current12offline+18replay pass at exact09gd",
+    "attempt": "read-only preflight exit75 before commands/files; five-minute load43.41455 >=40",
+    "scope": "No new current installed live qualification. Historical42/5 remains old compiler scope."
   }
 }

@@ -1,0 +1,200 @@
+{
+  "format": "cabol-independent-lane-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "modelProvenance": "Controller task records explicit spawn gpt-6-astra, reasoning xhigh, fork none.",
+    "agentTask": "/root/review_walkthrough_final",
+    "independent": true,
+    "author": false,
+    "freshContext": true
+  },
+  "reviewedSnapshot": "048e827f01046ab898262fa26e7999320374694d",
+  "baseSnapshot": "75d182239335a83e8b2d588651e8595ad5f4c2da",
+  "integratedContentCommit": "75e58341dafb6097915b8cc63a433a244ca90679",
+  "authorContentCommit": "e26ddf400763242d01316f264104bd149b8aaf50",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-walkthrough-final-20261003",
+  "branch": "midnight/product-review-walkthrough-final-20261003",
+  "scope": {
+    "task": "G-qualified-profile-revise; independent continuation of G-qualified-cli-walkthrough review",
+    "authority": [
+      "Supplied global/project AGENTS.md; repository CLAUDE.md; current Midnight section of lode/STATE.md",
+      "lode/midnight-product-work-orders/G-qualified-profile-revise.json",
+      "lode/midnight-product-work-orders/G-qualified-profile-revise-result.json",
+      "lode/midnight-product-work-orders/G-qualified-cli-walkthrough.json",
+      "lode/midnight-product-work-orders/G-qualified-walkthrough-result.json",
+      "Controller permits small static checks under the host heavy-work hold; no new runtime qualification"
+    ],
+    "context": "No CONTEXT.md found in the repository or applicable ancestor/working paths.",
+    "reviewedPaths": [
+      "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html",
+      "USAGE.md",
+      "docs/DEPLOYMENT.md",
+      "scripts/test/midnight_product_walkthrough.py",
+      "lode/midnight-product-work-orders/G-qualified-profile-revise-result.json"
+    ],
+    "previousRawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-1.json",
+    "previousRawReviewSha256": "1976293c4eaa29fab9b39f8beb87d3d084401d3e0e38830ae7c6ff539a6be20a",
+    "writeACL": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-2.json"
+    ],
+    "excluded": "The snapshot also contains wallet-metrics work integrated between the WO base and this correction. This documentation review does not qualify that implementation or any later combined-source build."
+  },
+  "verdict": "ACCEPT",
+  "summary": "G-QUALIFIED-01 is closed. All three executable describe recipes explicitly select board-profile.json and explain why the native CLI needs its matching network even for an offline description. The new paired guard catches the original omission in each guide. The full static suite passes 17 tests without skips; all 16 prior methods, contract source, historical REPORT and prior raw review are preserved. The four-step flow agrees with the inspected CLI/profile/witness APIs and keeps captured installed devnet evidence separate from later builds, SDK6, unit146, preprod and mainnet.",
+  "findings": [],
+  "resolvedFindings": [
+    {
+      "id": "G-QUALIFIED-01",
+      "status": "CLOSED",
+      "previousSeverity": "HIGH",
+      "command": "cabol contract \"$BOARD_ADDRESS\" --describe --package \"$BOARD_BUNDLE\" --profile board-profile.json",
+      "locations": [
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:389",
+        "USAGE.md:87",
+        "docs/DEPLOYMENT.md:36"
+      ],
+      "evidence": [
+        "Each actual command contains exactly one --profile with board-profile.json. The Markdown recipes match the walkthrough command; each Markdown guide has exactly one executable describe recipe.",
+        "src/midnight_product_commands.ml Contract loads Midnight_product_config before choosing Describe/Read/Call. checked_bundle rejects a bundle/network mismatch even with --package. The installed wrapper's fallback is its preprod profile. Explicit compile/deploy selection does not make that profile active for later processes.",
+        "runtime/midnight/runner.mjs skips runtime profile loading for describe, but this does not remove the earlier native profile selection and bundle check. Updated prose states the distinction accurately.",
+        "The new test checks actual commands, an omitted-profile negative control and a correct-profile positive control. The reviewer independently removed the option from one guide at a time in memory: all three mutations produce one expected assertion failure, with no test errors. Current unchanged documents pass."
+      ],
+      "references": [
+        "src/midnight_product_commands.ml:174",
+        "src/midnight_product_config.ml:39",
+        "src/midnight_product_config.ml:64",
+        "runtime/midnight/runner.mjs:96",
+        "scripts/test/midnight_product_walkthrough.py:209"
+      ]
+    }
+  ],
+  "acceptedEvidence": [
+    {
+      "topic": "All executable recipe commands",
+      "assessment": "Audited all 12 cabol invocations extracted from the walkthrough: two source/package checks, compile, deploy, describe, three reads, POST, CLEAR, status and resume. All ten profile-dependent invocations explicitly select board-profile.json. Both offline checks correctly need no profile. --witness-config and 1800-second timeouts occur on deploy/POST/CLEAR; the state directory is separately exported. Source and bundle paths, entrypoint aliases, positional text argument, stdout address assignment and recovery grammar agree with the inspected native CLI. Compile explicitly selects the ordinary product route. No manual serializer, key-copy, handwritten SDK client, staging path, backend flag or corpus hash recipe remains in the executable flow.",
+      "references": [
+        "src/midnight_product_cli.ml",
+        "src/cli_args.ml:265",
+        "src/cabol.ml:222",
+        "src/midnight_product_commands.ml",
+        "src/midnight_product_values.ml",
+        "scripts/test/midnight_product_acceptance.py:485"
+      ]
+    },
+    {
+      "topic": "Profile, installed tools and witness/private state",
+      "assessment": "The complete public devnet profile passes pure runtime validation with requireWallet=true; its missing seed-reference negative control rejects. Runtime version pins and devnet-to-undeployed mapping agree with config.mjs. Direct_toolchain.profile_of_json accepts null tool fields; resolve uses CLI > profile > environment > installed metadata. The actual captured wrapper supplies tools metadata and the preprod fallback; runtime serializer revision normalization matches the pinned serializer. The 32-byte witness initializer uses existing node:crypto randomness. Deploy prepares initial state, and later calls load the existing encrypted state under the same network/account/contract identity. Deterministic witness initialization/reuse and wrong callback-name rejection pass. Read returns lossless typed ledger JSON and checks deployed verifier keys; describe opens no private providers. These APIs were inspected without executing providers.",
+      "references": [
+        "src/midnight/direct_toolchain.ml:38",
+        "src/midnight/direct_toolchain.ml:61",
+        "src/midnight_product_config.ml:100",
+        "runtime/midnight/config.mjs:120",
+        "runtime/midnight/witnesses.mjs:37",
+        "runtime/midnight/deploy.mjs:121",
+        "runtime/midnight/call.mjs:101",
+        "runtime/midnight/private-state.mjs:29",
+        "runtime/midnight/read.mjs",
+        "runtime/midnight/describe.mjs"
+      ]
+    },
+    {
+      "topic": "Captured installed qualification",
+      "assessment": "Independently read and hash-checked all three version-2 acceptance reports. All 12/18/42 steps pass their expected exits with owned process groups stopped. Report prerequisites, package digests, pins, captured wrapper SHA-256 and exact board source digest match. Replay records three verified local proofs. Live records five distinct confirmed successful transaction IDs: board deploy/POST/CLEAR and scalar deploy/set; all nine reads record ledger assertions, absent private providers and verifier-key checks. The docs describe this captured installed scope and explicitly do not qualify later combined source.",
+      "reports": [
+        {
+          "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-offline-devnet-pass.json",
+          "sha256": "742be7e4b8ea582926a9e065842424e839b0db1bea420ee023524937453296c4",
+          "passedSteps": 12
+        },
+        {
+          "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-replay-devnet-second-pass.json",
+          "sha256": "bef7dcefe50982cdc9855dad1fa902cd33a4e9a6c3576d621ca8e6b529654ee3",
+          "passedSteps": 18
+        },
+        {
+          "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-devnet-first-pass.json",
+          "sha256": "8cb02207d7d32cd0ac65984c4d32d8a1d195d6ef9e4b1554ee5e4fc5b5ff6275",
+          "passedSteps": 42
+        }
+      ]
+    },
+    {
+      "topic": "SDK6, unit146 and unsupported acceptance claims",
+      "assessment": "MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json mandatorySdk records its exact command, exit 0, six passed and zero failed/skipped composition tests. No separate raw SDK6 log is preserved; the walkthrough says so. H-node-unit-final-sdk-pass.log separately records 146 tests, 146 passes, no failures/cancellations/skips. H-preprod-funding-first-inconclusive.json records exit134/heap exhaustion, incomplete shielded/DUST synchronization, no completed funding report, zero submitted transactions and zero requested proofs. The guides retain this limit and make no mainnet claim."
+    },
+    {
+      "topic": "Complete source, level 88, defaults and names",
+      "assessment": "The full syntax-highlighted listing matches all current source bytes and the captured source digest; aligned declarations and explanatory comments remain intact. Level88 conditions test the same parent BOARD-STATUS and add no storage. The stated zero-byte defaults/CLEAR reset agree with the source and the captured acceptance ledger assertions. compact_name_of_identifier matches the complete documented ASCII mapping, unnamed/x_ handling and keyword suffix list. Source/Compact alias matching and exact JavaScript callback names are distinguished correctly.",
+      "references": [
+        "examples/midnight/privacy_bulletin_board.cabol",
+        "src/midnight/midnight_ir.ml:399",
+        "src/midnight/midnight_ir.ml:421",
+        "src/midnight_product_values.ml:91"
+      ]
+    },
+    {
+      "topic": "Privacy, links and static accessibility",
+      "assessment": "The retained SVG/prose distinguish author secret from wallet seed, password-protected storage from decrypted client/witness/prover inputs, and secret inputs from public message/status/derived key/metadata/history. Remote proving exposes those inputs; hash/linkability, persistent history/copies, plaintext backups and no network anonymity limits remain explicit. The setup contains non-secret placeholders only. Static local-link/fragment, SVG label, responsive CSS, keyboard semantics, shell syntax and JavaScript syntax guards pass. No rendered layout or assistive technology behavior was tested."
+    }
+  ],
+  "preservation": {
+    "baseline": "75d182239335a83e8b2d588651e8595ad5f4c2da",
+    "previousTestMethodsAstIdentical": 16,
+    "newTestMethods": [
+      "test_describe_recipes_select_matching_profile"
+    ],
+    "assertionsAndDeadlinesUnchanged": true,
+    "sourceSha256": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+    "reportSha256": "dcbb8abef9d6639ea1b23e8ce6a55313cf47c13caf26bb1b9abae74470ed559f",
+    "previousReviewSha256": "1976293c4eaa29fab9b39f8beb87d3d084401d3e0e38830ae7c6ff539a6be20a",
+    "sourceReportAndPreviousReviewBytesUnchanged": true
+  },
+  "pins": {
+    "node": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+    "nodeVersion": "v24.1.0",
+    "python": "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3",
+    "timeout": "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+    "compiler": "/nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "compilerWrapperSha256": "75095773e07ad69604074644bb4a49ce444f0ec7feb2fddd01fd1d4f4925b8d7",
+    "boundary": "Captured installed executable only, used for parse and source check. Not rebuilt at reviewedSnapshot."
+  },
+  "verification": [
+    {
+      "command": "env -i PATH=/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin:/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 60 /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 scripts/test/midnight_product_walkthrough.py --compiler /nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol -v",
+      "outcome": "PASS exit 0: 17 tests, zero skips, 1.126 seconds.",
+      "bounds": "Outer 60 seconds plus 10-second forced-kill grace; preserved parser 30-second and shell/Node 10-second child limits.",
+      "boundary": "Public PATH only. Pure profile validation and deterministic injected-byte witness mapping; no SDK/provider initialization."
+    },
+    {
+      "command": "env -i PATH=/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin:/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 60 /nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol check examples/midnight/privacy_bulletin_board.cabol --json",
+      "outcome": "PASS exit 0: sourceChecked true; POST-MESSAGE and CLEAR-MESSAGE provable. compileSucceeded/artifactReady/deploymentReady false; proofVerified/chainOutcome not-requested."
+    },
+    {
+      "command": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --version",
+      "outcome": "PASS exit 0: v24.1.0."
+    },
+    {
+      "command": "env -i PATH=/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin:/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 60 /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 - <<'PY'\nimport ast, hashlib, json, re, shlex, subprocess, unittest\nfrom pathlib import Path\nfrom unittest.mock import patch\nbase='75d182239335a83e8b2d588651e8595ad5f4c2da'\ntestpath=Path('scripts/test/midnight_product_walkthrough.py')\ndef old(path):\n return subprocess.run(['/usr/bin/git','show',base+':'+str(path)], check=True, capture_output=True, timeout=10).stdout\ndef methods(text):\n tree=ast.parse(text)\n cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='WalkthroughTests')\n return {n.name:ast.dump(n,include_attributes=False) for n in cls.body if isinstance(n,ast.FunctionDef) and n.name.startswith('test_')}\nprevious,current=methods(old(testpath)),methods(testpath.read_text())\nassert len(previous)==16 and len(current)==17\nassert all(current[k]==v for k,v in previous.items())\nassert set(current)-set(previous)=={'test_describe_recipes_select_matching_profile'}\npaths={\n'examples/midnight/privacy_bulletin_board.cabol':'73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f',\n'lode/critical-review/midnight-g5-preprod-direct-2026-10-02/REPORT.html':'dcbb8abef9d6639ea1b23e8ce6a55313cf47c13caf26bb1b9abae74470ed559f',\n'lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-1.json':'1976293c4eaa29fab9b39f8beb87d3d084401d3e0e38830ae7c6ff539a6be20a'\n}\nfor path,digest in paths.items():\n data=Path(path).read_bytes()\n assert data==old(path) and hashlib.sha256(data).hexdigest()==digest\nns={'__name__':'review_probe','__file__':str(testpath.resolve())}\nexec(compile(testpath.read_text(),str(testpath),'exec'),ns)\ncls=ns['WalkthroughTests']; cls.setUpClass()\nactual=cls('test_describe_recipes_select_matching_profile')\nresult=unittest.TestResult(); actual.run(result)\nassert result.wasSuccessful() and result.testsRun==1\nread_text=Path.read_text\nfor filename in ['WALKTHROUGH.html','USAGE.md','docs/DEPLOYMENT.md']:\n case=cls('test_describe_recipes_select_matching_profile')\n if filename=='WALKTHROUGH.html':\n  case.page=ns['Page'](cls.html)\n  case.page.blocks['describe-command']=case.page.blocks['describe-command'].replace(' --profile board-profile.json','')\n def changed(path,*args,**kwargs):\n  content=read_text(path,*args,**kwargs)\n  if str(path).endswith(filename) and filename!='WALKTHROUGH.html':\n   content=re.sub(r'(cabol contract [^\\n]*--describe[^\\n]*) --profile board-profile\\.json',r'\\1',content)\n  return content\n with patch.object(Path,'read_text',changed):\n  result=unittest.TestResult(); case.run(result)\n assert len(result.failures)==1 and not result.errors and result.testsRun==1, filename\n print('omitted-profile mutation rejected:',filename)\ncommands=[]\nfor key in ['compile-command','deploy-command','describe-command','read-command','post-command','clear-command','recovery-commands']:\n text=cls.page.blocks[key].replace('\\\\\\n',' ')\n for line in text.splitlines():\n  if line.startswith('BOARD_ADDRESS=$('):\n   line=line[len('BOARD_ADDRESS=$('):].split(') || exit')[0]\n  if not line.startswith('cabol '): continue\n  tokens=shlex.split(line)\n  assert tokens[1] in ['check','compile','deploy','contract','transaction']\n  if tokens[1]!='check':\n   assert tokens.count('--profile')==1\n   assert tokens[tokens.index('--profile')+1]=='board-profile.json'\n  commands.append({'block':key,'tokens':tokens})\nassert len(commands)==12\nassert cls.page.blocks['contract-src'].encode()==Path('examples/midnight/privacy_bulletin_board.cabol').read_bytes()\nprint('preservation: 16 prior methods AST-identical; source/REPORT/raw-review bytes and SHA256 equal baseline')\nprint('actual positive guard passed; three independent per-document omitted-profile mutations rejected')\nprint('audited executable commands:',json.dumps(commands))\nevidence=Path('lode/critical-review/midnight-product-implementation-2026-10-03')\nspecs=[\n ('H-installed-offline-devnet-pass.json',12,'742be7e4b8ea582926a9e065842424e839b0db1bea420ee023524937453296c4'),\n ('H-installed-replay-devnet-second-pass.json',18,'bef7dcefe50982cdc9855dad1fa902cd33a4e9a6c3576d621ca8e6b529654ee3'),\n ('H-installed-devnet-first-pass.json',42,'8cb02207d7d32cd0ac65984c4d32d8a1d195d6ef9e4b1554ee5e4fc5b5ff6275')]\nreports=[]\nfor name,count,digest in specs:\n data=(evidence/name).read_bytes(); assert hashlib.sha256(data).hexdigest()==digest\n r=json.loads(data)\n assert r['version']==2 and r['status']=='pass' and r['networkId']=='devnet' and r['evidenceKind']=='installed-product'\n assert len(r['steps'])==count and all(s['passed'] and s['ownedProcessGroupStopped'] and s['exitCode']==s['expectedExitCode'] for s in r['steps'])\n assert r['sources']['board']==paths['examples/midnight/privacy_bulletin_board.cabol']\n assert r['installedCliSha256']==hashlib.sha256(Path(r['installedCli']).read_bytes()).hexdigest()\n reports.append(r)\n print(name,'verified steps',count,'sha256',digest)\nassert reports[1]['prerequisites'][0]['sha256']==specs[0][2]\nassert [p['sha256'] for p in reports[2]['prerequisites']]==[specs[0][2],specs[1][2]]\nassert all(r['packages']==reports[0]['packages'] and r['pins']==reports[0]['pins'] for r in reports)\nassert sum(p['proofCount'] for p in reports[1]['proofs'])==3 and all(p['proofVerified'] for p in reports[1]['proofs'])\nlive=reports[2]\nassert len(live['transactions'])==5 and len({t['txId'] for t in live['transactions']})==5\nassert all(t['status']=='success' and t['blockHash'] and t['blockHeight'] for t in live['transactions'])\nassert [(t['family'],t['step']) for t in live['transactions']]==[('board','deploy'),('board','post'),('board','clear'),('scalar','deploy'),('scalar','set')]\nassert len(live['reads'])==9 and all(r['ledgerAssertionsPassed'] and r['privateProvidersUnavailable'] and r['verifierKeysCheckedByInstalledRead'] for r in live['reads'])\nprint('captured evidence: matching prerequisites/packages/pins, 3 verified replay proofs, 5 distinct confirmed transactions, 9 public reads')\nprint('wrapper sha256:',reports[0]['installedCliSha256'])\nPY",
+      "outcome": "PASS exit 0: all 16 prior methods AST-identical; three preserved files byte/digest-identical; actual guard passes; three per-document omitted-profile mutations reject; 12 executable commands audited; raw 12/18/42 reports, pins/prerequisites, 3 replay proofs, 5 distinct success transactions and 9 reads verified.",
+      "bounds": "Outer 60+10; each read-only git child 10 seconds.",
+      "initialReviewerProbe": "The first invocation used the identical script except its final expected scalar transaction label was 'call'. It exited1 after the preservation/guard/report assertions because the raw report names that step 'set'. A direct public JSON read established 'set'; the reviewer-only assertion was corrected and the full small probe passed. No repository test, source or evidence was changed."
+    },
+    {
+      "command": "git diff --check 75d182239335a83e8b2d588651e8595ad5f4c2da..HEAD",
+      "outcome": "PASS exit 0."
+    }
+  ],
+  "limits": [
+    "ACCEPT applies to the corrected documentation and paired guard at reviewedSnapshot. It does not qualify the later combined product source or a rebuilt installed closure.",
+    "No native rebuild, Nix command, compile, key generation, actual SDK execution, wallet/private-file access, provider initialization, proof request, network fetch or chain operation ran. Source check and parse used only the old captured executable.",
+    "The corrected describe recipe is accepted by source/API inspection and static actual-command/mutation checks; describe itself was not executed.",
+    "SDK6 remains controller-recorded without a separate raw log. Unit146, replay18 and live42 retain their separate scopes.",
+    "Only small static/read-only checks ran under the host heavy-work hold. No nested agents, provider fallback, push or unrelated process signals occurred.",
+    "Visual QA remains unavailable after the earlier blocked preview. No preview retry, alternate renderer or bypass was attempted. Static checks do not establish actual text fit, keyboard interaction or screen-reader behavior.",
+    "Preprod synchronization/funding and mainnet compatibility remain unqualified. Historical REPORT and captured acceptance evidence remain unchanged."
+  ],
+  "nextUsefulCheck": "Controller owns any later combined-source qualification. Rendered desktop/mobile and assistive-technology QA remains pending an authorized preview."
+}

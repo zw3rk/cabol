@@ -1,0 +1,96 @@
+{
+  "format": "cabol-midnight-current-offline-sdk-qualification",
+  "version": 1,
+  "date": "2026-10-03",
+  "sourceCommit": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+  "controllerSource": "255500754",
+  "installedCli": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+  "installedCliSha256": "f4ad5c0e6f4432bc37b8b4941f85a2ef07f5429859618c00bcc0de65949c0413",
+  "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+  "offline": {
+    "status": "pass",
+    "steps": 12,
+    "elapsedSeconds": 34.595,
+    "raw": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-installed-offline-pass.json",
+      "sha256": "6f0967eda4ce8695adbc8a1c32412a6a76aecf80ea5bcaf3c589faef51d58624"
+    },
+    "log": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-installed-offline-pass.log",
+      "sha256": "2cafe03d6b27eb176ef126e6df64e7df72f2e54351909b772c3ffe7eaaf86d66"
+    },
+    "protectedOuterSeconds": 900,
+    "protectedKillGraceSeconds": 30,
+    "target": "make --no-print-directory -j1 test-midnight-product-install",
+    "output": "<outside>/evidence/combined-devnet/offline-second.json",
+    "publicToolCache": "<outside>/public-tool-cache",
+    "scope": "Source check, complete automatic circuit serialization/keygen, recompile, nonexecuting bundle checks, preservation after syntactic rebuild failure, relocation and tamper rejection. No proof or transaction."
+  },
+  "installedRuntime": {
+    "status": "pass",
+    "tests": 11,
+    "skips": 0,
+    "singleton": "pass",
+    "pollingCleanup": "pass"
+  },
+  "mandatorySdk": {
+    "status": "pass",
+    "tests": 6,
+    "failed": 0,
+    "skipped": 0,
+    "exitCode": 0,
+    "terminalSession": 33788,
+    "target": "make --no-print-directory -j1 test-midnight-product-sdk",
+    "outerSeconds": 180,
+    "killGraceSeconds": 10,
+    "log": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-mandatory-sdk-helper-pass.log",
+      "sha256": "587c3b9dda31ba69f5ac7cf250d30bae9d8e179fdde0080a97e6030024e347a9"
+    },
+    "scope": "Actual SDK composition after two authoritative currentCLI bundlechecks. Zero wallet/proof/submission. This is raw helper stdout; underlying Node TAP remains privately discarded by the unchanged production helper. A controller-only bounded capture follow-up is prepared but not started because capacity preflight exit75. Do not call this log raw Node TAP."
+  },
+  "sourceChecks": {
+    "status": "pass",
+    "checks": 2,
+    "raw": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-installed-source-checks-pass.json",
+      "sha256": "0e01be78c922363459975e22c58cb931497c3d0284d3613f064ec64176c22860"
+    },
+    "scope": "Additional direct currentinstalled source-only checks; inaccessible witness reference, noSDK/network/keygen."
+  },
+  "walkthroughCurrentCompiler": {
+    "status": "pass",
+    "tests": 17,
+    "elapsedSeconds": 0.584,
+    "exitCode": 0,
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 60 python3 scripts/test/midnight_product_walkthrough.py --compiler /nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "scope": "Static full source/recipe/graph checks and currentnative sourcecheck; visual/live qualification unchanged."
+  },
+  "packages": {
+    "board": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+    "scalar": "2940539414485a6d0e4677595fc25fa9440e8acc58f8547619583ab31843a8fc"
+  },
+  "pins": {
+    "irMinor": 0,
+    "runtime": {
+      "compactJs": "2.5.0",
+      "compactRuntime": "0.16.0",
+      "midnightJs": "4.0.4",
+      "nodeMajor": 24,
+      "proofServer": "8.0.3",
+      "walletFacade": "3.0.0"
+    },
+    "serializer": {
+      "format": "ir-source-v2",
+      "kind": "cabol-ocaml",
+      "major": 2,
+      "minor": 0,
+      "revision": "b3551952593f44e82308ca4802bfb849453ea199"
+    },
+    "zkirSha256": "38977b5859daba242c23630548828176167035a251540166c59cb56b96388db5",
+    "zkirVersion": "2.1.0"
+  },
+  "proofQualification": false,
+  "chainQualification": false,
+  "historicalScopes": "Old aby compiler12/SDK6/replay18/devnet42 evidence remains bound to that compiler; failed newfirst setup attempt remains failure. This record adds current09gd offline/SDK qualification only."
+}

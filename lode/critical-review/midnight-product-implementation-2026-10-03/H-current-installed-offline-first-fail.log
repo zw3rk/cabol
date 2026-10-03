@@ -1,0 +1,22 @@
+✔ checked snapshot loads outside checkout and supports relocated checked descriptor (166.867875ms)
+✔ tamper, descriptor mismatch, traversal and internal symlink fail before import (403.791291ms)
+✔ bound proving assets retain verified bytes after mutation and return isolated copies (213.807167ms)
+✔ strict wire parser accepts scalar types and rejects malformed/duplicate/unknown shapes (19.352041ms)
+✔ UUID utility works outside checkout without SDK or state/profile (156.166333ms)
+✔ operation and scalar kind are exact strings before operation-specific checks (1.794208ms)
+✔ malformed request emits exactly one redacted result (121.658417ms)
+✔ invalid UTF-8 is an input error (167.087458ms)
+✔ expired deadline runs before providers or imports (154.541125ms)
+✔ one-shot flush exits despite live timer; errors redact arbitrary values (413.397042ms)
+✔ SIGTERM while input is open terminates only owned child (138.135917ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1465.181
+Installed singleton runtime and pinned SDK HTTP polling cleanup: PASS
+acceptance: fail
+make: *** [Makefile:101: test-midnight-product-install] Error 1

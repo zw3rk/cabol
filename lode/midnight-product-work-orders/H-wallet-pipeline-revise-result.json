@@ -1,0 +1,120 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-wallet-pipeline-revise",
+  "date": "2026-10-03",
+  "status": "WPM-1 and WPM-2 implemented; source/mock gates pass. Fresh non-author Astra xhigh review required before actual pipeline measurement.",
+  "proposalBase": "fdbda73d9",
+  "writerBase": "255500754408df1a12c32d3713c1432d66f5301e",
+  "baseProvenance": "WO taskBaseCommit identifies the proposal before the WO commit. Controller explicitly directed the writer to branch from 255500754, including the committed WO. Implementation did not branch from the proposal base.",
+  "sourceCommit": "ca7213ddc90d4309372e18eb8d573d9f06a8f0f1",
+  "branch": "midnight/product-wallet-pipeline-revise-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-pipeline-revise-20261003",
+  "requestedProvider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "nestedAgents": 0,
+    "fallbacksDispatched": 0
+  },
+  "files": [
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs",
+    "test/midnight_product/runtime/wallet-pipeline-order.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-pipeline-revise-result.json"
+  ],
+  "completionContract": [
+    "Developer metric stream headers now use version 2 and completionAuthority: cli. Eligible terminal rows have complete: 0, provisional: 1, completionAuthority: cli. No metric file row asserts whole-observation success, even on the successful control.",
+    "A terminal is a provisional local finalization marker; later sink or hook cleanup can fail. Consume both files as partial evidence. Only the SAME invocation's fixed CLI cabol-wallet-sync-observation diagnostic with complete: true/code: COMPLETE and process exit 0 commits the observation. A missing diagnostic or nonzero/signal exit is incomplete/failure. The CLI schema is unchanged.",
+    "runMeasurement still rejects on either finalization failure. A final base sample runs before its provisional terminal, allowing base sample/paired-pulse failures to fail the observation. Pipeline final sampling/terminal exceptions cannot skip sink close.",
+    "Base timer cleanup errors still permit remaining cleanup; pipeline hook errors still clear the active recorder and source map and become fixed failures. Context close is attempted once even when it rejects. CLI importer-hook errors are caught and any abort during final cleanup invalidates success.",
+    "No multi-file rollback or terminal rewrite. Synchronous append-only partial numeric records survive abrupt termination; absence of an authoritative CLI commit is explicit incompletion."
+  ],
+  "decoderContract": [
+    "The original Schema.decodeUnknownEither(schema) expression evaluates once at its original position, with the original Schema receiver and schema argument. A local lexical Schema adapter returns the already-evaluated original decoder; it never changes any SDK namespace/object/prototype.",
+    "The local adapter keeps the existing independently extracted inner-arrow test seam executable without changing the 44 tests. Complete original/transformed mapEffect callback tests verify factory-property lookup, factory call, input getter, mapLeft factory, conversion-property lookup and conversion call order, receiver/argument/result/error identity and competing-error priority for both lanes.",
+    "Timing excludes original factory execution and wrapper/adapter setup. It includes decoder execution, local adapter lookup and probe/clock overhead. The wrapper introduces local closure/object allocations outside the measured decode span; no wall-clock or allocation improvement is claimed."
+  ],
+  "verification": {
+    "nodeVersion": {
+      "command": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --version",
+      "outcome": "v24.1.0; exit 0"
+    },
+    "red": {
+      "command": "/usr/bin/env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin' timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs",
+      "outcome": "exit 1; 0/5 passed before helper edits. Failures: missing completionAuthority in both in-memory and CLI file streams; raw hook-cleanup error; whole shielded and dust callback ordering differences. Duration 809.988 ms."
+    },
+    "green": {
+      "command": "/usr/bin/env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin' timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "outcome": "exit 0; 49/49 passed (44 unchanged and 5 new matrix methods). Final run duration 12102.823667 ms."
+    },
+    "makeGuards": {
+      "command": "/usr/bin/env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin' timeout --kill-after=10s 90 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+      "outcome": "exit 0; 13/13 unchanged Make guards passed; duration 17.081 s."
+    },
+    "preservation": {
+      "command": "git diff --quiet 255500754408df1a12c32d3713c1432d66f5301e -- Makefile test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-sync-metrics.test.mjs test/midnight_product/acceptance/test_make_targets.py test/midnight_product/acceptance/test_make_wallet_metrics.py test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+      "outcome": "exit 0; all six files byte-for-byte unchanged",
+      "files": [
+        {
+          "path": "Makefile",
+          "sha256": "5c372cffbcced2307b780d85f19d80a6570960a2d7c43847b9c64e3e7ac8323c",
+          "byteIdenticalToWriterBase": true
+        },
+        {
+          "path": "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+          "sha256": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a",
+          "byteIdenticalToWriterBase": true
+        },
+        {
+          "path": "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+          "sha256": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d",
+          "byteIdenticalToWriterBase": true
+        },
+        {
+          "path": "test/midnight_product/acceptance/test_make_targets.py",
+          "sha256": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+          "byteIdenticalToWriterBase": true
+        },
+        {
+          "path": "test/midnight_product/acceptance/test_make_wallet_metrics.py",
+          "sha256": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+          "byteIdenticalToWriterBase": true
+        },
+        {
+          "path": "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+          "sha256": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f",
+          "byteIdenticalToWriterBase": true
+        }
+      ]
+    },
+    "whitespace": {
+      "command": "git diff --check",
+      "outcome": "exit 0 before source commit; no whitespace errors"
+    },
+    "matrices": {
+      "recorder": "13 modes: successful control; base sample/terminal/close; pipeline paired-pulse sample/own final sample/terminal/close; base memory; pipeline clock; base timer cleanup; abort during sink cleanup; context-close rejection. All applicable sinks/context/timer cleanup attempted once.",
+      "cli": "13 child-process modes with actual private temporary file sinks: successful control; both stream sample/terminal/close failures plus pipeline own final sample; pipeline hook failure; importer hook failure; signal during cleanup; context failure; abrupt SIGKILL after a periodic sample. Fixed diagnostics, exit codes, provisional file contract, privacy and cleanup counts asserted.",
+      "order": "13 normal/fault combinations per lane, each executing the entire original and transformed mapEffect callback with controlled dependencies. Distinct factory/property/input/decode/mapLeft/conversion failures and competing errors. Decode time 7 excludes factory time 11."
+    }
+  },
+  "preservedInvariants": [
+    "All three exact source hashes and load probes; pinned runtime guard and unique anchors; original SDK source files unchanged.",
+    "180-second operation epoch remains before pipeline import/preparation; unchanged root Make 210-second timeout + 10-second kill grace; default heap and fresh all-three strict readiness.",
+    "Default-off has no pipeline imports/hooks/sinks/timers; no extra timer; receive/offer promise settlement behavior and epoch invalidation unchanged.",
+    "No production CABOL bridge/schema, Makefile, Nix, SDK queue/batch/scheduling/retry/wallet construction, or cryptographic changes."
+  ],
+  "limits": [
+    "No actual SDK imports, network, wallet, proof, sign/send, build, service, private-file/profile/ambient-env reads, installed store/runtime edits, original/controller/candidate edits, nested agent dispatch or push.",
+    "Actual file sinks are used, but deterministic injected write/close faults are wrappers around those sinks. No real filesystem syscall partial-write/close failure is forced; existing sink rollback logic remains unchanged.",
+    "Abrupt SIGKILL demonstrates that already-written numeric rows survive without a terminal/CLI commit. No native OOM was induced; this is an explicit abrupt-termination surrogate, not a live OOM measurement.",
+    "A failing hook deregister call is attempted once and causes authoritative failure. The implementation clears its own active recorder/source map even if the hook API throws; it cannot prove the external API removed its registration on a throw.",
+    "Existing measurement limitations remain: no observed offer settlements, no real queue-size/allocation ownership/GC attribution, no consumer association after ambiguous epochs, no deep unshielded pipeline instrumentation. This change does not diagnose wallet performance."
+  ],
+  "reviewInstructions": {
+    "provider": "Fresh non-author gpt-6-astra xhigh; verdict ACCEPT | REVISE | REJECT with evidence.",
+    "diff": "git diff 255500754408df1a12c32d3713c1432d66f5301e..ca7213ddc90d4309372e18eb8d573d9f06a8f0f1 -- scripts/test/midnight_wallet_sync_metrics.mjs scripts/test/midnight_wallet_pipeline_metrics.mjs test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs",
+    "gate": "/usr/bin/env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin' timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+    "measurement": "Do not perform actual pipeline measurement until independent review accepts."
+  }
+}

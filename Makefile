@@ -31,7 +31,7 @@ export MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE 
 export MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG
 export MIDNIGHT_ACCEPTANCE_SCENARIOS MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS
 export MIDNIGHT_RUNTIME_OUTPUT MIDNIGHT_TEST_TIMEOUT_SECONDS MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS
-export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET_SYNC_METRICS_FILE
+export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET_SYNC_METRICS_FILE MIDNIGHT_WALLET_PIPELINE_METRICS_FILE
 
 .PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
 .PHONY: test-midnight-product-compatibility
@@ -56,9 +56,11 @@ build-midnight-runtime: ## Build the pinned SDK and native runtime closure
 
 midnight-wallet-sync-metrics: ## Observe fresh wallet sync read-only; metrics stay off unless a private sink is supplied
 	@test -n "$$MIDNIGHT_WALLET_SYNC_PROFILE" || { echo "Set MIDNIGHT_WALLET_SYNC_PROFILE to an absolute profile path." >&2; exit 2; }
+	@test -z "$$MIDNIGHT_WALLET_PIPELINE_METRICS_FILE" || test -n "$$MIDNIGHT_WALLET_SYNC_METRICS_FILE" || { echo "Set MIDNIGHT_WALLET_SYNC_METRICS_FILE when requesting pipeline metrics." >&2; exit 2; }
 	@test -x "$$MIDNIGHT_RUNTIME_OUTPUT/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 2; }
 	@runtime_output="$$(cd "$$MIDNIGHT_RUNTIME_OUTPUT" && pwd -P)" && \
 	set --; if [ -n "$$MIDNIGHT_WALLET_SYNC_METRICS_FILE" ]; then set -- --metrics "$$MIDNIGHT_WALLET_SYNC_METRICS_FILE"; fi; \
+	if [ -n "$$MIDNIGHT_WALLET_PIPELINE_METRICS_FILE" ]; then set -- "$$@" --pipeline-metrics "$$MIDNIGHT_WALLET_PIPELINE_METRICS_FILE"; fi; \
 	env -i PATH="$$PATH" timeout --kill-after=10s 210 "$$runtime_output/share/cabol/midnight/node" \
 	  scripts/test/midnight_wallet_sync_metrics.mjs "$$runtime_output" "$$MIDNIGHT_WALLET_SYNC_PROFILE" "$$MIDNIGHT_WALLET_SYNC_SECONDS" "$$@"
 

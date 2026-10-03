@@ -1,0 +1,303 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "status": "complete",
+  "verdict": "ACCEPT",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true,
+    "authorIsReviewer": false,
+    "provenance": "Controller assigned this fresh non-author review with explicit model gpt-6-astra, reasoning xhigh, fork none. No nested agent or fallback."
+  },
+  "reviewPin": "048e827f01046ab898262fa26e7999320374694d",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-final-20261003",
+  "branch": "midnight/product-review-wallet-metrics-final-20261003",
+  "scope": [
+    "Default-off external-only wallet synchronization instrumentation and revised cancellation/phase accounting",
+    "Controller Make integration 4622f46af7c744d9b4a948e35e467c1761584427 and its new four mock guards"
+  ],
+  "sourceCommits": {
+    "originalAuthor": "e4ba89b880a0ec438717abe8562f3660e7f6b1bb",
+    "revisionAuthor": "ce2ff91d0a6f2f2f1d3b7145c239562463ad5cbe",
+    "integratedRevision": "aacaab0f4",
+    "makeIntegration": "4622f46af7c744d9b4a948e35e467c1761584427"
+  },
+  "workOrders": [
+    "lode/midnight-product-work-orders/H-wallet-sync-metrics.json",
+    "lode/midnight-product-work-orders/H-wallet-metrics-revise.json"
+  ],
+  "authorHandoffs": [
+    "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json",
+    "lode/midnight-product-work-orders/H-wallet-metrics-revise-result.json"
+  ],
+  "priorReview": {
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-METRICS-1.json",
+    "verdict": "REVISE",
+    "sha256": "0788785391d8c97136805f97d4568d12cd03811376f1b903a9fe8fe4f9376331",
+    "preservedUnmodified": true,
+    "readBeforeReview": true
+  },
+  "summary": "Both prior blocking findings are corrected at the reviewed pin. Independently executed author tests pass 25/25; the preserved first-review probes pass 7/7; fresh paired independent probes pass 13/13; new and existing Make guards pass 10/10. The original fourteen tests remain an exact byte prefix and the six existing Make guards are unchanged. ACCEPT is limited to source/mock evidence for external-only instrumentation and its Make driver; it is not SDK, network, funding, performance, allocation-cause or preprod qualification.",
+  "findings": [],
+  "resolvedFindings": [
+    {
+      "id": "WALLET-METRICS-01",
+      "result": "RESOLVED",
+      "source": "scripts/test/midnight_wallet_sync_metrics.mjs:231",
+      "evidence": "Cancellation stays observed through bounded adapter close. The runner checks cancelled after close and before marking success, excludes cancelled runs from terminal eligibility, removes the abort listener only after disposal, and rejects final cancellation. The preserved direct probe now rejects with zero terminals and zero active timers. Its CLI SIGTERM probe now exits 1 with complete=false/code=MEASUREMENT_FAILED, zero terminals and empty stderr. Fresh independent pairs cover default-off and enabled direct calls and CLI children. CLI release follows an explicit signal-observed rendezvous; normal pairs exit 0 and cancelled pairs exit 1. All four CLI mocks finish close, and enabled direct pairs remove observers/timer and restore inherited descriptors.",
+      "normalControls": {
+        "defaultOff": {
+          "cliExitCode": 0,
+          "complete": true,
+          "terminals": 0
+        },
+        "enabled": {
+          "cliExitCode": 0,
+          "complete": true,
+          "terminals": 1
+        }
+      },
+      "cancelledControls": {
+        "defaultOff": {
+          "cliExitCode": 1,
+          "complete": false,
+          "terminals": 0
+        },
+        "enabled": {
+          "cliExitCode": 1,
+          "complete": false,
+          "terminals": 0
+        }
+      }
+    },
+    {
+      "id": "WALLET-METRICS-02",
+      "result": "RESOLVED",
+      "source": "scripts/test/midnight_wallet_sync_metrics.mjs:218",
+      "evidence": "context.afterStart is now recorded at createWalletContext fulfillment, rejection, or synchronous throw. The broad cleanup catch no longer records a context outcome. The preserved close-failure probe now observes [1], not [1,0]. Fresh independent probes verify exactly one phase with 123ms duration: normal context, rejecting close and rejecting sink close retain ok=1; asynchronous context rejection and synchronous context throw produce ok=0. Later cleanup at 700ms does not extend or rewrite the completed context interval. Genuine failures and close rejection produce no success terminal. A sink-close failure still fails the invocation although the earlier operation-complete terminal exists; this retained limitation is explicit."
+    }
+  ],
+  "testPreservation": {
+    "originalCommit": "e4ba89b880a0ec438717abe8562f3660e7f6b1bb",
+    "originalBytes": 16332,
+    "currentBytes": 23484,
+    "originalSha256": "d03be381d5489646f7dd1e3a42c5ff2b360a075af656d824ba8975ce1e119059",
+    "bytePrefixUnchanged": true,
+    "priorTests": 14,
+    "appendedCases": 11,
+    "appendedCoverage": "Four normal/cancel direct pairs across both modes; three context-settlement/cleanup cases; four controlled normal/SIGTERM CLI pairs across both modes. Assertions test diagnostics, terminal count, cleanup, phase success and duration. Original assertions and deadlines were not edited.",
+    "existingMakeGuards": 6,
+    "existingMakeGuardsByteUnchangedSince": "4622f46af^"
+  },
+  "verifiedProperties": [
+    {
+      "area": "default-off and read-only scope",
+      "result": "PASS source/mock",
+      "evidence": "main:268 constructs importer/sink/recorder only for --metrics. runMeasurement omits dependencies entirely without a recorder. The mock controls assert this. The helper invokes loadProfile(requireWallet), createWalletContext(requiredTokenKinds=[shielded,unshielded,dust]) and close only; no balancing, signing, proving, submission, serialization or snapshot method is called."
+    },
+    {
+      "area": "installed API mappings and lifecycle",
+      "result": "PASS source inspection",
+      "evidence": "Installed facade init:119-132 invokes the three supplied factories in order with configuration and the init object receiver. Facade start:485-491 starts components and pending service concurrently; stop:493-501 handles all components and service/subscription cleanup. Component state properties use shareReplay(refCount=true,bufferSize=1); component start is a prototype method, and WalletBuilder:107 supplies inherited stop. Instance wrappers preserve receiver, argument, value, promise and rejection behavior and restore own/inherited descriptors. The original and independent tests exercise these properties."
+    },
+    {
+      "area": "installed ESM identity and singleton",
+      "result": "PASS source/mock, no actual SDK execution",
+      "evidence": "The helper imports installed config/loader/wallet URLs. The installed loader owns the compact-runtime singleton hook and is installed before wallet use. The helper hook only redirects bare imports whose parentURL is this helper, anchors them at the installed wallet.mjs and retains ESM conditions; it does not replace transitive SDK resolution. Its hook is deregistered. The import-only mock passes on pinned Node 24.1. Non-facade namespaces pass through; the facade adapter copies other export descriptors without mutating the original namespace."
+    },
+    {
+      "area": "numeric projection and privacy",
+      "result": "PASS source/mock",
+      "evidence": "Only fixed labels, allowlisted numeric fields/nulls and numeric boolean flags are emitted. Shielded/dust read emission.state.progress; unshielded reads emission.progress. Installed progress uses bigint appliedIndex/highestRelevantWalletIndex/highestIndex/highestRelevantIndex or appliedId/highestTransactionId with isConnected and isStrictlyComplete on its original receiver. Safe integers convert exactly; unsafe/invalid values become null. Full state is immediately projected and not retained for metrics. Sentinel and throwing-getter tests confirm forbidden balance/address/secret/error material is not published."
+    },
+    {
+      "area": "sampling, rates and phase semantics",
+      "result": "PASS source/mock",
+      "evidence": "Process memory, heap limit, per-interval CPU deltas, actual sample interval and delay use fixed fields. Rates are marginal index deltas divided by actual elapsed sample time, with first-sample null and reset suppression including intra-interval resets. The independent bigint probe observes (22-10)/3 = 4 units per second for each separate lane. Import/start phases can overlap; source explicitly forbids adding them as sequential work or treating startup as catch-up completion. Process memory is not attributed to lanes."
+    },
+    {
+      "area": "private bounded sink and cleanup",
+      "result": "PASS source/mock",
+      "evidence": "openMetricsSink requires an absolute new path beneath an existing canonical private uid-owned directory, opens O_EXCL|O_NOFOLLOW|O_APPEND mode0600, bounds records to1024 and bytes to2MiB with8192-byte per-record maximum, writes synchronously without a queue/sample list and attempts truncation to the last complete record on short-write failure. Success/error/cancellation/observer/sink mocks dispose timer/subscriptions, restore descriptors and close the sink. Partial records and terminal presence alone do not qualify measurement success."
+    },
+    {
+      "area": "Make integration and unchanged bounds",
+      "result": "PASS source/mock",
+      "evidence": "Makefile:57 driver is PHONY with help text; metrics remain off unless MIDNIGHT_WALLET_SYNC_METRICS_FILE is nonempty. Runtime/profile/duration/sink are passed through quoted shell variables, with a canonical runtime path and quoted \"$@\". Synthetic command-substitution/backtick paths remain literal. Missing profile/runtime stops before Node. env -i retains only PATH; the synthetic ambient token is absent, and no NODE_OPTIONS/heap override is introduced. Outer timeout is fixed210 seconds with10-second kill grace. CLI and runMeasurement independently cap operation duration at180 seconds; the installed adapter uses the lesser profile sync deadline and retains2000ms close, while recorder fallback stop remains2000ms. The four new and six unchanged Make guards pass."
+    },
+    {
+      "area": "fixed diagnostics",
+      "result": "PASS source/mock",
+      "evidence": "Main suppresses JavaScript SDK console/stdout/stderr and emits one fixed diagnostic. Both CLI mock modes report COMPLETE only for successful operation/cleanup and MEASUREMENT_FAILED on SIGTERM during close. Raw native OOM output is outside JavaScript interception and remains a private controller concern; none was produced here."
+    }
+  ],
+  "installedPins": {
+    "runtimeRoot": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "nodePath": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+    "resolvedNode": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+    "nodeVersion": "v24.1.0",
+    "nodeSha256": "8139c522dcdb26122fc6753507f9196fc2000429ae3e51cfb9914324d47121d3",
+    "packages": {
+      "wallet-sdk-facade": "3.0.0",
+      "wallet-sdk-shielded": "2.1.0",
+      "wallet-sdk-dust-wallet": "3.0.0",
+      "wallet-sdk-unshielded-wallet": "2.1.0",
+      "wallet-sdk-abstractions": "2.0.0",
+      "wallet-sdk-runtime": "1.0.2"
+    }
+  },
+  "sourceSha256": {
+    "scripts/test/midnight_wallet_sync_metrics.mjs": "f827abcd85af321f0adb3420f89a6749c3a2505aead78d52971b30e0127726ec",
+    "test/midnight_product/runtime/wallet-sync-metrics.test.mjs": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d",
+    "Makefile": "7756865af75f9750f58b344ce6595bc21ddba92b41e3b7ae573d411636e6e18c",
+    "test/midnight_product/acceptance/test_make_wallet_metrics.py": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+    "test/midnight_product/acceptance/test_make_targets.py": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-METRICS-1.json": "0788785391d8c97136805f97d4568d12cd03811376f1b903a9fe8fe4f9376331",
+    "lode/midnight-product-work-orders/H-wallet-sync-metrics.json": "1581f0a97aba4ffa5f39041c596879f92183db444a615713afb18c58c763b29a",
+    "lode/midnight-product-work-orders/H-wallet-metrics-revise.json": "1a69cdafd50cf352082f8ffd6b8a4c5f3f9e1c4dcdb5c5e7f179bb983deece66",
+    "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json": "935572e128260a22b3387bdda9737f13157be022bbab110f5cfd09d2a4bba147",
+    "lode/midnight-product-work-orders/H-wallet-metrics-revise-result.json": "bf9ae95292376c93d02e722aa8de061c52a84c32b17e1a6a1b9deffdd9750a82"
+  },
+  "installedSourceSha256": {
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/wallet.mjs": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/config.mjs": "d6abce05d0eabe38fda622b3da4114273e660d8356479dbd2788ce7e545530d2",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/loader.mjs": "641e55eda39a684ee6d05b2d5fdc6155f5c7b3c9806764f929ae11b98b220095",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-facade/dist/index.js": "688988ca99254b433a655b34b0d28c08202d61696fa5d4e7531b166421a4a2ac",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/ShieldedWallet.js": "b4ead3b4487d9e51cd815fb32c30c0453f9ee1eb85adaca681da1445a67b6802",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/DustWallet.js": "08768eac70917b1610952967a18e81a1fa98e1ed06b827e882402fb0d0dc2040",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-unshielded-wallet/dist/UnshieldedWallet.js": "739e4d2a9085a2967cd7e73095547215824c7c36c4d34a1e8b712eaa1f8e686f",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-runtime/dist/WalletBuilder.js": "63ac09c5e3b1b9b2336bda18e7d8fcce600cbea4932c7306d03186181df496e3",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-abstractions/dist/SyncProgress.js": "d63fb740f6b5ecb8cf7c7ab2dfcd59ced8635710edf3a106565299dfcdc913d9",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-unshielded-wallet/dist/v1/SyncProgress.js": "90fcd467d117eda980570aa6cd8988614d5810ff006c6d5b9aef16d0d96c74e6"
+  },
+  "readOnlySources": [
+    "CLAUDE.md and supplied agent rules; no applicable CONTEXT.md found",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md; lode/STATE.md current Midnight section; GAPS/ROADMAP relevant status searches",
+    "lode/midnight-product-work-orders/H-wallet-sync-analysis-result.json",
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+    "Makefile",
+    "test/midnight_product/acceptance/test_make_wallet_metrics.py",
+    "test/midnight_product/acceptance/test_make_targets.py",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-METRICS-1.json",
+    "lode/midnight-product-work-orders/H-wallet-sync-metrics.json",
+    "lode/midnight-product-work-orders/H-wallet-metrics-revise.json",
+    "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json",
+    "lode/midnight-product-work-orders/H-wallet-metrics-revise-result.json",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/wallet.mjs",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/config.mjs",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/loader.mjs",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-facade/dist/index.js",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-shielded/dist/ShieldedWallet.js",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-dust-wallet/dist/DustWallet.js",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-unshielded-wallet/dist/UnshieldedWallet.js",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-runtime/dist/WalletBuilder.js",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-abstractions/dist/SyncProgress.js",
+    "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/wallet-sdk-unshielded-wallet/dist/v1/SyncProgress.js"
+  ],
+  "verification": [
+    {
+      "name": "author suite, independently rerun",
+      "command": "timeout -k 10 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-final-20261003",
+      "exitCode": 0,
+      "tests": 25,
+      "passed": 25,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "deadlineSeconds": 90,
+      "killGraceSeconds": 10,
+      "wallTimeSeconds": 1.1093003750000001,
+      "actualSdkImported": false,
+      "rawOutput": "\u2714 default-off has no sink, instrumentation dependencies, observer or timer (4.196667ms)\n\u2714 enabled lifecycle, immediate scalar projection, first strict, marginal rates and reset (18.015125ms)\n\u2714 timed calls retain receiver, arguments, return identity and original rejection (6.471083ms)\n\u2714 observer error and sink failure reject and dispose all subscriptions and timer (1.464959ms)\n\u2714 success closes context; failure, cancellation and late context are cleaned without terminal (8.9805ms)\n\u2714 sink exclusively creates private bounded files; rejects symlinks, existing files and public dirs (5.573459ms)\n\u2714 installed ESM importer uses import-only package exports relative to wallet.mjs (19.533334ms)\n\u2714 CLI validates duration and absolute metrics path without disclosing arguments (0.306041ms)\n\u2714 closed schema rejects unsafe progress values and detects an intra-interval reset (1.29ms)\n\u2714 all import intervals close on rejection without changing the original namespace or error (0.41125ms)\n\u2714 deadline rejection, unsubscribe and close failures cannot report success (7.974459ms)\n\u2714 CLI mock success and errors suppress sentinel SDK stdout/stderr and emit one fixed result (194.768209ms)\n\u2714 observer projection failure discards secret state and stops measurements (0.41275ms)\n\u2714 sink close failure remains a fixed failure even after operation completion (1.9105ms)\n\u2714 close settlement default-off normal (0.308042ms)\n\u2714 close settlement default-off cancelled (0.122792ms)\n\u2714 close settlement metrics normal (0.250708ms)\n\u2714 close settlement metrics cancelled (0.250542ms)\n\u2714 context phase settles once independently of cleanup: normal (0.320417ms)\n\u2714 context phase settles once independently of cleanup: close-rejected (0.253583ms)\n\u2714 context phase settles once independently of cleanup: context-rejected (0.184375ms)\n\u2714 CLI controlled close default-off normal (88.690917ms)\n\u2139 {\"enabled\":false,\"sendSignal\":false,\"code\":0,\"complete\":true,\"terminals\":0,\"cleaned\":true}\n\u2714 CLI controlled close default-off SIGTERM (166.927125ms)\n\u2139 {\"enabled\":false,\"sendSignal\":true,\"code\":1,\"complete\":false,\"terminals\":0,\"cleaned\":true}\n\u2714 CLI controlled close metrics normal (141.189959ms)\n\u2139 {\"enabled\":true,\"sendSignal\":false,\"code\":0,\"complete\":true,\"terminals\":1,\"cleaned\":true}\n\u2714 CLI controlled close metrics SIGTERM (96.885667ms)\n\u2139 {\"enabled\":true,\"sendSignal\":true,\"code\":1,\"complete\":false,\"terminals\":0,\"cleaned\":true}\n\u2139 tests 25\n\u2139 suites 0\n\u2139 pass 25\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 934.316667\n",
+      "rawOutputSha256": "414b6b26fc45f9325b0edbe0a445736b5db08d56a1666ffeba2a6f87cf7268c7"
+    },
+    {
+      "name": "initial Make test command failed discovery; no product test executed",
+      "command": "timeout -k 10 60 python3 -B -m unittest -v test.midnight_product.acceptance.test_make_wallet_metrics test.midnight_product.acceptance.test_make_targets",
+      "exitCode": 1,
+      "actualTestMethodsExecuted": 0,
+      "loaderErrors": 2,
+      "outcome": "This Python installation did not resolve the test.midnight_product dotted package. The subsequent explicit discovery command loaded and passed all ten intended tests without changing source or tests.",
+      "rawOutput": "midnight_product (unittest.loader._FailedTest.midnight_product) ... ERROR\nmidnight_product (unittest.loader._FailedTest.midnight_product) ... ERROR\n\n======================================================================\nERROR: midnight_product (unittest.loader._FailedTest.midnight_product)\n----------------------------------------------------------------------\nImportError: Failed to import test module: midnight_product\nTraceback (most recent call last):\n  File \"/nix/store/v0vy1c59f0vf71h64caw17hzymvg0zms-python3-3.12.10/lib/python3.12/unittest/loader.py\", line 137, in loadTestsFromName\n    module = __import__(module_name)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'test.midnight_product'\n\n\n======================================================================\nERROR: midnight_product (unittest.loader._FailedTest.midnight_product)\n----------------------------------------------------------------------\nImportError: Failed to import test module: midnight_product\nTraceback (most recent call last):\n  File \"/nix/store/v0vy1c59f0vf71h64caw17hzymvg0zms-python3-3.12.10/lib/python3.12/unittest/loader.py\", line 137, in loadTestsFromName\n    module = __import__(module_name)\n             ^^^^^^^^^^^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'test.midnight_product'\n\n\n----------------------------------------------------------------------\nRan 2 tests in 0.000s\n\nFAILED (errors=2)\n",
+      "rawOutputSha256": "c2a8b2722907c7816f7a84c4df83ccd5f1835ee3d1c97b6625fe17ab0e0a9320"
+    },
+    {
+      "name": "new four and unchanged six Make guards",
+      "command": "timeout -k 10 60 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_make*.py'",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-final-20261003",
+      "exitCode": 0,
+      "tests": 10,
+      "passed": 10,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "deadlineSeconds": 60,
+      "killGraceSeconds": 10,
+      "wallTimeSeconds": 7.640439875,
+      "actualSdkImported": false,
+      "rawOutput": "test_compatibility_is_serial_and_preserves_only_public_tool_environment (test_make_targets.MakeTargets.test_compatibility_is_serial_and_preserves_only_public_tool_environment) ... ok\ntest_gate_flags_networks_and_literal_paths (test_make_targets.MakeTargets.test_gate_flags_networks_and_literal_paths) ... ok\ntest_missing_configuration_stops_before_driver (test_make_targets.MakeTargets.test_missing_configuration_stops_before_driver) ... ok\ntest_node_unit_gate_provides_installed_sdk_without_ambient_secrets (test_make_targets.MakeTargets.test_node_unit_gate_provides_installed_sdk_without_ambient_secrets) ... ok\ntest_sdk_gate_uses_literal_paths_and_explicit_deadline (test_make_targets.MakeTargets.test_sdk_gate_uses_literal_paths_and_explicit_deadline) ... ok\ntest_sdk_missing_configuration_stops_before_helper (test_make_targets.MakeTargets.test_sdk_missing_configuration_stops_before_helper) ... ok\ntest_default_off_and_literal_transport_without_ambient_secrets (test_make_wallet_metrics.WalletMetricsTarget.test_default_off_and_literal_transport_without_ambient_secrets) ... ok\ntest_enabled_metrics_passes_only_the_requested_sink (test_make_wallet_metrics.WalletMetricsTarget.test_enabled_metrics_passes_only_the_requested_sink) ... ok\ntest_missing_profile_stops_before_node (test_make_wallet_metrics.WalletMetricsTarget.test_missing_profile_stops_before_node) ... ok\ntest_missing_runtime_stops_before_node (test_make_wallet_metrics.WalletMetricsTarget.test_missing_runtime_stops_before_node) ... ok\n\n----------------------------------------------------------------------\nRan 10 tests in 7.567s\n\nOK\n",
+      "rawOutputSha256": "9e84b6163b19f699b880fa076cde0ef19b08f37ff166bfaa7775926ba54b1962"
+    },
+    {
+      "name": "preserved first-review probes, only worktree paths substituted",
+      "command": "timeout -k 10 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/wallet-metrics-final-review-d5ksxtkj/prior-review-probes.test.mjs",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-final-20261003",
+      "exitCode": 0,
+      "tests": 7,
+      "passed": 7,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "deadlineSeconds": 90,
+      "killGraceSeconds": 10,
+      "wallTimeSeconds": 1.644661541,
+      "actualSdkImported": false,
+      "rawOutput": "{\"probe\":\"abort-during-close\",\"outcome\":\"REJECTED\",\"terminals\":0,\"active\":0}\n{\"probe\":\"close-failure-afterStart\",\"flags\":[1]}\n\u2714 independent: inherited descriptors, receiver, value and promise identity are restored (10.034417ms)\n\u2714 independent: all SDK-shaped bigint fields are precise, scalar-only, with marginal rates (6.581666ms)\n\u2714 independent: ordinary context close reports success and one afterStart phase (2.12425ms)\n\u2714 independent: late sink close failure rejects despite an operation-complete terminal (1.323584ms)\n\u2714 independent: cancellation during context.close must reject and emit no terminal (17.68925ms)\n\u2714 independent: context.close failure must not rewrite successful context phase as failure (59.358333ms)\n{\"probe\":\"cli-SIGTERM-during-close\",\"code\":1,\"signal\":null,\"diagnostic\":{\"format\":\"cabol-wallet-sync-observation\",\"version\":1,\"complete\":false,\"code\":\"MEASUREMENT_FAILED\"},\"terminals\":0,\"stderr\":\"\"}\n\u2714 independent: CLI SIGTERM while mock close is pending must fail without a success terminal (904.550166ms)\n\u2139 tests 7\n\u2139 suites 0\n\u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1284.884625\n",
+      "rawOutputSha256": "cb34eb288f45b53800a7fa4042c61d4a6fb5cf526460fd83980c20cf36f818eb"
+    },
+    {
+      "name": "fresh paired independent probes",
+      "command": "timeout -k 10 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test /private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/wallet-metrics-final-review-d5ksxtkj/fresh-paired-probes.test.mjs",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-final-20261003",
+      "exitCode": 0,
+      "tests": 13,
+      "passed": 13,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "deadlineSeconds": 90,
+      "killGraceSeconds": 10,
+      "wallTimeSeconds": 1.402520666,
+      "actualSdkImported": false,
+      "rawOutput": "\u2714 fresh direct close pair enabled=false abort=false (3.004125ms)\n\u2714 fresh direct close pair enabled=false abort=true (0.693959ms)\n\u2714 fresh direct close pair enabled=true abort=false (5.941167ms)\n\u2714 fresh direct close pair enabled=true abort=true (0.72975ms)\n\u2714 fresh phase settlement is exactly once: normal (3.81975ms)\n\u2714 fresh phase settlement is exactly once: context-reject (2.084375ms)\n\u2714 fresh phase settlement is exactly once: context-throw (0.537042ms)\n\u2714 fresh phase settlement is exactly once: close-reject (2.8245ms)\n\u2714 fresh phase settlement is exactly once: sink-close-reject (25.637417ms)\n{\"probe\":\"fresh-cli\",\"enabled\":false,\"interrupt\":false,\"code\":0,\"signal\":null,\"complete\":true,\"terminals\":0,\"cleaned\":true}\n\u2714 fresh CLI close rendezvous enabled=false SIGTERM=false (320.589375ms)\n{\"probe\":\"fresh-cli\",\"enabled\":false,\"interrupt\":true,\"code\":1,\"signal\":null,\"complete\":false,\"terminals\":0,\"cleaned\":true}\n\u2714 fresh CLI close rendezvous enabled=false SIGTERM=true (123.110542ms)\n{\"probe\":\"fresh-cli\",\"enabled\":true,\"interrupt\":false,\"code\":0,\"signal\":null,\"complete\":true,\"terminals\":1,\"cleaned\":true}\n\u2714 fresh CLI close rendezvous enabled=true SIGTERM=false (209.607083ms)\n{\"probe\":\"fresh-cli\",\"enabled\":true,\"interrupt\":true,\"code\":1,\"signal\":null,\"complete\":false,\"terminals\":0,\"cleaned\":true}\n\u2714 fresh CLI close rendezvous enabled=true SIGTERM=true (199.065125ms)\n\u2139 tests 13\n\u2139 suites 0\n\u2139 pass 13\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 1052.89675\n",
+      "rawOutputSha256": "3aec3516bc218549c743fe2b3138a688624855d138fb60df2c28b312bb4f6ab9"
+    }
+  ],
+  "independentProbes": [
+    {
+      "path": "/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/wallet-metrics-final-review-d5ksxtkj/prior-review-probes.test.mjs",
+      "sha256": "a60a450b0fae2d674fb4eea2619e87890f9a88c76cfbc9d4874a367c728c15d9",
+      "source": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { createRecorder, runMeasurement } from '/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-final-20261003/scripts/test/midnight_wallet_sync_metrics.mjs';\nconst lanes = ['shielded', 'unshielded', 'dust'];\nfunction harness({ failClose = false } = {}) {\n  let now = 0, pulse, active = 0, sinkClosed = 0;\n  const rows = [], observers = {}, stops = [];\n  const recorder = createRecorder({\n    sink: { write(row) { rows.push(row); }, close() { sinkClosed++; if (failClose) throw Error('PRIVATE'); } },\n    now: () => now, setInterval(fn) { pulse = fn; active++; return 1; }, clearInterval() { active--; },\n    memory: () => ({rss: 1, heapUsed: 1, heapTotal: 1, external: 1, arrayBuffers: 1}),\n    cpu: () => ({user: now, system: now}), heapLimit: () => 1,\n  });\n  class Component {\n    constructor(lane) { this.lane = lane; this.state = { subscribe(observer) { observers[lane] = observer; return { unsubscribe() { delete observers[lane]; } }; } }; }\n    start(value) { assert.equal(this, components[this.lane]); return value; }\n    stop() { assert.equal(this, components[this.lane]); stops.push(this.lane); return Promise.resolve(); }\n  }\n  const components = Object.fromEntries(lanes.map(lane => [lane, new Component(lane)]));\n  const facade = { async start() { await Promise.all(lanes.map(lane => components[lane].start())); }, async stop() { await Promise.all(lanes.map(lane => components[lane].stop())); } };\n  const namespace = Object.freeze({ retained: Symbol('retained'), WalletFacade: class {\n    static async init(params) { assert.equal(this, namespace.WalletFacade); for (const lane of lanes) await params[lane](params.configuration); return facade; }\n  } });\n  async function initialize() {\n    const ns = await recorder.importModule('@midnight-ntwrk/wallet-sdk-facade', async () => namespace);\n    const configuration = {};\n    const params = { configuration, ...Object.fromEntries(lanes.map(lane => [lane, function(config) { assert.equal(this, params); assert.equal(config, configuration); return Promise.resolve(components[lane]); }])) };\n    assert.equal(await ns.WalletFacade.init(params), facade);\n    assert.deepEqual(Object.getOwnPropertyDescriptor(ns, 'retained'), Object.getOwnPropertyDescriptor(namespace, 'retained'));\n  }\n  return { rows, observers, components, facade, recorder, stops, initialize,\n    pulse(t) { now = t; pulse(); }, active: () => active, sinkClosed: () => sinkClosed };\n}\nfunction options(runtime, recorder, signal) { return { runtime, recorder, signal, profilePath: '/mock-profile', durationSeconds: 1 }; }\n\ntest('independent: inherited descriptors, receiver, value and promise identity are restored', async () => {\n  const h = harness(); const original = h.components.shielded.start; await h.initialize();\n  assert.equal(Object.hasOwn(h.components.shielded, 'start'), true);\n  const promise = Promise.resolve({private: true});\n  assert.equal(h.components.shielded.start(promise), promise);\n  const value = {private: true}; assert.equal(h.components.shielded.start(value), value);\n  await promise; await h.recorder.dispose();\n  assert.equal(Object.hasOwn(h.components.shielded, 'start'), false);\n  assert.equal(h.components.shielded.start, original);\n  assert.equal(h.active(), 0); assert.equal(h.sinkClosed(), 1); assert.equal(Object.keys(h.observers).length, 0);\n});\n\ntest('independent: all SDK-shaped bigint fields are precise, scalar-only, with marginal rates', async () => {\n  const h = harness(); await h.initialize();\n  function emit(index) {\n    for (const lane of lanes) {\n      const progress = { appliedIndex: index, highestRelevantWalletIndex: 90n, highestIndex: 110n, highestRelevantIndex: 100n,\n        appliedId: index, highestTransactionId: 120n, isConnected: true,\n        isStrictlyComplete() { assert.equal(this, progress); return false; } };\n      const state = lane === 'unshielded' ? {progress} : {state: {progress}};\n      Object.defineProperty(state, 'balance', {get() { throw Error('PRIVATE'); }});\n      h.observers[lane].next(state);\n    }\n  }\n  emit(10n); h.pulse(2000); emit(22n); h.pulse(5000);\n  const last = h.rows.filter(row => row.type === 'sample').at(-1);\n  assert.deepEqual(last.lanes.map(row => row.ratePerSecond), [4,4,4]);\n  assert.equal(last.lanes[0].highestIndex, 110); assert.equal(last.lanes[1].highestTransactionId, 120);\n  await h.recorder.dispose();\n});\n\ntest('independent: ordinary context close reports success and one afterStart phase', async () => {\n  const h = harness(); await h.initialize();\n  const runtime = {loadProfile: async () => ({}), async createWalletContext() { await h.facade.start(); return {close: async () => h.facade.stop()}; }};\n  await runMeasurement(options(runtime, h.recorder));\n  assert.equal(h.rows.filter(row => row.type === 'terminal').length, 1);\n  assert.deepEqual(h.rows.filter(row => row.phase === 'context.afterStart').map(row => row.ok), [1]);\n  assert.equal(h.active(), 0);\n});\n\ntest('independent: late sink close failure rejects despite an operation-complete terminal', async () => {\n  const h = harness({failClose: true});\n  const runtime = {loadProfile: async () => ({}), createWalletContext: async () => ({close: async () => {}})};\n  await assert.rejects(runMeasurement(options(runtime, h.recorder)), /measurement failed/);\n  assert.equal(h.rows.filter(row => row.type === 'terminal').length, 1);\n  assert.equal(h.active(), 0); assert.equal(h.sinkClosed(), 1);\n});\n\ntest('independent: cancellation during context.close must reject and emit no terminal', async () => {\n  const h = harness(), controller = new AbortController(); let releaseClose, enteredClose;\n  const entered = new Promise(resolve => {enteredClose = resolve;});\n  const runtime = {loadProfile: async () => ({}), createWalletContext: async () => ({close: () => {enteredClose(); return new Promise(resolve => {releaseClose = resolve;});}})};\n  const run = runMeasurement(options(runtime, h.recorder, controller.signal));\n  await entered; controller.abort(); releaseClose();\n  const outcome = await run.then(() => 'RESOLVED', () => 'REJECTED');\n  const terminals = h.rows.filter(row => row.type === 'terminal').length;\n  console.log(JSON.stringify({probe: 'abort-during-close', outcome, terminals, active: h.active()}));\n  assert.equal(outcome, 'REJECTED'); assert.equal(terminals, 0);\n});\n\ntest('independent: context.close failure must not rewrite successful context phase as failure', async () => {\n  const h = harness(); await h.initialize();\n  const runtime = {loadProfile: async () => ({}), async createWalletContext() { await h.facade.start(); return {close: async () => {throw Error('PRIVATE');}}; }};\n  await assert.rejects(runMeasurement(options(runtime, h.recorder)), /measurement failed/);\n  const flags = h.rows.filter(row => row.phase === 'context.afterStart').map(row => row.ok);\n  console.log(JSON.stringify({probe: 'close-failure-afterStart', flags}));\n  assert.deepEqual(flags, [1]);\n  assert.equal(h.rows.some(row => row.type === 'terminal'), false);\n});\n\ntest('independent: CLI SIGTERM while mock close is pending must fail without a success terminal', async () => {\n  const {mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync, rmSync} = await import('node:fs');\n  const {tmpdir} = await import('node:os'); const {join} = await import('node:path'); const {spawn} = await import('node:child_process');\n  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'wallet-metrics-cli-review-')));\n  let child, killTimer;\n  try {\n    const base = join(dir, 'share/cabol/midnight'); mkdirSync(base, {recursive: true});\n    const marker = join(dir, 'close-entered'), metrics = join(dir, 'metrics.jsonl');\n    writeFileSync(join(base, 'config.mjs'), 'export async function loadProfile() { return {}; }');\n    writeFileSync(join(base, 'loader.mjs'), 'export function installRuntimeResolver() {}');\n    writeFileSync(join(base, 'wallet.mjs'), `import {writeFileSync} from 'node:fs';\n      export async function createWalletContext() { return {async close() {\n        writeFileSync(${JSON.stringify(marker)}, 'mock'); await new Promise(resolve => setTimeout(resolve, 700));\n      }}; }`);\n    child = spawn(process.execPath, ['/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-final-20261003/scripts/test/midnight_wallet_sync_metrics.mjs', dir, '/unused-mock-profile', '1', '--metrics', metrics]);\n    killTimer = setTimeout(() => child.kill('SIGKILL'), 5000);\n    let stdout = '', stderr = '';\n    child.stdout.on('data', chunk => {stdout += chunk;}); child.stderr.on('data', chunk => {stderr += chunk;});\n    const exited = new Promise(resolve => child.on('exit', (code, signal) => resolve({code, signal})));\n    const end = Date.now() + 3000;\n    while (!existsSync(marker)) {assert.ok(Date.now() < end, 'mock close rendezvous'); await new Promise(resolve => setTimeout(resolve, 5));}\n    assert.equal(child.kill('SIGTERM'), true);\n    const result = await exited;\n    const diagnostic = JSON.parse(stdout), terminals = readFileSync(metrics, 'utf8').trim().split('\\n').map(JSON.parse).filter(row => row.type === 'terminal').length;\n    console.log(JSON.stringify({probe: 'cli-SIGTERM-during-close', ...result, diagnostic, terminals, stderr}));\n    assert.notEqual(result.code, 0); assert.equal(diagnostic.complete, false); assert.equal(terminals, 0);\n  } finally {clearTimeout(killTimer); if (child?.exitCode === null) child.kill('SIGKILL'); rmSync(dir, {recursive: true, force: true});}\n});\n",
+      "scope": "Only fake runtime modules, fake components, fake numeric progress, synthetic sentinels and owned bounded CLI children. Temporary probe code and mock artifacts are outside the repository. No actual SDK module import or private file read."
+    },
+    {
+      "path": "/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/wallet-metrics-final-review-d5ksxtkj/fresh-paired-probes.test.mjs",
+      "sha256": "cacd194a7d6c0f9bd2976d39338d94cbf4a100bbc36874bcdacebc90d6f9e218",
+      "source": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { createRecorder, runMeasurement } from '/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-final-20261003/scripts/test/midnight_wallet_sync_metrics.mjs';\nconst lanes = ['shielded', 'unshielded', 'dust'];\nfunction harness({ failClose = false } = {}) {\n  let now = 0, pulse, active = 0, sinkClosed = 0;\n  const rows = [], observers = {}, stops = [];\n  const recorder = createRecorder({\n    sink: { write(row) { rows.push(row); }, close() { sinkClosed++; if (failClose) throw Error('PRIVATE'); } },\n    now: () => now, setInterval(fn) { pulse = fn; active++; return 1; }, clearInterval() { active--; },\n    memory: () => ({rss: 1, heapUsed: 1, heapTotal: 1, external: 1, arrayBuffers: 1}),\n    cpu: () => ({user: now, system: now}), heapLimit: () => 1,\n  });\n  class Component {\n    constructor(lane) { this.lane = lane; this.state = { subscribe(observer) { observers[lane] = observer; return { unsubscribe() { delete observers[lane]; } }; } }; }\n    start(value) { assert.equal(this, components[this.lane]); return value; }\n    stop() { assert.equal(this, components[this.lane]); stops.push(this.lane); return Promise.resolve(); }\n  }\n  const components = Object.fromEntries(lanes.map(lane => [lane, new Component(lane)]));\n  const facade = { async start() { await Promise.all(lanes.map(lane => components[lane].start())); }, async stop() { await Promise.all(lanes.map(lane => components[lane].stop())); } };\n  const namespace = Object.freeze({ retained: Symbol('retained'), WalletFacade: class {\n    static async init(params) { assert.equal(this, namespace.WalletFacade); for (const lane of lanes) await params[lane](params.configuration); return facade; }\n  } });\n  async function initialize() {\n    const ns = await recorder.importModule('@midnight-ntwrk/wallet-sdk-facade', async () => namespace);\n    const configuration = {};\n    const params = { configuration, ...Object.fromEntries(lanes.map(lane => [lane, function(config) { assert.equal(this, params); assert.equal(config, configuration); return Promise.resolve(components[lane]); }])) };\n    assert.equal(await ns.WalletFacade.init(params), facade);\n    assert.deepEqual(Object.getOwnPropertyDescriptor(ns, 'retained'), Object.getOwnPropertyDescriptor(namespace, 'retained'));\n  }\n  return { rows, observers, components, facade, recorder, stops, initialize,\n    pulse(t) { now = t; pulse(); }, active: () => active, sinkClosed: () => sinkClosed };\n}\nfunction options(runtime, recorder, signal) { return { runtime, recorder, signal, profilePath: '/mock-profile', durationSeconds: 1 }; }\n\n\nfor (const enabled of [false, true]) for (const abortClose of [false, true]) {\n test(`fresh direct close pair enabled=${enabled} abort=${abortClose}`, async () => {\n  const h=enabled ? harness() : undefined, controller=new AbortController();\n  if(h) await h.initialize();\n  let enter,release,closes=0;\n  const entered=new Promise(r=>enter=r);\n  const runtime={loadProfile: async()=>({}),async createWalletContext(o){\n   assert.equal('dependencies' in o,enabled); assert.deepEqual(o.requiredTokenKinds,lanes);\n   await h?.facade.start();\n   return {async close(){enter(); await new Promise(r=>release=r); closes++; await h?.facade.stop();}};\n  }};\n  const pending=runMeasurement(options(runtime,h?.recorder,controller.signal));\n  const outcome=pending.then(()=>true,()=>false);\n  await entered; if(abortClose) controller.abort(); release();\n  assert.equal(await outcome,!abortClose); assert.equal(closes,1);\n  if(h){assert.deepEqual(h.rows.filter(r=>r.phase==='context.afterStart').map(r=>r.ok),[1]);\n   assert.equal(h.rows.filter(r=>r.type==='terminal').length,abortClose?0:1);\n   assert.equal(h.active(),0); assert.equal(Object.keys(h.observers).length,0);\n   assert.equal(Object.hasOwn(h.components.shielded,'start'),false);\n  }\n });\n}\nfor(const mode of ['normal','context-reject','context-throw','close-reject','sink-close-reject']) {\n test(`fresh phase settlement is exactly once: ${mode}`,async()=>{\n  const h=harness({failClose:mode==='sink-close-reject'}); await h.initialize();\n  if(mode==='context-throw') await h.facade.start();\n  const runtime={loadProfile:async()=>({}),createWalletContext(){\n   if(mode==='context-throw'){h.pulse(123);throw Error('SYNTHETIC_PRIVATE');}\n   return (async()=>{\n    await h.facade.start(); h.pulse(123);\n    if(mode==='context-reject')throw Error('SYNTHETIC_PRIVATE');\n    return {async close(){h.pulse(700);await h.facade.stop();if(mode==='close-reject')throw Error('SYNTHETIC_PRIVATE');}};\n   })();\n  }};\n  if(mode==='normal')await runMeasurement(options(runtime,h.recorder));\n  else await assert.rejects(runMeasurement(options(runtime,h.recorder)),e=>String(e)==='Error: Wallet sync measurement failed');\n  const phases=h.rows.filter(r=>r.phase==='context.afterStart');\n  assert.equal(phases.length,1); assert.equal(phases[0].durationMs,123);\n  assert.equal(phases[0].ok,mode.startsWith('context-')?0:1);\n  assert.equal(h.rows.filter(r=>r.type==='terminal').length,mode==='normal'||mode==='sink-close-reject'?1:0);\n  assert.equal(h.active(),0); assert.equal(Object.keys(h.observers).length,0);\n  assert.equal(JSON.stringify(h.rows).includes('SYNTHETIC_PRIVATE'),false);\n });\n}\nfor(const enabled of [false,true])for(const interrupt of [false,true]){\n test(`fresh CLI close rendezvous enabled=${enabled} SIGTERM=${interrupt}`,async()=>{\n  const fs=await import('node:fs'),{spawn}=await import('node:child_process'),{join}=await import('node:path'),{tmpdir}=await import('node:os');\n  const dir=fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'metrics-final-cli-')));\n  const base=join(dir,'share/cabol/midnight'),sink=join(dir,'metrics.jsonl'),marker=join(dir,'done');\n  fs.mkdirSync(base,{recursive:true});\n  fs.writeFileSync(join(base,'config.mjs'),'export async function loadProfile(){return {}}');\n  fs.writeFileSync(join(base,'loader.mjs'),'export function installRuntimeResolver(){}');\n  fs.writeFileSync(join(base,'wallet.mjs'),`import {writeFileSync} from 'node:fs';\n   export async function createWalletContext(o){\n    if(('dependencies' in o)!==${enabled})throw Error('SYNTHETIC_PRIVATE');\n    return {async close(){process.send('entered');\n     process.once('SIGTERM',()=>process.send('signal'));\n     await new Promise(r=>process.once('message',r));\n     writeFileSync(${JSON.stringify(marker)},'clean');}};\n   }`);\n  const entry='/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-final-20261003/scripts/test/midnight_wallet_sync_metrics.mjs';\n  const child=spawn(process.execPath,[entry,dir,'/unused','1',...(enabled?['--metrics',sink]:[])],{stdio:['ignore','pipe','pipe','ipc']});\n  const kill=setTimeout(()=>child.kill('SIGKILL'),5000);let stdout='',stderr='';\n  child.stdout.on('data',x=>stdout+=x);child.stderr.on('data',x=>stderr+=x);\n  const closed=new Promise(resolve=>child.once('close',(code,signal)=>resolve({code,signal})));\n  function message(expected){return new Promise((resolve,reject)=>{\n   child.once('message',v=>v===expected?resolve():reject(Error('bad rendezvous')));\n   child.once('exit',()=>reject(Error('early exit')));child.once('error',reject);\n  });}\n  try{\n   await message('entered');\n   if(interrupt){const observed=message('signal');assert.equal(child.kill('SIGTERM'),true);await observed;}\n   child.send('release');const result=await closed;\n   assert.deepEqual(result,{code:interrupt?1:0,signal:null});assert.equal(stderr,'');\n   const diagnostic=JSON.parse(stdout);\n   assert.deepEqual(diagnostic,{format:'cabol-wallet-sync-observation',version:1,complete:!interrupt,code:interrupt?'MEASUREMENT_FAILED':'COMPLETE'});\n   const terminals=enabled?fs.readFileSync(sink,'utf8').trim().split('\\n').map(JSON.parse).filter(r=>r.type==='terminal').length:0;\n   assert.equal(terminals,enabled&&!interrupt?1:0);assert.equal(fs.existsSync(marker),true);\n   console.log(JSON.stringify({probe:'fresh-cli',enabled,interrupt,...result,complete:diagnostic.complete,terminals,cleaned:true}));\n  }finally{clearTimeout(kill);if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');await closed;fs.rmSync(dir,{recursive:true,force:true});}\n });\n}\n",
+      "scope": "Only fake runtime modules, fake components, fake numeric progress, synthetic sentinels and owned bounded CLI children. Temporary probe code and mock artifacts are outside the repository. No actual SDK module import or private file read."
+    }
+  ],
+  "limits": [
+    "No actual SDK import/execution, private profile/secret/wallet file read, wallet start, network, proof, service, Nix/native/Dune build, preview, nested agent, provider fallback or push occurred. Only the pinned Node executable ran source/mock tests.",
+    "This is instrumentation acceptance only. No performance measurement, allocation attribution, root-cause hypothesis, optimization, funding verification, network comparison or preprod qualification is claimed.",
+    "External phase spans overlap and do not directly measure synchronous apply, receive/decode, retries, queue depth, per-lane allocation or retained-object ownership.",
+    "A late sink-close failure can leave an operation-complete terminal but returns overall failure. Require successful invocation and complete evidence; a terminal alone is insufficient.",
+    "SIGKILL/OOM can prevent cleanup and terminal output. Bounded partial JSONL is intended evidence, not success. Keep native fatal stderr private on any later controller measurement.",
+    "Only this new review JSON is written in the repository. Probe sources/logs are outside the tree and embedded verbatim here. The first raw REVISE, source, Makefile, tests and author handoffs are preserved."
+  ],
+  "finishedAt": "2026-10-03T09:33:49.411896+00:00"
+}
