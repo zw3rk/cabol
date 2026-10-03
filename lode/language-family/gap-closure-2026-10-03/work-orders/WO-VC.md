@@ -60,6 +60,11 @@ same semantic targets.
 - `test/test_call_cps.ml`, `test/test_call_statement.ml` (extend; also
   `test/test_v3_preamble.ml` ONLY if your lowering touches the preamble —
   then say so in the report)
+- `test/dune` (**controller ratification 2026-10-03, revise round**: the
+  compile-level test gate requires adding `cabol_backend` to the
+  test_call_cps library list — one additive word, disclosed by the fix
+  worker, alternatives rejected: dune-exec-in-dune re-entrancy,
+  transform-only checking narrower than the ruling)
 - `lode/language-family/gap-closure-2026-10-03/lanes/VC-REPORT.md`
 
 ## Exemplars to study first
