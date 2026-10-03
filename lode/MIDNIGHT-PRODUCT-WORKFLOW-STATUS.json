@@ -95,7 +95,7 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Current source C0717/OX10 and schema30 PASS. CLI tokens preflight75 above40; no source job active. Environment transport isolated author and inner replay independent review active. Preserve native/proof/devnet/81/195 PASS.",
+    "Current unchanged C0717/OX10/schema30 PASS; allheavy sourcejobs held above40. Publicenv fix independentlyreviewing; acceptedinnerreplayinstrumentation integrated, fourthstream glue isolatedauthor active.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "Run unchanged source C07now17/OX10, current CLI/schema, focused compatibility, legacy tokens/unlowered and property checks serially. Full81acceptance and195Node alreadyPASS; no duplicate run without new source/failure/concern.",
@@ -788,7 +788,7 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 42.94091796875,
+    "latestFiveMinuteLoad": 45.5234375,
     "heavyRunning": false,
     "nextHeavy": "CLI tokens preflight exit75 at42.9409; no Dune/log/tests started. Retry below40; unlowered/property follow serially, OCaml/compatibility await reviewed environment helper.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
@@ -1300,5 +1300,13 @@
       "contradiction": 3
     },
     "boundary": "Snapshot audit preserved verbatim; post-pin C0717/OX10/schema30 PASS and881docs correction remain separate. Two historical WO timing deviations cannot be retroactively corrected; record transparently. No new product implementation defect established."
+  },
+  "currentSchedulingSupplement": "lode/midnight-product-work-orders/H-remaining-gates-current.json",
+  "walletReplayObservationGlue": {
+    "status": "isolated-author-running-no-measurement",
+    "agent": "/root/implement_wallet_replay_observation_glue",
+    "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-observation-glue.json",
+    "taskBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
+    "scope": "New fourstream Make transport/closednumericwrapper plusNEWpairedpuretests only; original3streamwrapper and takenfiles remain untouched. Fresh independentreview then root execution required."
   }
 }

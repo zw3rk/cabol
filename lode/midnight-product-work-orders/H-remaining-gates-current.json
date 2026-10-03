@@ -1,0 +1,88 @@
+{
+  "format": "cabol-midnight-remaining-gates-current-supplement",
+  "version": 1,
+  "date": "2026-10-04",
+  "sourceBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
+  "capturedCompilerFileset": "a83b9c44c56d29d066a990a78eb09779717add77",
+  "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+  "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+  "historicalRunbook": {
+    "path": "lode/midnight-product-work-orders/H-remaining-gates-runbook.json",
+    "sha256": "158dff79580bea6ef676f73eaf76d9f07bbfd2f83df883b2ed15751bb6ec2b6b",
+    "scope": "Retained original cd9/488 scheduling snapshot with15C07/78acceptance. This supplement supplies current scheduling; no retroactive scope/count edits."
+  },
+  "passed": {
+    "nativeInstalledOfflineSdkReplayDevnet": "Exact wq/vi0/a83 source qualification:11installed,12offline,6SDK,18replay/3realproofs,42devnet/5confirmedtx/9reads/3observations. Preserve raw files/identity.",
+    "acceptance": {
+      "methods": 81,
+      "scope": "Atcaptured770; unchanged fixtures/semantics. Future final Make source changes require affected validation; no automatic requalification."
+    },
+    "nodeAggregate": {
+      "tests": 195,
+      "scope": "Atcaptured770. New instrumentation separately83Node/13Make/3applyMakeACCEPT. Preserve prior195 result pin; final aggregate refresh only after final source changes justify it."
+    },
+    "sourceC07": 17,
+    "sourceOX": 10,
+    "schema": 30
+  },
+  "pendingSerial": [
+    {
+      "target": "test-midnight-product-ocaml",
+      "prerequisite": "Independent ACCEPT public environment helper plus integration into current candidate",
+      "expected": "All registered CLI/ABI/toolchain/lifecycle cases, exact execution output authoritative; Python CLI public commands also pass."
+    },
+    {
+      "target": "test-midnight-product-compatibility",
+      "expected": {
+        "midnightSelected": 41,
+        "midnightDeselected": 718,
+        "cardano": 27,
+        "lsp": 46
+      },
+      "limit": "759 registered Midnight leaves are not759passes; require exact41selected identities and0selected skips."
+    },
+    {
+      "target": "test-midnight-cli-tokens",
+      "expectedShellLegs": 6,
+      "latestAttempt": "Exit75 preflight atfive-minute42.94091796875; no Dune/log/tests started."
+    },
+    {
+      "target": "test-midnight-unlowered-guard",
+      "expectedSourceInvocations": 21,
+      "limit": "Source sweeps include intended negative exits, not21positivecompiles or9tests."
+    },
+    {
+      "target": "test-property-midnight",
+      "propertyReplayDir": "_build/property-replays/midnight-current-a83-first",
+      "expectedGenerationWindows": [
+        59,
+        9,
+        56
+      ],
+      "phases": 9,
+      "limit": "124 generation windows are not124tests/replayfiles. Reject existing output directory; preserve exact emitted readiness/replay/invalid checks."
+    }
+  ],
+  "rules": [
+    "Only one heavyweight invocation, Make/Dune-j1, OUNIT_RUNNERsequential; fresh below40 five-minute preflight before log/process. Never stop unrelated processes.",
+    "Bound each heavy gate900+30 while retaining existing tighter inner180/900 bounds; timeout is inconclusive, nonzero stops dependent gates. Preserve new raw log each attempt and exact current source.",
+    "Use reviewed public environment wrapper for Dune, not inherited ambient private variables or the old env-i pattern that loses Nix link flags/roles. No existing assertion/fixture correction.",
+    "Candidate update only after owned job terminal and cleantrackedstate; preserve old compiler symlink/proofs/live records, no push."
+  ],
+  "wallet": {
+    "status": "preprod-all-three-sync-incomplete-funding-unverified",
+    "acceptedHelperMeasurement": "271rows78pairs,Make2/188.355s,helper share99.9606%shielded99.9526%DUST; no rootcause/improvementclaim",
+    "next": "Inner replay instrumentation independentACCEPT/integrated. Fourth-stream Make/closednumericwrapper isolatedauthor required, then fresh independent review before bounded actualmeasurement.",
+    "liveSequenceAfterReadiness": [
+      "preprod offline",
+      "preprod mandatory SDK",
+      "preprod local proofs",
+      "preprod live smoke"
+    ]
+  },
+  "closeout": [
+    "Reconcile current documentation and final exact evidence with fresh independentreview; old two timingdeviations stay recorded.",
+    "Integrate safely preserving all unrelated original tracked/untrackedwork; revalidate original HEAD/index before integration.",
+    "Mainnet and authorized visual preview remain separate conditional qualification, no claims inferred."
+  ]
+}

@@ -272,8 +272,11 @@ These nested elapsed
 spans do not identify CPU or allocation ownership. No performance change or
 cross-run improvement is claimed. The full 81-method acceptance suite passes in 140.321 seconds with no
 failures, errors or skips. The 195-test Node aggregate also passes with zero
-failures, cancellations or skips. Current compiled source, schema, compatibility
-and remaining legacy/property gates are pending.
+failures, cancellations or skips. The current compiled C07 source-location checks pass all 17 cases; OX
+type-error checks pass all 10 cases. All 30 frozen schema checks pass through
+the current compiled CLI. The remaining OCaml/CLI, compatibility and legacy/
+property gates are pending. The public Nix environment transport correction
+is under independent review.
 
 ## Blaster dual-path vocabulary and registry
 
