@@ -3,14 +3,19 @@
 
     This module owns the checked-Core shapes of the Ctx.ValidityEnd
     projection's REQUIRE fences and lowers a SPENDING validator whose body
-    decodes its datum once (WITH DATUM AS <record>) and states only
-    lane-T-A REQUIRE legs before ACCEPT:
+    decodes its datum once (WITH DATUM AS <record>) and states lane-T-A
+    REQUIRE legs — at least one FENCE leg, with signer legs riding along —
+    before ACCEPT:
 
     - REQUIRE Ctx.ValidityEnd < bound      (strict; Validity_ends_before)
     - REQUIRE Ctx.ValidityEnd <= bound     (valid through;
       Validity_ends_at_or_before)
     - REQUIRE TRANSACTION_SIGNED_BY(signer) (so a signer+fence vesting
       policy compiles as one artifact — the campaign's FC01 shape)
+
+    Additive-only law (COMMON-LAWS): a body without at least one fence leg
+    uses no new form, so the lane never intercepts it — signer-only bodies
+    (either datum shape) keep their owning routes' routes and artifacts.
 
     It does not inspect source paths, source bytes, contract names, or
     validator names. Bodies this module does not own return [Not_applicable]
@@ -765,6 +770,15 @@ let is_leg_expression (expression : Core.expr) =
   | Core.Transaction_signed_by _ -> true
   | _ -> false
 
+(* Additive-only guard (COMMON-LAWS): the lane route exists for the FENCE
+   forms, so a recognized body must carry at least one fence leg. A
+   signer-only body uses no new form and must keep its owning route (route
+   and artifact), whatever datum shape wraps it. *)
+let is_fence_expression (expression : Core.expr) =
+  match (strip expression).Core.node with
+  | Core.Validity_ends_at_or_before _ | Core.Validity_ends_before _ -> true
+  | _ -> false
+
 (* [Require leg]* then ACCEPT; anything else in the body declines. *)
 let rec validity_legs acc statements =
   match statements with
@@ -776,7 +790,9 @@ let rec validity_legs acc statements =
   | _ -> None
 
 (* The datum body: WITH DATUM AS <record>, optionally nested under a
-   WITH … SCRIPT AS <purpose> narrow. *)
+   WITH … SCRIPT AS <purpose> narrow. Both shapes are recognized here, but
+   [try_compile] additionally requires a fence leg, so a signer-only body
+   (either shape) stays with its owning route. *)
 let datum_narrow_body (validator : Core.validator) =
   let unwrap inner =
     match inner with
@@ -812,7 +828,8 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
     | None -> Not_applicable
     | Some (reference, inner) -> (
         match validity_legs [] inner with
-        | Some (legs, accept_span) when legs <> [] -> (
+        | Some (legs, accept_span)
+          when legs <> [] && List.exists is_fence_expression legs -> (
             match find_record contract reference with
             | Some record -> (
                 match

@@ -1143,9 +1143,11 @@ let compile_checked_contract ~output_file ~filename source
           context_lowering_outcome error
       | Basic_value_residual.Not_applicable ->
       (* Gap-closure 2026-10-03 lane T-A: the validity-interval UPPER bound
-         (Ctx.ValidityEnd fences) plus signer legs own SPENDING datum-WITH
-         bodies whose REQUIRE legs are all lane-T-A legs; anything else
-         falls through to the CONTEXT residual / structural routes below. *)
+         (Ctx.ValidityEnd fences) plus rider signer legs own SPENDING
+         datum-WITH bodies carrying at least one fence leg (additive-only:
+         a signer-only body uses no new form and keeps its owning route);
+         anything else falls through to the CONTEXT residual / structural
+         routes below. *)
       match
         Basic_validity_end_residual.try_compile ~output_file ~filename ~source
           contract validator
