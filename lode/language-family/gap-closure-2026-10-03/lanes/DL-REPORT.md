@@ -3,8 +3,11 @@
 Lane: **D-L** (`family/dl-gap01`, worktree `cabol-dl-gap01`), work order
 `lode/language-family/gap-closure-2026-10-03/work-orders/WO-D-L.md`, common
 laws `work-orders/COMMON-LAWS.md`. Implementing worker: GLM-5.3-Flash.
-Date: 2026-10-03 (round 1). Branch point: controller HEAD `ac04a625e` (W2
-dispatch).
+Date: 2026-10-03 (round 1); round 2 (review fixes) 2026-10-04. Branch
+point: controller HEAD `ac04a625e` (W2 dispatch). Round-1 review:
+`lode/critical-review/gap-closure-w2/dl/REVIEW.md` (verdict REVISE; one
+blocking finding, two minor findings — all three fixed this round, see §1
+commit `3f7bfff8e` and §6.5).
 
 ## 1. Summary
 
@@ -48,29 +51,41 @@ Lane commits (on `family/dl-gap01`, base `ac04a625e`):
   (22 cases) + the per-party fixture-count walk fix.
 - `1541b9212` — gap-closure(d-l): re-pin the OX-H11 installed
   cardano_relations.mli interface digest.
-- (this report commit)
+- `48ce66a58` — gap-closure(d-l): lane report.
+- (`d3b0d1c19` — the round-1 review dossier commit, reviewer-authored.)
+- `3f7bfff8e` — gap-closure(d-l round 2): review fixes —
+  order-insensitive E2632 totals, query-goal read walk, declared-relation
+  fixture span (findings 1–3 of the round-1 dossier).
+- (this report refresh commit)
 
 ## 2. Semantics table
 
 | Form | Surface spelling (declaration) | Argument types | Return | Lowering (one sentence) | Failure mode |
 |---|---|---|---|---|---|
 | `tx_output_datum/2` | `pred tx_output_datum(payment_key_hash::out, integer::out) is nondet.` | Party = `payment_key_hash` output address; `integer` Constr tag | one (party, tag) row per output datum fixture row, Set semantics (identical rows collapse with duplicate provenance) | fixture rows materialize into the typed Set external table (`R.output_datums`), bounds enforced (`CLOG-E2511`); plain goals enumerate rows by unification with `External_typed` provenance | a **missing datum (Nothing) produces no row** — the read fails closed at the enumeration; malformed fixture structure fails analyze with located codes (§ below); declaration shape violations carry `CLOG-E2590..E2594` |
-| `tx_output_datum_integer/4` | `pred tx_output_datum_integer(payment_key_hash::in, integer::in, integer::in, integer::out) is semidet.` | ground key: Party, Constr tag, field index | the `Integer` field value at that Constr position (exactly one solution per admissible key) | fixture rows materialize one (party, tag, index, value) Set row per integer field (`R.output_datum_integers`); the keyed semidet call is observed (`call_check`) and unification binds the Out value | **missing datum / wrong tag / out-of-arity index / wrong field type ⇒ no row ⇒ zero matches ⇒ the goal fails and the policy fails closed at the read** (semidet tolerates 0, the observed match_count is the evidence); a negative tag/index literal is a malformed read rejected at the literal's span (`CLOG-E2633`/`CLOG-E2634`); declaration codes `CLOG-E2595..E2599` |
+| `tx_output_datum_integer/4` | `pred tx_output_datum_integer(payment_key_hash::in, integer::in, integer::in, integer::out) is semidet.` | ground key: Party, Constr tag, field index | the `Integer` field value at that Constr position (exactly one solution per admissible key) | fixture rows materialize one (party, tag, index, value) Set row per integer field (`R.output_datum_integers`); the keyed semidet call is observed (`call_check`) and unification binds the Out value | **missing datum / wrong tag / out-of-arity index / wrong field type ⇒ no row ⇒ zero matches ⇒ the goal fails and the policy fails closed at the read** (semidet tolerates 0, the observed match_count is the evidence); a negative tag/index literal is a malformed read rejected at the literal's span (`CLOG-E2633`/`CLOG-E2634` — checked in rule bodies and top-level query goals alike); declaration codes `CLOG-E2595..E2599` |
 | `tx_output_datum_bytes/4` | `pred tx_output_datum_bytes(payment_key_hash::in, integer::in, integer::in, string::out) is semidet.` | ground key as above | the raw `B` bytes field as a `string` value | one (party, tag, index, bytes) Set row per bytes field (`R.output_datum_bytes`), otherwise as above | as above with codes `CLOG-E2620..E2624` |
 
 Fixture model (fail-closed law, located at the datum relation's
-declaration span): one fixture row is `(party, tag, fields)` where a field
-is `Datum_integer of Z.t` or `Datum_bytes of string`. Malformed structure
-fails the analyze step: negative tag `CLOG-E2628`; more than 8 fields
-`CLOG-E2629` (explicit enumeration bound, LD-D3); datum supplied without
-the outputs fixture `CLOG-E2630`; datum party not an outputs party
-`CLOG-E2631`; more datum rows than outputs for a party `CLOG-E2632`
-(an output carries at most one datum); an ambiguous repeated (party, tag)
-with different fields `CLOG-E2635`. Supplying `~output_datums` without any
-of the three declarations is `CLOG-E2512`. Out-of-model errors are
-unreachable by construction: the fixture validation already guarantees at
-most one field row per (party, tag, index) key, so the semidet reads can
-never observe a double match (`CLOG-E2616`).
+declaration span — the declared `tx_output_datum` relation first, then the
+declared field-read relations, so a module declaring only
+`tx_output_datum_integer`/`_bytes` still gets its own located diagnostic,
+never the internal default span): one fixture row is `(party, tag,
+fields)` where a field is `Datum_integer of Z.t` or `Datum_bytes of
+string`. Malformed structure fails the analyze step: negative tag
+`CLOG-E2628`; more than 8 fields `CLOG-E2629` (explicit enumeration
+bound, LD-D3); datum supplied without the outputs fixture `CLOG-E2630`;
+datum party not an outputs party `CLOG-E2631`; more datum rows than
+outputs for a party `CLOG-E2632` (an output carries at most one datum;
+each party's datum rows are **totaled across the whole fixture list** —
+the interleaved listing `[(aaa,0),(bbb,0),(aaa,1)]` is the same fixture
+as the grouped one and is rejected the same way); an ambiguous repeated
+(party, tag) with different fields `CLOG-E2635`. Supplying
+`~output_datums` without any of the three declarations is `CLOG-E2512`.
+Out-of-model errors are unreachable by construction: the fixture
+validation already guarantees at most one field row per (party, tag,
+index) key, so the semidet reads can never observe a double match
+(`CLOG-E2616`).
 
 Mode discipline note: Out columns must be fresh variables, so a
 next-owner equality check is stated through the **In position of a second
@@ -88,14 +103,16 @@ All commands run in this worktree with `DUNE_CACHE=enabled`, serialized
 
 - `dune build -j 1 src/cardalog` — green (library + mli in sync).
 - `dune build -j 1 @install` — green (needed by the installed-client API test).
-- New suite `dune exec test/cardalog/test_output_datum_relations.exe`:
+- New suite `dune exec test/cardalog/test_output_datum_relations.exe`
+  (re-run on the round-2 tree, 2026-10-04):
 
 ```
-Ran: 22 tests in: 0.03 seconds.
+Ran: 25 tests in: 0.20 seconds.
 OK
 ```
 
-  22 cases in three evidence classes:
+  25 cases in three evidence classes (22 from round 1 plus the three
+  round-2 review-fix tests marked ★):
   - (a) check-positive minimal modules ×3;
   - (b) concrete-case semantics ×10: the escrow-ladder vesting
     continuation (datum `Constr 0 [B next_owner, I 2500]`, policy bound
@@ -109,37 +126,54 @@ OK
     agreed-owner fact's In position (positive + negative); Set collapse of
     duplicate identical datum rows with duplicate provenance;
     `validate_external_tables` rebuilds the tables;
-  - (c) located diagnostics ×9: the full per-relation declaration matrix
+  - (c) located diagnostics ×12: the full per-relation declaration matrix
     (arity/type/mode/determinism/bag = E2590–E2594 / E2595–E2599 /
     E2620–E2624); duplicates at the parse seam (`CLOG-E2100`, the V-L
     precedent — the registry's own E2625–E2627 guard the pre-checked
-    seam); fixture malformations E2628–E2632 + E2635; fixture without
+    seam); fixture malformations E2628–E2632 + E2635; ★ the **interleaved
+    datum-row shape** `[(aaa,0),(bbb,0),(aaa,1)]` — accepted with two aaa
+    outputs (all three rows admitted), rejected `CLOG-E2632` with one aaa
+    output exactly like the grouped control (the E2632 total is
+    order-insensitive, round-1 review finding 1); fixture without
     declaration E2512; **negative tag/index literals at their exact
-    literal spans** (E2633/E2634, line+column asserted); the
+    literal spans** (E2633/E2634, line+column asserted, in rule bodies);
+    ★ the same located E2633 for a negative tag literal in a **top-level
+    query goal** (`?- tx_output_datum_integer(contract, -1, 0, V).`,
+    round-1 review finding 2); ★ E2628's span names the **declared
+    field-read relation** (line/col + filename `dl.clog`, not the
+    internal `<cardano-relations>` default span) when only
+    `tx_output_datum_integer` is declared (round-1 review finding 3); the
     source-visible finite bound caps the materialized table (E2511);
     `explain` names the new limitation and tables; a source fact over a
     reserved datum relation stays refused (E2508).
 - OX-H11 installed client: `dune exec
-  test/cardalog/test_ox_h11_installed_client.exe` →
+  test/cardalog/test_ox_h11_installed_client.exe` (re-run on the round-2
+  tree, 2026-10-04) →
 
 ```
-Ran: 2 tests in: 6.57 seconds.
+Ran: 2 tests in: 3.05 seconds.
 OK
 ```
 
-  with `cardano_relations.mli` re-pinned
+  with `cardano_relations.mli` re-pinned in round 1
   `9ab3d030e872451a4459a5875894a711 → 1dfcf3609267a639c6caac10bd533743`
   (the deliberately extended interface; same approved-extension precedent
-  as the V-L/R-L re-pins recorded at the same site).
+  as the V-L/R-L re-pins recorded at the same site). Round 2 touched only
+  the `.ml`, so the pin is unchanged and re-verified: `md5 -q
+  src/cardalog/cardano_relations.mli` =
+  `1dfcf3609267a639c6caac10bd533743`, and the client suite passes against
+  it.
 - Full suite `DUNE_CACHE=enabled OUNIT_RUNNER=sequential direnv exec .
   dune test -j 1` — result recorded below (§3.1).
 
 ### 3.1 Full-suite result
 
+Round-2 re-run on the fixed tree (2026-10-04, evidence of record):
 `DUNE_CACHE=enabled OUNIT_RUNNER=sequential direnv exec . dune test -j 1`
 (full workspace): **exit 1 with exactly 11 failing case signatures, every
 one of them a pre-existing failure recorded by the controller at the
-campaign base** — `lode/language-family/gap-closure-2026-10-03/base-test-failures.txt`
+campaign base** —
+`lode/language-family/gap-closure-2026-10-03/base-test-failures.txt`
 ("Merge gates demand: no NEW failing signature vs this record"):
 
 ```
@@ -148,23 +182,26 @@ CPS producer seams:0, :1, :10, :11, :12, :13,
 flagship-envelope:5, test_blaster_theorem_keywords:2, threshold-v2:15
 ```
 
-`grep -oE "Error: [a-zA-Z0-9 _-]+:[0-9]+" /tmp/dl_full_test2.log | sort -u`
-yields exactly those 11 signatures — **zero new failing signatures**, and
-all are `test/backend` / blaster / pascard-family targets outside this
-lane's ACL. Independent base-commit proof: a clean checkout of the branch
-base `ac04a625e` (via read-only `git archive` to `/tmp/dl_base_check`,
-never touching the controller repo) fails `test_constant_provenance` at
-the base with 4 errors including the identical case 7
-("array producer/continuation controls") — the failure pre-exists the
-lane. (A first full-suite attempt captured the exit code of the `tail`
-pipe rather than dune's; it was discarded and re-run properly — the
-second run above is the evidence of record.)
+`grep -oE "Error: [a-zA-Z0-9 _-]+:[0-9]+" /tmp/dl_r2_full_test.log | sort
+-u` yields exactly those 11 signatures — **zero new failing signatures**,
+and all are `test/backend` / blaster / pascard-family targets outside this
+lane's ACL (identical to the round-1 run's set). Independent base-commit
+proof from round 1 stands: a clean checkout of the branch base
+`ac04a625e` (via read-only `git archive` to `/tmp/dl_base_check`, never
+touching the controller repo) fails `test_constant_provenance` at the base
+with 4 errors including the identical case 7 ("array producer/continuation
+controls") — the failure pre-exists the lane. (Round-1 process note, kept
+for honesty: that round's first full-suite attempt captured the exit code
+of the `tail` pipe rather than dune's; it was discarded and re-run
+properly — this round's single run above captured `echo "dune exit=$ec"`
+directly.)
 
 The cardalog language suite is fully green: `dune test -j 1 test/cardalog
---force` (cache disabled, forced re-run) → **exit 0, 53 test targets, 53
-`OK` summaries, 0 FAILED**, including the new `test_output_datum_relations`
-target, the retained V-L value-relation suite, R-L constr-redeemer suite,
-FC* ports, and the OX-H11/OX-H12 installed-client suites.
+--force` (forced re-run, re-confirmed on the round-2 tree, 2026-10-04) →
+**exit 0, 53 test targets, 53 `OK` summaries, 0 FAILED**, including the
+new `test_output_datum_relations` target (25 cases), the retained V-L
+value-relation suite, R-L constr-redeemer suite, FC* ports, and the
+OX-H11/OX-H12 installed-client suites.
 
 ### 3.2 Golden UPLC
 
@@ -206,12 +243,28 @@ is authoritative.)
 
 ### 4.1 After digests
 
-Recorded 2026-10-03T16:20:40Z after the final code commit — **byte-identical
-to the before digests** (same five sha256 lines as above), and the five
-route exits with their diagnostics identical to before:
+Recorded 2026-10-03T16:20:40Z after the final round-1 code commit —
+**byte-identical to the before digests** (same five sha256 lines as
+above), and the five route exits with their diagnostics identical to
+before:
 
 ```
 cabol parse exit=1
+pascard parse exit=1   (PASC-E2001 at 2:5)
+adabasic parse exit=1  (ABAS-E2101 at 2:1)
+karda check exit=1     (syntax line 1, column 1: unexpected character)
+cardalog check exit=1  (CLOG-LC2-E-PARSE: …:1:33-1:33: invalid character '[')
+```
+
+### 4.2 Round-2 after digests
+
+Re-recorded 2026-10-04 on the round-2 tree (after commit `3f7bfff8e`):
+`shasum -a 256` of the five locked fixtures — again **byte-identical** to
+the before digests (the same five sha256 lines as §4), and the five route
+exits with their diagnostics identical to the baseline:
+
+```
+cabol parse exit=1     (syntax error at 10:36)
 pascard parse exit=1   (PASC-E2001 at 2:5)
 adabasic parse exit=1  (ABAS-E2101 at 2:1)
 karda check exit=1     (syntax line 1, column 1: unexpected character)
@@ -272,14 +325,28 @@ cardalog check exit=1  (CLOG-LC2-E-PARSE: …:1:33-1:33: invalid character '[')
    the agreed-owner fact pattern (CLG-10), tested positive and negative.
    A future string-equality comparison goal would be a separate,
    additive form and is not part of this lane.
-5. **Test-suite stumble, fixed, not worked around:** the first full
-   implementation had a per-party datum-count walk that double-counted a
-   party's rows at close-out, producing a false `CLOG-E2632` on a
-   two-party fixture; the E2632 test caught it and the walk was fixed in
-   the same lane (commit 2). No assertion was weakened anywhere; the one
-   deliberate test change vs. my own first draft was the bytes-join test,
-   rewritten from a mode-unsafe shape to the sanctioned In-position fact
-   join after the planner refused the former.
+5. **Test-suite stumbles, fixed, not worked around (two rounds).** The
+   first full implementation had a per-party datum-count walk that
+   double-counted a party's rows at close-out, producing a false
+   `CLOG-E2632` on a two-party fixture; the E2632 test caught it and the
+   walk was fixed in the same lane (commit 2). The round-1 review
+   (`lode/critical-review/gap-closure-w2/dl/REVIEW.md`, finding 1,
+   blocking) then caught the **residual order-dependence of that fixed
+   walk**: it still counted each contiguous per-party run separately
+   instead of totaling a party's rows across the whole fixture list, so
+   the interleaved listing `[(aaa,0),(bbb,0),(aaa,1)]` with one aaa
+   output was accepted while the identical grouped listing was rejected —
+   the stated E2632 invariant did not hold unconditionally. Round 2
+   replaced the run walk with an order-insensitive per-party fold over
+   the validated list (commit `3f7bfff8e`) and added the interleaved
+   shape as a test case asserted both ways (accepted with two aaa
+   outputs, rejected with one). No assertion was weakened anywhere; the
+   one deliberate test change vs. my own first draft was the bytes-join
+   test, rewritten from a mode-unsafe shape to the sanctioned In-position
+   fact join after the planner refused the former. Round-1 review
+   findings 2 (query-goal diagnostic coverage) and 3 (fixture span
+   fallback to the declared field-read relation) were fixed in the same
+   round-2 commit, each with its own located-diagnostic test.
 6. **Design alternative rejected:** making the field reads *computed*
    call-time relations (like `sum_output_asset`) was considered and
    dropped: materialized typed Set rows give the same fail-closed
@@ -307,9 +374,12 @@ applies — this lane does not edit register files):
 > pending-route row above). **Fail-closed law:** a read demanding a datum
 > shape the output does not carry — missing (Nothing) datum, wrong tag,
 > out-of-arity index, wrong field type — has no row, so the goal fails and
-> the policy fails closed at the read, never a silent default. Tag/index
+> the policy fails closed at the read, never a silent default. The
+> fixture law is order-insensitive: a party's datum rows are totaled
+> across the whole outputs-datum fixture list, at most one datum per
+> output (violations are located `CLOG-E2632`). Tag/index
 > must be non-negative literals or bound variables (negative literals are
-> located check errors). Equality joins over read values go through an
+> located check errors, in rule bodies and top-level query goals alike). Equality joins over read values go through an
 > `In` position of a second relation (the CLG-10 fact pattern); Out
 > columns are fresh-only. Party is `payment_key_hash`; every enumeration
 > needs the relation's finite bound entry (CLG-13); comparisons only after
