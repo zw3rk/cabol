@@ -4,6 +4,30 @@ Branch `family/ma-gap01`, worktree `cabol-ma-gap01`, branch point
 `ac04a625e` (controller HEAD at W2 dispatch). Reviewer: independent GLM-5.3
 per campaign law (not the author).
 
+**Round-2 revision (2026-10-04).** Round-1 review verdict: REVISE
+(`lode/critical-review/gap-closure-w2/ma/REVIEW.md`), two findings, both
+fixed in this round:
+
+- **F1 (blocking, additive-only breach) — fixed** (`c19f2c796`): the
+  parameterized-arithmetic recognizer accepted bodies with ZERO COMPUTE
+  binds, so pre-existing no-new-form programs changed compile behavior —
+  worst case an accept-only parameterized validator lost the legacy route's
+  purpose guard (19052-byte guarded accept → 77-byte unconditional unit),
+  and a comparison-only REQUIRE body stopped being the ABAS-E2401 it always
+  was. The plan walk now requires **≥1 COMPUTE bind** (the terminal-ACCEPT
+  arm only succeeds when a bind was seen), and both reviewer probe shapes
+  are pinned as tests. Post-fix, probe P2's artifact is **byte-identical**
+  to the pre-lane base artifact (sha256 `4665940e…c7bd09`, verified with
+  `cmp` against the reviewer's preserved `/tmp/ma-probe/p2-base.uplc`), and
+  probe P1 is again exit 1 with
+  `[ABAS-E2401] checked validator body has no supported AdaBasic lowering`.
+- **F2 (minor) — fixed** (`1474078eb`): check-time literal-zero detection
+  now looks through `Unary (Negate | Positive)`, so `A / -(0)` (nested
+  spellings included) is a located `ABAS-E2262` at the `-` position; a
+  negated non-literal divisor stays dynamic (runtime rejects, unchanged).
+  The reviewer offered "extend or disclose"; extending was cheap, so it is
+  extended, not disclosed.
+
 ## 1. Summary
 
 Closed the lowering gap behind adabasic's `arithmetic-beyond-addsub` census
@@ -25,9 +49,10 @@ What shipped:
   other line starting with `COMPUTE` keeps following assignment rules.
   Binds an immutable LET-kind local (Core's Bind↔Let/Const discipline);
   initializer type must equal the declared type.
-- **Check-time division law** — `/` or `MOD` by the *literal* 0 (plain or
-  parenthesized) is a located check error, new code `ABAS-E2262`; a
-  *dynamic* zero divisor still checks and rejects at runtime.
+- **Check-time division law** — `/` or `MOD` by the *literal* 0 (plain,
+  parenthesized, or — round 2 — negated/positive unary spellings like
+  `-(0)`, nested included) is a located check error, new code `ABAS-E2262`;
+  a *dynamic* zero divisor still checks and rejects at runtime.
 - **Reference semantics** (`Basic_eval`) — `MOD` = Haskell `mod`
   (remainder with the sign of the divisor; the same derivation
   `eval_reference.ml` uses for UPLC `modInteger`); `/` keeps the audited
@@ -36,7 +61,10 @@ What shipped:
 - **On-chain lowering** — new parameterized arithmetic structural plan
   (ahead of the legacy shapes; unrecognized shapes fall through
   unchanged): a Spending validator with ≥1 `PARAMETER x AS INT`, body =
-  COMPUTE binds + comparison REQUIRE legs + terminal ACCEPT, lowers to raw
+  **at least one COMPUTE bind** (the ≥1-bind floor added in round 2 is the
+  additive-only guard: without it the plan captured pre-existing
+  no-new-form programs — see the round-2 note above) plus comparison
+  REQUIRE legs in any order, terminal ACCEPT, lowers to raw
   CPS that computes at UPLC runtime: `multiplyInteger`; floor division
   derived exactly as `(a − (a MOD b)) quotientInteger b` (the substrate's
   `/` is truncating — DEF-A-01 D-1(a) — and `a − (a MOD b)` is an exact
@@ -63,6 +91,11 @@ Commits (on `family/ma-gap01` only, no trailers):
    mul/div/mod compute at UPLC runtime
 3. `49a67a51d` — gap-closure(ma): value-level tests for mul/div/mod — both
    routes, signs, fail-closed zeros, located diagnostics
+4. `a49a5aef2` — the round-1 review dossier (reviewer's commit)
+5. `c19f2c796` — round 2, F1: arithmetic plan requires ≥1 COMPUTE bind +
+   P1/P2 pin tests
+6. `1474078eb` — round 2, F2: negated literal zeros are check-time literal
+   zeros + located test
 
 ## 2. Semantics table
 
@@ -80,13 +113,15 @@ Sign semantics (fixed and tested on BOTH routes): `7/2=3`, `−7/2=−4`,
 `a = b·(a/b) + (a MOD b)` holds for every `b ≠ 0`.
 
 Scope guards honored: integers only (no floats, no exponentiation);
-comparisons not widened beyond the existing check surface; additive-only
-(154-artifact route sweep HOLD, §4/§6).
+comparisons not widened beyond the existing check surface; additive-only —
+the plan lands only bodies that use the new COMPUTE form (≥1 bind, pinned
+by the round-2 P1/P2 tests), and the 154-artifact route sweep HOLDs (§4/§6;
+parse-level sweep plus the round-2 compile-level pins).
 
 ## 3. Test evidence
 
-New suite `test/adabasic/test_ma_arith_operators.ml` — 21 cases, both
-routes:
+New suite `test/adabasic/test_ma_arith_operators.ml` — 24 cases after
+round 2 (21 round-1 + 3 round-2 pins: P1, P2, negated-zero), both routes:
 
 - reference (`Basic_check` + `Basic_eval`): full sign matrices for `/` and
   `MOD`, `*` cases, the `a = b·(a/b) + (a MOD b)` invariant, division and
@@ -99,11 +134,18 @@ routes:
   with the explicit `equalsInteger` zero-check proven present (exactly one
   in a `>=`-comparison program) and the source map carrying the source
   file; UPLC text contains `multiplyInteger`/`quotientInteger`/`modInteger`;
-- check-time: `ABAS-E2262` at the zero token's exact line:column (plain
-  and parenthesized), dynamic zero divisors still check, COMPUTE type
-  mismatch / operand-type / duplicate-name located diagnostics, malformed
-  trailing `MOD` located (`ABAS-E2101`, 5:25), `MOD` as a binding name
-  still parses+checks, format round-trip re-checks.
+- check-time: `ABAS-E2262` at the zero token's exact line:column (plain,
+  parenthesized, and — round 2 — negated `-(0)` / `+(0)` / nested, with the
+  negated *dynamic* divisor `-(B)` still checking), dynamic zero divisors
+  still check, COMPUTE type mismatch / operand-type / duplicate-name
+  located diagnostics, malformed trailing `MOD` located (`ABAS-E2101`,
+  5:25), `MOD` as a binding name still parses+checks, format round-trip
+  re-checks;
+- round-2 additive-only pins: P1 (comparison-only, no COMPUTE) compiles to
+  nothing with the `[ABAS-E2401]` refusal; P2 (accept-only) keeps the
+  legacy structural-accept route — asserted via the route's encoded version
+  marker, the purpose-guard branch, a >1000-byte artifact, and runtime
+  proof that a Spending context accepts while a Minting context rejects.
 
 Commands run (serialized, `DUNE_CACHE=enabled`, host-load law):
 
@@ -161,6 +203,48 @@ Route sweep (additive-only): the 154 recorded adabasic entries of
 `sweep-stage0-baseline.jsonl` replayed (`dune exec adabasic -- parse`,
 exit codes vs recorded): **HOLD=154, REGRESS=0**.
 
+### Round-2 gates (run of record at fix HEAD `1474078eb`)
+
+Controller ruling for this round scopes the gates to: serialized build
+`-j 1`, language-scoped tests green, fixture pin check, plus the
+ruling-specific tests. All run in this worktree:
+
+- `DUNE_CACHE=enabled direnv exec . dune build -j 1` → **exit 0**.
+- `DUNE_CACHE=enabled direnv exec . dune runtest test/adabasic --force -j
+  1` → **exit 0**; tails: `Ran: 12 tests … OK` / **`Ran: 24 tests … OK`**
+  (21 round-1 + P1, P2, negated-zero pins) / `Ran: 10 tests … OK`.
+- Intermediate-commit check: the F1-only commit `c19f2c796` was
+  independently green — detached worktree at that commit, same command →
+  exit 0, `Ran: 23 tests … OK` (21 + the two F1 pins, before the F2 test
+  existed).
+- `DUNE_CACHE=enabled direnv exec . dune runtest test/family --force -j 1`
+  → **exit 0** (`Ran: 18/16/31 tests … OK`) — extra coverage beyond the
+  ruling's list: `test/family` is the only dune dir outside
+  `test/adabasic` that links `cabol.adabasic` (grepped all `test/` dune
+  stanzas).
+- **Full-repo force suite NOT re-run this round** (disclosed, deliberate):
+  round 1 ran `dune test -j 1 --force` over all 231 suites with the full
+  failure accounting above; the round-2 diff restores pre-lane behavior
+  for zero-bind shapes and only newly rejects `-(0)`-style divisor
+  programs at check time, so no suite outside the adabasic-scoped runs
+  above can observe it — and every suite that links adabasic was run green
+  (test/adabasic, test/family). The round-1 accounting (pre-existing
+  driver-d2/d3 load flakes, reg-c07 proven flaky, two stale base
+  signatures) stands unchanged.
+- **Reviewer probes re-run at the fixed HEAD** (sources preserved by the
+  reviewer at `/tmp/ma-probe/p1.abas`, `p2.abas`;
+  `dune exec adabasic -- compile <probe> -o <out>`):
+  - P1 (params + `REQUIRE A >= B` + ACCEPT, no COMPUTE): **exit 1**,
+    `[ABAS-E2401] checked validator body has no supported AdaBasic
+    lowering` — stays rejected, as before the lane.
+  - P2 (`PARAMETER A AS INT` + ACCEPT): **exit 0**, artifact 19052 bytes,
+    `cmp` vs the reviewer's preserved base artifact: **byte-identical**
+    (sha256 `4665940ea40a0452520f117425068f29277af2d766f481beca171cd784c7bd09`
+    both) — the purpose-guarded legacy artifact, exactly as before.
+- **154-entry parse sweep re-run** at the fixed HEAD (script over
+  `sweep-stage0-baseline.jsonl`, `dune exec adabasic -- parse` per entry,
+  exit vs recorded): **HOLD=154, REGRESS=0**.
+
 ## 4. Fixture pin check
 
 `shasum -a 256 test/family/locked_fc01/family_vesting_claim.{cabol,
@@ -179,6 +263,9 @@ Route exits, before and after, all five commands: exit 1 / 1 / 1 / 1 / 1
 (`cabol parse`, `pascard parse`, `adabasic parse`, `karda check`,
 `cardalog check`) — identical lists; the locked surface still rejects on
 the pre-lock routes exactly as recorded.
+
+Round-2 re-run at fix HEAD `1474078eb`: digests byte-identical to the
+table above (all five), route exits again 1 / 1 / 1 / 1 / 1.
 
 ## 5. GAP-class retirement claim
 
@@ -219,7 +306,11 @@ Those census bullets remain gap until the substrate seam exists.
 2. Where arithmetic appears outside the plan (e.g. CONTEXT bodies,
    non-parameterized structural shapes), the compile route still refuses
    with the pre-existing `ABAS-E2401` — unchanged behavior, matching the
-   additive-only law.
+   additive-only law. **Round-2 correction of this item:** the round-1
+   text claimed this while the recognizer actually accepted zero-bind
+   bodies (review finding F1), so the claim was true only at parse level;
+   with the ≥1-COMPUTE-bind floor (`c19f2c796`) it now holds at compile
+   level too, pinned by the P1/P2 tests.
 3. UPLC `error` carries no payload (`codegen_textual.ml` drops the TError
    message), so the runtime zero-divisor rejection is fail-closed but its
    message/location are not observable in the executed artifact; the
@@ -302,4 +393,7 @@ arithmetic" posture):
 
 Report authored 2026-10-04 by the M-A implementation lane (GLM-5.3-Flash
 session-model worker, per the campaign's provider directives). All gates
-in §3–§4 were executed in this worktree during this lane.
+in §3–§4 were executed in this worktree during this lane. Round-2 revision
+authored 2026-10-04 by the same lane's fix worker: the §3 round-2 gate
+block, §4 re-run line, and the §6.2 correction were executed and verified
+against fix HEAD `1474078eb` in this worktree.
