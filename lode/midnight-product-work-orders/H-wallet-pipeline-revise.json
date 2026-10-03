@@ -1,0 +1,34 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-pipeline-revise",
+  "taskBaseCommit": "fdbda73d9",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-pipeline-revise-20261003",
+  "branch": "midnight/product-wallet-pipeline-revise-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs",
+    "test/midnight_product/runtime/wallet-pipeline-order.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-pipeline-revise-result.json"
+  ],
+  "objective": "Fix independently reproduced WPM-1 finalization consistency and WPM-2 exact decoder evaluation order in the committed instrumentation. Instrumentation only, no SDK algorithm/config changes or performance optimization.",
+  "readFirst": [
+    "CLAUDE.md",
+    "lode/midnight-product-work-orders/H-wallet-pipeline-metrics.json",
+    "lode/midnight-product-work-orders/H-wallet-pipeline-metrics-result.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-1.json"
+  ],
+  "requirements": [
+    "Separate isolated task worktree and exact ACL. Preserve all existing44 Node tests byte-for-byte and all13 Make tests; add new paired regressions in the two new files only. Never edit tests to make changed wrong behavior green. No original/controller/candidate/store/runtime/profile/Make/Nix edits, no nestedagents/providerfallback/push.",
+    "WPM-1: normal success and both-stream final sample/write/terminal/close failures need an explicit consistent authoritative completion contract, one-time cleanup and correct CLI outcome. Reversing dispose calls only moves the risk. A clearly encoded provisional-stream versus authoritative CLI commit distinction is expressly allowed by the raw review; document/encode it so a consumer cannot treat a provisional row as whole-observation success. If used, signal/cancel/error/IO/hook cleanup failure must always produce authoritative failure, never false success. Do not change frozen production CABOL bridge/output schemas. Do not weaken the requested evidence semantics or hide the failure. Preserve partial numeric data on nativeOOM and no plaintext/private data.",
+    "WPM-2: original decoder factory is evaluated at its original expression position, wrap the resulting decoder without moving input getters/other factory/conversion calls. Preserve original receiver, args, result identity and exact error priority. Document whether timing includes factory versus decode work. Compare the entire original/transformed mapEffect callback for both lanes with controlled dependencies, not only the new wrapper.",
+    "New TDD paired regressions: final pipeline sample/write/terminal/close failures, corresponding base failures, successful control, actual file sink and CLI/fixed diagnostic behavior; original versus transformed whole-callback normalorder, distinct factory/getter/conversion errors, result/receiver identity for both shielded/dust. Existing44 methods unchanged. Runtime-source load probes/hashes/epochs and no promise-settlement observation stay exact.",
+    "Keep180 anchored before all preload preparation,210+10 root cap, defaultheap/freshall3 strict, default-off behavior with no pipeline imports/hooks/timers/sinks. No SDK/store/module/prototype mutations on disk, no modified queues/batching/scheduling/retries/wallet construction. Only exact hash-guarded source observation transform in memory under original scope.",
+    "Only bounded source/mock tests<=90+10 using installed Node24.1. No actual SDK imports/network/wallet/proof/sign/send/build/services/privatefiles/env reads. All logs numeric/fixedlabels only. Commit source+newtests before any live measurement. Separate handoff with exact RED/GREEN commands/counts, preservation evidence and limits. Fresh non-author Astraxhigh review required."
+  ]
+}
