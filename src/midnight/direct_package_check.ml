@@ -4,7 +4,7 @@ let fail detail = raise(Invalid {code="package-invalid";detail})
 let guard f = try Ok(f()) with
   | Invalid e->Error e
   | Sys_error _|Unix.Unix_error _->Error{code="package-io";detail="Cannot read a required regular bundle file"}
-  | Yojson.Json_error _|Invalid_argument _|Failure _->Error{code="package-invalid";detail="Malformed package metadata"}
+  | Yojson.Json_error _|Invalid_argument _|Failure _|End_of_file->Error{code="package-invalid";detail="Malformed package metadata"}
 let obj = function `Assoc xs->xs|_->fail "Expected object"
 let get k j=match List.assoc_opt k(obj j) with Some v->v|None->fail("Missing "^k)
 let str=function `String s->s|_->fail "Expected string"
@@ -108,6 +108,10 @@ let check ~root=guard(fun()->
  same(read root "contract/index.js")js;
  let info=Yojson.Safe.from_string(read root "compiler/contract-info.json") in safe_json info;
  same(ss "format" info)"cabol-midnight-contract-info";same(nn "version" info)1;
+ same(List.sort String.compare(List.map fst(obj info)))
+   (List.sort String.compare["format";"version";"contractName";"compiler";"entrypoint";"entrypointDigestSha256";"execIrDigestSha256";"executor";"circuits";"proofBundleAvailable";"witnesses"]);
+ same(get "witnesses" info)(`String "not-included-dapp-provided");
+ same(get "proofBundleAvailable" info)(`Bool(circuits<>[] && List.for_all(fun(c:Direct_executor_template.circuit)->c.classification="provable")circuits));
  same(ss "contractName" info)(ss "contract" exec);same(ss "entrypoint" info)"contract/index.js";
  same(ss "entrypointDigestSha256" info)(hash js);same(ss "execIrDigestSha256" info)(hash exec_text);
  same(get "executor" info)Direct_executor_template.identity;
@@ -115,6 +119,8 @@ let check ~root=guard(fun()->
  same(ss "midnightBackendMode" ci)"direct-zkir";same(nn "irMinorVersion" ci)profile.ir_minor;
  let info_circuits=ls "circuits" info in same(List.map(ss "compactName")info_circuits)(List.map(fun(c:Direct_executor_template.circuit)->c.compact_name)circuits);
  List.iter2(fun (c:Direct_executor_template.circuit) row->
+   same(get "trustedForCurrentCompile" row)(`Bool(c.classification="provable"));
+   same(List.sort String.compare(List.map fst(obj row))) ["compactName";"proof";"proverKey";"pure";"trustedForCurrentCompile";"verifierKey";"zkir"];
    same(get "pure" row)(`Bool(c.classification="pure"));same(get "proof" row)(`Bool(c.classification="provable"));
    List.iter(fun (key,path)->let asset=get key row in
      if c.classification="provable" then (

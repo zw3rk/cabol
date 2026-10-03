@@ -57,3 +57,53 @@ let ()=
    check(List.length result.artifacts=6)"mixed package produced fictitious pure assets";
    ignore(checker_ok(Direct_package_check.check ~root:output_dir)));
  print_endline "lifecycle: serializer minors, keygen failure/missing/empty, repeat/removal, physical destination, lock, interruption, pure and mixed publication passed"
+
+(* Opt-in local installed-tool smoke. The default gate never generates real
+   keys or contacts chain services. Supply the installed public profile only. *)
+let ()=if Array.length Sys.argv=3 && Sys.argv.(1)="--native-profile" then (
+ let profile=ok(Direct_toolchain.profile_of_json(load Sys.argv.(2))) in
+ let toolchain=ok(Direct_toolchain.resolve profile) in
+ List.iter(fun source_path->temp(fun dir->
+   let source_text=read source_path in
+   let program=match Cabol_parser.Parse.parse_and_validate_file source_path with Ok p->p|Error _->failwith "native fixture must parse" in
+   let ir=Cabol_midnight.Midnight_ir.lower_program program in
+   let abi_text=Yojson.Safe.pretty_to_string(Cabol_midnight.Backend.midnight_abi_json ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir)^"\n" in
+   let output_dir=Filename.concat dir "bundle" in
+   let start=Unix.gettimeofday() in
+   let result=lifecycle_ok(Direct_lifecycle.compile ~on_diagnostic:prerr_endline ~ir ~abi_text ~toolchain ~source_digest:(hash source_text) ~output_dir ()) in
+   ignore(checker_ok(Direct_package_check.check ~root:output_dir));
+   Printf.printf "native compile/check %s: %d assets, proof=%s, package=%s, seconds=%.2f\n%!" source_path (List.length result.artifacts)result.proof_verified(str(identity result.descriptor))(Unix.gettimeofday()-.start)))
+   ["fixtures/board.cabol";"fixtures/scalar-ledger.cabol"])
+
+let ()=temp(fun dir->
+ let abi=Yojson.Safe.from_string(fixture "scalar" "abi") and exec=Yojson.Safe.from_string(fixture "scalar" "exec") in
+ let callback=`Assoc["sourceName",`String "LOCAL";"compactName",`String "local";"arguments",`List[];"returnType",`String "Uint<64>"] in
+ let decl=set "witnessCallbacks"(`List[callback])(get "declarationAbi" abi) in
+ let interface=get "contractInterface" abi in
+ let boundaries=List.map(fun c->c|>set "proofSurface"(`String "impure-witness-runtime")|>set "witnessCallbacks"(`List[callback]))(list(get "circuits" interface)) in
+ let abi=abi|>set "declarationAbi" decl|>set "contractInterface"(set "circuits"(`List boundaries)interface) in
+ let circuits=List.map(fun c->let body=list(get "body" c) in
+   let into=get "into"(List.hd body) in
+   let step=`Assoc["step",`String "witness";"compactTarget",`String "local";"returnType",`String "Uint<64>";"returnDescriptor",`String "d0";"args",`List[];"into",into] in
+   set "body"(`List(step::List.tl body))c)(list(get "circuits" exec)) in
+ let exec=set "circuits"(`List circuits)exec in
+ let toolchain=tool dir "good" in
+ let result=lifecycle_ok(Direct_lifecycle.publish_prepared ~abi_text:(Yojson.Safe.to_string abi) ~exec_ir_text:(Yojson.Safe.to_string exec)
+   ~ir_sources:[] ~toolchain ~source_digest:(hash "witness") ~output_dir:(Filename.concat dir "witness")()) in
+ check(result.artifacts=[])"witness-only package fabricated proving assets";
+ let circuit=List.hd(list(get "circuits" result.descriptor)) in
+ check(get "class" circuit=`String "witness-runtime")"witness classification lost";
+ print_endline "witness-only package: local execution class without proving assets passed")
+
+let ()=temp(fun dir->
+ let physical=Filename.concat dir "foreign" and output=Filename.concat dir "bundle" in
+ Unix.mkdir physical 0o700;write(Filename.concat physical "sentinel")"keep";Unix.symlink "foreign" output;
+ check(Result.is_error(build dir output))"foreign output symlink replaced";
+ check(Unix.readlink output="foreign" && read(Filename.concat physical "sentinel")="keep")"foreign output mutated";
+ check(Result.is_error(build ~which:"board" ~ir:["post_message","{}";"clear_message",source] dir(Filename.concat dir "invalid")))"malformed serializer source escaped typed error";
+ print_endline "publication negatives: foreign symlink preservation and malformed source passed")
+
+let ()=temp(fun dir->
+ let output=Filename.concat dir "new/nested/bundle" in
+ ignore(lifecycle_ok(build dir output));ignore(checker_ok(Direct_package_check.check ~root:output));
+ print_endline "publication: missing destination parents created and checked")

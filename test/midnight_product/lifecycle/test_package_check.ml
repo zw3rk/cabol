@@ -5,7 +5,7 @@ let ()=
  List.iter(fun which->let abi=Yojson.Safe.from_string(fixture which "abi") and exec=Yojson.Safe.from_string(fixture which "exec") in
    ignore(template_ok(Direct_executor_template.validate ~abi ~exec));
    check(Result.is_error(Direct_executor_template.validate ~abi ~exec:(set "execIrVersion"(`Int 2)exec)))"wrong exec version accepted";
-   check(Result.is_error(Direct_executor_template.validate ~abi:(set "abiSchemaVersion"(`Int 2)abi) ~exec))"wrong ABI version accepted") ["scalar";"board"];
+   check(Result.is_error(Direct_executor_template.validate ~abi:(set "abiSchemaVersion"(`Int 2)abi) ~exec))"wrong ABI version accepted") ["scalar";"board";"field"];
  with_bundle(fun _ root result->
    let checked=checker_ok(Direct_package_check.check ~root) in check(identity result.descriptor=identity checked)"package identity differs";
    write(Filename.concat root "README.md")"Unrelated documentation\n";
@@ -34,3 +34,48 @@ let ()=
    let evidence=Filename.concat dir "evidence" in Unix.mkdir evidence 0o700;write(Filename.concat evidence "scenario.json")"{\"proofVerified\":true}";
    check(identity(checker_ok(Direct_package_check.check ~root:physical))=identity result.descriptor)"external evidence changed identity");
  print_endline "package checks: scalar/board, tamper and rehash, side-effect sentinel, missing/empty, symlink/escape, versions, stale keys, relocation, external evidence passed"
+
+let ()=
+ let abi=Yojson.Safe.from_string(fixture "scalar" "abi") and exec=Yojson.Safe.from_string(fixture "scalar" "exec") in
+ let bad j label=check(Result.is_error(Direct_executor_template.validate ~abi ~exec:j))label in
+ let map_circuits f=set "circuits" (`List(List.map f(list(get "circuits" exec))))exec in
+ bad(map_circuits(fun c->set "body"(`List[])c))"missing scalar return accepted";
+ bad(map_circuits(fun c->set "body"(`List[`Assoc["step",`String "return";"wire",`String "wire-9999"]])c))"unknown return wire accepted";
+ bad(map_circuits(fun c->set "publicInputs"(`List[])c))"missing argument accepted";
+ let bad_descriptors f=set "descriptors"(`List(List.map f(list(get "descriptors" exec))))exec in
+ bad(bad_descriptors(fun d->set "kind"(`String "vector")d))"composite descriptor accepted";
+ bad(bad_descriptors(fun d->set "bits"(`Int 7)d))"invalid integer width accepted";
+ bad(bad_descriptors(fun d->set "max"(`Intlit "18446744073709551615")d))"unsafe numeric maximum accepted";
+ bad(map_circuits(fun c->let wires=list(get "wires" c) in
+   set "wires"(`List(wires@[List.hd wires]))c))"duplicate execution wire accepted";
+ let board=Yojson.Safe.from_string(fixture "board" "exec") and board_abi=Yojson.Safe.from_string(fixture "board" "abi") in
+ let board_circuits=list(get "circuits" board) in
+ let first=List.hd board_circuits in let body=list(get "body" first) in
+ let unbound=set "circuits"(`List(set "body"(`List(List.tl body))first::List.tl board_circuits))board in
+ check(Result.is_error(Direct_executor_template.validate ~abi:board_abi ~exec:unbound))"declared but unbound wire accepted";
+ print_endline "execution checker: scalar matrix, lossless integer metadata, argument sets, duplicate/unbound wires, and missing returns passed"
+
+let ()=
+ with_bundle ~which:"board"(fun _ root _->Unix.unlink(Filename.concat root "keys/clear_message.prover");assert_bad root "missing prover accepted");
+ with_bundle(fun _ root _->
+   let text=read(Filename.concat root "manifest.json") in
+   write(Filename.concat root "manifest.json")("{\"version\":1,"^String.sub text 1(String.length text-1));assert_bad root "duplicate manifest key accepted");
+ with_bundle(fun _ root _->
+   mutate_file root "contract.midnight-abi.json"(fun text->Yojson.Safe.to_string(set "backendMode"(`String "compact-managed-zkir")(Yojson.Safe.from_string text)));
+   assert_bad root "managed ABI accepted as direct bundle");
+ print_endline "package negatives: missing prover, duplicate keys, managed-mode mismatch passed"
+
+let ()=
+ let abi=Yojson.Safe.from_string(fixture "scalar" "abi") and exec=Yojson.Safe.from_string(fixture "scalar" "exec") in
+ let circuit=List.hd(list(get "circuits" exec)) in
+ let bad c label=check(Result.is_error(Direct_executor_template.validate ~abi ~exec:(set "circuits"(`List[c])exec)))label in
+ let wires=list(get "wires" circuit) in
+ bad(set "wires"(`List(set "constant"(`Assoc["kind",`String "uint";"value",`String "1"])(List.hd wires)::List.tl wires))circuit)"public argument overwritten by constant";
+ let body=List.map(fun s->if get "step" s=`String "return" then set "descriptor"(`String "missing")s else s)(list(get "body" circuit)) in
+ bad(set "body"(`List body)circuit)"return descriptor override accepted";
+ print_endline "execution negatives: input overwrite and return descriptor mismatch passed"
+
+let ()=with_bundle(fun _ root _->
+ mutate_file root "compiler/contract-info.json"(fun s->Yojson.Safe.to_string(set "proofBundleAvailable"(`Bool true)(Yojson.Safe.from_string s)));
+ assert_bad root "false proof asset availability accepted";
+ print_endline "package metadata: forged proof asset availability rejected")

@@ -1,5 +1,6 @@
 type error = { code : string; detail : string }
 type circuit = { source_name : string; compact_name : string; classification : string }
+module Names = Set.Make(String)
 exception Invalid of string
 let fail s = raise (Invalid s)
 let obj = function `Assoc xs -> xs | _ -> fail "Expected object"
@@ -47,7 +48,7 @@ let scalar text =
     if String.length text > p+2 && String.sub text 0 p=prefix && text.[p]='<' && text.[String.length text-1]='>' then
       int_of_string_opt(String.sub text (p+1) (String.length text-p-2)) else None in
     match parameter "Uint",parameter "Bytes" with
-    | Some n,_ when n>0 && n<=248 && n mod 8=0 -> text
+    | Some n,_ when n>0 && n<=64 && n mod 8=0 -> text
     | _,Some n when n>=0 && n<=524287 -> text
     | _ -> fail "Unsupported scalar or composite type"
 let value typ j =
@@ -66,6 +67,7 @@ let validate ~abi ~exec = try
   json_safe abi; json_safe exec;
   same (ss "format" abi) "cabol-midnight-abi"; same (nn "version" abi) 1;
   same (nn "abiSchemaVersion" abi) 3;
+  if not(List.mem(ss "backendMode" abi)["direct-zkir";"official-direct-zkir"]) then fail "ABI backend is not direct ZKIR";
   same (ss "format" exec) "cabol-midnight-exec-ir"; same (nn "execIrVersion" exec) 1;
   same (ss "target" abi) "MIDNIGHT-ZKIR-V1"; same (ss "target" exec) "MIDNIGHT-ZKIR-V1";
   same (ss "contract" abi) (ss "contract" exec); name(ss "contract" exec);
@@ -77,7 +79,7 @@ let validate ~abi ~exec = try
   let types=List.map(fun d->
     let id=ss "id" d and typ=scalar(ss "compactType" d) in name id;
     (match ss "kind" d with
-     | "uint" -> let n=nn "bits" d in bounded n 248; if n=0 || n mod 8<>0 then fail "Invalid uint width";
+     | "uint" -> let n=nn "bits" d in bounded n 64; if n=0 || n mod 8<>0 then fail "Invalid uint width";
        same typ (Printf.sprintf "Uint<%d>" n); same (decimal(ss "max" d)) Z.(pred(shift_left one n))
      | "bytes" -> let n=nn "length" d in bounded n 524287; same typ (Printf.sprintf "Bytes<%d>" n)
      | "boolean" -> same typ "Boolean"
@@ -87,6 +89,11 @@ let validate ~abi ~exec = try
   let dtype j=descriptor(ss "descriptor" j) in
   let check_boundary j =
     let typ=scalar(ss "compactType" j) in
+    if typ="Field" && (opt "fieldPayloadKind" j=Some(`String "raw-data") || opt "usage" j=Some(`String "DATA")) then fail "Raw data Field boundaries are unsupported";
+    if String.starts_with ~prefix:"Bytes<" typ then (
+      let width=int_of_string(String.sub typ 6(String.length typ-7)) in
+      same(get "exactByteLength" j)(`Int width);
+      if not(List.mem(ss "byteLengthPolicy" j)["exact";"max"]) then fail "Invalid byte boundary policy");
     List.iter(fun k->match opt k j with None|Some `Null ->()|_->fail "Composite boundary unsupported") ["occursCount";"mapOf";"vectorElementType"];
     (match opt "boundaryKind" j with Some (`String k) ->
        same k (if typ="Boolean" then "boolean" else if typ="Field" then "field" else if String.starts_with ~prefix:"Uint" typ then "uint" else "bytes") |_->fail "Missing boundary kind");
@@ -95,17 +102,21 @@ let validate ~abi ~exec = try
   unique(List.map (ss "compactName") storage);
   List.iter(fun j->name(ss "compactName" j); ignore(check_boundary j)) storage;
   let cells=ls "cells" exec in
+  if List.length cells>256 then fail "Ledger exceeds the installed cell index type";
+  if cells<>[] then same(descriptor "dcell") "Uint<8>";
   List.iteri(fun index c->same (nn "index" c) index; let typ=dtype c in value typ (get "initial" c)) cells;
   let ledger=List.filter(fun j->ss "storage" j="ledger") storage in
   same (List.map(ss "compactName") ledger) (List.map(ss "compactName") cells);
   List.iter2(fun a c->same (ss "compactType" a) (dtype c);same (ss "sourceName" a) (ss "name" c)) ledger cells;
   let callbacks=ls "witnessCallbacks" decl in
   unique(List.map(ss "compactName") callbacks);
-  List.iter(fun w->name(ss "compactName" w);ignore(scalar(ss "returnType" w));List.iter(fun a->ignore(check_boundary a)) (ls "arguments" w)) callbacks;
+  List.iter(fun w->name(ss "compactName" w);ignore(scalar(ss "returnType" w));
+    if opt "returnFieldPayloadKind" w=Some(`String "raw-data") || opt "returnUsage" w=Some(`String "DATA") then fail "Raw data witness result is unsupported";
+    List.iter(fun a->ignore(check_boundary a)) (ls "arguments" w)) callbacks;
   let entries=ls "entries" decl and circuits=ls "circuits" exec in
   let boundary_circuits=ls "circuits" (get "contractInterface" abi) in
   let sorted_names xs=List.sort String.compare (List.map(ss "compactName") xs) in
-  unique(List.map(ss "compactName") circuits); unique(List.map(ss "sourceName") circuits);
+  unique(List.map(ss "compactName") circuits); unique(List.map(fun c->String.uppercase_ascii(ss "sourceName" c)) circuits);
   unique(List.map(ss "compactName") entries);unique(List.map(ss "compactName") boundary_circuits);
   same (sorted_names entries) (sorted_names circuits);same (sorted_names boundary_circuits) (sorted_names circuits);
   let find n rows=match List.find_opt(fun r->ss "compactName" r=n) rows with Some r->r|None->fail "Missing matching ABI row" in
@@ -113,6 +124,7 @@ let validate ~abi ~exec = try
     let source_name=ss "sourceName" c and compact_name=ss "compactName" c in name source_name;name compact_name;
     same (ss "status" c) "ready";same(get "unavailable" c) `Null;
     let entry=find compact_name entries and boundary=find compact_name boundary_circuits in
+    if opt "returnFieldPayloadKind" entry=Some(`String "raw-data") || opt "returnUsage" entry=Some(`String "DATA") then fail "Raw data circuit result is unsupported";
     same (ss "sourceName" entry) source_name;same(ss "sourceName" boundary) source_name;
     same(ss "returnType" entry) (ss "returnType" c);
     let wires=ls "wires" c in unique(List.map(ss "id") wires);
@@ -124,7 +136,9 @@ let validate ~abi ~exec = try
     same(List.length public)(List.length args);
     List.iteri(fun i p->same(nn "order" p)i;let a=List.nth args i in
       same(ss "compactName" p)(ss "compactName" a);same(ss "name" p)(ss "sourceName" a);
-      same(dtype p)(check_boundary a);same(dtype p)(wt(ss "wire" p))) public;
+      same(dtype p)(check_boundary a);same(dtype p)(wt(ss "wire" p));
+      let wire=List.find(fun w->ss "id" w=ss "wire" p)wires in
+      same(get "role" wire)(`String "public-input");same(get "constant" wire)`Null) public;
     same (List.map (ss "compactName") (ls "publicInputs" boundary)) (List.map (ss "compactName") public);
     let return_type=ss "returnType" c in
     (if return_type="[]" then same(get "returnDescriptor" c) `Null
@@ -168,10 +182,45 @@ let validate ~abi ~exec = try
         List.iter2(fun a b->same(ref_type a)(check_boundary b)) actual expected
       | "if" ->same(wt(ss "conditionWire" s)) "Boolean";steps(ls "then" s);steps(ls "else" s)
       | "assign" ->same(wt(ss "targetWire" s))(wt(ss "valueWire" s));(match get "disclosure" s with `Bool _->()|_->fail "Invalid disclosure flag")
-      | "return" ->(match get "wire" s with `Null->same return_type "[]"|`String w->same(wt w)return_type|_->fail "Invalid return wire")
+      | "return" ->(match get "wire" s with `Null->same return_type "[]"|`String w->same(wt w)return_type|_->fail "Invalid return wire");
+        (match opt "descriptor" s with None|Some `Null->()|Some id->same(descriptor(str id))return_type)
       | "fail" ->ignore(ss "code" s);ignore(ss "reason" s)
       | _->fail "Unsupported execution step") body in
     steps(ls "body" c);
+    (* Definite assignment is independent of wire-table membership: a declared
+       wire is not a value until its input, constant, or defining step runs. *)
+    let initial=List.fold_left(fun bound w->
+      if get "constant" w<>`Null && get "role" w<>`String "ledger" then Names.add(ss "id" w)bound else bound)
+      (List.fold_left(fun bound p->Names.add(ss "wire" p)bound)Names.empty public)wires in
+    let read_wire bound id=if not(Names.mem id bound) then fail "Execution reads an unbound wire" in
+    let rec read_refs bound=function
+      | `Assoc fields->List.iter(fun(k,v)->if k="wire" then read_wire bound(str v) else read_refs bound v)fields
+      | `List xs->List.iter(read_refs bound)xs|_->() in
+    let rec flow bound=function
+      | []->bound,false
+      | step::rest->
+        let bind key=flow(Names.add(ss key step)bound)rest in
+        match ss "step" step with
+        | "eval"->read_refs bound(get "expr" step);bind "into"
+        | "query-read"->bind "into"
+        | "query-write"->read_wire bound(ss "valueWire" step);flow bound rest
+        | "witness"->List.iter(read_refs bound)(ls "args" step);bind "into"
+        | "assign"->read_wire bound(ss "valueWire" step);bind "targetWire"
+        | "fail"->bound,true
+        | "return"->(match get "wire" step with `Null->()|j->read_wire bound(str j));bound,true
+        | "if"->read_wire bound(ss "conditionWire" step);
+          let yes,yes_end=flow bound(ls "then" step) and no,no_end=flow bound(ls "else" step) in
+          if yes_end && no_end then bound,true
+          else flow (if yes_end then no else if no_end then yes else Names.inter yes no) rest
+        | _->fail "Unsupported execution step" in
+    let _,terminated=flow initial(ls "body" c) in
+    if return_type<>"[]" && not terminated then fail "Nonunit circuit can end without a return";
+    same(List.sort_uniq String.compare !witnesses)
+      (List.sort_uniq String.compare(List.map(ss "compactName")(ls "witnessCallbacks" boundary)));
+    List.iter(fun w->let declared=find(ss "compactName" w)callbacks in
+      same(ss "returnType" w)(ss "returnType" declared);
+      same(List.map check_boundary(ls "arguments" w))(List.map check_boundary(ls "arguments" declared)))
+      (ls "witnessCallbacks" boundary);
     let classification=if !query then "provable" else if !witnesses<>[] then "witness-runtime" else "pure" in
     let surface=match classification with "provable"->"provable-zkir"|"pure"->"pure-runtime"|_->"impure-witness-runtime" in
     same(ss "proofSurface" boundary) surface;same(get "proofRequired" boundary)(`Bool(!query));

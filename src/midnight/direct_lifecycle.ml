@@ -9,7 +9,7 @@ let fail code detail=raise(Failed {code;detail})
 let guard f=try Ok(f()) with
  | Failed e->Error e
  | Unix.Unix_error _|Sys_error _->Error{code="lifecycle-io";detail="Cannot publish the output bundle"}
- | Yojson.Json_error _|Invalid_argument _->Error{code="lifecycle-input";detail="Invalid lowered artifact"}
+ | Yojson.Json_error _|Yojson.Safe.Util.Type_error _|Invalid_argument _|Failure _|End_of_file->Error{code="lifecycle-input";detail="Invalid lowered artifact"}
 let tool_result=function Ok x->x|Error(e:Direct_toolchain.error)->fail e.code e.detail
 let checked_result=function Ok x->x|Error(e:Direct_package_check.error)->fail e.code e.detail
 let template_result=function Ok x->x|Error(e:Direct_executor_template.error)->fail e.code e.detail
@@ -33,13 +33,21 @@ let rec sync_tree p=
    | Unix.S_REG->let fd=Unix.openfile f [Unix.O_RDONLY] 0 in Fun.protect ~finally:(fun()->Unix.close fd)(fun()->Unix.fsync fd)
    | _->fail "lifecycle-unsafe" "Generated package contains a nonregular asset") (Sys.readdir p);
  sync_dir p
+let rec ensure_parent path=
+ if not(exists path) then (
+   let parent=Filename.dirname path in
+   if parent<>path then ensure_parent parent;
+   try Unix.mkdir path 0o755 with Unix.Unix_error(Unix.EEXIST,_,_)->())
 let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sources
     ~(toolchain:Direct_toolchain.resolved) ~source_digest ~output_dir ()=guard(fun()->
+ if String.length source_digest<>64 || not(String.for_all(function '0'..'9'|'a'..'f'->true|_->false)source_digest) then
+   fail "lifecycle-input" "Source digest must be a lowercase SHA256";
  let abi=Yojson.Safe.from_string abi_text and exec=Yojson.Safe.from_string exec_ir_text in
  let circuits=template_result(Direct_executor_template.validate ~abi ~exec) in
  let provable=List.filter(fun(c:Direct_executor_template.circuit)->c.classification="provable")circuits in
  let expected=List.sort String.compare(List.map(fun(c:Direct_executor_template.circuit)->c.compact_name)provable) in
  if List.sort String.compare(List.map fst ir_sources)<>expected then fail "lifecycle-input" "Native IR source set must exactly match provable circuits";
+ ensure_parent(Filename.dirname output_dir);
  let parent=Unix.realpath(Filename.dirname output_dir) and base=Filename.basename output_dir in
  if base="." || base=".." || base="" then fail "lifecycle-input" "Invalid output destination";
  let dest=Filename.concat parent base in
@@ -55,11 +63,14 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
  if exists lock_path && (Unix.lstat lock_path).Unix.st_kind<>Unix.S_REG then fail "destination-lock" "Output lock is not regular";
  let lock=Unix.openfile lock_path [Unix.O_CREAT;Unix.O_RDWR;Unix.O_CLOEXEC] 0o600 in
  Fun.protect ~finally:(fun()->Unix.close lock)(fun()->
+ let path_stat=Unix.lstat lock_path and fd_stat=Unix.fstat lock in
+ if path_stat.Unix.st_kind<>Unix.S_REG || path_stat.Unix.st_ino<>fd_stat.Unix.st_ino || path_stat.Unix.st_dev<>fd_stat.Unix.st_dev then
+   fail "destination-lock" "Output lock changed while opening";
  (try Unix.lockf lock Unix.F_TLOCK 0 with Unix.Unix_error((Unix.EACCES|Unix.EAGAIN),_,_)->fail "destination-locked" "Another compilation owns this destination");
  check_destination ();
  let stage=Filename.temp_file ~temp_dir:parent prefix "" in Unix.unlink stage;Unix.mkdir stage 0o700;
  let link=stage^".publish" and published=ref false in
- let signal s=fail "lifecycle-interrupted" ("Compilation interrupted by signal "^string_of_int s) in
+ let signal s=if not !published then fail "lifecycle-interrupted" ("Compilation interrupted by signal "^string_of_int s) in
  let previous=List.map(fun s->s,Sys.signal s(Sys.Signal_handle signal))[Sys.sigint;Sys.sigterm] in
  Fun.protect ~finally:(fun()->
    List.iter(fun(s,h)->ignore(Sys.signal s h))previous;
