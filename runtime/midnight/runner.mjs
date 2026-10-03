@@ -77,7 +77,7 @@ export function validateRequest(r) {
       if (!arg || typeof arg !== 'object' || !Object.hasOwn(fields, arg.kind)) fail('INPUT');
       const field = fields[arg.kind];
       if (!field || Object.keys(arg).length !== 2 || !Object.hasOwn(arg, field)) fail('INPUT');
-      if (field === 'decimal' ? typeof arg[field] !== 'string' || !/^(0|[1-9][0-9]*)$/.test(arg[field]) :
+      if (field === 'decimal' ? typeof arg[field] !== 'string' || !/^[0-9]+$/.test(arg[field]) :
           field === 'hex' ? typeof arg[field] !== 'string' || !/^(?:[a-fA-F0-9]{2})*$/.test(arg[field]) : typeof arg[field] !== 'boolean') fail('INPUT');
     }
   }
