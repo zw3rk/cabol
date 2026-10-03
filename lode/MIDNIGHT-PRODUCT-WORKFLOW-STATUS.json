@@ -95,7 +95,7 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Full devnet/native/proof/81/195 remain PASS. Current commonbuild terminal1 due verified public Nix link-environment loss; paired fix controls pass. Isolated inner replay instrumentation under fresh independent review.",
+    "Current unchanged source C0717/OX10 PASS after verified public Nixflags+role repair. Current schema gate running; bounded environment transport isolated writer and inner replay fresh review active. Preserve native/proof/devnet/81/195 PASS.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
     "Run unchanged source C07now17/OX10, current CLI/schema, focused compatibility, legacy tokens/unlowered and property checks serially. Full81acceptance and195Node alreadyPASS; no duplicate run without new source/failure/concern.",
@@ -789,8 +789,8 @@
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
     "latestFiveMinuteLoad": 35.32763671875,
-    "heavyRunning": false,
-    "nextHeavy": "Current failed OX link rerun using verified public flags+host-role transport, then remaining unchanged source gates below40; one heavyweight job at a time.",
+    "heavyRunning": true,
+    "nextHeavy": "Current source schema gate in progress; remaining product OCaml and compatibility wait reviewed public environment transport. Legacy/property can follow serially.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
   },
   "newCapturedIntegration": {
@@ -1181,7 +1181,7 @@
     "scope": "Full serial195 runtime/ABI/deploy/contract unit cases with pinned SDK/native dependency seams and explicit public SDK/native lock roots. No actual proof/live network qualification inferred. Separate new22inner-timer/3Make gate alreadyPASS; not included in195."
   },
   "currentSourceRegressionBuild": {
-    "status": "terminal-link-failure-investigated",
+    "status": "C07-17-OX-10-PASS-public-env-fix-reviewed-pending",
     "attemptExitCode": 75,
     "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 dune build -j1 src/cabol.exe test/reg_C07_lexer_columns.exe test/test_ox_d03_type_errors.exe",
     "preflight": "New successful below40 preflight; earlier exit75attempt nevercreatedlog/startedDune. This is the first actualcommonbuild.",
@@ -1195,7 +1195,21 @@
     "exitCode": 1,
     "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-source-C07-OX-build-first-fail.log",
     "logSha256": "19ff012a91c5c8be731bb99729a08d0207039f73c21e6f7e65bea8db810c63c4",
-    "finding": "Nix clang wrapper consumes unsuffixed NIX_LDFLAGS only with its host-role marker. Sanitized env drops both. Public C link paired controls: flagsOnly FAIL1, roleOnly FAIL1, flagsAndRole PASS0. Exact known -L,LIBRARY_PATH or platform-suffixed flag also PASS0. No compiler source/test assertion defect inferred."
+    "finding": "Nix clang wrapper consumes unsuffixed NIX_LDFLAGS only with its host-role marker. Sanitized env drops both. Public C link paired controls: flagsOnly FAIL1, roleOnly FAIL1, flagsAndRole PASS0. Exact known -L,LIBRARY_PATH or platform-suffixed flag also PASS0. No compiler source/test assertion defect inferred.",
+    "successfulSession": 5829,
+    "successfulLinkExitCode": 0,
+    "successfulLinkElapsedSeconds": 2.745,
+    "C07": {
+      "tests": 17,
+      "exitCode": 0,
+      "elapsedSeconds": 0.695
+    },
+    "OX": {
+      "tests": 10,
+      "exitCode": 0,
+      "elapsedSeconds": 2.192
+    },
+    "qualificationRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-source-C07-OX-qualification.json"
   },
   "walletInnerReplayMetrics": {
     "status": "isolated-authored-independent-review-running",
