@@ -101,7 +101,7 @@
     "CurrentOCaml/compatibility,CLI tokens/unlowered/property remainpending, serialbelow40 withreviewedpublicenv. Accepted newinstrumentation changes affectmetrics only; final aggregate refresh after finalsource changes require actualnewpin, preserve prior195/81 evidence.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
     "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional.",
-    "Inner helper observed-window interpretation independentlyACCEPT; new inner state.replayEvents instrumentation awaits independent review, Make glue and wrapper qualification before measurement. No crypto/heap/deadline/readiness/warmcache changes."
+    "Inner helper observed-window interpretation and inner state.replayEvents instrumentation both independentlyACCEPT. Fourthstream Make/closednumericwrapper isolatedauthor source677830aab passes34newpure/13unchangedMake/3applyMake, awaiting fresh independent review. No actualinnerreplaymeasurement or crypto/heap/deadline/readiness/warmcache changes."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -110,8 +110,9 @@
     "no pushes"
   ],
   "controller": {
-    "status": "integration-source-findings-accepted-final-gates-followup-review-pending",
-    "evidence": "REVIEW-SOURCE-ELIGIBILITY-1 ACCEPT:6source tests,publicCLI,15independent commands; REVIEW-LOCAL-OUTCOME-1 ACCEPT:93Node,16bridge and paired receiptidentity probe,zero skips. Both at865ffbd99. New controller compatibility/Make privacy and signal helper changes require fresh combined review; no installed/proof/live qualification."
+    "status": "remaining-source-gates-and-preprod-investigation-in-progress",
+    "evidence": "Current captured678/a83 exactwq compiler has installed/offline/SDK/replay/devnet qualification. SourceC0717/OX10/schema30 PASS. Publicenv transport+innerreplay diagnostics independentlyACCEPT. RemainingOCaml/compatibility/legacy/property,preprod readiness/smoke,finalintegration/evidence required. Historical source/outcome reviews remain in previousEvidence and original dossiers.",
+    "previousEvidence": "REVIEW-SOURCE-ELIGIBILITY-1 ACCEPT:6source tests,publicCLI,15independent commands; REVIEW-LOCAL-OUTCOME-1 ACCEPT:93Node,16bridge and paired receiptidentity probe,zero skips. Both at865ffbd99. New controller compatibility/Make privacy and signal helper changes require fresh combined review; no installed/proof/live qualification."
   },
   "sourceHead": "a64a1fc54",
   "schemaExamples": {
@@ -788,7 +789,7 @@
   },
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
-    "latestFiveMinuteLoad": 61.02880859375,
+    "latestFiveMinuteLoad": 65.2119140625,
     "heavyRunning": false,
     "nextHeavy": "Public env correction now ACCEPT+integrated; refresh clean candidate then pending productOCaml/compatibility/CLI tokens/unlowered/property serially below40. No actualsourcejob running; preserve currentC07/OX/schema/native/live results.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals."
@@ -939,7 +940,7 @@
       "analysisReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MEASUREMENT-1.json",
       "analysisSha256": "0531909bb610e2a51fbde924d76db6722b773927ef909df80b555e9872e13d79",
       "analysisControls": "12100 explicitinvariants and39validatorcontrols;271rows78pairs/sourcepins/counts/epochs/delta shares verified",
-      "nextFalsifiableExperiment": "New isolated inner wallet.state.replayEvents timers authored and under fresh independent review. Root Make fourth-stream transport and new wrapper qualification remain required before measurement."
+      "nextFalsifiableExperiment": "Accepted+integrated inner state.replayEvents instrumentation. New fourthstream source677830aab authored; fresh independent Make/wrapper review required before actualmeasurement."
     }
   },
   "captured678InstalledProof": {
@@ -1319,11 +1320,14 @@
   },
   "currentSchedulingSupplement": "lode/midnight-product-work-orders/H-remaining-gates-current.json",
   "walletReplayObservationGlue": {
-    "status": "isolated-author-running-no-measurement",
+    "status": "isolated-authored-result-and-independent-review-pending",
     "agent": "/root/implement_wallet_replay_observation_glue",
     "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-observation-glue.json",
     "taskBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
-    "scope": "New fourstream Make transport/closednumericwrapper plusNEWpairedpuretests only; original3streamwrapper and takenfiles remain untouched. Fresh independentreview then root execution required."
+    "scope": "New fourstream Make transport/closednumericwrapper plusNEWpairedpuretests only; original3streamwrapper and takenfiles remain untouched. Fresh independentreview then root execution required.",
+    "sourceCommit": "677830aab",
+    "authorChecks": "34newpuretests/13unchangedMake/3applyMake PASS;38existingfiles+4metrichelpers byte-preserved;81oldPythonmethods preserved;6priorvalidatorfunctions AST-identical.",
+    "freshReviewRequired": true
   },
   "candidateRefresh04": {
     "status": "clean-fast-forward-source-preserved",
