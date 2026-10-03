@@ -1312,7 +1312,11 @@ let validate_external_tables analysis =
                   | None ->
                       find_duplicate ((key, row.id) :: seen) rest)
               | _ ->
-                  error "CLOG-E2619" reserved.declaration.span
+                  (* Unreachable after validate_typed (well-typed 3-tuples
+                     only); carries its own code from this lane's open
+                     E2586..E2588 block so E2619 keeps meaning the
+                     aggregate-certified-subset rejection. *)
+                  error "CLOG-E2589" reserved.declaration.span
                     "tx_mint table row lost its validated tuple shape")
         in
         find_duplicate [] analysis.mint.rows)
