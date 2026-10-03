@@ -85,8 +85,13 @@ catalogue-map rows — apply is provenance-gated (see
 | R-L | cardalog redeemer clause heads | dispatched |
 | H-1 | sweep+census scripts (controller) | shipped at stage 0 |
 
-## Later stages (planned, not dispatched)
+## Later stages (queued)
 
-W2: I-* (own-script identity), D-* (output-datum/continuation + datum
-products), T-* (validity upper bound/strict fences), M-* (arithmetic),
-H-3/H-4. Q-R (route landing) merges after feature-lane forms stabilize.
+**W2 (21 lanes: I-*, D-S, D-*, T-*, M-*, S-C) — dispatch right after the
+W1 wave completes** (user directive 2026-10-03: "Dispatched right after W1
+is done"): worktrees fork from the post-W1-merge HEAD so same-language
+lanes stack; authoring script gated pre-dispatch. Then H-2 full sweep at
+the W1/W2 boundaries; H-4 consistency one-shot and register/status exits at
+stage boundaries. Q-R (route landing) merges after feature-lane forms
+stabilize; final gate: 618-row re-verification sweep, gap re-census, close
+report.
