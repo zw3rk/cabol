@@ -53,6 +53,12 @@ Commits (on `family/vk-gap01`, no attribution trailers):
 1. `6f886c520` — karda value views: grammar + checked-at-access typing.
 2. `ab71835dd` — karda value views: the lowering route.
 3. `0d52875ff` — karda value views: value-level tests + input-walker WF fix.
+4. `7e6ae2bec` — round-1 lane review dossier (REVISE,
+   `lode/critical-review/gap-closure-w1/vk/REVIEW.md`).
+5. `0c3acb32a` — round-2 fix: pin refusals for both `asset` arity arms,
+   the mint-domain unknown-key branch, and one inputs-side spelling,
+   with exact line/column spans (review findings 1–2).
+6. this commit — report updated for the round-2 fix.
 
 ## 2. Semantics table
 
@@ -99,12 +105,36 @@ worktree.
   fail-closed + short-circuit accept, lowered-residual structure
   (`headList`/`unMapData`/`lessThanEqualsInteger` present, stamp
   `[RESIDUAL-SC]`), check-positive matrix (9 minimal module files), located
-  diagnostics (E2700 key/domain, E2701 arity, E2702 hex width, E2703
-  `tx` shadowing, E2705 `script` party, E2704 non-attested consumption,
-  E2002 non-fold, E2013 units, E2206 non-Boolean require, E2511 for
-  non-view `>`, plus the lowercase parse refusal). Semantic tests evaluate
+  diagnostics (E2700 key/domain — including the mint-domain unknown-key
+  branch — E2701 arity on `asset_at` and on the no-party `asset` key
+  through BOTH the outputs and the mint match arms, E2702 hex width on
+  outputs and inputs, E2703 `tx` shadowing, E2705 `script` party, E2704
+  non-attested consumption, E2002 non-fold, E2013 units, E2206
+  non-Boolean require, E2511 for non-view `>`; the round-2 additions pin
+  exact line/column spans, e.g. `line 2, column 22-line 2, column 27`,
+  rather than line-level substrings), plus the lowercase parse refusal.
+  Semantic tests evaluate
   compiled residuals with `Eval_reference.evaluate_validator_with_data` on
   concrete V3 Data fixtures (accept = unit success, reject = failure).
+
+  Round-2 revision evidence (after review, at `0c3acb32a`): the same
+  commands re-run serialized — `dune exec test/karda/test_value_views.exe`
+  → `Ran: 12 tests in: 0.20 seconds. OK` (12 suites; the four new
+  refusal pins live inside `located diagnostics for malformed uses`);
+  `dune build -j 1` → exit 0; `dune test -j 1 test/karda/` → exit 0;
+  full `dune test -j 1` → exit 1 with the identical 13 pre-existing
+  failures / 7 suites listed in §6.3, none karda (failures captured:
+  `constant provenance:6/:7`, `CPS producer seams:13/:12/:11/:10/:1/:0`,
+  `threshold-v2:15`, `flagship-envelope:5`, `a4g-fc05-residual:12`,
+  `test_blaster_theorem_keywords:2`, `pascard-pc03-installed-api:0`).
+  Round-2 diff: `git diff --name-only 7e6ae2bec..HEAD` →
+  `test/karda/test_value_views.ml` only. The four new pins were captured
+  verbatim from `dune exec karda -- check` probes before writing them:
+
+        KARD-E2701 line 2, column 22-line 2, column 27: checked view `outputs;asset takes 2 arguments, got 1
+        KARD-E2701 line 2, column 19-line 2, column 24: checked view `mint;asset takes 2 arguments, got 1
+        KARD-E2700 line 2, column 18-line 2, column 26: unknown checked-view key `count_at` for `mint`; the sanctioned key is `asset` — unknown keys fail checking, there is no fallback (KRD-06)
+        KARD-E2702 line 2, column 32-line 2, column 38: checked-view party credential must be exactly 56 hexadecimal characters (28 bytes), got 4 characters
 - CLI smoke: `dune exec karda -- check` exits 0 on a view module and prints
   `ok:`; `dune exec karda -- compile … -o out.uplc --map-output out.uplc.map`
   emits `[RESIDUAL-SC] ok` plus a Source Map v3 with the view names.
@@ -135,6 +165,13 @@ Route exits — all five exit 1 before and after (the recorded baseline):
   `karda syntax line 1, column 1-line 1, column 1: unexpected character`.
 
 Additive-only held: the locked surface still rejects exactly as recorded.
+
+Round-2 re-check (at `0c3acb32a`): all five digests re-hashed —
+identical to the table above and to `git show 0de2afb39:<fixture>`; all
+five route exits re-run — exit 1 with the same recorded diagnostics
+(cabol `:10:36`, pascard `PASC-E2001`, adabasic `ABAS-E2101`, karda the
+byte-identical `line 1, column 1` baseline, cardalog `CLOG-LC2-E-PARSE
+…:1:33-1:33: invalid character '['`).
 
 ## 5. GAP-class retirement claim
 
@@ -211,6 +248,26 @@ TxInfo views beyond the documented ones are unsanctioned guesses").
    four test files; each arm is behavior-neutral for view-free programs
    (views refuse in those routes exactly as before via E2219/E2213/E2511
    or their existing recognizers).
+8. **Round-2 revision (W1 lane review applied).** The round-1 review
+   (`lode/critical-review/gap-closure-w1/vk/REVIEW.md`, GLM-5.3,
+   verdict REVISE) had two actionable findings, both applied in
+   `0c3acb32a`:
+   - Finding 1 (blocking, tests only): `test_located_diagnostics` had
+     no malformed-use case through the no-party `asset` key on either
+     match branch, none through the mint-domain unknown-key branch, and
+     no inputs-side spelling. Added four `assert_refusal` cases —
+     `asset` arity on the outputs arm, `asset` arity on the mint arm
+     (distinct match branches in `Typed.infer`), the mint-domain
+     unknown-key branch, and an inputs-side hex-width spelling. The
+     review had probe-verified the refusals themselves correct; these
+     tests pin them against regression.
+   - Finding 2 (minor): the four new cases pin exact line/column spans
+     captured from `karda check` probes, not line-level substrings.
+   - Finding 3 (BE-UPLC-STRUCT-W structure warnings on the emitted
+     residual): no action in this lane per the controller ruling —
+     flagged to the optimization lanes.
+   No round-1 work was refactored; the diff is tests-only
+   (`test/karda/test_value_views.ml`, +34/−1).
 
 ## 7. REGISTER PROPOSAL
 
