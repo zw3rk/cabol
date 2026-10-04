@@ -2190,7 +2190,7 @@
     }
   },
   "walletAllocationDesign": {
-    "status": "independent-design-ACCEPT; syntheticmock15PASS awaitingauthorresult/freshreview",
+    "status": "independent-design-ACCEPT; syntheticmock15PASS; mockreviewREVISE AM-1, isolated author revision underway",
     "designCommit": "a7a79cb3767f86d20b267e5aa681e6bd6c36ebcd",
     "reviewCommit": "d985b2822b06f788be6b282e0dd112934ed90e10",
     "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
@@ -2212,13 +2212,18 @@
       "ownedGroup": 15228,
       "ownedGroupAbsent": true,
       "scope": "Synthetic singleNEWfile only; no actualinspector/SDK/profile/livequalification."
-    }
+    },
+    "mockReviewCommit": "116afa3cfa3a2762f0f91c0c0e675477850b7d71",
+    "mockReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-1.json",
+    "mockRequiredCorrection": "AM-1: retain sticky cancellation fault and uncertain timer ownership across successful reduction; add paired guards without changing existing15 assertions."
   },
   "legacySummaryAndDigestInstrumentation": {
-    "status": "isolated-authoring-no-test-build-yet",
+    "status": "isolated instrumentation/newCLI tests committed; NEW test SIGTERM ownership correction requested before controller gate",
     "agent": "/root/instrument_legacy_summary_and_file_digests",
     "workOrder": "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
-    "scope": "Onlyremainingfixednumericdefaultofftimings/NEWCLItests; nooptimizer/crypto/source/test/budgetsemanticchanges."
+    "scope": "Onlyremainingfixednumericdefaultofftimings/NEWCLItests; nooptimizer/crypto/source/test/budgetsemanticchanges.",
+    "sourceCommit": "cf000e2700a905e980e063d0e5f385a17659f9ea",
+    "qualification": "No tests or fresh review yet; no optimization, timing improvement, proof or readiness claim."
   }
 }
