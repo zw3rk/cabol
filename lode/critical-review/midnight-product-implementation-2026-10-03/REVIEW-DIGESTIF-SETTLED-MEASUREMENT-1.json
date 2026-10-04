@@ -1,0 +1,519 @@
+{
+  "format": "cabol-midnight-independent-settled-measurement-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "checkedUtc": "2026-10-04T08:15:09.139756+00:00",
+  "task": "H-digestif-provider-candidate-measured",
+  "verdict": "ACCEPT",
+  "verdictScope": "Accept the exact matched local settled observations and artifact/output identity. The lower measured SHA-256 computation and legacy-summary elapsed scopes support MIDNIGHT-DIGESTIF-PROVIDER-1 for this fixture and provider pair. This is a bounded empirical finding, not a precise causal estimate or a general compiler-performance, compatibility, installation, proof, trust, all21 or final-source qualification.",
+  "reviewer": {
+    "agent": "/root/review_digestif_settled_measurement",
+    "freshContext": true,
+    "independentOfSourceAndRunnerAuthors": true,
+    "requestedModel": "gpt-6-astra",
+    "requestedReasoning": "xhigh",
+    "backendAttestation": "unavailable; requested provider is recorded without claiming independently verified backend identity",
+    "nestedAgents": 0,
+    "fallbacks": 0
+  },
+  "scope": {
+    "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "reviewedControllerHead": "1bc20a71c1a1ebdba9d337caafa9cb3fd913b42c",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-SETTLED-MEASUREMENT-1.json"
+    ],
+    "instructions": "Read applicable root AGENTS.md/CLAUDE.md, the user-supplied global rules, exact measurement grant, frozen driver, prior static/actual reviews and relevant timer/provider source. No CONTEXT.md or deeper applicable AGENTS.md is present in the tracked inventory.",
+    "method": "Read-only Git/source inspection, process-group existence probes, stdlib JSON/regex/hash parsing and full streamed byte comparison of stopped PUBLIC outputs. No project helper or driver was imported or executed.",
+    "excludedActions": [
+      "No compiler, build, test, benchmark, Make, install, SDK, network, proof or live execution",
+      "No source/test/fixture/assertion/Make edits or provider integration",
+      "No private/configuration/cache/core/state reads, process signal, model dispatch, nested agent or push"
+    ]
+  },
+  "pins": {
+    "grantCommit": "4cb82825b",
+    "grant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-measured.json",
+    "staticDriverReviewCommit": "0cfe462a1081df4401036f586414ad8ea5224d26",
+    "actualProviderGuardReviewCommit": "72038faa7",
+    "actualGuardReviewRead": "git show 72038faa7:lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-EXPLICIT-RUNTIME-PATH-ACTUAL-1.json; this report is available as a Git object but is not present in the reviewed controller worktree",
+    "candidateSource": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "candidateBinaryBuildHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+    "candidateEvidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+    "baselineHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "candidateRawPreservationCommit": "1bc20a71c1a1ebdba9d337caafa9cb3fd913b42c",
+    "canonicalFixture": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/examples/midnight/r7_dyn_if_defer.cabol",
+    "fixtureSha256": "e52d28f26e13fe78f37bf2132bcf0a1bba4c68adac9148879e68568fece6471a",
+    "baselineCompiler": {
+      "bytes": 17570216,
+      "sha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b"
+    },
+    "candidateCompiler": {
+      "bytes": 17207272,
+      "sha256": "9993a6af8199ca850f37d8fbdd0da6316694effdb35b3d2bc9870e54b10f03d8"
+    },
+    "measuredDriver": {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/measured-driver.py",
+      "bytes": 10266,
+      "sha256": "c20d5ce1ac59939290170a207e0b63bb4ddc46069046a7544ea0dd549aeeabb6"
+    },
+    "publicRawRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first",
+    "rawIdentities": {
+      "baseline-measured": {
+        "json": {
+          "bytes": 30203,
+          "sha256": "e8b8ee7566fe4494ecf17336b24fa41299f2acc948e1af5c80c1ecdaee960c6c"
+        },
+        "stdout": {
+          "bytes": 139926,
+          "sha256": "03e20b6112f215c6c469eb423b86c619216f4965fc32bf68c97f3019d699e1e3"
+        },
+        "stderr": {
+          "bytes": 9781,
+          "sha256": "be84e4ff194c16e0da493d77f3eda3e34e747b181a18b385caa9a8a52d94855a"
+        }
+      },
+      "candidate-measured": {
+        "json": {
+          "bytes": 30511,
+          "sha256": "3fe13295f68c7c7153d5138026b0571947f41865068017e673d99f6ecbbce62a"
+        },
+        "stdout": {
+          "bytes": 139926,
+          "sha256": "03e20b6112f215c6c469eb423b86c619216f4965fc32bf68c97f3019d699e1e3"
+        },
+        "stderr": {
+          "bytes": 9773,
+          "sha256": "769cb517d85e92f25ba7b383c60f225fb0f55354d270ef9ca45df13782aad82d"
+        }
+      }
+    }
+  },
+  "cleanupAndTerminal": {
+    "initialMeasuredAbsence": "ps reported no PID/PGID42184 before the first measurement read; os.killpg(42184,0) independently raised ProcessLookupError at 2026-10-04T08:10:01.147301+00:00 before JSON parsing.",
+    "freshAbsenceBeforePhysicalVerification": [
+      {
+        "pgid": 42184,
+        "absent": true,
+        "utc": "2026-10-04T08:15:06.401416+00:00"
+      },
+      {
+        "pgid": 82609,
+        "absent": true,
+        "utc": "2026-10-04T08:15:06.401707+00:00"
+      },
+      {
+        "pgid": 44226,
+        "absent": true,
+        "utc": "2026-10-04T08:15:06.401726+00:00"
+      }
+    ],
+    "probeMethod": "os.killpg(pgid, 0) raised ProcessLookupError; no process was signaled.",
+    "observation": {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/candidate-measured-terminal-observation.json",
+      "bytes": 5318,
+      "sha256": "c3e8a7ecf3239bfc4cacbbf475e656044df10a4fb0e035a41035b8705b9621fe"
+    },
+    "session": 24937,
+    "transportChunk": "e4726d",
+    "driverExitCode": 0,
+    "startedEvent": {
+      "phase": "started",
+      "run": "candidate-measured",
+      "ownedPid": 42184,
+      "ownedGroup": 42184
+    },
+    "terminalEvent": {
+      "phase": "terminal-before-parse",
+      "sourceHead": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "run": "candidate-measured",
+      "exitCode": 1,
+      "controllerFailure": null,
+      "seconds": 312.843257,
+      "ownedPid": 42184,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true
+    },
+    "completionEvent": {
+      "phase": "measurement",
+      "status": "completed-failclosed",
+      "seconds": 312.843257,
+      "exitCode": 1,
+      "timingRows": 220,
+      "record": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first/candidate-measured.json",
+      "ownedGroupAbsent": true
+    },
+    "provenance": "The named observation is an executor transcription of its tool transport, not a separate live transport observation by this reviewer. Its exact hash and embedded transport JSON were verified; its terminal/postparse/completion fields agree with each other and the independently checked raw result. Controller independently reported absence before its own raw preservation. The reviewer's fresh absence and artifact/raw checks are independent.",
+    "meaning": "Expected child exit1 completed the unconfigured legacy fail-closed path. Driver exit0 records successful bounded capture; .ok records return from a timed body. None establishes compiler trust or successful proof/deployment."
+  },
+  "identityChecks": {
+    "source": "Both baseline and author tracked trees were clean at their exact pinned HEADs. Candidate src/test/scripts/Makefile/flake.nix/flake.lock/dune-project/cabol.opam match accepted603a at both built241bbc and evidence0128, and in the working tree. Fixture bytes match baseline Git object. Both production compiler sizes and SHA256 were independently rechecked.",
+    "changeScope": "The only production-source change from baseline66 to source603a is src/common/dune selecting digestif.c in place of digestif.ocaml. The helper already calls Digestif. The remaining source-pin changes are two NEW characterization-test files and review/result documents. Timer bodies, serializer/lowering source and existing tests are unchanged.",
+    "providerQualification": "Carry forward the exact actual local native/byte guard, existing SHA test and final-link acceptance at72038. This review reread that record but did not rerun those gates or independently repeat their raw-link verification.",
+    "command": {
+      "length": 14,
+      "changedIndices": [
+        8
+      ],
+      "baseline": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "env",
+        "CABOL_MIDNIGHT_PHASE_TIMINGS=1",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/src/cabol.exe",
+        "compile",
+        "--midnight-summary-json",
+        "-o",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first/canonical-output",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/examples/midnight/r7_dyn_if_defer.cabol"
+      ],
+      "candidate": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "env",
+        "CABOL_MIDNIGHT_PHASE_TIMINGS=1",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/src/cabol.exe",
+        "compile",
+        "--midnight-summary-json",
+        "-o",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first/canonical-output",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/examples/midnight/r7_dyn_if_defer.cabol"
+      ],
+      "childCwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+      "qualification": "Exact argv equality except the expected compiler path is independently checked. Child cwd and public environment construction are bound by the frozen reviewed driver plus executor transcript; no runtime environment snapshot or independent historical host-wide serialization trace is asserted. The same fixture, canonical output, default fuel and limits are preserved."
+    },
+    "timings": {
+      "rowsPerRun": 220,
+      "distinctLabels": 48,
+      "statusCountsPerRun": {
+        "ok": 220,
+        "error": 0
+      },
+      "malformedTimingRows": 0,
+      "knownLabelGrammarChecked": true,
+      "finiteNonnegativeValuesChecked": true,
+      "rawRowsIncludingSecondsExactlyMatchRecord": true,
+      "orderedLabelStatusesEqual": true,
+      "orderedLabelStatusJsonSha256": "b8b5ee180e03de44bc3110aae2c63fd6d9b701692b6827cd80b1ecac74e272ec"
+    },
+    "outputs": {
+      "regularArtifactFilesPerTree": 33,
+      "artifactBytesPerTree": 783017571,
+      "trees": [
+        "baseline-artifacts",
+        "canonical-output",
+        "candidate-warmup-artifacts"
+      ],
+      "allRecordedAndPhysicalSizeSha256MapsEqual": true,
+      "allThreeTreesComparedByFullStreamedBytes": true,
+      "artifactInventoryCanonicalJsonSha256": "59fd706127db14c4b94dbbc2a7a22a24910a0bd90b60818c5bbfe58a42509862",
+      "allDirectories": [
+        "compiler",
+        "contract",
+        "direct-zkir",
+        "direct-zkir/official-text",
+        "direct-zkir/raw-artifact",
+        "direct-zkir/raw-encoder",
+        "direct-zkir/raw-preview",
+        "direct-zkir/raw-text",
+        "keys",
+        "zkir"
+      ],
+      "noSymlinksOrOtherFileTypes": true,
+      "stdout": {
+        "bytes": 139926,
+        "sha256": "03e20b6112f215c6c469eb423b86c619216f4965fc32bf68c97f3019d699e1e3",
+        "baselineCandidateFullBytesEqual": true
+      },
+      "nonTimingStderr": {
+        "bytes": 734,
+        "sha256": "ba15b1771e4d98150d555ba909f7f442423582f15795ae825631cb48929879b1",
+        "baselineCandidateFullBytesEqual": true,
+        "removalRule": "Remove only exact valid timing records; preserve every other byte."
+      },
+      "committedRawCopies": "All baseline and candidate measured JSON/stdout/stderr are byte-identical to their preserved controller dossier copies."
+    },
+    "verifierCorrection": "The first read-only verifier stopped on an extra reviewer-invented requirement that every directory be a parent of a file. Name/type inspection showed identical empty keys/ and zkir/ in all three trees; src/midnight/midnight_js_package.ml:863-866 explicitly creates them. The corrected verification requires their exact shared directory layout and still rejects every extra/missing artifact, symlink and other type. No product, assertion, artifact or benchmark was changed or rerun."
+  },
+  "settledMeasurements": {
+    "comparisons": [
+      {
+        "label": "command wall",
+        "originalSeconds": 507.908231,
+        "candidateSeconds": 312.843257,
+        "reductionSeconds": 195.064974,
+        "reductionPercent": 38.405555,
+        "originalOverCandidate": 1.623523
+      },
+      {
+        "label": "compile inclusive",
+        "originalSeconds": 458.069772,
+        "candidateSeconds": 304.6455,
+        "reductionSeconds": 153.424272,
+        "reductionPercent": 33.493647,
+        "originalOverCandidate": 1.503616
+      },
+      {
+        "label": "legacy-summary inclusive",
+        "originalSeconds": 49.228467,
+        "candidateSeconds": 7.697591,
+        "reductionSeconds": 41.530876,
+        "reductionPercent": 84.363537,
+        "originalOverCandidate": 6.395308
+      },
+      {
+        "label": "summary file-sha256-hash (20)",
+        "originalSeconds": 46.946529,
+        "candidateSeconds": 4.891237,
+        "reductionSeconds": 42.055292,
+        "reductionPercent": 89.58126,
+        "originalOverCandidate": 9.598089
+      },
+      {
+        "label": "summary file-sha256-read (20)",
+        "originalSeconds": 2.230761,
+        "candidateSeconds": 2.777304,
+        "reductionSeconds": -0.546543,
+        "reductionPercent": -24.500294,
+        "originalOverCandidate": 0.803211
+      }
+    ],
+    "fileSha256Scopes": {
+      "baseline-measured": {
+        "compile": {
+          "file-sha256-read": {
+            "count": 2,
+            "seconds": 0.003671
+          },
+          "file-sha256-hash": {
+            "count": 2,
+            "seconds": 0.137
+          }
+        },
+        "summary": {
+          "file-sha256-read": {
+            "count": 20,
+            "seconds": 2.230761
+          },
+          "file-sha256-hash": {
+            "count": 20,
+            "seconds": 46.946529
+          }
+        }
+      },
+      "candidate-measured": {
+        "compile": {
+          "file-sha256-read": {
+            "count": 2,
+            "seconds": 0.007486
+          },
+          "file-sha256-hash": {
+            "count": 2,
+            "seconds": 0.016141
+          }
+        },
+        "summary": {
+          "file-sha256-read": {
+            "count": 20,
+            "seconds": 2.777304
+          },
+          "file-sha256-hash": {
+            "count": 20,
+            "seconds": 4.891237
+          }
+        }
+      }
+    },
+    "additionalInclusiveObservations": {
+      "artifact-md5": {
+        "baseline": {
+          "count": 119,
+          "seconds": 14.183398
+        },
+        "candidate": {
+          "count": 119,
+          "seconds": 12.409374
+        }
+      },
+      "artifact-parse": {
+        "baseline": {
+          "count": 12,
+          "seconds": 16.769011
+        },
+        "candidate": {
+          "count": 12,
+          "seconds": 11.162182
+        }
+      },
+      "proof-index": {
+        "baseline": {
+          "count": 1,
+          "seconds": 46.181525
+        },
+        "candidate": {
+          "count": 1,
+          "seconds": 43.377154
+        }
+      },
+      "package": {
+        "baseline": {
+          "count": 1,
+          "seconds": 1.050366
+        },
+        "candidate": {
+          "count": 1,
+          "seconds": 0.123632
+        }
+      },
+      "package-exec-sha256": {
+        "baseline": {
+          "count": 1,
+          "seconds": 0.440396
+        },
+        "candidate": {
+          "count": 1,
+          "seconds": 0.039035
+        }
+      },
+      "package-index-sha256": {
+        "baseline": {
+          "count": 1,
+          "seconds": 0.502226
+        },
+        "candidate": {
+          "count": 1,
+          "seconds": 0.03682
+        }
+      },
+      "package-executor-sha256": {
+        "baseline": {
+          "count": 2,
+          "seconds": 0.00568
+        },
+        "candidate": {
+          "count": 2,
+          "seconds": 0.000404
+        }
+      },
+      "draft": {
+        "baseline": {
+          "count": 1,
+          "seconds": 28.740946
+        },
+        "candidate": {
+          "count": 1,
+          "seconds": 8.177227
+        }
+      },
+      "encoder-input": {
+        "baseline": {
+          "count": 1,
+          "seconds": 38.581614
+        },
+        "candidate": {
+          "count": 1,
+          "seconds": 8.036126
+        }
+      },
+      "comparison": {
+        "baseline": {
+          "count": 1,
+          "seconds": 13.014412
+        },
+        "candidate": {
+          "count": 1,
+          "seconds": 22.237468
+        }
+      }
+    },
+    "admittedFiveMinuteLoads": {
+      "baseline-measured": {
+        "fiveMinuteLoadAtStart": 36.0849609375,
+        "fiveMinuteLoadAtEnd": 27.4658203125
+      },
+      "candidate-measured": {
+        "fiveMinuteLoadAtStart": 25.06884765625,
+        "fiveMinuteLoadAtEnd": 21.5458984375
+      }
+    },
+    "scopeSemantics": "src/cabol.ml:194-205 calls compile_to_directory before Legacy_summary. backend.ml:16993 wraps Compile; Compile_ir and its nested scopes are included. backend.ml:642-649 times sequential file reading and SHA computation; 2 pairs occur inside compile and 20 inside summary. phase_timings.ml measures elapsed wall time with Unix.gettimeofday; command wallSeconds uses driver time.monotonic and excludes post-command artifact hashing. Repeated rows are retained; nested phases are never added again to their parents.",
+    "disjointOuterAccounting": {
+      "baseline": {
+        "compile": 458.069772,
+        "legacySummary": 49.228467,
+        "unassignedCommandRemainder": 0.609992
+      },
+      "candidate": {
+        "compile": 304.6455,
+        "legacySummary": 7.697591,
+        "unassignedCommandRemainder": 0.500166
+      },
+      "observedReduction": {
+        "compile": 153.424272,
+        "legacySummary": 41.530876,
+        "unassignedRemainder": 0.109826,
+        "totalCommand": 195.064974
+      }
+    },
+    "summaryAccounting": {
+      "baseline": {
+        "shaComputation20": 46.946529,
+        "fileRead20": 2.230761,
+        "otherRemainder": 0.051177,
+        "total": 49.228467
+      },
+      "candidate": {
+        "shaComputation20": 4.891237,
+        "fileRead20": 2.777304,
+        "otherRemainder": 0.02905,
+        "total": 7.697591
+      }
+    },
+    "warmupPolicy": "No warmup timing enters any comparison, ratio, delta or interpretation. Parked warmup is used only for preserved artifact identity."
+  },
+  "interpretation": {
+    "hypothesisId": "MIDNIGHT-DIGESTIF-PROVIDER-1",
+    "finding": "For this matched local settled fixture pair, selecting the already installed Digestif C provider preserves every recorded artifact and output byte while the 20 summary SHA computation scopes fall from46.946529s to4.891237s and the inclusive legacy summary falls from49.228467s to7.697591s. This supports the stated narrow SHA/summary elapsed-time hypothesis.",
+    "boundedMagnitude": "The observed SHA scopes are89.581260% lower and summary84.363537% lower in this pair. These are descriptive paired observations, not guaranteed provider-only causal speedups.",
+    "totalAndCompile": "The command is195.064974s shorter, but153.424272s of that lies in the broad compile scope. Do not attribute that compile difference or the whole38.405555% command reduction to Digestif. Several non-SHA scopes move substantially, in both directions; proof-index is46.181525s versus43.377154s. Their causes remain unknown.",
+    "hostAndReplicationLimit": "Only one matched settled observation per provider is available. Both admissions meet load5<40, but recorded host load differs (baseline36.08496 to27.46582; candidate25.06885 to21.54590). Warmup exclusion is necessary but does not remove scheduling, I/O or other elapsed-time variability. No uncertainty interval, CPU/allocation profile, general speed ratio or portability finding follows.",
+    "retractions": [
+      "The initial idea to replace a custom SHA implementation with Digestif remains retracted: the helper already used Digestif.",
+      "Any attribution of all total/compile reduction, or unmeasured proof-index work, to the provider is unsupported and is explicitly withheld. This review does not turn unexplained elapsed changes into a root-cause finding."
+    ]
+  },
+  "blockingFindings": [],
+  "remainingQualificationLimits": [
+    "No final composed-source native build/install, installed-consumer pass or other-platform qualification.",
+    "No completed unchanged all21/900 legacy sweep or fresh affected compiler regression gate.",
+    "No proof, live transaction, SDK, deployment, readiness or full workflow completion.",
+    "No new execution or source integration is released by this review; controller retains those decisions and required gates.",
+    "The user-approved installed-consumer expectation correction is outside this measurement review; its proposed static acceptance is not an executed installed check."
+  ],
+  "checksPerformed": [
+    {
+      "command": "ps -axo pid=,ppid=,pgid=,stat=,command= plus exact os.killpg(pgid,0) probes",
+      "outcome": "Owned measured42184 and prior baseline82609/warmup44226 absent before corresponding physical checks; no signal."
+    },
+    {
+      "command": "git rev-parse/status/diff/show over exact baseline/source/build/evidence/review pins",
+      "outcome": "Pinned identities, tracked cleanliness and frozen production/test/driver inputs pass; only production provider selection differs from baseline."
+    },
+    {
+      "command": "Read-only Python stdlib json, re, math, hashlib, lstat and streamed comparisons over named PUBLIC records, binaries, fixture and artifact trees",
+      "outcome": "220 valid ordered rows; exact raw/command/binary/fixture pins;33 files/783017571bytes equal by both hashes and full bytes; no links or unexpected entries. Final verification tool session31542 exited0."
+    },
+    {
+      "command": "Static timer-body inspection and arithmetic on the two settled records",
+      "outcome": "Nested scopes kept inclusive; 20 summary and2 compile SHA/read events separated; only local bounded elapsed conclusions accepted."
+    }
+  ],
+  "smallestNextUsefulCheck": "Controller may use this bounded ACCEPT for its already authorized next source-composition work. The exact approved installed-consumer correction and final composed-source native/install checks still require their own evidence; this review neither performs nor substitutes for them."
+}
