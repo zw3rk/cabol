@@ -126,3 +126,16 @@ Lane briefs are generated from LANES.md sections, not from the prose above.
 - **Lane M2 (E2+E3): NEXT.** Brief from LANES.md E2+E3 sections + F1/F2
   fixes + the two emission-bug prescriptions (EVIDENCE-M1 §4 /
   ledger-loop-demo REPORT / GAPS OPEN items).
+
+- **Lane M2a (E2 part 1 + M1 F1/F2): LANDED** (commit `ec5544a48`, review
+  run `dwfrun-86a4b30b` ACCEPT, 7 checks). JS executor builds the captured
+  op programs byte-exact; map_read_js e2e family + suite :252 (insert
+  round-trip, cross-circuit write-back, absent-read abort verbatim);
+  760/760 suite green. Deferred: L2 map accessors (member/size/isEmpty —
+  compactc emits them; our ledger() getters are scalar-shaped and fail
+  closed) → fold into M2b or an accessor lane; L3 pre-existing
+  currentPrivateState write-back gap booked.
+- **NEXT: Lane M2b** (E3 + rest of E2): direct_zkir_emit transcript-binding
+  IR wiring for map ops, replace the phantom hashtables (:4134-4202),
+  member-check vocabulary decision, and the two emission bugs
+  (EVIDENCE-M1 §4 / GAPS OPEN). Then M3 (E4), M4 (E5), M5 (E6).
