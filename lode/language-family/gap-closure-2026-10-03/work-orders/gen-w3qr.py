@@ -5,15 +5,15 @@ from pathlib import Path
 OUT = Path(__file__).parent
 
 SPECS = [
-    ("cabol", "qr-cabol", "cabol", "parse",
+    ("cabol", "qr-cabol-gap01", "cabol", "parse",
      "`USAGE DATA TAG 0` tagged LINKAGE, `USAGE PAYMENT-KEY-HASH/POSIX-TIME/POSIX-TIME-RANGE`, `OPTIONAL`, `OCCURS DYNAMIC`, qualified `OF` access, `VALIDATE ... USING TX-INFO OF SCRIPT-CONTEXT`, `EVALUATE MATCHING` (CBL-09/12/17/18 forms)"),
-    ("pascard", "qr-pascard", "pascard", "parse",
+    ("pascard", "qr-pascard-gap01", "pascard", "parse",
      "the locked header (`uses PlutusV3, VestingDatumV1; plutus v3; params ctx: PlutusV3.ScriptContext;`) and the locked body forms (PAS-17 shell 4, `require` with dotted Context/Datum access)"),
-    ("adabasic", "qr-adabasic", "adabasic", "parse",
+    ("adabasic", "qr-adabasic-gap01", "adabasic", "parse",
      "`TARGET PlutusV3` (undotted), `USES VestingDatumV1`, `SPENDING CONTEXT Ctx`, `DIM ... AS ... = Ctx.Datum`, field access on the typed local, `REQUIRE ... IN Ctx.Signers`, `Ctx.ValidityStart >=`"),
-    ("karda", "qr-karda", "karda", "check",
+    ("karda", "qr-karda-gap01", "karda", "check",
      "the locked four-part module form (`module`/`imports:`/`constrType`/`cast`/`spendingValidator`/`exportValidator`), `tx[`validity;`from]` view, require-membership idiom, backtick symbols"),
-    ("cardalog", "qr-cardalog", "cardalog", "check",
+    ("cardalog", "qr-cardalog-gap01", "cardalog", "check",
      "the locked module form (`:- module(...)`/`use_module`/`plutus(v3)`/`export_validator`/`traversal_bound`), nested compound-term heads `claim(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, just(...))))`, imported relations, comma conjunction, `:-` clauses"),
 ]
 

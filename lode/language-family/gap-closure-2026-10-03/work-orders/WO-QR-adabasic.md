@@ -1,8 +1,8 @@
 # WORK ORDER — Lane Q-R/adabasic (route landing: accept the locked surface)
 
 Stage W3-QR (P2, the goal's route-landing item). Worktree
-`/Users/angerman/Projects/zw3rk/cabol-qr-adabasic`, branch
-`family/qr-adabasic`; branch point = the W2-final HEAD (controller record).
+`/Users/angerman/Projects/zw3rk/cabol-qr-adabasic-gap01`, branch
+`family/qr-adabasic-gap01`; branch point = the W2-final HEAD (controller record).
 Common laws: `work-orders/COMMON-LAWS.md` (binding — read first; note the
 CHANGED success criterion below).
 

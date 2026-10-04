@@ -1,8 +1,8 @@
 # WORK ORDER — Lane Q-R/pascard (route landing: accept the locked surface)
 
 Stage W3-QR (P2, the goal's route-landing item). Worktree
-`/Users/angerman/Projects/zw3rk/cabol-qr-pascard`, branch
-`family/qr-pascard`; branch point = the W2-final HEAD (controller record).
+`/Users/angerman/Projects/zw3rk/cabol-qr-pascard-gap01`, branch
+`family/qr-pascard-gap01`; branch point = the W2-final HEAD (controller record).
 Common laws: `work-orders/COMMON-LAWS.md` (binding — read first; note the
 CHANGED success criterion below).
 
