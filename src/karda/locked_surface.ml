@@ -1046,8 +1046,11 @@ let ty_of_ftype (ftype : FD.plutus_type) : ty =
   | FD.T_bool | FD.T_data | FD.T_unrecorded | FD.T_value
   | FD.T_list _ | FD.T_map _ | FD.T_pair _ | FD.T_option _ -> TUnknown
 
-(** The value representation a lexpr naturally materializes as. *)
-type repr = RBool | RInt | RData
+(** The value representation a lexpr naturally materializes as.  RList
+    marks a value that is ALREADY the untagged list: the tx`signatories
+    view decodes TxInfo field 8 itself (signatories_list), so a binding
+    over it must not be untagged a second time by a list consumer. *)
+type repr = RBool | RInt | RData | RList
 
 (** A datum field ALWAYS materializes as the raw Data cell (access_field_at
     reads the datum's field list): the integer decode is a use-site concern
@@ -1055,15 +1058,17 @@ type repr = RBool | RInt | RData
     integer-family field RInt here would record a raw-Data binding under an
     integer repr and skip the decode at the name's uses — feeding Data into
     lessThanEqualsInteger, a residual that fails on every context while
-    check reports ok. *)
+    check reports ok.  The same use-site law covers list consumers: the
+    signatories view emits the already-UNTAGGED list, so it carries RList
+    and emit_as_list must skip the UnListData for names bound over it
+    (round-2 NF1: a second untag is a CEK error on every context). *)
 let preferred_repr (e : lexpr) : repr =
   match e with
   | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
       RBool
   | LInt _ | LAdd _ | LSumVec _ | LValidityFrom | LValidityTo -> RInt
-  | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LTxSignatories
-  | LDatumField _ ->
-      RData
+  | LTxSignatories -> RList
+  | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LDatumField _ -> RData
   | LCmpInt _ -> RBool
   | LInVec _ -> RBool (* a vector: consumed only through a fused reduction *)
   | LName _ -> RData (* a name's repr resolves through the lowering env *)
@@ -2076,13 +2081,19 @@ and emit_as_data ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
 
 (** List normalization for membership's right side: the signatories view
     emits the untagged list; a Data list operand untags through PUnListData
-    (a non-list fails the CEK — fail-closed). *)
+    (a non-list fails the CEK — fail-closed).  A bound name untags only
+    when its binding repr is RData (the raw tagged Data cell): a name bound
+    over the tx`signatories view carries RList and its variable already
+    holds the untagged list — the RData consult mirrors emit_as_int's
+    decode-at-the-use law (round-2 NF1). *)
 and emit_as_list ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     ~(txinfo : C.var) (e : lexpr) ~(k : C.var -> C.term) : C.term =
   match e with
   | LTxSignatories -> emit_expr ~path ~env ~datum_flds ~txinfo e ~k
   | LName name ->
-      prim_k C.PUnListData [ C.TVar (env_var env name) ] ~k
+      if env_repr env name = RData then
+        prim_k C.PUnListData [ C.TVar (env_var env name) ] ~k
+      else k (env_var env name)
   | LDatumField _ ->
       emit_expr ~path ~env ~datum_flds ~txinfo e ~k:(fun raw ->
           prim_k C.PUnListData [ C.TVar raw ] ~k)
