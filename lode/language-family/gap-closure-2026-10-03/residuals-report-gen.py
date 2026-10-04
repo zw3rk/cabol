@@ -27,97 +27,155 @@ def live_class(d):
     if "int_of_string" in d: return "CABOL-CRASH-INT-OF-STRING"
     return None
 
-CLASS_EXPLAIN = {
- "KARD-E2832": ("locked four-part module form incomplete (KRD-03)",
-   "The karda checker refuses an artifact whose module form is missing one of the four locked parts: a policy "
-   "lambda (<code>name:{[tx;datum] require[&quot;msg&quot;;cond]; 1b};</code>), exactly one purpose combinator "
-   "(<code>spendingValidator</code>/<code>rewardingValidator</code>), or the explicit "
-   "<code>exportValidator</code> registration. The refusal is located at the whole-module span "
-   "(src/karda/locked_surface.ml:1463-1474, 1636-1640). All 17 artifacts predate the locked form — the live "
-   "diagnostic names exactly which part is missing per row (most: no purpose combinator applied).",
-   "R1 lane K1 — prove per row whether re-expression into the four-part form is faithful (corpus-side, with "
-   "provenance) or whether the posture should be recorded-gap; no checker change is sanctioned."),
- "KARD-E-VECTOREMPTY": ("vector walk yields no entries",
-   "The harness-level diagnostic <code>karda vector: empty</code>: the artifact's membership/threshold walk "
-   "starts but never materializes entries — a list-shaped operand has no locked lowering on the route, so the "
-   "vector ledger stays empty. No structured error code is attached (a recorded tooling gap).",
-   "R1 lane K2 — root-cause the vector walk per artifact; expected split between list-traversal surface gaps "
-   "(the R4 census class, 194 bullets corpus-wide) and per-row re-expression."),
- "KARD-E2830": ("undeclared type at the combinator",
-   "The purpose combinator names a datum-module type the installed module set does not declare: "
-   "<code>KARD-E2830 … type T is not declared by the imported module M (KRD-14)</code> — imports resolve "
-   "through the installed set and an unknown type refuses located rather than guessing a shape. The live "
-   "messages name both the missing type and the module's actually-declared fields.",
-   "R1 lane K3 — datum-module provisioning (the D-S schema library mines 135 modules, 122 recorded shapes; "
-   "wire the missing declarations) or recorded-gap where the module genuinely does not exist."),
- "KARD-E2826": ("unknown datum key at a schema-typed read",
-   "A <code>datum`field</code> read names a key the declared record does not carry; schema-typed reads refuse "
-   "located instead of returning a default (src/karda/locked_surface.ml:1186).",
-   "R1 lane K4 — align the artifact's field names with the declared record (drift between artifact and the "
-   "mined datum module)."),
- "CABOL-SYNTAX-ERROR": ("general parse refusal (spanned)",
-   "The base parse route rejects the artifact at a source span: the artifact uses surface beyond even the "
-   "Q-R-landed locked set. CBL-33 covers tagged positional LINKAGE, typed USAGEs, OCCURS DYNAMIC, the "
-   "VALIDATE forms, IS [NOT] OMITTED, and qualified EVALUATE MATCHING — anything else still refuses, with "
-   "the span pointing at the offending token.",
-   "R1 lane C1 — classify each span against the CBL-33 catalogue; expected split between a small set of "
-   "missing forms worth shipping and per-row re-expression into landed spellings."),
- "CABOL-PARSE-041": ("mixed level-number family in one record",
-   "Integer-spelled data levels (02..06) desugar to the nearest deeper token level; where that desugar would "
-   "change the nesting the source integers express — e.g. a level-04 group parenting a level-05 child — the "
-   "entry is refused with PARSE-041 rather than accepted with a silently mis-nested tree "
-   "(src/parser/parser.mly, qr_check_level_shape; CBL-33 boundary (a)).",
-   "R1 lane C2 — per row: re-express the record into an internally consistent family (01/02/03 or 01/05/10) "
-   "or record the mixed-family posture; the refusal itself is the honest behavior, no parser change."),
- "CLOG-LC2-E-PARSE": ("locked-check parse phase refusal",
-   "The LC2 locked checker's parse phase rejects the clause forms before mode-flow or grounding run "
-   "(src/cardalog/bounded_auth_plan.ml:139). The artifact's head/compound shapes sit outside the check-landed "
-   "locked module surface (CLG-21).",
-   "R1 lane L1 — map each refusal to the CLG-21 catalogue; expected concentration on a few head shapes "
-   "(non-spending-purpose constructors are a known pending-route class, CLG-15/CLG-22)."),
- "CLG-11": ("aggregate relations not on the check route (now failing earlier, at parse)",
-   "The Q-R wave classified these rows against register rule CLG-11 — the bounded aggregate forms "
-   "(<code>count/2</code>, <code>sum/3</code>) that the check route does not carry. At close HEAD the live "
-   "route fails even earlier, in the LC2 parse phase, before the aggregate goal is reached: the artifact's "
-   "head shapes must parse first. The ledger class names the capability gap; the live diagnostic names the "
-   "first blocker.",
-   "R1 lane L2a — land the head shapes (shared with lane L1), then ship the bounded aggregate relations on "
-   "the check route (small, register-shaped) or record the posture."),
- "CLOG-E3009": ("mode-flow grounding refusal",
-   "A declared <code>::in</code> relation argument is not bound before its goal (or an anonymous "
-   "<code>_</code> sits in an In position); the scheduler refuses rather than guessing a producer "
-   "(src/cardalog/locked_surface.ml:1044-1062; the CU-136/CU-212 class, LD-D3).",
-   "R1 lane L2b — declare the producer (<code>::out</code>) or bind from the context head; per-row "
-   "re-expression is likely sufficient for both rows."),
- "ABAS-E2101": ("parse: expected identifier / malformed block",
-   "The parser refuses at an identifier position: expected an identifier, a non-empty block, or a malformed "
-   "FOR EACH iterable (src/adabasic/syntax_for_parser.ml:36-131). The three artifacts use surface beyond the "
-   "ABA-27 landed skeleton.",
-   "R1 lane A1 — classify the three spans against the ABA-27 catalogue; expected to be one missing form "
-   "class at most."),
- "PASC-E2001": ("syntax error near unexpected token",
-   "The checked parser refuses near an unexpected token or incomplete construct — if/case/function closers, "
-   "require-* patterns, subrange bounds (src/pascard/parse_checked.ml:373).",
-   "R1 lane P1 — the row pins one form; classify against the PAS-05 amended locked surface."),
- "PASC-P5-E010": ("check-phase refusal (phase-5 diagnostic)",
-   "The pascard checker's phase-5 diagnostic (src/pascard/canonical_v2.ml:301,1736) refuses an unknown form "
-   "on the checked route. The ledger row's class was a truncated path dump; the live close-HEAD "
-   "re-derivation resolves it to this code.",
-   "R1 lane P1 — same classification pass as PASC-E2001."),
- "CABOL-CRASH-INT-OF-STRING": ("INTERNAL CRASH — uncaught int_of_string (defect class, not a surface gap)",
-   "The cabol route does not refuse located — it raises an uncaught OCaml <code>int_of_string</code> failure. "
-   "The row's artifact moves the literal <code>9223372036854775807</code> (2<sup>63</sup>−1) at the flagged "
-   "span: the literal exceeds OCaml's 63-bit <code>int</code> and the parser's numeric-literal path crashes "
-   "instead of either parsing it as arbitrary-precision (the campaign's Z arithmetic) or refusing with a "
-   "located diagnostic. This is the one residual that is a <strong>tooling defect</strong> rather than a "
-   "recorded capability gap.",
-   "R1 stage 0 defect item — fix the literal path (Z-parse or located refuse), then re-classify the row; "
-   "the fixed behavior likely turns this into a normal surface-gap row or an accepted row."),
- "RAW-TRUNCATED": ("ledger recorded only a truncated dump",
-   "The ledger note's 200-char truncation left this row's class unparseable; the live close-HEAD "
-   "re-derivation resolves it (the badge on the row shows the resolved class).",
-   "R1 stage 0 — the durable sweep scripts (no truncation) already re-derive these rows."),
+PHASE_LABEL = {"PARSER": "parser", "CHECKER": "checker (semantic)", "LOWERING": "lowering", "DEFECT": "compiler defect"}
+CLASS_META = {
+ "KARD-E2832": dict(phase="CHECKER",
+   why="The locked karda module form is a closed four-part shape (KRD-03): imports, a policy lambda, exactly one purpose combinator, and an explicit exportValidator registration. The checker validates the whole module's shape before lowering anything and refuses at the module span when a part is absent — shipping a partial form would be surface without semantics, which KRD-17 prohibits.",
+   accepted=("imports:`PlutusV3`VestingDatumV1;\n"
+             "claimLogic:{[tx;datum]\n"
+             "  require[\"unauthorized\";(datum`beneficiary) in tx`signatories];\n"
+             "  require[\"too early\";tx[`validity;`from]>=datum`deadline];\n"
+             "  1b\n"
+             " };\n"
+             "compiledValidator:PlutusV3.spendingValidator[\n"
+             "  VestingDatumV1.VestingDatum;\n"
+             "  claimLogic\n"
+             " ];\n"
+             "PlutusV3.exportValidator[`compiledValidator;compiledValidator];"),
+   accepted_note="The locked fixture's own shape (KRD-22) — route-verified: check/compile/plan/audit-normalize all accept it."),
+ "KARD-E-VECTOREMPTY": dict(phase="LOWERING",
+   why="List-shaped operands have no locked lowering: the membership/threshold walk starts but never materializes entries, so the vector ledger comes back empty — fail-closed (no wrong answer), but no sanctioned spelling exists for a raw list walk yet.",
+   accepted=("require[\"unauthorized\";(datum`beneficiary) in tx`signatories];\n"
+             "/ membership over tx views is the sanctioned form; a list-left\n"
+             "/ operand is only legal as the KRD-08 threshold vector, consumed\n"
+             "/ by a fused +/ or &/ reduction"),
+   accepted_note="Raw list traversal is the R4 census class (194 bullets corpus-wide) — no accepted form until that lane lands."),
+ "KARD-E2830": dict(phase="CHECKER",
+   why="Combinator type references resolve through the installed module set: the imported module's constrType records must actually declare the named type, because the combinator fixes the datum's Constr tag and exact arity from that declaration. An undeclared type refuses located rather than guessing a wire shape (KRD-14).",
+   accepted=("imports:`PlutusV3`VestingDatumV1;    / module that declares the type\n"
+             "compiledValidator:PlutusV3.spendingValidator[\n"
+             "  VestingDatumV1.VestingDatum;        / declared: tag + arity fixed\n"
+             "  claimLogic\n"
+             " ];"),
+   accepted_note="Fix per row: provision the missing datum-module declaration (the D-S library already mines 135 modules) or import one that declares the shape."),
+ "KARD-E2826": dict(phase="CHECKER",
+   why="Schema-typed datum reads carry the imported record's declared field set; a read naming a key outside that set refuses located — no default, no silent omission (the datum machinery at locked_surface.ml:1186).",
+   accepted="require[\"unauthorized\";(datum`beneficiary) in tx`signatories];\n/ `beneficiary must be a key the imported record declares",
+   accepted_note="Fix per row: align the artifact's field name with the declared record (drift between artifact and mined module)."),
+ "CABOL-SYNTAX-ERROR": dict(phase="PARSER",
+   why="The locked grammar is closed: CBL-33 enumerates exactly the word-forms that parse (typed USAGEs, tagged LINKAGE, OCCURS DYNAMIC, VALIDATE SIGNATURE/TIME-RANGE, IS [NOT] OMITTED, qualified EVALUATE MATCHING…). Anything else fails at the offending token with a span — fail-closed by design, never a guessed parse.",
+   accepted=("       PROCEDURE DIVISION USING SCRIPT-CONTEXT.\n"
+             "       CLAIM.\n"
+             "           IF VESTING-DATUM IS NOT OMITTED\n"
+             "               VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM\n"
+             "                   USING TX-INFO OF SCRIPT-CONTEXT\n"
+             "               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT\n"
+             "                   IS AT OR AFTER DEADLINE OF VESTING-DATUM\n"
+             "               ACCEPT\n"
+             "           END-IF."),
+   accepted_note="The CBL-33 DO block (LOCK:10-22 shape) — parses exit 0 at HEAD. Per-row sanctioned spellings are noted inside each row below."),
+ "CABOL-PARSE-041": dict(phase="PARSER",
+   why="Integer-spelled data levels (02..06) desugar to the nearest deeper token level; where that would change the nesting the source expresses — a 04 group parenting a 05 child — the entry refuses rather than building a silently mis-nested tree. The refusal is the honest behavior; the artifact's record must use one consistent level family.",
+   accepted=("       01 VESTING-DATUM.\n"
+             "          02 BENEFICIARY  PIC X(28) USAGE PAYMENT-KEY-HASH.\n"
+             "          02 DEADLINE     USAGE POSIX-TIME."),
+   accepted_note="One consistent family (01/02, or 01/05/10) — every child's parent is then the nearest shallower entry, and the desugar preserves it."),
+ "CLOG-LC2-E-PARSE": dict(phase="PARSER",
+   why="The LC2 checker's grammar is the closed locked module surface (CLG-21). Two constructs in these artifacts are outside it: the strict `<` upper bound — only `From > t` (strict lower) and `>=` (inclusive) check, because the typed route's `<` contract is pinned by an existing test — and expression arithmetic inside comparisons (`A + B`), which the mode/grounding design refuses.",
+   accepted=("    tx_validity_start(TxInfo, From),\n"
+             "    From >= Deadline.        % inclusive bound: checks clean (CLG-16)\n"
+             "    % strict lower: From > Deadline also checks;\n"
+             "    % strict UPPER (<) has no accepted spelling on the route yet"),
+   accepted_note="The strict-upper `<` mirror is a recorded queued controller decision (named in the CLG-21 register row), not a lane omission — 11 of these 14 rows are exactly that Marlowe-class shape."),
+ "CLG-11": dict(phase="PARSER",
+   why="The Q-R wave classified these against register rule CLG-11: the bounded aggregate relations (count/2, sum/3) are not carried by the check route. At close HEAD they fail even earlier, in the LC2 parse phase — the head shapes must parse before the aggregate goal is reached.",
+   accepted=("threshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
+             "% the CLG-11 sanctioned shape — pending-route until the\n"
+             "% aggregate relations land on the check route"),
+   accepted_note="No accepted form on the route today; the register shape above is what lands with lane L2a."),
+ "CLOG-E3009": dict(phase="CHECKER",
+   why="A declared ::in relation argument must be bound before its goal (and no anonymous `_` in an In position). This is Mercury-style mode checking: the scheduler refuses to guess which goal should produce the value — a determinism/mode error, correctly refused (LD-D3).",
+   accepted=(":- pred campaign_collection_deadline(posix_time::out) is semidet.\n"
+             "% declare the producer ::out — then the call binds its value:"),
+   accepted_note="Fix per row: declare the producer ::out, or bind the variable from the context head before the goal."),
+ "ABAS-E2101": dict(phase="PARSER",
+   why="The locked skeleton is flat REQUIRE lines (ABA-27): one VALIDATOR header with a purpose line, then REQUIRE/ACCEPT. Block and branch constructs (CASE arms, IF/END IF) are not in the grammar, so the parser fails at the identifier or closer where the unsupported construct sits.",
+   accepted=("CONTRACT FamilyVestingClaim\n"
+             "TARGET PlutusV3\n"
+             "USES VestingDatumV1\n"
+             "\n"
+             "VALIDATOR Claim\n"
+             "    SPENDING CONTEXT Ctx\n"
+             "    DIM ClaimDatum AS VestingDatum = Ctx.Datum\n"
+             "\n"
+             "    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers\n"
+             "    REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline\n"
+             "\n"
+             "    ACCEPT\n"
+             "END VALIDATOR\n"
+             "END CONTRACT"),
+   accepted_note="The ABA-27 DO skeleton — parses exit 0 at HEAD."),
+ "PASC-E2001": dict(phase="PARSER",
+   why="Dotted forms are closed to the locked assignment/require shapes (PAS-05 amended): the two `as` bindings and the parenthesized locked predicates. An invented dotted helper fails at its token — mint views in particular are a recorded unexercised class (PAS-11/PAS-15).",
+   accepted=("  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));\n"
+             "  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));\n"
+             "  accept"),
+   accepted_note="The locked twin predicates (PAS-05 amended) — parse on the shipped route. MintsExactlyOne has no accepted form until the mint wave (R3)."),
+ "PASC-P5-E010": dict(phase="CHECKER",
+   why="The checked route validates dotted fields against the locked predicate lattice; aggregate-style datum fields (a computed totalSum) are unknown forms — arithmetic beyond +/- over datum fields is a recorded PAS-15(11) gap (record, never invent).",
+   accepted=("  require(Context.Tx.SignedBy(Context.RewardCred));\n"
+             "  % sanctioned: locked predicates with literal/const operands;\n"
+             "  % a computed aggregate field has no accepted form yet"),
+   accepted_note="Fix rides the R4 census classes (aggregates/arithmetic), not a pascard parser change."),
+ "CABOL-CRASH-INT-OF-STRING": dict(phase="DEFECT",
+   why="Not a refusal at all: the literal parser calls int_of_string on the digit run, 9223372036854775807 (2\u00b363\u22121) overflows OCaml's 63-bit int, and the Failure escapes uncaught — no located diagnostic, no structured code, a bare crash.",
+   accepted=("       MOVE 9223372036854775807 TO WS-MAX-LQ-CAP.\n"
+             "       % after the defect fix: Z-range literal, parses as-is\n"
+             "       % until then: a literal within \u00b1(2^62-1), or the value\n"
+             "       % read from a datum/redeemer operand"),
+   accepted_note="The one residual where the fix is in the compiler, not the corpus or the surface (R1 stage 0 defect item)."),
 }
+
+def row_note(cls, text):
+    t = text or ""
+    if cls == "CABOL-SYNTAX-ERROR":
+        if "CONTAINS" in t:
+            return ("the CONTAINS membership condition is not on the surface — the sanctioned spelling is "
+                    "VALIDATE SIGNATURE OF <pkh> [OF <rec>] USING TX-INFO OF SCRIPT-CONTEXT (CBL-33)")
+        if t.startswith("INSPECT"):
+            return ("INSPECT traversal is not on the locked surface (list-traversal gap) — the sanctioned reads are the "
+                    "CALL probes, e.g. CALL \"count-tx-inputs-at-script\" RETURNING WS-N")
+        if "NOT GREATER THAN" in t or "NOT LESS THAN" in t:
+            return ("word-form negated comparison without IS — the sanctioned spelling is "
+                    "IF X IS NOT GREATER THAN Y (the IS-word forms, CBL-33)")
+        if "VERIFY-" in t:
+            return ("an invented VERIFY-<something> verb — non-membership is a recorded gap; restate via the count probes "
+                    "(CALL \"count-\"\u2026 = 0) or record per the register"
+                    )
+        return "a word-form outside the CBL-33 catalogue — see the accepted block above"
+    if cls == "CLOG-LC2-E-PARSE":
+        if re.search(r"\w\s*<\s*\w", t):
+            return ("the strict-upper `<` comparison — no accepted spelling on the check route yet (the queued `<`-routing "
+                    "decision, recorded in the CLG-21 row); inclusive >= and strict From > t do check")
+        if "+" in t:
+            return ("expression arithmetic inside the comparison (A + B) — decompose into helper facts / separate goals; "
+                    "the mode design refuses inline arithmetic")
+        return "a clause form outside the CLG-21 locked surface — see the accepted block above"
+    if cls == "ABAS-E2101":
+        if "CASE" in t: return "CASE arms are not in the grammar — restate as flat REQUIRE lines (the skeleton has no branches)"
+        if "END IF" in t: return "no IF blocks in the skeleton — remove the block; guards are flat REQUIRE lines"
+        return "a construct outside the ABA-27 skeleton — the parser anchors at the identifier position; see the accepted block"
+    if cls == "PASC-E2001":
+        if "Mint" in t: return "mint views are a recorded unexercised class (PAS-11/PAS-15) — no accepted dotted form until the R3 mint wave"
+        return "an invented dotted form — only the locked assignment/require shapes parse (PAS-05 amended)"
+    if cls == "PASC-P5-E010":
+        return "an aggregate-style computed datum field — outside the locked predicate lattice (PAS-15(11) recorded gap)"
+    if cls == "CABOL-PARSE-041":
+        return "a 05-level entry under a parent of another integer family — re-express the record into one consistent family"
+    if cls == "CLOG-E3009":
+        return "a ::in argument not yet bound — declare the producer ::out or bind from the context head first"
+    return None
+
 LANG_ORDER = ["karda", "cardalog", "cabol", "adabasic", "pascard"]
 LANG_TITLE = {"karda": "Karda", "cardalog": "CardaLog", "cabol": "CABOL",
               "adabasic": "AdaBasic", "pascard": "PasCard"}
@@ -164,9 +222,11 @@ for art, qc in cov.items():
             snippet = (1, [(i, False) for i in range(1, len(src) + 1)])
         else:
             snippet = (1, [(i, False) for i in range(1, 11)])
+    failtext = src[ln - 1].strip() if (src and ln and 1 <= ln <= len(src)) else ""
     rows.append(dict(art=art, cu=art.split("/")[-2], lang=EXT_LANG[art.rsplit(".", 1)[1]],
                      cls=cls, resolved=(qc == "RAW-TRUNCATED" and cls != "RAW-TRUNCATED"),
-                     diag=d, line=ln, snippet=snippet, errline=errline, srclines=src))
+                     diag=d, line=ln, snippet=snippet, errline=errline, srclines=src,
+                     failtext=failtext))
 
 rows.sort(key=lambda r: (LANG_ORDER.index(r["lang"]), -{"karda":0}.get(r["lang"],0), r["cu"]))
 by_lang = collections.defaultdict(lambda: collections.defaultdict(list))
@@ -191,6 +251,15 @@ def snippet_html(r):
         cap = 'artifact head — no span in the diagnostic'
     return f'<figure><pre><code>{body}</code></pre><figcaption>{E(cap)}</figcaption></figure>'
 
+phase_of = {c: m["phase"] for c, m in CLASS_META.items()}
+PHASE_STYLE = {"PARSER": "#7c4a03", "CHECKER": "#0d5c63", "LOWERING": "#3547a0", "DEFECT": "#8b1d1d"}
+PHASE_NAME = {"PARSER": "parser", "CHECKER": "checker (semantic)", "LOWERING": "lowering", "DEFECT": "compiler defect"}
+PHASE_ORDER = ["PARSER", "CHECKER", "LOWERING", "DEFECT"]
+phase_counts = collections.Counter(phase_of.get(r["cls"], "?") for r in rows)
+chips = " ".join(
+    f'<span class="phase-chip" style="background:{PHASE_STYLE[p]}">{E(PHASE_NAME[p])} · {phase_counts[p]}</span>'
+    for p in PHASE_ORDER if phase_counts.get(p))
+
 bars = "".join(
     f'<div class="bar-row"><span class="bar-lang">{LANG_TITLE[l]}</span>'
     f'<div class="bar-track"><div class="bar-fill" style="width:{lang_tot[l]/max(lang_tot.values())*100:.0f}%"></div></div>'
@@ -200,9 +269,10 @@ bars = "".join(
 cls_table = ""
 for l in LANG_ORDER:
     for c, rs in sorted(by_lang[l].items(), key=lambda kv: -len(kv[1])):
-        t, _, _ = CLASS_EXPLAIN.get(c, (c, "", ""))
+        ph = phase_of.get(c, "?")
         cls_table += (f'<tr><td>{LANG_TITLE[l]}</td><td><code>{E(c)}</code></td>'
-                      f'<td>{E(t)}</td><td class="n">{len(rs)}</td><td>{LANE_OF.get(c, "")}</td></tr>')
+                      f'<td><span class="phase-mini" style="background:{PHASE_STYLE.get(ph, "#666")}">{E(PHASE_NAME.get(ph, ph))}</span></td>'
+                      f'<td class="n">{len(rs)}</td><td>{LANE_OF.get(c, "")}</td></tr>')
 
 n_span = sum(1 for r in rows if r["errline"])
 sections = ""
@@ -210,20 +280,27 @@ for l in LANG_ORDER:
     if l not in by_lang: continue
     sec = f'<section id="{l}"><h2>{LANG_TITLE[l]} <span class="count">{lang_tot[l]} residuals</span></h2>'
     for c, rs in sorted(by_lang[l].items(), key=lambda kv: -len(kv[1])):
-        t, expl, lane = CLASS_EXPLAIN.get(c, (c, "(no explanation recorded)", ""))
-        sec += (f'<div class="class-card"><h3><code>{E(c)}</code> — {E(t)} <span class="count">{len(rs)} rows</span></h3>'
-                f'<p>{expl}</p><p class="lane"><strong>Closes under:</strong> {lane} of RESIDUAL-CLOSURE-2026-10-05</p>')
+        meta = CLASS_META.get(c, dict(phase="?", why="(no explanation recorded)", accepted="", accepted_note=""))
+        ph = phase_of.get(c, "?")
+        badge = (f'<span class="phase-badge" style="background:{PHASE_STYLE.get(ph, "#666")}">'
+                 f'{E(PHASE_NAME.get(ph, ph))} phase</span>')
+        sec += (f'<div class="class-card"><h3><code>{E(c)}</code> {badge} <span class="count">{len(rs)} rows</span></h3>'
+                f'<div class="why"><strong>Why this is rejected (the underlying reason):</strong> {meta["why"]}</div>'
+                f'<div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form '
+                f'<span class="phasetag">{E(PHASE_NAME.get(ph, ph))}</span></div>'
+                f'<pre class="acc">{E(meta["accepted"])}</pre>'
+                f'<p class="acc-note">{meta["accepted_note"]}</p></div>')
         for r in sorted(rs, key=lambda r: r["cu"]):
-            badge = (' <span class="trunc">ledger class was a truncated dump — resolved live</span>'
-                     if r["resolved"] else "")
+            badge2 = (' <span class="trunc">ledger class was a truncated dump — resolved live</span>'
+                      if r["resolved"] else "")
             span = f' · line {r["line"]}' if r["line"] else ' · no span'
-            lane_id = lane.split(" — ")[0]
-            lane_short = lane.split(" — ", 1)[1].split("; ")[0] if " — " in lane else lane
-            lead = (f'<p class="what"><strong>Problem:</strong> {E(t)}. '
-                    f'<strong>Solution:</strong> {E(lane_id)} — {E(lane_short)}.</p>')
-            sec += (f'<details class="row"><summary>{E(r["cu"])}{E(span)}</summary>{lead}'
+            rn = row_note(c, r.get("failtext"))
+            rnote = (f'<p class="rownote"><strong>At the failing line:</strong> <code>{E(r["failtext"][:110])}</code>'
+                     f'{"…" if len(r.get("failtext", "")) > 110 else ""} → {E(rn)}</p>') if rn else ""
+            sec += (f'<details class="row"><summary>{E(r["cu"])}{E(span)}</summary>'
                     f'<p class="diag"><strong>Route output at close HEAD:</strong> '
-                    f'<code>{E(r["diag"][:400])}{"…" if len(r["diag"]) > 400 else ""}</code>{badge}</p>'
+                    f'<code>{E(r["diag"][:400])}{"…" if len(r["diag"]) > 400 else ""}</code>{badge2}</p>'
+                    f'{rnote}'
                     f'<p class="path">{E(r["art"])}</p>{snippet_html(r)}</details>')
         sec += '</div>'
     sections += sec + "</section>"
@@ -271,6 +348,17 @@ pre {{ background:#101828; color:#dbe4f0; border-radius:8px; padding:12px 14px; 
 pre code {{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre }}
 .ln {{ color:#5d6b85; user-select:none }}
 .errline {{ background:#4d1d1b; color:#ffd9d6; border-left:3px solid var(--err); padding-left:6px; margin-left:-9px }}
+.phase-chip {{ display:inline-block; color:#fff; font-size:13px; font-weight:600; border-radius:999px; padding:5px 14px; margin:4px 8px 4px 0 }}
+.phase-badge {{ display:inline-block; color:#fff; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; border-radius:6px; padding:2px 9px; vertical-align:2px }}
+.phase-mini {{ display:inline-block; color:#fff; font-size:11px; font-weight:600; border-radius:5px; padding:1px 7px }}
+.why {{ font-size:14.5px; background:#fdf6ec; border:1px solid #ecd9b8; border-radius:8px; padding:10px 14px; margin:10px 0 }}
+.accepted {{ margin:10px 0 6px; border:1px solid #bfe0d4; border-radius:10px; overflow:hidden }}
+.acc-head {{ background:#e8f5ef; color:#0b4b3f; font-weight:700; font-size:13.5px; padding:7px 12px }}
+.acc-head .phasetag {{ float:right; font-weight:600; font-size:11.5px; color:#0b4b3f; opacity:.75; text-transform:uppercase; letter-spacing:.04em }}
+pre.acc {{ background:#f4faf7; color:#123a31; margin:0; border-radius:0; font-size:13px }}
+.acc-note {{ font-size:13px; color:var(--mut); margin:0; padding:7px 12px; background:#fbfefc; border-top:1px solid #d9eee5 }}
+.rownote {{ margin:8px 12px; font-size:13.5px; background:#fff8f0; border:1px solid #ecdcc8; border-radius:8px; padding:8px 12px }}
+.rownote code {{ background:#fdecec; color:var(--err); padding:1px 5px; border-radius:4px }}
 figcaption {{ color:var(--mut); font-size:12px; margin-top:4px }}
 .nosrc {{ margin:8px 12px; color:var(--err) }}
 section.open {{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 22px }}
@@ -297,10 +385,16 @@ source span) · error semantics verified against source, file:line cited per cla
 <div class="stat"><b>{n_span}</b><span>rows with a located failing line (highlighted below)</span></div>
 <div class="stat"><b>1</b><span>internal crash — uncaught int_of_string (defect class, see CABOL section)</span></div>
 </div>
+<h2>Where they refuse — pipeline phase per class</h2>
+<p style="color:var(--mut);font-size:14px">Every residual is a <em>correct, located refusal</em> except one
+(the CABOL literal crash). The phase tells you which stage of the pipeline refuses — and therefore where the
+fix lives: parser-phase rows are mostly corpus re-expression into sanctioned spellings, checker-phase rows are
+missing declarations or mode fixes, lowering rows are genuinely missing features.</p>
+{chips}
 <h2>Distribution by language</h2>
 {bars}
 <h2>Class index (with continuation-goal lane)</h2>
-<table><thead><tr><th>Language</th><th>Class</th><th>Meaning</th><th>Rows</th><th>Lane</th></tr></thead>
+<table><thead><tr><th>Language</th><th>Class</th><th>Phase</th><th>Rows</th><th>Lane</th></tr></thead>
 <tbody>{cls_table}</tbody></table>
 {sections}
 <section class="open" id="beyond">
@@ -325,5 +419,5 @@ src/pascard/parse_checked.ml:373 · close report gap-closure-2026-10-03/CLOSE-RE
 
 open(OUT, "w").write(html_doc)
 print(f"wrote {OUT}: {len(rows)} rows, {n_span} spanned, {len(html_doc)//1024} KB")
-unk = {r["cls"] for r in rows} - set(CLASS_EXPLAIN)
+unk = {r["cls"] for r in rows} - set(CLASS_META)
 print("unexplained:", unk or "none")
