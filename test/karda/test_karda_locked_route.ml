@@ -858,6 +858,58 @@ let test_eval_bound_view_reduce_sum _ =
        ~body:"  s:tx`signatories;\n  count:+/s;\n  1b\n"
        ())
 
+let test_eval_bound_view_needle_sum _ =
+  (* round-2 ITEM11 (controller ruling; the needle-site sibling of NF1):
+     the fused count whose membership NEEDLE is the bound view —
+     m:s in (datum`signatories) — walks the untagged list exactly once.
+     The LInVec arm now normalizes the needle through emit_as_list (the
+     same repr consult the list side already made, NF1's proven helper),
+     and vector_membership_fold's unconditional needle UnListData is
+     gone: before the fix the pretty UPLC carried THREE unListData (the
+     third re-untagged s's variable, which signatories_list had already
+     decoded) and the residual CEK-failed every context while check
+     reported ok.  A DIRECT require of the vector shape stays refused
+     located (KARD-E2822) — only the fused-reduction path reaches
+     emission. *)
+  let label = "eval-bound-view-needle-sum" in
+  let src =
+    locked_source
+      ~imports:"imports:`PlutusV3`MultiSigDatumV1;"
+      ~combinator:
+        "compiledValidator:PlutusV3.spendingValidator[\n  MultiSigDatumV1.MultiSigDatum;\n  claimLogic\n ];"
+      ~body:
+        "  s:tx`signatories;\n  m:s in (datum`signatories);\n  count:+/m;\n  require[\"not enough signatures\";count>=datum`minNumSignatures];\n  1b\n"
+      ()
+  in
+  let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src) in
+  let ms_datum ~min =
+    constr 0 [ dlist (List.map fb [ pkh_a; pkh_b; pkh_c ]); i min ]
+  in
+  let ctx ~min ~(signers : U.data list) =
+    spending_ctx ~datum:(Some (ms_datum ~min)) ~tag_override:None
+      ~signatories:signers ~lower_closed:true (Finite 2000) ()
+  in
+  (* the needle is present — two of the datum's three signatories signed,
+     minimum 2: accept (assert_accept demands Eval.is_unit_success, so a
+     CEK shape error cannot masquerade as the accept arm) *)
+  assert_accept ~label:(label ^ "-in") arts
+    (ctx ~min:2 ~signers:[ fb pkh_a; fb pkh_b ]);
+  (* the needle is absent — only one of the datum's three signatories
+     signed: reject on the count VALUE (the require's error term), not on
+     a shape error *)
+  assert_reject ~label:(label ^ "-out") arts (ctx ~min:2 ~signers:[ fb pkh_a ]);
+  (* the direct require of the list-left membership vector is a
+     check-level scalar-Boolean refusal, located (KARD-E2822) — it never
+     reaches emission; the fused-reduction path is the only affected one *)
+  assert_refusal_at ~label:(label ^ "-direct") ~code:"KARD-E2822" ~line:5
+    (locked_source
+       ~imports:"imports:`PlutusV3`MultiSigDatumV1;"
+       ~combinator:
+         "compiledValidator:PlutusV3.spendingValidator[\n  MultiSigDatumV1.MultiSigDatum;\n  claimLogic\n ];"
+       ~body:
+         "  s:tx`signatories;\n  require[\"unauthorized\";s in (datum`signatories)];\n  1b\n"
+       ())
+
 (* ------------------------------------------------------------------ *)
 (* (e) Pre-lock regression — FC00–FC07 canonical examples              *)
 (* ------------------------------------------------------------------ *)
@@ -950,5 +1002,6 @@ let () =
              test_eval_doubly_aliased_vector_fuses;
              "bound-signatories-view-member" >::
              test_eval_bound_signatories_view_member;
-             "bound-view-reduce-sum" >:: test_eval_bound_view_reduce_sum ];
+             "bound-view-reduce-sum" >:: test_eval_bound_view_reduce_sum;
+             "bound-view-needle-sum" >:: test_eval_bound_view_needle_sum ];
          "fc00-fc07-regression" >:: test_fc00_fc07_regression ])
