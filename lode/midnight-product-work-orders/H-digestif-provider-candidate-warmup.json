@@ -1,0 +1,39 @@
+{
+  "format": "cabol-midnight-controller-execution-grant",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-provider-candidate-warmup",
+  "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+  "binaryBuildHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+  "candidateEvidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+  "candidateWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+  "compiler": {
+    "relativePath": "_build/default/src/cabol.exe",
+    "bytes": 17207272,
+    "sha256": "9993a6af8199ca850f37d8fbdd0da6316694effdb35b3d2bc9870e54b10f03d8"
+  },
+  "baselineHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "canonicalCwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "fixture": "examples/midnight/r7_dyn_if_defer.cabol",
+  "fixtureSha256": "e52d28f26e13fe78f37bf2132bcf0a1bba4c68adac9148879e68568fece6471a",
+  "driver": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/warmup-driver.py",
+    "bytes": 8779,
+    "sha256": "b3f09d63acb60158b4e3c6b952d80e8a5fa11f8491690974d9429eb8fe0049ef"
+  },
+  "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-EXPLICIT-RUNTIME-PATH-ACTUAL-1.json",
+  "release": "RELEASED: actual paired guard/link and warmup-driver ACCEPT72038faa is committed. Fresh load5 below40 before new logs or compiler process; one heavyweight executor only.",
+  "scope": "One PUBLIC C-provider warm-up compilation, ineligible for settled timing comparison. No source/assertion changes, all21, installed, SDK, proof, private, wallet, network or readiness execution.",
+  "rules": [
+    "Use frozen exact binary/source/evidence heads and canonical original source/output path. Reverify all preserved33 warmed-original artifact hashes before starting; preserve full baseline-artifacts unchanged.",
+    "Public sanitized /bin/bash -p scripts/test/midnight_ocaml_env.sh, validated Nix roles and sequential runner only. Command timeout900+30/controller940; fuel512 and all compiler defaults unchanged.",
+    "Capture owned PID/PGID and terminal metadata before parsing any output; independently establish group absence before hashing, parsing or any next operation. Stop on timeout, unexpected exit or cleanup failure; never signal unrelated processes.",
+    "Underlying exit1 is the expected fail-closed legacy result, not compiler trust/proof/deployment success. Require220 valid timing rows and33 artifacts after terminal/absence; retain raw PUBLIC stdout/stderr/JSON0600 under existing owned0700 benchmark root.",
+    "Before any measured grant, verify all candidate warmup artifact hashes/sizes then full bytes against preserved original33, and exact stdout plus non-timing stderr. This is semantic identity checking only; no warmup-versus-settled speed inference.",
+    "No further source fix, baseline rerun, sourceguard, installed or live gate from this grant. After successful warmup, preserve its full known artifact directory by a reviewed/authorized rename before a separate measured run at the same canonical output path.",
+    "Only approved two module declarations in controller test configuration may be integrated separately; isolated benchmark source remains603a. No private profiles/seeds/state/cache/core/untracked contents, model fallback, nested agents, push or attribution footer."
+  ],
+  "baselineMeasurement": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-baseline-measured.json",
+  "limits": "No speedup, all21, final composed compiler or completion claim until the required separate qualifications.",
+  "reviewCommit": "72038faa75f93dec2097ceb8f50521ab790bc123"
+}
