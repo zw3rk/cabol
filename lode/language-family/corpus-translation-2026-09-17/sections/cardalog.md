@@ -550,3 +550,307 @@ surface (module skeleton + `script_context(…)` heads) the in-head spelling
 of this pattern is still CLG-15-pending-route; do not hand-write the locked
 head form into typed-route artifacts.
 ````
+
+
+---
+
+## Gap-closure W2 stage additions (2026-10-03)
+
+Applied verbatim from lane I-L's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/IL-REPORT.md`).
+
+Amendment to the **CLG-15** gap table in
+`lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
+plus a new sanctioned rule **CLG-20** (numbering continues CLG-19;
+controller applies — this lane does not edit register files):
+
+> **CLG-15 amendment (I-L, 2026-10-03) — own-script identity row closed.**
+> The "self-identity" expressibility gap is closed at the checked relation
+> level: the imported `cardano_plutus_v3` set now carries
+> `own_script_hash/1` and the script-party at-script relations. Status:
+> checked and reference-executed; **not yet lowered by a public CLI route**
+> — artifacts using them are `accepted-pending-route` (A6).
+
+> **CLG-20 — Own-script identity and credential equality (checked
+> relations, pending-route).** The running validator's own Plutus V3
+> script credential is a typed value, never a literal and never a label
+> hash: `pred own_script_hash(script_hash::out) is semidet.` binds it from
+> the transaction context. `script_hash` quoted literals are exactly 56
+> hex (28 bytes) and decode to the payload, so a datum-declared credential
+> (a ground fact over a user-declared `(script_hash::in)` relation, or the
+> literal itself as a ground In key) joins a context-derived credential
+> bytewise by value — uppercase and lowercase hex spellings are the same
+> credential. "Outputs at MY script" are the script-party probes
+> `tx_output_at_script(S, A)`, `tx_output_lovelace_at_script(S, A)`,
+> `tx_output_value_at_script(S, Cs, Tn, Q)`, `tx_input_value_at_script/4`
+> (nondet; `S` is the ground credential key), and the summed det views
+> `sum_output_asset_at_script(S, Cs, Tn, Total)` /
+> `sum_input_asset_at_script/4` (absent assets total zero). Declared
+> signatures are exact (CLOG-E2590..E2594, E2620..E2657); an In credential
+> nothing bound is a located scheduling error (CLOG-E2301); a `script_hash`
+> never equals a `payment_key_hash` (CLOG-E2004).
+
+Minimal DO example (`.clog`, pre-lock checkable module shape):
+
+```prolog
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred own_script_hash(script_hash::out) is semidet.
+pred tx_output_value_at_script(script_hash::in, currency_symbol::out, token_name::out, integer::out) is nondet.
+pred role_script(script_hash::in) is semidet.
+role_script("aa11…(56 hex)").            % datum-declared credential constant
+claim(Own, Q) :- own_script_hash(Own), role_script(Own),
+                 tx_output_value_at_script(Own, Cs, Tn, Q), Q >= 1.
+```
+
+DON'T counter-examples:
+
+```prolog
+% DON'T: invent the identity as a literal or a label-derived hash (FAM-2).
+own_script_hash("aa11…").                          % source fact over a reserved relation — CLOG-E2508
+% DON'T: enumerate where you mean to join (Out columns need fresh variables).
+at_mine(A) :- tx_output_at_script(Own, A).         % Own unbound In key — CLOG-E2301
+% DON'T: span one variable across credential types.
+bad(X) :- own_script_hash(X), tx_signatory(X).     % script_hash ≠ payment_key_hash — CLOG-E2004
+% DON'T: a wrongly-widthed credential literal.
+role_script("aa11").                               % 2 bytes, not 28 — CLOG-E2013
+```
+
+## 8. Full-tree run record and after-pin
+
+Final verification runs at the committed lane HEAD (all serialized, shared
+dune cache):
+
+```
+$ DUNE_CACHE=enabled direnv exec . dune build -j 1     # exit 0
+$ DUNE_CACHE=enabled direnv exec . dune exec test/cardalog/test_own_script_identity.exe
+Ran: 24 tests in: 0.15 seconds.
+OK
+$ DUNE_CACHE=enabled direnv exec . dune runtest test/cardalog -j 1   # exit 0; zero FAILED lines
+$ DUNE_CACHE=enabled direnv exec . dune exec test/cardalog/test_ox_h11_installed_client.exe
+Ran: 2 tests in: 5.75 seconds.
+OK
+$ DUNE_CACHE=enabled direnv exec . dune test -j 1      # exit 1 — five suites, all pre-existing
+```
+
+**Full-tree `dune test -j 1` is red at HEAD — and identically red at the
+pristine branch base `ac04a625e`; the failures are pre-existing and outside
+the lane's ACL.** The five failing suites live in `test/backend`,
+`test/pascard`, and the Blaster tree. Dependency check: `test/backend`
+suites link `cabol.backend cabol.cps cabol.uplc cabol.common
+cabol.parser` (no `cabol.cardalog`); `test/blaster_theorem_keywords` links
+`cabol_parser cabol.blaster`; the pascard suites link the pascard package.
+Demonstrated on a clean detached checkout of the branch base `ac04a625e`
+(serialized base build, `DUNE_CACHE=enabled … -j 1`), running the same
+five executables with `OUNIT_RUNNER=sequential`:
+
+| Suite | Lane HEAD | Base `ac04a625e` (clean) |
+|---|---|---|
+| `test/backend/test_constant_provenance` | FAILED (2 failures / 10) | FAILED (4 errors / 10) |
+| `test/backend/test_cps_producer_seams` | FAILED (6 errors / 18) | FAILED (11 errors / 18) |
+| `test/pascard/test_threshold_v2` | FAILED (1 failure / 19) | FAILED (4 failures / 19) |
+| `test/pascard/test_flagship_envelope` | FAILED (1 failure / 16) | FAILED (1 failure / 16) |
+| `test/blaster_theorem_keywords` | FAILED (1 failure / 7) | FAILED (1 failure / 7) |
+
+Failure counts vary between runs of these suites without any code change
+(2 vs 4, 6 vs 11, 1 vs 4 — the same variance V-L recorded at its W1 base,
+where this identical failing set was first documented), so per the
+scheduling law they are recorded as pre-existing and environment-sensitive,
+not chased inside this lane. `test/cardalog` — the lane's ACL — is fully
+green at HEAD, and the prescribed `dune build -j 1` is green tree-wide.
+
+---
+
+Applied verbatim from lane D-L's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DL-REPORT.md`).
+
+Amendment to the **CLG-15** gap table in
+`lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
+(adding the datum-read row beside the value-relation amendment; controller
+applies — this lane does not edit register files):
+
+> **CLG-15 amendment (D-L, 2026-10-03) — output-datum / continuation
+> reads (pending-route, checked in the reference model).** The imported
+> `cardano_plutus_v3` set carries three checked datum-read relations over
+> the raw Constr datum a tx output carries:
+> `tx_output_datum(Party, Tag)` (nondet; one row per datum-bearing
+> output), `tx_output_datum_integer(Party, Tag, Index, Value)` and
+> `tx_output_datum_bytes(Party, Tag, Index, Value)` (semidet keyed reads;
+> the inline declared field type is the relation's own spelling — the
+> stand-in until the shared `*_datum_v1` schema products resolve, per the
+> pending-route row above). **Fail-closed law:** a read demanding a datum
+> shape the output does not carry — missing (Nothing) datum, wrong tag,
+> out-of-arity index, wrong field type — has no row, so the goal fails and
+> the policy fails closed at the read, never a silent default. The
+> fixture law is order-insensitive: a party's datum rows are totaled
+> across the whole outputs-datum fixture list, at most one datum per
+> output (violations are located `CLOG-E2632`). Tag/index
+> must be non-negative literals or bound variables (negative literals are
+> located check errors, in rule bodies and top-level query goals alike). Equality joins over read values go through an
+> `In` position of a second relation (the CLG-10 fact pattern); Out
+> columns are fresh-only. Party is `payment_key_hash`; every enumeration
+> needs the relation's finite bound entry (CLG-13); comparisons only after
+> the field variable is bound (CLG-07). Status: checked and
+> reference-executed; **not yet lowered by a public CLI route** —
+> artifacts using them are `accepted-pending-route` (A6).
+
+Minimal DO example (`.clog`, pre-lock checkable module shape; the
+escrow-ladder vesting continuation):
+
+```prolog
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_output(payment_key_hash::out, integer::out) is nondet.
+pred tx_output_datum(payment_key_hash::out, integer::out) is nondet.
+pred tx_output_datum_integer(payment_key_hash::in, integer::in, integer::in, integer::out) is semidet.
+pred advance(integer::out) is semidet.
+advance(NextDeadline) :-
+  tx_output_datum(Continuation, Tag),
+  tx_output_datum_integer(Continuation, Tag, 1, NextDeadline),
+  NextDeadline >= 2000.
+```
+
+DON'T counter-examples:
+
+```prolog
+% DON'T: demand a datum shape without checking it exists — the read fails
+% closed (policy failure), it never defaults:
+assume_advanced(D) :- tx_output_datum_integer(nobody, 0, 0, D).   % no datum ⇒ no solution
+% DON'T: negative tag/index literals (malformed read, located error):
+bad(V) :- tx_output_datum_integer(contract, -1, 0, V).            % CLOG-E2633
+% DON'T: rebind an Out column to join two reads (non-fresh output, CLOG-E2301):
+pays_to(A, B) :- tx_output_datum_bytes(A, 0, 0, O),
+                 tx_output_datum_bytes(B, 0, 0, O).               % state it through an In-position fact instead
+```
+
+---
+
+Applied verbatim from lane T-L's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TL-REPORT.md`).
+
+Verbatim-ready amendment for
+`lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
+(controller-owned file; the lane does not edit registers). Numbering
+continues CLG-01..CLG-19 as a v1.2 addition.
+
+---
+
+### v1.2 additions (2026-10-04, gap-closure W2)
+
+Numbering continues CLG-01..CLG-19; cite the new rule as CLG-20.
+
+**CLG-20 — Validity upper bound: the readable finite end and the
+strict/inclusive fences.** The interval's UPPER half is read through the
+imported checked views after grounding, mirroring CLG-07; the closed bound
+`t` means "valid through t" (bounds are POSIX ms; reject-on-malformed, no
+defaults). Ground (WO-T-L semantics; the CLG-16 helper-mapping law extended
+to the upper half):
+
+- **Inclusive upper fence** — `tx_validity_end(E), E <= Deadline` (the
+  opshin-`contains`-family reading: accepts at the tick `u = t`). DO
+  (T-L route semantics, `E <= 500` with `u = 500` accepts):
+
+  ```prolog
+  pred tx_validity_end(integer::out) is semidet.
+  pred inclusive(integer::out) is semidet.
+  inclusive(E) :- tx_validity_end(E), E <= 500.
+  ```
+
+- **Strict upper fence** — `tx_validity_strict_before(t)` (the vodka
+  `valid_before(t)` reading, strict `< t` on the effective upper bound):
+  accepts exactly when `u < t`; at `u = t` it rejects. Preserve the helper
+  difference (CLG-16 law on the upper half): the same datum deadline takes
+  `E <= t` under the inclusive helpers and `tx_validity_strict_before(t)`
+  under the strict helpers.
+
+  ```prolog
+  pred tx_validity_strict_before(integer::in) is semidet.
+  pred strict() is semidet.
+  strict() :- tx_validity_strict_before(500).
+  ```
+
+- **The infinite-upper-bound corner is fail-closed**: when the interval's
+  upper bound is infinite, `tx_validity_end` binds nothing (exactly zero
+  rows — never a sentinel value, never a clock read) and
+  `tx_validity_strict_before(t)` is FALSE for every `t`. A fence demanding
+  a finite bound never passes on missing data.
+
+DON'T: hand-roll the strict reading as `E <= t` for a strict helper — at
+`u = t` that is the recorded one-tick fail-open class (CU-112 family); the
+same deadline takes `E <= t` only under an inclusive helper. DON'T compare
+before grounding (the planner refuses with a located no-mode-safe-schedule
+error naming the unbound variable). DON'T negate the computed fence —
+`not tx_validity_strict_before(D)` is a located scheduling refusal
+(CLOG-E2301 "negative goal over a computed relation"; round-2 review F2: a
+computed relation materializes no rows, so its negation has no inspectable
+absence — before the refusal it evaluated vacuously TRUE for every bound).
+Spell the complement positively instead: "the deadline has not passed" is
+the inclusive reading `tx_validity_end(E), E >= t`. DON'T default a missing
+or malformed bound — an upper-bound fixture with no exact
+`tx_validity_end` / `tx_validity_strict_before` declaration is a located
+CLOG-E2512, and the locked-surface corpus spelling is the arity-2
+`tx_validity_end(TxInfo, End)` (CL-07 shape), which corresponds 1:1 to the
+route's unary `tx_validity_end`.
+
+**CLG-15 amendment**: the register row "no validity upper bound" (and the
+`strict-upper-infinite-fences` entries it fed) is retired for this surface —
+the constructs above are the sanctioned spellings; remaining CLG-15 rows are
+unchanged.
+
+---
+
+---
+
+Applied verbatim from lane M-L's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/ML-REPORT.md`).
+
+Amendment to the **CLG-15** table in
+`lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
+(amending the arithmetic half of the expressibility-gap list; controller
+applies — this lane does not edit register files):
+
+> **CLG-15 amendment (M-L, 2026-10-04) — integer arithmetic evaluation
+> builtins (pending-route, checked in the reference model).** Rule bodies
+> may evaluate integer arithmetic with the reserved builtins
+> `mul(Left, Right, Product)`, `div(Left, Right, Quotient)`, and
+> `mod(Left, Right, Remainder)`. Both operands are ground before the goal
+> (CLG-07: bound variables or integer literals); the result is a fresh,
+> unbound Integer variable the goal binds, which a later `>=`/`<=`
+> comparison consumes. `div` truncates toward zero and `mod` is the
+> remainder of that truncating division — the sign of the remainder
+> follows the dividend, and `(A div B)·B + (A mod B) = A` always holds
+> (the `quotientInteger`/`remainderInteger` pair; the floor pair is not
+> cardalog's `div`/`mod`). A literal zero divisor is refused at check
+> time; a zero divisor that only appears at runtime rejects fail-closed
+> with a located diagnostic — never a default value. The names
+> `mul`/`div`/`mod` are reserved (no user declarations or facts under
+> them). Arithmetic is integers only (CBL-25). Status: checked, planned,
+> and reference-executed; **not yet lowered to residual UPLC by a public
+> CLI route** — artifacts using them are `accepted-pending-route` (A6).
+
+Minimal DO example (`.clog`, pre-lock checkable module shape):
+
+```prolog
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred price(integer::out) is nondet.
+pred qty(integer::out) is nondet.
+pred fee_paid(integer::out) is semidet.
+price(500).
+qty(3).
+fee_paid(Fee) :- price(P), qty(Q), mul(P, Q, Fee), Fee >= 1000.
+```
+
+DON'T counter-examples:
+
+```prolog
+% DON'T: arithmetic before grounding (CLG-07), negated arithmetic,
+% reused results, literal-zero divisors, or reserved-name declarations.
+bad(Qty, F) :- mul(P, Qty, F).            % P unbound — CLOG-E2911
+no(Q) :- not div(10, 2, Q).               % negated — CLOG-E2910
+twice(P) :- mul(2, 3, P), mul(4, 5, P).   % P not fresh — CLOG-E2912
+blowup(Q) :- div(10, 0, Q).               % literal zero — CLOG-E2913
+pred mul(integer::in, integer::in, integer::out) is det.  % reserved — CLOG-E2915
+ratio(X) :- ?- div(X, 2, Y).              % queries defer — CLOG-E2916
+% DON'T: floats or exponentiation (CBL-25; no pow builtin exists), and
+% DON'T: import Prolog is/2 (X is P * Q is not cardalog).
+```
+
+---

@@ -502,3 +502,251 @@ Amend **ABA-12** (Redeemer choice) — add after the existing DO example:
 Amend **ABA-20** table row:
 
 > | Redeemer binding beyond LD-A4's bare `REDEEMER` in `SELECT CASE` | **Payload binds sanctioned (gap-closure R-A, 2026-10-03): `CASE Label (Name AS Type, …)` binds declared CONSTR fields positionally, typed and arm-scoped; see ABA-12.** Redeemer access outside `SELECT CASE` dispatch remains unattested | Use the ABA-12 bind form; otherwise gap |
+
+
+---
+
+## Gap-closure W2 stage additions (2026-10-03)
+
+Applied verbatim from lane I-A's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/IA-REPORT.md`).
+
+Verbatim, ready to paste. Amendment to the ABA-20 table rows:
+
+> | Value/payment predicates (`OUTPUT_PAID_TO`, `VALUE_PAID_TO_AT_LEAST`, `Covers`) | Pre-lock only (`FC05 claim.abas:9`, `FC05 port.abas:19`) | **Sanctioned in the lane-V-A family spelling (ABA-25) as of gap-closure 2026-10-03, extended with the lane-I-A own-script party-keyed forms (ABA-26): `OUTPUTS_PAY_ASSET_AT_LEAST_TO_OWN_SCRIPT`, `OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT`. Do not write the pre-lock spellings.** |
+>
+> | Constants and any key-hash/bytestring literal spelling (`CONST x AS T = "…"`; native explicit constructor) | Open decision, FAM-2 | **Still gap for identity literals after gap-closure 2026-10-03 (ABA-26): own identity is context-derived only (`OWN_SCRIPT_CREDENTIAL_EQ`, own-script value probes); credentials and key hashes carry no literal spelling.** |
+
+New rule (next number after ABA-25):
+
+**ABA-26 — Own-script identity in REQUIRE position; identity comes from the
+transaction context only.** State the running script's own identity with
+the three sanctioned builtins: `OWN_SCRIPT_CREDENTIAL_EQ(Credential)`
+(the datum-declared Credential equals my own script credential; equality
+is bytewise on the credential payload), `OUTPUTS_PAY_ASSET_AT_LEAST_
+TO_OWN_SCRIPT(Policy, TokenName, Bound)` (total quantity of the asset
+across outputs paid to my own script ≥ Bound), and
+`OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT(Policy, TokenName)` (at least one
+output at my own script carrying a nonzero quantity). The own credential
+is resolved from the ScriptContext alone — ScriptInfo's Spending TxOutRef
+matched against the transaction inputs (both components must hold:
+bytewise txid AND output index) — so the forms are SPENDING-only;
+the operand of the equality form is a `Credential`-typed datum field read
+(credentials carry no literal spelling, ABA-16/FAM-2), and the probe
+operands follow ABA-25's law. A missing or pubkey-locked own input, a
+malformed credential shape, or a bound from a negative literal fails
+closed. DO (with `WITH DATUM AS D` opening a record with `Self AS
+Credential`, `Role AS ByteString`, `TokenName AS ByteString`, `Min AS
+Integer` — the role-token shape):
+
+```basic
+    ' The role-token output must be back at my own script, intact.
+    REQUIRE OWN_SCRIPT_CREDENTIAL_EQ(Self)
+    REQUIRE OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT(Role, TokenName)
+    REQUIRE OUTPUTS_PAY_ASSET_AT_LEAST_TO_OWN_SCRIPT(Role, TokenName, Min)
+```
+
+DON'T: hash a label or embed a script-hash literal to "know" your own
+identity (FAM-2); compare a `PaymentKeyHash` datum field against your own
+credential (the equality form takes a `Credential` field; the payload
+comparison inside it is the compiler's job); write the pubkey-keyed V-A
+spelling where the own-script one is meant (`OUTPUT_PAID_ANY_ASSET(Self_,
+…)` takes a `PaymentKeyHash` beneficiary and cannot match script
+outputs); use the identity forms under a non-SPENDING purpose (they are
+Spending-only); or fold them into an `IF` to smuggle them out of REQUIRE
+position.
+
+---
+
+Authored 2026-10-03/04 by the lane I-A worker (GLM-5.3-Flash implementation
+agent) from WO-I-A, COMMON-LAWS, the ABA register
+(`corpus-translation-2026-09-17/sections/adabasic.md`), the lane V-A report
+and route (`basic_value_residual.ml`), and the VA exemplar suite
+(`test_va_value_predicates.ml`). Round 2 (2026-10-04) applies the round-1
+review rulings (F1/F2/F3) and re-runs every evidence command in this
+worktree as recorded above; the round-1 review dossier is at
+`lode/critical-review/gap-closure-w2/ia/REVIEW.md`.
+
+---
+
+Applied verbatim from lane D-A's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DA-REPORT.md`).
+
+Controller applies to
+`lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md`.
+Numbering continues after ABA-24.
+
+---
+
+**ABA-25 — Continuation output-datum reads (typed predicates in REQUIRE
+position).** An advancing arm may verify its own next state through two
+sanctioned typed predicates over the transaction outputs' inline datums:
+`CONTINUATION_DATUM_INT_AT_LEAST(Party, Tag, Arity, Field, Bound)` and
+`CONTINUATION_DATUM_BYTES_EQUAL(Party, Tag, Arity, Field, Expected)`.
+`Party` is a `PaymentKeyHash` (a decoded datum field, or a 56-hex string
+literal per the SIGNER_PRESENT precedent); `Tag`/`Arity`/`Field` are
+non-negative integer literals declaring the continuation datum's shape
+inline (`Field < Arity`, statically checked) until datum modules are
+resolvable products; `Bound` is a non-negative integer literal or an
+Integer/PosixTime datum field; `Expected` is a byte-typed datum field —
+byte literals carry no spelling (ABA-16/FAM-2). The predicates accept iff
+some output paid to `Party`'s pubkey credential carries an inline datum of
+exactly the declared shape whose declared field satisfies the comparison.
+The datum read on a matching output is mandatory: NoDatum, a hash-only
+datum, a wrong tag or arity, or a field that fails to decode at the
+declared type fails the validator (fail-closed — never a silent default,
+WO-D-A constraint 3); a well-shaped unsatisfied field continues the scan;
+the output walk is bounded by the approved enrolled profile (8, overflow
+errors). DO (`gap-closure-2026-10-03` lane D-A exemplar,
+`test/adabasic/test_da_continuation_datum.ml`):
+
+```basic
+WITH DATUM AS VestingDatum
+    REQUIRE CONTINUATION_DATUM_INT_AT_LEAST(Beneficiary, 0, 2, 1, LockUntil)
+    REQUIRE CONTINUATION_DATUM_BYTES_EQUAL(Beneficiary, 0, 2, 0, Beneficiary)
+    ACCEPT
+END WITH
+```
+
+DON'T: a missing-datum default (`CONTINUATION_DATUM_*` treating an output
+without an inline datum as unsatisfied-and-skipped — the read is a policy
+failure), a string literal at the `Expected` position
+(`CONTINUATION_DATUM_BYTES_EQUAL(Beneficiary, 0, 2, 0, "…")`), a field
+index at or beyond the declared arity, or reading outputs by inventing an
+own-script identity (lane I-* surface not landed).
+
+**ABA-20 register row amendment** (row "no output/other-datum reads" in
+the ABA-20 gap table): the continuation half is retired by ABA-25 —
+remaining honestly in the row: non-continuation arbitrary output-datum
+reads (no per-output positional addressing, no value-projection binding of
+a continuation datum to a local), other-datum reads outside the
+any-output pubkey scan, and datum-module-typed (non-inline-declared)
+shapes until lane D-S's products land.
+
+---
+
+---
+
+Applied verbatim from lane T-A's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TA-REPORT.md`).
+
+Verbatim, ready to paste. Amendment to the ABA-20 table row, then a new
+rule continuing the numbering (ABA-25).
+
+---
+
+**ABA-20 row amendment** (replaces the row "Full validity interval access |
+LD-A3 names it but fixes no spelling | Gap until spelled"):
+
+| Construct | Status | Required action |
+|---|---|---|
+| Full validity interval access | Upper bound sanctioned 2026-10-04 on the pre-lock surface: `Ctx.ValidityEnd` (PosixTime) + `<=`/`<` fences (ABA-25); lower bound stays `TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER/_AFTER` (ABA-14/ABA-21) | Spell fences per ABA-25 |
+
+**ABA-25 — Validity-upper-bound fences read `Ctx.ValidityEnd`; the helper
+pins the strictness.** The pre-lock surface exposes the validity interval's
+UPPER bound as the readable projection `Ctx.ValidityEnd` (type PosixTime),
+decidable only inside a `REQUIRE` fence against a PosixTime bound:
+`REQUIRE Ctx.ValidityEnd < t` (strict) and `REQUIRE Ctx.ValidityEnd <= t`
+("valid through t" — the closed-bound reading). The projection takes the
+LEFT operand, always. Semantics mirror the pinned lower-bound law (ABA-14):
+a finite closed upper bound `t` reads `t`, a finite open bound reads
+`t − 1`; an infinite (`NegInf`/`PosInf`) or malformed upper bound makes the
+fence FALSE — fail closed, never wall-clock, never a sentinel
+(`0`/`-1`/`NOW` are not upper-bound spellings). Helper mapping law
+(ABA-21's mirror image): a source `valid_before(t)`-family helper is STRICT
+on the effective upper bound — spell `REQUIRE Ctx.ValidityEnd < …`; an
+inclusive whole-range reading stays on the lower-bound spellings (opshin
+`contains` keeps `REQUIRE Ctx.ValidityStart >= …`). DO (a CU-111
+RequireBefore leg, now expressible):
+
+```basic
+' The vault closes at Deadline: valid through it, never after.
+REQUIRE Ctx.ValidityEnd <= ClaimDatum.Deadline
+```
+
+DON'T: the mirrored spelling `REQUIRE ClaimDatum.Deadline >
+Ctx.ValidityEnd` (located `ABAS-E2262` rejection naming the sanctioned
+shape); a bare `Ctx.ValidityEnd` as a Boolean condition (ABAS-E2208);
+`Ctx.ValidityStart` written by analogy — the lower-bound fences keep their
+pinned `TRANSACTION_*` spellings until a register amendment sanctions
+otherwise (`ABAS-E2218` pins the rejection); and mixing a fence leg with
+value-predicate or lower-bound-validity legs in one body (different route
+families — record the gap per ABA-20/ABA-22 instead).
+
+---
+
+Report authored 2026-10-04 by the lane T-A worker (GLM-5.3-Flash, session
+model) from the work order, COMMON-LAWS, the adabasic register, the base
+and HEAD test runs recorded in §3, and the fixture pin checks in §4.
+Revised the same day for round 2 (review findings F1/F2, controller
+rulings): recognition law corrected (§1, §1a), TxInfo exact-shape law
+added (§2), suite count 19 → 24 (§3), round-2 gate re-runs recorded.
+
+---
+
+Applied verbatim from lane M-A's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/MA-REPORT.md`).
+
+Verbatim-ready for `sections/adabasic.md` (controller applies; next free
+number after ABA-24):
+
+---
+
+**ABA-25 — Integer arithmetic is a typed `COMPUTE` statement, never
+inline policy math; `MOD` pairs with floor `/`.** Fee/price/bond
+arithmetic is spelled as linear typed statements whose operands are
+parameters, integer literals, previously COMPUTEd locals, or `+ - * /
+MOD` over them (gap-closure 2026-10-03 lane M-A). `/` is **floor**
+division (UPLC `divideInteger`, rounds toward −∞: `−7 / 2 = −4`); `MOD`
+is the paired remainder with the **sign of the divisor** (UPLC
+`modInteger`: `−7 MOD 2 = 1`, `7 MOD −2 = −1`); `a = b·(a/b) + (a MOD b)`
+holds for every `b ≠ 0`. A literal-zero divisor (`/ 0`, `MOD 0`) is a
+check-time error (`ABAS-E2262`); a dynamic zero divisor rejects the
+script at evaluation (fail-closed, never a default). Arithmetic
+operands must be `INT`; a datum-field operand is still a gap (ABA-20)
+until a route sanctions it. DO:
+
+```basic
+CONTRACT FeeBasis
+TARGET Cardano.PlutusV3
+VALIDATOR Claim SPENDING
+PARAMETER Price AS INT
+PARAMETER Quantity AS INT
+PARAMETER Floor AS INT
+COMPUTE Gross AS INT = Price * Quantity
+COMPUTE BasisPoints AS INT = Gross / 100
+COMPUTE OddLot AS INT = Quantity MOD 1000
+REQUIRE BasisPoints >= Floor
+REQUIRE OddLot = 0
+ACCEPT
+END VALIDATOR
+END CONTRACT
+```
+
+DON'T: inline arithmetic chains inside a REQUIRE where a named COMPUTE
+keeps the policy linear (`REQUIRE Price * Quantity / 100 >= Floor` is
+unreadable policy math); `COMPUTE X AS INT = A / 0` (never runs —
+`ABAS-E2262`); any float spelling or `^` exponentiation (CBL-25 family
+law: integers only).
+
+Amendment to the **ABA-20** table (new row, replacing the implicit "no
+arithmetic" posture):
+
+| Construct | Status | Required action |
+|---|---|---|
+| Integer arithmetic (`COMPUTE x AS INT = …`, `*`, `/` floor, `MOD`, comparison REQUIRE legs over parameters/literals/COMPUTEd locals) | Sanctioned as of lane M-A (2026-10-03) on the parameterized structural route; datum-field operands not yet lowerable | Spell per ABA-25; record datum-field arithmetic as a gap (ABA-20) until a route sanctions it |
+
+---
+
+Report authored 2026-10-04 by the M-A implementation lane (GLM-5.3-Flash
+session-model worker, per the campaign's provider directives). All gates
+in §3–§4 were executed in this worktree during this lane. Round-2 revision
+authored 2026-10-04 by the same lane's fix worker: the §3 round-2 gate
+block, §4 re-run line, and the §6.2 correction were executed and verified
+against fix HEAD `1474078eb` in this worktree. Round-3 revision authored
+2026-10-04 by the round-2 finding's fix worker: the §2/§6.2 corrections
+and the §3 round-3 gate block (N1 reproduction, P3 rejection, P1/P2
+re-verification, serialized gates) were executed and verified against fix
+HEAD `024bc29cc` in this worktree.
+
+---

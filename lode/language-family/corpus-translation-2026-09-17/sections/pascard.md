@@ -751,3 +751,266 @@ through these predicate checks and, since PAS-22, through typed
 `Context.Redeemer.Tag` / `IntField(n)` / `BytesField(n)` operand reads;
 free `Redeemer.<field>` bindings remain unattested." The hash-family
 DON'T is unchanged.
+
+
+---
+
+## Gap-closure W2 stage additions (2026-10-03)
+
+Applied verbatim from lane I-P's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/IP-REPORT.md`).
+
+Verbatim-ready amendments for
+`lode/language-family/corpus-translation-2026-09-17/sections/pascard.md`.
+PAS-11's DON'T is amended (the own-identity form leaves the unexercised
+list); a new positive rule is inserted after PAS-22.
+
+---
+
+### PAS-11 (amended — DON'T clause)
+
+**DON'T** — dossier §15's unexercised forms `Value.Singleton(AssetId(…),
+1)`, `Context.Tx.Mint = Expected` value construction/comparison, or
+invented helpers (`MintsToken(…)`, `mint_quantity(…)`). (`Context.
+OwnPolicyId` was never a sanctioned spelling; the sanctioned own-identity
+surface is PAS-23.)
+
+### PAS-23 — Own-script identity and credential equality (sanctioned forms, exact spellings)
+
+**DO** — read the running script's own credential as the `Context.OwnHash`
+bytes operand, and state credential equality as a `require` guard
+(PAS-07), one per line:
+
+```pascard
+  require Context.OwnHashIs(Datum.roleCredential);
+  require Context.Tx.OutputPaysAssetAtLeast(Context.OwnHash, Context.OwnHash, Datum.tokenName, 1);
+  require Context.Tx.OutputPaysLovelaceAtLeast(Context.OwnHash, 2000000);
+  require Context.Tx.MintsAssetAtLeast(Context.OwnHash, Datum.tokenName, 1);
+```
+
+`Context.OwnHash` derives the running script's own credential payload from
+the transaction context ONLY — the spending ScriptInfo's TxOutRef resolved
+against TxInfo inputs; the resolved output's address credential must be
+the Script variant, and its payload bytes are the own script hash (never a
+literal, never a label hash). `OwnHashIs(<operand>)` is bytewise equality
+against a datum field, a typed hex `const`, or a quoted 56-hex literal
+(PAS-08 operand law). `Context.OwnHash` composes into the PAS-22 probes as
+the party (outputs-at-own-script) and the symbol (own-policy role tokens).
+An unresolved own reference, a PubKey credential where the script
+credential belongs, a second identically-keyed input, and every malformed
+ledger shape reject fail-closed. The identity family is Spending-only
+(PASC-P5-E013, as PAS-22) and flat-body only (PAS-07; under `case` it
+refuses, PASC-P5-E025).
+
+**DON'T** — no `Context.OwnPolicyId` or other invented identity spellings
+(`OwnScriptHash`, `SelfCredential`); no own-hash literals or label hashes
+(identity is context-derived, FAM-2); no `Context.OwnHash` in a Sha256
+digest slot (the digest operand is the expected preimage hash, not an
+identity); no loops or manual input scans to re-derive the credential
+(PAS-15(6)); and do not mix `OwnHashIs`/own-keyed probes with legacy
+predicate legs (`SignedBy`…) in one program — record the composition as a
+capability gap (PAS-15) until the routes compose, exactly as PAS-22
+prescribes.
+
+---
+
+---
+
+Applied verbatim from lane D-P's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DP-REPORT.md`).
+
+(controller applies; pascard register currently ends at PAS-22)
+
+---
+
+### PAS-23 — Typed output-datum reads: `Context.Tx.OutputDatum(<output>).Tag`, `.IntField(<field>)`, `.BytesField(<field>)`
+
+**DO** — read a continuation output's **inline datum** as typed
+**operands of existing predicates** through the dotted accessor family.
+`<output>` is the zero-based index into `TxInfo.outputs` — a direct
+indexed read; the FindOutput-style partial lookups stay closed. The
+datum must be INLINE: a NoDatum or hash-only output is a policy failure
+at the read, never a silent default. Zero-based **field** index within
+the datum Constr.
+
+DO (canonical v2 route, PAS-17 shell 2) — the escrow-ladder vesting
+continuation:
+
+```pascard
+program ContinuationLadder;
+params Context
+purpose spending;
+begin
+  require Context.Tx.SignedBy(Context.Tx.OutputDatum(0).BytesField(0));
+  require Context.Validity.StartsAtOrAfter(Context.Tx.OutputDatum(0).IntField(1));
+  accept
+end.
+```
+
+Sanctioned accessor list and slots (types must fit the slot):
+`…OutputDatum(<output>).BytesField(<field>)` → signer slots (`SignedBy`);
+`…OutputDatum(<output>).IntField(<field>)` and
+`…OutputDatum(<output>).Tag` → validity deadlines
+(`StartsAtOrAfter`/`StartsAfter`). Validity semantics keep the source's
+strictness exactly (PAS-10/PAS-16): `StartsAfter` rejects equality.
+Reading field `n` of an output's datum pins that output's datum Constr
+arity to exactly the highest index read + 1; reading only `Tag` pins
+arity 0. Extra and missing fields reject (fail-closed), as do a
+non-Constr TxOut/datum and a payload of the wrong type.
+
+**DON'T** — a bare read as a policy (`require Context.Tx.OutputDatum(0).Tag;`
+— located type error), a read in a wrong-typed slot
+(`SignedBy(…IntField(0))` — located type error), a read as a `Sha256`
+digest, a read under `case` dispatch or mixed with the paid/redeemer
+legs (located composition refusal — place the guards at the program's
+top level), or shipping a hash-only continuation output and expecting
+the read to resolve it (the read rejects; the off-chain side must carry
+the datum inline). Named datum-module field access stays unattested
+until the shared datum library lands — record it as a capability gap,
+never spell it.
+
+---
+
+### PAS-15 amendment text (for the register row)
+
+PAS-15(8) ("`Option`/`Some`/`None` and `FindOutput`-style partial
+lookups") remains closed — searches stay unattested. Add to the row's
+capability note: "since PAS-23, direct indexed output-datum reads
+(`Context.Tx.OutputDatum(<output>)…`) are sanctioned; the
+FindOutput-style partial lookups in this row are not." PAS-15(3) stays
+closed (no `data variant` surface); the reads' inline type spellings
+(`IntField`/`BytesField`/`Tag`) are the sanctioned alternative until the
+datum library lands.
+
+---
+
+Applied verbatim from lane T-P's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TP-REPORT.md`).
+
+Verbatim-ready amendments for
+`lode/language-family/corpus-translation-2026-09-17/sections/pascard.md`.
+Controller applies; this lane does not edit register files.
+
+---
+
+### PAS-10 (amended) — Deadlines and validity intervals
+
+**DO** — deadlines are `Integer` datum fields (PAS-04) compared against
+validity-interval endpoints. Lower-bound fences (unchanged):
+`StartsAtOrAfter` for the inclusive claim (`family_vesting_claim.pascard:18`),
+`StartsAfter` for the strict refund (`FC06-htlc-hashlock/pascard/port.pascard:23`).
+Upper-bound fences (T-P, 2026-10-03) — the mirror spellings, one bound
+each:
+
+```pascard
+  require Context.Validity.EndsAtOrBefore(Datum.expiry);
+  require Context.Validity.EndsBefore(1735689600000);
+```
+
+`EndsAtOrBefore(b)` accepts iff the interval's effective upper endpoint
+is at or before `b`; `EndsBefore(b)` iff strictly before `b`. The
+effective endpoint honors the on-chain closure flag: a closed bound `t`
+means "valid through `t`"; an open (strict) bound `t` ends the interval
+at `t-1` — the same tick the `Starts*` family shifts on the lower side.
+**The infinite corner is fixed:** an interval whose upper bound is
+infinite (the default open-ended transaction range) satisfies NEITHER
+fence, at any `b` — the fence is false, fail-closed; there is no
+clock read and no sentinel. Preserve the source's strictness exactly
+(`EndsBefore` vs `EndsAtOrBefore`), one tick apart at the boundary.
+
+**DON'T** — a fictitious current clock (`now()`, `currentTime`,
+invented `Context.Time`; intervals, never a clock), `PosixTime` fields
+(PAS-15(10)), or interval arithmetic (`expiry + grace` — no arithmetic
+operator appears in any fixture/example). Do not drop the upper fence
+because a transaction "usually" carries a finite range: an open-ended
+tx silently satisfies nothing here — if the source policy demands an
+expiry, the fence must stand. Do not place the fences inside `case`
+arms (flat-body guards, PAS-07; the fence route refuses otherwise),
+and do not mix them with legacy predicate legs in one program until
+the fragment-seam composition lands (record the gap per PAS-15).
+
+### PAS-16 (amendment, third bullet) — pinned `valid_before` mapping
+
+- vodka/cocktail `valid_before(t)` (sidan-lab/vodka **0.1.23**) is
+  **STRICT** on the effective upper bound: closed arm `t_eff < t`, open
+  arm `t_eff - 1 < t` (equivalently `t_eff <= t - 1`), non-finite
+  upper → False. Spell it **`EndsBefore`**. DON'T:
+  `EndsAtOrBefore` for this helper — one tick fail-open on the
+  open-bound class wallets emit (the mirror of the `valid_after`
+  closed-bound case). The opshin `contains` upper side stays
+  inclusive (`t_eff <= t`): spell **`EndsAtOrBefore`**. Grounding:
+  the pinned corpus's own off-chain drivers state the strict
+  requirement symmetric to the lower side (e.g.
+  `vesting/offchain/meshjs/vesting.ts:217,219` "invalidBefore strictly
+  after …", `+ 1`), and the T-P lane's boundary-tick evidence
+  (`test/pascard/test_tp_validity_upper.ml`: closed-5000 vs open-5000
+  disagree at exactly one bound per spelling) pins the semantics the
+  mapping assumes.
+
+---
+
+---
+
+Applied verbatim from lane M-P's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/MP-REPORT.md`).
+
+Verbatim-ready amendment for
+`lode/language-family/corpus-translation-2026-09-17/sections/pascard.md`.
+
+**Amend PAS-15(11)** (the capability-gap list item) to read:
+
+> 11. ~~infix arithmetic/boolean operators `+ - * div mod and or xor not
+>     in` (dossier §9.1) — only comparison `>=` is evidenced (FC03:6)~~ —
+>     **narrowed by gap-closure M-P (2026-10-03):** infix `*`, `div`,
+>     `mod` are now sanctioned at the Integer operand slots of the
+>     `>=`-comparison family (PAS-22). Still closed and still recorded as
+>     a capability gap when hit: `+`, `-`, `and`, `or`, `xor`, `not`,
+>     `in`, any comparison other than `>=`, parenthesized grouping, and
+>     arithmetic in bytes slots, `CountUnique` thresholds,
+>     `AuthoritySpent` indices, or `const`/set-member initializers.
+
+**Add PAS-22 — Integer arithmetic in `>=` operand slots** (new sanctioned
+rule):
+
+**DO** — write fee/price/bond math inline in an Integer operand slot of
+the `>=` family: the `AtLeast` bounds (`ValuePaidToAtLeast` amount,
+`OutputPaysLovelaceAtLeast` lovelace, `OutputPaysAssetAtLeast` quantity,
+`AssetPaidToAtLeast`/`MintsAssetAtLeast`/`SpendsAssetAtLeast` bounds) and
+the validity deadlines. Operators are `*`, `div`, `mod` (case-insensitive
+words in operator position only), left-associative, integers only:
+
+```pascard
+program FeeSplit;
+params Context
+type D record
+  beneficiary: PaymentKeyHash;
+  price: Integer;
+  quantity: Integer;
+  fee: Integer;
+end;
+begin
+  require Context.Tx.OutputPaysLovelaceAtLeast(Datum.beneficiary, Datum.fee div 2);
+  require Context.Tx.OutputPaysAssetAtLeast(Datum.beneficiary, "706f6c69637941", "746f6b656e41", Datum.price * Datum.quantity);
+  accept
+end.
+```
+
+`div` truncates toward zero and `mod` takes the sign of the dividend
+(`7 div -2 = -3`, `7 mod -2 = 1`, `-7 mod 2 = -1`) — the pair satisfies
+`(a div b) * b + (a mod b) = a`. A literal zero divisor (`x div 0`,
+`x mod 0`) refuses at check time with a located `PASC-P5-E026`; a
+computed zero divisor rejects the script at run time. Dynamic arithmetic
+lowers on the value-predicate route; on a legacy predicate leg
+(`StartsAtOrAfter`, `ValuePaidToAtLeast`, …) it refuses, located
+(`PASC-P5-E027`), unless the whole tree is literal (then it folds).
+
+**DON'T** — do not write `+`/`-`/`and`/`or`/comparisons other than `>=`
+(still PAS-15(11) gaps — record, never invent); do not parenthesize
+(no parens in this grammar — reorder the left-associative chain instead);
+do not put arithmetic in a bytes slot (`SignedBy(Datum.a * Datum.b)` is a
+parse error at the `*`), in a `CountUnique(...) >= N` threshold, or in a
+`const` initializer; do not divide by a literal zero, and do not write
+`x mod 2 = 1`-style comparisons (no `=`; restate as an `AtLeast` bound or
+record the gap).
+
+---
