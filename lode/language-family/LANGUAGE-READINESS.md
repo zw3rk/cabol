@@ -686,3 +686,27 @@ first-error classes (`sweep-qr-final-reverification.jsonl`, 2dd36f6f8).
 - **pascard** — the locked binding spellings parse (PAS-05 amended):
   `uses`/`plutus v3` headers, dotted locked `params`, the two `as`
   assignments, parenthesized locked predicates.
+
+## Gap-closure W3 stage (2026-10-05) — rewarding boundary in all five + bitwise word policies
+
+Six lanes land the P3 items. Every lane merged through the serial gate
+(build -j 1, failure-set test gate vs the 13-signature base with flake
+discrimination, 5/5 fixture pins, 154-row per-language sweep HOLD):
+gb-cabol e93c8e8c7, xr-cabol 6ff714e86, xr-pascard 5d2846681,
+xr-karda c799e21b9, xr-cardalog 3a2fc2620, xr-adabasic 18f0f2186.
+
+- **Rewarding (X-R, five languages)** — the non-spending-purpose gap
+  closes for the REWARDING half in every language, identity-from-context
+  only (FAM-2): cabol CBL-35 (SCRIPT-PURPOSE REWARDING + reward-credential
+  CALL + withdrawal probes), pascard PAS-24 (purpose rewarding + RewardCred
+  family, flat-body only), adabasic ABA-28 (REWARDING CONTEXT purpose
+  line + WITH PAYLOAD AS + the four REWARD_* legs; round-1 REJECT fixed —
+  shape-walker arms, exact {0,1} tag membership proven load-bearing,
+  honest report — focused round-2 review ACCEPT), karda KRD-23
+  (rewardingValidator with datum-declared credential), cardalog CLG-22
+  (reserved rewarding relation family, checked route, pending-route for
+  lowering).
+- **Bitwise (G-B, cabol CBL-34)** — the CC-0100 shape: fail-closed
+  equal-length BYTESTRING-XOR/AND/OR policy spellings + width-honest
+  INTEGER-TO-BYTESTRING/BYTESTRING-TO-INTEGER; legacy zero-extension
+  spellings remain theorem-corpus-only.

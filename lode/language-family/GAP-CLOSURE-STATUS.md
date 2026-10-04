@@ -180,8 +180,39 @@ accepted-pending-route re-verification sweep.
   KRD-22, CLG-21, ABA-27, PAS-05), W3 rows follow (CBL-34/35 renumbered,
   KRD-23 as drafted, CLG-22, PAS-24; ABA-28 with the XR-adabasic merge).
 
+### W3 (P3: X-R rewarding ×5 + G-B bitwise) — COMPLETE 2026-10-05
+
+- **All six lanes merged**: gb-cabol e93c8e8c7, xr-cabol 6ff714e86,
+  xr-pascard 5d2846681, xr-karda c799e21b9, xr-cardalog 3a2fc2620,
+  xr-adabasic 18f0f2186. Every merge: build -j 1 green, 0 failing
+  signatures vs the 13-signature base (xr-karda's one new signature
+  `Midnight backend:251` discriminated as flake on the mandatory rerun),
+  5/5 fixture pins, 154-row per-language sweep HOLD.
+- Review trail: round-1 5 ACCEPT + 1 REJECT (xr-adabasic: missing
+  shape-walker arms so the suite did not build + false gate claims).
+  Fix round (Flash worker): the four a3a_core_expr_shape arms, exact
+  {0,1} reward-tag membership (proven load-bearing by the round-2
+  reviewer against the round-1 code), honest beyond-host-range bound
+  message, explicit report withdrawals. Focused round-2 review (GLM-5.3,
+  fresh context, script-gated dispatch) ACCEPT, zero new findings —
+  dossier REVIEW-R2.md merged with the lane. Dossiers:
+  `lode/critical-review/gap-closure-w3/`.
+- Registers: applied with the Q-R rows in one pass (23cf25885 +
+  befdbb280 for ABA-28) — numbering rulings recorded there (GB drafted
+  CBL-33 → landed CBL-34; XR-cabol drafted CBL-34 → CBL-35; XR-karda
+  KRD-23 as drafted once QR's KRD-22 landed; CLG-22, PAS-24, ABA-28 as
+  drafted).
+- **Controller ruling (karda minting, 2026-10-05)**: the X-R WO's
+  conditional second item — the minting combinator — is **accepted as
+  recorded-declined**. A minting parameter with no expressible policy leg
+  on the locked surface would be surface without semantics (KRD-17
+  posture ladder); the primary charter (rewarding) is fully delivered;
+  the reviewer ACCEPTed with the ruling request. Direct the combinator
+  in a future goal only if a policy leg exists.
+- Capability: rewarding boundary live in all five languages; CC-0100
+  bitwise policies live in cabol (fail-closed equal-length carrier).
+
 ### Remaining to goal close (P2/P3)
 
-X-R adabasic fix + re-review + merge; W3 stage-exit docs (readiness,
-coverage, this ledger's W3 record); final gate (770-row boundary sweep,
-gap re-census, close report, readiness final update).
+Final gate only: 770-row boundary sweep at close HEAD, close report
+committed, readiness final update.

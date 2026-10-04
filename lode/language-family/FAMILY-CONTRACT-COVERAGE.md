@@ -79,3 +79,17 @@ keep their recorded state with first-error classes
 (CLOG-LOCKED-ROUTE on `compile`), and the compile-gated sub-forms
 (cabol `IS OMITTED`, adabasic initialized DIM) are recorded as such in
 their register rows.
+
+## Gap-closure W3 note (2026-10-05)
+
+After W3: the rewarding purpose boundary is sanctioned + implemented in
+all five family languages (CBL-35, PAS-24, ABA-28, KRD-23, CLG-22) and
+cabol carries fail-closed bitwise word policies (CBL-34) — registers
+applied 23cf25885 + befdbb280. Per-merge sweeps held 154 rows per
+language (0 REGRESS); the final 770-row boundary sweep at close HEAD is
+the goal §0 no-regression gate. Karda's conditional minting combinator
+is declined-with-record (no expressible policy leg on the locked surface
+— KRD-17 posture ladder; controller ruling 2026-10-05, recorded in the
+status ledger). Remaining honest residuals at close: 102 route residuals
+(first-error classes recorded), cardalog lowering (CLOG-LOCKED-ROUTE),
+compile-gated sub-forms as recorded in their register rows.
