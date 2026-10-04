@@ -1,0 +1,56 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-reviewed-source-merge-and-phase-glue-review",
+  "date": "2026-10-04",
+  "sourcePin": "764d30e6b04419e94b81177652e329cde5afc8ca",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-reviewed-source-merge-review-20261004",
+  "branch": "midnight/reviewed-source-merge-review-20261004",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SOURCE-MERGE-AND-PHASE-GLUE-1.json"
+  ],
+  "scope": "Independent static review of source merge764d and controller-owned Make glueed967 only. Prior source+fixture and instrumentation reviews accepted, independent33/4 passed. No wholecompiler/install/proof qualification in this review.",
+  "inputs": {
+    "controllerParent": "d6e216bbf",
+    "approvedFixture": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "commonBase": "c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af",
+    "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "timingSource": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
+    "makeGlueCommit": "ed967ffda"
+  },
+  "requirements": [
+    "Verify complete mode/blob union of both merge parents; overlapping alreadyimported two public reports/proposal bytes must be identical. No captured source changes beyond exact fixture, no root source/runtimemetrics loss.",
+    "Verify exact approved2fixture diffSHA dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71, 76protected+IA+DA78 complete, all old assertions intact, nine capture guards present. Use accepted report; no replaytests needed.",
+    "Verify all timing five production paths/driver/test bytes equal exact accepted8a source and no crypto/output/readiness/deadline semantic change.",
+    "Verify Make-only five added lines: documented.PHONY standalone120+10publicwrapperDune-j1 target and serial aggregate insertion. Existing recipes must be bytepreserved.",
+    "Report exact source boundaries and pending fullbackend characterization/native/source/install/proof/live gates."
+  ],
+  "readAllowlist": [
+    "Makefile",
+    "CLAUDE.md",
+    "src/midnight/backend.ml",
+    "src/midnight/midnight_js_package.ml",
+    "src/midnight/phase_timings.ml",
+    "src/midnight/phase_timings.mli",
+    "src/midnight/dune",
+    "test/midnight_product/timings/dune",
+    "test/midnight_product/timings/test_phase_timings.ml",
+    "test/adabasic/dune",
+    "test/adabasic/test_dune_registration_quoted_names.py",
+    "test/adabasic/test_dune_registration_capture_merge.py",
+    "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-REGISTRATION-FINAL-APPROVED-FIXTURE-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-REFRESH-THIRD-DA-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-TIMERS-1.json"
+  ],
+  "restrictions": [
+    "Read-only review other than one new JSONreportcommit; no existing source/test/Make edits.",
+    "Git tree mode/blob identities may be checked without reading unrelated files. No broad archivedcapture search.",
+    "No heavy builds/tests/live jobs, private profiles/seeds/native stderr/rawcaptures/cachecontents/runtimeSDKexecution, nestedagents, signals, or push."
+  ]
+}
