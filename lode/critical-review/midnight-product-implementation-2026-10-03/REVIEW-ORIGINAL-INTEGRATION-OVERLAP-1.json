@@ -1,0 +1,353 @@
+{
+  "format": "cabol-midnight-independent-original-integration-overlap-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "writtenAtUtc": "2026-10-04T05:54:17.844577+00:00",
+  "verdict": "ACCEPT",
+  "verdictScope": "Accept the pinned committed-path overlap analysis and bounded non-destructive integration strategy below. This is not acceptance of an actual merged tree, build, test, optimization, proof, live gate, final product qualification, or final original-worktree update. The one comment conflict must be resolved and the existing final-source gates remain pending.",
+  "reviewer": {
+    "agent": "/root/audit_final_original_integration_overlap",
+    "independent": true,
+    "authorOfProductCodeOrTests": false,
+    "freshReviewAssignment": true,
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh"
+    },
+    "provenance": "Requested model/effort supplied by the controller in the assignment. Independent backend attestation is unavailable; actual provider identity is not asserted beyond that request. No nested agent or fallback dispatch.",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "pins": {
+    "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "productSourceCandidate": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "originalObservedHead": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+    "supersededOriginalMetadataHead": "c1a17c04b95dd14a743232437dae4a9aec0b1311",
+    "controllerDocumentationSnapshot": "b87fb5a97c2dd19b3b94347e1bd8e695ef0f4dce",
+    "optionalProviderSource": "2215b8144cbfed9a8600eb9616875092edacfc29",
+    "optionalProviderParent": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "mergeBaseOriginalCandidate": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97"
+  },
+  "scope": {
+    "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "originalWorktree": "/Users/angerman/Projects/zw3rk/cabol",
+    "optionalProviderWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ORIGINAL-INTEGRATION-OVERLAP-1.json"
+    ],
+    "instructions": "User-supplied global/project instructions and committed root AGENTS.md (CLAUDE.md adapter) / CLAUDE.md read. Committed tree inventories list no CONTEXT.md or deeper AGENTS.md/CLAUDE.md at the reviewed pins. Read the product plan, current remaining-gates supplement, and STATE product section at the controller documentation snapshot.",
+    "method": "Original HEAD and status names only, plus Git object metadata for all changed paths. Content reads were restricted to identified public committed source/configuration/test/documentation and review metadata. A selected three-blob merge-file computation wrote only stdout held in memory. No actual merge was performed.",
+    "prohibitedActivitiesNotPerformed": [
+      "Build or test execution",
+      "Dune, Nix, compiler, runtime, SDK, profiler, proof or live execution",
+      "Network or external provider request",
+      "Environment or private profile inspection",
+      "Private seed/state, raw wallet log, capture or cache inspection",
+      "Any untracked file content read",
+      "Dirty original file content read",
+      "Original source/branch/worktree mutation commands, git add, reset, checkout, stash, clean or merge",
+      "Push or nested-agent dispatch"
+    ],
+    "qualificationBoundary": "Other original FE, datum-library and campaign/report semantics are not re-reviewed. Public report/log path names were inspected for collisions; raw evidence contents were not read. No runtime behavior or compiler commutativity is established by path disjointness."
+  },
+  "originalStatusObservation": {
+    "head": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+    "command": "git -C /Users/angerman/Projects/zw3rk/cabol status --short --untracked-files=normal",
+    "trackedDirtyNames": [],
+    "trackedDirtyCount": 0,
+    "untrackedNames": [
+      ".zcodeignore",
+      "72---",
+      "72-count---",
+      "lode/language-family/gap-closure-2026-10-03/sweep-w2-ds-merge.jsonl"
+    ],
+    "untrackedCount": 4,
+    "untrackedContentsRead": false,
+    "interpretation": "This replaces the assignment metadata of 25 tracked / 3 untracked changes for this observation only. It does not infer how prior changes were saved and is not a lease on the concurrent original worktree. No repeated original recapture was done. Ignored paths and their contents were not inventoried."
+  },
+  "pathOverlap": {
+    "baseToOriginal": {
+      "count": 462,
+      "sortedNewlineTerminatedPathListSha256": "34e0b6192e99601bbe26f399ec0fb2ecb3bec62c7a21c0bb0333804b65670e67"
+    },
+    "baseToCandidate": {
+      "count": 479,
+      "sortedNewlineTerminatedPathListSha256": "c5af06fc33958e708fcb11e4225a1adac66ad129bd1d1602a8637166d5fa4dcc"
+    },
+    "baseToControllerDocumentationSnapshot": {
+      "count": 512,
+      "sortedNewlineTerminatedPathListSha256": "0d1d57bccbeaf54955ac5ed7cf9f8250c1908a043eead61f5fe2a713915983f3"
+    },
+    "candidateToOptionalProvider": {
+      "count": 4,
+      "sortedNewlineTerminatedPathListSha256": "05d8bec2d4237fc907b26f2052b7abe39db108ea8ca33b25f538e03978a811aa"
+    },
+    "originalCandidateIntersection": [
+      "test/adabasic/dune"
+    ],
+    "originalControllerIntersection": [
+      "test/adabasic/dune"
+    ],
+    "originalOptionalProviderIntersection": [],
+    "originalCategoryCounts": {
+      "lode": 360,
+      "src": 70,
+      "test": 32
+    },
+    "allPathMetadataPolicy": "All tracked changed path names are allowed metadata, including unknown/private-looking names. Only the selected public content identified in this report was read. A path-list digest does not qualify the content behind those names.",
+    "rootAndPublicDocBlobEvidence": [
+      {
+        "path": "Makefile",
+        "baseBlob": "4ebb546c0e6638342c2b937be08d2e11960ebdf8",
+        "originalBlob": "4ebb546c0e6638342c2b937be08d2e11960ebdf8",
+        "candidateBlob": "57ef853bab848e951998c599da326ecc34318bb2"
+      },
+      {
+        "path": "USAGE.md",
+        "baseBlob": "fd7a5dc49b881d548c03156be51e3ac51ba9ff76",
+        "originalBlob": "fd7a5dc49b881d548c03156be51e3ac51ba9ff76",
+        "candidateBlob": "7bee8d4f13ef2d2f72831df87a5405ef2d246a69"
+      },
+      {
+        "path": "flake.nix",
+        "baseBlob": "ba498fc43256bbc96e7e41087c431ae4cebdc7c0",
+        "originalBlob": "ba498fc43256bbc96e7e41087c431ae4cebdc7c0",
+        "candidateBlob": "60d5a37cfdbe19ecb3e251ed74a8128251614576"
+      },
+      {
+        "path": "flake.lock",
+        "baseBlob": "1cb5920f39c97062d434fb363871461c2282ab46",
+        "originalBlob": "1cb5920f39c97062d434fb363871461c2282ab46",
+        "candidateBlob": "1cb5920f39c97062d434fb363871461c2282ab46"
+      },
+      {
+        "path": "dune-project",
+        "baseBlob": "c764da44f8c3028a13eb2db08c6f920eb9f856db",
+        "originalBlob": "c764da44f8c3028a13eb2db08c6f920eb9f856db",
+        "candidateBlob": "c764da44f8c3028a13eb2db08c6f920eb9f856db"
+      },
+      {
+        "path": "dune-workspace",
+        "baseBlob": null,
+        "originalBlob": null,
+        "candidateBlob": null
+      },
+      {
+        "path": "dune",
+        "baseBlob": "e2034cfefc7b461c8569bee7cfa8ba88fd6342cd",
+        "originalBlob": "e2034cfefc7b461c8569bee7cfa8ba88fd6342cd",
+        "candidateBlob": "e2034cfefc7b461c8569bee7cfa8ba88fd6342cd"
+      },
+      {
+        "path": "src/dune",
+        "baseBlob": "06b2bf524702c635e76eda208b948352cd47b374",
+        "originalBlob": "06b2bf524702c635e76eda208b948352cd47b374",
+        "candidateBlob": "0fb7ef005a9a68d0cdab3a0d29f9704a81d63f3c"
+      },
+      {
+        "path": "src/common/dune",
+        "baseBlob": "451d9f46d50426ac40e1772362aacee6bddb6397",
+        "originalBlob": "451d9f46d50426ac40e1772362aacee6bddb6397",
+        "candidateBlob": "451d9f46d50426ac40e1772362aacee6bddb6397"
+      },
+      {
+        "path": "src/parser/dune",
+        "baseBlob": "f74bdc13678ae0abc45ed85c0d83e184b0d1140f",
+        "originalBlob": "f74bdc13678ae0abc45ed85c0d83e184b0d1140f",
+        "candidateBlob": "f74bdc13678ae0abc45ed85c0d83e184b0d1140f"
+      },
+      {
+        "path": "src/midnight/dune",
+        "baseBlob": "c6800b7991e33af4d76619395d6374969df2d42d",
+        "originalBlob": "c6800b7991e33af4d76619395d6374969df2d42d",
+        "candidateBlob": "ddb72f6bfcba24f11108ab6548f9ffe5377a7945"
+      },
+      {
+        "path": "test/dune",
+        "baseBlob": "4117015b1e264193d96c90859c377b6776b5e982",
+        "originalBlob": "4117015b1e264193d96c90859c377b6776b5e982",
+        "candidateBlob": "4117015b1e264193d96c90859c377b6776b5e982"
+      },
+      {
+        "path": "docs/DEPLOYMENT.md",
+        "baseBlob": "a586a329484f82f69700e21b73ecbe05049f3e84",
+        "originalBlob": "a586a329484f82f69700e21b73ecbe05049f3e84",
+        "candidateBlob": "52895cf34b1b503673b14aae5ffabd4dd125d96c"
+      },
+      {
+        "path": "lode/STATE.md",
+        "baseBlob": "e3bfbbe90ccaba25b4d73f091b743910c9de37ca",
+        "originalBlob": "e3bfbbe90ccaba25b4d73f091b743910c9de37ca",
+        "candidateBlob": "37369367c1ee2fbcf33d6fbe12c25c0d4177035b"
+      },
+      {
+        "path": "lode/ROADMAP.md",
+        "baseBlob": "a157107a2d9d35d94e3464268053a6e50ca3b137",
+        "originalBlob": "a157107a2d9d35d94e3464268053a6e50ca3b137",
+        "candidateBlob": "a157107a2d9d35d94e3464268053a6e50ca3b137"
+      },
+      {
+        "path": "lode/GAPS.md",
+        "baseBlob": "b79531e0910d7e58b71769b4ab91e6bb5ffa4371",
+        "originalBlob": "b79531e0910d7e58b71769b4ab91e6bb5ffa4371",
+        "candidateBlob": "b79531e0910d7e58b71769b4ab91e6bb5ffa4371"
+      },
+      {
+        "path": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html",
+        "baseBlob": "a36c44428180beb58787fcbef5305a438998b28f",
+        "originalBlob": "a36c44428180beb58787fcbef5305a438998b28f",
+        "candidateBlob": "ed0884c8b9bdb53fbcefcea09e009dce7193a41a"
+      },
+      {
+        "path": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/REPORT.html",
+        "baseBlob": "c1ca16518b48cbf606f68e81528dd937fe9f5fa3",
+        "originalBlob": "c1ca16518b48cbf606f68e81528dd937fe9f5fa3",
+        "candidateBlob": "c1ca16518b48cbf606f68e81528dd937fe9f5fa3"
+      }
+    ],
+    "unchangedOriginalPublicPrefixes": [
+      "src/common/",
+      "src/parser/",
+      "src/validation/",
+      "src/midnight/",
+      "runtime/midnight/",
+      "nix/",
+      "scripts/",
+      "docs/"
+    ],
+    "rootTestDuneConclusion": "test/dune, root dune and dune-project have identical blobs at b5, original b7 and candidate66. Root Makefile, flake.nix, USAGE.md, DEPLOYMENT.md, STATE and WALKTHROUGH change only on the product side. The historical REPORT.html blob is unchanged on both sides. No documentation/report path collision was found, including current controller metadata changes."
+  },
+  "registrationOverlap": {
+    "path": "test/adabasic/dune",
+    "baseBlob": "3f367137115129f44cb9302fb2777ce58433b766",
+    "candidateBlob": "3e4052a7920992ecaa6aa80e1e4184934b70a314",
+    "originalBlob": "9d59f6a2c1cbe7389804d00081401b5fc0cea717",
+    "originalDelta": "Adds T-A comment, test_ta_validity_end stanza, and M-A comment/test_ma_arith_operators stanza. No deletion of existing original stanzas.",
+    "candidateDelta": "Restores historical registration/support stanzas, retains captured I-A/D-A registrations, preserves V-A sequential action, and moves the R-A comment beside its registration.",
+    "readOnlyMergeCommand": "git merge-file --stdout --object-id -L candidate66 -L capturedb5 -L originalb7 3e4052a7920992ecaa6aa80e1e4184934b70a314 3f367137115129f44cb9302fb2777ce58433b766 9d59f6a2c1cbe7389804d00081401b5fc0cea717",
+    "mergeResult": {
+      "exitCode": 1,
+      "conflictBlocks": 1,
+      "conflictScope": "Comments only at the V-A/R-A/T-A header; no test stanza conflict.",
+      "stdoutBytes": 31826,
+      "stdoutSha256": "28b275086061ebe6801de30eb261b18886c291d637c6c859f98060515ff95c55",
+      "outputWrittenToFile": false
+    },
+    "safeResolution": "Keep the complete candidate restoration and all original I-A/D-A/T-A/M-A/V-A/R-A stanzas. Remove only conflict markers and redundant/misplaced comments; place the T-A/R-A comments by their respective tests. Never choose either whole-file side. Preserve original T-A/M-A test source files and every other original FE change.",
+    "inMemoryContentAnalysis": "Removing the sole known comment conflict and retaining original additions yields candidate contents plus exactly the new T-A and M-A stanza additions. Each of their name declarations and each I-A/D-A/R-A/V-A name declaration occurs once. This is static string/diff inspection, not a run of the registration tests.",
+    "existingGuardCompatibility": "Read inventory_errors (test_dune_registration_inventory.py:190-223): extra stanzas are allowed while protected whole stanzas and names remain enforced. Read capture_merge_errors (:83-111): I-A/D-A must each occur once. The additions guard explicitly covers unrelated registrations without loss of protection. No guard or fixture changes are needed for these two unique names.",
+    "smallestLaterGate": "make test-adabasic-registration-inventory (the existing 30-second bounded public-environment target); then build the T-A/M-A and new datum test executables with the reviewed public OCaml wrapper and Dune -j1."
+  },
+  "sharedCompilerImpact": {
+    "correctionToEarlierScope": "The observed post-b5 original delta is not FE-only. It also changes CPS and adds the shared family_datums library and tests. Preserve these original changes; do not silently replace them with candidate66 contents.",
+    "originalSharedPaths": [
+      "src/cps/datum_schema.ml",
+      "src/cps/datum_schema.mli",
+      "src/cps/dune",
+      "src/cps/transform.ml",
+      "src/family_datums/dune",
+      "src/family_datums/family_datums.ml",
+      "src/family_datums/family_datums.mli",
+      "src/family_datums/family_datums_data.ml",
+      "test/contracts/datum_schema_call.cabol",
+      "test/family_datums/dune",
+      "test/family_datums/test_datum_schema_hook.ml",
+      "test/family_datums/test_family_datums.ml",
+      "test/golden/datum_schema_call.uplc"
+    ],
+    "inspectedHunks": "src/cps/dune adds cabol.family_datums and datum_schema; src/cps/transform.ml adds resolution in the unknown static CALL branch for datum-schema-* names. Public interfaces describe known tag constants and located refusal for invalid family calls. The original library implementation and its corpus facts were not independently qualified in this audit.",
+    "compilerDependency": "Candidate src/dune:27-43 links src/cabol.exe with cabol.cps, and cabol.backend also links cabol.cps. Adding family_datums therefore changes a dependency of the installed compiler even without a textual product-source overlap.",
+    "midnightRoute": "Candidate src/cabol.ml:172-249 and :381-384 dispatch Midnight to its backend/product compiler; src/batch_compile.ml:104-152 similarly branches by target before the Cardano CPS path. src/midnight/dune links common/parser/validation, not cabol.cps. Static inspection finds no direct new datum-schema hook in the Midnight lowering path. This narrows affected behavior; it does not replace a link/build or pending Midnight regression check.",
+    "packaging": "nix/cabol.nix fileset includes ../src, dune-project and cabol.opam, then builds src/cabol.exe only. The new family_datums source is included without editing Nix; compiler source/derivation identity still changes. Tests are excluded from this native source fileset, so native install alone cannot check test/family_datums registration.",
+    "unexecutedDuneConcern": {
+      "path": "test/family_datums/dune",
+      "observation": "The original adds two separate test stanzas with no explicit modules fields.",
+      "boundary": "Their module ownership/buildability has not been executed or proved here. Inspect/validate it in the first bounded composition Dune check. Do not turn this observation into a claimed reproduced failure or silently change original tests."
+    },
+    "requiredSequence": "Freeze one final isolated composite of the selected original commit, reviewed product source/docs and any separately accepted provider decision before the already-pending final compiler source/native/offline/SDK/replay/devnet gates. Do not qualify candidate66 and then claim the later CPS-composed compiler is the same source."
+  },
+  "optionalProvider": {
+    "source": "2215b8144cbfed9a8600eb9616875092edacfc29",
+    "integratedAtReviewedControllerSnapshot": false,
+    "changes": [
+      "lode/midnight-product-work-orders/H-digestif-native-provider-result.json",
+      "src/common/dune",
+      "test/midnight_product/digest_provider/dune",
+      "test/midnight_product/digest_provider/test_digest_provider.ml"
+    ],
+    "overlapWithOriginal": [],
+    "observedSourceChange": "src/common/dune selects existing digestif.c instead of digestif.ocaml. Provider test and result metadata are new paths. No custom digest implementation is introduced by this diff.",
+    "scope": "This change affects the common digest/link closure, including the newly composed CPS dependency. The existing static ACCEPT is not test, link, artifact-identity or timing qualification. Keep its separate planned checks and decision; this overlap audit performs none.",
+    "runtime": "No runtime/midnight source or runtime Nix closure change is introduced by original b7 or this provider source. Existing vi0 runtime evidence retains its exact scope; no repeat of unchanged runtime suites is added by this audit."
+  },
+  "nonDestructiveIntegrationStrategy": [
+    "Keep original checkout untouched while qualification continues. Prepare the final composition in one task-qualified isolated integration worktree/branch using committed pins and normal ancestry-preserving merge. Do not overlay candidate source files onto the original tree.",
+    "Include all original b7 committed changes, not just FE directories. Resolve the sole test/adabasic/dune conflict by preserving the complete candidate restoration plus original T-A/M-A additions; do not edit assertions, fixtures or unrelated original source.",
+    "Retain current product documentation and all historical reports as their own committed records. Freeze provider inclusion only after its separately authorized checks/decision. Record the resulting composite commit as the final compiler source pin before final pending gates.",
+    "Use the existing final-gate plan once for that frozen compiler. The new overlap-specific checks are the existing registration guard and bounded Dune registration/link checks for the composed additions. Carry unchanged runtime evidence at its exact closure; do not restart the whole campaign or repeat runtime/proof gates solely for comments/docs.",
+    "Immediately before final original integration, perform one HEAD/status-name/index-name metadata and affected-path-intersection recheck with optional Git locks disabled. Compare any post-b7 committed delta against the selected compiler/runtime/package/build/registration input paths and final changed paths. Unrelated disjoint FE/report advancement is not a reason for perpetual recapture or full qualification restart.",
+    "If original advanced, preserve that ancestry in the isolated final merge, assessing only newly affected public paths. A shared CPS/common/parser/build or registration change requires the smallest corresponding composition recheck before claiming the final compiler identity. Unknown/private or dirty contents remain unread; collisions stop the final checkout movement.",
+    "Update the original branch only with the reviewed normal merge/fast-forward that preserves all committed work and does not overwrite any dirty or untracked path. Never stash, reset, clean, force-checkout, overwrite, or push. If final dirty/untracked collisions prevent the update, leave the reviewed merge commit available in the isolated branch and resolve that narrow ownership issue explicitly."
+  ],
+  "smallestLaterChecks": [
+    {
+      "purpose": "Preserve restored and new AdaBasic registrations",
+      "command": "make test-adabasic-registration-inventory",
+      "scope": "Run once on the isolated composed tree; do not alter its existing assertions."
+    },
+    {
+      "purpose": "Check new shared-library and test ownership/link composition",
+      "command": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s 900 dune build -j1 src/cabol.exe test/adabasic/test_ta_validity_end.exe test/adabasic/test_ma_arith_operators.exe test/family_datums/test_family_datums.exe test/family_datums/test_datum_schema_hook.exe",
+      "scope": "Later controller-owned serialized gate in the reviewed Nix environment. Inspect the new test/family_datums module ownership first. No command was executed here."
+    },
+    {
+      "purpose": "Qualify the selected final compiler source",
+      "existingTargets": [
+        "test-midnight-product-ocaml",
+        "test-midnight-cli-tokens",
+        "test-midnight-product-compatibility",
+        "test-property-midnight",
+        "test-midnight-product-walkthrough",
+        "test-midnight-unlowered-guard"
+      ],
+      "scope": "These are already pending affected gates; schedule them at the frozen composite under H-remaining-gates-current, preserving existing bounds and the 21-invocation sweep. This audit grants no execution and adds no blanket all-FE test run."
+    },
+    {
+      "purpose": "Maintain exact installed evidence binding",
+      "scope": "After the final source is frozen, run the existing new-native and fresh compiler composition gates in their separately authorized order. No new live scope, proof rerun or runtime195 repeat is authorized by this review. Provider-specific guards remain separate."
+    }
+  ],
+  "checksPerformed": [
+    {
+      "command": "git rev-parse HEAD and git status --short --untracked-files=normal in original",
+      "outcome": "Observed b7bf9cd5, zero tracked dirty paths and four untracked names; contents not read."
+    },
+    {
+      "command": "git diff --no-renames --name-only b5a533dda2148e7cc16948efbd39b1bcbb1eba97 <pinned revision> --",
+      "outcome": "Complete tracked-path intersections computed in memory; only test/adabasic/dune overlaps candidate/current controller, no optional-provider overlap."
+    },
+    {
+      "command": "git merge-base --is-ancestor <b5> <original/candidate>; git merge-base <original> <candidate>",
+      "outcome": "Both contain b5; exact merge base is b5."
+    },
+    {
+      "command": "git show / git diff --no-ext-diff --no-textconv / git rev-parse <revision>:<allowlisted public path>",
+      "outcome": "Committed registration/source hunks and root/test/Dune/docs blob comparisons inspected. No working-file contents used."
+    },
+    {
+      "command": "git merge-file --stdout --object-id <candidate registration blob> <b5 registration blob> <original registration blob>",
+      "outcome": "Exit1: one comment-only conflict, both new original test stanzas retained in output. Output held in memory; no merge/index/worktree mutation."
+    }
+  ],
+  "notQualified": [
+    "Actual composed source tree",
+    "Original new datum library or FE semantics",
+    "Dune module ownership and compile/link success",
+    "Digestif provider correctness or speedup",
+    "Final compiler binary or native install",
+    "Fresh-bundle offline/SDK/proof/devnet/preprod behavior",
+    "Mainnet or visual QA",
+    "Final original branch update"
+  ],
+  "finalRecommendation": "Proceed with one isolated, ancestry-preserving final composition and the narrow registration resolution. Freeze its compiler input before the already-pending final gates. Preserve concurrent original work and all four observed untracked files. This report closes the missing overlap-analysis scope only."
+}
