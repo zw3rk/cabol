@@ -66,6 +66,7 @@
   },
   "pendingCombinedSourceGates": [
     "PUBLIC-summary-digest-measurement-and-independent-interpretation",
+    "required-focused-phaseCLI-Make-helper-affected-metrics-validation",
     "unchanged900-second-all21-unlowered-sweep",
     "final-affected-compiler-CLI-compatibility-property-schema-walkthrough",
     "new-final-compiler-native-build",
@@ -100,7 +101,9 @@
     }
   },
   "optionalSeparateGates": [
-    "H-wallet-allocation-runtime-capability-execution.json",
+    "H-wallet-allocation-runtime-capability-execution.json"
+  ],
+  "requiredFocusedExecutionGrants": [
     "H-current-focused-make-execution.json"
   ]
 }

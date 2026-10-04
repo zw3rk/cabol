@@ -21,7 +21,9 @@
     "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
     "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
     "lode/midnight-product-work-orders/H-remaining-gates-current.json",
-    "lode/critical-review/midnight-product-implementation-2026-10-03/*.json"
+    "lode/critical-review/midnight-product-implementation-2026-10-03/*.json",
+    "lode/midnight-product-work-orders/H-current-focused-make-execution.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-execution.json"
   ],
   "requirements": [
     "Review exact317 docdiff and auditMRG03 against current scoped evidence. Verify no historical/raw result rewrites, no premature promotion, candidate66/sourcequalification scopes correct, runtime195/installed carry-forward accuratelylimited, preprod/mainnet/visual conditions and allocationoptional status. Read pinned317 bytes with git show if controller advances.",
