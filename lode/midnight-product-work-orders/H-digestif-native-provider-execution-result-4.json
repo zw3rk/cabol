@@ -1,0 +1,632 @@
+{
+  "format": "cabol-midnight-provider-execution-result",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-native-provider-execution-4",
+  "status": "PAIRED_NATIVE_BYTECODE_DIGEST_AND_SHA_GUARDS_PASS_C_PRODUCTION_BUILD_PASS",
+  "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+  "authorHeadAtExecution": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+  "reviewPin": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2",
+  "controllerGrantPin": "c50c4cc7ac1203bfaf5e6bdb0ffe2465bd25c492",
+  "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "authorWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+  "baselineWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "publicRawRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth",
+  "driver": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/driver.py",
+    "bytes": 10140,
+    "sha256": "83ea58e5efddf956f939caece146bdf865a7b4a4d91c42d9a6adff07ab11713e"
+  },
+  "loadAdmission": {
+    "initiallyDeferred": true,
+    "initialFiveMinuteLoad": 46.48095703125,
+    "firstBelowThresholdObservation": {
+      "utc": "2026-10-04T07:06:32.185154+00:00",
+      "fiveMinuteLoad": 38.99853515625
+    },
+    "productionBuildSeparatelyDeferredFiveMinuteLoad": 41.48681640625,
+    "allActualCommandsHaveFreshLoadBelow40": true,
+    "note": "Each command used the driver recorded fresh admission. No gate log/process was created by deferred attempts. Poll waits were30s or less."
+  },
+  "overlayObservation": {
+    "action": "observed-only-no-overlay-file-written",
+    "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "epoch": 1791097600.5825121,
+    "load": [
+      23.46533203125,
+      38.60009765625,
+      44.29541015625
+    ],
+    "preservedBaselineBinaryIdentities": [
+      {
+        "bytes": 10316568,
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.exe",
+        "sha256": "9308aff3c33e64c8e363bca40e784ffb4a03750be08d579bc07d821c7e60a7b8"
+      },
+      {
+        "bytes": 15142563,
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc",
+        "sha256": "cc263f66b0612177919766e53e3b019e93ff1e6d83af463806260b076934b374"
+      },
+      {
+        "bytes": 2905008,
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/test_sha256.exe",
+        "sha256": "9ba7452b076863ee5f194e3a2e4220540adcad4a8f9600bb9e43895b99cf2cea"
+      }
+    ],
+    "preservedBaselineEvidenceCommit": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+    "publicFiles": {
+      "test/midnight_product/digest_provider/dune": "1650a2f78d2cf504a04edc2b22f61c57444a4eca42ce693668ddd362455b3338",
+      "test/midnight_product/digest_provider/test_digest_provider.ml": "2313b676c1d8221dfe3b3b5384be238f17bd80de8edd56dbc78eb938a1386467"
+    },
+    "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "trackedClean": true
+  },
+  "commandsAndTerminalOutcomes": [
+    {
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/scripts/test/midnight_ocaml_env.sh",
+        "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+        "--kill-after=10s",
+        "120",
+        "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlrun",
+        "-I",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/src/common",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc"
+      ],
+      "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+      "commandSha256": "64874cd7c63f102098d92b50e7b1f1791a5abf9705b9739423bdff5d1500a8ed",
+      "controllerFailure": null,
+      "controllerSeconds": 140,
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+      "elapsedSeconds": 62.33397708367556,
+      "exitCode": 0,
+      "load": [
+        24.93701171875,
+        38.44189453125,
+        44.173828125
+      ],
+      "ownedGroupAbsent": true,
+      "pgid": 64529,
+      "pid": 64529,
+      "reviewPin": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2",
+      "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "startedEpoch": 1791097608.807413,
+      "step": "baseline-byte",
+      "terminalEpoch": 1791097671.141809
+    },
+    {
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/scripts/test/midnight_ocaml_env.sh",
+        "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+        "--kill-after=10s",
+        "120",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/test_sha256.exe"
+      ],
+      "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+      "commandSha256": "87378a428f9f060b400dbc18101c97d72fd066914679596ccb5edbc0d1e43011",
+      "controllerFailure": null,
+      "controllerSeconds": 140,
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+      "elapsedSeconds": 1.461540374904871,
+      "exitCode": 0,
+      "load": [
+        22.564453125,
+        34.07275390625,
+        41.90283203125
+      ],
+      "ownedGroupAbsent": true,
+      "pgid": 73125,
+      "pid": 73125,
+      "reviewPin": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2",
+      "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "startedEpoch": 1791097696.3968608,
+      "step": "baseline-sha",
+      "terminalEpoch": 1791097697.8584142
+    },
+    {
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/scripts/test/midnight_ocaml_env.sh",
+        "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+        "--kill-after=30s",
+        "600",
+        "/nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/bin/dune",
+        "build",
+        "--no-config",
+        "--cache=disabled",
+        "-j",
+        "1",
+        "--display",
+        "verbose",
+        "test/midnight_product/digest_provider/test_digest_provider.exe",
+        "test/midnight_product/digest_provider/test_digest_provider.bc",
+        "test/test_sha256.exe"
+      ],
+      "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+      "commandSha256": "f46e756b84892384a3c8cc2bb206c265e8e97e9469067189ff0a3b981ce1f654",
+      "controllerFailure": null,
+      "controllerSeconds": 640,
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+      "elapsedSeconds": 67.3796141250059,
+      "exitCode": 0,
+      "load": [
+        20.04052734375,
+        32.54248046875,
+        41.123046875
+      ],
+      "ownedGroupAbsent": true,
+      "pgid": 75595,
+      "pid": 75595,
+      "reviewPin": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2",
+      "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "startedEpoch": 1791097720.415971,
+      "step": "candidate-build",
+      "terminalEpoch": 1791097787.7960372
+    },
+    {
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/scripts/test/midnight_ocaml_env.sh",
+        "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+        "--kill-after=10s",
+        "120",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/test/midnight_product/digest_provider/test_digest_provider.exe"
+      ],
+      "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+      "commandSha256": "9741d3f0067cc5d604a06a0b7aa96a83058d7987ae0b4c33d4aea69fdc73b2b8",
+      "controllerFailure": null,
+      "controllerSeconds": 140,
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+      "elapsedSeconds": 1.0319210421293974,
+      "exitCode": 0,
+      "load": [
+        25.69189453125,
+        31.390625,
+        39.837890625
+      ],
+      "ownedGroupAbsent": true,
+      "pgid": 87877,
+      "pid": 87877,
+      "reviewPin": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2",
+      "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "startedEpoch": 1791097814.100634,
+      "step": "candidate-native",
+      "terminalEpoch": 1791097815.132565
+    },
+    {
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/scripts/test/midnight_ocaml_env.sh",
+        "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+        "--kill-after=10s",
+        "120",
+        "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlrun",
+        "-I",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/src/common",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc"
+      ],
+      "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+      "commandSha256": "21c73d7b2fd517b2574a377f224a7e3692a5164957c1a046c7be894e02c14f8e",
+      "controllerFailure": null,
+      "controllerSeconds": 140,
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+      "elapsedSeconds": 1.4430079581215978,
+      "exitCode": 0,
+      "load": [
+        26.79541015625,
+        30.93359375,
+        39.3681640625
+      ],
+      "ownedGroupAbsent": true,
+      "pgid": 90285,
+      "pid": 90285,
+      "reviewPin": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2",
+      "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "startedEpoch": 1791097842.3011131,
+      "step": "candidate-byte",
+      "terminalEpoch": 1791097843.744132
+    },
+    {
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/scripts/test/midnight_ocaml_env.sh",
+        "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+        "--kill-after=10s",
+        "120",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/test/test_sha256.exe"
+      ],
+      "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+      "commandSha256": "7f54de7007318fef36c85f2e627319171ec3770a8d70a27d5df52f724d70d06d",
+      "controllerFailure": null,
+      "controllerSeconds": 140,
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+      "elapsedSeconds": 0.8332479167729616,
+      "exitCode": 0,
+      "load": [
+        51.62646484375,
+        36.8818359375,
+        41.205078125
+      ],
+      "ownedGroupAbsent": true,
+      "pgid": 94029,
+      "pid": 94029,
+      "reviewPin": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2",
+      "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "startedEpoch": 1791097879.634676,
+      "step": "candidate-sha",
+      "terminalEpoch": 1791097880.4679308
+    },
+    {
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/scripts/test/midnight_ocaml_env.sh",
+        "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+        "--kill-after=30s",
+        "600",
+        "/nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/bin/dune",
+        "build",
+        "--no-config",
+        "--cache=disabled",
+        "-j",
+        "1",
+        "--display",
+        "verbose",
+        "src/cabol.exe"
+      ],
+      "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+      "commandSha256": "dd5c85cf62367efd3241974d6409549ab0a418b33841a134226d5095a62086c2",
+      "controllerFailure": null,
+      "controllerSeconds": 640,
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+      "elapsedSeconds": 87.13854329194874,
+      "exitCode": 0,
+      "load": [
+        37.4287109375,
+        39.4169921875,
+        41.72314453125
+      ],
+      "ownedGroupAbsent": true,
+      "pgid": 7470,
+      "pid": 7470,
+      "reviewPin": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2",
+      "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "startedEpoch": 1791098052.90958,
+      "step": "candidate-compiler",
+      "terminalEpoch": 1791098140.048707
+    }
+  ],
+  "rawEvidence": [
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/overlay.json",
+      "bytes": 1570,
+      "sha256": "c3b8175bf8c5bfd2fc34593e1a55b8f12084a5ee8959af2db315e770d0757cd3"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/baseline-byte.started.json",
+      "bytes": 1220,
+      "sha256": "10be036da6fdc70b511fb912871c07a9dab5263c10d02d5622f8b3e33d270dfd"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/baseline-byte.terminal.json",
+      "bytes": 1371,
+      "sha256": "3ad00c799faf700d352e8ead6cc105d71a8c3333dcd35a14eeef72e6925acc62"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/baseline-byte.stdout",
+      "bytes": 39,
+      "sha256": "1cfa88177870ed9b218bfc33727086008e36db8a3ec154c1c58371d6229f10fc"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/baseline-byte.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/baseline-sha.started.json",
+      "bytes": 975,
+      "sha256": "1f8d8058d4fd7e5a3a8aac095250f4d0bf20a9f834f0cf1c91676cb6db10f925"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/baseline-sha.terminal.json",
+      "bytes": 1127,
+      "sha256": "f44d3a9b2e498d70d4becf5a1fa9c5dec614b4dbd5cf0208ab03d8e758731c56"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/baseline-sha.stdout",
+      "bytes": 38,
+      "sha256": "f9c404decacdda6e8a2a6cf4ef8e1154a48faec009f6714fc2ed35f1c3b101c6"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/baseline-sha.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-build.started.json",
+      "bytes": 1181,
+      "sha256": "f79464da3b65529554ff9450fda2b9f0538377c6008d3e79b4c0bbcde6136703"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-build.terminal.json",
+      "bytes": 1332,
+      "sha256": "8999d918b886be78f6cc685238c9ca17fe6f1030e3453b727d20276b7ce9bb4c"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-build.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-build.stderr",
+      "bytes": 248381,
+      "sha256": "7b942169b591aa3ec3a2dc1cb9ca18273760e1e54e2064edb3026084fe4c4fa6"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-native.started.json",
+      "bytes": 994,
+      "sha256": "89764d016f59231c0ce991fcf77c7956911cc6371bfdcb62670a6e4bbe99dac4"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-native.terminal.json",
+      "bytes": 1146,
+      "sha256": "24d144aa0cfe04d220c756e10df8afdd92539b7b6b5d43312bdf75758f3026db"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-native.stdout",
+      "bytes": 39,
+      "sha256": "1cfa88177870ed9b218bfc33727086008e36db8a3ec154c1c58371d6229f10fc"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-native.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-byte.started.json",
+      "bytes": 1192,
+      "sha256": "3203cef5b61f3b0438ace0f376558bfd22e8dabe127c3a0dd8999f67aed9ab0e"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-byte.terminal.json",
+      "bytes": 1344,
+      "sha256": "53f126160409f455885d21a4bf6bab7383610a43dfb5fb7a399fcf20cfef3848"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-byte.stdout",
+      "bytes": 39,
+      "sha256": "1cfa88177870ed9b218bfc33727086008e36db8a3ec154c1c58371d6229f10fc"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-byte.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-sha.started.json",
+      "bytes": 953,
+      "sha256": "87fc7d9476f4d258cb7f06c4c32a39bf394f3808647c30f796cd9c95c119631a"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-sha.terminal.json",
+      "bytes": 1106,
+      "sha256": "68273e728e694e78524f845d2bb43fae2fad88670279ad0fe0fa213f9d530fb1"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-sha.stdout",
+      "bytes": 38,
+      "sha256": "23b116d586b9afeebbede2898a2d2d1c9a1c2aa9e0ea18838f76f13b42cb290e"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-sha.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-compiler.started.json",
+      "bytes": 1035,
+      "sha256": "5fa6e6822abc940781e0ded3b1b394334cecaa78d81c1ddbb122699747f10c6c"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-compiler.terminal.json",
+      "bytes": 1186,
+      "sha256": "ff999d2d45b7226d117433d895628fc79816904f8b05f43eaad247647f98c7e5"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-compiler.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/candidate-compiler.stderr",
+      "bytes": 299876,
+      "sha256": "193b8449e7615d79186cdca33b0c69e89fd0d7ecc3622035271812ad96d2f1bc"
+    }
+  ],
+  "pairedGuardResults": {
+    "baselineNative": {
+      "status": "PASS_CARRIED_UNCHANGED",
+      "recordCommit": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+      "step": "baseline-native",
+      "source": "603a frozen NEW guard on66fdb775d production/common provider",
+      "observedStdout": "digest provider characterization: PASS\n"
+    },
+    "baselineByte": {
+      "status": "PASS",
+      "step": "baseline-byte",
+      "runtime": "Pinned OCaml5.3 ocamlrun -I exact baseline _build/default/src/common"
+    },
+    "candidateNative": {
+      "status": "PASS",
+      "step": "candidate-native"
+    },
+    "candidateByte": {
+      "status": "PASS",
+      "step": "candidate-byte",
+      "runtime": "Pinned OCaml5.3 ocamlrun -I exact candidate _build/default/src/common"
+    },
+    "coverage": "Every successful characterization executes all7 common APIs: hex_string, hex_bytes, sha256_bytes, sha3_256_bytes, keccak_256_bytes, blake2b_256_bytes, blake2b_224_bytes. Independent empty/binary/block-boundary/million-a vectors as applicable; exact bytes/hex/length, wrong/mutated digest controls, input preservation, Backend wrappers, regular/empty/missing/directory/FIFO/dangling/ENOTDIR file-status semantics.",
+    "stdoutIdentity": "All four native/byte characterization runs emit exactly digest provider characterization: PASS plus newline; stderr empty. Baseline-native bytes are carried from the unchanged prior public record.",
+    "baselineExistingSha": {
+      "status": "PASS",
+      "tests": 3,
+      "step": "baseline-sha"
+    },
+    "candidateExistingSha": {
+      "status": "PASS",
+      "tests": 3,
+      "step": "candidate-sha"
+    },
+    "assertionOrInputChanges": false
+  },
+  "actualLinkEvidence": {
+    "baselineNativeAndByteCarriedFrom": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/lode/midnight-product-work-orders/H-digestif-native-provider-execution-result-2.json",
+      "bytes": 16935,
+      "sha256": "bd87707e45f65d18ceb7b61041123907b8d9a20dfb69288380c3f37caa75cb9a"
+    },
+    "baselineNativeAndByteFinalLinkLines": [
+      "Running[62]: (cd _build/default && /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlopt.opt -w @1..3@5..28@30..39@43@46..47@49..57@61..62-40 -strict-sequence -strict-formats -short-paths -keep-locs -g -o test/midnight_product/digest_provider/test_digest_provider.exe /nix/store/4fr9jiqr8axlblc4shnq6f3xkv8pikzv-ocaml5.3.0-eqaf-0.10/lib/ocaml/5.3.0/site-lib/eqaf/eqaf.cmxa /nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif/ocaml/digestif_ocaml.cmxa /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/unix/unix.cmxa src/common/cabol_common.cmxa -I src/common /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/str/str.cmxa src/preprocessor/cabol_preprocessor.cmxa src/parser/cabol_parser.cmxa src/validation/cabol_validation.cmxa /nix/store/pqxd2iwxc514nxbgal6pmbl4fx6845ly-ocaml5.3.0-yojson-2.2.2/lib/ocaml/5.3.0/site-lib/yojson/yojson.cmxa /nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/zarith/zarith.cmxa -I /nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/zarith src/midnight/cabol_midnight.cmxa test/midnight_product/digest_provider/.test_digest_provider.eobjs/native/dune__exe__Test_digest_provider.cmx)",
+      "Running[63]: (cd _build/default && /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlc.opt -w @1..3@5..28@30..39@43@46..47@49..57@61..62-40 -strict-sequence -strict-formats -short-paths -keep-locs -g -o test/midnight_product/digest_provider/test_digest_provider.bc /nix/store/4fr9jiqr8axlblc4shnq6f3xkv8pikzv-ocaml5.3.0-eqaf-0.10/lib/ocaml/5.3.0/site-lib/eqaf/eqaf.cma /nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif/ocaml/digestif_ocaml.cma /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/unix/unix.cma src/common/cabol_common.cma -I src/common /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/str/str.cma src/preprocessor/cabol_preprocessor.cma src/parser/cabol_parser.cma src/validation/cabol_validation.cma /nix/store/pqxd2iwxc514nxbgal6pmbl4fx6845ly-ocaml5.3.0-yojson-2.2.2/lib/ocaml/5.3.0/site-lib/yojson/yojson.cma /nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/zarith/zarith.cma src/midnight/cabol_midnight.cma test/midnight_product/digest_provider/.test_digest_provider.eobjs/byte/dune__exe__Test_digest_provider.cmo)"
+    ],
+    "candidateNativeAndByteFinalLinkLines": [
+      "Running[296]: (cd _build/default && /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlopt.opt -w @1..3@5..28@30..39@43@46..47@49..57@61..62-40 -strict-sequence -strict-formats -short-paths -keep-locs -g -o test/midnight_product/digest_provider/test_digest_provider.exe /nix/store/4fr9jiqr8axlblc4shnq6f3xkv8pikzv-ocaml5.3.0-eqaf-0.10/lib/ocaml/5.3.0/site-lib/eqaf/eqaf.cmxa /nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif/c/digestif_c.cmxa -I /nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif/c /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/unix/unix.cmxa src/common/cabol_common.cmxa -I src/common /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/str/str.cmxa src/preprocessor/cabol_preprocessor.cmxa src/parser/cabol_parser.cmxa src/validation/cabol_validation.cmxa /nix/store/pqxd2iwxc514nxbgal6pmbl4fx6845ly-ocaml5.3.0-yojson-2.2.2/lib/ocaml/5.3.0/site-lib/yojson/yojson.cmxa /nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/zarith/zarith.cmxa -I /nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/zarith src/midnight/cabol_midnight.cmxa test/midnight_product/digest_provider/.test_digest_provider.eobjs/native/dune__exe__Test_digest_provider.cmx)",
+      "Running[297]: (cd _build/default && /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlc.opt -w @1..3@5..28@30..39@43@46..47@49..57@61..62-40 -strict-sequence -strict-formats -short-paths -keep-locs -g -o test/midnight_product/digest_provider/test_digest_provider.bc /nix/store/4fr9jiqr8axlblc4shnq6f3xkv8pikzv-ocaml5.3.0-eqaf-0.10/lib/ocaml/5.3.0/site-lib/eqaf/eqaf.cma /nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif/c/digestif_c.cma -I /nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif/../stublibs /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/unix/unix.cma src/common/cabol_common.cma -I src/common /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/str/str.cma src/preprocessor/cabol_preprocessor.cma src/parser/cabol_parser.cma src/validation/cabol_validation.cma /nix/store/pqxd2iwxc514nxbgal6pmbl4fx6845ly-ocaml5.3.0-yojson-2.2.2/lib/ocaml/5.3.0/site-lib/yojson/yojson.cma /nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/zarith/zarith.cma src/midnight/cabol_midnight.cma test/midnight_product/digest_provider/.test_digest_provider.eobjs/byte/dune__exe__Test_digest_provider.cmo)"
+    ],
+    "candidateProductionFinalLinkLine": "Running[378]: (cd _build/default && /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlopt.opt -w @1..3@5..28@30..39@43@46..47@49..57@61..62-40 -strict-sequence -strict-formats -short-paths -keep-locs -g -o src/cabol.exe /nix/store/4fr9jiqr8axlblc4shnq6f3xkv8pikzv-ocaml5.3.0-eqaf-0.10/lib/ocaml/5.3.0/site-lib/eqaf/eqaf.cmxa /nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif/c/digestif_c.cmxa -I /nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif/c /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/unix/unix.cmxa src/common/cabol_common.cmxa -I src/common /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/str/str.cmxa src/preprocessor/cabol_preprocessor.cmxa src/parser/cabol_parser.cmxa src/validation/cabol_validation.cmxa /nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/zarith/zarith.cmxa -I /nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/zarith src/cps/cabol_cps.cmxa src/uplc/cabol_uplc.cmxa src/kernel/cabol_kernel.cmxa /nix/store/pqxd2iwxc514nxbgal6pmbl4fx6845ly-ocaml5.3.0-yojson-2.2.2/lib/ocaml/5.3.0/site-lib/yojson/yojson.cmxa src/family_evidence/cabol_family_evidence.cmxa src/backend/cabol_backend.cmxa src/cabol_blaster.cmxa src/midnight/cabol_midnight.cmxa src/.cabol.eobjs/native/dune__exe.cmx src/.cabol.eobjs/native/dune__exe__Midnight_product_cli.cmx src/.cabol.eobjs/native/dune__exe__Cli_args.cmx src/.cabol.eobjs/native/dune__exe__Cli_support.cmx src/.cabol.eobjs/native/dune__exe__Batch_compile.cmx src/.cabol.eobjs/native/dune__exe__Midnight_product_json.cmx src/.cabol.eobjs/native/dune__exe__Midnight_product_bridge.cmx src/.cabol.eobjs/native/dune__exe__Midnight_product_config.cmx src/.cabol.eobjs/native/dune__exe__Midnight_product_values.cmx src/.cabol.eobjs/native/dune__exe__Midnight_product_commands.cmx src/.cabol.eobjs/native/dune__exe__Cabol.cmx)",
+    "nativeForeignArchiveMetadata": {
+      "archive": "/nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif/c/digestif_c.cmxa",
+      "metadataCommand": "Pinned OCaml5.3 ocamlobjinfo,10s bounded, no archive execution",
+      "extraCObjectFiles": "-ldigestif_c_stubs"
+    },
+    "candidateBytecodeTrailerMetadata": {
+      "magic": "Caml1999X035",
+      "DLPTBytes": 0,
+      "DLLSBytes": 77,
+      "requiredDlls": [
+        "dlldigestif_c_stubs",
+        "dllunixbyt",
+        "dllcabol_common_stubs",
+        "dllcamlstrbyt",
+        "dllzarith"
+      ]
+    },
+    "interpretation": "Actual final guard/native/byte and production link commands select digestif_c and exclude digestif_ocaml. The selected native archive declares its C stubs, and the built bytecode explicitly requires dlldigestif_c_stubs; both candidate guards ran successfully. This establishes the tested local provider closure, not installation or untested-platform compatibility."
+  },
+  "candidateBinaries": [
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/test/midnight_product/digest_provider/test_digest_provider.exe",
+      "bytes": 9953720,
+      "sha256": "d3ab6a64be3e39cce62c7d8d1d491a971102134e54e3eb22a65510ca52a466a9"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc",
+      "bytes": 14579184,
+      "sha256": "73746e5c9b96dbcef517045b5e4f2dd5d5d43f844c457a0137500a5c359657fe"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/test/test_sha256.exe",
+      "bytes": 2544272,
+      "sha256": "94965fce191593c9a53849783195e31daf9ff5a5d01719fc2d7db6bff605921b"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/src/cabol.exe",
+      "bytes": 17207272,
+      "sha256": "9993a6af8199ca850f37d8fbdd0da6316694effdb35b3d2bc9870e54b10f03d8"
+    }
+  ],
+  "baselineBinariesReverified": [
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.exe",
+      "bytes": 10316568,
+      "sha256": "9308aff3c33e64c8e363bca40e784ffb4a03750be08d579bc07d821c7e60a7b8"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc",
+      "bytes": 15142563,
+      "sha256": "cc263f66b0612177919766e53e3b019e93ff1e6d83af463806260b076934b374"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/test_sha256.exe",
+      "bytes": 2905008,
+      "sha256": "9ba7452b076863ee5f194e3a2e4220540adcad4a8f9600bb9e43895b99cf2cea"
+    }
+  ],
+  "runnerFinding": "Explicit runtime -I of the verified build-local common directory resolves the observed missing-common-stub loader failure for both baseline and candidate bytecode. The failed Dune-exec-only hypothesis remains retracted and its evidence preserved.",
+  "cleanup": {
+    "terminalMetadataBeforeEveryLogParse": true,
+    "eachOwnedGroupIndependentlyAbsentBeforeParseHashOrNextStep": true,
+    "groups": [
+      64529,
+      73125,
+      75595,
+      87877,
+      90285,
+      94029,
+      7470
+    ],
+    "allGroupsAgainAbsentAtResultWrite": true
+  },
+  "scopeChecks": {
+    "candidateTrackedCleanBeforeResult": true,
+    "sourceDiffEmptyFrom603a": true,
+    "baselineTrackedClean": true,
+    "overlayExact603aNoRewrite": true,
+    "oldResult2BytesPreserved": true,
+    "existingTestsUnchanged": true,
+    "duneJobs": 1,
+    "duneUserConfigDisabled": true,
+    "duneSharedCacheDisabled": true,
+    "ounitRunner": "sequential",
+    "guardBounds": "120+10/controller140",
+    "buildBounds": "600+30/controller640"
+  },
+  "preservedPriorRecords": [
+    "5ed8ae22ffd6d43f8914d34f2b9eeb4818a99bb4",
+    "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+    "81a068f057a5c46a3c98903a057e5a28197dd046",
+    "241bbc19ebd469dd68889351a41b466bcaa95a2a"
+  ],
+  "performanceHypothesis": {
+    "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
+    "status": "UNVALIDATED_PENDING_MATCHED_SETTLED_COMPILER_MEASUREMENTS",
+    "note": "Guard/build elapsed values are scheduling evidence, not a production benchmark or speedup claim. No matched compiler run or artifact/stdout/nontiming-stderr identity comparison was performed here."
+  },
+  "pending": [
+    "Fresh independent review of these actual results.",
+    "Controller-authorized matched settled PUBLIC baseline/candidate measurements and default-off/on artifact/output identity.",
+    "Separate integrated/final-composition and unchanged all21/900 gates.",
+    "Separate installed consumer/platform checks before those claims."
+  ],
+  "notClaimed": [
+    "performance improvement",
+    "compiled artifact equivalence",
+    "installed consumer compatibility",
+    "untested platform compatibility",
+    "all21 pass",
+    "final composition qualification",
+    "proof/live/funding readiness",
+    "goal completion"
+  ],
+  "provenance": {
+    "selectedModel": "gpt-6-astra",
+    "selectedReasoning": "high",
+    "backendAttestation": "unavailable",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "pushes": 0,
+    "privateOrCoreReads": 0,
+    "benchmarkRuns": 0,
+    "all21Runs": 0,
+    "installedOrLiveRuns": 0
+  }
+}
