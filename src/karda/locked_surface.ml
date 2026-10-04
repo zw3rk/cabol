@@ -10,14 +10,28 @@
      c:PlutusV3.spendingValidator[M.T; logic];              locked parts —
      PlutusV3.exportValidator[`c;c];                        imports:, the pure
                                                             policy lambda, the
-                                                            spendingValidator
-                                                            combinator, the
-                                                            exportValidator
+                                                            purpose combinator,
+                                                            the exportValidator
                                                             registration)
+
+   Rewarding boundary (gap-closure X-R lane, 2026-10-03): the same four-part
+   module form extends additively with the rewardingValidator combinator —
+   name:{[tx;cred] ...}; c:PlutusV3.rewardingValidator[M.T; logic];.  The
+   declared record is the DATUM-DECLARED CREDENTIAL: the module declares the
+   reward credential's shape (the V3 Credential is PubKeyCredential Constr 0
+   [B] / ScriptCredential Constr 1 [B], so a tag-0 single-PubKeyHash record
+   declares exactly the stake-key credential), the combinator fixes its
+   Constr tag + exact arity at runtime, and the policy's second parameter
+   cred reads the declared fields through the datum-field machinery (typed
+   views, unknown-key refusals, decode-at-use).  ScriptInfo must be the
+   rewarding shape Constr 2 [Credential]; a wrong purpose or malformed
+   shape rejects fail-closed, and the boundary never fabricates identity
+   (FAM-2).
 
    Ownership is PER-FORM (the WO's method constraint 2): [owns] gates on the
    locked spellings themselves — an [imports:] line, the
-   PlutusV3.spendingValidator / exportValidator combinator spellings, or a
+   PlutusV3.spendingValidator / rewardingValidator / exportValidator
+   combinator spellings, or a
    top-level q lambda definition [name:{[…].  A canonical (pre-lock)
    program carries none of these, so dispatch is additive: every program
    that parsed before keeps its exact route; a program rejected before
@@ -65,10 +79,11 @@
    type"); the export names the combinator binding (KRD-05: entry selection
    is explicit and name-blind).
 
-   Lowering: one spending residual per exported policy — ScriptContext
-   decode, spending ScriptInfo (Constr 1) with the required-Just datum
-   (Nothing/wrong shape = CEK failure, fail-closed), the declared datum
-   Constr tag + arity check, then the policy statements in order (require
+   Lowering: one purpose residual per exported policy — ScriptContext
+   decode, the ScriptInfo shape the combinator fixed (spending: Constr 1
+   with the required-Just datum, Nothing/wrong shape = CEK failure,
+   fail-closed; rewarding: Constr 2 [Credential] with the declared
+   record's tag + arity), then the policy statements in order (require
    aborts = error with the message) and the Boolean→Unit boundary (1b
    accepts, 0b rejects).  Membership walks the complete signatory list with
    every element validated (KRD-10, no numeric cap); the validity endpoint
@@ -380,8 +395,22 @@ type lambda = {
   lspan : S.span;
 }
 
+(** The script purpose a combinator fixes (X-R lane): spendingValidator is
+    the QR-landed boundary; rewardingValidator is the rewarding extension —
+    the same four-part module form, the declared record types the reward
+    credential (the datum-declared credential), and ScriptInfo must be the
+    rewarding shape Constr 2 [Credential]. *)
+type kind = KSpending | KRewarding
+
+let kind_name = function KSpending -> "spendingValidator" | KRewarding -> "rewardingValidator"
+
+(** The checked-subject noun: what the policy's second parameter IS.  The
+    datum/credential wordings of the symbol-key refusals follow it. *)
+let kind_noun = function KSpending -> "datum" | KRewarding -> "credential"
+
 type combinator = {
   cbind : string;             (* binding name *)
+  ckind : kind;               (* the purpose the combinator fixes *)
   cmodule : string * S.span;  (* imported module spelling *)
   ctype : string * S.span;    (* declared type (constructor) spelling *)
   cpolicy : string * S.span;  (* policy lambda name *)
@@ -861,10 +890,19 @@ let parse_program (p : parser_state) : program =
             let kw_span = tok_span kw in
             ignore (ptake p);
             ignore (pexpect p TDot "`.` after `PlutusV3`");
+            let combinator_kind = function
+              | "spendingValidator" -> Some KSpending
+              | "rewardingValidator" -> Some KRewarding
+              | _ -> None
+            in
             match ppeek p with
-            | Some (TIdent "spendingValidator") -> (
+            | Some (TIdent name2) when combinator_kind name2 <> None -> (
+                let kind = Option.get (combinator_kind name2) in
                 ignore (ptake p);
-                ignore (pexpect p TLbrack "`[` (spendingValidator[DATUM-TYPE; policy])");
+                ignore
+                  (pexpect p TLbrack
+                     (Printf.sprintf "`[` (%s[DATUM-TYPE; policy])"
+                        (kind_name kind)));
                 let (module_name, module_span) =
                   expect_ident p "the imported module name"
                 in
@@ -874,7 +912,9 @@ let parse_program (p : parser_state) : program =
                 in
                 ignore (pexpect p TSemi "`;` between the datum type and the policy");
                 let policy = parse_expr p in
-                ignore (pexpect p TRbrack "`]` closing the spendingValidator");
+                ignore
+                  (pexpect p TRbrack
+                     (Printf.sprintf "`]` closing the %s" (kind_name kind)));
                 (match ppeek p with
                  | Some TSemi -> ignore (ptake p)
                  | _ -> ());
@@ -883,13 +923,15 @@ let parse_program (p : parser_state) : program =
                      combinators :=
                        !combinators
                        @ [ { cbind = name;
+                             ckind = kind;
                              cmodule = (module_name, module_span);
                              ctype = (type_name, type_span);
                              cpolicy = (policy_name, kw_span);
                              cspan = name_span } ]
                  | _ ->
                      pfail name_span
-                       "spendingValidator's second argument is the policy lambda's name");
+                       (Printf.sprintf "%s's second argument is the policy lambda's name"
+                          (kind_name kind)));
                 loop ())
             | Some (TIdent "exportValidator") ->
                 ignore (ptake p);
@@ -897,10 +939,10 @@ let parse_program (p : parser_state) : program =
                 loop ()
             | Some _ ->
                 pfail (tok_span (Option.get (pcurrent p)))
-                  "expected `spendingValidator` or `exportValidator` after `PlutusV3.`"
+                  "expected `spendingValidator`, `rewardingValidator`, or `exportValidator` after `PlutusV3.`"
             | None ->
                 pfail kw_span
-                  "expected `spendingValidator` or `exportValidator` after `PlutusV3.`")
+                  "expected `spendingValidator`, `rewardingValidator`, or `exportValidator` after `PlutusV3.`")
         | Some _ ->
             pfail (tok_span (Option.get (pcurrent p)))
               "expected `{[` (a lambda definition) or `PlutusV3.` (a combinator) after `:`"
@@ -924,11 +966,11 @@ let parse_program (p : parser_state) : program =
 
 (** [true] when the source uses a locked-surface spelling OUTSIDE comments:
     an [imports:] line start, the PlutusV3.spendingValidator /
-    exportValidator combinator spellings, or a top-level q lambda
-    definition ([name:{[…]).  Canonical (pre-lock) programs carry none of
-    these spellings (verified over every canonical example and every test
-    source in this lane), so the gate is additive: it never reroutes a
-    program that parsed before. *)
+    rewardingValidator / exportValidator combinator spellings, or a
+    top-level q lambda definition ([name:{[…]).  Canonical (pre-lock)
+    programs carry none of these spellings (verified over every canonical
+    example and every test source in this lane), so the gate is additive:
+    it never reroutes a program that parsed before. *)
 let owns (src : string) : bool =
   let n = String.length src in
   let prefix_matches prefix i =
@@ -975,9 +1017,10 @@ let owns (src : string) : bool =
           let rec eol j = if j >= n || src.[j] = '\n' then j else eol (j + 1) in
           scan (eol i)
         else scan (i + 1))
-      else if (at_line_head i && prefix_matches "imports:" i)
-              || prefix_matches "PlutusV3.spendingValidator[" i
-              || prefix_matches "PlutusV3.exportValidator[" i then true
+  else if (at_line_head i && prefix_matches "imports:" i)
+          || prefix_matches "PlutusV3.spendingValidator[" i
+          || prefix_matches "PlutusV3.rewardingValidator[" i
+          || prefix_matches "PlutusV3.exportValidator[" i then true
       else if prefix_matches ":{[" i && lambda_def_at i then true
       else scan (i + 1)
   in
@@ -1090,14 +1133,19 @@ let known_mismatch (l : ty) (r : ty) : bool =
     | (TInt | TPosix | TBytes | TBytesList), TBoolVec -> true
     | _ -> false
 
-(** [check_expr ~ctor_name ~ctor_fields ~env expr] → (lowered, type).
-    [env] carries each name's type AND lowered shape (so a reduction fuses
-    through a bound vector: `count:+/signed;` with signed:(datum`sigs) in
-    tx`signatories lowers as ONE count walk — a Boolean vector is only ever
-    consumed by a reduction, KRD-08).  Every refusal is a located structured
-    error citing the register law it enforces. *)
+(** [check_expr ~ctor_name ~ctor_fields ~noun ~env expr] → (lowered, type).
+    [noun] is the checked second parameter's name — "datum" under
+    spendingValidator, "credential" under rewardingValidator (the X-R
+    lane's datum-declared reward credential); the symbol-key refusals word
+    themselves after it.  [env] carries each name's type AND lowered shape
+    (so a reduction fuses through a bound vector: `count:+/signed;` with
+    signed:(datum`sigs) in tx`signatories lowers as ONE count walk — a
+    Boolean vector is only ever consumed by a reduction, KRD-08).  Every
+    refusal is a located structured error citing the register law it
+    enforces. *)
 let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(env : (string * ty * lexpr) list) (e : expr) : lexpr * ty =
+    ~(noun : string) ~(env : (string * ty * lexpr) list) (e : expr) :
+    lexpr * ty =
   match e with
   | EBool (b, _) -> (LBool b, TBool)
   | EInt (v, _) -> (LInt v, TInt)
@@ -1112,7 +1160,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 through the lambda's parameters and bindings; there is no \
                 fallback to a global name (KRD-06)" name))
   | EKey (subject, key, span) -> (
-      let (se, sty) = check_expr ~ctor_name ~ctor_fields ~env subject in
+      let (se, sty) = check_expr ~ctor_name ~ctor_fields ~noun ~env subject in
       ignore se;
       match sty with
       | TTx ->
@@ -1136,22 +1184,38 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               (LDatumField (index, f.FD.ftype, key), ty_of_ftype f.FD.ftype)
           | None ->
               refuse code_datum_key span
-                (Printf.sprintf
-                   "unknown datum key `%s`: the declared datum type %s \
-                    declares no such field (KRD-06: unknown keys fail \
-                    checking; there is no fallback)"
-                   key ctor_name))
+                (if noun = "datum" then
+                   Printf.sprintf
+                     "unknown datum key `%s`: the declared datum type %s \
+                      declares no such field (KRD-06: unknown keys fail \
+                      checking; there is no fallback)"
+                     key ctor_name
+                 else
+                   Printf.sprintf
+                     "unknown %s key `%s`: the declared %s record %s \
+                      declares no such field (KRD-06: unknown keys fail \
+                      checking; there is no fallback)"
+                     noun key noun ctor_name))
       | TUnknown ->
           refuse code_tx_view span
-            "key lookup on the locked surface reads the checked tx and datum \
-             parameters (KRD-06); this subject is not one of them"
+            (if noun = "datum" then
+               "key lookup on the locked surface reads the checked tx and \
+                datum parameters (KRD-06); this subject is not one of them"
+             else
+               "key lookup on the locked surface reads the checked tx and \
+                credential parameters (KRD-06); this subject is not one of \
+                them")
       | _ ->
           refuse code_tx_view span
             (Printf.sprintf
-               "symbol-key lookup reads the checked tx or datum parameter; \
-                this subject is %s" (ty_name sty)))
+               "symbol-key lookup reads the checked tx or %s parameter; \
+                this subject is %s"
+               noun
+               (if sty = TDatum then
+                  if noun = "datum" then ty_name sty else "the " ^ noun
+                else ty_name sty)))
   | EIndex (subject, k1, k2, span) -> (
-      let (se, sty) = check_expr ~ctor_name ~ctor_fields ~env subject in
+      let (se, sty) = check_expr ~ctor_name ~ctor_fields ~noun ~env subject in
       ignore se;
       match sty, k1, k2 with
       | TTx, "validity", "from" -> (LValidityFrom, TPosix)
@@ -1173,14 +1237,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             "index-at-depth reads the checked tx parameter (KRD-06); this \
              subject is not the TxInfo parameter")
   | EIn (left, right, span) ->
-      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~env right in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env right in
       (match rty with
        | TBytesList | TUnknown -> ()
        | _ ->
            refuse code_membership span
              "membership's right side is the signatory list (tx`signatories, \
               KRD-10)");
-      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~env left in
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env left in
       (match lty with
        | TBytes | TUnknown -> (LIn (le, re), TBool)
        | TBytesList -> (LInVec (le, re), TBoolVec)
@@ -1189,15 +1253,18 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
              "membership tests a byte key (a signatory hash) against the \
               signatory list (KRD-10); this left side is not a byte value")
   | ECmp (op, left, right, span) ->
-      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~env left in
-      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~env right in
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env left in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env right in
+      let subject_tyname ty =
+        if ty = TDatum && noun <> "datum" then "the " ^ noun else ty_name ty
+      in
       if known_mismatch lty rty then
         refuse code_cmp_types span
           (Printf.sprintf
              "this comparison joins %s with %s; the locked surface compares \
               like units only — Lovelace and PosixTime are units rather than \
               widths, and byte arrays have only bytewise equality (KRD-09)"
-             (ty_name lty) (ty_name rty))
+             (subject_tyname lty) (subject_tyname rty))
       else
         (match op with
         | Eq | Ne -> (
@@ -1244,8 +1311,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             in
             (node, TBool))
   | EAnd (left, right, span) ->
-      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~env left in
-      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~env right in
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env left in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env right in
       if (lty = TBool || lty = TUnknown) && (rty = TBool || rty = TUnknown)
       then (LAnd (le, re), TBool)
       else
@@ -1253,8 +1320,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           "this conjunction composes Booleans; a Boolean vector is not a \
            scalar — reduce it first (KRD-07, KRD-08)"
   | EOr (left, right, span) ->
-      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~env left in
-      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~env right in
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env left in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env right in
       if (lty = TBool || lty = TUnknown) && (rty = TBool || rty = TUnknown)
       then (LOr (le, re), TBool)
       else
@@ -1262,8 +1329,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           "this disjunction composes Booleans; a Boolean vector is not a \
            scalar — reduce it first (KRD-07, KRD-08)"
   | EAdd (left, right, span) ->
-      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~env left in
-      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~env right in
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env left in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env right in
       let addable ty = is_int_family ty || ty = TUnknown in
       if addable lty && addable rty then
         (LAdd (le, re), (if lty = TPosix || rty = TPosix then TPosix else TInt))
@@ -1273,7 +1340,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
            CU-039 waitTime+lockTime fence); these operands are not integer \
            widths"
   | EReduce (rop, operand, span) ->
-      let (oe, oty) = check_expr ~ctor_name ~ctor_fields ~env operand in
+      let (oe, oty) = check_expr ~ctor_name ~ctor_fields ~noun ~env operand in
       (* Fuse through bound vectors transitively (see check_expr's env law
          above): an alias chain (`b:a; +/b`) follows every LName link to the
          underlying LInVec.  Every chain link materializes nothing (CBind
@@ -1328,6 +1395,7 @@ type checked_stmt =
   | CBind of string * lexpr * ty
 
 type checked_program = {
+  cp_kind : kind;            (* the purpose the combinator fixed *)
   cp_declared : string;      (* "Module.Type" as the artifact spells it *)
   cp_tag : int;
   cp_arity : int;
@@ -1400,15 +1468,22 @@ let check_program (prog : program) : checked_program =
   (match prog.pcombinators with
    | [] ->
        refuse code_module_form eof_span
-         "the locked module form applies the spendingValidator combinator \
-          (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; — \
-          this artifact applies none"
+         "the locked module form applies a purpose combinator (KRD-03): \
+          name:PlutusV3.spendingValidator[Module.Type; policy]; or \
+          name:PlutusV3.rewardingValidator[Module.Type; policy]; — this \
+          artifact applies none"
    | [ _ ] -> ()
    | second :: _ ->
        refuse code_export second.cspan
-         "exactly one entry is selected: this artifact applies \
-          spendingValidator more than once (KRD-05)");
+         (Printf.sprintf
+            "exactly one entry is selected: this artifact applies a purpose \
+             combinator more than once (%s and %s) (KRD-05)"
+            (kind_name (List.hd prog.pcombinators).ckind)
+            (kind_name second.ckind)));
   let combinator = List.hd prog.pcombinators in
+  let kind = combinator.ckind in
+  let noun = kind_noun kind in
+  let combinator_name = kind_name kind in
   let (module_name, module_span) = combinator.cmodule in
   let (type_name, type_span) = combinator.ctype in
   let schema =
@@ -1417,9 +1492,10 @@ let check_program (prog : program) : checked_program =
     | None ->
         refuse code_import module_span
           (Printf.sprintf
-             "spendingValidator's datum module %s is not imported by this \
+             "%s's datum module %s is not imported by this \
               artifact's imports: line (KRD-03: import the datum module; \
-              KRD-14: datum types come from imported modules)" module_name)
+              KRD-14: datum types come from imported modules)"
+             combinator_name module_name)
   in
   let ctor =
     match
@@ -1451,14 +1527,16 @@ let check_program (prog : program) : checked_program =
     | None ->
         refuse code_combinator policy_span
           (Printf.sprintf
-             "spendingValidator's policy `%s` is not a lambda defined in \
-              this artifact (KRD-03: a named pure policy lambda)" policy_name)
+             "%s's policy `%s` is not a lambda defined in \
+              this artifact (KRD-03: a named pure policy lambda)"
+             combinator_name policy_name)
   in
   if List.length policy.lparams <> 2 then
     refuse code_combinator policy.lspan
       (Printf.sprintf
-         "the policy lambda takes exactly [tx;datum] — [TxInfo; %s] -> Bool \
+         "the policy lambda takes exactly [tx;%s] — [TxInfo; %s] -> Bool \
           (KRD-03/KRD-04); this lambda takes %d parameters"
+         (if kind = KSpending then "datum" else "cred")
          ctor.FD.cname (List.length policy.lparams));
   (* Helper lambdas: structural records (closed names), no type discipline. *)
   List.iter
@@ -1467,6 +1545,10 @@ let check_program (prog : program) : checked_program =
     prog.plambdas;
   let ctor_fields = ctor.FD.cfields in
   let ctor_name = ctor.FD.cname in
+  (* The checked second parameter's rendering in type-naming refusals. *)
+  let subject_tyname ty =
+    if ty = TDatum && noun <> "datum" then "the " ^ noun else ty_name ty
+  in
   let base_env =
     match policy.lparams with
     | [ tx_param; datum_param ] ->
@@ -1483,7 +1565,7 @@ let check_program (prog : program) : checked_program =
       (fun (acc, env) (stmt, span) ->
         match stmt with
         | SRequire (message, cond, kw_span) ->
-            let (ce, cty) = check_expr ~ctor_name ~ctor_fields ~env cond in
+            let (ce, cty) = check_expr ~ctor_name ~ctor_fields ~noun ~env cond in
             (match cty with
              | TBool -> ()
              | TBoolVec ->
@@ -1496,10 +1578,10 @@ let check_program (prog : program) : checked_program =
                    (Printf.sprintf
                       "require takes one scalar Boolean (KRD-07); this \
                        condition is %s"
-                      (ty_name other)));
+                      (subject_tyname other)));
             (CRequire (message, ce, span) :: acc, env)
         | SBind (name, value, _) ->
-            let (ve, vty) = check_expr ~ctor_name ~ctor_fields ~env value in
+            let (ve, vty) = check_expr ~ctor_name ~ctor_fields ~noun ~env value in
             (CBind (name, ve, vty) :: acc, (name, vty, ve) :: env))
       ([], env) body
   in
@@ -1510,7 +1592,7 @@ let check_program (prog : program) : checked_program =
     match policy.lfinal with
     | Some (final_expr, final_span) ->
         let (fe, fty) =
-          check_expr ~ctor_name ~ctor_fields ~env:body_env final_expr
+          check_expr ~ctor_name ~ctor_fields ~noun ~env:body_env final_expr
         in
         (match fty with
          | TBool -> ()
@@ -1525,7 +1607,7 @@ let check_program (prog : program) : checked_program =
                   "the policy's result must be a scalar Boolean (KRD-04: \
                    the adapter statically rejects a policy function with a \
                    non-Boolean result); this result is %s"
-                  (ty_name other)));
+                  (subject_tyname other)));
         Some fe
     | None -> (
         (* A trailing binding is the value (q's statement-value rule). *)
@@ -1542,7 +1624,7 @@ let check_program (prog : program) : checked_program =
                    (Printf.sprintf
                       "the policy's trailing binding must be a scalar \
                        Boolean (KRD-04); this binding is %s"
-                      (ty_name other)));
+                      (subject_tyname other)));
             Some ve
         | _ ->
             refuse code_bool_result policy.lspan
@@ -1569,9 +1651,9 @@ let check_program (prog : program) : checked_program =
   if value_name <> combinator.cbind then
     refuse code_export export.espan
       (Printf.sprintf
-         "the registered value must be the spendingValidator binding `%s` \
+         "the registered value must be the %s binding `%s` \
           (KRD-05: entry selection is explicit); this registration names `%s`"
-         combinator.cbind value_name);
+         combinator_name combinator.cbind value_name);
   let sym_resolves =
     List.exists (fun (l : lambda) -> l.lname = sym_name) prog.plambdas
     || sym_name = combinator.cbind
@@ -1581,7 +1663,8 @@ let check_program (prog : program) : checked_program =
       (Printf.sprintf
          "the export symbol `%s` names no binding in this artifact (KRD-05)"
          sym_name);
-  { cp_declared = Printf.sprintf "%s.%s" module_name type_name;
+  { cp_kind = kind;
+    cp_declared = Printf.sprintf "%s.%s" module_name type_name;
     cp_tag = ctor.FD.ctag;
     cp_arity = List.length ctor.FD.cfields;
     cp_stmts = stmts;
@@ -2337,23 +2420,101 @@ let decode_datum ~(declared_tag : int) ~(declared_arity : int)
     H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair
       (H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag spending_check))
 
-(** The whole exported policy: ScriptContext decode → spending ScriptInfo →
-    required-Just datum of the declared type → the policy statements → the
-    Boolean→Unit boundary. *)
+(** The rewarding combinator's credential decode (the X-R lane): ScriptInfo
+    must be the rewarding shape (Constr 2 [Credential]) and the credential
+    (field 0) must match the DATUM-DECLARED record — the declared Constr tag
+    and exact arity the combinator fixes ("the combinator fixes datum
+    type", mirrored for the reward credential).  A wrong-purpose or
+    malformed shape = fail-closed located CEK error; the boundary never
+    fabricates identity (FAM-2).  Same continuation discipline as
+    [decode_datum]. *)
+let decode_credential ~(declared_tag : int) ~(declared_arity : int)
+    ~(declared_spelling : string) ~(scriptinfo : C.var)
+    ~(body : flds:C.var -> C.term) : C.term =
+  let wrong_type_message =
+    Printf.sprintf
+      "karda rewardingValidator: the reward credential does not have the \
+       declared record %s (expected Constr tag %d with exactly %d fields) — \
+       the combinator fixes credential type"
+      declared_spelling declared_tag declared_arity
+  in
+  let rewarding_shape_message =
+    "karda rewardingValidator: the ScriptInfo is not the rewarding shape \
+     (Constr 2 [Credential]) — the combinator fixes the purpose at its \
+     call site"
+  in
+  let k_body = H.fresh_cont "lk_k_body" in
+  let c_flds = H.fresh_var "lk_c_flds" in
+  let c_pair = H.fresh_var "lk_c_pair" in
+  let c_tag = H.fresh_var "lk_c_tag" in
+  let tag_ok = H.fresh_var "lk_c_tag_ok" in
+  let k_tag = H.fresh_cont "lk_k_tag" in
+  let credential = H.fresh_var "lk_credential" in
+  let si_pair = H.fresh_var "lk_si_pair" in
+  let si_tag = H.fresh_var "lk_si_tag" in
+  let is_rewarding = H.fresh_var "lk_si_reward" in
+  let k_reward = H.fresh_cont "lk_k_reward" in
+  let si_fields = H.fresh_var "lk_si_fields" in
+  (* Credential tag + exact arity, then jump to the policy body. *)
+  let credential_check =
+    H.bind_primop C.PUnConstrData [ C.TVar credential ] c_pair
+      (H.bind_primop C.PFstPair [ C.TVar c_pair ] c_tag
+         (C.TLetCont (k_tag, [ tag_ok ],
+             C.TIf (C.TVar tag_ok,
+               H.bind_primop C.PSndPair [ C.TVar c_pair ] c_flds
+                 (H.validate_exact_list ~from_var:c_flds
+                    ~expected:declared_arity ~reject:wrong_type_message
+                    (C.TContApp (k_body, [ C.TVar c_flds ]))),
+               C.TError wrong_type_message),
+             C.TPrimApp
+               ( C.PEq,
+                 [ C.TVar c_tag; C.TValue (C.VInt declared_tag) ],
+                 k_tag ))))
+  in
+  let rewarding_check =
+    C.TLetCont (k_reward, [ is_rewarding ],
+      C.TIf (C.TVar is_rewarding,
+        H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
+          (H.access_field_at si_fields P.ScriptInfo.Rewarding.credential_idx
+             credential credential_check),
+        C.TError rewarding_shape_message),
+      C.TPrimApp
+        ( C.PEq,
+          [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.rewarding_tag) ],
+          k_reward ))
+  in
+  C.TLetCont (k_body, [ c_flds ], body ~flds:c_flds,
+    H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair
+      (H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag rewarding_check))
+
+(** The whole exported policy: ScriptContext decode → the purpose shape the
+    combinator fixed (spending: Constr 1 + required-Just datum of the
+    declared type; rewarding: Constr 2 [Credential] with the declared
+    record's tag + arity) → the policy statements → the Boolean→Unit
+    boundary. *)
 let build_policy ~(path : string) ~(source : string) (checked : checked_program)
     : Compile.compile_outcome =
   let stmts = checked.cp_stmts in
   let final = checked.cp_final in
   let declared = checked.cp_declared in
+  let combinator_name = kind_name checked.cp_kind in
   let policy_false_message =
     Printf.sprintf
-      "karda spendingValidator: the policy returned 0b (%s policy — the \
-       Boolean-to-Unit conversion is combinator boundary work)" declared
+      "karda %s: the policy returned 0b (%s policy — the \
+       Boolean-to-Unit conversion is combinator boundary work)"
+      combinator_name declared
   in
   let body ~(txinfo : C.var) ~(scriptinfo : C.var) : C.term =
-    decode_datum ~declared_tag:checked.cp_tag
-      ~declared_arity:checked.cp_arity ~declared_spelling:declared ~scriptinfo
-      ~body:(fun ~flds ->
+    let decode =
+      match checked.cp_kind with
+      | KSpending -> decode_datum ~declared_tag:checked.cp_tag
+            ~declared_arity:checked.cp_arity ~declared_spelling:declared
+            ~scriptinfo
+      | KRewarding -> decode_credential ~declared_tag:checked.cp_tag
+            ~declared_arity:checked.cp_arity ~declared_spelling:declared
+            ~scriptinfo
+    in
+    decode ~body:(fun ~flds ->
         emit_stmts ~path ~env:[] ~datum_flds:flds ~txinfo stmts final
           ~k_result:(fun result ->
             C.TIf (C.TVar result,
@@ -2361,8 +2522,18 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
               C.TError policy_false_message)))
   in
   let cps_program =
-    Cps_builder.program ~name:"karda-locked-surface" ~params:[ "ctx" ]
+    let program_name =
+      match checked.cp_kind with
+      | KSpending -> "karda-locked-surface"
+      | KRewarding -> "karda-locked-rewarding"
+    in
+    Cps_builder.program ~name:program_name ~params:[ "ctx" ]
       ~body:(bind_context ~path ~body) ()
+  in
+  let backend_purpose =
+    match checked.cp_kind with
+    | KSpending -> Cabol_kernel.Script_context.Spending
+    | KRewarding -> Cabol_kernel.Script_context.Rewarding
   in
   let input : Backend_input.t =
     { Backend_input.program = cps_program;
@@ -2370,7 +2541,7 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
       field_strategy = Backend_input.No_fields;
       language_id = "karda";
       language_version = "0.0.0";
-      purpose = Some Cabol_kernel.Script_context.Spending;
+      purpose = Some backend_purpose;
       source_map_locs = None }
   in
   let config =
