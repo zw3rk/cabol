@@ -1,0 +1,78 @@
+{
+  "format": "cabol-midnight-public-runtime-capability",
+  "version": 1,
+  "status": "pass-api-schema-only",
+  "sourceHead": "4af9add51ad81c250b2eb352e0fdb3a6b9322a71",
+  "authorSourcePin": "60de825a9093c6fd8c0abd32d288f3f622f9f35b",
+  "publicPins": {
+    "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs": "4c60294438efb30de80686ff1b94be951b01527ec5b7d6670915b8867da492ce",
+    "scripts/test/midnight_wallet_allocation_metrics.mjs": "d0a36d3838ac2d098be266dde2ae99c27d0bc9121f5e8c63902a2ed46fe4b3df"
+  },
+  "grantSha256": "9dae0cdc368af0eb4587b996ebee5843841fafe87edeb6e790235f3d63282945",
+  "startedUtc": "2026-10-04T04:56:12.991542+00:00",
+  "fiveMinuteLoadAtStart": 17.6953125,
+  "fiveMinuteLoadAtEnd": 17.6953125,
+  "identity": {
+    "node": "v24.1.0",
+    "v8": "13.6.233.10-node.16",
+    "executable": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+  },
+  "runs": [
+    {
+      "phase": "terminal-before-parse",
+      "run": "identity",
+      "exitCode": 0,
+      "controllerFailure": null,
+      "seconds": 0.516778,
+      "ownedPid": 64524,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true
+    },
+    {
+      "phase": "terminal-before-parse",
+      "run": "capability",
+      "exitCode": 0,
+      "controllerFailure": null,
+      "seconds": 0.512257,
+      "ownedPid": 64568,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true
+    }
+  ],
+  "counts": {
+    "tests": 2,
+    "pass": 2,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "numericObservation": {
+    "apiSupported": true,
+    "numericSchemaCompatible": true,
+    "sampleEntries": 21,
+    "nonemptySamplingObserved": true,
+    "samplingObservationInconclusive": false,
+    "providerLossKnown": false,
+    "gcAtCollectionPossible": true
+  },
+  "publicFiles": {
+    "identity.stdout": {
+      "bytes": 127,
+      "sha256": "bd1394191bbb53f3756566d660daea837d28058d105f3b4f34f30c19834718dc"
+    },
+    "identity.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "capability.stdout": {
+      "bytes": 746,
+      "sha256": "663c9baf94573676c01c185f3171675a90ac34891f03f876e65efafa7f3ca6b1"
+    },
+    "capability.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "scope": "PUBLIC synthetic actual Node/V8 identity, native callback API and numeric reducer schema only. No coverage/GC semantics/hidden loss/hard total memory/20s lifecycle/SDK/overhead/live integration/privacy/readiness/root-cause/improvement qualification."
+}
