@@ -1,0 +1,202 @@
+{
+  "format": "cabol-midnight-independent-retry-and-composition-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "writtenAtUtc": "2026-10-04T06:05:10.576955+00:00",
+  "verdict": "ACCEPT",
+  "verdictScope": "Static acceptance of the one-line new-guard Dune correction, the unreleased public retry driver, and the pinned isolated composition tree. No build, test, link, numerical oracle, speedup, installed binary, final-source gate or original-checkout integration is qualified. This report is not an execution grant.",
+  "reviewer": {
+    "agent": "/root/review_digestif_provider_retry_and_composition",
+    "independent": true,
+    "authorOfSourceDriverOrComposition": false,
+    "freshContext": true,
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh"
+    },
+    "provenance": "Requested model and effort supplied by the controller. Independent backend attestation is unavailable; actual provider identity is not asserted beyond the request.",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "scope": {
+    "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "authorWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+    "compositionWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-RETRY-AND-COMPOSITION-1.json"
+    ],
+    "instructions": "Read controller AGENTS.md and CLAUDE.md; they have identical contents. Checked CONTEXT.md along the report path: none. Committed controller/composition inventories contain no deeper applicable AGENTS.md, CLAUDE.md or CONTEXT.md. Read the two pinned prior reviews below. Broader campaign history and accepted implementations were not reopened.",
+    "method": "Committed object/path/mode/blob comparison from the controller repository; selected public Dune/source-wrapper/cleanup text; public stopped-result metadata; and static text inspection of the exact retry driver. Three-way merge-file output was held in memory. Only this new JSON report is written and committed.",
+    "exclusions": [
+      "No build, test, Dune invocation, Nix, compiler or application execution",
+      "No SDK, wallet, profiler, proof, network or live gate",
+      "No private, untracked, raw original, cache or ambient configuration content",
+      "No original-workingtree HEAD/status/index recapture or source/index/branch mutation",
+      "No baseline overlay update or retry-driver execution",
+      "No production, FE, existing assertion, fixture, crypto or dependency edits",
+      "No nested agent, fallback dispatch or push"
+    ]
+  },
+  "blockingFindings": [],
+  "pins": {
+    "providerBase": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "initialProviderSource": "2215b8144cbfed9a8600eb9616875092edacfc29",
+    "initialProviderReview": "2ab2aeaa392adb1d5831a11c0213ebf5fcc8855e",
+    "firstAttemptStopResult": "5ed8ae22ffd6d43f8914d34f2b9eeb4818a99bb4",
+    "retryProviderSource": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "overlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
+    "capturedOriginalBase": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "selectedOriginal": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+    "selectedController": "2a3683642562c1650248946ed99a64cf3109045c",
+    "composition": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae"
+  },
+  "providerRetry": {
+    "verdict": "ACCEPT",
+    "delta": "Commit 603a68c2 changes only test/midnight_product/digest_provider/dune, adding (modes byte exe). Across initial2215 to retry603a, this is the sole change under src/test/scripts and root build/package inputs; intervening review and stopped-result records are documentation. The declaration requests both the bytecode target and the ordinary executable mode. Actual target resolution and linking remain unexecuted by this reviewer.",
+    "duneBlobBefore": "63e9dc54a9cb8e00b166a3c0947df265b59f2120",
+    "duneBlobAfter": "eee3bd3dc9824ce4f58b7ca170c1d44f756847c2",
+    "retainedBlobs": {
+      "src/common/dune": "bfb29fa66a0ba7b5275ead0aa1cf5b6bfbea3b39",
+      "src/common/sha256.ml": "e812a196e3ee38d341764d627b78479374fd8979",
+      "src/common/sha256.mli": "dc326ded1db730766087ee74d862c8a2064bf3ac",
+      "test/midnight_product/digest_provider/test_digest_provider.ml": "db6e051e5a4a76cff3ce33ef6d5662472c41cd1e",
+      "test/test_sha256.ml": "a5d2bb1c9bc049c12484d3c00510713dde189649",
+      "scripts/test/midnight_ocaml_env.sh": "daec4f26394c7a4d8752f0ddada671d0fa13c513",
+      "scripts/test/midnight_product_acceptance.py": "942eb82d85a7ff278616dcdc47db95fcafdac0ad"
+    },
+    "retainedGuardScope": {
+      "basis": "Carry the initial independent static review scope by exact ML/source blob identity. No numerical oracle was recomputed and no accepted guard code was edited or requalified at runtime.",
+      "apis": [
+        "hex_string",
+        "hex_bytes",
+        "sha256_bytes",
+        "sha3_256_bytes",
+        "keccak_256_bytes",
+        "blake2b_256_bytes",
+        "blake2b_224_bytes"
+      ],
+      "controls": "Known answers, wrong digest, altered input, raw result length, lowercase hex, buffer preservation, SHA block/padding boundaries, parameterized BLAKE2b lengths and SHA3/Keccak distinction remain unchanged.",
+      "files": "Backend string/semantic and file SHA guards remain byte-identical: public fixtures, empty regular file, missing path, directory, FIFO, dangling symlink, ENOTDIR, mutated file, exact serialized status fields and cleanup. These remain characterization source, not observed passes.",
+      "consumerScope": "The existing digestif.c selection affects the shared common closure and all seven APIs. The retry does not narrow it to Midnight or introduce a new crypto implementation. Legacy MD5 wrappers and status labels are unchanged."
+    },
+    "firstAttempt": {
+      "evidence": "Committed H-digestif-native-provider-execution-result.json at 5ed8ae22, read as public result metadata. Historical raw logs were not reopened.",
+      "status": "STOPPED_MISSING_BYTECODE_TARGET",
+      "exitCode": 1,
+      "ownedPgid": 26839,
+      "diagnostic": "Error: Don't know how to build test/midnight_product/digest_provider/test_digest_provider.bc",
+      "cleanup": "The committed result records driver-owned group absence and independent killpg-zero absence before log parsing and again at result write. This reviewer did not re-probe the historical PID or claim fresh process evidence.",
+      "executionExtent": "No observed compilation/link command, native/byte/common SHA guard run, candidate build, production compiler build, benchmark or all21 run. The missing-target STOP does not test digest semantics or the performance hypothesis.",
+      "cacheBoundary": "The first verbose log reported ambient Dune cache configuration. The result correctly makes no no-cache-access claim. Preserve that result and all first-attempt raw evidence verbatim."
+    }
+  },
+  "retryDriver": {
+    "verdict": "ACCEPT",
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/driver.py",
+    "bytes": 9470,
+    "sha256": "761603b78ddea9716d7157ca771c6b8c3c31cebbe7e71ca14c645fa01121e648",
+    "releaseState": {
+      "SOURCE": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "REVIEW": "AWAITING_FRESH_INDEPENDENT_REVIEW",
+      "GRANT": "NOT_RELEASED"
+    },
+    "sourceReviewSeparation": "After the controller-authorized one-line correction, verify_sources line46 requires AUTHOR HEAD == SOURCE, not REVIEW. The fresh controller report commit is separate provenance. Source/test/build-input comparisons and frozen two-file byte checks remain. No report cherry-pick into the author source is required.",
+    "grantBoundary": "The entry point stops before parsing a step or starting work while GRANT is NOT_RELEASED. A later controller release must replace REVIEW with this committed report pin and GRANT with a new explicit release token, retain source603a, and record the final driver identity. REVIEW is provenance rather than an independently validated authorization token. Merely obtaining this ACCEPT does not release any step.",
+    "dune": "Both build forms explicitly use the pinned installed Dune3.18.2 binary, build --no-config --cache=disabled -j 1 --display verbose. The controller supplied installed-option verification; this reviewer inspected the exact argv but did not execute Dune/help or read ambient configuration/cache. Successful native/byte foreign-stub resolution and production linking remain pending.",
+    "publicEnvironment": "Each process starts /bin/bash -p scripts/test/midnight_ocaml_env.sh. The unchanged wrapper uses env -i with the public compiler variables, constrained Nix role markers and OUNIT_RUNNER=sequential. Native, bytecode and existing SHA executables run directly after separately admitted builds.",
+    "admission": "A five-minute load sample (os.getloadavg()[1]) must be below40 before metadata work and is sampled again immediately before build/run log creation. A high sample returns75 with no new gate process/log. Controller must also serialize these gates against other heavyweight work; the driver is not a global scheduler lock.",
+    "bounds": {
+      "buildAndCompiler": {
+        "commandSeconds": 600,
+        "killAfterSeconds": 30,
+        "controllerSeconds": 640
+      },
+      "directTest": {
+        "commandSeconds": 120,
+        "killAfterSeconds": 10,
+        "controllerSeconds": 140
+      },
+      "startup": "The monotonic controller bound starts before Popen and covers the public wrapper plus command. No unbounded nix develop startup is in the argv. On interruption/deadline the accepted owned-process helper terminates only the recorded child/group and checks its absence; its bounded cleanup grace follows the deadline."
+    },
+    "metadataAndCleanup": "Each gate creates exclusive mode0600 stdout/stderr and started/terminal records. It starts a new owned session, records PID/PGID, handles SIGTERM/SIGINT through the accepted termination guard, calls stop_owned_process, records terminal status, and returns failure unless exit0, no controller exception and owned group absent. It never parses gate logs. Controller must independently check the exact owned group is absent before log parsing or output/binary hashing.",
+    "continuation": "Only one named step runs per invocation. Prior second-directory started records need successful terminal records and independently absent recorded groups before the next step; any failure stops continuation. The first-directory STOP is outside this scan and must remain separately accounted for from the committed first-attempt cleanup evidence. Step order and a new controller release after any failure remain controller responsibilities.",
+    "overlay": "The overlay step first verifies both exact old2215 file bytes and rejects symlinks, then opens only the two known paths with O_NOFOLLOW, rechecks the previous bytes before each write, writes the frozen603a bytes, fsyncs, and verifies both results. It retains baseline HEAD66, clean tracked files and the original provider. A new exclusive overlay record contains old/new source pins and file hashes. No first-directory evidence is overwritten. An interrupted partial update fails subsequent exact-old verification and needs controller disposition; it must not be silently retried.",
+    "notRun": true
+  },
+  "composition": {
+    "verdict": "ACCEPT",
+    "commit": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae",
+    "tree": "d6bae83176e7c7b588bda8b0859c1ad2c8e95d3b",
+    "parents": [
+      "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+      "2a3683642562c1650248946ed99a64cf3109045c"
+    ],
+    "mergeBase": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "pathEvidence": {
+      "originalChangedCount": 462,
+      "controllerChangedCount": 515,
+      "overlap": [
+        "test/adabasic/dune"
+      ],
+      "originalOutsideOverlapPreserved": 461,
+      "controllerOutsideOverlapPreserved": 514,
+      "originalOutsideOverlapMismatches": [],
+      "controllerOutsideOverlapMismatches": [],
+      "unexpectedFinalMetadata": [],
+      "comparison": "Compared every recursive committed path, file mode, object type and object ID against the expected union, including deletions. No original or controller changed object outside the one overlap differs. Content-addressed equality preserves historical raw evidence bytes and whitespace without reading that evidence.",
+      "originalChangedSortedNewlinePathSha256": "34e0b6192e99601bbe26f399ec0fb2ecb3bec62c7a21c0bb0333804b65670e67",
+      "controllerChangedSortedNewlinePathSha256": "efa03a05c3a98ed6d3d157eed8cee0ec5e2761744a33ac4b823a3c7a9a7282f8"
+    },
+    "registration": {
+      "baseBlob": "3f367137115129f44cb9302fb2777ce58433b766",
+      "originalBlob": "9d59f6a2c1cbe7389804d00081401b5fc0cea717",
+      "controllerBlob": "3e4052a7920992ecaa6aa80e1e4184934b70a314",
+      "resolvedBlob": "4d93faf9ea4c89ceb2f040953ed47400f4b9dd63",
+      "resolvedBytes": 31779,
+      "resolvedSha256": "cfec2c8a788323f2af586133cf1821a7a8698a951d27259da639ce36b70ac267",
+      "reproduction": "Read-only git merge-file --stdout --object-id of controller/base/original blobs returns1 with exactly one comment-only conflict. Removing only its three conflict-marker lines while retaining both sides yields the exact resolved file bytes. No stanza, action, dependency or assertion changes were introduced by resolution.",
+      "retention": "All automatic three-way stanzas remain, including controller historical restorations and I-A/D-A/V-A/R-A registrations plus original T-A/M-A additions. Original R-A/T-A header comments remain; the additional existing R-A comment is harmless comment text. No comment cleanup is required for static acceptance.",
+      "sourceResolutionDiffCheck": "git diff --check 2a3683642562c1650248946ed99a64cf3109045c 8a1a5fc611bee6264cdc7af05a31e770bbe40fae -- test/adabasic/dune: exit0. Historical raw evidence was deliberately not whitespace-normalized."
+    },
+    "originalWork": "All original post-b5 source, FE tests/assertions, shared CPS/datum-library work and reports outside the overlap are byte-exact by blob identity. This is preservation evidence only, not a new semantic review of those changes.",
+    "runtime": "No runtime/midnight path, mode or object change from the selected controller to composition. Existing vi0 evidence keeps its prior scope; this audit adds no runtime qualification or repeat requirement.",
+    "providerBoundary": "Composition still has src/common/dune blob451d9f46d50426ac40e1772362aacee6bddb6397, matching the original provider baseline. The optional provider603a has not been included. Its separate driver source cannot qualify the later composed compiler. Freeze any accepted provider inclusion before the already-pending final compiler gates.",
+    "pending": "Actual composition registration/build/link checks, test/family_datums module ownership and new datum tests, final compiler source/native/offline/SDK/replay gates, and original-checkout integration remain unverified and separately governed. No original-worktree metadata was recaptured."
+  },
+  "checksPerformed": [
+    {
+      "command": "git show --format=fuller 603a68c2a0988eb90ebcb56568fd1f6f8dab0491; git diff --name-status 2215b8144cbfed9a8600eb9616875092edacfc29 603a68c2a0988eb90ebcb56568fd1f6f8dab0491 -- src test scripts Makefile flake.nix flake.lock dune-project cabol.opam",
+      "outcome": "One source/config change: new guard Dune modes line; retained blobs compared explicitly."
+    },
+    {
+      "command": "git diff --check 2215b8144cbfed9a8600eb9616875092edacfc29 603a68c2a0988eb90ebcb56568fd1f6f8dab0491 -- test/midnight_product/digest_provider/dune",
+      "outcome": "exit0"
+    },
+    {
+      "command": "Static text read and hashlib.sha256 of exact source-free retry driver; git show of pinned public wrapper and AST text extraction of the accepted cleanup functions",
+      "outcome": "No driver/helper import or invocation. Final inspected driver hash recorded above after the author notified the one-line source-pin correction."
+    },
+    {
+      "command": "git show -s --format=%P; git merge-base; git ls-tree -r -z on captured base, selected original, selected controller and composition; in-memory object/mode/path comparison",
+      "outcome": "Exact two parents and b5 merge base; all975 nonoverlap changes preserved, no unexpected metadata."
+    },
+    {
+      "command": "git merge-file --stdout --object-id 3e4052a7920992ecaa6aa80e1e4184934b70a314 3f367137115129f44cb9302fb2777ce58433b766 9d59f6a2c1cbe7389804d00081401b5fc0cea717",
+      "outcome": "exit1, one comment-only conflict; removing conflict markers reproduces resolved Dune exactly in memory."
+    }
+  ],
+  "smallestNextActions": [
+    "Controller records this report commit and an explicit new release for the exact second driver/source pin; preserve first-attempt evidence. Admit and serialize each step with fresh five-minute load below40, checking independent owned-group absence before log parsing.",
+    "Run only the separately authorized frozen-baseline/candidate guards and links in their released order. Record actual native and bytecode provider/stub link evidence and production link evidence. Stop on failure; do not infer a pass from this static review.",
+    "After the provider decision, freeze the final composed compiler source and run the existing smallest registration, datum ownership/link and remaining compiler gates under their separate grants. Retain vi0 runtime scope and the unchanged all21/900 requirement."
+  ],
+  "notQualified": [
+    "Any digest guard pass or independent numerical vector verification",
+    "Native/bytecode linking, foreign stubs or installation compatibility",
+    "Production compiler binary or final composed compiler build",
+    "Artifact identity, matched performance, speedup or all21 success",
+    "Final datum-test ownership or original FE semantics",
+    "SDK/proof/devnet/preprod behavior, mainnet, readiness or full campaign completion",
+    "Permission to execute, push or update the original checkout"
+  ]
+}
