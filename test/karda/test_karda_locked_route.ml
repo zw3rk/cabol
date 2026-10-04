@@ -22,12 +22,19 @@
        non-Boolean policy results, cross-unit comparisons, unresolved
        imports, user-lambda calls, missing/mismatched registrations);
    (d) value-level semantics — compiled residuals evaluated (BE-009 CEK)
-       on concrete teaching ScriptContexts carrying a REAL spending
-       ScriptInfo with a required-Just VestingDatum: the accept/reject
-       matrix (signer in/out, validity boundary ticks with closed and open
-       lower bounds, strict-vs-inclusive fence discrimination, datum
-       absent / wrong tag / wrong arity fail-closed, the Boolean-to-Unit
-       boundary, and the 2-of-3 threshold count);
+	       on concrete teaching ScriptContexts carrying a REAL spending
+	       ScriptInfo with a required-Just VestingDatum: the accept/reject
+	       matrix (signer in/out, validity boundary ticks with closed and open
+	       lower bounds, strict-vs-inclusive fence discrimination, datum
+	       absent / wrong tag / wrong arity fail-closed, the Boolean-to-Unit
+	       boundary, and the 2-of-3 threshold count);
+   (f) round-2 revise — the review dossier's three fixes, each at the
+       value level or with its located span: a bound integer-family datum
+       field keeps its UnIData decode (accept AND reject on the compared
+       VALUE, through alias chains too); Boolean × unchecked-field
+       equality refuses located (KARD-E2823) instead of the internal
+       emit_as_int crash; a doubly-aliased membership vector fuses
+       transitively into the count walk and evaluates as the threshold;
    (e) pre-lock regression — every FC00–FC07 canonical karda example still
        compiles with artifacts through the same route (the ownership gate
        never reroutes them: none carries a locked spelling).
@@ -444,6 +451,18 @@ let test_diag_cross_unit_comparison _ =
        ~body:"  require[\"x\";datum`deadline>=datum`beneficiary];\n  1b\n"
        ())
 
+let test_diag_bool_datum_field_equality _ =
+  (* round-2 (review MINOR): equality between a Boolean and an unchecked
+     datum field (T_bool/T_data/T_value — no pinned Boolean wire encoding)
+     refuses LOCATED instead of the internal "emit_as_int on a non-integer
+     operand" crash (KRD-09: the locked surface compares like units only) *)
+  assert_refusal_at ~label:"diag-bool-field-eq" ~code:"KARD-E2823" ~line:4
+    (locked_source
+       ~imports:"imports:`PlutusV3`ReferenceNftDatumV1;"
+       ~combinator:
+         "compiledValidator:PlutusV3.spendingValidator[\n  ReferenceNftDatumV1.ReferenceNftDatum;\n  claimLogic\n ];"
+       ~body:"  require[\"sealed\";datum`isSealed=1b];\n  1b\n" ())
+
 let test_diag_unknown_module _ =
   assert_refusal_at ~label:"diag-module" ~code:"KARD-E2810" ~line:2
     (locked_source ~imports:"imports:`PlutusV3`NoSuchModuleV1;" ())
@@ -675,6 +694,83 @@ let test_eval_threshold_count _ =
   assert_reject ~label:(label ^ "-0-of-3") arts (ctx ~min:1 ~signers:[])
 
 (* ------------------------------------------------------------------ *)
+(* (f) Round-2 revise — the review dossier's fixes, value-level         *)
+(* ------------------------------------------------------------------ *)
+
+let test_eval_bound_datum_field_decodes _ =
+  (* round-2 (review BLOCKING): an integer-family datum field bound to a
+     name keeps its UnIData decode — the binding's repr is RData (the raw
+     Data cell access_field_at materializes) and emit_as_int decodes RData
+     names at the use.  Before the fix this residual fed raw Data into
+     lessThanEqualsInteger and failed on EVERY context while check
+     reported ok (grep unIData = 0 in the emitted UPLC). *)
+  let label = "eval-bound-field" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda")
+         (locked_source
+            ~body:
+              "  d:datum`deadline;\n  require[\"too early\";d>=1000];\n  1b\n"
+            ()))
+  in
+  (* deadline 2000 >= 1000, beneficiary signed: the decoded comparison
+     actually runs (a raw-Data compare fails the CEK instead of accepting) *)
+  assert_accept ~label:(label ^ "-accept") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  (* deadline 999 < 1000: the require fires on the VALUE (a shape-level
+     failure would also reject this arm, so the accept arm above is the
+     discriminating direction) *)
+  assert_reject ~label:(label ^ "-reject") arts
+    (spending_ctx ~datum:(Some (datum_at 999)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  (* the decode survives an alias chain: e:d re-derives RData *)
+  let arts_alias =
+    artifacts_of ~label:(label ^ "-alias")
+      (compile_auto ~path:(label ^ "-alias.karda")
+         (locked_source
+            ~body:
+              "  d:datum`deadline;\n  e:d;\n  require[\"too early\";e>=1000];\n  1b\n"
+            ()))
+  in
+  assert_accept ~label:(label ^ "-alias-accept") arts_alias
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  assert_reject ~label:(label ^ "-alias-reject") arts_alias
+    (spending_ctx ~datum:(Some (datum_at 999)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ())
+
+let test_eval_doubly_aliased_vector_fuses _ =
+  (* round-2 (review MINOR): an alias chain to a membership vector fuses
+     transitively into the reduction — `b:a; count:+/b` lowers as ONE count
+     walk (every chain link materializes nothing, so an unfused link read a
+     never-emitted name and crashed unlocated at emission).  The fused walk
+     must evaluate as the threshold, not merely check. *)
+  let label = "eval-alias-vector" in
+  let src =
+    locked_source
+      ~imports:"imports:`PlutusV3`MultiSigDatumV1;"
+      ~combinator:
+        "compiledValidator:PlutusV3.spendingValidator[\n  MultiSigDatumV1.MultiSigDatum;\n  claimLogic\n ];"
+      ~body:
+        "  a:(datum`signatories) in tx`signatories;\n  b:a;\n  count:+/b;\n  require[\"not enough signatures\";count>=datum`minNumSignatures];\n  1b\n"
+      ()
+  in
+  let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src) in
+  let ms_datum ~min =
+    constr 0 [ dlist (List.map fb [ pkh_a; pkh_b; pkh_c ]); i min ]
+  in
+  let ctx ~min ~(signers : U.data list) =
+    spending_ctx ~datum:(Some (ms_datum ~min)) ~tag_override:None
+      ~signatories:signers ~lower_closed:true (Finite 2000) ()
+  in
+  (* 2 of the datum's three signatories signed, minimum 2: accept *)
+  assert_accept ~label:(label ^ "-2-of-3") arts
+    (ctx ~min:2 ~signers:[ fb pkh_a; fb pkh_b ]);
+  (* 1 of 3: reject *)
+  assert_reject ~label:(label ^ "-1-of-3") arts (ctx ~min:2 ~signers:[ fb pkh_a ])
+
+(* ------------------------------------------------------------------ *)
 (* (e) Pre-lock regression — FC00–FC07 canonical examples              *)
 (* ------------------------------------------------------------------ *)
 
@@ -744,6 +840,7 @@ let () =
              "require-non-boolean" >:: test_diag_require_non_boolean;
              "policy-non-boolean" >:: test_diag_policy_non_boolean;
              "cross-unit-comparison" >:: test_diag_cross_unit_comparison;
+             "bool-datum-field-equality" >:: test_diag_bool_datum_field_equality;
              "unknown-module" >:: test_diag_unknown_module;
              "user-lambda-call" >:: test_diag_user_lambda_call;
              "missing-export" >:: test_diag_missing_export;
@@ -759,5 +856,8 @@ let () =
              "datum-presence-fail-closed" >::
              test_eval_datum_presence_failclosed;
              "boolean-boundary" >:: test_eval_boolean_boundary;
-             "threshold-count" >:: test_eval_threshold_count ];
+             "threshold-count" >:: test_eval_threshold_count;
+             "bound-datum-field-decodes" >:: test_eval_bound_datum_field_decodes;
+             "doubly-aliased-vector-fuses" >::
+             test_eval_doubly_aliased_vector_fuses ];
          "fc00-fc07-regression" >:: test_fc00_fc07_regression ])
