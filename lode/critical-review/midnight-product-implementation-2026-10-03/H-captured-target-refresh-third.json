@@ -1,0 +1,514 @@
+{
+  "format": "cabol-captured-integration-refresh",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "captured merge committed; new paired guards pass; unchanged historical suite has two confirmed failures; proposal unapplied; not integrated or qualified",
+  "provenance": {
+    "controllerBase": "c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af",
+    "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "previousOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "commonAncestor": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-20261004",
+    "branch": "midnight/integration-refresh-third-20261004",
+    "mergeCommit": "a71e680a1de05e74050f7b8712fb0cb0956dc151",
+    "qualificationTransferred": false,
+    "originalWorktreeAccess": "No original working file content, index or HEAD read or mutation. Supplied dirty counts are contextual observations from controller, not re-read by this worker.",
+    "controllerSuppliedOriginalDirtyCounts": {
+      "tracked": 18,
+      "untrackedEntries": 26
+    }
+  },
+  "merge": {
+    "initialOutcome": "content conflict",
+    "conflictPaths": [
+      "test/adabasic/dune"
+    ],
+    "resolution": "Exact c12 Dune bytes plus exact b5 IA comment and complete stanza inserted before existing RA comment. All 76 historical complete stanzas, VA sequential action and RA retained.",
+    "capturedChangedPaths": 198,
+    "compilerSourceChangedPaths": 83,
+    "runtimeChangedPaths": 0,
+    "capturedNonOverlapPathsPreservedByIndexBlobIdentity": 197,
+    "controllerOnlyPathsPreservedByIndexBlobIdentity": 384,
+    "mismatches": [],
+    "onlyOverlap": "test/adabasic/dune",
+    "committedIdentityVerification": {
+      "capturedNonOverlap": 197,
+      "controllerOnly": 384,
+      "mismatches": [],
+      "wholeTreesCompared": true,
+      "sourcePreservation": "All 83 captured source files match captured b5 blob and mode exactly. Existing historical guard files match c12 exactly.",
+      "duneResolutionIdentity": "Entire merged Dune equals entire c12 Dune plus exact captured IA comment and stanza; no other byte changed.",
+      "mergedDune": {
+        "mode": "100644",
+        "blob": "23ac995a70bf368259b7ae3d29316eca7e9cbe76"
+      }
+    }
+  },
+  "sourceScopes": {
+    "adabasic": 13,
+    "backend": 2,
+    "cardalog": 28,
+    "cps": 5,
+    "karda": 17,
+    "parser": 2,
+    "pascard": 16
+  },
+  "capturedSourceIdentities": {
+    "src/adabasic/adabasic_canonical_cli.ml": {
+      "mode": "100644",
+      "blob": "852dfe58de4a66ec8ee4ece9e583484787dba3d2"
+    },
+    "src/adabasic/basic_check_intrinsic.ml": {
+      "mode": "100644",
+      "blob": "b75252f4e633d758b6c9558954de243c9cb72682"
+    },
+    "src/adabasic/basic_core.ml": {
+      "mode": "100644",
+      "blob": "75b7f73874acba5e1f4db3dd35602db8f9f04ee9"
+    },
+    "src/adabasic/basic_core.mli": {
+      "mode": "100644",
+      "blob": "cade411cef2ed94498f1c4719089cafef2bdcc30"
+    },
+    "src/adabasic/basic_core_explain.ml": {
+      "mode": "100644",
+      "blob": "a6e5aa76ecd75f699ca73da49c9f693a14041100"
+    },
+    "src/adabasic/basic_core_residual.ml": {
+      "mode": "100644",
+      "blob": "a5c7cd1a4bc0a4e37d3383197e54bc1998fe7d79"
+    },
+    "src/adabasic/basic_datum_residual.ml": {
+      "mode": "100644",
+      "blob": "120799fc9387fc468487dd016f27dc627576c1d7"
+    },
+    "src/adabasic/basic_eval.ml": {
+      "mode": "100644",
+      "blob": "0c900cf835d283a1675e3e99075d7dafcedc4c27"
+    },
+    "src/adabasic/basic_eval_validation.ml": {
+      "mode": "100644",
+      "blob": "e7b945e7a1bd32770201dbf972999c25a43e737b"
+    },
+    "src/adabasic/basic_function_graph.ml": {
+      "mode": "100644",
+      "blob": "0f4e4ecb3afb6f9d0a1c69090108b41240e85fa9"
+    },
+    "src/adabasic/basic_signer_runtime.ml": {
+      "mode": "100644",
+      "blob": "d532b8cf297fbe8b95fc86ad490c6321a4b46352"
+    },
+    "src/adabasic/basic_value_residual.ml": {
+      "mode": "100644",
+      "blob": "cb92b98c8b36b848fe8038f0953f2a34ac503d42"
+    },
+    "src/adabasic/dune": {
+      "mode": "100644",
+      "blob": "63781b303f644eac97faa753d7a101db4bde10d4"
+    },
+    "src/backend/residual_sc_fragment.ml": {
+      "mode": "100644",
+      "blob": "2c295ce737a702f2f1cb6f0548d94878c59cd9ea"
+    },
+    "src/backend/residual_sc_fragment.mli": {
+      "mode": "100644",
+      "blob": "a17a6fe1a8866fa1a6c13de1668c35d0eb5cad89"
+    },
+    "src/cardalog/bounded_auth_plan.ml": {
+      "mode": "100644",
+      "blob": "e7ac8d9e052e549b81b275eca8d357878fe1ce28"
+    },
+    "src/cardalog/cardalog_tooling.ml": {
+      "mode": "100644",
+      "blob": "0d097dbeb1d297ba6046cc25115fdaf8b2ca26f1"
+    },
+    "src/cardalog/cardano_relations.ml": {
+      "mode": "100644",
+      "blob": "62b1412fa5d71ec7ac3ac319a5fdd3904a172456"
+    },
+    "src/cardalog/cardano_relations.mli": {
+      "mode": "100644",
+      "blob": "cfc6c5207183f2315a41845a500064d548b1f5be"
+    },
+    "src/cardalog/checked.ml": {
+      "mode": "100644",
+      "blob": "ba0147ec7f31179f4381f13768ddf6c0c66c4acb"
+    },
+    "src/cardalog/checked.mli": {
+      "mode": "100644",
+      "blob": "c773f0794244057e406df944dd23bb742f225fd5"
+    },
+    "src/cardalog/constr_redeemer_head.ml": {
+      "mode": "100644",
+      "blob": "6561889e358d2910bb37eafb35f16a5f96e6eb9b"
+    },
+    "src/cardalog/constr_redeemer_head.mli": {
+      "mode": "100644",
+      "blob": "504c2e202f2667fbed786b16b3897c8c16b4b94c"
+    },
+    "src/cardalog/dune": {
+      "mode": "100644",
+      "blob": "365126e18896bc86cd1936bf66b71ef5a979f5c0"
+    },
+    "src/cardalog/fact_catalog.ml": {
+      "mode": "100644",
+      "blob": "dc77b9de7ae400294c272f4a9fcd634ed7da8dc9"
+    },
+    "src/cardalog/family_ports.ml": {
+      "mode": "100644",
+      "blob": "c67babdb8e1ba49efa9d6773805a82697505b382"
+    },
+    "src/cardalog/fc01_live_plan.ml": {
+      "mode": "100644",
+      "blob": "c1f0518cd023c7780b0b668647f220729018395a"
+    },
+    "src/cardalog/fc03_live_plan.ml": {
+      "mode": "100644",
+      "blob": "756bdaf44ab5fe0c8acbc795b4cf2e937881aaaa"
+    },
+    "src/cardalog/fc05_cancel_plan.ml": {
+      "mode": "100644",
+      "blob": "12b762f0494e2de317292e2ecbea3338af8efb91"
+    },
+    "src/cardalog/fc05_claim_plan.ml": {
+      "mode": "100644",
+      "blob": "870c9e0fb3ca684aad270051901fbe882059900e"
+    },
+    "src/cardalog/fc05_dispatch_plan.ml": {
+      "mode": "100644",
+      "blob": "fbf0ac15d024faf09a8c6e78e1a9dd0c62eac632"
+    },
+    "src/cardalog/planner.ml": {
+      "mode": "100644",
+      "blob": "9098cd97237fa142ad2bf4f5645f05e7bde20bcd"
+    },
+    "src/cardalog/planner.mli": {
+      "mode": "100644",
+      "blob": "1c7d98c5eb50031c399b5d710ff1796aa9f8c726"
+    },
+    "src/cardalog/planner_aggregate.ml": {
+      "mode": "100644",
+      "blob": "4f7b682c4945e5b18b2e06b5283b6163ffffaa02"
+    },
+    "src/cardalog/planner_schedule.ml": {
+      "mode": "100644",
+      "blob": "272cc34a44dca2c1426feede41a0640d8e2179c2"
+    },
+    "src/cardalog/planner_types.ml": {
+      "mode": "100644",
+      "blob": "99c811a05b9cadc79f3bcc25151d647262bb6bda"
+    },
+    "src/cardalog/reference_aggregate.ml": {
+      "mode": "100644",
+      "blob": "2e25f25cc2e2e9a40c996443da31df9239b0a31f"
+    },
+    "src/cardalog/reference_executor.ml": {
+      "mode": "100644",
+      "blob": "0e176bc60df6db6b475d1bfead2c31297386a697"
+    },
+    "src/cardalog/reference_executor.mli": {
+      "mode": "100644",
+      "blob": "364ab99276ea631b2b872e5ceff82eae841491cd"
+    },
+    "src/cardalog/reference_runtime.ml": {
+      "mode": "100644",
+      "blob": "8615f78d2321904a8bb534a3ad938557de0601f9"
+    },
+    "src/cardalog/reference_types.ml": {
+      "mode": "100644",
+      "blob": "47b8a344f2bae41e01cf7e4c89d7797e5212431b"
+    },
+    "src/cardalog/syntax.ml": {
+      "mode": "100644",
+      "blob": "ec2ddeee5a7666740c7e418afe1b5d1fd5a32225"
+    },
+    "src/cardalog/syntax.mli": {
+      "mode": "100644",
+      "blob": "2ca6ced782d44e9179e498224a7c6900d3271eed"
+    },
+    "src/cps/transform.ml": {
+      "mode": "100644",
+      "blob": "889770702d3872c82109e2e248f754c8c58ad7d0"
+    },
+    "src/cps/transform_v3_helpers.ml": {
+      "mode": "100644",
+      "blob": "8fd3bad4be048d56775caeb7408b3fb209520436"
+    },
+    "src/cps/transform_v3_helpers.mli": {
+      "mode": "100644",
+      "blob": "e5a6d7ba38964cb8e4761a99c00dd5c85c4fa3a7"
+    },
+    "src/cps/transform_validate.ml": {
+      "mode": "100644",
+      "blob": "0a9840dcec4e938a15b8a8f88c9fe60b442f0bb9"
+    },
+    "src/cps/transform_validate.mli": {
+      "mode": "100644",
+      "blob": "b567d539f99c765253c9a3d05abbd3e8b0f9ec45"
+    },
+    "src/karda/array_ir.ml": {
+      "mode": "100644",
+      "blob": "5f3ee13366eb1183e719dc135e272ef98792ab73"
+    },
+    "src/karda/array_ir.mli": {
+      "mode": "100644",
+      "blob": "561a7e15317c32eb4120d5b697ca8b67133a86e7"
+    },
+    "src/karda/audit_plan.ml": {
+      "mode": "100644",
+      "blob": "256f5216f7217c1699dd20fb966062a1d73e7c84"
+    },
+    "src/karda/compatibility.ml": {
+      "mode": "100644",
+      "blob": "a65586882aa1eb2bd4ac24ecdccddd2b13099afd"
+    },
+    "src/karda/dune": {
+      "mode": "100644",
+      "blob": "2515f263080cea496ad354dc82554b0670e486a6"
+    },
+    "src/karda/family_policy_impl.ml": {
+      "mode": "100644",
+      "blob": "5e9ff519fcd5c34bb1bf82c0471c2fa251fcc17f"
+    },
+    "src/karda/narrowing_impl.ml": {
+      "mode": "100644",
+      "blob": "39c09557a92ad64df6b5a26267630fc2b719472f"
+    },
+    "src/karda/script_argument_impl.ml": {
+      "mode": "100644",
+      "blob": "96433fb59b7a75536729886663b99f8ceb637027"
+    },
+    "src/karda/semantic_specialization.ml": {
+      "mode": "100644",
+      "blob": "91ac0d9879565c818f29b3030aef27ed415b8911"
+    },
+    "src/karda/surface.ml": {
+      "mode": "100644",
+      "blob": "d0d01b1e4fcc1c4e34a02e33bd10e1acce64d7f1"
+    },
+    "src/karda/surface.mli": {
+      "mode": "100644",
+      "blob": "b694f13e8dd9d5fd4dbbcb0f540f00742ac82505"
+    },
+    "src/karda/syntax.ml": {
+      "mode": "100644",
+      "blob": "ef8538fe68c9482b53bd403a3421eed942171eea"
+    },
+    "src/karda/syntax.mli": {
+      "mode": "100644",
+      "blob": "d287b0199c9ec614953e72fb11d26e50625d1f7c"
+    },
+    "src/karda/typed.ml": {
+      "mode": "100644",
+      "blob": "c62563327242d330c2c7f0454448d6e505045dd4"
+    },
+    "src/karda/typed.mli": {
+      "mode": "100644",
+      "blob": "787cc3e37c82c8d4db04337f4544f5288b70c39f"
+    },
+    "src/karda/value_view.ml": {
+      "mode": "100644",
+      "blob": "21b59f1e0cc9910c6b2a9d2fb7c4cd5692caab7e"
+    },
+    "src/karda/value_view.mli": {
+      "mode": "100644",
+      "blob": "bc776ea1dac627205a2cbdb05dddb86ab51963f9"
+    },
+    "src/parser/lexer.mll": {
+      "mode": "100644",
+      "blob": "6be87873a1c2c6a789c9dfd6f4f701e162be8c96"
+    },
+    "src/parser/parser.mly": {
+      "mode": "100644",
+      "blob": "c8aced43361f1c46bf678a04599e8e23fdb36929"
+    },
+    "src/pascard/canonical_v2.ml": {
+      "mode": "100644",
+      "blob": "ffd8ba18c8edb3c9dd7cd5b3fa15594264bef1c4"
+    },
+    "src/pascard/datum_bound_core.ml": {
+      "mode": "100644",
+      "blob": "b0a602660fb93491fff397bdb08118d96ad9fc0a"
+    },
+    "src/pascard/dune": {
+      "mode": "100644",
+      "blob": "555d7939222130acb83cdb8e796c2fd67c8630f2"
+    },
+    "src/pascard/lexer.mll": {
+      "mode": "100644",
+      "blob": "ff23cb52387395bd03427a27e6695f690a967c83"
+    },
+    "src/pascard/parser.mly": {
+      "mode": "100644",
+      "blob": "6dd1a57e660b1760a6c0420a31d81762059dd7ee"
+    },
+    "src/pascard/pascore.ml": {
+      "mode": "100644",
+      "blob": "2e77c8ba1eeb1e5fe5d5b19bbed0e08234918171"
+    },
+    "src/pascard/pascore.mli": {
+      "mode": "100644",
+      "blob": "faa4c40740165dd57ef5dedeb6b523bb374a0777"
+    },
+    "src/pascard/surface_ast.ml": {
+      "mode": "100644",
+      "blob": "d644a95ec7f578e0b3923968182b54de0bd9d5de"
+    },
+    "src/pascard/surface_ast.mli": {
+      "mode": "100644",
+      "blob": "7b2937da3fd8d8fc3f75c829676936961dd618b7"
+    },
+    "src/pascard/surface_bridge.ml": {
+      "mode": "100644",
+      "blob": "68298f0df7f7cabe2f07bb39fd6c76712783214f"
+    },
+    "src/pascard/surface_resolve.ml": {
+      "mode": "100644",
+      "blob": "aeb1f579ba6a263abcaeb251a4d184090c38eaa9"
+    },
+    "src/pascard/v2_teaching.ml": {
+      "mode": "100644",
+      "blob": "f1ba08aea4c83fc0cdddb726e4711fc8e75467a7"
+    },
+    "src/pascard/v2_teaching_core.ml": {
+      "mode": "100644",
+      "blob": "d1396680aa236ac8ffeb329aae41c7e48f599912"
+    },
+    "src/pascard/validity_upper.ml": {
+      "mode": "100644",
+      "blob": "d53179e970ed33de5df1f654152ea7893a1c4811"
+    },
+    "src/pascard/validity_upper.mli": {
+      "mode": "100644",
+      "blob": "ccf603169ba4adb54092fb22fe285ff55aa1bf0a"
+    },
+    "src/pascard/value_predicates.ml": {
+      "mode": "100644",
+      "blob": "95cf1b6338d82b9c532503b6aa391cd216916e05"
+    }
+  },
+  "existingGuardIdentities": {
+    "test/adabasic/test_dune_registration_inventory.py": {
+      "mode": "100644",
+      "blob": "890025994d836cef01814d0ceb295470686f28b4"
+    },
+    "test/adabasic/test_dune_registration_additions.py": {
+      "mode": "100644",
+      "blob": "203cf162cb6088ac9c7e53eae939ecdcc59b63b0"
+    },
+    "test/adabasic/test_dune_registration_quoted_names.py": {
+      "mode": "100644",
+      "blob": "606ee644abbddaa4dab23b513299fca462046ca7"
+    }
+  },
+  "registrationGuards": {
+    "existingMethods": 24,
+    "existingPins": 76,
+    "existingFilesModified": false,
+    "newMethods": 5,
+    "newFile": "test/adabasic/test_dune_registration_capture_merge.py",
+    "newCoverage": [
+      "complete 77-stanza union accepted",
+      "omitted IA rejected",
+      "each of 76 omitted protected stanzas rejected while IA remains intact",
+      "IA modules/libraries/deps mutations rejected",
+      "exact and changed IA duplicate registration rejected, including quoted and escaped forms"
+    ],
+    "proposal": "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+    "proposalApplied": false,
+    "proposalAuthority": "Controller permits proposal only; user approval required before modifying existing test selection.",
+    "proposalEffect": "Select only the original 76 protected stanzas in two historical exhaustive tests. Preserve all old assertions and controls; new guard covers IA.",
+    "capturedIAWholeStanzaTokenSha256": "951fdd544b23a577b4780c9378b9e71a3c0918d775ac783dc3963e527e53f7e5",
+    "existingPinsDigest": "sha256:0e0df12aced8ca664d1c84648fda92f2b4a23092234e63f113841848b19afecf",
+    "confirmedUnchangedSuiteFailures": [
+      "test_exhaustive_protected_deletions_and_exact_duplicates: expects total 76; merged union has 77",
+      "test_dependency_action_and_helper_mutations_remain_rejected: iterates unpinned IA deps mutation; historical 76-pin checker permits unrelated additions"
+    ]
+  },
+  "checks": {
+    "authorChangedPathsGitDiffCheck": "PASS",
+    "fullMergeGitDiffCheck": {
+      "exitCode": 2,
+      "cause": "Inherited captured trailing whitespace only; preserved exact input bytes, no remediation authorized.",
+      "paths": [
+        "lode/language-family/gap-closure-2026-10-03/lanes/RP-REPORT.md:117",
+        "lode/language-family/gap-closure-2026-10-03/lanes/VK-REPORT.md:224",
+        "test/cardalog/test_constr_redeemer_head.ml:438",
+        "test/cardalog/test_value_relations.ml:714"
+      ]
+    },
+    "proposalGitApplyCheck": "PASS; not applied or executed",
+    "scheduler": "Controller granted this single author source-only gate after root heavyweight gate terminated; no reruns.",
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B - (inline unittest wrapper; RED uses exact git show c12:test/adabasic/dune fixture through temporary setUpClass override, restored before GREEN)",
+    "testModules": [
+      "test_dune_registration_capture_merge",
+      "test_dune_registration_inventory",
+      "test_dune_registration_additions",
+      "test_dune_registration_quoted_names"
+    ],
+    "red": {
+      "tests": 1,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "code": 1,
+      "reason": "Exact prior controller Dune lacks IA; complete-union test rejects it."
+    },
+    "newGreen": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "code": 0
+    },
+    "unchangedExistingSuite": {
+      "tests": 24,
+      "passed": 22,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "code": 1,
+      "diagnostics": [
+        "77 != 76",
+        "accepted mutation [(75, 'deps')]"
+      ]
+    },
+    "wrapperExitCode": 0,
+    "wrapperExitMeaning": "All three result tuples matched expected results; this is not an overall passing registration gate.",
+    "elapsedSeconds": 5.958,
+    "pid": 57745,
+    "processGroup": 57742,
+    "terminalVerification": "Both PID and owned process group absent by signal 0 after exec terminal exit."
+  },
+  "freshQualificationRequired": {
+    "execution": "Not run in this work order. Controller owns serialized heavyweight/native scheduling.",
+    "smallestNextSourceGate": "Resolve approved historical test selection, then make test-adabasic-registration-inventory. This snapshot currently has the two documented existing-test failures.",
+    "compilerAndLanguageFamily": "83 changed source files span parser/CPS/residual backend and all four frontend lanes. Rebuild exact merge source under controller timeout and single-job scheduling; rerun focused parser/CPS/backend and affected language-family regressions, including registered IA and retained VA/RA tests, before claiming source correctness.",
+    "midnightProduct": "At minimum rerun current-source compiler/product OCaml and affected unlowered/CLI/compatibility gates. For native/product qualification, build installed compiler closure from this merge, compile fresh board/scalar bundles and run installed offline qualification with exact compiler/bundle identities. Reuse runtime only if controller separately verifies its identity; zero runtime source changes alone is not qualification.",
+    "sdkAndProof": "Run six SDK composition checks against fresh installed offline bundles. Any proof/replay claim requires fresh local-prover replay on those bundles and prerequisites. Earlier wq/proof evidence is not promoted automatically.",
+    "network": "No devnet/preprod claim. Live qualification remains a separate explicitly authorized, controller-scheduled gate after fresh matching offline/replay evidence.",
+    "publicSourceReferences": [
+      "Makefile:74 build-midnight-product",
+      "Makefile:77 test-midnight-product-ocaml",
+      "Makefile:122 test-midnight-product-install",
+      "Makefile:126 test-midnight-product-sdk",
+      "Makefile:133 test-midnight-product-replay",
+      "Makefile:137 test-midnight-product-devnet",
+      "Makefile:151 test-midnight-product-compatibility",
+      "Makefile:404 test-midnight-unlowered-guard",
+      "scripts/test/midnight_product_sdk.py validates installed CLI identity and fresh offline evidence"
+    ]
+  },
+  "boundaries": {
+    "frontendProgramSourceAuthored": false,
+    "oldTestAssertionsOrPinsChanged": false,
+    "buildsRun": false,
+    "SDKRun": false,
+    "networkRun": false,
+    "privateMaterialRead": false,
+    "originalMutated": false,
+    "push": false,
+    "snapshotNotFinalIntegration": true,
+    "freshIndependentReview": "Required before controller integration; not yet performed."
+  }
+}
