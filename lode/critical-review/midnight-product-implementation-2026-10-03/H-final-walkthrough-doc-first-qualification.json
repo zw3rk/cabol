@@ -1,0 +1,60 @@
+{
+  "format": "cabol-midnight-final-source-qualification",
+  "version": 1,
+  "status": "pass-make-gates-only",
+  "sourceHead": "66c64844c844226289fc7c84ecda3d477c659a52",
+  "startedUtc": "2026-10-04T10:08:20.379243+00:00",
+  "grantSha256": "588c8e4c4df0f5f52ac31e46cfcf940c42394559da9d78170eb3f2bb118a30b2",
+  "runs": [
+    {
+      "name": "walkthrough",
+      "argv": [
+        "timeout",
+        "--kill-after=30s",
+        "300",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-product-walkthrough"
+      ],
+      "exitCode": 0,
+      "controllerFailure": null,
+      "seconds": 0.397421,
+      "ownedPid": 29476,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "observedPythonMethodCounts": [
+        17
+      ],
+      "observedNodeCounts": {
+        "tests": [],
+        "pass": [],
+        "fail": [],
+        "cancelled": [],
+        "skipped": [],
+        "todo": []
+      },
+      "publicFiles": {
+        "walkthrough.stdout": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "walkthrough.stderr": {
+          "bytes": 116,
+          "sha256": "14075c2cbaea5efba45bc928f7d82eeae12eb156d3e599270dbd539c17227cd9"
+        }
+      }
+    }
+  ],
+  "publicPins": {
+    "Makefile": "72d7617d9c4560c19c2f67fcbe7ffce558f17dec7d9998f932db67813f1f3021",
+    "scripts/test/midnight_product_walkthrough.py": "8c0d242926a034e1c3f54a0d10f327098c5869236fedd8e44d5b88851db49934",
+    "scripts/test/midnight_product_acceptance.py": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+    "scripts/test/midnight_ocaml_env.sh": "05772ac3183259708d5b82d44e620a8bf259e9a89fbfd5bf4a8f41d52bff7a6e",
+    "examples/midnight/privacy_bulletin_board.cabol": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+    "USAGE.md": "5e34ef81580ec45152033059b47ac02f7599a0946e342e12abe8370c56ed02e1",
+    "docs/DEPLOYMENT.md": "bf3080afbeaa53b5887c346e09834cfb44c7b1cb5725e4044bc5e7a0cd0ba205",
+    "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html": "253252b26d21617340ca63a39248d0ac51ea2397539f088672025051462819da"
+  },
+  "scope": "Exact frozen composed source build and listed source gates only. Cached methods counted zero if not observed. No installed compiler/proof/live/readiness or performance qualification."
+}

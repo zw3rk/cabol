@@ -47,7 +47,7 @@
   },
   "closeout": [
     "Current compiler/source/installed/offline/SDK/replay/devnet evidence independently accepted. Finish current walkthrough check and final documentation/integration review.",
-    "Run the existing walkthrough source/static guard once after the qualification paragraph changes; obtain independent documentation and actual integration-union review.",
+    "Existing current-document walkthrough guard passed17 methods; finish independent documentation and actual integration-union review.",
     "Controller3ffb48abb preserves captured original720 with14 additional updates and exact production inputs. Recheck original HEAD/branch/index/unknown-name collisions, then safely fast-forward only to the reviewed descendant. Preserve all unknown files; no push.",
     "Preprod smoke remains conditional on separate live scope, verified all-three readiness/spendable funding and fresh matching prerequisites. Mainnet and desktop/mobile visual QA remain unqualified. Wallet allocation profiling is optional."
   ],
@@ -58,7 +58,6 @@
     "qualification": "Complete controller/original union verified;14newlodeupdates; all compiler/runtime/test/Make/Nix modes/blobs exactunchanged. Actualindependentunion review pending; originalcheckout untouched."
   },
   "pendingCombinedSourceGates": [
-    "current-doc-walkthrough-guard",
     "final-doc-and-integration-review",
     "safe-original-checkout-fast-forward"
   ],
@@ -166,7 +165,7 @@
     "controllerChangedPathsPreservedOutsideOverlap": 514,
     "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
-    "pending": "Current walkthrough guard, independent documentation and actual union review, then safe original integration. Conditional preprod readiness/funding unverified.",
+    "pending": "Independent documentation and actual union review, then safe original integration. Conditional preprod readiness/funding unverified.",
     "controllerIntegration": "fe0320086",
     "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
     "pendingTestConfigurationApproval": {
@@ -472,5 +471,30 @@
     "ready-funded-preprod-matching-prerequisites-and-separately-authorized-smoke",
     "mainnet-compatible-profile-and-separately-authorized-smoke",
     "desktop-mobile-visual-QA-when-authorized-preview-available"
-  ]
+  ],
+  "finalWalkthroughDocExecution": {
+    "status": "pass",
+    "sourceHead": "66c64844c844226289fc7c84ecda3d477c659a52",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-walkthrough-doc-first-qualification.json",
+    "methods": 17,
+    "seconds": 0.397421,
+    "ownedGroupIndependentlyAbsentBeforeRootParse": true,
+    "sourceCompilerSha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a",
+    "allEightPublicPinsMatch": true,
+    "files": {
+      "H-final-walkthrough-doc-first-walkthrough.stdout": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "H-final-walkthrough-doc-first-walkthrough.stderr": {
+        "bytes": 116,
+        "sha256": "14075c2cbaea5efba45bc928f7d82eeae12eb156d3e599270dbd539c17227cd9"
+      },
+      "H-final-walkthrough-doc-first-qualification.json": {
+        "bytes": 2401,
+        "sha256": "40ab568fa343285ba8fcf50d7893109a8c3f08abda9e33393b21ceaccc945a32"
+      }
+    },
+    "scope": "Existing walkthrough/static/compiler-backed listing guard only; no recipe execution, compiler rebuild, chain, proof, private inputs, or rendered visual claim."
+  }
 }
