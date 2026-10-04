@@ -64,8 +64,11 @@ import sys, re
 # Anchor on a verdict HEADING line only — prose often cites the round-1
 # verdict ("... round 1 found REVISE ...") before the operative heading.
 lines = sys.stdin.read().splitlines()
+# Anchor ONLY on a markdown heading line (## Verdict ...) — dossier prose
+# often cites a round-1 verdict ("...was verdicted REVISE...") before the
+# operative heading, which false-negatived mk and ma (documented W2).
 for i, line in enumerate(lines):
-    if re.match(r"^\s*#{0,3}\s*\**verdict\**\s*[:\-]?", line, re.I):
+    if re.match(r"^\s*##+\s*\**verdict\**\s*[:\-]?", line, re.I):
         m = re.search(r"\b(ACCEPT|REVISE|REJECT)\b", " ".join(lines[i : i + 3]), re.I)
         sys.exit(0 if m and m.group(1).upper() == "ACCEPT" else 1)
 sys.exit(1)

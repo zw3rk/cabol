@@ -118,7 +118,36 @@ report.
   c07/PC-03/OX-H11 pin recomputes, stash-pop misfire (tree reset, old
   stashes intact).
 
-### W2 (21 lanes: I-*, D-S, D-*, T-*, M-*, S-C) — IN FLIGHT
+### W2 (21 lanes: I-*, D-S, D-*, T-*, M-*, S-C) — COMPLETE 2026-10-04
 
 Dispatched from the W1-final HEAD (dwfrun-623550eb) per the user
 directive ("right after W1 is done").
+
+### W2 close-out record (2026-10-04)
+
+- **All 21 lanes merged** (wave 1eab2999a→3fc3c3473): ik da il ml ip
+  tp mp ia dp dk dl ta tk tl mk ds ma + PC-03 re-pin (6dba0d8d5) +
+  cardalog register cleanup (c1a17c04b). Wave log: 17 lane merges —
+  10 by the wave agent, 5 controller-resolved (tp, mp, ia, dk, tk), 2
+  by dedicated merge agents under controller rulings (mk, and T-C's
+  test reconstruction).
+- Review trail: round-1 11 ACCEPT/10 REVISE → revise 10/10 → round-2
+  9/10 ACCEPT + M-A's round-3 (LET-bind breach found by its own
+  round-2 reviewer, fixed with a COMPUTE-only binding kind, focused
+  re-review ACCEPT). Dossiers: lode/critical-review/gap-closure-w2/.
+- Merge resolutions codified as recipes (a)-(h) through the wave;
+  deepest unifications: karda's arith-left Atom model (mk) and
+  pascard's Option-A refuse-located integration (mp).
+- **Boundary: 770/770 HOLD, 0 REGRESS** (sweep-w2-boundary.jsonl);
+  build green; census unchanged at 7,873 bullets (the census measures
+  the recorded corpus LIMITATIONS, not shipped capability — the close
+  re-census after Q-R + corpus re-expression is the true before/after).
+- Registers: 21 proposals applied verbatim (996b18dc7); readiness and
+  coverage docs updated.
+
+### Remaining to goal close (P2/P3)
+
+Q-R route landing (locked surface at HEAD, 618-row re-verification
+sweep); X-R (rewarding/minting non-spending purposes); G-B (bitwise
+builtins, CC-0100); H-4 consistency one-shot; final gate (gap
+re-census, close report).

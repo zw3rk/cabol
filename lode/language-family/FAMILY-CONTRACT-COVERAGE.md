@@ -55,3 +55,13 @@ sanctioned+implemented in all five languages (register amendments in
 fences, arithmetic follow in W2. The 770 corpus artifacts' parse states
 are unchanged (770/770 HOLD at the boundary — the new forms are
 additive-only; corpus re-expression is follow-on work).
+
+## Gap-closure W2 note (2026-10-04)
+
+After W2: identity (own-script credential equality, role-token reads),
+output-datum/continuation reads, validity upper bounds with strict
+fences and infinite-bound fail-closure, and mul/div/mod arithmetic are
+sanctioned + implemented in the family languages (registers amended,
+21 proposals applied). The corpus artifacts' parse states remain
+unchanged (770/770 HOLD at the W2 boundary) — the new forms are
+additive-only; corpus re-expression is follow-on work with Q-R.
