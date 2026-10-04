@@ -38,6 +38,7 @@ export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET
 .PHONY: test-midnight-product-ocaml-environment
 .PHONY: test-midnight-product-phase-timings
 .PHONY: test-midnight-product-phase-cli
+.PHONY: test-midnight-wallet-allocation-metrics
 .PHONY: midnight-wallet-sync-metrics
 .PHONY: test-midnight-wallet-apply-metrics
 .PHONY: test-midnight-wallet-replay-observation
@@ -110,6 +111,10 @@ test-midnight-wallet-apply-metrics: ## Check inner wallet timers and Make transp
 
 test-midnight-wallet-replay-observation: ## Check four-stream observation and Make transport with pure offline mocks
 	@env -i PATH="$$PATH" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_*replay*.py'
+
+test-midnight-wallet-allocation-metrics: ## Check allocation classification and observer cleanup with pure offline mocks
+	@test -x "$$MIDNIGHT_RUNTIME_OUTPUT/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 2; }
+	@env -i PATH="$$PATH" timeout --kill-after=5s 60 "$$MIDNIGHT_RUNTIME_OUTPUT/share/cabol/midnight/node" --test --test-concurrency=1 --test-reporter=tap test/midnight_product/metrics/allocation-metrics.test.mjs
 
 test-midnight-product-installed: ## Check installed SDK singleton and bounded polling cleanup outside the checkout
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
