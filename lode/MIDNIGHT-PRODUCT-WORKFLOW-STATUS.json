@@ -1585,7 +1585,39 @@
     "legacySummary": "Exit1 with MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED and public navigation; absent verified chain. Existing success expectation remains unresolved, no test correction applied.",
     "next": "Fresh independent diagnosis/proposal review; explicit test correction approval before applying. Property9-phase gate PASS. Unlowered remains unqualified pending nonvacuous correction.",
     "workOrder": "lode/midnight-product-work-orders/H-cli-token-diagnosis.json",
-    "approvalScope": "Earlier outcome/PID fixture approvals do not authorize new CLI/unlowered contract corrections or the pending replay fixture patch."
+    "approvalScope": "Earlier outcome/PID fixture approvals do not authorize new CLI/unlowered contract corrections or the pending replay fixture patch.",
+    "diagnosis": {
+      "sourceCommit": "f18ed377f1f291618dd52f9ad2d3679783e16459",
+      "originalCommit": "dae622c684c14438198bdcb94cb8788eda5b64f6",
+      "integratedCommits": [
+        "05be3a4f7",
+        "60e0747f6"
+      ],
+      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-diagnosis.json",
+      "reportSha256": "5eca05e95996a3af96035d5defeaed808efca25ccd2c36b5e5c13b662ab01d2a",
+      "freshReviewAgent": "/root/review_cli_token_diagnosis",
+      "freshReviewWorkOrder": "lode/midnight-product-work-orders/H-cli-token-diagnosis-review.json",
+      "proposals": [
+        {
+          "path": "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
+          "sha256": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9"
+        },
+        {
+          "path": "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
+          "sha256": "214beb844dd5a4c8df9980652f873a1cc8163d63dead287b686380119e50d8c6"
+        }
+      ],
+      "applied": false,
+      "humanApprovalReceived": false,
+      "scope": "Proposal review only; no corrected test or legacy board real replay qualification. Misplaced original patch retained as historical partial."
+    },
+    "mapCorpusReproduction": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-map-insert-04b-legacy-emission.json",
+      "sha256": "dcbddbe2bf21e6cac0260ae711bde7c4ecb350db2dc9c30684c04b5ba73bcde8",
+      "exitCode": 1,
+      "freshIrBytes": 4796,
+      "scope": "Actual current source map_insert_abi legacy summary emits fresh IR and correctly exits1 on unconfigured proof chain. It has no frontend rejection. This verifies one corpus identity and disproves the historical GAPS assumption for this route; not21-source gate, product map support, real proof, SDK or transaction qualification. No test/source edits."
+    }
   },
   "currentProductPropertyGate": {
     "status": "pass",

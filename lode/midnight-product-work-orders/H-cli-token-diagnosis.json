@@ -21,5 +21,15 @@
     "Do not weaken proof/trust/readiness gates, change backend via hidden wrapper, or count vacuous artifact sweeps as qualified.",
     "Explicit human approval is required before any existing-test correction. Review proposal independently first."
   ],
-  "trace": "Dispatched bounded report-only lane before this durable record; initial instruction contained same boundaries. Additional unlowered/proposal scope delivered by root message; implementation still prohibited. Canonical proposal copy/report correction later authorized; misplaced original diagnosis proposal preserved as historical partial, not an applied test change."
+  "trace": "Dispatched bounded report-only lane before this durable record; initial instruction contained same boundaries. Additional unlowered/proposal scope delivered by root message; implementation still prohibited. Canonical proposal copy/report correction later authorized; misplaced original diagnosis proposal preserved as historical partial, not an applied test change.",
+  "newGuardFollowup": {
+    "agent": "/root/investigate_cli_token_failure",
+    "base": "f18ed377f1f291618dd52f9ad2d3679783e16459",
+    "writeAcl": [
+      "test/midnight_product/acceptance/test_unlowered_emission_coverage.py",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-diagnosis.json"
+    ],
+    "scope": "NEW paired regression guards only, run against byte-identical copied current script with public mock compiler. Do not apply/execute corrected existing tests before explicit approval. Record expected red characterization plus positive emission/retired-token negatives. Whole pure run60s, each owned mock subprocess bounded10s.",
+    "qualification": "Isolated new tests expected red against current guard, no root integration or successful corrected gate claim."
+  }
 }

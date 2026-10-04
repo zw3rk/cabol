@@ -1,0 +1,23 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Fresh independent review of CLI diagnostic causes and two unapplied legacy test corrections",
+  "agent": "/root/review_cli_token_diagnosis",
+  "provider": "gpt-6-astra",
+  "reasoning": "xhigh",
+  "freshContext": true,
+  "base": "f18ed377f1f291618dd52f9ad2d3679783e16459",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-cli-token-diagnosis-review-20261004",
+  "branch": "midnight/cli-token-diagnosis-review-20261004",
+  "writeAcl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CLI-TOKEN-DIAGNOSIS-1.json"
+  ],
+  "rules": [
+    "Reviewer never author; report evidence, verdict ACCEPT|REVISE|REJECT and precise scope.",
+    "No source/test/Make edits or applying/executing corrected existing test copies before approval.",
+    "Pure JSON/hash/source/patch applicability/shell syntax guards only. No compiler/build/SDK/wallet/network or private file access.",
+    "Preserve missing positive legacy board replay qualification and existing test approval boundary."
+  ],
+  "trace": "Bounded report-only instruction and exact ACL/model/source supplied at dispatch; durable record created while reviewer running, no implementation dispatch."
+}
