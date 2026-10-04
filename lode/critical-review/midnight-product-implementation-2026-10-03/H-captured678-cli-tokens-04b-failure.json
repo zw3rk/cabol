@@ -1,0 +1,50 @@
+{
+  "format": "cabol-midnight-source-gate-qualification",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "fail",
+  "target": "test-midnight-cli-tokens",
+  "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+  "argv": [
+    "/bin/bash",
+    "-p",
+    "scripts/test/midnight_ocaml_env.sh",
+    "timeout",
+    "--kill-after=30s",
+    "900",
+    "make",
+    "--no-print-directory",
+    "-j1",
+    "test-midnight-cli-tokens"
+  ],
+  "startedUtc": "2026-10-04T00:16:51.501455+00:00",
+  "fiveMinuteLoad": 28.7421875,
+  "threshold": 40,
+  "terminalExecSession": 80267,
+  "terminal": {
+    "phase": "terminal",
+    "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "exitCode": 2,
+    "controllerFailure": false,
+    "ownedPid": 37662,
+    "ownedPgid": 37662,
+    "ownedGroupAbsent": true,
+    "elapsedSeconds": 136.862
+  },
+  "independentOwnedGroupAbsent": true,
+  "observedFailures": [
+    {
+      "leg": 4,
+      "actualCompileExit": 4,
+      "expectedCompileExit": 0
+    },
+    {
+      "leg": 6,
+      "actualCompileExit": 1,
+      "expectedCompileExit": 0
+    }
+  ],
+  "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-tokens-04b-first-fail.log",
+  "rawLogSha256": "66c8143008d20ed42988679d6c0f362a482761d35128022b36e53df672e9d72d",
+  "scope": "Actual six-leg existing CLI machine-token gate. Current source _build_midnight compiler was built; two positive compile legs fail. Cause not yet verified; no fixture/test/source changes. Other legacy gates deferred until investigation."
+}
