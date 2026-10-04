@@ -1488,7 +1488,18 @@
     "completeWrapperQualified": true,
     "integrationRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-three-corrections-9f9-integration.json",
     "integrationRecordSha256": "56bee4535ab538d848981e73bbf40a0075611386edf139d2573fca339a07954d",
-    "integratedControllerHead": "9f92b53b97154e348a1a6a6f877d663a9d552211"
+    "integratedControllerHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "actualIntegratedGate": {
+      "status": "pass",
+      "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-integrated-replay-apply-9f9-qualification.json",
+      "sha256": "77c1d186667e6e8c816027b6435d39f2348d27d736ff98a84bae8637ed3b98ba",
+      "replayPythonTests": 63,
+      "metricNodeTests": 34,
+      "makePythonTests": 6,
+      "terminalExecSession": 96765,
+      "ownedGroupAbsent": true
+    }
   },
   "candidateRefresh04": {
     "status": "clean-fast-forward-source-preserved",
@@ -1892,5 +1903,16 @@
     "agent": "/root/instrument_legacy_phase_timers",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-20261004",
     "scope": "Defaultoffnumericelapsedstderrphases only, existingcrypto/lowering/output/readiness/tests/deadlines preserved. Freshreview+sourcebuild beforemeasurement."
+  },
+  "integratedReplayMetricsQualification": {
+    "status": "pass",
+    "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-integrated-replay-apply-9f9-qualification.json",
+    "sha256": "77c1d186667e6e8c816027b6435d39f2348d27d736ff98a84bae8637ed3b98ba",
+    "replayPythonTests": 63,
+    "metricNodeTests": 34,
+    "makePythonTests": 6,
+    "terminalExecSession": 96765,
+    "ownedGroupAbsent": true
   }
 }
