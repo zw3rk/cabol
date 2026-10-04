@@ -38,6 +38,8 @@ case "$slug" in
   sc) lang=all ;;  # substrate combinators: sweep the full corpus
   qr-cabol) lang=cabol ;; qr-pascard) lang=pascard ;; qr-adabasic) lang=adabasic ;;
   qr-karda) lang=karda ;; qr-cardalog) lang=cardalog ;;
+  xr-cabol) lang=cabol ;; xr-pascard) lang=pascard ;; xr-adabasic) lang=adabasic ;;
+  xr-karda) lang=karda ;; xr-cardalog) lang=cardalog ;; gb-cabol) lang=cabol ;;
   xr-*|gb-*) lang=all ;;  # future P3 lanes: full corpus
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
 esac
