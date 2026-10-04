@@ -102,13 +102,10 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Current sourceOCaml/compatibility/property PASS at04b; public configured compile emitted binary/key assets automatically. Existing CLI/unlowered guards have exact independently reviewed corrections with NEW paired characterization. Consolidated explicit three-patch approval pending; no existing tests changed.",
-    "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
-    "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
-    "After explicit test correction approval, qualify full63/final fixture review, new6coverageguards and corrected CLI/unlowered gates serially. Integrate reviewed final diagnostics and qualify affected combined aggregates at exact final source; preserve prior195/81/native/devnet evidence.",
-    "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
-    "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional.",
-    "All5 diagnostic findings resolved at6c00cd6b2 with independent SOURCE-ONLY ACCEPT archived. Source/new29 guards remain isolated; actualcombined63=61PASS/2oldfixtureFAIL. Wait explicit one-field fixture approval, apply exact patch, run all63 green, qualify final reviewed fixture/source then integrate/measure. No liveinnerreplay measurement yet."
+    "Approved three exact corrections applied; six CLI legs PASS at9f9. Finish actual21-source unlowered sweep and affected integrated metrics/acceptance/Node gates serially.",
+    "Run reviewed bounded four-stream read-only measurement, independently assess matched-window hypothesis, and determine preprod all-three strict synchronization/funding from actual outcomes.",
+    "Preserve current native/offline/SDK/replay/devnet qualifications at exact prior identities; no new preprod or mainnet readiness inferred.",
+    "Complete safe original integration and final requirement/evidence audit without push; preserve unrelated work. Mainnet and authorized visual QA remain conditional."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -1302,31 +1299,17 @@
     }
   },
   "currentCliTokens": {
-    "status": "actual-current-gate-failed-investigation-required",
-    "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
-    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-tokens-04b-failure.json",
-    "recordSha256": "214b475255eeb105bc34470023c811b12f318c8188565b679c28a27fa25e0e08",
-    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-tokens-04b-first-fail.log",
-    "logSha256": "66c8143008d20ed42988679d6c0f362a482761d35128022b36e53df672e9d72d",
-    "terminalExecSession": 80267,
-    "exitCode": 2,
-    "elapsedSeconds": 136.862,
-    "ownedGroup": 37662,
+    "status": "pass",
+    "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "target": "test-midnight-cli-tokens",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-cli-tokens-9f9-qualification.json",
+    "sha256": "fc77737d01293ab96349e76f741a304d17ce22237392da3b7d47dc728dcf6b5e",
+    "legs": 6,
+    "terminalExecSession": 31444,
+    "exitCode": 0,
+    "elapsedSeconds": 16.605,
     "ownedGroupAbsent": true,
-    "failures": [
-      {
-        "leg": 4,
-        "actualCompileExit": 4,
-        "expectedCompileExit": 0
-      },
-      {
-        "leg": 6,
-        "actualCompileExit": 1,
-        "expectedCompileExit": 0
-      }
-    ],
-    "cause": "not yet verified",
-    "existingTestsModified": false
+    "scope": "Actual current-source CLI token and fail-closed legacy summary navigation checks. Product compile uses explicit public Nix profile/tools, task-owned empty state, public-cache reference only. Eleven navigation assertions preserved. No legacy proof verification, wallet/SDK/chain or mainnet claim."
   },
   "checklistAudit5": {
     "path": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-5.json",
@@ -1346,14 +1329,14 @@
   },
   "currentSchedulingSupplement": "lode/midnight-product-work-orders/H-remaining-gates-current.json",
   "walletReplayObservationGlue": {
-    "status": "final-source-ACCEPT-fixture-approval-and-full-gate-pending-not-integrated-not-executed",
+    "status": "reviewed-source-and-approved-final-fixture-integrated-no-live-measurement",
     "agent": "/root/implement_wallet_replay_observation_glue",
     "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-observation-glue.json",
     "taskBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
     "scope": "New fourstream Make transport/closednumericwrapper plusNEWpairedpuretests only; original3streamwrapper and takenfiles remain untouched. Fresh independentreview then root execution required.",
     "sourceCommit": "677830aabde536a17c50711e9cc97cd371abee34",
     "authorChecks": "34newpuretests/13unchangedMake/3applyMake PASS;38existingfiles+4metrichelpers byte-preserved;81oldPythonmethods preserved;6priorvalidatorfunctions AST-identical.",
-    "freshReviewRequired": true,
+    "freshReviewRequired": false,
     "resultCommit": "001eeb5dc98be177ab8a14b14ccc492162f5d80a",
     "review": {
       "verdict": "REVISE",
@@ -1368,10 +1351,10 @@
       "checks": "34new+13unchangedMake+3applyMake;69independent schema controls+2synthetic signal probes. All old38files81methods/helper4/priorwrapper preserved."
     },
     "fixtureCorrection": {
-      "status": "approved-applied63green-fresh-final-review-running",
+      "status": "approved-applied-all63-independent-ACCEPT-integrated",
       "path": "test/midnight_product/metrics/test_wallet_replay_observation.py",
       "change": "Append replayBatches=count in shared pipeline fixture; currently0 despite positivehelper/innercalls. Assertions and all other fields unchanged. Explicit user approval required before applying.",
-      "next": "Wait for explicit user approval before editing existing fixture. Source review proceeds independently; no integration or measurement before reviewed final source/fixture gates.",
+      "next": "Run affected integrated Make gates, then bounded four-stream observation.",
       "proposal": "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
       "proposalCommit": "156e8935314e96168e21e08e7ddd3fe54feb5572",
       "approvalBoundary": "Only append replayBatches=count; all assertions and other fields unchanged. Earlier five outcome/PID approvals do not cover this fixture.",
@@ -1399,9 +1382,20 @@
         "errors": 0,
         "skips": 0,
         "fiveMinuteLoad": 24.5478515625,
-        "freshReviewReportPending": true
+        "freshReviewReportPending": false
       },
-      "freshReviewSourcePin": "0617fbb8045b921716fc3814d98b842e382bcc7f"
+      "freshReviewSourcePin": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+      "finalReview": {
+        "verdict": "ACCEPT",
+        "sourcePin": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+        "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-FINAL-FIXTURE-1.json",
+        "sha256": "288dd2853c8dc700f40f325af9ca792d3f2818a4bab8a41e23507c3a3396a777",
+        "independentTests": 63,
+        "errors": 0,
+        "failures": 0,
+        "skips": 0,
+        "seconds": 7.909
+      }
     },
     "correction": {
       "status": "R1-R4-resolved-independent-REVISE-R5",
@@ -1491,7 +1485,10 @@
       }
     },
     "sourceFreshReviewRequired": false,
-    "completeWrapperQualified": false
+    "completeWrapperQualified": true,
+    "integrationRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-three-corrections-9f9-integration.json",
+    "integrationRecordSha256": "56bee4535ab538d848981e73bbf40a0075611386edf139d2573fca339a07954d",
+    "integratedControllerHead": "9f92b53b97154e348a1a6a6f877d663a9d552211"
   },
   "candidateRefresh04": {
     "status": "clean-fast-forward-source-preserved",
@@ -1552,7 +1549,7 @@
     "currentTurnClassification": "progress",
     "consecutiveNoProgressTurns": 0,
     "observedUtc": "2026-10-04T00:03:31.859124+00:00",
-    "blocker": "Test corrections approved/applied and purechecks green. Currentheavygateadmission held byfive-minute57.19775>=40; finalfixture staticreview integration work continues.",
+    "blocker": "No approval or capacity hold now; actual gates progress. Preprod strict sync/funding remains unverified.",
     "evidence": {
       "fiveMinuteLoad": 67.087890625,
       "threshold": 40,
@@ -1562,7 +1559,7 @@
       "controllerHeadAtObservation": "419b515e9f824f60b8b2bca871f6dd9327eed36d",
       "fixtureApprovalReceived": false
     },
-    "nextSafeAction": "Apply exact approved fixture in isolatedtask and qualify63; apply approvedCLI/unlowered patches with isolated6pairedguards then actualserializedgates. Fresh final fixture review before diagnostic integration and measurement.",
+    "nextSafeAction": "Complete actual21-source unlowered sweep, affected combined Make gates, then reviewed four-stream measurement.",
     "goalStatus": "active",
     "scope": "Administrative hold record is not product progress, a running-job wait, gate success or completion claim.",
     "observations": [

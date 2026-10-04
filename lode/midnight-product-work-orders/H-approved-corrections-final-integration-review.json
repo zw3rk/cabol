@@ -1,0 +1,26 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Fresh static review of integrated approved corrections and four-stream Make glue",
+  "base": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-approved-integration-review-20261004",
+  "branch": "midnight/approved-integration-review-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "xhigh",
+  "freshContext": true,
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-APPROVED-CORRECTIONS-INTEGRATION-1.json"
+  ],
+  "required": [
+    "Verify exact three explicitly approved patches and no other existing test changes since595; compare approved scripts to451 and fixture to061.",
+    "Verify integrated observation source bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909 and final review edea; all four metric helpers byte-preserved.",
+    "Check merged Make public OCaml environment recipes, original180/210+10 wallet bounds, default-off four-stream transport and pure gates.",
+    "Inspect final remaining gates without inferring automatic current-source qualification from historical81/195 counts. Distinguish source checks from runtime/private-wallet/mainnet/chain readiness."
+  ],
+  "rules": [
+    "READ-ONLY except NEW report. No tests, builds, SDK, network, wallet or capture reads. Root owns serial gates.",
+    "Do not read/hash/copy any private profiles, seeds, native stderr, old captures or cache contents. Public repository source/reports only.",
+    "No push, no assertions/fixtures edits; report ACCEPT | REVISE | REJECT with evidence."
+  ]
+}

@@ -27,15 +27,10 @@
   },
   "pendingSerial": [
     {
-      "target": "test-midnight-cli-tokens",
-      "expectedShellLegs": 6,
-      "latestAttempt": "Actual six-leg gate FAIL at04b:leg4exit4 bare environment, leg6exit1 legacy trust gate. Configured narrow leg4 PASS after explicit public state/profile/tools/cache. Test correction proposal review and explicit approval pending; no existing test edited."
-    },
-    {
       "target": "test-midnight-unlowered-guard",
       "expectedSourceInvocations": 21,
       "limit": "Source sweeps include intended negative exits, not21positivecompiles or9tests.",
-      "latestAttempt": "Not executed: unconfigured product compile could leave no emitted artifacts and make current sweep vacuous. Proposed explicit legacy artifact route plus fresh IR for every unique source directory is under review; explicit existing-test approval required."
+      "latestAttempt": "Exact approved script applied. Actual current-source21-source gate running at9f9, source/-j1/public environment with900+30 bound. No pass claim before terminal."
     }
   ],
   "rules": [
@@ -48,7 +43,7 @@
   "wallet": {
     "status": "preprod-all-three-sync-incomplete-funding-unverified",
     "acceptedHelperMeasurement": "271rows78pairs,Make2/188.355s,helper share99.9606%shielded99.9526%DUST; no rootcause/improvementclaim",
-    "next": "Inner replay instrumentation independentACCEPT/integrated. Fourth-stream Make/closednumericwrapper isolatedauthor required, then fresh independent review before bounded actualmeasurement.",
+    "next": "Final approved fixture/source independentACCEPT integrated. Run affected serial gates then bounded four-stream read-only measurement; no optimization or strict-ready/funding claim.",
     "liveSequenceAfterReadiness": [
       "preprod offline",
       "preprod mandatory SDK",
@@ -61,7 +56,7 @@
     "Integrate safely preserving all unrelated original tracked/untrackedwork; revalidate original HEAD/index before integration.",
     "Mainnet and authorized visual preview remain separate conditional qualification, no claims inferred."
   ],
-  "currentSourceExecutionHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+  "currentSourceExecutionHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
   "newlyQualifiedCurrentSource": {
     "test-midnight-product-ocaml": {
       "status": "pass",
@@ -74,6 +69,10 @@
     "test-property-midnight": {
       "status": "pass",
       "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-property-midnight-04b-qualification.json"
+    },
+    "test-midnight-cli-tokens": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-cli-tokens-9f9-qualification.json"
     }
   }
 }
