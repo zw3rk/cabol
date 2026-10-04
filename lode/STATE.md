@@ -77,8 +77,11 @@ and both default-off timer slices. The accepted source checks include the combin
 and `fb14e86a` actual-CLI five-method primary/independent gates. The approved
 registration corrections passed33 independent checks. These are source scopes.
 The unchanged900-second/all21 legacy sweep remains incomplete: its latest attempt
-finished only3 source invocations. The new phase measurement is awaiting host
-admission. No measured compiler optimization has been selected.
+finished only3 source invocations. The accepted PUBLIC phase measurement took
+288.603641 seconds. SHA computation took45.186731 seconds inside its47.448268-second
+summary. A reviewed change selects the existing Digestif C provider for common
+digest APIs. Paired digest, linking, artifact identity and matched timing checks
+remain pending. No compiler optimization has been qualified.
 
 Historical compiler `wq1vhb4khiwjgfbx2nlpz190a74hf6rk` binds captured678/a83.
 It passed12 offline steps,6 mandatory SDK checks,18 replay steps with3 real proofs,
@@ -99,7 +102,8 @@ Preprod all-three wallet readiness and spendable funding remain unverified.
 The latest260-row four-stream observation ended incomplete with a native OOM
 signature; it establishes neither cause nor readiness. The allocation mock helper
 passed independent19 tests. Its separate PUBLIC synthetic native capability test
-has static acceptance and a bounded execution grant, but has not run. Allocation
+passed2 tests on Node24.1.0/V8 13.6.233.10-node.16. Fresh review accepts only
+the callback API and numeric schema facts. It does not establish wallet readiness. Allocation
 profiling remains an optional investigation. Full-plan preprod smoke still needs
 its separate live scope and prerequisites. Mainnet is rejected and unqualified.
 Authorized visual QA was unavailable;17 walkthrough/source checks retain their

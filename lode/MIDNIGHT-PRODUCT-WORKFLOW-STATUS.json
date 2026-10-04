@@ -2248,7 +2248,7 @@
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
     "scope": "Onlyremainingfixednumericdefaultofftimings/NEWCLItests; nooptimizer/crypto/source/test/budgetsemanticchanges.",
     "sourceCommit": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
-    "qualification": "Primary focused lifecycle3 and source/full5 PASS; independent full5 PASS, group82488 absent; final fresh source ACCEPTd66. Actual large measurement pending host admission.",
+    "qualification": "Primary focused lifecycle3 and source/full5 PASS; independent full5 PASS, group82488 absent; final fresh sourceACCEPTd66. Actual largePUBLICmeasurement completedfailclosed and factsACCEPT95d067. No CPU/cause/improvement/all21/proof qualification.",
     "gateAdmission": {
       "utc": "2026-10-04T03:22:09.100942+00:00",
       "fiveMinuteLoad": 41.79443359375,
@@ -2344,7 +2344,7 @@
   },
   "digestifProviderHypothesis": {
     "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
-    "status": "author2215committed-staticreviewpending-noexecution-noperformanceclaim",
+    "status": "static-source-ACCEPT; paired-execution-prepared; warmed-measured-baseline-awaits-load; no performance qualification",
     "workOrder": "lode/midnight-product-work-orders/H-digestif-native-provider.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
     "authorPin": "2215b8144cbfed9a8600eb9616875092edacfc29",
@@ -2352,6 +2352,14 @@
     "baselineWarmupGrant": "lode/midnight-product-work-orders/H-digestif-provider-baseline-warmup.json",
     "baselineWarmupSession": 81997,
     "baselineWarmupPid": 76164,
-    "baselineWarmupComparisonEligible": false
+    "baselineWarmupComparisonEligible": false,
+    "reviewCommit": "2ab2aeaa392adb1d5831a11c0213ebf5fcc8855e",
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-NATIVE-PROVIDER-1.json",
+    "baselineWarmupStatus": "completed-failclosed",
+    "baselineWarmupSeconds": 417.202128,
+    "baselineWarmupOwnedGroupAbsent": true,
+    "baselineWarmupRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-baseline-warmup.json",
+    "pairedExecutionGrant": "lode/midnight-product-work-orders/H-digestif-native-provider-execution.json",
+    "measuredBaselineGrant": "lode/midnight-product-work-orders/H-digestif-provider-baseline-measured.json"
   }
 }
