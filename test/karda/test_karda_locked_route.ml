@@ -771,6 +771,94 @@ let test_eval_doubly_aliased_vector_fuses _ =
   assert_reject ~label:(label ^ "-1-of-3") arts (ctx ~min:2 ~signers:[ fb pkh_a ])
 
 (* ------------------------------------------------------------------ *)
+(* (g) NF1 fix round — the bound signatories view stops double-untagging *)
+(* ------------------------------------------------------------------ *)
+
+let test_eval_bound_signatories_view_member _ =
+  (* round-2 NF1 (controller fix round): a name bound over the
+     tx`signatories view carries repr RList — the view's variable already
+     holds the UNTAGGED list (signatories_list decodes TxInfo field 8) —
+     and emit_as_list's LName branch skips the UnListData for RList names
+     (the same repr consult emit_as_int makes for RData, the F1
+     precedent).  Before the fix the bound view double-untagged: check
+     said ok: while the pretty UPLC carried TWO nested unListData and the
+     residual CEK-failed every context. *)
+  let label = "eval-bound-view-member" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda")
+         (locked_source
+            ~body:
+              "  s:tx`signatories;\n  require[\"unauthorized\";(datum`beneficiary) in s];\n  1b\n"
+            ()))
+  in
+  (* the beneficiary is one of TWO signers: accept (pre-fix this arm
+     CEK-failed on the double untag instead of accepting) *)
+  assert_accept ~label:(label ^ "-in") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a; fb pkh_b ] ~lower_closed:true (Finite 2000) ());
+  (* a wrong party signed (the beneficiary did not): the require fires on
+     the VALUE, not on a shape error *)
+  assert_reject ~label:(label ^ "-out") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_b ] ~lower_closed:true (Finite 2000) ());
+  (* the RList repr survives an alias chain: e:s re-derives RList through
+     the binding's LName arm, so the membership in e still skips the
+     second untag *)
+  let arts_alias =
+    artifacts_of ~label:(label ^ "-alias")
+      (compile_auto ~path:(label ^ "-alias.karda")
+         (locked_source
+            ~body:
+              "  s:tx`signatories;\n  e:s;\n  require[\"unauthorized\";(datum`beneficiary) in e];\n  1b\n"
+            ()))
+  in
+  assert_accept ~label:(label ^ "-alias-in") arts_alias
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a; fb pkh_b ] ~lower_closed:true (Finite 2000) ());
+  assert_reject ~label:(label ^ "-alias-out") arts_alias
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_b ] ~lower_closed:true (Finite 2000) ())
+
+let test_eval_bound_view_reduce_sum _ =
+  (* the +/ share of NF1: a fused count whose membership's right side is
+     the bound view walks the UNTAGGED list once (emit_reduce routes its
+     LName operand through emit_as_list, so the same repr consult fixes
+     it).  Before the fix the fused walk consumed the double-untagged
+     view and CEK-failed every context.  A DIRECT +/ over the bound view
+     stays refused located: its check type is a byte list (KARD-E2828). *)
+  let label = "eval-bound-view-sum" in
+  let src =
+    locked_source
+      ~imports:"imports:`PlutusV3`MultiSigDatumV1;"
+      ~combinator:
+        "compiledValidator:PlutusV3.spendingValidator[\n  MultiSigDatumV1.MultiSigDatum;\n  claimLogic\n ];"
+      ~body:
+        "  s:tx`signatories;\n  m:(datum`signatories) in s;\n  count:+/m;\n  require[\"not enough signatures\";count>=datum`minNumSignatures];\n  1b\n"
+      ()
+  in
+  let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src) in
+  let ms_datum ~min =
+    constr 0 [ dlist (List.map fb [ pkh_a; pkh_b; pkh_c ]); i min ]
+  in
+  let ctx ~min ~(signers : U.data list) =
+    spending_ctx ~datum:(Some (ms_datum ~min)) ~tag_override:None
+      ~signatories:signers ~lower_closed:true (Finite 2000) ()
+  in
+  (* two of the datum's three signatories signed, minimum 2: accept *)
+  assert_accept ~label:(label ^ "-2-of-3") arts
+    (ctx ~min:2 ~signers:[ fb pkh_a; fb pkh_b ]);
+  (* one of three: reject on the count VALUE *)
+  assert_reject ~label:(label ^ "-1-of-3") arts (ctx ~min:2 ~signers:[ fb pkh_a ]);
+  (* the direct +/ over the bound view is a check-level byte-list
+     refusal, located (KARD-E2828) — it never reaches emission *)
+  assert_refusal_at ~label:(label ^ "-direct") ~code:"KARD-E2828" ~line:5
+    (locked_source
+       ~imports:"imports:`PlutusV3`VestingDatumV1;"
+       ~body:"  s:tx`signatories;\n  count:+/s;\n  1b\n"
+       ())
+
+(* ------------------------------------------------------------------ *)
 (* (e) Pre-lock regression — FC00–FC07 canonical examples              *)
 (* ------------------------------------------------------------------ *)
 
@@ -859,5 +947,8 @@ let () =
              "threshold-count" >:: test_eval_threshold_count;
              "bound-datum-field-decodes" >:: test_eval_bound_datum_field_decodes;
              "doubly-aliased-vector-fuses" >::
-             test_eval_doubly_aliased_vector_fuses ];
+             test_eval_doubly_aliased_vector_fuses;
+             "bound-signatories-view-member" >::
+             test_eval_bound_signatories_view_member;
+             "bound-view-reduce-sum" >:: test_eval_bound_view_reduce_sum ];
          "fc00-fc07-regression" >:: test_fc00_fc07_regression ])
