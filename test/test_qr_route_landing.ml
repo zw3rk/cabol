@@ -92,15 +92,20 @@ let find_stmt what pick stmts =
    executables with the stanza directory as cwd, so locate the pinned
    repo path from whichever cwd the runner picked. *)
 let locked_fixture_path () =
-  let candidates =
-    [ "test/family/locked_fc01/family_vesting_claim.cabol";
-      "family/locked_fc01/family_vesting_claim.cabol";
-      "../../test/family/locked_fc01/family_vesting_claim.cabol" ]
-  in
-  match List.find Sys.file_exists candidates with
-  | p -> p
-  | exception Not_found ->
-      assert_failure "locked fixture not found from any candidate cwd"
+  let rel = "test/family/locked_fc01/family_vesting_claim.cabol" in
+  if Sys.file_exists rel then rel
+  else
+    (* dune runs the test from the stanza's build directory
+       (_build/<ctx>/test); walk up to the workspace root *)
+    let rec up dir n =
+      let cand = Filename.concat dir rel in
+      if Sys.file_exists cand then cand
+      else if n <= 0 then
+        assert_failure
+          ("locked fixture not found upward from " ^ Sys.getcwd ())
+      else up (Filename.dirname dir) (n - 1)
+    in
+    up (Sys.getcwd ()) 8
 
 let test_locked_fixture_parses _ =
   match
