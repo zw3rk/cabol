@@ -39,24 +39,45 @@ def kill_owned_group(proc):
 
 
 def run_cli(source, output, env):
-    proc = subprocess.Popen(
-        [str(COMPILER), "compile", "--midnight-summary-json", "-o",
-         str(output), str(source)],
-        env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, start_new_session=True,
-    )
+    previous_sigterm = signal.getsignal(signal.SIGTERM)
+    proc = None
+    terminated = False
+
+    def terminate_owned_child(_signum, _frame):
+        nonlocal terminated
+        terminated = True
+        # Do not raise during Popen: its child may exist before proc is assigned.
+        # Defer that window to the check below; otherwise unblock communicate.
+        if proc is not None:
+            kill_owned_group(proc)
+
     try:
+        signal.signal(signal.SIGTERM, terminate_owned_child)
+        proc = subprocess.Popen(
+            [str(COMPILER), "compile", "--midnight-summary-json", "-o",
+             str(output), str(source)],
+            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, start_new_session=True,
+        )
+        if terminated:
+            kill_owned_group(proc)
         stdout, stderr = proc.communicate(timeout=45)
+        try:
+            os.killpg(proc.pid, 0)
+        except ProcessLookupError:
+            return proc.returncode, stdout, stderr
+        raise AssertionError("CLI left an owned process group behind")
     except BaseException:
-        kill_owned_group(proc)
-        proc.communicate(timeout=5)
+        if proc is not None:
+            kill_owned_group(proc)
+            proc.communicate(timeout=5)
         raise
-    try:
-        os.killpg(proc.pid, 0)
-    except ProcessLookupError:
-        return proc.returncode, stdout, stderr
-    kill_owned_group(proc)
-    raise AssertionError("CLI left an owned process group behind")
+    finally:
+        signal.signal(signal.SIGTERM, previous_sigterm)
+        if terminated:
+            # Exit only after communicate has reaped the child. Do not let
+            # unittest catch an ordinary exception and start the next case.
+            raise SystemExit(128 + signal.SIGTERM)
 
 
 class LegacyPhaseCli(unittest.TestCase):
