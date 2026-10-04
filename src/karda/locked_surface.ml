@@ -1854,9 +1854,13 @@ let vector_membership_fold ~(sum : bool) ~(needle_list : C.var)
                 C.TApp (C.TValue (C.VBuiltin "lambda"),
                   [ C.TVar o_acc; walker_body ]) ]) ]) ])
   in
+  (* the needle list arrives as Data (a datum list field): unlist it
+     before the walk — a non-list fails the CEK, fail-closed *)
+  let unlisted = H.fresh_var "lk_vec_unlisted" in
   C.TLetCont (k_result, [ result ], k_out result,
-    C.TLet (o_walker, fix,
-      C.TApp (C.TVar o_walker, [ C.TVar needle_list; start ])))
+    H.bind_primop C.PUnListData [ C.TVar needle_list ] unlisted
+      (C.TLet (o_walker, fix,
+          C.TApp (C.TVar o_walker, [ C.TVar unlisted; start ]))))
 
 (* ------------------------------------------------------------------ *)
 (* CPS lowering: expressions                                           *)

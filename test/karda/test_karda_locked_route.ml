@@ -1,0 +1,763 @@
+(* Gap-closure QR — the karda locked-surface route (WO-QR-karda).
+
+   The lane's definition of done, per test kind (mirrors the T-K
+   test_karda_validity_upper.ml exemplar):
+
+   (a) fixture pin — the READ-ONLY locked fixture
+       test/family/locked_fc01/family_vesting_claim.karda checks exit-0
+       through [Surface.compile_auto] (the route karda check drives) with
+       artifacts, and its bytes still hash to the style-guide pin
+       (sha256 ad279f33…, verified at this lane's base too);
+   (b) check-positive — minimal module files of this lane's own writing
+       exercising each locked form: slash comments, imports: resolution,
+       the policy lambda, the two-argument require (membership idiom and
+       validity fences, strict and non-strict), backtick symbol lookups,
+       1b/0b atoms, integer addition (the CU-039 fence), the +/ count
+       reduction over a list-left membership vector (the CU-144
+       threshold idiom), and an uncalled helper-lambda record (CU-043's
+       "contract records, not entries");
+   (c) located diagnostics — the exact KARD-E28xx code AND source line for
+       a malformed use of each form (percent "comments", unknown datum
+       keys, unknown TxInfo views, unknown names, non-scalar require,
+       non-Boolean policy results, cross-unit comparisons, unresolved
+       imports, user-lambda calls, missing/mismatched registrations);
+   (d) value-level semantics — compiled residuals evaluated (BE-009 CEK)
+       on concrete teaching ScriptContexts carrying a REAL spending
+       ScriptInfo with a required-Just VestingDatum: the accept/reject
+       matrix (signer in/out, validity boundary ticks with closed and open
+       lower bounds, strict-vs-inclusive fence discrimination, datum
+       absent / wrong tag / wrong arity fail-closed, the Boolean-to-Unit
+       boundary, and the 2-of-3 threshold count);
+   (e) pre-lock regression — every FC00–FC07 canonical karda example still
+       compiles with artifacts through the same route (the ownership gate
+       never reroutes them: none carries a locked spelling).
+
+   V3 Data shapes (src/common/plutus_v3.ml): ScriptContext = Constr 0
+   [TxInfo; Redeemer; ScriptInfo]; spending ScriptInfo = Constr 1
+   [TxOutRef; Maybe Datum] with Maybe Just = Constr 0 [d] / Nothing =
+   Constr 1 []; the teaching VestingDatum = Constr 0 [B pkh; I deadline]
+   (Family_datums' VestingDatumV1.VestingDatum record). *)
+
+open OUnit2
+open Cabol_backend
+open Cabol_karda
+
+module Eval = Eval_reference
+module U = Cabol_uplc.Uplc_ast
+module P = Cabol_common.Plutus_v3
+
+let pkh_a = String.concat "" (List.init 28 (fun _ -> "aa"))
+let pkh_b = String.concat "" (List.init 28 (fun _ -> "bb"))
+let pkh_c = String.concat "" (List.init 28 (fun _ -> "cc"))
+
+(* ------------------------------------------------------------------ *)
+(* Project root (test_karda.ml's walk up to dune-project)              *)
+(* ------------------------------------------------------------------ *)
+
+let karda_project_root =
+  let rec search dir =
+    let candidate = Filename.concat dir "dune-project" in
+    if Sys.file_exists candidate then dir
+    else
+      let parent = Filename.dirname dir in
+      if parent = dir then failwith "karda test: could not find project root"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+let locked_fixture_path =
+  Filename.concat karda_project_root
+    "test/family/locked_fc01/family_vesting_claim.karda"
+
+let fixture_sha256 =
+  (* the style-guide pin (sections/karda.md, verified 2026-09-22 and at
+     this lane's base commit) *)
+  "ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153"
+
+let sha256_of_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let len = in_channel_length ic in
+      let buf = really_input_string ic len in
+      let digest = Cabol_common.Sha256.sha256_bytes (Bytes.of_string buf) in
+      let hex = Buffer.create (Bytes.length digest * 2) in
+      Bytes.iter
+        (fun byte ->
+          Buffer.add_string hex (Printf.sprintf "%02x" (Char.code byte)))
+        digest;
+      Buffer.contents hex)
+
+(* ------------------------------------------------------------------ *)
+(* V3 Data fixture builders (test_karda_validity_upper.ml exemplar)    *)
+(* ------------------------------------------------------------------ *)
+
+let constr tag fields = U.Constr (Z.of_int tag, fields)
+let b s = U.B (Bytes.of_string s)
+let fb (s : string) = U.B (Option.get (Residual_line_dsl.decode_hex s))
+let i n = U.I (Z.of_int n)
+let dlist xs = U.DataList xs
+let nothing = constr P.Maybe.nothing_tag []
+let just d = constr P.Maybe.just_tag [ d ]
+
+let closure_data closed = constr (if closed then 1 else 0) []
+
+type extended = Finite of int | Neg_inf | Pos_inf
+
+let bound_data ~closed (extended : extended) =
+  let ext =
+    match extended with
+    | Finite t -> constr P.Interval.Extended.finite_tag [ i t ]
+    | Neg_inf -> constr P.Interval.Extended.neg_inf_tag []
+    | Pos_inf -> constr P.Interval.Extended.pos_inf_tag []
+  in
+  constr P.Interval.Bound.constr_tag [ ext; closure_data closed ]
+
+let interval_data ~(lower_closed : bool) (lower : extended)
+    ~(upper_closed : bool) (upper : extended) =
+  constr P.Interval.constr_tag
+    [ bound_data ~closed:lower_closed lower;
+      bound_data ~closed:upper_closed upper ]
+
+let value_map lovelace = U.Map [ (b "", U.Map [ (b "", i lovelace) ]) ]
+let no_output_datum = constr P.OutputDatum.no_datum_tag []
+let ledger_address pkh = constr 0 [ constr 0 [ fb pkh ]; nothing ]
+let txout address value =
+  constr P.TxOut.constr_tag
+    [ ledger_address address; value; no_output_datum; nothing ]
+
+let txin address value =
+  constr 0 [ constr 0 [ b "in_tx"; i 0 ]; txout address value ]
+
+(** The 16-field teaching TxInfo with caller-built validity/signatories. *)
+let txinfo ~(valid_range : U.data) ~(signatories : U.data list) () =
+  let empty_list = dlist [] in
+  let empty_map = U.Map [] in
+  constr P.TxInfo.constr_tag
+    [ dlist [ txin pkh_b (value_map 10) ];
+      (* 0 inputs *)
+      empty_list; (* 1 ref inputs *)
+      dlist [ txout pkh_b (value_map 5) ];
+      (* 2 outputs *)
+      i 0; (* 3 fee *)
+      empty_map; (* 4 mint *)
+      empty_list; (* 5 certs *)
+      empty_map; (* 6 wdrl *)
+      valid_range; (* 7 valid range — the locked fences walk it *)
+      dlist signatories;
+      (* 8 signatories — DECODED key bytes (the datum carries decoded
+         bytes; an ASCII hex spelling never matches) *)
+      empty_map; (* 9 redeemers *)
+      empty_map; (* 10 datums *)
+      b "locked-route-teaching-tx"; (* 11 tx id *)
+      empty_map; (* 12 votes *)
+      empty_list; (* 13 proposals *)
+      nothing; (* 14 treasury *)
+      nothing (* 15 donation *) ]
+
+(** A spending ScriptContext carrying a required-Just datum of the given
+    shape (the combinator's datum decode reads ScriptInfo field 1). *)
+let spending_ctx ~(datum : U.data option) ~(tag_override : int option)
+    ~(signatories : U.data list) ~(lower_closed : bool) (lower : extended) () =
+  let txinfo_data =
+    txinfo ~valid_range:(interval_data ~lower_closed lower ~upper_closed:true
+                           Pos_inf)
+      ~signatories ()
+  in
+  let script_info =
+    let maybe = match datum with Some d -> just d | None -> nothing in
+    let spending_fields =
+      [ constr 0 [ b "in_tx"; i 0 ]; maybe ]
+    in
+    let spending = constr P.ScriptInfo.spending_tag spending_fields in
+    match tag_override with
+    | None -> spending
+    | Some wrong_tag -> constr wrong_tag spending_fields
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+
+(** The teaching VestingDatum (Family_datums' VestingDatumV1.VestingDatum:
+    Constr 0 [beneficiary: PubKeyHash; deadline: POSIXTime]). *)
+let vesting_datum ~beneficiary ~deadline =
+  constr 0 [ fb beneficiary; i deadline ]
+
+(* ------------------------------------------------------------------ *)
+(* Compile / eval helpers (T-K exemplar)                               *)
+(* ------------------------------------------------------------------ *)
+
+let compile_auto ~path src =
+  try Ok (Surface.compile_auto ~path src) with
+  | Invalid_argument message -> Error message
+
+let artifacts_of ~label = function
+  | Error message ->
+      assert_failure (label ^ ": compile_auto refused: " ^ message)
+  | Ok (outcome : Compile.compile_outcome) -> (
+      match outcome.artifacts with
+      | Some arts ->
+          assert_bool (label ^ ": no Error diagnostics")
+            (not (Diagnostic.has_error outcome.diagnostics));
+          arts
+      | None ->
+          assert_failure
+            (label ^ ": no artifacts: "
+            ^ String.concat "; "
+                (List.map Diagnostic.to_string outcome.diagnostics)))
+
+let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
+
+let assert_accept ~label arts ctx =
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected accept, got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.is_unit_success outcome)
+
+let assert_reject ~label arts ctx =
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected reject, got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.is_failure outcome)
+
+let contains_sub ~sub text =
+  let rec find idx =
+    idx + String.length sub <= String.length text
+    && (String.sub text idx (String.length sub) = sub || find (idx + 1))
+  in
+  find 0
+
+let assert_refusal ~label ~code ~contains src =
+  match compile_auto ~path:(label ^ ".karda") src with
+  | Ok outcome when outcome.artifacts <> None ->
+      assert_failure (label ^ ": expected refusal, compiled cleanly")
+  | Ok _ -> assert_failure (label ^ ": expected refusal, no refusal raised")
+  | Error message ->
+      assert_bool
+        (label ^ ": expected code " ^ code ^ " in: " ^ message)
+        (contains_sub ~sub:code message);
+      assert_bool
+        (label ^ ": expected " ^ contains ^ " in: " ^ message)
+        (contains_sub ~sub:contains message)
+
+(** The located diagnostic carries line and column (the diagnostic spot
+    checks assert positions, not just codes). *)
+let assert_refusal_at ~label ~code ~line src =
+  match compile_auto ~path:(label ^ ".karda") src with
+  | Ok _ -> assert_failure (label ^ ": expected refusal, compiled cleanly")
+  | Error message ->
+      assert_bool
+        (label ^ ": expected code " ^ code ^ " in: " ^ message)
+        (contains_sub ~sub:code message);
+      let expect = Printf.sprintf "line %d," line in
+      assert_bool
+        (label ^ ": expected located span at " ^ expect ^ " in: " ^ message)
+        (contains_sub ~sub:expect message)
+
+(* ------------------------------------------------------------------ *)
+(* Sources (this lane's own minimal programs)                          *)
+(* ------------------------------------------------------------------ *)
+
+(** The locked module form, parameterized so each test spells the fence it
+    exercises. *)
+let locked_source ?(comment = "/ provenance header, one slash per line.")
+    ?(imports = "imports:`PlutusV3`VestingDatumV1;") ?(body = "  1b\n")
+    ?(combinator = "compiledValidator:PlutusV3.spendingValidator[\n  VestingDatumV1.VestingDatum;\n  claimLogic\n ];")
+    ?(export = "PlutusV3.exportValidator[`compiledValidator;compiledValidator];")
+    ?(pre = "") () =
+  String.concat "\n"
+    [ comment; imports; "claimLogic:{[tx;datum]"; body; " };"; "";
+      "/ The combinator fixes purpose, raw ABI, datum presence, and datum type.";
+      combinator; "";
+      "/ Entry selection is explicit; the binding name has no special meaning.";
+      export ]
+  |> fun text -> if pre = "" then text else pre ^ "\n" ^ text
+
+let membership_source = locked_source
+    ~body:
+      "  require[\"unauthorized\";(datum`beneficiary) in tx`signatories];\n  1b\n"
+    ()
+
+let inclusive_fence_source = locked_source
+    ~body:"  require[\"too early\";tx[`validity;`from]>=datum`deadline];\n  1b\n"
+    ()
+
+let strict_fence_source = locked_source
+    ~body:"  require[\"too early\";tx[`validity;`from]>datum`deadline];\n  1b\n"
+    ()
+
+(* ------------------------------------------------------------------ *)
+(* (a) The fixture pin                                                 *)
+(* ------------------------------------------------------------------ *)
+
+let test_fixture_pin_bytes _ =
+  assert_equal ~msg:"locked fixture sha256 pin" fixture_sha256
+    (sha256_of_file locked_fixture_path)
+
+let test_fixture_checks _ =
+  let channel = open_in_bin locked_fixture_path in
+  let src =
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr channel)
+      (fun () -> really_input_string channel (in_channel_length channel))
+  in
+  let label = "locked-fixture" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:"test/family/locked_fc01/family_vesting_claim.karda"
+         src)
+  in
+  (* The residual evaluates: a teaching accept context makes the whole
+     combinator pipeline produce Unit. *)
+  assert_accept ~label:(label ^ "-eval-accept") arts
+    (spending_ctx
+       ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+       ~tag_override:None ~signatories:[ b "ben"; fb pkh_a ]
+       ~lower_closed:true (Finite 2000) ())
+
+(* ------------------------------------------------------------------ *)
+(* (b) Per-form check-positives                                        *)
+(* ------------------------------------------------------------------ *)
+
+(* keep the helper name local to avoid clashing with the T-K exemplar *)
+let assert_check_positive_aux label src =
+  match compile_auto ~path:(label ^ ".karda") src with
+  | Error message ->
+      assert_failure (label ^ ": expected check-positive, refused: " ^ message)
+  | Ok outcome ->
+      assert_bool (label ^ ": artifacts present")
+        (Option.is_some outcome.Compile.artifacts)
+
+let test_form_slash_comments _ =
+  assert_check_positive_aux "form-slash-comments"
+    (locked_source
+       ~comment:
+         "/ unit header\n/ corpus row\n/ slash starts a comment at line start\n"
+       ())
+
+let test_form_imports_resolution _ =
+  assert_check_positive_aux "form-imports" membership_source
+
+let test_form_membership_idiom _ =
+  assert_check_positive_aux "form-membership" membership_source
+
+let test_form_validity_inclusive_fence _ =
+  assert_check_positive_aux "form-validity-inclusive" inclusive_fence_source
+
+let test_form_validity_strict_fence _ =
+  assert_check_positive_aux "form-validity-strict" strict_fence_source
+
+let test_form_boolean_atoms _ =
+  (* the 0b fail-closed posture (CU-043's shape): a policy that always
+     rejects still checks — its verdict is the residual's runtime *)
+  assert_check_positive_aux "form-boolean-atoms"
+    (locked_source ~body:"  0b\n" ())
+
+let test_form_integer_addition_fence _ =
+  (* CU-039:88: the window fence over two datum time fields *)
+  assert_check_positive_aux "form-integer-addition"
+    (locked_source
+       ~body:
+         "  require[\"window\";tx[`validity;`from]>=(datum`deadline)+1000];\n  1b\n"
+       ())
+
+let test_form_threshold_count _ =
+  (* CU-144's idiom: list-left membership vector reduced with +/, compared
+     against a datum integer field *)
+  assert_check_positive_aux "form-threshold-count"
+    (locked_source
+       ~imports:"imports:`PlutusV3`MultiSigDatumV1;"
+       ~combinator:"compiledValidator:PlutusV3.spendingValidator[\n  MultiSigDatumV1.MultiSigDatum;\n  claimLogic\n ];"
+       ~body:
+         "  signed:(datum`signatories) in tx`signatories;\n  count:+/signed;\n  enough:count>=datum`minNumSignatures;\n  require[\"not enough signatures\";enough];\n  1b\n"
+       ())
+
+let test_form_helper_record _ =
+  (* CU-043's "contract records, not entries": an uncalled helper lambda
+     checks as a record (closed names); the exported policy stays
+     self-contained. *)
+  assert_check_positive_aux "form-helper-record"
+    (String.concat "\n"
+       [ "/ helper record: the all-hold leaf (the corpus's allHold shape)";
+         "allHold:{[subSatisfied]";
+         "  hold:&/subSatisfied;";
+         "  hold };";
+         "" ]
+     ^ locked_source ())
+
+let test_form_backtick_symbols _ =
+  (* symbol-key lookups on both parameters, single and depth-indexed *)
+  assert_check_positive_aux "form-backtick-symbols"
+    (locked_source
+       ~body:
+         "  signed:(datum`beneficiary) in tx`signatories;\n  require[\"too early\";tx[`validity;`from]>=datum`deadline];\n  1b\n"
+       ())
+
+(* ------------------------------------------------------------------ *)
+(* (c) Located diagnostic spot checks                                  *)
+(* ------------------------------------------------------------------ *)
+
+let test_diag_percent_comment _ =
+  (* KRD-02: % is not a locked-surface comment *)
+  assert_refusal_at ~label:"diag-percent" ~code:"KARD-E2800" ~line:1
+    (locked_source ~comment:"% FC01 vesting claim" ())
+
+let test_diag_unknown_datum_key _ =
+  assert_refusal_at ~label:"diag-datum-key" ~code:"KARD-E2826" ~line:4
+    (locked_source
+       ~body:
+         "  require[\"x\";(datum`nosuchfield) in tx`signatories];\n  1b\n"
+       ())
+
+let test_diag_unknown_tx_view _ =
+  assert_refusal_at ~label:"diag-tx-view" ~code:"KARD-E2827" ~line:4
+    (locked_source ~body:"  require[\"x\";tx`mint];\n  1b\n" ())
+
+let test_diag_unknown_name _ =
+  assert_refusal_at ~label:"diag-name" ~code:"KARD-E2821" ~line:4
+    (locked_source ~body:"  require[\"x\";ghost];\n  1b\n" ())
+
+let test_diag_require_vector _ =
+  (* an unreduced membership VECTOR is not a scalar Boolean (KRD-07/KRD-08) *)
+  assert_refusal_at ~label:"diag-require-vector" ~code:"KARD-E2822" ~line:4
+    (locked_source
+       ~imports:"imports:`PlutusV3`MultiSigDatumV1;"
+       ~combinator:"compiledValidator:PlutusV3.spendingValidator[\n  MultiSigDatumV1.MultiSigDatum;\n  claimLogic\n ];"
+       ~body:
+         "  require[\"x\";(datum`signatories) in tx`signatories];\n  1b\n"
+       ())
+
+let test_diag_require_non_boolean _ =
+  assert_refusal_at ~label:"diag-require-nonbool" ~code:"KARD-E2822" ~line:4
+    (locked_source ~body:"  require[\"x\";datum`deadline];\n  1b\n" ())
+
+let test_diag_policy_non_boolean _ =
+  assert_refusal_at ~label:"diag-policy-nonbool" ~code:"KARD-E2824" ~line:4
+    (locked_source ~body:"  7\n" ())
+
+let test_diag_cross_unit_comparison _ =
+  (* PosixTime never orders bytes (KRD-09); byte arrays have no locked
+     ordering comparison *)
+  assert_refusal_at ~label:"diag-cross-unit" ~code:"KARD-E2823" ~line:4
+    (locked_source
+       ~body:"  require[\"x\";datum`deadline>=datum`beneficiary];\n  1b\n"
+       ())
+
+let test_diag_unknown_module _ =
+  assert_refusal_at ~label:"diag-module" ~code:"KARD-E2810" ~line:2
+    (locked_source ~imports:"imports:`PlutusV3`NoSuchModuleV1;" ())
+
+let test_diag_user_lambda_call _ =
+  assert_refusal_at ~label:"diag-call" ~code:"KARD-E2829" ~line:4
+    (locked_source ~body:"  require[\"x\";helper[1]];\n  1b\n" ())
+
+let test_diag_missing_export _ =
+  assert_refusal ~label:"diag-missing-export" ~code:"KARD-E2832"
+    ~contains:"registers no entry"
+    (String.concat "\n"
+       [ "/ the four parts minus the registration";
+         "imports:`PlutusV3`VestingDatumV1;";
+         "claimLogic:{[tx;datum]";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.spendingValidator[";
+         "  VestingDatumV1.VestingDatum;";
+         "  claimLogic";
+         " ];" ])
+
+let test_diag_missing_combinator _ =
+  assert_refusal ~label:"diag-missing-combinator" ~code:"KARD-E2832"
+    ~contains:"spendingValidator"
+    (String.concat "\n"
+       [ "/ no combinator, no export";
+         "imports:`PlutusV3`VestingDatumV1;";
+         "claimLogic:{[tx;datum]";
+         "  1b";
+         " };" ])
+
+let test_diag_wrong_export_value _ =
+  assert_refusal ~label:"diag-wrong-export" ~code:"KARD-E2831"
+    ~contains:"spendingValidator binding"
+    (locked_source ~export:"PlutusV3.exportValidator[`compiledValidator;claimLogic];"
+       ())
+
+let test_diag_policy_arity _ =
+  assert_refusal ~label:"diag-policy-arity" ~code:"KARD-E2830"
+    ~contains:"exactly [tx;datum]"
+    (String.concat "\n"
+       [ "/ wrong arity policy";
+         "imports:`PlutusV3`VestingDatumV1;";
+         "otherLogic:{[tx]";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.spendingValidator[";
+         "  VestingDatumV1.VestingDatum;";
+         "  otherLogic";
+         " ];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+(* ------------------------------------------------------------------ *)
+(* (d) Value semantics — the accept/reject matrix                      *)
+(* ------------------------------------------------------------------ *)
+
+let fixture_arts label =
+  artifacts_of ~label
+    (compile_auto ~path:(label ^ ".karda")
+       (locked_source
+          ~body:
+            (Printf.sprintf
+               "  require[\"unauthorized\";(datum`beneficiary) in tx`signatories];\n  require[\"too early\";tx[`validity;`from]>=datum`deadline];\n  1b\n")
+          ()))
+
+let datum_at deadline = vesting_datum ~beneficiary:pkh_a ~deadline
+
+let test_eval_isolation _ =
+  (* isolation: does the Boolean-only policy evaluate at all? *)
+  let label = "eval-iso" in
+  let arts_1b =
+    artifacts_of ~label:(label ^ "-1b")
+      (compile_auto ~path:(label ^ "-1b.karda")
+         (locked_source ~body:"  1b\n" ()))
+  in
+  assert_accept ~label:(label ^ "-1b") arts_1b
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  let arts_mem =
+    artifacts_of ~label:(label ^ "-mem")
+      (compile_auto ~path:(label ^ "-mem.karda")
+         (locked_source
+            ~body:
+              "  require[\"unauthorized\";(datum`beneficiary) in tx`signatories];\n  1b\n"
+            ()))
+  in
+  assert_accept ~label:(label ^ "-mem") arts_mem
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  (* literal-string needle isolates the walk from the datum-field read *)
+  let arts_lit =
+    artifacts_of ~label:(label ^ "-lit")
+      (compile_auto ~path:(label ^ "-lit.karda")
+         (locked_source
+            ~body:
+              "  require[\"unauthorized\";\"aa\" in tx`signatories];\n  1b\n"
+            ()))
+  in
+  assert_accept ~label:(label ^ "-lit") arts_lit
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ b "aa" ] ~lower_closed:true (Finite 2000) ())
+
+let test_eval_signer_matrix _ =
+  let label = "eval-signer" in
+  let arts = fixture_arts label in
+  (* the beneficiary signed: accept *)
+  assert_accept ~label:(label ^ "-in") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a; fb pkh_b ]
+       ~lower_closed:true (Finite 2000) ());
+  (* the beneficiary did not sign: reject with the require's message *)
+  assert_reject ~label:(label ^ "-out") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_b ]
+       ~lower_closed:true (Finite 2000) ());
+  (* an empty signatory list: reject *)
+  assert_reject ~label:(label ^ "-empty") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None ~signatories:[]
+       ~lower_closed:true (Finite 2000) ());
+  (* no signatories at all (field 8 absent from the walk): reject *)
+  assert_reject ~label:(label ^ "-none") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None ~signatories:[]
+       ~lower_closed:true Neg_inf ())
+
+let test_eval_validity_matrix _ =
+  let label = "eval-validity" in
+  let arts = fixture_arts label in
+  (* deadline 2000, inclusive fence: closed lower bound 2000 → effective
+     from = 2000 → accept *)
+  assert_accept ~label:(label ^ "-closed-at") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  (* closed lower bound 1999 → from = 1999 < 2000 → reject *)
+  assert_reject ~label:(label ^ "-closed-before") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 1999) ());
+  (* open lower bound 1999 → effective from = 1999+1 = 2000 → accept *)
+  assert_accept ~label:(label ^ "-open-1999") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:false (Finite 1999) ());
+  (* open lower bound 1998 → from = 1999 < 2000 → reject *)
+  assert_reject ~label:(label ^ "-open-1998") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:false (Finite 1998) ());
+  (* an infinite lower bound rejects ON ACCESS (KRD-06) *)
+  assert_reject ~label:(label ^ "-neginf") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true Neg_inf ())
+
+let test_eval_strict_fence_discriminates _ =
+  (* the vodka valid_after spelling (KRD-16): strict > rejects the tick
+     the inclusive fence accepts *)
+  let label = "eval-strict" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") strict_fence_source)
+  in
+  assert_reject ~label:(label ^ "-at-t") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  assert_accept ~label:(label ^ "-t+1") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2001) ())
+
+let test_eval_datum_presence_failclosed _ =
+  let label = "eval-datum" in
+  let arts = fixture_arts label in
+  (* Nothing: the required-Just datum is absent → reject *)
+  assert_reject ~label:(label ^ "-absent") arts
+    (spending_ctx ~datum:None ~tag_override:None ~signatories:[ fb pkh_a ]
+       ~lower_closed:true (Finite 2000) ());
+  (* wrong datum Constr tag: the combinator fixes datum type → reject *)
+  assert_reject ~label:(label ^ "-wrong-tag") arts
+    (spending_ctx
+       ~datum:(Some (constr 1 [ fb pkh_a; i 2000 ]))
+       ~tag_override:None ~signatories:[ fb pkh_a ]
+       ~lower_closed:true (Finite 2000) ());
+  (* wrong datum arity (one field short): reject *)
+  assert_reject ~label:(label ^ "-wrong-arity") arts
+    (spending_ctx ~datum:(Some (constr 0 [ fb pkh_a ])) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  (* a non-spending ScriptInfo shape: the combinator fixes the purpose *)
+  assert_reject ~label:(label ^ "-wrong-scriptinfo") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:(Some 0)
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ())
+
+let test_eval_boolean_boundary _ =
+  (* the 0b policy rejects every spend (CU-043's fail-closed posture) *)
+  let label = "eval-0b" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") (locked_source ~body:"  0b\n" ()))
+  in
+  assert_reject ~label:(label ^ "-rejects") arts
+    (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ())
+
+let test_eval_threshold_count _ =
+  (* the CU-144 multisig idiom: count of datum signatories that signed,
+     enough:count>=datum`minNumSignatures *)
+  let label = "eval-threshold" in
+  let src =
+    locked_source
+      ~imports:"imports:`PlutusV3`MultiSigDatumV1;"
+      ~combinator:"compiledValidator:PlutusV3.spendingValidator[\n  MultiSigDatumV1.MultiSigDatum;\n  claimLogic\n ];"
+      ~body:
+        "  signed:(datum`signatories) in tx`signatories;\n  count:+/signed;\n  enough:count>=datum`minNumSignatures;\n  require[\"not enough signatures\";enough];\n  1b\n"
+      ()
+  in
+  let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src) in
+  (* datum names three signatories, two signed: MultiSigDatum carries
+     signatories (byte list) + minNumSignatures (integer) — the mined
+     schema's record *)
+  let ms_datum ~min =
+    constr 0
+      [ dlist (List.map fb [ pkh_a; pkh_b; pkh_c ]); i min ]
+  in
+  let ctx ~min ~(signers : U.data list) =
+    spending_ctx ~datum:(Some (ms_datum ~min)) ~tag_override:None
+      ~signatories:signers
+      ~lower_closed:true (Finite 2000) ()
+  in
+  assert_accept ~label:(label ^ "-2-of-3") arts
+    (ctx ~min:2 ~signers:[ fb pkh_a; fb pkh_b ]);
+  assert_reject ~label:(label ^ "-1-of-3") arts (ctx ~min:2 ~signers:[ fb pkh_a ]);
+  assert_accept ~label:(label ^ "-3-of-3") arts
+    (ctx ~min:3 ~signers:[ fb pkh_a; fb pkh_b; fb pkh_c ]);
+  assert_reject ~label:(label ^ "-0-of-3") arts (ctx ~min:1 ~signers:[])
+
+(* ------------------------------------------------------------------ *)
+(* (e) Pre-lock regression — FC00–FC07 canonical examples              *)
+(* ------------------------------------------------------------------ *)
+
+let fc_examples =
+  [ "examples/family/contracts/FC00-always-accept/karda/port.karda";
+    "examples/family/contracts/FC01-vesting/karda/claim.karda";
+    "examples/family/contracts/FC01-vesting/karda/port.karda";
+    "examples/family/contracts/FC01-vesting/karda/refund.karda";
+    "examples/family/contracts/FC02-hello-owner/karda/port.karda";
+    "examples/family/contracts/FC03-multisig-threshold/karda/port.karda";
+    "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda";
+    "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda";
+    "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda";
+    "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda";
+    "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda";
+    "examples/family/contracts/FC06-htlc-hashlock/karda/refund.karda";
+    "examples/family/contracts/FC07-gift-simple/karda/port.karda" ]
+
+let test_fc00_fc07_regression _ =
+  List.iter
+    (fun rel ->
+      let path = Filename.concat karda_project_root rel in
+      if Sys.file_exists path then begin
+        let ic = open_in_bin path in
+        let src =
+          Fun.protect
+            ~finally:(fun () -> close_in_noerr ic)
+            (fun () -> really_input_string ic (in_channel_length ic))
+        in
+        match compile_auto ~path:rel src with
+        | Error message ->
+            assert_failure
+              (Printf.sprintf "regression %s: refused: %s" rel message)
+        | Ok outcome ->
+            assert_bool
+              (Printf.sprintf "regression %s: artifacts present" rel)
+              (Option.is_some outcome.Compile.artifacts)
+      end
+      else
+        assert_failure (Printf.sprintf "regression %s: file missing" rel))
+    fc_examples
+
+(* ------------------------------------------------------------------ *)
+
+let () =
+  run_test_tt_main
+    (TestList
+       [ "fixture-pin" >:: test_fixture_pin_bytes;
+         "fixture-checks-and-evaluates" >:: test_fixture_checks;
+         TestList
+           [ "slash-comments" >:: test_form_slash_comments;
+             "imports-resolution" >:: test_form_imports_resolution;
+             "membership-idiom" >:: test_form_membership_idiom;
+             "validity-inclusive-fence" >:: test_form_validity_inclusive_fence;
+             "validity-strict-fence" >:: test_form_validity_strict_fence;
+             "boolean-atoms" >:: test_form_boolean_atoms;
+             "integer-addition-fence" >:: test_form_integer_addition_fence;
+             "threshold-count" >:: test_form_threshold_count;
+             "helper-record" >:: test_form_helper_record;
+             "backtick-symbols" >:: test_form_backtick_symbols ];
+         TestList
+           [ "percent-comment" >:: test_diag_percent_comment;
+             "unknown-datum-key" >:: test_diag_unknown_datum_key;
+             "unknown-tx-view" >:: test_diag_unknown_tx_view;
+             "unknown-name" >:: test_diag_unknown_name;
+             "require-vector" >:: test_diag_require_vector;
+             "require-non-boolean" >:: test_diag_require_non_boolean;
+             "policy-non-boolean" >:: test_diag_policy_non_boolean;
+             "cross-unit-comparison" >:: test_diag_cross_unit_comparison;
+             "unknown-module" >:: test_diag_unknown_module;
+             "user-lambda-call" >:: test_diag_user_lambda_call;
+             "missing-export" >:: test_diag_missing_export;
+             "missing-combinator" >:: test_diag_missing_combinator;
+             "wrong-export-value" >:: test_diag_wrong_export_value;
+             "policy-arity" >:: test_diag_policy_arity ];
+         TestList
+           [ "isolation" >:: test_eval_isolation;
+           "signer-matrix" >:: test_eval_signer_matrix;
+             "validity-matrix" >:: test_eval_validity_matrix;
+             "strict-fence-discriminates" >::
+             test_eval_strict_fence_discriminates;
+             "datum-presence-fail-closed" >::
+             test_eval_datum_presence_failclosed;
+             "boolean-boundary" >:: test_eval_boolean_boundary;
+             "threshold-count" >:: test_eval_threshold_count ];
+         "fc00-fc07-regression" >:: test_fc00_fc07_regression ])
