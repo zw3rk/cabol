@@ -320,10 +320,9 @@ and parse_term_arguments st =
     in
     more []
 
-let parse_directive st ~name ~name_span =
+let parse_directive st ~name ~name_span ~start_span =
   let open Syntax in
-  let start = peek st in
-  let whole close = { start_pos = start.span.start_pos; end_pos = close.span.end_pos } in
+  let whole close = { start_pos = start_span.start_pos; end_pos = close.span.end_pos } in
   match name with
   | "module" ->
       ignore (expect_kind st Left_paren "`(` after `module`");
@@ -572,7 +571,9 @@ let parse_item st =
       | _ -> raise (failure st name_tok.span "expected a directive name after `:-`")
     in
     ignore (advance st);
-    let directive = parse_directive st ~name ~name_span:name_tok.span in
+    let directive =
+      parse_directive st ~name ~name_span:name_tok.span ~start_span:neck.span
+    in
     let dot = expect_kind st Dot "`.` closing the directive" in
     { directive = Some directive;
       clause = None;

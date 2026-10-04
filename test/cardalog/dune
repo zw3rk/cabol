@@ -563,3 +563,16 @@
  (libraries cabol.cardalog cabol.backend cabol.common cabol.uplc ounit2 str unix zarith)
  (deps ../../src/cardalog/cardalog_main.exe)
  (package cabol))
+
+; Q-R (gap-closure 2026-10-03, landed 2026-10-04) — locked FC01 surface
+; route landing: per-form acceptance, located diagnostics, and the
+; FC00-FC07 pre-lock regression. CLI-level tests shell out to
+; cardalog_main.exe; the fixture is read-only.
+(test
+ (name test_locked_route)
+ (modules test_locked_route)
+ (libraries cabol.cardalog ounit2 str unix)
+ (deps ../../src/cardalog/cardalog_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.clog
+       (glob_files ../../examples/family/contracts/FC0*/cardalog/*.clog))
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
