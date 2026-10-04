@@ -31,6 +31,13 @@ let output_paid_any_asset_name = "output_paid_any_asset"
 (* Gap-closure 2026-10-03 lane D-A: output-datum / continuation reads. *)
 let continuation_datum_int_at_least_name = "continuation_datum_int_at_least"
 let continuation_datum_bytes_equal_name = "continuation_datum_bytes_equal"
+(* Gap-closure 2026-10-03 lane I-A: own-script identity + credential
+   equality. *)
+let own_script_credential_eq_name = "own_script_credential_eq"
+let outputs_pay_asset_at_least_own_script_name =
+  "outputs_pay_asset_at_least_to_own_script"
+let output_paid_any_asset_own_script_name =
+  "output_paid_any_asset_to_own_script"
 
 let signer_present_arity = "ABAS-E2231"
 let signer_present_list_type = "ABAS-E2232"
@@ -94,6 +101,14 @@ let continuation_datum_bound_type = "ABAS-E2268"
 let continuation_datum_bound_negative = "ABAS-E2269"
 let continuation_datum_bytes_equal_arity = "ABAS-E2270"
 let continuation_datum_own_type = "ABAS-E2271"
+(* Lane I-A own-script identity + credential equality. ABAS-E2262.. are the
+   next free codes in the ABAS-E2xxx register (checked against src/adabasic
+   before assignment); operand-type codes reuse the lane V-A register rows
+   they mirror (policy ABAS-E2255, name ABAS-E2256, bound ABAS-E2257). *)
+let own_script_credential_eq_arity = "ABAS-E2272"
+let own_script_credential_eq_type = "ABAS-E2273"
+let outputs_pay_asset_at_least_own_script_arity = "ABAS-E2274"
+let output_paid_any_asset_own_script_arity = "ABAS-E2275"
 
 let error_at span code message = Error { code; message; span }
 
@@ -151,6 +166,15 @@ let is_continuation_datum_int_at_least (callee : identifier) =
 let is_continuation_datum_bytes_equal (callee : identifier) =
   String.equal (key callee.spelling) continuation_datum_bytes_equal_name
 
+let is_own_script_credential_eq (callee : identifier) =
+  String.equal (key callee.spelling) own_script_credential_eq_name
+
+let is_outputs_pay_asset_at_least_own_script (callee : identifier) =
+  String.equal (key callee.spelling) outputs_pay_asset_at_least_own_script_name
+
+let is_output_paid_any_asset_own_script (callee : identifier) =
+  String.equal (key callee.spelling) output_paid_any_asset_own_script_name
+
 let is_intrinsic callee =
   is_signer_present callee || is_has_signer callee
   || is_validity_starts_at_or_after callee
@@ -167,6 +191,9 @@ let is_intrinsic callee =
   || is_output_paid_any_asset callee
   || is_continuation_datum_int_at_least callee
   || is_continuation_datum_bytes_equal callee
+  || is_own_script_credential_eq callee
+  || is_outputs_pay_asset_at_least_own_script callee
+  || is_output_paid_any_asset_own_script callee
 
 let reserved_function_collision (name : identifier) =
   if is_signer_present name then
@@ -270,6 +297,24 @@ let reserved_function_collision (name : identifier) =
       (output_paid_to_function_collision,
        Printf.sprintf
          "FUNCTION name %S is reserved for CONTINUATION_DATUM_BYTES_EQUAL"
+         name.spelling)
+  else if is_own_script_credential_eq name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for OWN_SCRIPT_CREDENTIAL_EQ"
+         name.spelling)
+  else if is_outputs_pay_asset_at_least_own_script name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for OUTPUTS_PAY_ASSET_AT_LEAST_TO_OWN_SCRIPT"
+         name.spelling)
+  else if is_output_paid_any_asset_own_script name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT"
          name.spelling)
   else None
 
@@ -751,6 +796,102 @@ let check_continuation_datum_bytes_equal (check : check_expr)
            "%s expects exactly 5 arguments (party, tag, arity, field, \
             expected), got %d" intrinsic (List.length arguments))
 
+(* Lane I-A own-script identity + credential equality. Own identity comes
+   from the transaction context only — never a literal, never a label hash
+   (FAM-2 family law) — so the surface has no credential-literal spelling and
+   the equality operand must be a Credential-typed datum field read
+   (ABA-09). The own-script value probes take the same policy/name/bound
+   operands as their lane V-A pubkey-keyed twins; only the beneficiary
+   position differs (fixed to the running script's own script credential). *)
+
+let check_credential_operand check ~intrinsic ~(type_code : string)
+    (source : Syntax_ast.expr) =
+  let refuse () =
+    error_at source.span type_code
+      (Printf.sprintf
+         "%s argument must be a Credential datum field (credentials carry no \
+          literal spelling on this surface; identity comes from the \
+          transaction context only)"
+         intrinsic)
+  in
+  match source.node with
+  | String _ -> refuse ()
+  | _ -> (
+      match check source with
+      | Error error -> Error error
+      | Ok checked when checked.Core.typ <> Core.Credential -> refuse ()
+      | Ok checked -> Ok checked)
+
+let check_own_script_credential_eq (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "OWN_SCRIPT_CREDENTIAL_EQ" in
+  match arguments with
+  | [ credential_source ] ->
+      let* credential =
+        check_credential_operand check ~intrinsic
+          ~type_code:own_script_credential_eq_type credential_source
+      in
+      Ok
+        ({ Core.node = Core.Own_script_credential_eq { credential };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span own_script_credential_eq_arity
+        (Printf.sprintf
+           "%s expects exactly 1 argument (a Credential datum field), got %d"
+           intrinsic (List.length arguments))
+
+let check_outputs_pay_asset_at_least_own_script (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "OUTPUTS_PAY_ASSET_AT_LEAST_TO_OWN_SCRIPT" in
+  match arguments with
+  | [ policy_source; name_source; bound_source ] ->
+      let* policy =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:outputs_pay_asset_at_least_policy_type policy_source
+      in
+      let* name =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:outputs_pay_asset_at_least_name_type name_source
+      in
+      let* bound =
+        check_integer_bound_operand check ~intrinsic
+          ~type_code:outputs_pay_asset_at_least_bound_type bound_source
+      in
+      Ok
+        ({ Core.node =
+             Core.Outputs_pay_asset_at_least_own_script { policy; name; bound };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span outputs_pay_asset_at_least_own_script_arity
+        (Printf.sprintf
+           "%s expects exactly 3 arguments (policy, name, bound), got %d"
+           intrinsic (List.length arguments))
+
+let check_output_paid_any_asset_own_script (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT" in
+  match arguments with
+  | [ policy_source; name_source ] ->
+      let* policy =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:output_paid_any_asset_policy_type policy_source
+      in
+      let* name =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:output_paid_any_asset_name_type name_source
+      in
+      Ok
+        ({ Core.node = Core.Output_paid_any_asset_own_script { policy; name };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span output_paid_any_asset_own_script_arity
+        (Printf.sprintf
+           "%s expects exactly 2 arguments (policy, name), got %d" intrinsic
+           (List.length arguments))
+
 let check_call (check : check_expr) (source : Syntax_ast.expr)
     (callee : Syntax_ast.identifier) (arguments : Syntax_ast.expr list) =
   if is_signer_present callee then check_signer_present check source arguments
@@ -987,6 +1128,12 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
     check_continuation_datum_int_at_least check source arguments
   else if is_continuation_datum_bytes_equal callee then
     check_continuation_datum_bytes_equal check source arguments
+  else if is_own_script_credential_eq callee then
+    check_own_script_credential_eq check source arguments
+  else if is_outputs_pay_asset_at_least_own_script callee then
+    check_outputs_pay_asset_at_least_own_script check source arguments
+  else if is_output_paid_any_asset_own_script callee then
+    check_output_paid_any_asset_own_script check source arguments
   else
     error_at source.span output_paid_to_arity
       (Printf.sprintf "unknown AdaBasic intrinsic %S" callee.spelling)

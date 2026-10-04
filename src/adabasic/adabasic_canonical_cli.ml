@@ -912,6 +912,9 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _
     | Core.Continuation_datum_int_at_least _
     | Core.Continuation_datum_bytes_equal _
+    | Core.Own_script_credential_eq _
+    | Core.Outputs_pay_asset_at_least_own_script _
+    | Core.Output_paid_any_asset_own_script _
     | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
     | Core.Unary _ | Core.Binary _ -> false
   in
@@ -998,6 +1001,18 @@ let normalize_compile_constants (contract : Core.contract) =
           Core.Continuation_datum_bytes_equal
             { party = expression constants party; tag; arity; field;
               own = expression constants own }
+      | Core.Own_script_credential_eq { credential } ->
+          Core.Own_script_credential_eq
+            { credential = expression constants credential }
+      | Core.Outputs_pay_asset_at_least_own_script { policy; name; bound } ->
+          Core.Outputs_pay_asset_at_least_own_script
+            { policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Output_paid_any_asset_own_script { policy; name } ->
+          Core.Output_paid_any_asset_own_script
+            { policy = expression constants policy;
+              name = expression constants name }
       | Core.Call (signature, arguments) ->
           Core.Call (signature, List.map (expression constants) arguments)
       | Core.Field_projection (receiver, field) ->
