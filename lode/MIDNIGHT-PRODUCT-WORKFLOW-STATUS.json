@@ -2190,7 +2190,7 @@
     }
   },
   "walletAllocationDesign": {
-    "status": "independent-design-ACCEPT; syntheticmock15PASS; mockreviewREVISE AM-1, isolated author revision underway",
+    "status": "mockcorrectionACCEPT/integrated; RED/GREEN andindependent19PASS; Make/affectedaggregate gates pending",
     "designCommit": "a7a79cb3767f86d20b267e5aa681e6bd6c36ebcd",
     "reviewCommit": "d985b2822b06f788be6b282e0dd112934ed90e10",
     "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
@@ -2213,17 +2213,21 @@
       "ownedGroupAbsent": true,
       "scope": "Synthetic singleNEWfile only; no actualinspector/SDK/profile/livequalification."
     },
-    "mockReviewCommit": "116afa3cfa3a2762f0f91c0c0e675477850b7d71",
+    "mockReviewCommit": "5cfc423e8ea19b3553fb4b79b44964342d121657",
     "mockReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-1.json",
     "mockRequiredCorrection": "AM-1: retain sticky cancellation fault and uncertain timer ownership across successful reduction; add paired guards without changing existing15 assertions.",
     "mockRevisionPin": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
     "mockRevisionGate": "controller RED16PASS/3expectedFAIL, GREEN19PASS; both groups independently absent; independent19test gate pending",
     "mockRevisionEvidence": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-mock-red-green-qualification.json",
     "mockStaticReview": "88e88293469b0cc8b01fe077b57c7d984f386834 pending-required-gates, zero source findings; no acceptance yet",
-    "mockIndependentAttempt": "4ea86fa11 inconclusive wrapper summaryparsing; childlaunch/exit/counts/PGID/absence unknown. Primaryexacttaskargv census04:00:48Z zeromatchingPID; no signals. RenewedTAP19testgate granted, metadata must precede parsing."
+    "mockIndependentAttempt": "4ea86fa11 inconclusive wrapper summaryparsing; childlaunch/exit/counts/PGID/absence unknown. Primaryexacttaskargv census04:00:48Z zeromatchingPID; no signals. RenewedTAP19testgate granted, metadata must precede parsing.",
+    "mockIntegratedCommit": "fdfc2284c",
+    "makeGlueCommit": "c4476539e",
+    "runtimeCapabilityAuthorCommit": "60de825a9093c6fd8c0abd32d288f3f622f9f35b",
+    "runtimeCapabilityStatus": "isolated2NEWfiles authored, noexecution; freshreview andserialgrant pending, noactualwalletdata"
   },
   "legacySummaryAndDigestInstrumentation": {
-    "status": "freshstaticACCEPT, controller lifecycle3PASS/sourcebuild5PASS; independentexecution and sourceintegration pending",
+    "status": "sourceinstrumentationACCEPT/integrated569538a67; primary3/5 andindependent5PASS; actuallarge remeasurement queued",
     "agent": "/root/instrument_legacy_summary_and_file_digests",
     "workOrder": "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
@@ -2243,6 +2247,9 @@
     "signalCorrectionWorkOrder": "lode/midnight-product-work-orders/H-legacy-phase-cli-signal-ownership.json",
     "signalCorrectionAgent": "/root/review_legacy_actual_phase_measurement (new author role, cannot review own correction)",
     "sourceGateEvidence": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-summary-digest-fb14-source-qualification.json",
-    "staticReviewCommit": "5fc331c63ef5305bf2b6cf6b3c7b1156570bc04a"
+    "staticReviewCommit": "5fc331c63ef5305bf2b6cf6b3c7b1156570bc04a",
+    "reviewCommit": "d66baaf1694f9e8c738a84ff804eb27135be7b91",
+    "integratedCommit": "569538a6739b2bb7aa1d96f28bb632e38a4f6cd5",
+    "measurementWorkOrder": "lode/midnight-product-work-orders/H-legacy-summary-digest-measurement.json"
   }
 }
