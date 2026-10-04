@@ -2344,7 +2344,7 @@
   },
   "digestifProviderHypothesis": {
     "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
-    "status": "Paired original/C native and bytecode guards, both unchanged SHA suites and C production link accepted. C warmup full artifact/output identity passed. Released settled measurement still pending; no speed claim.",
+    "status": "Accepted matched local SHA/summary hypothesis; global common provider and new paired guards integrated. Final composed-source and installed qualification remain pending.",
     "workOrder": "lode/midnight-product-work-orders/H-digestif-native-provider.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
     "authorPin": "2215b8144cbfed9a8600eb9616875092edacfc29",
@@ -2401,20 +2401,44 @@
     "candidateMeasuredGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-measured.json",
     "candidateMeasuredGrantCommit": "4cb82825ba04d5ddc8a6f68232a6aca55aa0014a",
     "candidateMeasuredDriverReview": "0cfe462a1081df4401036f586414ad8ea5224d26",
-    "candidateMeasuredStatus": "Released to sole executor; fresh load5 below40 before approved full-byte-preserving warmup rename and new measured logs/process. Exact authorHEAD0128 and compiler frozen. Terminal identity and fresh interpretation remain required."
+    "candidateMeasuredStatus": "Completed and independently ACCEPT55fede531: 220 ordered timing rows,33 regular artifacts783017571bytes fully equal across all3 preserved trees; exact outputs,pins and terminal cleanup verified. Child1 is legacy fail-closed, not trust/proof success.",
+    "candidateMeasuredRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-candidate-measured.json",
+    "candidateMeasuredRecordSha256": "3fe13295f68c7c7153d5138026b0571947f41865068017e673d99f6ecbbce62a",
+    "candidateMeasuredSeconds": 312.843257,
+    "candidateMeasuredReview": "55fede531",
+    "matchedSummaryObservation": {
+      "baselineShaHashSeconds": 46.946529,
+      "candidateShaHashSeconds": 4.891237,
+      "baselineSummarySeconds": 49.228467,
+      "candidateSummarySeconds": 7.697591,
+      "limits": "One matched local pair with different host loads. Compile difference153.424272seconds remains unattributed; no CPU/allocation/general speed claim."
+    },
+    "sourceIntegration": [
+      "ab2daef98",
+      "4159ac374"
+    ],
+    "approvedInstalledTestCorrection": {
+      "approval": "Approve the three-line correction",
+      "commit": "7c0f25f08",
+      "scope": "Only expected digestif.c provider plus two mutation matcher/substitution lines; all other assertions/limits unchanged."
+    },
+    "pendingInstalledSerialBuildCorrection": {
+      "proposal": "lode/midnight-product-work-orders/H-findlib-serial-build-correction-proposal.patch",
+      "scope": "Only add -j1 to existing dune build @install; independently ACCEPT; user approval pending. Not part of first source batch."
+    }
   },
   "finalSourceComposition": {
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
     "head": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae",
     "originalPin": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
     "controllerParent": "2a3683642562c1650248946ed99a64cf3109045c",
-    "sourceProviderCandidateIntegrated": false,
+    "sourceProviderCandidateIntegrated": true,
     "status": "isolatedcomposition8a staticACCEPTd000 and integratedcontrollerfe032; no originalworkingtreeupdate or finalsourcegates",
     "originalChangedPathsPreservedOutsideOverlap": 461,
     "controllerChangedPathsPreservedOutsideOverlap": 514,
     "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
-    "pending": "Final compiler source freeze afterqualifiedcommonprovider; actualnewdatumtestownership/source/native/install/compositiongates. Runtimevi0 unchanged.",
+    "pending": "Freeze and run first source batch at exact composed HEAD, then affected source/compatibility/property/all21 and installed/current compiler gates. Original checkout unchanged.",
     "controllerIntegration": "fe0320086",
     "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
     "pendingTestConfigurationApproval": {
@@ -2423,6 +2447,7 @@
       "finding": "Two existing test/family_datums Dune stanzas each claim both local modules. The independently accepted proposal explicitly assigns one module per stanza and preserves all tests and assertions.",
       "source": "Original commit 5fa347b169e585573c3a686cfb81f1a1da574fa3; preserved by composition, not introduced by conflict resolution.",
       "appliedCommit": "ea141030d"
-    }
+    },
+    "firstBatchControlsReview": "c0dd092b39b4752aecd6208e648d5ab5d674337f"
   }
 }

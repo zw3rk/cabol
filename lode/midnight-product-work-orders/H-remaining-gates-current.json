@@ -105,7 +105,7 @@
     "H-current-focused-make-execution.json"
   ],
   "requiredFocusedExecutionQualification": "candidate66 actualphaseCLI5/allocation19/affectedNode53/MakePython6 PASS, groupsabsent, H-current-focused-make-first-qualification.json",
-  "currentPerformanceInvestigation": "Original warmed507.908231s baseline33 preserved. Both providers passed native/byte API/file and unchanged SHA guards; C production link accepted72038. C warmup full33/783017571byte artifacts and outputs equal; timing ineligible. Settled C measurement released4cb after static ACCEPT0cfe; exact identity and fresh interpretation pending.",
+  "currentPerformanceInvestigation": "Matched settled original507.908231/C312.843257 exact artifact/output identity ACCEPT55fede531. Local summarySHA46.946529->4.891237 and summary49.228467->7.697591; separatecompile153.424272s reduction remains unattributed. Csource integratedab2daef98/4159ac374; finalsource/installed/all21 unqualified.",
   "finalComposition": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae staticACCEPTd000 and integratedfe032; preserves b7bf original newCPS/familydatum plus FE work, commentonly overlap. Finalcompilerfreeze aftervalidated Cprovider; no sourcegatesororiginalupdate yet.",
   "currentProviderQualification": {
     "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
@@ -128,9 +128,14 @@
       "status": "Independent static ACCEPT0cfe; released exact execution grant4cb. AuthorHEAD0128 frozen; fresh load5 below40 before approved warmup rename and new measured logs/process.",
       "precondition": "Preserve successful verified C warmup full33 by authorized rename canonical-output to candidate-warmup-artifacts. Never alter baseline-artifacts. Driver expects preserved warmup33/220 and raw records, both prior groups absent, same canonical output absent before measured run."
     },
-    "next": "After matched warmed measurement and fresh interpretation review, validate or retract the C-provider hypothesis, then integrate accepted common provider/tests into the composed controller source. Do not promote C optimization from characterization alone.",
+    "next": "Freeze exact first-batch source and pins; run accepted c0dd controls, then required affected source/current installed compiler gates. No old compiler receipts promoted.",
     "warmupComparisonEligible": false,
-    "measuredGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-measured.json"
+    "measuredGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-measured.json",
+    "measuredReview": "55fede531",
+    "sourceIntegration": [
+      "ab2daef98",
+      "4159ac374"
+    ]
   },
   "approvedDatumTestConfiguration": {
     "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",
@@ -148,5 +153,12 @@
     "Build one new final native compiler and bind unchanged runtimevi0. Fresh offline12, SDK6, replay18/3proofs, devnet42 with current bundles; retain unchanged runtime195 scope.",
     "Conditional separately authorized ready/funded preprod full-plan smoke. Mainnet/visual claims remain unqualified until their conditions are met.",
     "Reconcile exact evidence, obtain independent final review and safely integrate after original metadata/overlap recheck. Preserve all unknown untracked contents and do not push."
-  ]
+  ],
+  "approvedInstalledTestCorrection": {
+    "commit": "7c0f25f08",
+    "approval": "Approve the three-line correction",
+    "assertionsOtherwiseUnchanged": true
+  },
+  "pendingInstalledSerialBuildCorrection": "Only add -j1 to dune build @install; exact proposed patch independently accepted; user approval pending.",
+  "firstSourceBatchControls": "c0dd092b39b4752aecd6208e648d5ab5d674337f: static ACCEPT only, requires exact frozen HEAD/pins and fresh admission."
 }
