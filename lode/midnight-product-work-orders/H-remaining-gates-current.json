@@ -43,13 +43,14 @@
   "wallet": {
     "status": "preprod-all-three-sync-incomplete-funding-unverified",
     "acceptedHelperMeasurement": "271rows78pairs,Make2/188.355s,helper share99.9606%shielded99.9526%DUST; no rootcause/improvementclaim",
-    "next": "Final approved fixture/source independentACCEPT integrated. Run affected serial gates then bounded four-stream read-only measurement; no optimization or strict-ready/funding claim.",
+    "next": "Actual4streamMake2/nativeOOM/incomplete; numeric interpretation ACCEPT, bothhypotheses null/inconclusive; safe allocationinstrument design first, no tuning/funding/readiness claim.",
     "liveSequenceAfterReadiness": [
       "preprod offline",
       "preprod mandatory SDK",
       "preprod local proofs",
       "preprod live smoke"
-    ]
+    ],
+    "fourStreamObservation": "H-wallet-replay-first-numeric-observation.json:260rows58matchedsamples57adjacentintervals/lane; no terminalrows or completedwalletgate"
   },
   "closeout": [
     "Reconcile current documentation and final exact evidence with fresh independentreview; old two timingdeviations stay recorded.",
@@ -74,5 +75,21 @@
       "status": "pass",
       "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-cli-tokens-9f9-qualification.json"
     }
-  }
+  },
+  "latestSourceIntegration": {
+    "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
+    "capture": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "phaseSource": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
+    "qualification": "Reviewed components integrated; new wholecompiler qualification pending. Prior gates retain exact old pins."
+  },
+  "pendingCombinedSourceGates": [
+    "test-midnight-product-ocaml",
+    "test-midnight-product-phase-timings",
+    "bounded-public-legacy-phase-measurement",
+    "test-midnight-unlowered-guard21",
+    "test-midnight-product-compatibility",
+    "test-property-midnight",
+    "fresh-native/install/offline/mandatorySDK/replay/devnet",
+    "affectedacceptance/runtimeaggregates"
+  ]
 }

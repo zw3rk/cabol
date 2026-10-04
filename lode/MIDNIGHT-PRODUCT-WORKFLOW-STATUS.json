@@ -102,10 +102,11 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Freshfinalfixture/source review of approved2selections at4801 and all33registrationguards; integrate captured83sourcechanges safely afterreview and qualify new exactnative/source/install/proof/live identities.",
-    "Freshphaseinstrumentationreview at8a and4seamchecks; typecheckactualsourceCLI then boundedphase measurementbeforeanylegacycompileperformancefix. Complete21-source sweep withno deadline/assertion weakening.",
-    "Fourstreamread-onlypreprodmeasurement incompleteMake2/OOMsignaturetrue; independentlyACCEPT260closednumericrows58matchedsamples, bothhypothesisnull/inconclusive. Funding/all-three readiness unknown; useaccepted nextprofileproposal beforeanyperformancefix.",
-    "Complete affectedfinalaggregates/requirementevidenceaudit/safeoriginalintegration withoutpush. Mainnet andauthorizedvisualQA remainconditional."
+    "Build exactcombinedsource and bounded productOCaml/phase Make gate; independent sourceunion/Makeglue static review in parallel.",
+    "Measure public legacy dyn-if elapsed phase split at unchanged900s before hypothesis/fix; complete21-source sweep without deadline/assertion weakening.",
+    "Qualify new capturedb5+timers compiler through native/install/offline/SDK/replay/devnet and affectedsource/acceptance aggregates; old evidence retains exact pins.",
+    "Preprod4stream incomplete/OOM and timinghypotheses inconclusive. Separate allocationdesign checks privacy/profiler boundaries; no cause/improvement/allthree-readiness/funding claim.",
+    "Complete requirementaudit and safeoriginalintegration preserving unrelatedwork; mainnet andauthorizedvisualQA conditional."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -796,7 +797,7 @@
     "fiveMinuteThreshold": 40,
     "latestFiveMinuteLoad": 28.7421875,
     "heavyRunning": false,
-    "nextHeavy": "Public env correction now ACCEPT+integrated; refresh clean candidate then pending productOCaml/compatibility/CLI tokens/unlowered/property serially below40. No actualsourcejob running; preserve currentC07/OX/schema/native/live results.",
+    "nextHeavy": "Fresh below40 exactcombinedsource productOCaml/phase Make gate; serialize all fullgates, no unrelatedsignals.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals.",
     "latestObservationUtc": "2026-10-04T00:16:51.501455+00:00"
   },
@@ -1721,7 +1722,7 @@
   },
   "pendingTestCorrectionPacket": {
     "status": "explicit-three-patches-applied-in-scoped-trees-qualification-proceeding",
-    "scope": "Three exact existing-test changes only; earlier five outcome/PID approvals remain in force. This consolidated question includes the still-pending replay fixture correction. No patch has been applied.",
+    "scope": "Three exact approved existing-test corrections applied and reviewed; earlier outcome5/PID approvals remain valid. No broader test permission.",
     "rule": "/Users/angerman/.config/ai/AGENTS.md:111-113; If tests seem wrong, ask first with a clear rationale.",
     "patches": [
       {
@@ -1754,7 +1755,7 @@
       "expectedFailures": 3,
       "passingControls": 3,
       "authorSeconds": 2.568,
-      "status": "independent-ACCEPT-new-six-guards-only-isolated-not-integrated",
+      "status": "new-six-guards-integrated-and-actualGREEN-after-approved-script-correction",
       "reviewAgent": "/root/review_unlowered_new_guards",
       "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004",
       "authorRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-diagnosis-with-new-guards.json",
@@ -1913,7 +1914,7 @@
     "originalUntouched": true,
     "scope": "Read-only snapshot. Isolated exact committed-source merge preparation underway. New compiler identity requires fresh native/source/install/proof gates before current-target qualification.",
     "registrationRevision": {
-      "status": "source/NEWguardstaticACCEPT; approvedold2selectionfixall33authorPASS; freshfinalfixture pending",
+      "status": "independent-source-and-approved-fixture-ACCEPT; complete78 and33guardsPASS integrated",
       "sourcePin": "73790745f25fd8332cfbd6e1931404315c43fe2d",
       "completeUnion": 78,
       "protected": 76,
@@ -1923,7 +1924,9 @@
       ],
       "old24Passed": 22,
       "old24Failures": 2,
-      "existingTestCorrectionApproved": false
+      "existingTestCorrectionApproved": true,
+      "approvedFixturePin": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+      "integratedMerge": "764d30e6b04419e94b81177652e329cde5afc8ca"
     }
   },
   "currentUnloweredGuard": {
@@ -1940,7 +1943,7 @@
     "next": "Default-off phase instrumentation then measured actualsingle-source split; no deadline/test weakenings."
   },
   "legacyEmissionPhaseInstrumentation": {
-    "status": "corrected-isolated-standalone4-pass-freshreview-in-progress",
+    "status": "independent-instrumentation-ACCEPT-integrated-fullbackend-pending",
     "workOrder": "lode/midnight-product-work-orders/H-legacy-emission-phase-timers.json",
     "agent": "/root/instrument_legacy_phase_timers",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-20261004",
@@ -1969,7 +1972,22 @@
       "seconds": 3.872,
       "exitCode": 0,
       "ownedGroupAbsent": true
-    }
+    },
+    "review": {
+      "verdict": "ACCEPT",
+      "commit": "62651fd9ee951e4cc5a51a1d1e9aed6747132b7f",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-TIMERS-1.json",
+      "sha256": "a2ae278aaa8e91269b15cd66026c8b251e013dd60c051e045c103e11cc57949d",
+      "scope": "Default-off instrumentation only; no wholecompiler characterization or actual phase measurement."
+    },
+    "independentGate": {
+      "checks": 4,
+      "exitCode": 0,
+      "elapsedSeconds": 13.128,
+      "ownedGroupAbsent": true
+    },
+    "controllerMakeGlue": "ed967ffda",
+    "integrationReviewWorkOrder": "lode/midnight-product-work-orders/H-reviewed-source-merge-and-phase-glue-review.json"
   },
   "integratedReplayMetricsQualification": {
     "status": "pass",
@@ -2027,7 +2045,7 @@
     "proposal": "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
     "sha256": "dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71",
     "scope": "Exacttwo selections only; unchangedall oldassertions/controlcases/76pins and newIA/DAcoverage.",
-    "status": "approved-exactly-applied-isolated-all33green-freshreviewpending",
+    "status": "approved-exactly-applied-independent33PASS-integrated",
     "sourcePin": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
     "authorQualification": {
       "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-registration-final-approved-fixture.json",
@@ -2038,6 +2056,38 @@
       "skips": 0,
       "seconds": 5.3,
       "ownedGroupAbsent": true
+    },
+    "integratedSourceMerge": "764d30e6b04419e94b81177652e329cde5afc8ca",
+    "review": {
+      "verdict": "ACCEPT",
+      "commit": "897bf4b564697934016407452d53b91d17455710",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-REGISTRATION-FINAL-APPROVED-FIXTURE-1.json",
+      "sha256": "1310c10edb969f5d24e7d4067745eccb0e1dc3d23f6be6f59a1d8145e6cb867b",
+      "scope": "Registration fixture/source guards only; no compiler/native/proof/live qualification."
+    },
+    "independentGate": {
+      "tests": 33,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "exitCode": 0,
+      "unittestSeconds": 10.749,
+      "wrapperSeconds": 11.112064,
+      "fiveMinuteLoad": 31.03369140625,
+      "ownedGroupAbsent": true
     }
+  },
+  "reviewedCombinedSource": {
+    "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
+    "controllerParent": "d6e216bbf",
+    "approvedCaptureParent": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "controllerChangedPaths": 45,
+    "captureChangedPaths": 203,
+    "identicalReportOverlaps": 2,
+    "modeBlobUnionPass": true,
+    "capturedSourceOutsideMidnightExact": true,
+    "runtimePreserved": true,
+    "originalUntouched": true,
+    "qualification": "Source integration only. New captured83 compiler paths plus reviewed phase instrumentation require fresh backend/native/source/install/proof/live qualification. Older wq evidence stays at recorded identity."
   }
 }
