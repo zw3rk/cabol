@@ -2214,17 +2214,20 @@
       "scope": "Synthetic singleNEWfile only; no actualinspector/SDK/profile/livequalification."
     },
     "mockReviewCommit": "5cfc423e8ea19b3553fb4b79b44964342d121657",
-    "mockReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-1.json",
+    "mockReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json",
     "mockRequiredCorrection": "AM-1: retain sticky cancellation fault and uncertain timer ownership across successful reduction; add paired guards without changing existing15 assertions.",
     "mockRevisionPin": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
-    "mockRevisionGate": "controller RED16PASS/3expectedFAIL, GREEN19PASS; both groups independently absent; independent19test gate pending",
+    "mockRevisionGate": "controller RED16PASS/3expectedFAIL, GREEN19PASS; independent19PASS/ACCEPT5cfc, all known owned groups independently absent",
     "mockRevisionEvidence": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-mock-red-green-qualification.json",
-    "mockStaticReview": "88e88293469b0cc8b01fe077b57c7d984f386834 pending-required-gates, zero source findings; no acceptance yet",
+    "mockStaticReview": "5cfc423e8 final ACCEPT after independent19/19 gate; earlier inconclusive attempts preserved in dossier",
     "mockIndependentAttempt": "4ea86fa11 inconclusive wrapper summaryparsing; childlaunch/exit/counts/PGID/absence unknown. Primaryexacttaskargv census04:00:48Z zeromatchingPID; no signals. RenewedTAP19testgate granted, metadata must precede parsing.",
     "mockIntegratedCommit": "fdfc2284c",
     "makeGlueCommit": "c4476539e",
     "runtimeCapabilityAuthorCommit": "60de825a9093c6fd8c0abd32d288f3f622f9f35b",
-    "runtimeCapabilityStatus": "isolated2NEWfiles authored, noexecution; freshreview andserialgrant pending, noactualwalletdata"
+    "runtimeCapabilityStatus": "static ACCEPT4af9; isolated PUBLIC test integrateda9d78c21a; actual runtime/profiler API execution pending separate serialized grant",
+    "runtimeCapabilityReviewCommit": "4af9add51ad81c250b2eb352e0fdb3a6b9322a71",
+    "runtimeCapabilityReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-RUNTIME-CAPABILITY-1.json",
+    "runtimeCapabilityIntegratedCommit": "a9d78c21a"
   },
   "legacySummaryAndDigestInstrumentation": {
     "status": "sourceinstrumentationACCEPT/integrated569538a67; primary3/5 andindependent5PASS; actuallarge remeasurement queued",
@@ -2233,7 +2236,7 @@
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
     "scope": "Onlyremainingfixednumericdefaultofftimings/NEWCLItests; nooptimizer/crypto/source/test/budgetsemanticchanges.",
     "sourceCommit": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
-    "qualification": "No tests or fresh review yet; no optimization, timing improvement, proof or readiness claim.",
+    "qualification": "Primary focused lifecycle3 and source/full5 PASS; independent full5 PASS, group82488 absent; final fresh source ACCEPTd66. Actual large measurement pending host admission.",
     "gateAdmission": {
       "utc": "2026-10-04T03:22:09.100942+00:00",
       "fiveMinuteLoad": 41.79443359375,
@@ -2250,6 +2253,29 @@
     "staticReviewCommit": "5fc331c63ef5305bf2b6cf6b3c7b1156570bc04a",
     "reviewCommit": "d66baaf1694f9e8c738a84ff804eb27135be7b91",
     "integratedCommit": "569538a6739b2bb7aa1d96f28bb632e38a4f6cd5",
-    "measurementWorkOrder": "lode/midnight-product-work-orders/H-legacy-summary-digest-measurement.json"
+    "measurementWorkOrder": "lode/midnight-product-work-orders/H-legacy-summary-digest-measurement.json",
+    "measurementAdmissionAttempts": [
+      {
+        "utc": "2026-10-04T04:17:52.907139+00:00",
+        "fiveMinuteLoad": 40.5205078125,
+        "exitCode": 75,
+        "processStarted": false,
+        "outputDirectoryCreated": false
+      },
+      {
+        "utc": "2026-10-04T04:21:25.436770+00:00",
+        "fiveMinuteLoad": 52.00537109375,
+        "exitCode": 75,
+        "processStarted": false,
+        "outputDirectoryCreated": false
+      },
+      {
+        "utc": "2026-10-04T04:26:18.571747+00:00",
+        "fiveMinuteLoad": 89.41748046875,
+        "exitCode": 75,
+        "processStarted": false,
+        "outputDirectoryCreated": false
+      }
+    ]
   }
 }
