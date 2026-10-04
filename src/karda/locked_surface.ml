@@ -1814,11 +1814,13 @@ let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
     (H.bind_primop C.PUnListData [ C.TVar fld_d ] lst (k lst))
 
 (** The membership VECTOR fold (list-left membership, KRD-08/KRD-10): for
-    every element of the datum's byte list, whether it is among the
-    signatories — every signatory element validated per test (the inner
-    walk is the complete validated walk).  [sum] folds +/ (an integer
-    count; empty vector counts 0); otherwise &/ (all-hold; the empty vector
-    vacuously holds, matching the corpus's recorded list.all reading). *)
+    every element of [needle_list] — which ARRIVES as the untagged list,
+    the LInVec arm having normalized the needle through emit_as_list's
+    repr consult — whether it is among the signatories — every signatory
+    element validated per test (the inner walk is the complete validated
+    walk).  [sum] folds +/ (an integer count; empty vector counts 0);
+    otherwise &/ (all-hold; the empty vector vacuously holds, matching the
+    corpus's recorded list.all reading). *)
 let vector_membership_fold ~(sum : bool) ~(needle_list : C.var)
     ~(signatories : C.var) ~(k_out : C.var -> C.term) : C.term =
   let k_result = H.fresh_cont "lk_vec_k_out" in
@@ -1878,13 +1880,15 @@ let vector_membership_fold ~(sum : bool) ~(needle_list : C.var)
                 C.TApp (C.TValue (C.VBuiltin "lambda"),
                   [ C.TVar o_acc; walker_body ]) ]) ]) ])
   in
-  (* the needle list arrives as Data (a datum list field): unlist it
-     before the walk — a non-list fails the CEK, fail-closed *)
-  let unlisted = H.fresh_var "lk_vec_unlisted" in
+  (* the needle list arrives ALREADY the untagged list (the LInVec arm
+     normalizes every needle shape through emit_as_list's repr consult,
+     round-2 ITEM11): the walk starts on it directly — a non-list needle
+     still fails the CEK at the first head/tail, fail-closed.  Keeping an
+     unconditional UnListData here re-untagged RList needles (a bound
+     tx`signatories view) into a CEK error on every context. *)
   C.TLetCont (k_result, [ result ], k_out result,
-    H.bind_primop C.PUnListData [ C.TVar needle_list ] unlisted
-      (C.TLet (o_walker, fix,
-          C.TApp (C.TVar o_walker, [ C.TVar unlisted; start ]))))
+    C.TLet (o_walker, fix,
+      C.TApp (C.TVar o_walker, [ C.TVar needle_list; start ])))
 
 (* ------------------------------------------------------------------ *)
 (* CPS lowering: expressions                                           *)
@@ -1978,7 +1982,15 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
               scalar_membership ~needle:(C.TVar nd) ~lst
                 ~k_found:(fun found -> k found)))
   | LInVec (needles, list_side) ->
-      emit_as_data ~path ~env ~datum_flds ~txinfo needles ~k:(fun nd ->
+      (* The needle consults the SAME repr law as the list side (round-2
+         ITEM11): a name bound over the tx`signatories view carries RList
+         — its variable already holds the untagged list — and a datum list
+         field carries RData and untags once here.  emit_as_list is the
+         proven NF1 helper for exactly this decode-at-the-use decision;
+         routing the repr-blind emit_as_data here made the fold re-untag
+         an already-untagged list (the third unListData, a CEK error on
+         every context while check reports ok). *)
+      emit_as_list ~path ~env ~datum_flds ~txinfo needles ~k:(fun nd ->
           emit_as_list ~path ~env ~datum_flds ~txinfo list_side ~k:(fun lst ->
               vector_membership_fold ~sum:true ~needle_list:nd
                 ~signatories:lst ~k_out:k))
