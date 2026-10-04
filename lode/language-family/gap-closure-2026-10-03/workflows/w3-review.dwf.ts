@@ -2,7 +2,7 @@
 // Provider law (goal §1): reviews = GLM-5.3 (non-Flash), fresh context,
 // reviewer never the author (authors were GLM-5.3-Flash workers). Verdicts
 // ACCEPT | REVISE | REJECT with evidence; dossiers committed on each lane
-// branch at lode/critical-review/gap-closure-qr/<lane>/REVIEW.md and merged
+// branch at lode/critical-review/gap-closure-w3/<lane>/REVIEW.md and merged
 // by the controller with the lane. Run AFTER the W1 authoring workflow
 // settles; subagent_model must be account:zai-individual-coding-plan/GLM-5.3.
 
@@ -163,7 +163,7 @@ await artifact.markdown(
     "",
     ...verdicts.map((v) => `- **${v.lane}: ${v.verdict}** — ${v.summary}${v.findings.length ? ` (${v.findings.length} findings)` : ""}`),
     "",
-    "Dossiers are committed on each lane branch under `lode/critical-review/gap-closure-qr/<lane>/REVIEW.md`. " +
+    "Dossiers are committed on each lane branch under `lode/critical-review/gap-closure-w3/<lane>/REVIEW.md`. " +
       "ACCEPT lanes await controller merge; REVISE lanes get a fresh Flash fix round with the findings attached; " +
       "REJECT lanes return to the controller for disposition.",
   ].join("\n"),
