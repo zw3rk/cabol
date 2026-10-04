@@ -1,0 +1,60 @@
+{"sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a", "fiveMinuteLoad": 28.63427734375, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=30s", "900", "make", "--no-print-directory", "-j1", "test-midnight-product-compatibility"], "startedUtc": "2026-10-04T00:09:18.281883+00:00"}
+Compatibility gate: running 41 selected cases; 718 deselected
+SDK gate: command still running
+SDK gate: command still running
+SDK gate: command still running
+SDK gate: command still running
+SDK gate: command still running
+SDK gate: command still running
+SDK gate: command still running
+SDK gate: command still running
+SDK gate: command still running
+SDK gate: command still running
+Midnight compatibility: 41 selected cases passed; 718 deselected (not passes)
+......................
+Ran: 22 tests in: 0.08 seconds.
+OK
+.....
+Ran: 5 tests in: 0.01 seconds.
+OK
+..
+Ran: 2 tests in: 0.02 seconds.
+OK
+........
+Ran: 8 tests in: 0.76 seconds.
+OK
+CPS optimizations: 3 substitutions
+CPS optimizations: 6 substitutions
+..
+Ran: 2 tests in: 0.00 seconds.
+OK
+....
+Ran: 4 tests in: 0.00 seconds.
+OK
+..
+Ran: 2 tests in: 0.00 seconds.
+OK
+...
+Ran: 3 tests in: 0.00 seconds.
+OK
+..
+Ran: 2 tests in: 0.03 seconds.
+OK
+CPS optimizations: 6 substitutions
+CPS optimizations: 6 substitutions
+....
+Ran: 4 tests in: 4.18 seconds.
+OK
+.....
+Ran: 5 tests in: 0.01 seconds.
+OK
+...
+Ran: 3 tests in: 1.01 seconds.
+OK
+.......
+Ran: 7 tests in: 0.01 seconds.
+OK
+....
+Ran: 4 tests in: 0.01 seconds.
+OK
+{"phase": "terminal", "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a", "exitCode": 0, "controllerFailure": false, "ownedPid": 4107, "ownedPgid": 4107, "ownedGroupAbsent": true, "elapsedSeconds": 202.13}
