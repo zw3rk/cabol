@@ -32,9 +32,9 @@ let client_source =
    unchanged, and consumers must rebuild against the new dependencies.
    Surface_bridge moves only with the
    approved [of_string] removal — it must not export [parse_fc05_recovery]. *)
-let lower_cmi_digest = "598062aa703afa5a8c0c0760190991b5"
-let pascard_cmi_digest = "1038280a1ef8a18abc127a95e46be044"
-let surface_bridge_cmi_digest = "366f46e44ad54582381fca3bfe91e875"
+let lower_cmi_digest = "512994b6c8e82bd3497c80cf4490b54a"
+let pascard_cmi_digest = "6848a6857ca7b90f65ff3ad0589a2a3a"
+let surface_bridge_cmi_digest = "ae1ec3645a5684a995b3b1b307c95872"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 let surface_bridge_unit = "Cabol_pascard__Surface_bridge"
