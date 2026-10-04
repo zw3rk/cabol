@@ -1,0 +1,25 @@
+[run_lake_timeout] wall=3600s cmd: bash /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/scripts/rebuild_blaster_universal_lift.sh 07
+resolving nix blaster-lean-deps + proof-tools (cached after first build)…
+== UniversalLift durable rebuild (U1) ==
+workdir: /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-07-no-mint-no-problem/attempt-1/workspace/ul
+lake timeout: 3600s   skip-lake: 0   prep-cek: 0
+nix deps: /nix/store/1agwazg9ib5dsi0qwicjwq6irn506qk9-cabol-blaster-lean-deps-v4.24.0
+proof tools: /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools
+
+skip bank-01-deposit (not in allowlist)
+skip bank-04-lifecycle (not in allowlist)
+skip bank-05-misconfiguration (not in allowlist)
+── bank-07-no-mint-no-problem (bank-07) ──
+CPS O3 optimizations: 30 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+Wrote /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-07-no-mint-no-problem/attempt-1/workspace/ul/bank-07-no-mint-no-problem.uplc
+Wrote Blaster project /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-07-no-mint-no-problem/attempt-1/workspace/ul/bank-07-no-mint-no-problem.blaster
+  building CabolBlaster.UniversalLift…
+[0;32mok:[0m bank-07-no-mint-no-problem UniversalLift rebuilt + sealed v2 receipt (olean ee6492a65449…)
+skip bank-08-self-collision (not in allowlist)
+skip bank-09-twin-bank (not in allowlist)
+skip bank-10-transfer (not in allowlist)
+
+== U1 rebuild summary ==
+rebuilt:  1
+deferred: 0
+deferred manifest: /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-07-no-mint-no-problem/attempt-1/workspace/ul/u1-deferred.json

@@ -228,3 +228,47 @@ the script reviewer), so the cap, not file-sharing, is the binding limit.
   any live revision), but the destruction-before-archive is recorded as a
   process defect — future revision bumps archive `campaign-2026-09-30/`
   first. proofRevision now `dc754017c`; campaign relaunched fresh.
+
+## PAUSE RECORD — 2026-10-05 (user-directed)
+
+Campaign PAUSED by user direction mid Wave-H pass 5 (a resumable retry at
+the frozen proofRevision `5da5f524c8c7e27f073639ccbe8bf21c9cc6db79`).
+
+- **Honest current count: 5/24 closed** with complete sealed v3 evidence:
+  ctf-01-sell-nft, ctf-03-multisig-treasury, ctf-05-purchase-offer,
+  ctf-09-multisig-treasury-v3, bank-03-increase-balance. Canonical receipts
+  live in the proof worktree's `test/blaster_evidence/`; ledger snapshot +
+  attempt logs archived at `wave-h-attempts/pass-5-pause-5da5f524c/`.
+- 19 rows open, all wall-clock timeouts at the frozen 3600s caps on the
+  shared host (load swings ~6-45 from unrelated concurrent builds); 2 rows
+  (bank-08, bank-10 — refinement) were mid-flight at pause; their partial
+  attempt state is preserved.
+- Gates: G1-r2/G2-r3/G3-r2/G4-r2/G5-r3 all ACCEPT; G6 (final claim) not
+  run — it belongs to Wave I, which resumes after the proof campaign.
+- Registry remains honestly 0/24 in the committed tree (it regenerates only
+  at Wave I from the worktree receipts; the 5 Valid receipts are worktree
+  state until then).
+
+### Resume procedure (exact)
+
+The proof worktree `~/Projects/zw3rk/cabol-blaster-proof-run` (detached at
+`5da5f524c…`, ledger self-consistent) is preserved AS-IS — do not remove it;
+it carries every sealed receipt, attempt tree, and the row ledger. To resume
+proof passes on a quiet host:
+
+    TOOLS=$(nix build .#blaster-proof-tools --no-link --print-out-paths)
+    cd ~/Projects/zw3rk/cabol-blaster-proof-run
+    nohup timeout 86400 nix develop -c env \
+      BLASTER_NIX_PROOF_TOOLS="$TOOLS" \
+      python3 scripts/blaster_campaign.py > /tmp/wave-h-resume.log 2>&1 &
+
+Closed rows revalidate and skip; timed-out rows retry with fresh immutable
+attempts; nothing invalidates. Then Wave I: `make blaster-status` from the
+worktree (registry), the final gate battery (drift/vacuity/anti-fake-close/
+freshness/identity/axiom + `make test-blaster-fast`), doc reconciliation
+(STATE/GAPS/ROADMAP/corpus writeup), fresh Muse G6, and the exact-count
+claim. If the worktree were ever lost: recreate it at `5da5f524c`, restore
+`ledger.json` + `test/blaster_evidence/` receipts from
+`wave-h-attempts/pass-5-pause-5da5f524c/` (receipts archive also under
+`test/blaster_evidence/archive/` inside the snapshot), and re-run —
+closed-row revalidation will confirm them.

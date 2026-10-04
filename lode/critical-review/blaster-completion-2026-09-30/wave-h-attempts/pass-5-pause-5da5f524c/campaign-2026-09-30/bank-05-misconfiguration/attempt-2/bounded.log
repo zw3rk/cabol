@@ -1,0 +1,491 @@
+[run_lake_timeout] wall=3600s cmd: make test-blaster-bank-05-nix
+make[1]: Entering directory '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run'
+make[2]: Entering directory '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run'
+warning: Git tree '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run' is dirty
+warning: Git tree '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run' is dirty
+nix Lean deps  : /nix/store/1agwazg9ib5dsi0qwicjwq6irn506qk9-cabol-blaster-lean-deps-v4.24.0
+nix proof tools: /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools
+Proving CTF defect with Blaster: bank-05-misconfiguration
+CPS O3 optimizations: 27 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+Wrote /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank_05_misconfiguration_fake_config_defect.uplc
+Wrote Blaster project /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster
+info: cabol_blaster: no previous manifest, creating one from scratch
+info: Blaster: cloning https://github.com/input-output-hk/Lean-blaster
+info: Blaster: checking out revision '402f6d22c1fc42e6e26255faac77e15b2450e4ab'
+info: CardanoLedgerApi: cloning https://github.com/input-output-hk/CardanoLedgerApiBlaster
+info: CardanoLedgerApi: checking out revision '577e3eb03b5be09354cfdb1c0d0c12e9e16541a0'
+info: PlutusCore: cloning https://github.com/input-output-hk/PlutusCoreBlaster
+info: PlutusCore: checking out revision '0cc9b4604afc33eb3df9c1d44faeeadf63044869'
+info: toolchain not updated; already up-to-date
+applied product Optimize landings: /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/Blaster
+patched /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/BuiltinFunctions/Utils.lean
+patched /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore/PlutusCore/List/Lemmas.lean
+patched /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/CekMachine.lean
+skip: residual CEK definitions absent: /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean
+patched /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/CekMachine.lean (+3 fragment(s))
+patched /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore/PlutusCore/Data/Lemmas.lean
+patched /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/IsData/Class.lean
+patched /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V3/Contexts.lean
+patched /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V1/Value.lean
+wrote coverage manifest: /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/cabol-residual-bridges.json
+[1;33menabled #prep_uplc specialized CEK preparation:[0m /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean
+[1;33menabled CardanoLedgerApi structural TxInfo mappers:[0m /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/CardanoLedgerApi/CardanoLedgerApi
+[1;33menabled Blaster match-reduction constructor fast path:[0m /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean
+[1;33menabled Blaster theorem optimizer fast path:[0m /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean
+[1;33menabled Blaster SMT translation compatibility patch:[0m /Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean
+CABOL_BLASTER_PROVENANCE_V1 {"artifacts":{"flat":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/artifacts/bank_05_misconfiguration_fake_config_defect.flat","sha256":"eac45e991b8d2d4c30b42017bc221d19f2df48a6a820471a43248ea970d06a20"},"singleCborHex":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/artifacts/bank_05_misconfiguration_fake_config_defect.single-cbor.hex","sha256":"320d85f3bd7d53456e35f681ebc8f9ddc5c1aa21f74d6510ee20de4c44b8dc30"},"uplc":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/artifacts/bank_05_misconfiguration_fake_config_defect.uplc","sha256":"b678e6dfaa3884663eeca3041bcd974e367e7ab89a6d81456f373e81bd257329"}},"buildInputs":{"lakeManifest":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/lake-manifest.json","sha256":"70832b9f56de67e116987903aa35d55a4031b390722160234f9451a8b12ec8aa"},"lakefile":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/lakefile.lean","sha256":"0a99679f9a916c9a6b2d03572d80197b14e0611e96fefff9655570d60ac6eb6b"},"leanToolchain":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/lean-toolchain","sha256":"42779d67b81608af8a12aa4328d2ab47ca201925b3b2bd68369587b5340bb434"}},"dependencies":{"declared":{"CardanoLedgerApiBlaster":{"rev":"577e3eb03b5be09354cfdb1c0d0c12e9e16541a0","url":"https://github.com/input-output-hk/CardanoLedgerApiBlaster"},"Lean-blaster":{"rev":"402f6d22c1fc42e6e26255faac77e15b2450e4ab","url":"https://github.com/input-output-hk/Lean-blaster"},"PlutusCoreBlaster":{"rev":"0cc9b4604afc33eb3df9c1d44faeeadf63044869","url":"https://github.com/input-output-hk/PlutusCoreBlaster"}},"declaredDigest":"014219611214a5f2b3854b002e54614fe4ac45eb2be5cdb70e69e892f381f662","treePolicy":{"excludedDirectories":[".build",".cache",".direnv",".git",".lake","__pycache__","_build","build","dist","result"],"excludedSuffixes":[".olean",".ilean",".o",".a",".so",".dylib",".dll",".trace",".pyc"],"schema":"cabol.blaster.dependency-tree/v1","symlinks":"reject"},"treeSetDigest":"34e01fb5c13976b44fe418223380d7d9fcf75819ff7bee39fcb715b27c44e59d","trees":[{"byteCount":2110882,"declaredName":"Lean-blaster","fileCount":214,"lockType":"git","name":"Blaster","path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/Blaster","rev":"402f6d22c1fc42e6e26255faac77e15b2450e4ab","sha256":"e4b8a06c328c31381cd2c5ca18d35b01cf702a254e4598559bf88af19e7f1bd5","url":"https://github.com/input-output-hk/Lean-blaster"},{"byteCount":292384,"declaredName":"CardanoLedgerApiBlaster","fileCount":53,"lockType":"git","name":"CardanoLedgerApi","path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/CardanoLedgerApi","rev":"577e3eb03b5be09354cfdb1c0d0c12e9e16541a0","sha256":"47f6f1e388a711afc2a56bc6e82598b242c698d1d5d9da412df5b12888fe3b19","url":"https://github.com/input-output-hk/CardanoLedgerApiBlaster"},{"byteCount":2704117,"declaredName":"PlutusCoreBlaster","fileCount":1187,"lockType":"git","name":"PlutusCore","path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore","rev":"0cc9b4604afc33eb3df9c1d44faeeadf63044869","sha256":"f300e2e42813e96a26846ba141cdc16bc24c3f0fbc5cdbba06f14990ee25d372","url":"https://github.com/input-output-hk/PlutusCoreBlaster"}]},"leanSources":{"diagnostics":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/CabolBlaster/Diagnostics.lean","sha256":"f15f56a127ee6fd065e93e23ed700828122bfafa510e713061bc0a26648a6369"},"obligations":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/CabolBlaster/Obligations.lean","sha256":"b6001574c814c4c553e3a810702af1c418ba6752691975af70a9caccdd045e1b"},"optimize":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/CabolBlaster/Optimize.lean","sha256":"1f3585ac43aa1e08ce053e12cbca81354e345bc4639afe7cece4c7ea8bbf453e"},"prepared":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/CabolBlaster/Prepared.lean","sha256":"062b208a422868f240477f02a233ca6a84e7426597b350c70f36c33cbe8b151b"},"root":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/CabolBlaster.lean","sha256":"314f2a26e53af6bdb72388157d9cee7b32ba6a220f129da32c232839c2219709"},"spec":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/CabolBlaster/Spec.lean","sha256":"91473713566ac4815bd5661c422c334b3f92cdf53176ed68078b456ec941fbc1"},"theorems":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/CabolBlaster/Theorems.lean","sha256":"f6edd701df66303384c955bf212d8bc8365fda321b315b353e6208022339d8e9"}},"phase":"post-generation-post-patch","prepCekPatch":{"path":"scripts/blaster_prep_cek.patch","sha256":"02ce060a534392b190272bbd305d8d470a5a7c3f372b2d74f7fcb412b13a8b53","state":"applied","targetPath":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean","targetSha256":"0c2ac29d8ce198be3efb27f1326929c8788382bea520fab42d6a90cc707a5742"},"projectManifest":{"path":"test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/manifest.json","sha256":"f84dc78d482a2d79ec6f46e3730f75ec19a1c7b897224429c7c6c6624df61e36"},"proofTool":{"authority":"nix-flake","flakeLock":{"path":"/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/flake.lock","sha256":"3c3474aa2edb187a0af6d462287c66efa4392ae8730716a6c037e86a3cc7e926"},"flakeNix":{"path":"/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/flake.nix","sha256":"3910f2f3721ffe7920f2b3a267e155fe3941265c2df78952d930c912c26ca870"},"lakePath":"/nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake","lakeResolvedPath":"/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lake","lakeSha256":"e31f24a67f16a10b9f1a296831e73426d27bc482bc411e13d2e8849be749729d","proofToolsPath":"/nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools"},"schema":"cabol.blaster.provenance/v1","source":{"path":"test/contracts/bank_05_misconfiguration_fake_config_defect.cabol","sha256":"9d1973048daa9752bcad56dd772ef2b539b09cd4a6419e5f285ed290527220fa"},"toolIdentity":{"generator":{"path":"/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/_build/default/src/cabol.exe","sha256":"3ef691dab9566dd29691d5bf8d0ae9d8b324600908a126eddab9e2f6ef1bd22a"},"generatorRevision":{"dirty":false,"gitRevision":"5da5f524c8c7e27f073639ccbe8bf21c9cc6db79"},"provenance":{"path":"scripts/blaster_provenance.py","sha256":"902f7076d4ff40475549694b5f323709664b6be15575a5dfce53fb14ff439f00"},"runner":{"path":"scripts/run_blaster_manifest.sh","sha256":"80277e5b0441f27019d72f681bb18647b2b79e9e2a2d997e272df1a858bcde29"}}}
+warning: Blaster: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore' has local changes
+✔ [3/206] Built Blaster.Optimize.Lemmas.LemmasDecide (652ms)
+✔ [4/206] Built PlutusCore.Integer.Basic (626ms)
+✔ [5/206] Built Cryptograph.Integer.Basic (700ms)
+✔ [6/206] Built Cryptograph.String.Basic (644ms)
+✔ [7/206] Built PlutusCore.UPLC.BuiltinFunctions.Utils (605ms)
+✔ [8/209] Built PlutusCore.Integer (786ms)
+✔ [9/209] Built Cryptograph.String (761ms)
+✔ [10/209] Built PlutusCore.Bool.Basic (794ms)
+✔ [11/209] Built Cryptograph.Integer (714ms)
+✔ [12/209] Built PlutusCore.Bool (453ms)
+✔ [13/213] Built Blaster.Optimize.Lemmas.LemmasDecide:c.o (1.6s)
+✔ [14/213] Built Cryptograph.Sha2.Lemmas (467ms)
+✔ [15/215] Built Blaster.Optimize.Lemmas.LemmasDecide:dynlib (294ms)
+✔ [16/215] Built PlutusCore.Bitwise.Basic (925ms)
+✔ [17/216] Built Cryptograph.Sha2.Sha512 (771ms)
+✔ [18/220] Built PlutusCore.Bitwise (524ms)
+✔ [19/220] Built Cryptograph.Keccak.Keccak256 (829ms)
+✔ [20/222] Built Cryptograph.Sha2.Sha256 (1.6s)
+✔ [21/222] Built Cryptograph.Keccak (387ms)
+✔ [22/222] Built Cryptograph.Blake2b.Blake2b (1.0s)
+✔ [23/226] Built Cryptograph.Sha3.Sha3_256 (425ms)
+✔ [24/226] Built Cryptograph.Ed25519.Field (621ms)
+✔ [25/226] Built Cryptograph.Sha2 (368ms)
+✔ [26/226] Built Cryptograph.Blake2b (411ms)
+✔ [27/226] Built Cryptograph.Sha3.Sha256 (404ms)
+✔ [28/233] Built Cryptograph.Sha3 (401ms)
+✔ [29/233] Built Cryptograph.Ed25519.Point (676ms)
+✔ [30/239] Built PlutusCore.ToExpr (5.6s)
+✔ [31/242] Built Blaster.Optimize.Decidable (5.7s)
+✔ [32/242] Built Blaster.Optimize.MatchInfo (5.8s)
+✔ [33/242] Built PlutusCore.ByteString.Basic (4.1s)
+✔ [34/245] Built Blaster.Command.Options (5.0s)
+✔ [35/245] Built Blaster.Optimize.Decidable:c.o (264ms)
+✔ [36/245] Built Blaster.Optimize.MatchInfo:c.o (423ms)
+✔ [37/245] Built Cryptograph.Ed25519.Signature (636ms)
+✔ [38/245] Built Cryptograph.Secp256k1.Field (805ms)
+✔ [39/248] Built Blaster.Optimize.Decidable:dynlib (176ms)
+✔ [40/248] Built Blaster.Optimize.MatchInfo:dynlib (196ms)
+✔ [41/248] Built Blaster.Command.Options:c.o (464ms)
+✔ [42/248] Built PlutusCore.Crypto.ExpMod.Basic (880ms)
+✔ [43/248] Built PlutusCore.List.Basic (665ms)
+✔ [44/248] Built PlutusCore.Pair.Basic (401ms)
+✔ [45/248] Built Blaster.Command.Options:dynlib (325ms)
+✔ [46/248] Built Cryptograph.Ed25519 (394ms)
+✔ [47/251] Built Blaster.Smt.Syntax (7.1s)
+✔ [48/251] Built Cryptograph.Secp256k1.Point (815ms)
+✔ [49/251] Built Cryptograph.Ripemd.Ripemd160 (4.2s)
+✔ [50/251] Built PlutusCore.Crypto.ExpMod (488ms)
+✔ [51/251] Built PlutusCore.List (541ms)
+✔ [52/251] Built PlutusCore.Pair (503ms)
+✔ [53/251] Built PlutusCore.ByteString (1.7s)
+✔ [54/256] Built PlutusCore.Trace.Basic (560ms)
+✔ [55/256] Built Cryptograph.Secp256k1.Schnorr (670ms)
+✔ [56/258] Built Cryptograph.Ripemd (491ms)
+✔ [57/259] Built Cryptograph.Secp256k1.ECDSA (734ms)
+✔ [58/259] Built PlutusCore.Unit.Basic (574ms)
+✔ [59/259] Built PlutusCore.Trace (544ms)
+✔ [60/265] Built Blaster.Smt.Syntax:c.o (1.6s)
+✔ [61/265] Built PlutusCore.String.Basic (2.3s)
+✔ [62/265] Built Cryptograph.BLS12_381.Basic (5.2s)
+✔ [63/266] Built Blaster.Optimize.Opaque (2.8s)
+✔ [64/266] Built PlutusCore.Crypto.Ed25519.Basic (2.2s)
+✔ [65/268] Built Blaster.Smt.Syntax:dynlib (400ms)
+✔ [66/268] Built PlutusCore.Unit (715ms)
+✔ [67/271] Built Blaster.Optimize.Opaque:c.o (466ms)
+✔ [68/274] Built PlutusCore.Parser.Basic (951ms)
+✔ [69/292] Built PlutusCore.UPLC.ExBudget (879ms)
+✔ [71/295] Built Blaster.Optimize.Expr (3.9s)
+✔ [72/295] Built PlutusCore.Crypto.Hash.Basic (2.0s)
+✔ [74/303] Built Blaster.Optimize.Opaque:dynlib (380ms)
+✔ [75/303] Built PlutusCore.Crypto.Secp256k1.Basic (1.9s)
+✔ [76/303] Built PlutusCore.String (1.9s)
+✔ [77/303] Built PlutusCore.Crypto.Ed25519 (1.6s)
+✔ [78/303] Built PlutusCore.Integer.Lemmas (610ms)
+✔ [79/303] Built Cryptograph.BLS12_381.Lemmas (2.0s)
+✔ [80/303] Built Blaster.Optimize.Expr:c.o (1.0s)
+✔ [81/303] Built Blaster.Optimize.Expr:dynlib (162ms)
+✔ [82/303] Built Cryptograph.BLS12_381 (394ms)
+✔ [83/303] Built PlutusCore.Crypto.Hash (1.5s)
+✔ [84/303] Built PlutusCore.Crypto.Secp256k1 (1.5s)
+✔ [85/303] Built Blaster.Smt.Term (2.5s)
+✔ [86/303] Built CardanoLedgerApi.Recursors (2.1s)
+✔ [87/303] Built Blaster.Smt.Term:c.o (401ms)
+✔ [88/303] Built Blaster.Smt.Term:dynlib (163ms)
+✔ [89/303] Built PlutusCore.Crypto.BLS12_381.G1 (1.1s)
+✔ [90/303] Built PlutusCore.Crypto.BLS12_381.G2 (1.2s)
+✔ [91/303] Built PlutusCore.Crypto.BLS12_381.LemmasG1 (1.1s)
+✔ [92/303] Built PlutusCore.Crypto.BLS12_381.Pairing (1.4s)
+✔ [93/303] Built PlutusCore.Crypto.BLS12_381.LemmasG2 (1.2s)
+✔ [94/303] Built PlutusCore.Crypto.BLS12_381.LemmasPairing (970ms)
+✔ [95/303] Built PlutusCore.Crypto.BLS12_381 (1.0s)
+✔ [96/303] Built PlutusCore.Data.Basic (9.9s)
+✔ [97/303] Built PlutusCore.Crypto (1.1s)
+✔ [98/303] Built Blaster.Optimize.Env (5.8s)
+✔ [99/303] Built PlutusCore.Data (1.2s)
+⚠ [100/303] Built PlutusCore.Data.Lemmas (1.3s)
+warning: PlutusCore/Data/Lemmas.lean:146:24: This simp argument is unused:
+  Data.beq_iff_eq
+
+Hint: Omit it from the simp argument list.
+  simp [equalsData_rfl,̵ ̵D̵a̵t̵a̵.̵b̵e̵q̵_̵i̵f̵f̵_̵e̵q̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: PlutusCore/Data/Lemmas.lean:149:8: This simp argument is unused:
+  equalsData_true_iff
+
+Hint: Omit it from the simp argument list.
+  simp ̵[̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵t̵r̵u̵e̵_̵i̵f̵f̵]̵
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: PlutusCore/Data/Lemmas.lean:152:11: This simp argument is unused:
+  equalsData_true_iff
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵t̵r̵u̵e̵_̵i̵f̵f̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+✔ [101/303] Built PlutusCore.UPLC.Term.Basic (2.2s)
+✔ [102/303] Built PlutusCore.Cbor.Basic (2.6s)
+✔ [103/303] Built PlutusCore.UPLC.Term.Instances (1.3s)
+✔ [104/303] Built PlutusCore.UPLC.Term.ToExpr (1.5s)
+✔ [105/303] Built PlutusCore.Cbor (1.1s)
+✔ [106/303] Built PlutusCore.UPLC.Term (920ms)
+✔ [107/303] Built PlutusCore.Default.Basic (1.6s)
+✔ [108/303] Built PlutusCore.UPLC.PlutusScript (1.6s)
+✔ [109/303] Built PlutusCore.UPLC.Builtins (2.1s)
+✔ [110/303] Built PlutusCore.UPLC.FlatEncoding.Basic (2.2s)
+✔ [111/303] Built PlutusCore.Default (1.2s)
+✔ [112/303] Built PlutusCore.UPLC.FlatEncoding (1.2s)
+✔ [113/303] Built PlutusCore.UPLC.CekValue (1.4s)
+✔ [114/303] Built PlutusCore.UPLC.TextEncoding.Basic (4.3s)
+✔ [115/303] Built PlutusCore.UPLC.BuiltinFunctions.Trace (2.2s)
+✔ [116/303] Built PlutusCore.UPLC.BuiltinFunctions.Unit (2.2s)
+✔ [117/303] Built PlutusCore.UPLC.BuiltinFunctions.ByteString (2.3s)
+✔ [118/303] Built PlutusCore.UPLC.BuiltinFunctions.String (2.2s)
+✔ [119/303] Built PlutusCore.UPLC.BuiltinFunctions.Bitwise (2.5s)
+✔ [120/303] Built PlutusCore.UPLC.BuiltinFunctions.Data (2.5s)
+✔ [121/303] Built PlutusCore.UPLC.BuiltinFunctions.Pair (1.8s)
+✔ [122/303] Built PlutusCore.UPLC.BuiltinFunctions.Crypto (2.7s)
+✔ [123/303] Built PlutusCore.UPLC.BuiltinFunctions.Bool (1.7s)
+✔ [124/303] Built PlutusCore.UPLC.TextEncoding (1.5s)
+✔ [125/303] Built PlutusCore.UPLC.BuiltinFunctions.Integer (1.8s)
+✔ [126/303] Built PlutusCore.UPLC.BuiltinFunctions.List (1.8s)
+✔ [127/303] Built Blaster.Optimize.Env:c.o (12s)
+✔ [128/303] Built Blaster.Optimize.Env:dynlib (176ms)
+✔ [129/303] Built PlutusCore.UPLC.BuiltinFunctions.Evaluate (1.3s)
+✔ [130/303] Built PlutusCore.UPLC.ScriptEncoding.Basic (2.1s)
+✔ [131/303] Built PlutusCore.UPLC.CostModels (6.8s)
+✔ [132/303] Built Blaster.Optimize.Lemmas.LemmasProp (2.5s)
+✔ [133/303] Built Blaster.Optimize.Lemmas.LemmasInt (2.6s)
+✔ [134/303] Built Blaster.Optimize.Lemmas.LemmasNat (2.6s)
+✔ [135/303] Built Blaster.Optimize.Lemmas.LemmasProp:c.o (298ms)
+✔ [136/303] Built PlutusCore.UPLC.BuiltinFunctions (2.1s)
+✔ [137/303] Built Blaster.Optimize.Lemmas.LemmasInt:c.o (467ms)
+✔ [138/303] Built Blaster.Optimize.Lemmas.LemmasNat:c.o (457ms)
+✔ [139/303] Built Blaster.Optimize.Lemmas.LemmasProp:dynlib (303ms)
+✔ [140/303] Built PlutusCore.UPLC.ScriptEncoding (1.9s)
+✔ [141/303] Built Blaster.Logging.Basic (3.3s)
+✔ [142/303] Built Blaster.Optimize.Lemmas.LemmasInt:dynlib (216ms)
+✔ [143/303] Built Blaster.Optimize.Lemmas.LemmasNat:dynlib (210ms)
+✔ [144/303] Built Blaster.Optimize.Telescope (3.4s)
+✔ [145/303] Built Blaster.Smt.EmitCommand (3.6s)
+✔ [146/303] Built PlutusCore.UPLC.Basic (1.3s)
+✔ [147/303] Built Blaster.Logging.Basic:c.o (2.5s)
+✔ [148/303] Built Blaster.Logging.Basic:dynlib (166ms)
+✔ [149/303] Built Blaster.Optimize.Lemmas (2.8s)
+✔ [150/303] Built Blaster.Optimize.Lemmas:c.o (134ms)
+✔ [151/303] Built Blaster.Optimize.Lemmas:dynlib (187ms)
+✔ [152/303] Built Blaster.Logging (1.4s)
+✔ [153/303] Built Blaster.Logging:c.o (153ms)
+✔ [154/303] Built Blaster.Logging:dynlib (310ms)
+✔ [155/303] Built Blaster.Smt.EmitCommand:c.o (4.8s)
+✔ [156/303] Built Blaster.Smt.EmitCommand:dynlib (146ms)
+⚠ [157/303] Built PlutusCore.UPLC.CekMachine (7.4s)
+warning: PlutusCore/UPLC/CekMachine.lean:331:4: declaration uses 'sorry'
+warning: PlutusCore/UPLC/CekMachine.lean:926:8: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  simp ̵[̵h̵]̵
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+✔ [158/303] Built PlutusCore.UPLC.Utils (1.2s)
+✔ [159/303] Built Blaster.Optimize.Telescope:c.o (7.6s)
+✔ [160/303] Built Blaster.Optimize.Telescope:dynlib (149ms)
+✔ [161/303] Built Blaster.Smt.Env (2.8s)
+✔ [162/303] Built Blaster.Smt.Env:c.o (2.8s)
+✔ [163/303] Built Blaster.Optimize.Rewriting.Utils (3.0s)
+✔ [164/303] Built Blaster.Smt.Env:dynlib (130ms)
+✔ [165/303] Built Blaster.Optimize.Rewriting.Utils:c.o (3.6s)
+✔ [166/303] Built Blaster.Optimize.Rewriting.Utils:dynlib (117ms)
+✔ [167/303] Built Blaster.Optimize.Rewriting.OptimizeBoolNot (2.2s)
+✔ [168/303] Built Blaster.Optimize.Rewriting.OptimizeExists (2.1s)
+✔ [169/303] Built Blaster.Optimize.Rewriting.OptimizeDecide (2.3s)
+✔ [170/303] Built Blaster.Optimize.Rewriting.OptimizePropNot (2.5s)
+✔ [171/303] Built Blaster.Optimize.Rewriting.OptimizeBoolBinary (2.4s)
+✔ [172/303] Built Blaster.Optimize.Rewriting.OptimizeString (2.5s)
+✔ [173/303] Built Blaster.Optimize.Rewriting.OptimizeExists:c.o (336ms)
+✔ [174/303] Built Blaster.Optimize.Rewriting.OptimizeBoolNot:c.o (563ms)
+✔ [175/303] Built Blaster.Optimize.Rewriting.OptimizeDecide:c.o (372ms)
+✔ [176/303] Built Blaster.Optimize.Rewriting.OptimizeExists:dynlib (427ms)
+✔ [177/303] Built Blaster.Optimize.Rewriting.OptimizeBoolBinary:c.o (531ms)
+✔ [178/303] Built Blaster.Optimize.Rewriting.OptimizeBoolNot:dynlib (250ms)
+✔ [179/303] Built Blaster.Optimize.Rewriting.OptimizeDecide:dynlib (228ms)
+✔ [180/303] Built Blaster.Optimize.Rewriting.OptimizePropNot:c.o (725ms)
+✔ [181/303] Built Blaster.Optimize.Rewriting.OptimizeString:c.o (676ms)
+✔ [182/303] Built Blaster.Optimize.Rewriting.OptimizeBoolBinary:dynlib (284ms)
+✔ [183/303] Built Blaster.Optimize.Rewriting.OptimizePropNot:dynlib (173ms)
+✔ [184/303] Built Blaster.Optimize.Rewriting.OptimizeString:dynlib (202ms)
+✔ [185/303] Built Blaster.Optimize.Rewriting.OptimizeDecideBoolBinary (1.5s)
+✔ [186/303] Built Blaster.Optimize.Rewriting.OptimizeDecideBoolBinary:c.o (612ms)
+✔ [187/303] Built Blaster.Optimize.Rewriting.OptimizeDecideBoolBinary:dynlib (154ms)
+✔ [188/303] Built Blaster.Optimize.Hypotheses (3.6s)
+✔ [189/303] Built Blaster.Optimize.Hypotheses:c.o (2.7s)
+✔ [190/303] Built Blaster.Optimize.Hypotheses:dynlib (147ms)
+✔ [191/303] Built Blaster.Optimize.Rewriting.OptimizeForAll (2.3s)
+✔ [192/303] Built Blaster.Optimize.Rewriting.OptimizeRelational (2.9s)
+✔ [193/303] Built Blaster.Optimize.Rewriting.OptimizeEq (3.1s)
+✔ [194/303] Built Blaster.Optimize.Rewriting.OptimizeForAll:c.o (3.2s)
+✔ [195/303] Built Blaster.Optimize.Rewriting.OptimizeForAll:dynlib (183ms)
+✔ [196/303] Built Blaster.Optimize.Rewriting.OptimizeRelational:c.o (4.1s)
+✔ [197/303] Built Blaster.Optimize.Rewriting.OptimizeRelational:dynlib (304ms)
+✔ [198/303] Built Blaster.Optimize.Rewriting.OptimizeITE (2.5s)
+✔ [199/303] Built Blaster.Optimize.Rewriting.OptimizePropBinary (2.7s)
+✔ [200/303] Built Blaster.Optimize.Rewriting.OptimizeEq:c.o (6.0s)
+✔ [201/303] Built Blaster.Optimize.Rewriting.OptimizeEq:dynlib (188ms)
+✔ [202/303] Built Blaster.Optimize.Rewriting.OptimizeITE:c.o (3.2s)
+✔ [203/303] Built Blaster.Optimize.Rewriting.OptimizeITE:dynlib (171ms)
+✔ [204/303] Built Blaster.Optimize.Rewriting.OptimizePropBinary:c.o (3.4s)
+✔ [205/303] Built Blaster.Optimize.Rewriting.OptimizePropBinary:dynlib (148ms)
+✔ [206/303] Built Blaster.Optimize.Rewriting.OptimizeNat (2.4s)
+✔ [207/303] Built Blaster.Optimize.Rewriting.OptimizeBoolPropBinary (1.9s)
+✔ [208/303] Built Blaster.Optimize.Rewriting.OptimizeNat:c.o (1.4s)
+✔ [209/303] Built Blaster.Optimize.Rewriting.OptimizeNat:dynlib (159ms)
+✔ [210/303] Built Blaster.Optimize.Rewriting.OptimizeBoolPropBinary:c.o (363ms)
+✔ [211/303] Built Blaster.Optimize.Rewriting.OptimizeBoolPropBinary:dynlib (153ms)
+✔ [212/303] Built Blaster.Optimize.Rewriting.OptimizeInt (2.6s)
+✔ [213/303] Built Blaster.Optimize.Rewriting.OptimizeInt:c.o (4.6s)
+✔ [214/303] Built Blaster.Optimize.Rewriting.OptimizeInt:dynlib (146ms)
+✔ [215/303] Built Blaster.Optimize.Rewriting.NormalizeMatch (2.1s)
+✔ [216/303] Built Blaster.Optimize.Rewriting.NormalizeMatch:c.o (1.4s)
+✔ [217/303] Built Blaster.Optimize.Rewriting.NormalizeMatch:dynlib (113ms)
+✔ [218/303] Built Blaster.Optimize.Rewriting.OptimizeProjection (1.2s)
+✔ [219/303] Built Blaster.Optimize.Rewriting.OptimizeProjection:c.o (421ms)
+✔ [220/303] Built Blaster.Optimize.Rewriting.OptimizeProjection:dynlib (112ms)
+✔ [221/303] Built Blaster.Optimize.OptimizeStack (2.4s)
+✔ [222/303] Built Blaster.Optimize.OptimizeStack:c.o (3.7s)
+✔ [223/303] Built Blaster.Optimize.OptimizeStack:dynlib (121ms)
+✔ [224/303] Built Blaster.Optimize.Rewriting.OptimizeMatch (3.8s)
+✔ [225/303] Built Blaster.Optimize.Rewriting.OptimizeMatch:c.o (6.3s)
+✔ [226/303] Built Blaster.Optimize.Rewriting.OptimizeMatch:dynlib (122ms)
+✔ [227/303] Built Blaster.Optimize.Rewriting.FunPropagation (2.4s)
+✔ [228/303] Built Blaster.Optimize.Rewriting.FunPropagation:c.o (882ms)
+✔ [229/303] Built Blaster.Optimize.Rewriting.FunPropagation:dynlib (109ms)
+✔ [230/303] Built Blaster.Optimize.Rewriting.OptimizeApp (9.3s)
+✔ [231/303] Built Blaster.Optimize.Rewriting.OptimizeApp:c.o (9.9s)
+✔ [232/303] Built Blaster.Optimize.Rewriting.OptimizeApp:dynlib (146ms)
+✔ [233/303] Built Blaster.Optimize.Rewriting.OptimizeConst (1.9s)
+✔ [234/303] Built Blaster.Optimize.Rewriting.OptimizeConst:c.o (3.9s)
+✔ [235/303] Built Blaster.Optimize.Rewriting.OptimizeConst:dynlib (129ms)
+✔ [236/303] Built Blaster.Optimize.Basic (3.1s)
+✔ [237/303] Built Blaster.Optimize.Basic:c.o (5.4s)
+✔ [238/303] Built Blaster.Optimize.Basic:dynlib (109ms)
+✔ [239/303] Built Blaster.Optimize (1.6s)
+✔ [240/303] Built Blaster.Optimize:c.o (96ms)
+✔ [241/303] Built Blaster.Optimize:dynlib (121ms)
+✔ [242/303] Built Blaster.Smt.Translate.Quantifier (3.5s)
+✔ [243/303] Built Blaster.Smt.Translate.Quantifier:c.o (4.0s)
+✔ [244/303] Built Blaster.Smt.Translate.Quantifier:dynlib (116ms)
+✔ [245/303] Built Blaster.Smt.Translate.Match (1.6s)
+✔ [246/303] Built Blaster.Smt.Translate.Match:c.o (1.8s)
+✔ [247/303] Built Blaster.Smt.Translate.Match:dynlib (120ms)
+✔ [248/303] Built Blaster.Smt.Translate.Application (4.1s)
+✔ [249/303] Built Blaster.Smt.Translate.Application:c.o (7.2s)
+✔ [250/303] Built Blaster.Smt.Translate.Application:dynlib (122ms)
+✔ [251/303] Built Blaster.Smt.Translate (1.5s)
+✔ [252/303] Built Blaster.Smt.Translate:c.o (1.3s)
+✔ [253/303] Built Blaster.Smt.Translate:dynlib (153ms)
+✔ [254/303] Built Blaster.Smt (1.3s)
+✔ [255/303] Built Blaster.Smt:c.o (108ms)
+✔ [256/303] Built Blaster.Smt:dynlib (132ms)
+✔ [257/303] Built Blaster.Command.Syntax (1.7s)
+✔ [258/303] Built Blaster.Command.Syntax:c.o (1.1s)
+✔ [259/303] Built Blaster.Command.Syntax:dynlib (390ms)
+✔ [260/303] Built Blaster.StateMachine.StateMachine (1.6s)
+✔ [261/303] Built Blaster.Command.Tactic (1.9s)
+✔ [262/303] Built Blaster.Command.Tactic:c.o (1.1s)
+✔ [263/303] Built Blaster.Command.Tactic:dynlib (127ms)
+✔ [264/303] Built Blaster.Command (1.2s)
+✔ [265/303] Built Blaster.Command:c.o (113ms)
+✔ [266/303] Built Blaster.StateMachine.StateMachine:c.o (2.9s)
+✔ [267/303] Built Blaster.Command:dynlib (141ms)
+✔ [268/303] Built Blaster.StateMachine.StateMachine:dynlib (135ms)
+✔ [269/303] Built Blaster.StateMachine.BMC (1.6s)
+✔ [270/303] Built Blaster.StateMachine.KInduction (1.9s)
+✔ [271/303] Built Blaster.StateMachine.BMC:c.o (3.3s)
+✔ [272/303] Built Blaster.StateMachine.BMC:dynlib (125ms)
+✔ [273/303] Built Blaster.StateMachine.KInduction:c.o (6.1s)
+✔ [274/303] Built Blaster.StateMachine.KInduction:dynlib (123ms)
+✔ [275/303] Built Blaster.StateMachine (1.4s)
+✔ [276/303] Built Blaster.StateMachine:c.o (94ms)
+✔ [277/303] Built Blaster.StateMachine:dynlib (117ms)
+✔ [278/303] Built Blaster (2.0s)
+✔ [279/303] Built Blaster:c.o (136ms)
+✔ [280/303] Built Blaster:shared (188ms)
+✔ [281/303] Built PlutusCore.UPLC.PreProcess (4.5s)
+✔ [282/303] Built PlutusCore.UPLC (693ms)
+✔ [283/303] Built PlutusCore.Basic (686ms)
+✔ [284/303] Built PlutusCore (754ms)
+⚠ [285/303] Built CardanoLedgerApi.IsData.Class (1.5s)
+warning: CardanoLedgerApi/IsData/Class.lean:82:13: This simp argument is unused:
+  PlutusCore.Data.equalsData_refl
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵r̵e̵f̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CardanoLedgerApi/IsData/Class.lean:90:13: This simp argument is unused:
+  PlutusCore.Data.equalsData_refl
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵r̵e̵f̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+✔ [286/303] Built CardanoLedgerApi.V1.Scripts (1.1s)
+✔ [287/303] Built CardanoLedgerApi.V3.Tx (1.4s)
+✔ [288/303] Built CardanoLedgerApi.V1.Time (2.2s)
+✔ [289/303] Built CardanoLedgerApi.V1.Credential (1.7s)
+✔ [290/303] Built CardanoLedgerApi.V1.Value (2.9s)
+✔ [291/303] Built CardanoLedgerApi.V1.Address (1.0s)
+✔ [292/303] Built CardanoLedgerApi.V1.Tx (1.2s)
+✔ [293/303] Built CardanoLedgerApi.V1.DCert (2.5s)
+✔ [294/303] Built CardanoLedgerApi.V2.Tx (1.2s)
+✔ [295/303] Built CardanoLedgerApi.V1.Contexts (2.9s)
+✔ [296/303] Built CardanoLedgerApi.V2.Contexts (2.4s)
+✔ [297/303] Built CardanoLedgerApi.V2 (716ms)
+✔ [298/303] Built CardanoLedgerApi.V3.TxCert (6.8s)
+✔ [299/303] Built CardanoLedgerApi.V3.Governance (1.3s)
+✔ [300/303] Built CardanoLedgerApi.V3.Contexts (5.4s)
+✔ [301/303] Built CardanoLedgerApi.V3 (688ms)
+✔ [302/303] Built CabolBlaster.Spec (1.9s)
+ℹ [303/303] Built CabolBlaster.Prepared (968ms)
+info: CabolBlaster/Prepared.lean:16:0: Successfully decoded single CBOR hex 'artifacts/bank_05_misconfiguration_fake_config_defect.single-cbor.hex'
+info: CabolBlaster/Prepared.lean:23:0: [cabol-prep-cek] specialized fuel=10000
+Build completed successfully (303 jobs).
+warning: Blaster: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore' has local changes
+⚠ [104/303] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:331:4: declaration uses 'sorry'
+warning: PlutusCore/UPLC/CekMachine.lean:926:8: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  simp ̵[̵h̵]̵
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [282/303] Replayed PlutusCore.Data.Lemmas
+warning: PlutusCore/Data/Lemmas.lean:146:24: This simp argument is unused:
+  Data.beq_iff_eq
+
+Hint: Omit it from the simp argument list.
+  simp [equalsData_rfl,̵ ̵D̵a̵t̵a̵.̵b̵e̵q̵_̵i̵f̵f̵_̵e̵q̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: PlutusCore/Data/Lemmas.lean:149:8: This simp argument is unused:
+  equalsData_true_iff
+
+Hint: Omit it from the simp argument list.
+  simp ̵[̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵t̵r̵u̵e̵_̵i̵f̵f̵]̵
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: PlutusCore/Data/Lemmas.lean:152:11: This simp argument is unused:
+  equalsData_true_iff
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵t̵r̵u̵e̵_̵i̵f̵f̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [283/303] Replayed CardanoLedgerApi.IsData.Class
+warning: CardanoLedgerApi/IsData/Class.lean:82:13: This simp argument is unused:
+  PlutusCore.Data.equalsData_refl
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵r̵e̵f̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CardanoLedgerApi/IsData/Class.lean:90:13: This simp argument is unused:
+  PlutusCore.Data.equalsData_refl
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵r̵e̵f̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+✔ [303/303] Built CabolBlaster.Obligations (1.1s)
+Build completed successfully (303 jobs).
+warning: Blaster: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-2/workspace/bank-05-misconfiguration.blaster/.lake/packages/PlutusCore' has local changes
+⚠ [180/305] Replayed PlutusCore.Data.Lemmas
+warning: PlutusCore/Data/Lemmas.lean:146:24: This simp argument is unused:
+  Data.beq_iff_eq
+
+Hint: Omit it from the simp argument list.
+  simp [equalsData_rfl,̵ ̵D̵a̵t̵a̵.̵b̵e̵q̵_̵i̵f̵f̵_̵e̵q̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: PlutusCore/Data/Lemmas.lean:149:8: This simp argument is unused:
+  equalsData_true_iff
+
+Hint: Omit it from the simp argument list.
+  simp ̵[̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵t̵r̵u̵e̵_̵i̵f̵f̵]̵
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: PlutusCore/Data/Lemmas.lean:152:11: This simp argument is unused:
+  equalsData_true_iff
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵t̵r̵u̵e̵_̵i̵f̵f̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [259/305] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:331:4: declaration uses 'sorry'
+warning: PlutusCore/UPLC/CekMachine.lean:926:8: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  simp ̵[̵h̵]̵
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [283/305] Replayed CardanoLedgerApi.IsData.Class
+warning: CardanoLedgerApi/IsData/Class.lean:82:13: This simp argument is unused:
+  PlutusCore.Data.equalsData_refl
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵r̵e̵f̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CardanoLedgerApi/IsData/Class.lean:90:13: This simp argument is unused:
+  PlutusCore.Data.equalsData_refl
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵r̵e̵f̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ℹ [303/305] Replayed CabolBlaster.Prepared
+info: CabolBlaster/Prepared.lean:16:0: Successfully decoded single CBOR hex 'artifacts/bank_05_misconfiguration_fake_config_defect.single-cbor.hex'
+info: CabolBlaster/Prepared.lean:23:0: [cabol-prep-cek] specialized fuel=10000
+make[2]: *** [Makefile:742: test-blaster-ctf-nix] Terminated: 15
+make[1]: *** [Makefile:748: test-blaster-ctf-prep-cek-nix] Terminated: 15
+make: *** [Makefile:844: test-blaster-bank-05-nix] Terminated: 15
+[run_lake_timeout] TIMED OUT after 3600s: make test-blaster-bank-05-nix
