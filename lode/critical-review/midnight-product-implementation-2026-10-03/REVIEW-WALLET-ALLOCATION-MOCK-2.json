@@ -5,7 +5,7 @@
   "verdict": "REVISE",
   "status": "PENDING_REQUIRED_GATES",
   "scope": "Static fresh independent review of AM-1 correction at 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff. Only the synthetic helper and its tests are assessed. No revised executable gate has run in this review.",
-  "summary": "The static correction addresses AM-1: cancellation faults remain sticky across reduction, and failed cancellation retains timer ownership for bounded cleanup or one-shot expiry. The original 15 tests are an exact byte prefix, followed by four cancellation cases. No further source defect was found. REVISE records outstanding validation only: author RED/GREEN and the independent 19-test gate remain required before acceptance. It does not request a source or assertion change.",
+  "summary": "The static correction addresses AM-1: cancellation faults remain sticky across reduction, and failed cancellation retains timer ownership for bounded cleanup or one-shot expiry. The original 15 tests are an exact byte prefix, followed by four cancellation cases. No further source defect was found. The controller RED/GREEN record reports 16 PASS/3 expected FAIL with the original helper and 19 PASS/0 FAIL with the corrected helper using identical tests. REVISE now records only outstanding independent validation: the granted reviewer gate was not admitted because fresh five-minute load was 45.6943359375, above the exclusive limit of 40. No source or assertion change is requested.",
   "reviewer": {
     "agent": "/root/review_wallet_allocation_mock_correction",
     "role": "Fresh independent reviewer; neither implementation author nor prior reviewer",
@@ -26,7 +26,9 @@
     "observedCleanBase": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
     "sourcePinMatched": true,
     "instructions": "Read the exact work order, root CLAUDE.md and its AGENTS.md symlink. Root-to-working-path checks found no applicable CONTEXT.md or deeper instruction file. Public reads stayed within the explicit allowlists and Git metadata.",
-    "onlyPersistentContentWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json"
+    "onlyPersistentContentWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json",
+    "independentGateResumeHead": "88e88293469b0cc8b01fe077b57c7d984f386834",
+    "resumedInstructions": "Read the updated controller work order with explicit single-gate grant and its added RED/GREEN qualification and acceptance-helper read allowlist. The controller authorized importing only the public termination_guard/stop_owned_process helper for bounded process ownership. Source/test bytes still exactly match 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff; clean preflight passed."
   },
   "reviewedArtifacts": [
     {
@@ -141,8 +143,8 @@
     "expectedTotalTests": 19,
     "evidence": "A standard-library byte comparison against git show b078da3e0410cf724746938428943802f67125ff:test/midnight_product/metrics/allocation-metrics.test.mjs passed. Every original byte, including all assertions, remains unchanged. Lines 314-353 append a separate harness; 355-364 add a normal control; 366-391 instantiate three phase cases.",
     "pairedAdequacy": "The control reaches a complete profile and qualification with zero error, no pending timer, two writes and one disconnect/close. Each enable/startSampling/stopSampling fault case runs both throw-before-removal and throw-after-removal. It requires profileComplete 1, sessionClosed 1, errorCode 8 in done and the emitted aggregate, qualification 0, no pending timer and no synthetic secret in output. Stop additionally requires at least two cancellation attempts. Repeated settlement and a late response followed by advancing beyond all deadlines must not republish or repeat cleanup.",
-    "staticFailureSensitivity": "On the original helper, successful reduction replaces errorCode 8 with 0, so each new fault case should fail its nonzero-code assertion. If only the error-preservation hunk is applied, the stop case with cancellation throwing before removal should retain a pending fake timer at publication and fail its pending-size assertion. These are static predictions, not executed RED results.",
-    "executionStatus": "NOT_RUN_IN_THIS_REVIEW"
+    "staticFailureSensitivity": "The original helper loses errorCode 8 across successful reduction; the controller RED record reports the three phase cases failed with 0 instead of 8 while the original 15 plus new success control passed. The fixed helper GREEN reports all 19 passed. This reviewer validated the qualification document and source/test identities, not the archived controller test logs. Static analysis also shows that applying only the error-preservation hunk would leave the stop watchdog pending when cancellation throws before removal; its pending-size assertion would detect that ownership regression. That isolated-hunk prediction has not been executed.",
+    "executionStatus": "INDEPENDENT_GATE_NOT_ADMITTED_FIVE_MINUTE_LOAD_LIMIT"
   },
   "preservedInvariants": [
     {
@@ -167,16 +169,17 @@
     }
   ],
   "pendingRequiredGates": {
-    "reason": "The work order and controller require serial grants. No grant was issued. The controller reported five-minute load 67.166 and deferred executable jobs; this load was controller-reported, not independently sampled by this reviewer.",
-    "authorRedGreen": "Required and pending at report creation. The source-pinned author result explicitly records no revision tests executed. Prior 15-test passes do not establish RED/GREEN for the correction.",
+    "reason": "The controller granted one independent gate after RED/GREEN terminal. The fresh immediate prelaunch check on resume returned five-minute load 45.6943359375, at or above the exclusive 40 limit, so no Node process or persistent log was created. The reviewer released the scheduler slot immediately and did not retry.",
+    "authorRedGreen": "Satisfied by the exact b34cc599a controller qualification: RED 16 PASS/3 expected FAIL, child exit 1; GREEN 19 PASS/0 FAIL, child exit 0; both groups recorded absent. This is attributed controller evidence, not a reviewer execution.",
     "independentGateRequested": true,
-    "independentGateGranted": false,
+    "independentGateGranted": true,
     "independentGateExecuted": false,
     "requestedCommand": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
     "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-rereview-20261004",
-    "requirements": "Run once only after author RED/GREEN terminal evidence and explicit controller serial grant. Recheck exact source bytes/pin, clean tracked tree and fresh five-minute load below 40 immediately before launch. Use isolated public environment and subprocess.Popen(start_new_session=True); retain terminal exit/counts and owned-group absence evidence. No broad suite, profiler or live run is authorized.",
-    "resume": "Controller requested this pending static record and release of the agent slot. Resume this independent reviewer against unchanged source/test bytes after the required author evidence and grant. Amend the review verdict only after inspecting the terminal independent result.",
-    "expectedNextUsefulCheck": "The requested single-file 60-second plus 5-second kill-grace synthetic Node gate; expected registration is 19 tests, with no skipped/cancelled/todo cases."
+    "requirements": "On a new explicit controller grant, recheck exact source/test bytes and clean tracked tree, then fresh five-minute load below 40 immediately before launch. Use the already requested isolated public environment, 60-second timeout plus 5-second kill grace, accepted termination guard and owned-process cleanup, and outer wait no more than 80 seconds. Retain terminal exit/counts and owned-group absence evidence. No broader suite, SDK, profiler or live run is authorized.",
+    "resume": "Resume this independent reviewer against unchanged source/test bytes with a new serial grant and fresh five-minute load below 40. Update the verdict only after inspecting the terminal independent result. No repeat was attempted under this grant.",
+    "expectedNextUsefulCheck": "The requested single-file 60-second plus 5-second kill-grace synthetic Node gate; expected registration is 19 tests, with no skipped/cancelled/todo cases.",
+    "grantDisposition": "NOT_ADMITTED_CAPACITY; no process created; a new controller serial grant is required for another attempt."
   },
   "verification": [
     {
@@ -199,6 +202,12 @@
       "command": "git diff --check b078da3e0410cf724746938428943802f67125ff 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff -- scripts/test/midnight_wallet_allocation_metrics.mjs test/midnight_product/metrics/allocation-metrics.test.mjs lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock-result.json",
       "exit": 0,
       "outcome": "No whitespace diagnostic."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "Check exact review HEAD and completely clean tree; compare helper/test bytes with pin 7d9 and recorded SHA256; compare allowed RED/GREEN qualification with exact b34cc599a blob and reject duplicate keys; import explicitly allowed public termination helper with bytecode writes disabled; read fresh os.getloadavg immediately before the contemplated test launch.",
+      "exit": 0,
+      "outcome": "Source and qualification preflight passed. Five-minute load 45.6943359375 failed admission. No Node subprocess or persistent log created. This was one admission attempt, not an executed test gate."
     }
   ],
   "preservedLimits": [
@@ -212,7 +221,7 @@
     "am1StaticallyCorrected": true,
     "requiredSourceCorrections": 0,
     "mockImplementationAccepted": false,
-    "revisedAuthorRedGreenPassed": false,
+    "revisedAuthorRedGreenPassed": true,
     "independent19TestGatePassed": false,
     "sourceOrTestChangedByReviewer": false,
     "nodeOrProjectTestsExecutedByReviewer": false,
@@ -229,6 +238,70 @@
     "allocationOrNativeCauseKnown": false,
     "optimizationJustified": false,
     "walletReadinessEstablished": false,
-    "pushed": false
-  }
+    "pushed": false,
+    "revisedAuthorRedGreenProvenance": "Controller-executed and recorded at b34cc599a; reviewer verified public record/identity only.",
+    "publicTerminationHelperImported": true,
+    "independentGateNotAdmittedForCapacity": true
+  },
+  "controllerRedGreenEvidence": {
+    "pathRead": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-mock-red-green-qualification.json",
+    "qualificationCommit": "b34cc599a",
+    "matchesExactCommitBytes": true,
+    "sha256": "fadcc4b3947b3c9469dc9e8dda4bfaa62207eeb3826911db7978db3399822dc2",
+    "sourcePin": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+    "oldHelperPin": "b078da3e0410cf724746938428943802f67125ff",
+    "oldHelperSha256": "d8c9d12bef60a19ed60aa5f1c299e2c403a0ae45d1355aef42a9649fbfa003ca",
+    "sameTestBytesSha256": "2fe333598357b3cd29404ddbfd5a1c66bd51c1d34e4d7c8146b1cdc3ea24bc63",
+    "fixedHelperSha256": "d0a36d3838ac2d098be266dde2ae99c27d0bc9121f5e8c63902a2ed46fe4b3df",
+    "red": {
+      "tests": 19,
+      "pass": 16,
+      "fail": 3,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "exitCode": 1,
+      "ownedGroup": 27849,
+      "recordedOwnedGroupAbsent": true,
+      "recordedIndependentGroupAbsent": true
+    },
+    "green": {
+      "tests": 19,
+      "pass": 19,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "exitCode": 0,
+      "ownedGroup": 28402,
+      "recordedOwnedGroupAbsent": true,
+      "recordedIndependentGroupAbsent": true
+    },
+    "meaning": "Accepted as explicitly attributed controller execution evidence. The controller reports the same 19 test bytes in both runs, original helper restored to the fixed pin after RED, exactly the three expected cancellation failures, then GREEN success. This reviewer independently compared document bytes to the named commit, rejected duplicate keys, checked terminal/count fields and matched current helper/test hashes. Controller logs and prior owned process groups were not independently read or queried by this reviewer."
+  },
+  "independentGateAdmissionAttempts": [
+    {
+      "preflightHead": "88e88293469b0cc8b01fe077b57c7d984f386834",
+      "cleanTrackedAndUntrackedPreflight": true,
+      "sourceAndTestsEqual7d9": true,
+      "status": "NOT_ADMITTED",
+      "utc": "2026-10-04T03:36:46.390102+00:00",
+      "loadAverage": [
+        55.38232421875,
+        45.6943359375,
+        44.953125
+      ],
+      "fiveMinuteLoadLimitExclusive": 40,
+      "testProcessCreated": false,
+      "persistentLogCreated": false,
+      "ownedProcessGroup": null,
+      "exitCode": null,
+      "tests": null,
+      "schedulerReleasedImmediately": true,
+      "allowedHelperImported": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/scripts/test/midnight_product_acceptance.py",
+      "allowedHelperSha256": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+      "helperUse": "Imported with Python -B solely for the granted termination_guard/stop_owned_process wrapper. No helper command, wallet/SDK/runtime operation or project test ran; capacity returned before entering the process-launch path.",
+      "wrapperExit": 0
+    }
+  ]
 }
