@@ -49,6 +49,13 @@ Commits (on `family/qr-karda-gap01`, in order):
 3. `gap-closure(qr-karda): value-level test suite for the locked route (34 green)`
 4. `gap-closure(qr-karda): lane report — QRkarda-REPORT (census, gates, register proposal)`
 
+Round-2 revise commits (same branch; §8 records them against the review
+findings):
+
+5. `gap-closure(qr-karda,r2): fix the three review findings in the locked surface`
+6. `gap-closure(qr-karda,r2): value-level tests for the review fixes (37 green)`
+7. the round-2 report update (this file)
+
 ## 2. Semantics table (forms accepted)
 
 | Form (surface spelling) | Argument types | Result | Lowering (one sentence) | Failure mode on missing/malformed data |
@@ -57,12 +64,12 @@ Commits (on `family/qr-karda-gap01`, in order):
 | `imports:`PlutusV3`<Module>;` | module names (backtick symbol vector) | resolved schemas | resolves through `Family_datums` (the mined installed module set) | unknown module: `KARD-E2810` located; `KARD-E2830` when the combinator's type is not declared by the module (shape-unrecorded) |
 | `name:{[p1;…;pn] stmts };` (policy + helper lambdas) | params; policy = exactly `[tx;datum]` | the trailing expression (or last binding) | helpers are checked records (closed names, no type discipline); the policy is typed and lowered | unknown name: `KARD-E2821` (no global fallback, KRD-06); user-lambda application: `KARD-E2829` (unattested) |
 | `require["msg";cond];` | one scalar Boolean cond | abort-on-false sequence step | `if cond then continue else TError "msg"` at the statement's span | non-scalar: `KARD-E2822` (a membership VECTOR must reduce first, KRD-07/KRD-08) |
-| `datum`field` | the declared datum type's fields (schema-typed) | Data (bytes/int width by the mined field type) | `access_field_at datum_flds index` (UnIData at integer uses) | unknown key: `KARD-E2826` located (no fallback, KRD-06); non-integer field at an integer use: CEK failure (fail-closed) |
+| `datum`field` | the declared datum type's fields (schema-typed) | Data (bytes/int width by the mined field type) | `access_field_at datum_flds index` — the RAW Data cell; integer uses decode with UnIData AT THE USE, and a name bound to an integer-family field reprs RData so the bound name decodes identically (decode survives alias chains) | unknown key: `KARD-E2826` located (no fallback, KRD-06); non-integer field at an integer use: CEK failure (fail-closed) |
 | `tx`signatories` | the checked TxInfo (field 8) | the signatory Data list | `extract_txinfo_field` + `PUnListData` | non-list: CEK failure (fail-closed) |
 | `tx[`validity;`from]` / `tx[`validity;`to]` | the tx parameter | PosixTime (effective finite bound) | mirrors value_view's documented walk: closed t→t, open t→t+1 (lower) / t−1 (upper); KRD-06/KRD-09/T-K | infinite/malformed LOWER bound rejects on access (TError); infinite UPPER bound makes every fence FALSE (fail-closed, never a sentinel) |
 | `x in y` | left bytes (or byte list) × right signatory list | scalar Boolean; list-left = Boolean vector | complete no-cap walk of the signatory list, every element validated (PUnBData) before the result is used (KRD-10) | list-left vectors are consumable ONLY by a reduction (fused); malformed signers fail the walk (reject) |
-| `+/v` / `&/v` | Boolean vector (fused membership) or unknown-width integer list | count (int) / all-hold (bool) | one no-cap fold (empty vector: count 0, vacuous hold — the corpus's recorded readings) | `+/` over a scalar Boolean: `KARD-E2828`; non-list operand: CEK failure |
-| `>` `>=` `<` `<=` `=` `<>` | integer widths (PosixTime/integer) for ordering; same-family (bytes bytewise, per CU-165) for equality | Boolean | PLt/PLte/PEq on UnIData'd widths; PEqualsData on bytes | cross-unit (PosixTime×bytes, bool×int …): `KARD-E2823` located (KRD-09); byte-array ORDERING refuses (no locked comparison) |
+| `+/v` / `&/v` | Boolean vector (fused membership — alias chains to the vector fuse transitively: `b:a; +/b` lowers as the same ONE fold) or unknown-width integer list | count (int) / all-hold (bool) | one no-cap fold (empty vector: count 0, vacuous hold — the corpus's recorded readings) | `+/` over a scalar Boolean: `KARD-E2828`; non-list operand: CEK failure |
+| `>` `>=` `<` `<=` `=` `<>` | integer widths (PosixTime/integer) for ordering; same-family (bytes bytewise, per CU-165) for equality | Boolean | PLt/PLte/PEq on UnIData'd widths; PEqualsData on bytes | cross-unit (PosixTime×bytes, bool×int …): `KARD-E2823` located (KRD-09); Boolean × unchecked datum field (T_bool/T_data/T_value — no pinned Boolean wire encoding): `KARD-E2823` located (refused, never guessed); byte-array ORDERING refuses (no locked comparison) |
 | `&` `|`, `+` | Booleans / integer widths | Boolean / width | short-circuit TIf chains; PAdd | vector×scalar composition refuses `KARD-E2823` (reduce first); non-integer `+` refuses |
 | `1b` / `0b` | — | Boolean atom | `VBool` | the policy's final `0b` rejects every spend (the combinator boundary) |
 | `c:PlutusV3.spendingValidator[M.T; policy];` | imported module M + declared type T (tag, exact arity); policy lambda `[tx;datum]` | the spending entry | ScriptContext decode → spending ScriptInfo (Constr 1) → required-Just datum → tag + exact-arity check → policy | datum absent (Nothing): TError; wrong tag/arity: TError ("the combinator fixes datum type", fail-closed); non-spending ScriptInfo: TError; policy arity ≠ 2: `KARD-E2830` |
@@ -70,9 +77,14 @@ Commits (on `family/qr-karda-gap01`, in order):
 
 ## 3. Test evidence
 
-`test/karda/test_karda_locked_route.ml` — 34 cases, ALL GREEN
-(`dune test -j 1 test/karda/` = 69 executables OK, exit 0; this suite:
-`Ran: 34 tests in: 1.08 seconds. OK`):
+`test/karda/test_karda_locked_route.ml` — 37 cases at the round-2 head
+(34 round-1 + 3 round-2), ALL GREEN (`dune test -j 1 test/karda/` exit 0;
+this suite: `Ran: 37 tests in: 0.87 seconds. OK`). Correction (review
+MINOR, round 2): the round-1 prose said "69 executables OK"; the real
+count of `test/karda/dune` is **73 test actions** — 48 executables in the
+`(tests (names …))` stanza + 25 individual `(test …)` stanzas (counted
+statically at the round-2 head; unchanged by the round-2 edits, which
+extended the locked-route suite in place):
 
 - (a) **Fixture pin + route**: the read-only fixture's sha256 equals the
   style-guide pin `ad279f33…d0b6153`; it checks through
@@ -104,26 +116,43 @@ Commits (on `family/qr-karda-gap01`, in order):
 - (e) **Pre-lock regression**: all 13 FC00–FC07 canonical karda examples
   still compile with artifacts (none carries a locked spelling, so the
   gate never reroutes them); CLI-verified identically.
+- (f) **Round-2 revise** (the review dossier's fixes, each with its own
+  case): the BOUND integer-family datum field ACCEPTS a satisfying
+  spending context and rejects on the value (`d:datum`deadline;
+  require["too early";d>=1000]` — accept at deadline 2000, reject at 999;
+  the discriminating arm is the accept, since the pre-fix residual fed
+  raw Data to `lessThanEqualsInteger` and failed every context), repeated
+  through an alias chain (`e:d`); Boolean × unchecked datum field
+  equality refuses LOCATED (`KARD-E2823` + the line-4 span — was the
+  unlocated `emit_as_int on a non-integer operand` crash); the
+  doubly-aliased membership vector (`b:a; count:+/b`) lowers as one count
+  walk and evaluates the 2-of-3 threshold (accept at 2-of-3, reject at
+  1-of-3 — was the unlocated `unbound name b` crash).
 
 Gate commands (all serialized, `DUNE_CACHE=enabled direnv exec . …`):
 
-- `dune build -j 1` — exit 0.
-- `dune test -j 1 test/karda/` — exit 0; 69 executables, all `OK`.
-- Full `dune test -j 1` — 12 failing signatures
-  (`constant provenance:6/7`, `CPS producer seams:0/1/10/11/12/13`,
-  `flagship-envelope:5`, `pascard-pc03-installed-api:0`,
-  `test_blaster_theorem_keywords:2`, `threshold-v2:15`) — every one in
-  `base-test-failures.txt`; **zero NEW signatures** (`comm -13` empty).
-  The base set's `a4g-fc05-residual:12` did NOT fail on this tree (the
-  branch point carries the merged W1/W2 lanes; recorded, not claimed as a
-  fix).
-- `python3 scripts/test/family/route_sweep.py --langs karda` — **154 rows:
-  IMPROVE 101, HOLD 53, REGRESS 0** (exit 0 — the sweep's expected
-  direction is IMPROVE; REGRESS would fail the gate).
+- `dune build -j 1` — exit 0 (re-run at the round-2 head).
+- `dune test -j 1 test/karda/` — exit 0; 73 registered test actions
+  (48 + 25, see above), all `OK`.
+- Full `dune test -j 1` (re-run at the round-2 head) — 12 failing
+  signatures (`constant provenance:6/7`,
+  `CPS producer seams:0/1/10/11/12/13`, `flagship-envelope:5`,
+  `pascard-pc03-installed-api:0`, `test_blaster_theorem_keywords:2`,
+  `threshold-v2:15`) — every one in `base-test-failures.txt`; **zero NEW
+  signatures** (`comm -13` empty). The base set's `a4g-fc05-residual:12`
+  did NOT fail on this tree (the branch point carries the merged W1/W2
+  lanes; recorded, not claimed as a fix).
+- `python3 scripts/test/family/route_sweep.py --langs karda` (re-run at
+  the round-2 head) — **154 rows: IMPROVE 101, HOLD 53, REGRESS 0**
+  (exit 0 — the sweep's expected direction is IMPROVE; REGRESS would fail
+  the gate). Identical to the round-1 numbers: the three fixes touch only
+  shapes outside the attested corpus.
 
 ## 4. Fixture pin check
 
-Before and after are byte-identical (all five):
+Before and after are byte-identical (all five; digests and route exits
+re-verified at the round-2 head — the `karda check` flip still reads
+exit 0, `ok:`):
 
 ```
 e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  family_vesting_claim.cabol
@@ -183,7 +212,7 @@ over all 154 (the WO asked ≥20), at the lane head, via
 Prediction for the post-merge census: ~65.6% of karda rows IMPROVE
 (101/154), zero REGRESS.
 
-## 5. GAP-class retirement claim
+## 6. GAP-class retirement claim
 
 - **GAP-ANALYSIS-2026-10-02 §9, P2 "Route landing + 618-row
   re-verification sweep" — RETIRED for karda.** The route lands at HEAD
@@ -206,7 +235,7 @@ Prediction for the post-merge census: ~65.6% of karda rows IMPROVE
   the **route-verification bullet** — "artifact verifies on the base
   route" — for every form in §2.
 
-## 6. Uncertainties / findings
+## 7. Uncertainties / findings
 
 1. **`module`/`constrType`/`cast` are module-side vocabulary, not
    artifact spellings.** The WO's form list enumerates the frozen
@@ -253,9 +282,113 @@ Prediction for the post-merge census: ~65.6% of karda rows IMPROVE
    (in `base-test-failures.txt`, recorded 2026-10-03 at the campaign
    base) did not fail in this lane's full run. Not investigated further
    (out of lane scope); recorded so the controller can reconcile the
-   failure-set ledger.
+   failure-set ledger. (Re-confirmed at the round-2 head: still absent
+   from the 12-signature failure set.)
+8. **The `owns` gate is textual, not string-literal-aware (review
+   INFORMATIONAL, round 2 — recorded, no code change).**
+   `Locked_surface.owns` (`locked_surface.ml:932-984`) scans raw text
+   (slash-comment aware only): a PRE-LOCK program that merely CONTAINS
+   `PlutusV3.spendingValidator[` inside a string literal would be claimed
+   by the locked route and then rejected by its parser — a theoretical
+   additive-only violation. No attested instance exists (the round-1
+   sweep read REGRESS 0 over all 154 rows, the FC00–FC07 regression is
+   green, and the round-1 reviewer's CLI A/B of FC03 `port.karda` against
+   the un-merged controller checkout was identical). The
+   `output_file`-admission posture stands; a future widening of the gate
+   `output_file`-admission posture stands; a future widening of the gate
+   should add token-awareness first. (Cross-reference: recorded per the
+   round-2 INFORMATIONAL ruling; see §8 F5.)
+9. **DISCOVERED at round 2 (recorded for a controller ruling — NOT
+   fixed; outside the dossier's findings): a bound `tx`signatories` view
+   used as membership's right side double-untags.**
+   `s:tx`signatories; require["unauthorized";(datum`beneficiary) in s];`
+   checks green, but `emit_as_list`'s name branch applies `PUnListData`
+   unconditionally (`locked_surface.ml`, the `LName` arm) while
+   `signatories_list` already emits the UNTAGGED list — the emitted
+   UPLC carries TWO nested `unListData` (probe
+   `/tmp/qrk2/alias_sigs.karda`, compiled at the round-2 head: lines
+   71/73 of the pretty output), so the residual would fail the CEK on
+   every context. Same disease class as the round-1 BLOCKING finding,
+   different shape (a bound TxInfo view, not a datum field); NOT
+   attested anywhere in the corpus (no artifact binds `tx`signatories`).
+   Left to a controller ruling (located refusal vs repr-lattice
+   extension) because the round-2 mandate was the dossier's findings
+   only; the shape stays fail-closed (never accepts a bad spend) until
+   ruled.
+10. **Pre-existing flake noted (outside the ACL, unrelated to the
+    fixes)**: one `dune test -j 1 --force test/karda/` run failed
+    `karda-public-compile-profile:13:blueprint pluc output is contained`
+    (`test/karda/public_compile_profile_suite.ml` — a pre-existing suite
+    this lane never touched); it passed on every other run (the normal
+    serialized gate twice, the suite in isolation 26/26, and a second
+    `--force` run, all exit 0), so it is a transient, pluc-tooling
+    flake, not a round-2 regression. Recorded per the COMMON-LAWS
+    pre-existing-breakage clause.
 
-## 7. REGISTER PROPOSAL
+## 8. Round-2 revise record
+
+Reviewer: GLM-5.3 (round-1 dossier
+`lode/critical-review/gap-closure-qr/qr-karda/REVIEW.md`, verdict REVISE);
+round-2 controller rulings refined each finding. Every finding was
+reproduced at the round-1 head BEFORE fixing (probes under `/tmp/qrk2/`,
+same shapes as the dossier's), then fixed, then re-proven:
+
+- **F1 (BLOCKING) — a bound integer-family datum field lost its
+  `unIData` decode: FIXED by repr.** Repro: `d:datum`deadline;
+  require["too early";d>=1000];` checked `ok:` exit 0 while the compiled
+  pretty UPLC had `grep -c unIData` = **0** and line 34 fed the raw
+  field cell (`lk_field_46_526`) straight to `lessThanEqualsInteger`.
+  Fix: `preferred_repr` now types EVERY `LDatumField` `RData` (what
+  `access_field_at` actually materializes), so a binding stores the raw
+  Data cell under `RData` and `emit_as_int`'s `RData`-name branch decodes
+  at the use — the same shape as the direct-use path. Post-fix probe:
+  `unIData count: 1`, `[(builtin unIData) lk_field_46_558]` feeding the
+  compare. Value-level test: `bound-datum-field-decodes` (accept at
+  deadline 2000 / reject at 999, plus the `e:d` alias chain).
+- **F2 (MINOR) — Boolean × unchecked datum field equality crashed
+  unlocated: FIXED by located refusal.** Repro: `datum`isSealed=1b;`
+  (ReferenceNftDatumV1) exited 1 with bare `locked_surface: emit_as_int
+  on a non-integer operand`, no code, no position. Fix: the `ECmp`
+  Eq/Ne checker refuses `(TBool, TUnknown)` / `(TUnknown, TBool)` with
+  `KARD-E2823` located (no Boolean wire encoding is pinned for
+  T_bool/T_data/T_value fields — the surface refuses rather than guesses,
+  which is what the `ty_of_ftype` header always promised). Chose refusal
+  over runtime validation because no Boolean Data encoding is pinned to
+  validate against. Post-fix probe: `KARD-E2823 line 3, column 34-line 3,
+  column 35: this comparison joins a Boolean with an unchecked datum
+  field …`. Test: `bool-datum-field-equality` (code + line-4 span).
+- **F3 (MINOR) — a doubly-aliased membership vector crashed unlocated:
+  FIXED by transitive fusion.** Repro: `a:(datum`signatories) in
+  tx`signatories; b:a; count:+/b;` exited 1 with bare `locked_surface:
+  unbound name b` (the `EReduce` fusion followed one alias level; each
+  `TBoolVec` link materializes nothing). Fix: the fusion walks `LName`
+  chains transitively to the underlying `LInVec` (the check env is
+  sequential, so the walk terminates; non-vector chains keep today's
+  located refusals). Post-fix probe: checks `ok:` and lowers to the
+  `lk_vec_*` fused fold; value-level test `doubly-aliased-vector-fuses`
+  (2-of-3 accepts, 1-of-3 rejects).
+- **F4 (MINOR, report accuracy) — "69 executables" prose: FIXED.** The
+  real `test/karda/dune` count is 73 test actions (48 names-stanza
+  executables + 25 individual `(test …)` stanzas), recounted statically
+  at the round-2 head; §3 now states 73 and the suite is reported as
+  37 cases (`Ran: 37 tests in: 0.87 seconds. OK`). The duplicate "## 5"
+  section numbering was also repaired (§4 pins, §5 census, §6 retirement,
+  §7 uncertainties, §8 this record, §9 register).
+- **F5 (INFORMATIONAL) — the textual `owns` gate: RECORDED** as
+  uncertainty 8 in §7; no code change, `output_file` admission stands.
+
+Gates re-run at the round-2 head (all serialized): `dune build -j 1`
+exit 0; `dune test -j 1 test/karda/` exit 0 (37/37 in the lane suite);
+full `dune test -j 1` → 12 failing signatures, all in
+`base-test-failures.txt`, `comm -13` empty (zero NEW); route sweep
+`--langs karda` → 154 rows, HOLD 53 / IMPROVE 101 / REGRESS 0 (identical
+to round 1 — the fixes touch only unattested shapes); the five fixture
+sha256 pins byte-identical and the five route exits unchanged
+(`karda check` still exit 0, `ok:`). Commits: `e3d892286` (the three
+`locked_surface.ml` fixes), `1eb012bc6` (the three tests, 34 → 37), and
+this report commit.
+
+## 9. REGISTER PROPOSAL
 
 Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
@@ -286,7 +419,9 @@ locked-form artifacts verify on the route directly):
   a fused `+/` / `&/` reduction);
 - comparisons `>` `>=` `<` `<=` `=` `<>` — ordering is integer-width
   only (PosixTime/integer; byte arrays have only bytewise equality,
-  `KARD-E2823` on cross-unit), equality is bytewise on bytes;
+  `KARD-E2823` on cross-unit), equality is bytewise on bytes; a Boolean
+  NEVER equals an unchecked datum field (no pinned Boolean wire
+  encoding — `KARD-E2823` located, round 2);
 - `&` `|`, and `+` on integer widths (the CU-039:88
   `(datum`waitTime)+datum`lockTime` window fence — this is the
   q-surface's attested addition, distinct from KRD-21's canonical-route
@@ -318,9 +453,10 @@ vocabulary — imports resolve through the installed module set; the census
 attests them only inside comments); call a helper lambda (`f[…]` refuses
 `KARD-E2829` — helpers are registered records, "contract records, not
 entries", until a call is attested); comment with `%` (`KARD-E2800`,
-KRD-02); or register no entry (a KRD-17 no-export posture refuses
-`KARD-E2832` — it records the gap in LIMITATIONS, it does not check
-green).
+KRD-02); compare a Boolean with an unchecked datum field (`KARD-E2823`
+located — no Boolean wire encoding is pinned; round 2); or register no
+entry (a KRD-17 no-export posture refuses `KARD-E2832` — it records the
+gap in LIMITATIONS, it does not check green).
 
 ---
 
