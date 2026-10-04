@@ -6372,6 +6372,9 @@ let rec a2a_item_shape (item : Syntax_ast.item) =
             "CONST:" ^ name.spelling ^ "=" ^ a2a_expr_shape value
         | Syntax_ast.Typed_const (name, type_name, value) ->
             "TYPED_CONST:" ^ name.spelling ^ ":" ^ type_name.spelling ^ "="
+            ^ a2a_expr_shape value
+        | Syntax_ast.Dim_init (name, type_name, value) ->
+            "DIM_INIT:" ^ name.spelling ^ ":" ^ type_name.spelling ^ "="
             ^ a2a_expr_shape value)
   | Syntax_ast.Statement statement ->
       (match statement.node with
@@ -8266,6 +8269,9 @@ and a3c_item_shape (item : Syntax_ast.item) =
            "CONST(" ^ name.spelling ^ "=" ^ a3c_expression_shape value ^ ")"
        | Syntax_ast.Typed_const (name, type_name, value) ->
            "TYPED_CONST(" ^ name.spelling ^ ":" ^ type_name.spelling ^ "="
+           ^ a3c_expression_shape value ^ ")"
+       | Syntax_ast.Dim_init (name, type_name, value) ->
+           "DIM_INIT(" ^ name.spelling ^ ":" ^ type_name.spelling ^ "="
            ^ a3c_expression_shape value ^ ")")
   | Syntax_ast.Statement statement ->
       (match statement.node with
