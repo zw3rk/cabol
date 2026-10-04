@@ -36,7 +36,8 @@
     "lode/midnight-product-work-orders/H-legacy-phase-cli-signal-ownership.json",
     "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-SUMMARY-DIGEST-TIMERS-1.json",
     "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json",
-    "Makefile"
+    "Makefile",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-summary-digest-fb14-source-qualification.json"
   ],
   "sharedMakeGlueCommit": "73bd91da3",
   "requirements": [
@@ -48,5 +49,13 @@
   ],
   "restrictions": [
     "No source/test/Make/Nix/fixture changes, existingassertion/budget corrections, installedSDK/privateprofile/seed/state/nativewalletstderr/rawcaptures/cache, network/wallet/prover/services, unrelatedsignals,nestedagents,fallbackorpush."
-  ]
+  ],
+  "externalPublicCompiler": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004/_build/default/src/cabol.exe",
+    "bytes": 17570216,
+    "sha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+    "statUnchangedAcrossHash": true
+  },
+  "independentGateCommand": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 600 python3 -B test/midnight_product/phase_cli/test_legacy_phase_cli.py /Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004/_build/default/src/cabol.exe test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+  "independentGateScheduling": "No rebuild required; exactsource-pinned publiccompiler reuse verified by SHA/stat before+after, allreview source/tests matchfb14 and fixture hash matchesGit. Same5methods/6CLIcases/3signalguards with same600+10 bound, no assertions or budget weakened. Await explicit serial grant after wallet independentgate terminal."
 }

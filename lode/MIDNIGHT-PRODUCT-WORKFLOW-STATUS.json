@@ -2222,12 +2222,12 @@
     "mockStaticReview": "88e88293469b0cc8b01fe077b57c7d984f386834 pending-required-gates, zero source findings; no acceptance yet"
   },
   "legacySummaryAndDigestInstrumentation": {
-    "status": "staticreview requires creation-window SIGINT correction; isolated two-file author underway, sourceCLI600 gate pending capacity",
+    "status": "freshstaticACCEPT, controller lifecycle3PASS/sourcebuild5PASS; independentexecution and sourceintegration pending",
     "agent": "/root/instrument_legacy_summary_and_file_digests",
     "workOrder": "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
     "scope": "Onlyremainingfixednumericdefaultofftimings/NEWCLItests; nooptimizer/crypto/source/test/budgetsemanticchanges.",
-    "sourceCommit": "c85025702cfdbaa0193da88e575f113167059c04",
+    "sourceCommit": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
     "qualification": "No tests or fresh review yet; no optimization, timing improvement, proof or readiness claim.",
     "gateAdmission": {
       "utc": "2026-10-04T03:22:09.100942+00:00",
@@ -2240,6 +2240,8 @@
     "reviewWorkOrder": "lode/midnight-product-work-orders/H-legacy-summary-digest-review.json",
     "makeGlueCommit": "73bd91da3",
     "signalCorrectionWorkOrder": "lode/midnight-product-work-orders/H-legacy-phase-cli-signal-ownership.json",
-    "signalCorrectionAgent": "/root/review_legacy_actual_phase_measurement (new author role, cannot review own correction)"
+    "signalCorrectionAgent": "/root/review_legacy_actual_phase_measurement (new author role, cannot review own correction)",
+    "sourceGateEvidence": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-summary-digest-fb14-source-qualification.json",
+    "staticReviewCommit": "5fc331c63ef5305bf2b6cf6b3c7b1156570bc04a"
   }
 }

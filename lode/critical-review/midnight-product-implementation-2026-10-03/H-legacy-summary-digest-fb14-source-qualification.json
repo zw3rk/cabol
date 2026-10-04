@@ -1,0 +1,84 @@
+{
+  "format": "cabol-midnight-source-timing-qualification",
+  "version": 1,
+  "date": "2026-10-04",
+  "sourcePin": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+  "compiler": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004/_build/default/src/cabol.exe",
+    "bytes": 17570216,
+    "sha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+    "statUnchangedAcrossHash": true
+  },
+  "runs": [
+    {
+      "header": {
+        "sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+        "fiveMinuteLoad": 30.98876953125,
+        "argv": [
+          "/bin/bash",
+          "-p",
+          "scripts/test/midnight_ocaml_env.sh",
+          "timeout",
+          "--kill-after=10s",
+          "60",
+          "python3",
+          "-B",
+          "test/midnight_product/phase_cli/test_legacy_phase_cli.py",
+          "unused-public-compiler",
+          "unused-public-fixture",
+          "LegacyPhaseCliLifecycle"
+        ],
+        "startedUtc": "2026-10-04T03:53:53.313728+00:00"
+      },
+      "terminal": {
+        "phase": "terminal",
+        "sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+        "exitCode": 0,
+        "controllerFailure": false,
+        "ownedPid": 19350,
+        "ownedPgid": 19350,
+        "ownedGroupAbsent": true,
+        "elapsedSeconds": 0.182
+      },
+      "tests": 3,
+      "independentGroupAbsent": true,
+      "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-summary-digest-fb14-lifecycle-first-tests.log",
+      "logSha256": "42c5c1eda999971c1da5df5c200a45a6e13cf3a1f5e702c4541ab0108468e4b1"
+    },
+    {
+      "header": {
+        "sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+        "fiveMinuteLoad": 28.982421875,
+        "argv": [
+          "/bin/bash",
+          "-p",
+          "scripts/test/midnight_ocaml_env.sh",
+          "timeout",
+          "--kill-after=10s",
+          "600",
+          "dune",
+          "runtest",
+          "-j1",
+          "test/midnight_product/phase_cli"
+        ],
+        "startedUtc": "2026-10-04T03:54:15.802510+00:00"
+      },
+      "terminal": {
+        "phase": "terminal",
+        "sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+        "exitCode": 0,
+        "controllerFailure": false,
+        "ownedPid": 20905,
+        "ownedPgid": 20905,
+        "ownedGroupAbsent": true,
+        "elapsedSeconds": 71.401
+      },
+      "tests": 5,
+      "independentGroupAbsent": true,
+      "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-summary-digest-fb14-source-first-tests.log",
+      "logSha256": "8382a7127e8f5f04bc3b160c43f575a9751bd238e5744bafc17f174c7c5bf4b7"
+    }
+  ],
+  "cases": "Focused3 real public synthetic-child lifecycle guards, then actualsourceDune fullbuild and5methods:6CLIunset/0/1 executions across publicmap and malformedinput plus3 lifecycle guards. All comparisons/assertions unchanged.",
+  "scope": "Controller sourcebuild, CLIoutput/allartifactbytes/diagnostics/timerlabels/exitcodes and ownedchildcontrols only. Existing parser conflicts retained. No source21, nativeinstall, runtimeSDK, proof/live/performance/rootcause/readiness qualification. Independentfull5methods pending against this exact public compiler."
+}
