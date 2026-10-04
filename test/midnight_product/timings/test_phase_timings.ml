@@ -116,11 +116,11 @@ let test_package_identity () =
       check (read (Filename.concat off rel) = read (Filename.concat on rel))
         ("package bytes differ: " ^ rel))
       ["contract/index.js"; "compiler/contract-info.json"];
-    let index = read (Filename.concat on "contract/index.js") in
+    let index_bytes = read (Filename.concat on "contract/index.js") in
     let info = Yojson.Safe.from_string (read (Filename.concat on "compiler/contract-info.json")) in
     let open Yojson.Safe.Util in
     check (info |> member "entrypointDigestSha256" |> to_string
-           = Cabol_common.Sha256.hex_string index) "package index digest changed")
+           = Cabol_common.Sha256.hex_string index_bytes) "package index digest changed")
 
 let test_package_failure () =
   with_directory (fun dir ->

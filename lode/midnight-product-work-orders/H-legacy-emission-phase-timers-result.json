@@ -5,7 +5,7 @@
   "task": "H-legacy-emission-phase-timers",
   "base": "a1548b37b06bf2d6638f52a1b16a432ac14d8035",
   "branch": "midnight/legacy-phase-timers-20261004",
-  "status": "test-driver-dependency-corrected; rerun-and-independent-review-pending",
+  "status": "new-test-local-binding-corrected; rerun-and-independent-review-pending",
   "scope": "Instrumentation only. No performance fix or elapsed phase finding.",
   "authorization": "Exact H-legacy-emission-phase-timers.json in controller worktree; controller-authorized common Midnight glue ACL.",
   "context": [
@@ -77,7 +77,7 @@
     ],
     "build_seam": "Dune copies production phase_timings and midnight_js_package sources/interfaces, links cabol.common yojson unix; avoids large backend library.",
     "next_command": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 120 dune runtest -j1 test/midnight_product/timings",
-    "scheduling": "Initial root-scheduled run at 662e41d2b failed before test execution. Corrected driver has not run; root retains the serial scheduler."
+    "scheduling": "Root-scheduled 662e41d2b run failed before test execution; 8e2dfa3d7 reached typechecking and failed before test execution. Corrected test binding has not run; root retains the serial scheduler."
   },
   "verification": {
     "syntax": "ocamlc -stop-after parsing -c on new phase_timings.ml/mli, modified backend.ml and midnight_js_package.ml, and new test_phase_timings.ml: PASS. Parsing only; no typecheck/build/run.",
@@ -114,6 +114,25 @@
       "unchanged_test_body_git_blob": "33d1787aef741299ec1bb7cb288e99700db1155d",
       "validation": "JSON parse and git diff --check pass. No build/test execution authorized for this revision yet; executable-dependency correction remains runtime-unverified.",
       "corrected_source_pin": "The revision commit containing this result and corrected driver; exact commit ID is reported to controller after commit."
+    },
+    {
+      "revision": 2,
+      "failed_source_commit": "8e2dfa3d70bdf4b2fc101a0e243cf73ab21a6d66",
+      "failed_run": {
+        "provenance": "Root controller message; not independently rerun by author",
+        "public_log": "H-legacy-phase-timers-8e2-first-tests.log",
+        "load": 34.21289,
+        "elapsed_seconds": 11.926,
+        "outcome": "FAILED during test typechecking; no test methods executed",
+        "diagnostic": "test_phase_timings.ml:123: Cabol_common.Sha256.hex_string index: index has type int -> Yojson.Safe.t -> Yojson.Safe.t, expected string",
+        "owned_process_group": 21293,
+        "cleanup": "Root reports owned group absent"
+      },
+      "static_finding": "The local open of Yojson.Safe.Util shadows the preceding index string binding with the exported index function.",
+      "change": "Rename only the NEW test local binding index to index_bytes and its single SHA256 use. Four test intents, assertions, expected values and package characterization are unchanged. No production code or existing test changed.",
+      "corrected_test_git_blob": "4721ad196c91f160d2868ec9bc3dac58b98aacd3",
+      "validation": "Syntax-only parsing, JSON parse and git diff --check pass. No author build/test run; runtime validation remains with the controller.",
+      "corrected_source_pin": "The revision commit containing this result and identifier correction; exact commit ID is reported to controller after commit."
     }
   ]
 }
