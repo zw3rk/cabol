@@ -304,8 +304,10 @@ let credential_payload_eq supply span ~label ~cred_data ~expected_term
 (* Decode the reward credential once, right after the ScriptInfo unwrap:
    Credential = Constr 0 [PubKey hash] or Constr 1 [Script hash] — both
    shapes carry the hash payload at field 0, so one decode path serves both
-   after the tag is validated ∈ {0, 1} (constructor tags are non-negative,
-   so <= 1 is exactly the {0, 1} check). Binds the tag and the payload
+   after the tag is validated ∈ {0, 1} — an exact membership test: a
+   negative tag errors here (review F4: a bare <= 1 bound admits malformed
+   negative tags; ledger-produced ScriptInfo tags are non-negative, and the
+   route no longer relies on that assumption). Binds the tag and the payload
    bytes for the legs; a wrong tag errors here, a non-bytestring payload
    faults the machine (fail closed, the shared decoders' contract) — both
    before any policy leg runs. *)
@@ -319,6 +321,8 @@ let decode_reward_credential supply span ~reward_cred_var ~tag_var
   let raw_tag = fresh supply "rew-cred_raw_tag" span in
   let tag_ok_k = fresh supply "rew-cred_tag_ok_k" span in
   let tag_ok = fresh supply "rew-cred_tag_ok" span in
+  let negative_k = fresh supply "rew-cred_negative_k" span in
+  let negative = fresh supply "rew-cred_negative" span in
   let fields_k = fresh supply "rew-cred_fields_k" span in
   let fields = fresh supply "rew-cred_fields" span in
   let payload_data_k = fresh supply "rew-cred_payload_data_k" span in
@@ -340,7 +344,11 @@ let decode_reward_credential supply span ~reward_cred_var ~tag_var
                       [ v sp fields ] payload_data_k))
                 (Builder.prim sp C.PSndPair [ v sp pair ] fields_k))
              (Builder.error sp reject))
-          (Builder.prim sp C.PLte [ v sp raw_tag; i sp 1 ] tag_ok_k))
+          (Builder.letcont sp negative_k [ negative ]
+             (Builder.if_ sp (v sp negative)
+                (Builder.error sp reject)
+                (Builder.prim sp C.PLte [ v sp raw_tag; i sp 1 ] tag_ok_k))
+             (Builder.prim sp C.PLt [ v sp raw_tag; i sp 0 ] negative_k)))
        (Builder.prim sp C.PFstPair [ v sp pair ] raw_tag_k))
     (Builder.prim sp C.PUnConstrData [ v sp reward_cred_var ] pair_k)
 
@@ -710,6 +718,16 @@ let resolve_bound ~what ~binders (source : Core.expr) =
   match source.Core.node with
   | Core.Int value when Z.fits_int value && Z.sign value >= 0 ->
       Ok (Int_const (Z.to_int value))
+  | Core.Int value when Z.sign value >= 0 ->
+      (* Review F5: a non-negative literal beyond the host-int range IS a
+         bound literal — the check side accepts it (check_integer_bound_operand
+         has no fits_int gate), so name the actual condition instead of
+         mislabeling it as not-a-literal. *)
+      error_at source.Core.span malformed_core
+        (Printf.sprintf
+           "%s bound literal %s is beyond the host integer range; use an \
+            Integer payload field read as the bound" what
+           (Z.to_string value))
   | Core.Name binding -> (
       match find_binder binders binding with
       | Some var when binding.Core.typ = Core.Integer -> Ok (Int_var var)

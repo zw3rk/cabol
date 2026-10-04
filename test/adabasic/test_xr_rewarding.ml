@@ -320,6 +320,16 @@ let test_reward_credential_eq_semantics _ =
     (rewarding_ctx ~cred:(d_constr 5 [ d_b reward_hash ])
        ~payload:(payload ~payto:(script_credential reward_hash)
                    ~stake:stake_key ~min:1)
+       ());
+  (* Fail closed: a NEGATIVE credential tag (review F4). The tag check is an
+     exact {0,1} membership test, not a bare `<= 1` bound — a malformed
+     `Constr (-1)` ScriptInfo credential fails at the decode, even at an
+     equal payload (the leg that compares payload bytes cannot act on an
+     unvalidated tag). *)
+  assert_reject ~label:"eq negative reward credential tag" arts
+    (rewarding_ctx ~cred:(d_constr (-1) [ d_b reward_hash ])
+       ~payload:(payload ~payto:(script_credential reward_hash)
+                   ~stake:stake_key ~min:1)
        ())
 
 (* ------------------------------------------------------------------ *)
