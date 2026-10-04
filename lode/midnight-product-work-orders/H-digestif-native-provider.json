@@ -33,7 +33,11 @@
     "nix/cabol.nix",
     "flake.nix",
     "Makefile",
-    "test/midnight_product/phase_cli/**"
+    "test/midnight_product/phase_cli/**",
+    "**/dune",
+    "**/dune.inc",
+    "dune-workspace",
+    "Tracked PUBLIC build config directly referenced by any actual js_of_ocaml consumer"
   ],
   "additionalControllerReadAllowlist": [
     "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SUMMARY-DIGEST-MEASUREMENT-1.json",
@@ -56,5 +60,6 @@
     "If common native-provider selection threatens an actual js_of_ocaml/other consumer or needs broaderACL, report precise evidence/proposal beforechanging extra files; no speculation or workaround fallback. Controller may grant a narrower buildselection ACL after review. Do not editFE packages or existingtests.",
     "NEW characterization guards before/with change: known independent SHA vectors including empty/binary/block-boundary/largePUBLIC input and byte/string representations; all other exposed common digest APIs asrelevant; wrong digest/mutatedPUBLIC input rejection controls and regular/missing/nonregular file status semantics through existingBackendseams. Preserve exactoutputlowercase/length/algorithms. Use official vectors or Pythonhashlib-derived PUBLIC constants/provenance, never write another hash implementation. No fragile microtiming assertions. Original hash issemanticallycorrect, so expected characterizationbaselinegreen; existing unchanged21-source timeout isperformanceRED, do notfabricate semanticRED.",
     "Commit bounded source/NEWtest/result beforeexecution. NO Dune/build/test/compiler/Node/profiler execution until explicit controllergrant with sourcepin/bounds/loadadmission. Record proposed smallest target and pendingfacts; fresh nonauthorAstra review required. Author isolatedtaskcwd onlyACL, preservebase/partials, no push/model fallback/nestedagents/unrelatedsignals/privateinput access."
-  ]
+  ],
+  "publicFixtureAuthoringAllowance": "Python stdlib hashlib on generated fixed PUBLIC bytes may run only to freeze independent test constants/provenance; never repository/library-under-test imports/execution or private inputs. This allowance is separate from prohibited actual build/test/compiler execution."
 }
