@@ -1,0 +1,194 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-runtime-capability-review",
+  "verdict": "ACCEPT",
+  "status": "STATIC_ACCEPT_RUNTIME_EXECUTION_PENDING",
+  "summary": "The two new capability artifacts at 60de825a and the five-line focused Make addition at c4476539e meet the bounded static scope. No blocking correction is required. This verdict accepts the authored PUBLIC-only native capability test for a separately granted execution; it does not report native test results, actual runtime identity, API support or live qualification.",
+  "reviewer": {
+    "agent": "/root/review_wallet_allocation_runtime_capability",
+    "role": "Fresh independent static reviewer; neither capability author nor mock author",
+    "controllerSelectedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "fork_turns": "none"
+    },
+    "provenance": "The controller's assignment identifies the selected dispatch configuration. It is not independent backend attestation.",
+    "actualBackendAttestationAvailable": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "scope": {
+    "workOrder": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-review.json",
+    "workOrderSha256": "eb1004ef64bd0fc36bd9883ae8a1775b7be607b5c17670cb0a5e78fe0fa9f6e7",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-runtime-capability-20261004",
+    "branch": "midnight/wallet-allocation-runtime-capability-20261004",
+    "reviewedHead": "60de825a9093c6fd8c0abd32d288f3f622f9f35b",
+    "authorBase": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+    "cleanAtEntry": true,
+    "reuse": "Controller-authorized exclusive reviewer reuse of the completed author worktree. The author partial stays preserved at 60de825a; the only reviewer write is this new JSON.",
+    "applicableRules": "Root AGENTS.md resolves to CLAUDE.md, which was read. No CONTEXT.md existed along the ancestor or working paths checked, and no deeper AGENTS.md existed on the reviewed working paths.",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-RUNTIME-CAPABILITY-1.json"
+    ]
+  },
+  "reviewedArtifacts": [
+    {
+      "path": "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs",
+      "sha256": "4c60294438efb30de80686ff1b94be951b01527ec5b7d6670915b8867da492ce",
+      "bytes": 8930,
+      "matchesReviewedHead": true,
+      "newFile": true
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-result.json",
+      "sha256": "021bbd28d8bda2b653a38d0fb4634d840f453eb5e936c107d185e5ae1fe072f1",
+      "bytes": 7298,
+      "matchesReviewedHead": true,
+      "newFile": true
+    },
+    {
+      "path": "scripts/test/midnight_wallet_allocation_metrics.mjs",
+      "sha256": "d0a36d3838ac2d098be266dde2ae99c27d0bc9121f5e8c63902a2ed46fe4b3df",
+      "bytes": 20658,
+      "unchangedFrom7d9": true
+    },
+    {
+      "path": "test/midnight_product/metrics/allocation-metrics.test.mjs",
+      "sha256": "2fe333598357b3cd29404ddbfd5a1c66bd51c1d34e4d7c8146b1cdc3ea24bc63",
+      "bytes": 22229,
+      "unchangedFrom7d9": true
+    }
+  ],
+  "findings": [],
+  "requiredCorrections": [],
+  "assessments": [
+    {
+      "topic": "Successful native callbacks and paired negative control",
+      "result": "PASS_STATIC_RUNTIME_PENDING",
+      "evidence": "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs:116-145 checks successful enable/start/stop, valid numeric reduction, fixture retention and final cleanup. Lines 156-168 require the deliberately invalid method to return an error through its callback with no response, then require a valid enable on that same session. A synchronous throw receives code 2 and cannot satisfy the expected negative code 1. Every asserted value is a scalar. No native callback or test was executed in this review."
+    },
+    {
+      "topic": "Cleanup and late callback admission",
+      "result": "PASS_STATIC_RUNTIME_PENDING",
+      "evidence": "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs:31-53 installs each watchdog before calling Session.post. Settlement closes admission, clears the timer and resolves only the projection. A callback after settlement clears its arguments and returns before projection. Lines 85-105 use finally for a one-second disable attempt and a disconnect attempt, clear the session reference and discard native exception text. Lines 108-114 require successful cleanup before accepting the test. Default callbacks have five-second waits. These JS timers cannot interrupt synchronous native work; lines 82-84 and the result document require the external 60+10-second bound. This is static control-flow evidence, not observed native timeout, disconnect or process-group cleanup behavior."
+    },
+    {
+      "topic": "Raw metadata boundary and fixed scalar projection",
+      "result": "PASS_STATIC",
+      "evidence": "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs:4-8 imports only Node built-ins and the existing pure helper. Lines 10 and 56-79 use an empty frozen registry, pass the raw profile directly to that helper, validate closed aggregate/category shapes and return only compatible plus sampleEntries. Lines 42-50 clear native callback error/response references before resolving the promise. The only native-error observation is presence and whether the response is undefined. Lines 149-152 serialize only fixed boolean/numeric fields. The unchanged reducer at scripts/test/midnight_wallet_allocation_metrics.mjs:67-140 validates bounded metadata and numeric structure in process, and clears owned raw references/maps/worklist in finally. Raw objects, names, URLs, native errors and profile serialization do not enter test assertions, promises or diagnostics. Reference release is not secure erasure or proof of provider retention behavior."
+    },
+    {
+      "topic": "PUBLIC fixture and limited child heap setting",
+      "result": "PASS_STATIC",
+      "evidence": "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs:127-135 creates exactly 128 arrays of 16384 copies of public value 0.5, nominally 16777216 payload bytes at eight bytes per numeric slot. This is below the authorized 33554432-byte fixture-data limit. Post-collection reads keep every backing array reachable through stop; finally drops the fixture reference on success or failure. The result JSON:47-66 states representation/container/profiler/native/RSS limits honestly and proposes --max-old-space-size=128 for this explicit test process only. Neither source nor proposal changes a product or wallet budget; 128 MiB old-space is not a hard total-memory guarantee."
+    },
+    {
+      "topic": "Statistical honesty and unchanged registered parameters",
+      "result": "PASS_STATIC",
+      "evidence": "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs:13-14 fixes the mean interval at 524288 with both collected-object flags false. Lines 65-78 require complete successful reduction, finite numeric counts, bounded effective weight and all-unknown totals. A structurally valid zero-sample profile is allowed only as API/schema compatibility; lines 146-152 label the nonempty observation false and inconclusive true. There is one start/stop attempt with no retry, explicit GC, snapshot, payload query or SDK operation. Lines 172-174 and result JSON:84-89 explicitly leave coverage, flag semantics, implicit GC, provider loss, 20-second lifecycle, ownership, SDK, overhead and readiness unqualified."
+    },
+    {
+      "topic": "Exact runtime expectation versus observed identity",
+      "result": "PASS_STATIC_IDENTITY_PENDING",
+      "evidence": "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs:11-12 records v24.1.0 and the author-reported resolved executable path. Lines 117-118 and 157-158 compare public runtime values as booleans before opening a session. Result JSON:26-37 explicitly attributes 24.1.0 to symlink/store metadata and keeps actual Node and V8 versions null; its 24.0.0 design reference is not runtime attestation. This reviewer did not inspect or execute an installed runtime. The future executor still owns runtime provenance and the meaning of actual successful API responses."
+    },
+    {
+      "topic": "Preservation and entrypoint isolation",
+      "result": "PASS_STATIC",
+      "evidence": "Git comparison of 7d9fd37e..60de825a contains only the two assigned new author files. Existing helper and nineteen-case mock test bytes are identical at both pins. The native test is in allocation_runtime/test_allocation_runtime.mjs, outside metrics/*.test.mjs. The controller Makefile:94-110 and 126-135 retains explicit existing runtime/metrics file selections; no allocation_runtime reference exists anywhere in that Makefile. The reviewed Make addition selects only metrics/allocation-metrics.test.mjs."
+    }
+  ],
+  "sharedMakeReview": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/Makefile",
+    "commit": "c4476539eb4af506fbb2cf0bb2b096e9653305eb",
+    "addedLines": 5,
+    "deletedLines": 0,
+    "preexistingBytesExactlyRecoveredByRemovingAdditions": true,
+    "beforeSha256": "9d683c7c04190196c8845d807814d41ea434822ce206916857c008273d8733e5",
+    "afterSha256": "d9e70ca348535199d27eacec6d508f37f4d1c424cb1986d99bef58a37d75c792",
+    "controllerWorkingMakeMatchesCommit": true,
+    "verdict": "ACCEPT_STATIC_FOCUSED_MOCK_TARGET_ONLY",
+    "evidence": "Makefile:41 adds a .PHONY declaration. Lines 115-118 add the documented focused target, executable-presence rejection, env -i PATH-only command with external 60-second timeout plus five-second kill grace, serial Node runner, TAP reporter and exact mock file, followed by a blank line. Removal of just these five added lines reproduces all prior bytes. Existing positive/rejection bodies, public environment transport and budgets are unchanged. No runtime capability target or default dependency is added.",
+    "makeOrMockTargetExecutedByThisReviewer": false
+  },
+  "priorMockGate": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json",
+    "commit": "5cfc423e8ea19b3553fb4b79b44964342d121657",
+    "sha256": "34ac33b436251e6e720a57242af0a7787153b9985f527a5663003b413f1172e4",
+    "matchesExactCommitBytes": true,
+    "recordedVerdict": "ACCEPT",
+    "recordedIndependentTests": 19,
+    "recordedIndependentPass": 19,
+    "provenance": "Accepted prior independent review evidence; this reviewer checked the dossier's exact bytes and source identities, and did not repeat its tests or inspect its raw logs.",
+    "authorRecordInterpretation": "The authored result JSON:68 preserves the earlier pending mock status it observed. That historical statement does not revoke the later 5cfc mock ACCEPT, and the author correctly did not promote its own scope."
+  },
+  "verification": [
+    {
+      "command": "git status --short && git branch --show-current && git rev-parse HEAD && git show --stat --oneline HEAD && git diff 60de825a9093c6fd8c0abd32d288f3f622f9f35b -- scripts/test/midnight_wallet_allocation_metrics.mjs test/midnight_product/metrics/allocation-metrics.test.mjs test/midnight_product/allocation_runtime/test_allocation_runtime.mjs",
+      "exit": 0,
+      "outcome": "Clean assigned branch at 60de825a; author commit adds only the two capability artifacts; no working source/test difference."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "Standard-library read-only Git byte comparisons, SHA256, duplicate-key JSON validation, and source/test/changeset identity checks.",
+      "exit": 1,
+      "outcome": "All author/source/test and JSON checks completed successfully before the prior-review lookup stopped on ambiguous short object ID 5cfc. Git identified commit 5cfc423e8 and a different tree object. No application/test import or execution occurred. This partial check was not recorded as an overall pass."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "Resolve the unambiguous prior-review commit 5cfc423e8, compare its dossier bytes and ACCEPT/19-PASS fields; verify exact five-line Make addition, SHA256 and reconstruction of every original byte.",
+      "exit": 0,
+      "outcome": "Remaining static identity checks passed. Current controller Make matches c4476539e. No application/test import or execution occurred."
+    },
+    {
+      "command": "git diff --numstat c4476539e^ c4476539e -- Makefile && git diff --unified=3 c4476539e^ c4476539e -- Makefile",
+      "exit": 0,
+      "outcome": "Exactly five added lines, zero deleted lines; complete two-hunk addition reviewed."
+    },
+    {
+      "command": "git diff --check 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff 60de825a9093c6fd8c0abd32d288f3f622f9f35b -- test/midnight_product/allocation_runtime/test_allocation_runtime.mjs lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-result.json && git diff --check c4476539e^ c4476539e -- Makefile",
+      "exit": 0,
+      "outcome": "No whitespace diagnostics."
+    }
+  ],
+  "executionPending": {
+    "nativeTestsRun": 0,
+    "nativeTestsPassed": null,
+    "actualNodeVersion": null,
+    "actualV8Version": null,
+    "apiSupported": null,
+    "numericSchemaCompatible": null,
+    "nonemptySamplingObserved": null,
+    "controllerGrantIssuedByThisReview": false,
+    "nextUsefulGate": "A separate controller grant must pin this reviewed source/helper, the exact public executable/command, sanitized environment and bounded owned process group before the explicit two-test native command runs. Keep the proposed 60+10-second external bound, test-only old-space 128 setting, one-file serial runner, host admission and terminal exit/owned-group absence evidence. The controller must serialize that slot against the queued large public compiler measurement. This reviewer has not run or queued that command."
+  },
+  "scopeDecision": {
+    "authoredCapabilityStaticallyAccepted": true,
+    "requiredSourceCorrections": 0,
+    "focusedMockMakeAdditionStaticallyAccepted": true,
+    "priorIndependentMockGateSatisfied": true,
+    "sourceOrExistingTestEditedByReviewer": false,
+    "nodeOrInspectorOrSdkImportedOrExecuted": false,
+    "testsBuildsOrMakeExecuted": false,
+    "installedSourceOrPrivateInputAccessed": false,
+    "nativeWalletStderrRawCaptureOrCacheAccessed": false,
+    "networkWalletOrProofAccessed": false,
+    "processSignalsSent": false,
+    "actualRuntimeOrApiQualified": false,
+    "collectedFlagSemanticsEstablished": false,
+    "implicitGcCountEstablished": false,
+    "zeroHiddenProviderLossProved": false,
+    "hardTotalMemoryBoundProved": false,
+    "twentySecondLifecycleQualified": false,
+    "statisticalCoverageQualified": false,
+    "profilerOverheadMeasured": false,
+    "liveIntegrationOrPrivacyQualified": false,
+    "liveRunAuthorized": false,
+    "allocationOrNativeCauseKnown": false,
+    "optimizationJustified": false,
+    "walletReadinessEstablished": false,
+    "pushed": false
+  }
+}
