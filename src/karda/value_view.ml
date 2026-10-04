@@ -67,6 +67,31 @@
    for the exact next state), composed with `&` / `|`. Anything else is a
    located KARD-E2704 refusal.
 
+   Gap-closure T-K adds the validity endpoints to the same idiom:
+
+     tx[`validity;`from]    Scalar Posix_time (finite effective lower bound)
+     tx[`validity;`to]      Scalar Posix_time (finite effective upper bound)
+
+   `from` is the documented KRD-06/KRD-09 checked view: closed t→t, open
+   t→t+1 ms, infinite/malformed bounds rejected on access. `to` is its
+   mirror image: closed t→t ("valid through t"), open t→t−1 ("valid
+   before t"). The endpoints type as Posix_time and fence against an
+   integer literal (or a name bound to one) in either operand order —
+   `view >= bound` / `view > bound` and the upper-fence spellings
+   `bound >= view` / `bound > view` (vodka `valid_before(t)` is the
+   strict `bound > view`; the inclusive fence is `bound >= view`; KRD-16
+   keeps the helper's pinned strictness).
+
+   The infinite-upper-bound corner is fail-closed: a fence demanding a
+   finite upper bound (strict or non-strict before-t) is FALSE when the
+   interval's upper bound is infinite — never a wall-clock read, never a
+   sentinel integer. The same holds for the degenerate NegInf upper
+   bound (an empty interval contains no readable endpoint). `from`
+   rejects infinite bounds on access instead (TError), exactly the
+   documented behavior of the existing validity view. Malformed interval
+   structure (wrong tags or arity) fails at the CEK, like every other
+   walked view.
+
    Lowering: the predicate tree fuses into one residual program of ledger
    walks over the ScriptContext (Plutus V3 Data shapes, the same teaching
    ABI the backend fragments walk). The walks are complete fix-point
@@ -110,6 +135,12 @@ type cmp = Cmp_ge | Cmp_gt | Cmp_eq
 type atom = {
   view : T.resolved_view;
   cmp : cmp;
+  strict : bool;  (* false = >=, true = > *)
+  (* true when the source wrote the fence as `bound OP view` (the upper-fence
+     spelling, e.g. `deadline >= tx[`validity;`to]`); false for the attested
+     `view OP bound`. The comparison is emitted exactly as written — never
+     rewritten across the operator. *)
+  bound_first : bool;
   bound : Z.t;
   view_span : S.span;
 }
@@ -224,17 +255,33 @@ and view_atom env op l r cmp =
   | Some view, None -> (
       match integer_literal r with
       | Some (bound, _bound_span) ->
-          Ok (Atom { view; cmp; bound; view_span = I.span l })
+          Ok (Atom { view; cmp; strict = (cmp = Cmp_gt);
+                     bound_first = false; bound; view_span = I.span l })
       | None ->
           make_error code_not_comparison (I.span r)
             "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
   | None, Some view -> (
-      match integer_literal l with
-      | Some (bound, _bound_span) ->
-          Ok (Atom { view; cmp; bound; view_span = I.span r })
-      | None ->
-          make_error code_not_comparison (I.span l)
-            "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
+      (* Bound-first spellings: the T-K upper-fence `bound OP view` for the
+         validity endpoints, and the D-K exact-next-state `literal = view`
+         for the datum views (Cmp_eq). Every other view keeps the WO-VK
+         view-on-the-left law. *)
+      let admissible = match view with
+        | T.View_validity_from | T.View_validity_to -> true
+        | T.View_datum_tag _ | T.View_datum_field _ -> cmp = Cmp_eq
+        | _ -> false
+      in
+      if admissible then (
+          match integer_literal l with
+          | Some (bound, _bound_span) ->
+              Ok (Atom { view; cmp; strict = (cmp = Cmp_gt);
+                         bound_first = true; bound;
+                         view_span = I.span r })
+          | None ->
+              make_error code_not_comparison (I.span l)
+                "a validity fence compares against an integer literal (or a name bound to one); this bound is neither")
+      else
+        make_error code_not_comparison (I.span op)
+          "a tx[...] view comparison is `tx[...] >= literal` (view on the left, integer literal on the right)")
   | Some _, Some _ ->
       make_error code_not_comparison (I.span op)
         "a tx[...] view comparison takes the view on one side and an integer literal on the other"
@@ -918,6 +965,7 @@ let view_mentions_own (view : T.resolved_view) =
       cs = T.Own_script
   | T.View_datum_tag party | T.View_datum_field (party, _, _, _) ->
       party_is_own party
+  | T.View_validity_from | T.View_validity_to -> false
 
 (** Bind an identity argument as a Data term and continue: quoted hex
     lifts its decoded bytes; [Own_script] reuses the derived own-hash
@@ -989,6 +1037,172 @@ let datum_read ~(own : C.var option) ~(party : T.view_party)
             C.TIf (C.TVar is_zero, C.TError no_carrier, C.TError ambiguous),
             C.TPrimApp (C.PEq, [ C.TVar count; C.TValue (C.VInt 0) ], k_zero))),
         C.TPrimApp (C.PEq, [ C.TVar count; C.TValue (C.VInt 1) ], k_one))))
+
+let validity_endpoint ~(upper : bool)
+    ~(finite : C.var -> C.term) ~(infinite : C.term) : C.term =
+  let endpoint_msg =
+    if upper then "karda validity view: the validity upper bound is infinite"
+    else "karda validity view: the validity lower bound is infinite"
+  in
+  let malformed_msg =
+    "karda validity view: the tx validity interval is not a readable \
+     Plutus V3 Interval"
+  in
+  let bound_idx =
+    if upper then P.Interval.upper_bound_idx else P.Interval.lower_bound_idx
+  in
+  let range_d = H.fresh_var "vv_range_d" in
+  let iv_pair = H.fresh_var "vv_iv_pair" in
+  let iv_tag = H.fresh_var "vv_iv_tag" in
+  let iv_tag_ok = H.fresh_var "vv_iv_tag_ok" in
+  let iv_fields = H.fresh_var "vv_iv_fields" in
+  let arity_tail1 = H.fresh_var "vv_iv_ar1" in
+  let arity_tail2 = H.fresh_var "vv_iv_ar2" in
+  let arity_exact = H.fresh_var "vv_iv_exact" in
+  let bound_d = H.fresh_var "vv_bound_d" in
+  let bound_pair = H.fresh_var "vv_bound_pair" in
+  let bound_tag = H.fresh_var "vv_bound_tag" in
+  let bound_tag_ok = H.fresh_var "vv_bound_tag_ok" in
+  let bound_fields = H.fresh_var "vv_bound_fields" in
+  let ext_d = H.fresh_var "vv_ext_d" in
+  let ext_pair = H.fresh_var "vv_ext_pair" in
+  let ext_tag = H.fresh_var "vv_ext_tag" in
+  let ext_fields = H.fresh_var "vv_ext_fields" in
+  let raw_d = H.fresh_var "vv_raw_d" in
+  let raw = H.fresh_var "vv_raw" in
+  let closure_d = H.fresh_var "vv_cl_d" in
+  let closure_pair = H.fresh_var "vv_cl_pair" in
+  let closure_tag = H.fresh_var "vv_cl_tag" in
+  let closed = H.fresh_var "vv_closed" in
+  let adjusted = H.fresh_var "vv_adjusted" in
+  let endpoint = H.fresh_var "vv_endpoint" in
+  let k_eff = H.fresh_cont "vv_k_eff" in
+  (* Closure decoded: continue with the effective endpoint on k_eff.
+     access_field_at binds the closure Data itself into closure_d
+     (bound_fields = [Extended; Closure]); closure_pair then holds the
+     raw UnConstrData pair (tag, fields). *)
+  let closure_then_effective =
+    H.access_field_at bound_fields P.Interval.Bound.closure_idx closure_d
+      (H.bind_primop C.PUnConstrData [ C.TVar closure_d ] closure_pair
+         (H.bind_primop C.PFstPair [ C.TVar closure_pair ] closure_tag
+               (* Closure = Bool: False is Constr 0, True (closed) is
+                  Constr 1 — PlutusTx.IsData.Instances. *)
+               (H.bind_primop
+                  C.PEq
+                  [ C.TVar closure_tag; C.TValue (C.VInt 1) ]
+                  closed
+                  (C.TIf (C.TVar closed,
+                     C.TContApp (k_eff, [ C.TVar raw ]),
+                     H.bind_primop
+                       (if upper then C.PSub else C.PAdd)
+                       [ C.TVar raw; C.TValue (C.VInt 1) ]
+                       adjusted
+                       (C.TContApp (k_eff, [ C.TVar adjusted ])))))))
+  in
+  (* Extended dispatch: Finite continues through the closure decode;
+     PosInf always hits the [infinite] arm, and for the upper view NegInf
+     does too (every `to`-fence over an infinite upper bound is FALSE);
+     the lower view keeps reject-on-access for NegInf. Any other tag
+     TErrors. *)
+  let ext_dispatch =
+    H.bind_primop C.PSndPair [ C.TVar ext_pair ] ext_fields
+      (H.bind_primop C.PHeadList [ C.TVar ext_fields ] raw_d
+         (* Closure decode is shared by the finite arm only, and reads
+            bound_fields, so it sits here after the raw POSIXTime cell is
+            selected but before it is decoded to an integer. *)
+         (H.bind_primop C.PUnIData [ C.TVar raw_d ] raw closure_then_effective))
+  in
+  let k_ext = H.fresh_cont "vv_k_ext" in
+  let is_finite = H.fresh_var "vv_is_finite" in
+  let is_posinf = H.fresh_var "vv_is_posinf" in
+  let ext_tag_test =
+    H.bind_primop
+      C.PEq
+      [ C.TVar ext_tag;
+        C.TValue (C.VInt P.Interval.Extended.finite_tag) ]
+      is_finite
+      (C.TIf (C.TVar is_finite, ext_dispatch,
+         H.bind_primop
+           C.PEq
+           [ C.TVar ext_tag;
+             C.TValue (C.VInt P.Interval.Extended.pos_inf_tag) ]
+           is_posinf
+           (C.TIf (C.TVar is_posinf, infinite,
+              if upper then
+                (* NegInf is also an infinite upper bound (the degenerate
+                   empty interval): route it to the same [infinite] arm so
+                   EVERY fence over tx[`validity;`to] is FALSE — the
+                   documented fail-closed law (KRD-20), review finding 2.
+                   Malformed tags still TError. *)
+                let is_neginf = H.fresh_var "vv_is_neginf" in
+                H.bind_primop
+                  C.PEq
+                  [ C.TVar ext_tag;
+                    C.TValue (C.VInt P.Interval.Extended.neg_inf_tag) ]
+                  is_neginf
+                  (C.TIf (C.TVar is_neginf, infinite, C.TError endpoint_msg))
+              else
+                (* `from` keeps the documented reject-on-access for every
+                   infinite or nonsensical extended tag (KRD-06). *)
+                C.TError endpoint_msg))))
+  in
+  let ext_tag_read =
+    H.bind_primop C.PFstPair [ C.TVar ext_pair ] ext_tag
+      (C.TContApp (k_ext, [ C.TVar ext_tag ]))
+  in
+  let ext_unpack =
+    C.TLetCont (k_ext, [ ext_tag ], ext_tag_test, ext_tag_read)
+  in
+  let ext_unpack =
+    H.bind_primop C.PUnConstrData [ C.TVar ext_d ] ext_pair ext_unpack
+  in
+  (* Bound decode: tag must be Constr 0; field 0 is the Extended. *)
+  let bound_dispatch =
+    H.bind_primop
+      C.PEq
+      [ C.TVar bound_tag; C.TValue (C.VInt P.Interval.Bound.constr_tag) ]
+      bound_tag_ok
+      (C.TIf (C.TVar bound_tag_ok,
+         H.bind_primop C.PSndPair [ C.TVar bound_pair ] bound_fields
+           (H.bind_primop C.PHeadList [ C.TVar bound_fields ] ext_d ext_unpack),
+         C.TError malformed_msg))
+  in
+  let k_bound = H.fresh_cont "vv_k_bound" in
+  let bound_tag_read =
+    H.bind_primop C.PFstPair [ C.TVar bound_pair ] bound_tag
+      (C.TContApp (k_bound, [ C.TVar bound_tag ]))
+  in
+  let bound_unpack =
+    H.bind_primop C.PUnConstrData [ C.TVar bound_d ] bound_pair
+      (C.TLetCont (k_bound, [ bound_tag ], bound_dispatch, bound_tag_read))
+  in
+  (* Interval decode: tag Constr 0 and exactly two fields. iv_pair holds
+     the raw UnConstrData pair (tag, fields) — FstPair reads the tag,
+     SndPair the field list. *)
+  let interval_fields =
+    H.bind_primop C.PSndPair [ C.TVar iv_pair ] iv_fields
+      (H.bind_primop C.PTailList [ C.TVar iv_fields ] arity_tail1
+         (H.bind_primop C.PTailList [ C.TVar arity_tail1 ] arity_tail2
+            (H.bind_primop C.PNullList [ C.TVar arity_tail2 ] arity_exact
+               (C.TIf (C.TVar arity_exact,
+                  H.access_field_at iv_fields bound_idx bound_d bound_unpack,
+                  C.TError malformed_msg)))))
+  in
+  let interval_tag_check =
+    H.bind_primop
+      C.PEq
+      [ C.TVar iv_tag; C.TValue (C.VInt P.Interval.constr_tag) ]
+      iv_tag_ok
+      (C.TIf (C.TVar iv_tag_ok, interval_fields, C.TError malformed_msg))
+  in
+  let interval_walk =
+    H.extract_txinfo_field txinfo_var P.TxInfo.valid_range range_d
+      (H.bind_primop C.PUnConstrData [ C.TVar range_d ] iv_pair
+         (H.bind_primop C.PFstPair [ C.TVar iv_pair ] iv_tag
+            interval_tag_check))
+  in
+  (* The endpoint continuation is in scope for the whole walk. *)
+  C.TLetCont (k_eff, [ endpoint ], finite endpoint, interval_walk)
 
 (** The CPS term binding the view's integer quantity and continuing.
     [own] is the derived own-hash variable when the predicate mentions an
@@ -1067,6 +1281,11 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
       datum_read ~own ~party
         ~use:(fun datum ->
             datum_field_use ~declared_tag:tag ~index ~bind ~datum)
+  (* The validity endpoints are lowered by [validity_endpoint] from the
+     emit site (they carry an infinite-bound arm a value binding cannot
+     express); they never route through here. *)
+  | T.View_validity_from | T.View_validity_to ->
+      invalid_arg "karda value view: validity endpoints lower as fences"
 
 (* ------------------------------------------------------------------ *)
 (* CPS: predicate tree + program assembly                              *)
@@ -1097,6 +1316,7 @@ let bind_context ~(body : C.var -> C.var -> C.term) : C.term =
                "karda value view: the context is not a Plutus V3 \
                 ScriptContext"))))
 
+
 let build_program ~(path : string) ~(require_message : string)
     ~(require_span : S.span) (pred : predicate) : C.term =
   let locate span term =
@@ -1106,28 +1326,66 @@ let build_program ~(path : string) ~(require_message : string)
   let fail = C.TError require_message in
   let k_out = H.fresh_cont "vv_k_out" in
   let result_b = H.fresh_var "vv_result" in
+  (* The fence comparison exactly as written: `view OP bound` normalizes to
+     bound-first PLt/PLte (the attested WO-VK emission); `bound OP view`
+     emits view-first. No rewriting across the operator. *)
+  let fence_compare ~strict ~bound_first ~(bound : Z.t) (value : C.var)
+      ~(k : C.cont) : C.term =
+    let bound_term = C.TValue (C.VInt (Z.to_int bound)) in
+    let op, operands =
+      match strict, bound_first with
+      | false, false -> (C.PLte, [ bound_term; C.TVar value ]) (* view >= bound *)
+      | true, false -> (C.PLt, [ bound_term; C.TVar value ]) (* view > bound *)
+      | false, true -> (C.PLte, [ C.TVar value; bound_term ]) (* bound >= view *)
+      | true, true -> (C.PLt, [ C.TVar value; bound_term ]) (* bound > view *)
+    in
+    C.TPrimApp (op, operands, k)
+  in
   let rec emit ~(own : C.var option) (pred : predicate)
       ~(k_target : C.cont) : C.term =
     match pred with
-    | Atom a ->
+    | Atom a -> (
         locate a.view_span
-          (view_amount ~own a.view ~bind:(fun amt ->
-               let op =
-                 match a.cmp with
-                 | Cmp_ge -> C.PLte
-                 | Cmp_gt -> C.PLt
-                 | Cmp_eq -> C.PEq
-               in
-               let bound = C.TValue (C.VInt (Z.to_int a.bound)) in
-               let operands =
-                 (* [bound <= amt] / [bound < amt] spell >= / >; [PEq]
-                    spells the exact-match continuation check in natural
-                    order. *)
-                 match a.cmp with
-                 | Cmp_eq -> [ C.TVar amt; bound ]
-                 | Cmp_ge | Cmp_gt -> [ bound; C.TVar amt ]
-               in
-               C.TPrimApp (op, operands, k_target)))
+          (match a.view with
+           | T.View_validity_from ->
+               validity_endpoint ~upper:false
+                 ~finite:(fun endpoint ->
+                   fence_compare ~strict:a.strict ~bound_first:a.bound_first
+                     ~bound:a.bound endpoint ~k:k_target)
+                 ~infinite:
+                   (* KRD-06/KRD-09: the documented view rejects an infinite
+                      bound on access — no readable lower endpoint exists. *)
+                   (C.TError
+                      "karda validity view: the validity lower bound is \
+                       infinite")
+           | T.View_validity_to ->
+               validity_endpoint ~upper:true
+                 ~finite:(fun endpoint ->
+                   fence_compare ~strict:a.strict ~bound_first:a.bound_first
+                     ~bound:a.bound endpoint ~k:k_target)
+                 ~infinite:
+                   (* The fail-closed infinite-upper corner (gap-closure
+                      T-K): a fence demanding a finite upper bound is FALSE
+                      when the interval's upper bound is infinite — never a
+                      wall-clock read, never a sentinel integer. *)
+                   (C.TContApp (k_target, [ C.TValue (C.VBool false) ]))
+           | _ ->
+               (* M-P's cmp emission for the ordinary views: [>=]/[>] map to
+                  PLte/PLt over [bound; amt], [==] to PEq in natural order. *)
+               view_amount ~own a.view ~bind:(fun amt ->
+                 let op =
+                   match a.cmp with
+                   | Cmp_ge -> C.PLte
+                   | Cmp_gt -> C.PLt
+                   | Cmp_eq -> C.PEq
+                 in
+                 let bound = C.TValue (C.VInt (Z.to_int a.bound)) in
+                 let operands =
+                   match a.cmp with
+                   | Cmp_eq -> [ C.TVar amt; bound ]
+                   | Cmp_ge | Cmp_gt -> [ bound; C.TVar amt ]
+                 in
+                 C.TPrimApp (op, operands, k_target))))
     | And (left, right) ->
         let left_b = H.fresh_var "vv_and_l" in
         let k_left = H.fresh_cont "vv_k_and_l" in
@@ -1221,3 +1479,4 @@ let compile ~(path : string) ~(source : string) (program : S.program) :
                        "value-view backend produced no artifact"
                      else backend_message)
               | Some _ -> Ok outcome))
+

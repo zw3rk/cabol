@@ -216,7 +216,9 @@ let rec operation_text operation =
            Printf.sprintf "view:datum_field_at:%s:%s:%s:%s"
              (party_text party)
              (string_of_datum_field_type field_type)
-             (Z.to_string tag) (Z.to_string index))
+             (Z.to_string tag) (Z.to_string index)
+       | T.View_validity_from -> "view:validity:from"
+       | T.View_validity_to -> "view:validity:to")
   | I.Boolean_and (left, right) ->
       "(" ^ operation_text left ^ " & " ^ operation_text right ^ ")"
   | I.Boolean_or (left, right) ->

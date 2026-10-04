@@ -1,0 +1,15 @@
+c508356b750057c8a1279875c7763d9c9a0121949ae82e9fec5371eedfd8cf2c  examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.pascard
+96e22df747f513c76db32a402b73fc4537952701c30d0e6272a6139ee36f16ae  examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/SOURCE.md
+10690ea969b0875ed590328c69f38f8207ce82642eab6e820b7467a896cc1223  examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/LIMITATIONS.md
+d2c8f134c33230c7d725a3b41a62f4a83f304e652c9495301a2defa9c34cb871  examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/VERIFICATION.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+81d00a6632944f288d3b96dc8196961912795a251c3ad0fb3a183fdd5924eb06  examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+95ec9b660c32ce3d1ba9278f7cce6f50df9df5ef0a1387dfded36eb96801550f  lode/language-family/corpus-translation-2026-09-17/waves/W7-makeup-selection.md
+ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/SundaeSwap-finance/sundae-contracts/be33466b7dbe/validators/pool.ak
+288aad945a6f9895165f825c66d57e7b1850bff6731781997a7d5483a8593f16  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/SundaeSwap-finance/sundae-contracts/be33466b7dbe/lib/types/pool.ak
+d0801ebeee248b26388fbc6c239ed0180aa8779b89d1a1968ee94b05355d9383  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/WingRiders/parsing-education/017b4c25a9dd/aiken/build/packages/aiken-lang-stdlib/lib/aiken/interval.ak
+b7ff88a99a614f940087fc47b9362985b6775db11e022f7341e6270e531aa4c1  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+839ebfd2c9e1017345803d3c690255e5d43b120db22725a6667272d1d33df0c1  lode/language-family/corpus-translation-2026-09-17/reviews/w4-r1/CU-103-opshin-example-liquidity-pool-pascard/REVIEW.md

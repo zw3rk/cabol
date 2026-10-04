@@ -42,12 +42,20 @@ type resolved_view =
           inline declared field type (the raw Constr field read until the
           shared datum-module library resolves module shapes). *)
 
+  | View_validity_from
+      (** `` tx[`validity;`from] `` — effective finite lower bound: closed
+          t→t, open t→t+1 ms; infinite/malformed rejected on access. *)
+  | View_validity_to
+      (** `` tx[`validity;`to] `` — effective finite upper bound: closed
+          t→t, open t→t−1 ms; an infinite upper bound has no readable
+          value, so every fence over it fails closed. *)
+
+
 (** The inline declared field type of a [View_datum_field] read.  Exactly one
     value today — integer fields, the only policy-bound comparable — because
     the shared datum-module library (lane D-S) has not landed; the variant is
     the hook the module shapes plug into. *)
 and datum_field_type = Datum_field_int
-
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
@@ -387,6 +395,22 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
           (Printf.sprintf
              "unknown checked-view key `%s` for `mint`; the sanctioned key is `asset` — unknown keys fail checking, there is no fallback (KRD-06)"
              key)
+    (* Gap-closure T-K: the validity endpoints as checked views. `` from ``
+       is the documented KRD-06/KRD-09 view (closed t→t, open t→t+1,
+       infinite/malformed rejected on access); `` to `` is its mirror
+       (closed t→t, open t→t−1; an infinite upper bound has no readable
+       value, so every fence over it fails closed). No arguments: the
+       endpoints take none. *)
+    | None, "from" when domain = "validity" ->
+        if List.length args = 0 then scalar Posix_time View_validity_from
+        else arity_error 0
+    | None, "to" when domain = "validity" ->
+        if args = [] then scalar Posix_time View_validity_to else arity_error 0
+    | None, _ when domain = "validity" ->
+        refuse "KARD-E2700" view.view_key.Syntax.span
+          (Printf.sprintf
+             "unknown checked-view key `%s` for `validity`; the sanctioned keys are `from`, `to` — unknown keys fail checking, there is no fallback (KRD-06)"
+             key)
     | Some _, _ ->
         refuse "KARD-E2700" view.view_key.Syntax.span
           (Printf.sprintf
@@ -399,7 +423,7 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
     | None, _ ->
         refuse "KARD-E2700" view.view_domain.Syntax.span
           (Printf.sprintf
-             "unknown checked-view domain `%s`; sanctioned domains are `outputs`, `inputs`, `mint` — unknown keys fail checking, there is no fallback (KRD-06)"
+             "unknown checked-view domain `%s`; sanctioned domains are `outputs`, `inputs`, `mint`, `validity` — unknown keys fail checking, there is no fallback (KRD-06)"
              domain)
 
 let rec infer ?(names = []) ?resolve_name schema expression =

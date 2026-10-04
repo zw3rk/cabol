@@ -1,0 +1,59 @@
+# SHA256SUMS — stage1-rs-paid-r10-transport-correction-review-rev-glm-2026-09-30
+# Reviewer: GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context, reasoning max. Date 2026-09-30.
+# Dispatched under the fourth review-provider substitution (2026-09-28, GLM-5.3 max) per the workspace instructions.
+# Real dossier file (verifiable with: shasum -a 256 -c SHA256SUMS --ignore-missing):
+bb5c85da13e476eb64f0bd199f2c8c4633f530676e8735804f627e852864ad3c  REVIEW.md
+#
+# ================= pinned identity records (comments; verified 2026-09-30) ==========
+#
+# --- document under review (base of record) ---
+b3d29c76e9aaae8721e404eb57a2350d48e0508c047fc189d401a45edd260fb5  INTEGER-RS-PAID-TRANSPORT-CORRECTION-ORDER-R10-2026-09-30.md
+#   lode/language-family/locked-surface-migration-2026-09-14/INTEGER-RS-PAID-TRANSPORT-CORRECTION-ORDER-R10-2026-09-30.md
+#   at commit e685f3204bfa2da94aabbe67ca2e8fc0a51f500e (sole parent b3c202e8d; working-tree copy identical).
+#   This is the REVISED order (prior reviewed version at ddf4b61cd was 7fd594c258669bc1f21374dcfce391e67493b79ec68d567b415b5fc4ff16bd8b).
+#
+# --- frozen Appendix T of the R9 order (extracted per the orders' own body()/L split) ---
+5a64f0cb82bdca9d87bef02cbd141b2ec33dc326bbd29166a4b5b1fc5f62eea9  appendix-T-frozen-r9.py
+#   8446 bytes; from INTEGER-RS-PAID-EXECUTION-DISPOSITION-ORDER-R9-2026-09-27.md at 90219dc6beeecc0d1dc875754c5c767c674198b2;
+#   matches the R9 order's own pin at its line 1457. R10 order §1 (revised lines 11-12) now quotes this hash
+#   correctly — prior finding F-2 FIXED.
+#
+# --- corrected Appendix T of the R10 order (carried UNCHANGED from the prior reviewed revision) ---
+393e23ad4204089db56ed321ff1b270cd8d41354e141cfa18337f7f54a00d33c  appendix-T-corrected-r10.py
+#   8465 bytes; byte-identical at ddf4b61cd and e685f3204; AST-compiles; delta from frozen T is exactly the
+#   one line-116 filter term; complete verification prefix passes against the live namespace with the R9 argv.
+#
+# --- Appendix L-prime of the revised R10 order — IDENTITY MISMATCH, finding N-3 ---
+f56e11e5e8f53fe0640aa3548764c049a27dbfc9f37f985bf905312cd6e1230c  appendix-L-prime-r10.py
+#   712 bytes as fenced in the committed document (the fence contains a trailing blank line at R10 doc line 85),
+#   extracted per the campaign's own convention (the same split under which the frozen L pin verifies).
+#   The order pins "711 bytes / b0cfe385f8e16d45cff3a27434960848fe153665a9e4b0807085d1274a4b6ea1", which matches
+#   ONLY the blank-line-stripped variant. See REVIEW.md finding N-3 (must fix).
+#
+# --- frozen Appendix L of the R9 order (the exact bytes the R9 supervisor pins in transport argv slot 3) ---
+87df53f66d7df62ee375f7f9281d9758d23a4cd7ec65eff182205f315ae49e26  appendix-L-r9.py
+#   711 bytes; from the R9 order at 90219dc6, lines 1605-1615 (no trailing blank line inside the fence).
+#   The R9 supervisor's 'exact transport request' check (R9 order lines 1222-1225, Appendix S) requires the
+#   transport record argv to embed exactly these bytes + the R9 order/review argv — any L-prime-based transport
+#   is rejected. See REVIEW.md finding N-2 (blocking, new).
+#
+# --- R9 order (parent authority) ---
+e218cb44b711fc2c08285fe6ec674c128438fa63b72ba32e055b17602839a194  INTEGER-RS-PAID-EXECUTION-DISPOSITION-ORDER-R9-2026-09-27.md
+#   at commit 90219dc6beeecc0d1dc875754c5c767c674198b2 (sole parent 83f5492e63fc2cdb240d136a57e903b66928cb9a = T's BASE;
+#   diff to parent exactly A <this path>). NOTE: this path does NOT exist at e685f3204 — the root cause of N-1.
+#
+# --- R9 independent review ACCEPT (referenced by the R10 order header) ---
+0f754b68720685108581bf67d2f46ee487dbb433ed8704557852e925def9f7aa  R9-REVIEW.md
+#   lode/critical-review/stage1-rs-paid-r9-execution-order-review-kimi-2026-09-27/REVIEW.md at commit
+#   e6fbb8976a3606a86bae8e9d738a1037887c8367 (sole parent 90219dc6; reviewer moonshot-kimi/k3, 2026-09-27, verdict ACCEPT).
+#   Both hashes recomputed during this review.
+#
+# --- retained-state pin of the corrected T (verified equal at ACTUAL and BASE inside the T-prefix run) ---
+7f5833a3d9eb98a28ef49c5d68529611a7c350dbf5706e79c33aa8b7a20b9771  retained-state.json
+#   lode/critical-review/stage1-rs-paid-r8-actual-review-astra-2026-09-21/retained-state.json at 624c181016c20dab458556963dd7f574c8452572
+#   and at 83f5492e63fc2cdb240d136a57e903b66928cb9a.
+#
+# Verdict: REVISE. F-2 and F-3 fixed; corrected T unchanged and sound; but F-1 NOT fixed — the L-prime
+# transport is still not mechanically executable (N-1, T-side argv), the R9 supervisor's frozen
+# 'exact transport request' check rejects any L-prime-based transport record (N-2, blocking, new), and
+# L-prime's pinned identity does not match its fenced bytes (N-3, must fix).

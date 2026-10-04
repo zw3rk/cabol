@@ -1,0 +1,9 @@
+# CU-235-imperator-proof-of-concept-contracts x cardalog — W7 r1 review hashes
+# Reviewer: GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context, reasoning max
+# Session date 2026-10-02; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f (pinned; not hashed here)
+d0729aa9846f29a8a23cec832ee6c950190b1ad0e2c6b149194552cd06ddaaa1  /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.clog
+177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/imperator/d9e7464b39f5/examples/validator/validator.pluto
+2725ec92f419db3a790cab21d0e92c47d3eb063287c0d23b3d0798cc44768609  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/imperator/d9e7464b39f5/examples/validator/validator.imp
+b46c7676447c7ce0e3fc899c42207c7a9f52fd5979569e7d823ad3ee368c4dcc  /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/SOURCE.md
+52cd339464eaeac3af7b5c198f5e7d47bd915fbac3fbe93b0ccbb05355d8d3a6  /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/LIMITATIONS.md
+c02e5110a3ff488306eebaf59ae52f0631073721be7821d5e1ad8bfada050ff5  /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/VERIFICATION.md

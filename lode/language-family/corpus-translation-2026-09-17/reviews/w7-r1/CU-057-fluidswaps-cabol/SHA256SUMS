@@ -1,0 +1,8 @@
+2756bb0b8bf987a18ace73bd49dab8c102baaa4d891dfe5bc7f96bf7bb04cf67  examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.cabol
+3fcec29e1ef228bbdef64c8983236319ec08dff389e19f2d71d0e32bb00be98e  examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/SOURCE.md
+eb54d1c87ce40c8b23d32128dff0297a2eeb26ace6b9906fffbba34d90030ec7  examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/LIMITATIONS.md
+d2f1533260b505eb00a7dbaf37c96936d4d6f2de3dd0c7b308dd592292a73fd2  examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/VERIFICATION.md
+3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/FluidTokens/ft-cardano-fluidswaps-sc/cf50edf86ffc/validators/swap.ak
+736502cfb08b0414e5f757a77135774207921fe422ef149aec29f5e149d779bc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/FluidTokens/ft-cardano-fluidswaps-sc/cf50edf86ffc/lib/constants.ak
+7f0b6bcb2ab815f52ad2d63e21896bc6aaeb4c04914a4276796d4f39b523f39e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/FluidTokens/ft-cardano-fluidswaps-sc/cf50edf86ffc/lib/redeemer.ak
+93990994e742accaca8a2312a45230f9245a046c878e06706f4119422d31d79d  lode/language-family/corpus-translation-2026-09-17/reviews/w7-r1/CU-057-fluidswaps-cabol/REVIEW.md

@@ -146,11 +146,23 @@ type resolved_view =
           inline declared field type (raw Constr field read until the shared
           datum-module library lands). *)
 
+  | View_validity_from
+  (** `` tx[`validity;`from] `` — the effective *finite* lower validity
+      bound in POSIX ms (KRD-06/KRD-09): a closed bound [t] reads as [t],
+      an open bound [t] reads as [t+1]. An infinite (NegInf/PosInf) or
+      malformed bound rejects on access, mirroring the documented view. *)
+  | View_validity_to
+  (** `` tx[`validity;`to] `` — the effective *finite* upper validity
+      bound in POSIX ms: a closed bound [t] ("valid through [t]") reads
+      as [t], an open bound [t] ("valid before [t]") reads as [t-1]. When
+      the interval's upper bound is infinite there is no readable value:
+      every fence over the view is FALSE — fail-closed, never wall-clock,
+      never a sentinel. A malformed interval fails at the CEK. *)
+
 (** The inline declared field type of a [View_datum_field] read.  One value
     today — integer fields — because the shared datum-module library (lane
     D-S) has not landed; the variant is the hook module shapes plug into. *)
 and datum_field_type = Datum_field_int
-
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
