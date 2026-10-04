@@ -1,0 +1,518 @@
+{
+  "format": "cabol-midnight-independent-actual-devnet-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "verdictScope": "Accept the final installed compiler1bg local-devnet execution and public v2 evidence only:42 completed steps,5 distinct confirmed transactions,9 public reads,3 later deployment status/resume observations, and3 verified proofs reported in2 attestations. No preprod, mainnet, wallet readiness, visual QA, global product completion, integration or push approval.",
+  "reviewer": {
+    "agent": "/root/review_digestif_actual_guards_and_make",
+    "independent": true,
+    "authorOfDevnetImplementationDriverOrReceipts": false,
+    "context": "New bounded devnet assignment to an existing independent agent. This agent previously reviewed digest-provider/Make evidence; it had no prior devnet review context. This is not claimed as a newly spawned or cleared-context agent.",
+    "requestedDispatchProvenance": "Initial controller assignment for this agent requested gpt-6-astra with xhigh reasoning. No new provider selection or fallback was made for this reused task. Independent backend/provider attestation is unavailable.",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "scope": {
+    "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "executionWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+    "executionSourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "compilerSourceTree": "dddb6be00e45ccb201c99f15bad6c17c835eb429",
+    "controllerHeadAtRead": "3ffb48abbacccfbea7971b4ba0a7125098249a0a",
+    "preservedEvidenceCommit": "0da74f8e477172d3dc05987b98a2981979a395af",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINAL-DEVNET-ACTUAL-1.json"
+    ],
+    "instructions": "Applicable root AGENTS.md/CLAUDE.md hash a60279c81c0c5eacc3a3b6f5866d0849294bc67fa075fc6d9b319efc212d8659 matched the already read instructions in controller and composition roots. No additional applicable CONTEXT.md or nested agent instructions found on report/scripts paths.",
+    "authorization": "Only declared PUBLIC artifacts and reviewed source read. Parent subsequently allowed read-only Git --no-optional-locks and unchanged production pure-public validate_gate_report under python3 -B; no driver/chain execution. Git mutation remains held for controller serialization.",
+    "method": "Terminal qualification metadata, independent exact-group signal0 absence, PUBLIC raw/copy/commit identity checks, source/plan/grant hashes and Git object IDs, source inspection and pure-public production JSON validation.",
+    "exclusions": [
+      "No new tests, builds, compiler/Nix execution, proofs, chain queries or Docker commands",
+      "No private-state/profile/witness/scenario/raw SDK content or unknown untracked reads",
+      "No cache contents read, listed, copied or hashed; cache path remains a driver-only reference",
+      "Only the two explicitly declared immutable PUBLIC Nix JSON input files were hashed; neither was parsed or emitted",
+      "No source/test/driver edits, attribution footers, nested agents, provider fallback or push"
+    ]
+  },
+  "blockingFindings": [],
+  "bindings": {
+    "executionGrant": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-final-devnet-execution.json",
+      "bytes": 12633,
+      "sha256": "1fdbc92dfd6b685fbd6bc9ff11a94de025d08bf47b842b06c966afcca8a925bf"
+    },
+    "executionPlan": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-final-installed-execution-plan.json",
+      "bytes": 26615,
+      "sha256": "96b67dbd98c4e3cc81d6e046ee369d0bfcda060c5be730a1abc45b4f23d39833"
+    },
+    "priorActualNativeOfflineProofReview": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINAL-NATIVE-OFFLINE-PROOF-ACTUAL-1.json",
+      "bytes": 28710,
+      "sha256": "55ce61857b1fc8d7b4b3aca93aabc9e7fab6e4b3beead5e79d0719734d05d4be"
+    },
+    "priorReviewVerdict": "ACCEPT",
+    "driver": {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-source-control/devnet-driver.py",
+      "bytes": 4881,
+      "sha256": "d02111398ecd74ffcd98a78a6f5d2a066c62bb4ef8743dfe527c997b66393acb"
+    },
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "actualDerivation": "/nix/store/912pk20l1g2bm6f1pl5jzjii1f4w6fk8-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "installedOutput": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "installedCli": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "installedCliSha256": "569260d18e49b65629951ba5bd96ee78a07000dbece884e0d877137e2002210e",
+    "nativeFilesFromAcceptedPriorReview": {
+      "cabol": {
+        "bytes": 1253,
+        "sha256": "569260d18e49b65629951ba5bd96ee78a07000dbece884e0d877137e2002210e"
+      },
+      ".cabol-wrapped": {
+        "bytes": 17562672,
+        "sha256": "abbab01b64765f584f9a8344bf1f352634f28bc029262ee3e8083db4342a5c60"
+      }
+    },
+    "runtimeOutput": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "compilerBindingLimit": "The accepted prior independent actual-native review binds derivation912, immutable output1bg and both wrapper/real binary identities. This review independently matches exact CLI path/hash throughout devnet, current grant, offline/replay and prior review. No Nix query or additional compiler/binary access was performed.",
+    "packages": {
+      "board": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+      "scalar": "d12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067"
+    },
+    "sources": {
+      "board": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+      "scalar": "0bdabe57c1fd9597ec47e7cc621766c721a07a77a630fd60c279e3d25b2256dc"
+    },
+    "pins": {
+      "irMinor": 0,
+      "runtime": {
+        "compactJs": "2.5.0",
+        "compactRuntime": "0.16.0",
+        "midnightJs": "4.0.4",
+        "nodeMajor": 24,
+        "proofServer": "8.0.3",
+        "walletFacade": "3.0.0"
+      },
+      "serializer": {
+        "format": "ir-source-v2",
+        "kind": "cabol-ocaml",
+        "major": 2,
+        "minor": 0,
+        "revision": "b3551952593f44e82308ca4802bfb849453ea199"
+      },
+      "zkirSha256": "38977b5859daba242c23630548828176167035a251540166c59cb56b96388db5",
+      "zkirVersion": "2.1.0"
+    },
+    "artifacts": {
+      "board": {
+        "compilerName": "CABOL",
+        "compilerVersion": "cabol-0.1.0",
+        "executorName": "cabol-compact-executor",
+        "executorSha256": "7faf22d535c619d66ccd113990947ab03a1662efc50a378b81283531a7748769",
+        "executorVersion": "0.1.0",
+        "publicProfileSha256": "3cf46cfb08ef14e939a33e7d18b224dc8b90e08b4cd4b0f109b6fe5c7ff8b6d0"
+      },
+      "scalar": {
+        "compilerName": "CABOL",
+        "compilerVersion": "cabol-0.1.0",
+        "executorName": "cabol-compact-executor",
+        "executorSha256": "7faf22d535c619d66ccd113990947ab03a1662efc50a378b81283531a7748769",
+        "executorVersion": "0.1.0",
+        "publicProfileSha256": "3cf46cfb08ef14e939a33e7d18b224dc8b90e08b4cd4b0f109b6fe5c7ff8b6d0"
+      }
+    }
+  },
+  "sourceChecks": {
+    "executionHeadObserved": "0658ea07d09765223710ef8566ba1141732f1408",
+    "executionTrackedClean": true,
+    "all26PhysicalExecutionPinsMatched": true,
+    "repositoryFilePins": 24,
+    "hashOnlyImmutableNixPins": 2,
+    "all18PlanSha256PinsMatched": true,
+    "all21PlanGitObjectPinsMatched": true,
+    "currentControllerQualifiedInputDelta": [],
+    "productionTree": "dddb6be00e45ccb201c99f15bad6c17c835eb429",
+    "meaning": "Read-only Git confirms execution HEAD0658 and the21 pinned plan objects; SHA checks confirm26 execution inputs and18 plan file pins. The current controller at the recorded HEAD has no diff from0658 across these qualified paths, including src, build/Nix inputs and acceptance helpers. No audit of unrelated original work is claimed."
+  },
+  "execution": {
+    "name": "devnet",
+    "terminalExitCode": 0,
+    "controllerFailure": null,
+    "outerSeconds": 143.31683,
+    "reportElapsedSeconds": 143.179,
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "runId": "38fd046a-232e-4b29-b679-d0d7038ff4f7",
+    "startedEpochSeconds": 1791107152,
+    "finishedEpochSeconds": 1791107295,
+    "ownedPidAndPgid": 12867,
+    "ownedGroupAbsent": true,
+    "independentGroupAbsent": true,
+    "freshReviewerAbsenceUtc": "2026-10-04T10:05:07.240569+00:00",
+    "absenceMethod": "os.killpg(12867,0) returned ProcessLookupError; no nonzero signals or broad process inspection. Initial absence check occurred before raw stdout/stderr/report reads, then repeated before validation and this report.",
+    "exactArgvMatchedGrant": true,
+    "exactBoundEnvironmentAndArgvMatchedAcceptedPlan": true,
+    "bounds": {
+      "outerSeconds": 900,
+      "killAfterSeconds": 30,
+      "controllerSeconds": 940,
+      "makeJobs": 1
+    },
+    "lifecycle": "Reviewed exact driver admits five-minute load below40, validates fixed HEAD/clean tracked source/all26 pins, constructs public environment, owns a new session, uses exclusive public logs, bounded polling and accepted owned-process cleanup, then independently checks group absence before parsing. Actual terminal record has exit0, controllerFailure null and both absence flags true. All42 CLI rows report ownedProcessGroupStopped true.",
+    "capacityLimit": "Actual preflight/admission transcript is not among the declared preserved five artifacts. The grant records controller service/load observation and reviewed driver enforces admission. No new service/capacity probe was made by reviewer.",
+    "stdout": "Exactly42 started and42 passed lines in report order, heartbeat lines only between them, final acceptance: pass. Stderr is empty.",
+    "transportScopeCaveat": "Raw transport retains generic source-gate/no-live boilerplate inherited from its shared driver. It is preserved verbatim. Actual v2 report, approved devnet command and enriched controllerVerification support the narrower local-devnet scope stated here; the generic scope string is not used as a broader or contrary qualification."
+  },
+  "publicEvidence": [
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-devnet.stdout",
+      "bytes": 3507,
+      "sha256": "c3866f5bdde8f6a482d22ac5751d6bb1ba609ec59c1ca78542e51a9ed593947d",
+      "preservedCommit": "0da74f8e477172d3dc05987b98a2981979a395af",
+      "externalRaw": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/devnet-qualification-logs/devnet.stdout",
+      "byteIdentical": true
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-devnet.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "preservedCommit": "0da74f8e477172d3dc05987b98a2981979a395af",
+      "externalRaw": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/devnet-qualification-logs/devnet.stderr",
+      "byteIdentical": true
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-pass.json",
+      "bytes": 20457,
+      "sha256": "891ba3cb782068d35607f51dfa01a23884e3b20a8eed2a58a7efaf1b98fb031c",
+      "preservedCommit": "0da74f8e477172d3dc05987b98a2981979a395af",
+      "externalRaw": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-evidence/devnet.json",
+      "byteIdentical": true
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-transport-qualification.json",
+      "bytes": 6777,
+      "sha256": "e4b3b048f8dcefb75e939eae14d91061f2f3ec83425bba6f40153ab982ea071e",
+      "preservedCommit": "0da74f8e477172d3dc05987b98a2981979a395af",
+      "externalRaw": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/devnet-qualification-logs/qualification.json",
+      "byteIdentical": true
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-qualification.json",
+      "bytes": 11378,
+      "sha256": "e8c7d7ef728291355ca9b1d6910bdcbd818bd575939e3e80f2f82fa404cd6c95",
+      "preservedCommit": "0da74f8e477172d3dc05987b98a2981979a395af",
+      "relation": "Exact transport JSON plus controllerVerification only; raw transport retained separately."
+    }
+  ],
+  "freshPrerequisites": {
+    "reports": [
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-final-installed-offline-replay-first-offline-pass.json",
+        "bytes": 4613,
+        "sha256": "36656e618b4850fd5fb536ef7a787050a300474557829f7468fead43686d121d",
+        "mode": "offline",
+        "networkId": "devnet",
+        "runId": "cc042c9d-7cf1-432a-8a5c-f14a3d0a5663",
+        "finishedEpochSeconds": 1791106622,
+        "ageSecondsAtDevnetStart": 530,
+        "byteIdenticalToExternalRaw": true
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-final-installed-offline-replay-first-replay-pass.json",
+        "bytes": 6583,
+        "sha256": "4a8a85b884f662d6da4171a4365d53b36406a69c5e14029f12bd6d1afa1cba2a",
+        "mode": "replay",
+        "networkId": "devnet",
+        "runId": "ecbe96e5-4210-443a-b15f-44e6cecb544a",
+        "finishedEpochSeconds": 1791106640,
+        "ageSecondsAtDevnetStart": 512,
+        "byteIdenticalToExternalRaw": true
+      }
+    ],
+    "validator": "Both exact preserved PUBLIC reports accepted by unchanged validate_gate_report under python3 -B; offline12 steps and replay18 steps.",
+    "binding": "Devnet prerequisites contain exactly these offline/replay SHA256 values on networkdevnet; replay also binds the same offline hash. All three receipts exactly match installedCli, installedCliSha256, sources, packages, pins, artifacts and networkId. Their runIds differ.",
+    "freshness": "At devnet start offline was530 seconds old and replay512 seconds old, both preceding launch and within unchanged86400-second maximum. These are the final-installed-130-first receipts, not historical stale reports.",
+    "priorQualification": "Prior independent actual-native/offline/proof ACCEPT also qualified the mandatory6 SDK checks and11 installed-runtime checks. Those accepted prerequisite results are carried by exact identity; not rerun in this review."
+  },
+  "actualReportValidation": {
+    "validatorSource": "scripts/test/midnight_product_acceptance.py",
+    "validatorSha256": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+    "execution": "python3 -B imported only the already-reviewed production acceptance module and called load_json/validate_gate_report for the three allowlisted PUBLIC reports. No Acceptance instance, parser/main, child process, proof, SDK or chain function was called.",
+    "outcome": "All three production v2 validations PASS.",
+    "devnetSteps": 42,
+    "exactCoverageAndExpectedExitCodesMatched": true,
+    "allStepsPassedAndOwnedGroupsStopped": true,
+    "negativeControls": {
+      "scalar-failed-rebuild": 2,
+      "empty-replay-rejected": 2,
+      "board-vacant-replay-rejected": 5,
+      "board-vacant-clear": 5,
+      "board-occupied-post": 5,
+      "board-wrong-secret": 5,
+      "board-unknown-entry": 2,
+      "scalar-bad-argument": 2,
+      "scalar-tamper": 3
+    },
+    "negativeSemantics": "Unchanged source requires fixed error envelopes and expected exits: syntax/rebuild/empty replay/unknown entry/scalar overflow exit2; tamper exit3; vacant-clear/occupied-post/wrong-secret/vacant replay exit5. The wrong-secret and occupied/vacant failures are followed by reads of unchanged expected public state.",
+    "verifiedProofCount": 3,
+    "proofRows": [
+      {
+        "circuits": [
+          "clear_message",
+          "post_message"
+        ],
+        "evidenceRef": "bb91e271-d3c0-4502-84d5-ec8f13e57356",
+        "family": "board",
+        "packageDigest": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+        "proofCount": 2,
+        "proofVerified": true,
+        "scenarioCount": 1
+      },
+      {
+        "circuits": [
+          "set_counter"
+        ],
+        "evidenceRef": "4cfa5be4-35bd-4c64-8731-1e5718f77787",
+        "family": "scalar",
+        "packageDigest": "d12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067",
+        "proofCount": 1,
+        "proofVerified": true,
+        "scenarioCount": 1
+      }
+    ],
+    "proofLimit": "Accept public installed-product attestations bound to current packages. Private scenarios and proof material were not read or independently re-proved."
+  },
+  "transactions": {
+    "count": 5,
+    "distinctTxIds": 5,
+    "distinctTxHashes": 5,
+    "distinctOperationIds": 5,
+    "distinctContractAddresses": 2,
+    "rows": [
+      {
+        "blockHash": "ff2c87f08a86028ebf79f9551fe148481f0c4ecd67e109883eb43459bb75d049",
+        "blockHeight": 15808,
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "family": "board",
+        "operationId": "319dca23-a71c-4aae-ac8a-bf03e512c9b7",
+        "packageDigest": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+        "status": "success",
+        "step": "deploy",
+        "txHash": "205488ce424b5e1972439ead59b9718f2ec9780117abf20c845be70e157af895",
+        "txId": "0059ba376922586d5ab33c1134c4a9b90640c0f6481612db69fc7dd27ace685371"
+      },
+      {
+        "blockHash": "b5c90bed8e5e6d1fe50d9dfa431a5b19622879f21c883abc6d78186bdba33bb2",
+        "blockHeight": 15813,
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "family": "board",
+        "operationId": "12de7df1-f2a0-4ac1-a322-b1be7a75983b",
+        "packageDigest": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+        "status": "success",
+        "step": "post",
+        "txHash": "3047e17c68215a9af29194aa3e5d38c0c5f5ea45493d94aa5f0dee2427944b6c",
+        "txId": "00dd4c2e0ef569e57b2fac75d37176994145ecd7d6306424deac948a2fb8e6ab0f"
+      },
+      {
+        "blockHash": "523daaeafc7f6a26ee9e01dc6f40e17133335c4a8faf9b4a3e37e7af9faa4607",
+        "blockHeight": 15818,
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "family": "board",
+        "operationId": "f0190d50-232e-4882-b14f-93ba0a695e19",
+        "packageDigest": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+        "status": "success",
+        "step": "clear",
+        "txHash": "367d5f19fca6e683ec7d85e87149e88a2d6fc44385c963683e5ac5ffb7d9982a",
+        "txId": "00b66f77d091364a47fe115d5f465c13046fe464178a4b18ba5e70327d865f90ca"
+      },
+      {
+        "blockHash": "bf9b98d61bcf9ba7e81b248dc1eb477d07a2b21c4ad38717f6e7da73234ca040",
+        "blockHeight": 15822,
+        "contractAddress": "ceb0976c8db516636d58fd1531e5e182041b43e590745a281a9cf876efe3ddf1",
+        "family": "scalar",
+        "operationId": "091abdf4-f303-4c57-b8a8-2934405c1a5c",
+        "packageDigest": "d12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067",
+        "status": "success",
+        "step": "deploy",
+        "txHash": "0e9ff0f3b32a57699c1e076fa54216c3407a71d8168b6396c721e01ff99fe3e6",
+        "txId": "00602e4341518d61c6ef6ece01359e13ab3a63ecfe4251c55a962a33076bffaf46"
+      },
+      {
+        "blockHash": "bfb22c37306c9489af3a710db6a0795b161d71eb40ad934463726cca66ff5d77",
+        "blockHeight": 15826,
+        "contractAddress": "ceb0976c8db516636d58fd1531e5e182041b43e590745a281a9cf876efe3ddf1",
+        "family": "scalar",
+        "operationId": "57b66947-77c6-4c61-b8e9-bcee3673148d",
+        "packageDigest": "d12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067",
+        "status": "success",
+        "step": "set",
+        "txHash": "b4f8d34aa819c8e7f50d537b2240eade489f9aaa2e31b38dae9bb03c8bfb9aff",
+        "txId": "003f44f3344fb3311e58cc9040bdd5a24343dad9405e2e3c4c81b7ef8e97ada9b1"
+      }
+    ],
+    "checks": "Production validator requires exact board deploy/post/clear then scalar deploy/set order; success receipts, hexadecimal tx/hash/block identities, nondecreasing integer heights, family address/package binding, distinct transaction/operation IDs, and agreement with corresponding42-step operation IDs. Heights15808/15813/15818/15822/15826 are strictly increasing in this run.",
+    "limit": "These are controller-held installed-product receipts and source-bound checks. No independent live-chain query or signed attestation is claimed."
+  },
+  "reads": {
+    "count": 9,
+    "rows": [
+      {
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "family": "board",
+        "ledgerAssertionsPassed": true,
+        "packageDigest": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+        "privateProvidersUnavailable": true,
+        "step": "board-initial",
+        "verifierKeysCheckedByInstalledRead": true
+      },
+      {
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "family": "board",
+        "ledgerAssertionsPassed": true,
+        "packageDigest": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+        "privateProvidersUnavailable": true,
+        "step": "board-after-vacant-rejection",
+        "verifierKeysCheckedByInstalledRead": true
+      },
+      {
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "family": "board",
+        "ledgerAssertionsPassed": true,
+        "packageDigest": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+        "privateProvidersUnavailable": true,
+        "step": "board-posted",
+        "verifierKeysCheckedByInstalledRead": true
+      },
+      {
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "family": "board",
+        "ledgerAssertionsPassed": true,
+        "packageDigest": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+        "privateProvidersUnavailable": true,
+        "step": "board-after-rejections",
+        "verifierKeysCheckedByInstalledRead": true
+      },
+      {
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "family": "board",
+        "ledgerAssertionsPassed": true,
+        "packageDigest": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+        "privateProvidersUnavailable": true,
+        "step": "board-cleared",
+        "verifierKeysCheckedByInstalledRead": true
+      },
+      {
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "family": "board",
+        "ledgerAssertionsPassed": true,
+        "packageDigest": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+        "privateProvidersUnavailable": true,
+        "step": "board-after-unknown",
+        "verifierKeysCheckedByInstalledRead": true
+      },
+      {
+        "contractAddress": "ceb0976c8db516636d58fd1531e5e182041b43e590745a281a9cf876efe3ddf1",
+        "family": "scalar",
+        "ledgerAssertionsPassed": true,
+        "packageDigest": "d12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067",
+        "privateProvidersUnavailable": true,
+        "step": "scalar-initial",
+        "verifierKeysCheckedByInstalledRead": true
+      },
+      {
+        "contractAddress": "ceb0976c8db516636d58fd1531e5e182041b43e590745a281a9cf876efe3ddf1",
+        "family": "scalar",
+        "ledgerAssertionsPassed": true,
+        "packageDigest": "d12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067",
+        "privateProvidersUnavailable": true,
+        "step": "scalar-updated",
+        "verifierKeysCheckedByInstalledRead": true
+      },
+      {
+        "contractAddress": "ceb0976c8db516636d58fd1531e5e182041b43e590745a281a9cf876efe3ddf1",
+        "family": "scalar",
+        "ledgerAssertionsPassed": true,
+        "packageDigest": "d12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067",
+        "privateProvidersUnavailable": true,
+        "step": "scalar-after-rejection",
+        "verifierKeysCheckedByInstalledRead": true
+      }
+    ],
+    "sourceAssertions": "Pinned source asserts initial/vacant board fields, HELLO FROM CABOL post value, nonzero author key, unchanged occupied board after rejected calls, cleared vacant fields and unchanged state after unknown entry. Scalar checks0, successful18446744073709551615 update and unchanged value after rejected18446744073709551616. Exact field sets are required.",
+    "publicOnlyChecks": "Each read is bound to family address/package/network; source passes unavailable seed/password/witness references and an unavailable proof endpoint. Public rows assert ledgerAssertionsPassed, verifierKeysCheckedByInstalledRead and privateProvidersUnavailable true. No private data inspected."
+  },
+  "laterObservations": {
+    "count": 3,
+    "rows": [
+      {
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "exitCode": 0,
+        "operationId": "319dca23-a71c-4aae-ac8a-bf03e512c9b7",
+        "phase": "reconciled",
+        "privateProvidersUnavailable": true,
+        "receipt": {
+          "blockHash": "ff2c87f08a86028ebf79f9551fe148481f0c4ecd67e109883eb43459bb75d049",
+          "blockHeight": 15808,
+          "status": "success",
+          "txHash": "205488ce424b5e1972439ead59b9718f2ec9780117abf20c845be70e157af895",
+          "txId": "0059ba376922586d5ab33c1134c4a9b90640c0f6481612db69fc7dd27ace685371"
+        },
+        "step": "board-deploy-status"
+      },
+      {
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "exitCode": 0,
+        "operationId": "319dca23-a71c-4aae-ac8a-bf03e512c9b7",
+        "phase": "reconciled",
+        "privateProvidersUnavailable": true,
+        "receipt": {
+          "blockHash": "ff2c87f08a86028ebf79f9551fe148481f0c4ecd67e109883eb43459bb75d049",
+          "blockHeight": 15808,
+          "status": "success",
+          "txHash": "205488ce424b5e1972439ead59b9718f2ec9780117abf20c845be70e157af895",
+          "txId": "0059ba376922586d5ab33c1134c4a9b90640c0f6481612db69fc7dd27ace685371"
+        },
+        "step": "board-deploy-resume-1"
+      },
+      {
+        "contractAddress": "3bd1232860b7db1d9e95857b5a457b2bc48751655dc60a77d3a8489121b2cb31",
+        "exitCode": 0,
+        "operationId": "319dca23-a71c-4aae-ac8a-bf03e512c9b7",
+        "phase": "reconciled",
+        "privateProvidersUnavailable": true,
+        "receipt": {
+          "blockHash": "ff2c87f08a86028ebf79f9551fe148481f0c4ecd67e109883eb43459bb75d049",
+          "blockHeight": 15808,
+          "status": "success",
+          "txHash": "205488ce424b5e1972439ead59b9718f2ec9780117abf20c845be70e157af895",
+          "txId": "0059ba376922586d5ab33c1134c4a9b90640c0f6481612db69fc7dd27ace685371"
+        },
+        "step": "board-deploy-resume-2"
+      }
+    ],
+    "checks": "Status and two resume operations use the same board deployment operation/address and identical reconciled success receipt. Pinned source requires complete parsed result equality after the first status. All three exit0 with private providers unavailable; these are later observation/recovery checks, not extra distinct transactions."
+  },
+  "verification": [
+    {
+      "command": "Python standard-library read/hash/JSON checks of five declared current artifacts, external raw counterparts and grant/driver identities",
+      "outcome": "All expected sizes/SHA256 match. Four raw copies are byte-identical; enriched qualification equals transport plus only controllerVerification."
+    },
+    {
+      "command": "git --no-optional-locks show0da74f8e:<each exact evidence path>; rev-parse/status/diff on frozen/current qualified paths",
+      "outcome": "All five files equal preserved commit bytes. Source0658 tracked-clean;21 plan object pins and current src tree matched; current qualified-input diff empty."
+    },
+    {
+      "command": "python3 -B unchanged production load_json/validate_gate_report on exact offline/replay/devnet PUBLIC files; independent row/identity/order comparisons",
+      "outcome": "PASS12/18/42,3 devnet verified proofs in2 attestations,5 distinct transactions,9 reads,3 observations, exact fresh prerequisites and current installed identity."
+    },
+    {
+      "command": "Read-only exact Make/acceptance/driver source;26 grant and18 plan SHA256 checks",
+      "outcome": "All pins matched; planned argv/environment/bounds, actual terminal/cleanup fields and unchanged assertion/public-boundary logic verified."
+    }
+  ],
+  "limitations": [
+    "Scope is final current compiler local devnet only; preprod funding/all-three-wallet readiness, mainnet and visual QA remain unqualified.",
+    "No new build/test/SDK/proof/chain/Docker execution occurred. Pure-public JSON validation is the sole application-code call in this review.",
+    "No private state, profiles, witness/scenario contents, private/raw SDK output, cache content or unknown untracked data was read/listed/copied/hashed.",
+    "Reports are local consistency evidence under controller custody, not cryptographically signed chain attestations.",
+    "No performance claim, global completeness claim, integration/merge authorization or push permission follows from this report."
+  ]
+}
