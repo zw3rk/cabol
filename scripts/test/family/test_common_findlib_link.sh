@@ -61,7 +61,7 @@ run_bounded cp -- "$repo_root/src/midnight/dune" "$private_root/src/midnight/dun
 run_bounded cp -- "$fixture_source" "$private_root/dune-project"
 
 for public_module in \
-  ast ast_pp ast_printer cip171 cip57 ledger_v3 linkage_role \
+  ast ast_pp cip171 cip57 ledger_v3 linkage_role \
   optimization_level plutus_v3 secure_os sha256 type_expansion
 do
   test -f "$private_root/src/common/${public_module}.mli"
@@ -103,7 +103,7 @@ done
 
 printf '%s\n' \
   'let () =' \
-  '  ignore Cabol_common.Ast_printer.string_of_program;' \
+  '  ignore Cabol_common.Ast_pp.show_contract;' \
   '  ignore Cabol_common.Cip171.default_constructor_id;' \
   '  ignore (Cabol_common.Cip57.double_cbor_wrap_hex Bytes.empty);' \
   '  ignore Cabol_common.Linkage_role.empty;' \
