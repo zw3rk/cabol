@@ -88,11 +88,23 @@ let find_stmt what pick stmts =
            (List.length stmts))
 
 (* The locked fixture itself (bytes pinned elsewhere): the parse route
-   must accept it, with the recorded identity. *)
+   must accept it, with the recorded identity. dune runs test
+   executables with the stanza directory as cwd, so locate the pinned
+   repo path from whichever cwd the runner picked. *)
+let locked_fixture_path () =
+  let candidates =
+    [ "test/family/locked_fc01/family_vesting_claim.cabol";
+      "family/locked_fc01/family_vesting_claim.cabol";
+      "../../test/family/locked_fc01/family_vesting_claim.cabol" ]
+  in
+  match List.find Sys.file_exists candidates with
+  | p -> p
+  | exception Not_found ->
+      assert_failure "locked fixture not found from any candidate cwd"
+
 let test_locked_fixture_parses _ =
   match
-    Cabol_parser.Parse.parse_and_validate_file
-      "test/family/locked_fc01/family_vesting_claim.cabol"
+    Cabol_parser.Parse.parse_and_validate_file (locked_fixture_path ())
   with
   | Ok prog ->
       assert_equal "FAMILY-VESTING-CLAIM"
