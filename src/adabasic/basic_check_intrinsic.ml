@@ -38,6 +38,11 @@ let outputs_pay_asset_at_least_own_script_name =
   "outputs_pay_asset_at_least_to_own_script"
 let output_paid_any_asset_own_script_name =
   "output_paid_any_asset_to_own_script"
+(* Gap-closure 2026-10-03 lane X-R: the rewarding boundary. *)
+let reward_credential_eq_name = "reward_credential_eq"
+let reward_pays_to_key_name = "reward_pays_to_key"
+let reward_withdrawn_present_name = "reward_withdrawn_present"
+let reward_withdrawn_at_least_name = "reward_withdrawn_at_least"
 
 let signer_present_arity = "ABAS-E2231"
 let signer_present_list_type = "ABAS-E2232"
@@ -116,6 +121,20 @@ let validity_end_fence_operator = "ABAS-E2276"
 let validity_end_bound_type = "ABAS-E2277"
 let validity_end_field_name = "validityend"
 
+(* Gap-closure 2026-10-03 lane X-R: the rewarding boundary. ABAS-E2281.. are
+   the next free codes in the register (checked against src/adabasic before
+   assignment; ABAS-E2280 is the purpose-line rejection). Operand-type codes
+   reuse the register rows whose laws they mirror: the Credential operand
+   follows lane I-A's ABAS-E2273, the key operand the beneficiary row
+   ABAS-E2254, the bound ABAS-E2257 (negative bounds ABAS-E2261). *)
+let reward_credential_eq_arity = "ABAS-E2281"
+let reward_pays_to_key_arity = "ABAS-E2282"
+let reward_withdrawn_present_arity = "ABAS-E2283"
+let reward_withdrawn_at_least_arity = "ABAS-E2284"
+let reward_credential_eq_type = own_script_credential_eq_type
+let reward_pays_to_key_type = outputs_pay_asset_at_least_beneficiary_type
+let reward_withdrawn_bound_type = outputs_pay_asset_at_least_bound_type
+
 let error_at span code message = Error { code; message; span }
 
 let is_signer_present (callee : identifier) =
@@ -181,6 +200,23 @@ let is_outputs_pay_asset_at_least_own_script (callee : identifier) =
 let is_output_paid_any_asset_own_script (callee : identifier) =
   String.equal (key callee.spelling) output_paid_any_asset_own_script_name
 
+(* Gap-closure 2026-10-03 lane X-R: the rewarding boundary. *)
+let is_reward_credential_eq (callee : identifier) =
+  String.equal (key callee.spelling) reward_credential_eq_name
+
+let is_reward_pays_to_key (callee : identifier) =
+  String.equal (key callee.spelling) reward_pays_to_key_name
+
+let is_reward_withdrawn_present (callee : identifier) =
+  String.equal (key callee.spelling) reward_withdrawn_present_name
+
+let is_reward_withdrawn_at_least (callee : identifier) =
+  String.equal (key callee.spelling) reward_withdrawn_at_least_name
+
+let is_rewarding_boundary_intrinsic callee =
+  is_reward_credential_eq callee || is_reward_pays_to_key callee
+  || is_reward_withdrawn_present callee || is_reward_withdrawn_at_least callee
+
 let is_intrinsic callee =
   is_signer_present callee || is_has_signer callee
   || is_validity_starts_at_or_after callee
@@ -200,6 +236,7 @@ let is_intrinsic callee =
   || is_own_script_credential_eq callee
   || is_outputs_pay_asset_at_least_own_script callee
   || is_output_paid_any_asset_own_script callee
+  || is_rewarding_boundary_intrinsic callee
 
 let reserved_function_collision (name : identifier) =
   if is_signer_present name then
@@ -321,6 +358,29 @@ let reserved_function_collision (name : identifier) =
       (output_paid_to_function_collision,
        Printf.sprintf
          "FUNCTION name %S is reserved for OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT"
+         name.spelling)
+  else if is_reward_credential_eq name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for REWARD_CREDENTIAL_EQ"
+         name.spelling)
+  else if is_reward_pays_to_key name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for REWARD_PAYS_TO_KEY"
+         name.spelling)
+  else if is_reward_withdrawn_present name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for REWARD_WITHDRAWN_PRESENT"
+         name.spelling)
+  else if is_reward_withdrawn_at_least name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for REWARD_WITHDRAWN_AT_LEAST"
          name.spelling)
   else None
 
@@ -898,6 +958,90 @@ let check_output_paid_any_asset_own_script (check : check_expr)
            "%s expects exactly 2 arguments (policy, name), got %d" intrinsic
            (List.length arguments))
 
+(* Gap-closure 2026-10-03 lane X-R: the rewarding boundary (WO-XR-adabasic).
+   The policy view is the credential being rewarded — ScriptInfo's Rewarding
+   payload, read from the transaction context only (FAM-2). The equality and
+   key-probe operands are typed datum field reads: a Credential datum field
+   for REWARD_CREDENTIAL_EQ (lane I-A's credential law), a PaymentKeyHash
+   datum field or 56-hex literal for REWARD_PAYS_TO_KEY (the V-A beneficiary
+   law). The withdrawals probes carry the value predicates' bound law
+   (non-negative literal, Integer datum field with the runtime guard). The
+   forms are purpose-agnostic at check (typed correctly they check); they
+   lower only in the rewarding route, and any other route refuses them with
+   its own located diagnostic — the same posture as the lane V-A/I-A forms
+   outside their route. *)
+
+let check_reward_credential_eq (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "REWARD_CREDENTIAL_EQ" in
+  match arguments with
+  | [ credential_source ] ->
+      let* credential =
+        check_credential_operand check ~intrinsic
+          ~type_code:reward_credential_eq_type credential_source
+      in
+      Ok
+        ({ Core.node = Core.Reward_credential_eq { credential };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span reward_credential_eq_arity
+        (Printf.sprintf
+           "%s expects exactly 1 argument (a Credential datum field), got %d"
+           intrinsic (List.length arguments))
+
+let check_reward_pays_to_key (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "REWARD_PAYS_TO_KEY" in
+  match arguments with
+  | [ key_source ] ->
+      let* key =
+        check_beneficiary_operand check ~intrinsic
+          ~type_code:reward_pays_to_key_type key_source
+      in
+      Ok
+        ({ Core.node = Core.Reward_pays_to_key { key };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span reward_pays_to_key_arity
+        (Printf.sprintf
+           "%s expects exactly 1 argument (a PaymentKeyHash datum field or a \
+            56-hex keyhash literal), got %d"
+           intrinsic (List.length arguments))
+
+let check_reward_withdrawn_present (_check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "REWARD_WITHDRAWN_PRESENT" in
+  match arguments with
+  | [] ->
+      Ok
+        ({ Core.node = Core.Reward_withdrawn_present; typ = Core.Boolean;
+           span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span reward_withdrawn_present_arity
+        (Printf.sprintf "%s expects no arguments, got %d" intrinsic
+           (List.length arguments))
+
+let check_reward_withdrawn_at_least (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "REWARD_WITHDRAWN_AT_LEAST" in
+  match arguments with
+  | [ bound_source ] ->
+      let* bound =
+        check_integer_bound_operand check ~intrinsic
+          ~type_code:reward_withdrawn_bound_type bound_source
+      in
+      Ok
+        ({ Core.node = Core.Reward_withdrawn_at_least { bound };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span reward_withdrawn_at_least_arity
+        (Printf.sprintf "%s expects exactly 1 argument (a bound), got %d"
+           intrinsic (List.length arguments))
+
 (* Gap-closure 2026-10-03 lane T-A: the validity-end fence shape. The caller
    (Basic_check's ordering-comparison branch) has already checked both
    operands and found the LEFT one to be the Ctx.ValidityEnd projection; this
@@ -1178,6 +1322,14 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
     check_outputs_pay_asset_at_least_own_script check source arguments
   else if is_output_paid_any_asset_own_script callee then
     check_output_paid_any_asset_own_script check source arguments
+  else if is_reward_credential_eq callee then
+    check_reward_credential_eq check source arguments
+  else if is_reward_pays_to_key callee then
+    check_reward_pays_to_key check source arguments
+  else if is_reward_withdrawn_present callee then
+    check_reward_withdrawn_present check source arguments
+  else if is_reward_withdrawn_at_least callee then
+    check_reward_withdrawn_at_least check source arguments
   else
     error_at source.span output_paid_to_arity
       (Printf.sprintf "unknown AdaBasic intrinsic %S" callee.spelling)

@@ -1283,7 +1283,13 @@ let reject_parameter_with_context _filename body_lines start context =
    SPENDING purpose line is sanctioned (ABA-20: non-spending purposes are a
    recorded gap and are never accepted by analogy); the line fixes both the
    purpose and the context name. [None] means "not a purpose line" so the
-   caller can point at the real problem. *)
+   caller can point at the real problem.
+
+   Gap-closure 2026-10-03 lane X-R: the rewarding purpose joins the line —
+   [REWARDING CONTEXT Ctx] (mirroring the SPENDING carrier exactly) fixes the
+   purpose to Rewarding and opens the rewarding boundary (WO-XR-adabasic).
+   The other four purposes stay ABAS-E2280 rejections; a purpose line is
+   never accepted by analogy. *)
 let validator_purpose_word (token : Syntax.token) : string option =
   match token.kind with
   | Syntax.Identifier spelling ->
@@ -1296,6 +1302,12 @@ let validator_purpose_word (token : Syntax.token) : string option =
       else None
   | _ -> None
 
+let purpose_context_purpose (word : string) =
+  match word with
+  | "SPENDING" -> Some Syntax_ast.Spending
+  | "REWARDING" -> Some Syntax_ast.Rewarding
+  | _ -> None
+
 let parse_purpose_context_line (line : Syntax.logical_line) :
     (Syntax_ast.purpose * identifier, error) result option =
   match line_tokens line with
@@ -1304,15 +1316,6 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
     match validator_purpose_word purpose_token with
     | None -> None
     | Some word ->
-        let purpose =
-          match word with
-          | "SPENDING" -> Syntax_ast.Spending
-          | "MINTING" -> Syntax_ast.Minting
-          | "CERTIFYING" -> Syntax_ast.Certifying
-          | "REWARDING" -> Syntax_ast.Rewarding
-          | "VOTING" -> Syntax_ast.Voting
-          | _ -> Syntax_ast.Proposing
-        in
         let context_name =
           match name_token.kind with
           | Syntax.Identifier spelling ->
@@ -1326,24 +1329,27 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
              Some
                (error_at name_token.span malformed
                   "the validator purpose line requires a context name \
-                   (SPENDING CONTEXT <name>)")
-         | Some name when String.equal word "SPENDING" ->
-             Some (Ok (purpose, name))
-         | Some _ ->
-             Some
-               (error_at purpose_token.span "ABAS-E2280"
-                  (Printf.sprintf
-                     "the validator purpose line must be SPENDING CONTEXT \
-                      <name>; %s CONTEXT is not sanctioned on this surface \
-                      (record a purpose gap)"
-                     word))))
+                   (SPENDING CONTEXT <name> or REWARDING CONTEXT <name>)")
+         | Some name -> (
+             match purpose_context_purpose word with
+             | Some purpose -> Some (Ok (purpose, name))
+             | None ->
+                 Some
+                   (error_at purpose_token.span "ABAS-E2280"
+                      (Printf.sprintf
+                         "the validator purpose line must be SPENDING CONTEXT \
+                          <name> or REWARDING CONTEXT <name>; %s CONTEXT is \
+                          not sanctioned on this surface (record a purpose \
+                          gap)"
+                         word)))))
   | purpose_token :: _ when
       (match validator_purpose_word purpose_token with
        | Some _ -> true
        | None -> false) ->
       Some
         (error_at purpose_token.span malformed
-           "the validator purpose line requires exactly SPENDING CONTEXT <name>")
+           "the validator purpose line requires exactly SPENDING CONTEXT <name> \
+            or REWARDING CONTEXT <name>")
   | _ -> None
 
 (* Shared tail of both validator header forms: find END VALIDATOR, split the
@@ -1464,7 +1470,8 @@ let parse_canonical_validator lines index =
          if index + 1 >= Array.length lines then
            error_at (eof_span filename (Array.to_list lines)) malformed
              "VALIDATOR requires a purpose (VALIDATOR <name> <PURPOSE>, or a \
-              following SPENDING CONTEXT <name> line)"
+              following SPENDING CONTEXT <name> or REWARDING CONTEXT <name> \
+              line)"
          else
            let purpose_line = lines.(index + 1) in
            (match parse_purpose_context_line purpose_line with
@@ -1474,7 +1481,8 @@ let parse_canonical_validator lines index =
                      (line_tokens purpose_line))
                   malformed
                   "VALIDATOR requires a purpose (VALIDATOR <name> <PURPOSE>, \
-                   or a following SPENDING CONTEXT <name> line)"
+                   or a following SPENDING CONTEXT <name> or REWARDING CONTEXT \
+                   <name> line)"
             | Some (Error error) -> Error error
             | Some (Ok (purpose, context_name)) ->
                 (match parameters (index + 2) [] with

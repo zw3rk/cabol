@@ -1216,6 +1216,8 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Own_script_credential_eq _
     | Core.Outputs_pay_asset_at_least_own_script _
     | Core.Output_paid_any_asset_own_script _
+    | Core.Reward_credential_eq _ | Core.Reward_pays_to_key _
+    | Core.Reward_withdrawn_present | Core.Reward_withdrawn_at_least _
     | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
     | Core.Unary _ | Core.Binary _ -> false
   in
@@ -1322,6 +1324,15 @@ let normalize_compile_constants (contract : Core.contract) =
           Core.Output_paid_any_asset_own_script
             { policy = expression constants policy;
               name = expression constants name }
+      | Core.Reward_credential_eq { credential } ->
+          Core.Reward_credential_eq
+            { credential = expression constants credential }
+      | Core.Reward_pays_to_key { key } ->
+          Core.Reward_pays_to_key { key = expression constants key }
+      | Core.Reward_withdrawn_present -> Core.Reward_withdrawn_present
+      | Core.Reward_withdrawn_at_least { bound } ->
+          Core.Reward_withdrawn_at_least
+            { bound = expression constants bound }
       | Core.Call (signature, arguments) ->
           Core.Call (signature, List.map (expression constants) arguments)
       | Core.Field_projection (receiver, field) ->

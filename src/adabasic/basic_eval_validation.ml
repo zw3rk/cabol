@@ -566,6 +566,39 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
          | Ok (), Ok () ->
              bad expression.span
                "OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT type is inconsistent")
+    | Basic_core.Reward_credential_eq { credential } ->
+        (match check credential with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal credential.typ Basic_core.Credential
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok () ->
+             bad expression.span
+               "REWARD_CREDENTIAL_EQ type is inconsistent")
+    | Basic_core.Reward_pays_to_key { key } ->
+        (match check key with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal key.typ Basic_core.PaymentKeyHash
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok () ->
+             bad expression.span "REWARD_PAYS_TO_KEY type is inconsistent")
+    | Basic_core.Reward_withdrawn_present ->
+        if typ_equal expression.typ Basic_core.Boolean then Ok ()
+        else
+          bad expression.span "REWARD_WITHDRAWN_PRESENT type is inconsistent"
+    | Basic_core.Reward_withdrawn_at_least { bound } ->
+        (match check bound with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal bound.typ Basic_core.Integer
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok () ->
+             bad expression.span
+               "REWARD_WITHDRAWN_AT_LEAST type is inconsistent")
     | Basic_core.Field_projection (receiver, field) ->
         (match check receiver, receiver.typ with
         | Error error, _ -> Error error

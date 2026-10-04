@@ -69,6 +69,8 @@ let precedence (node : Basic_core.expr_node) =
   | Continuation_datum_int_at_least _ | Continuation_datum_bytes_equal _
   | Own_script_credential_eq _ | Outputs_pay_asset_at_least_own_script _
   | Output_paid_any_asset_own_script _
+  | Reward_credential_eq _ | Reward_pays_to_key _
+  | Reward_withdrawn_present | Reward_withdrawn_at_least _
   | Transaction_outputs _ | Call _ | Field_projection _ | Parenthesized _ ->
       6
   | Unary _ -> 5
@@ -170,6 +172,13 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
     | Output_paid_any_asset_own_script { policy; name } ->
         Printf.sprintf "OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT(%s, %s)"
           (expression policy) (expression name)
+    | Reward_credential_eq { credential } ->
+        Printf.sprintf "REWARD_CREDENTIAL_EQ(%s)" (expression credential)
+    | Reward_pays_to_key { key } ->
+        Printf.sprintf "REWARD_PAYS_TO_KEY(%s)" (expression key)
+    | Reward_withdrawn_present -> "REWARD_WITHDRAWN_PRESENT"
+    | Reward_withdrawn_at_least { bound } ->
+        Printf.sprintf "REWARD_WITHDRAWN_AT_LEAST(%s)" (expression bound)
     | Transaction_outputs { max_outputs; _ } ->
         Printf.sprintf "TRANSACTION OUTPUTS UP TO %s" (Z.to_string max_outputs)
     | Call (signature, arguments) ->
