@@ -1,0 +1,527 @@
+{
+  "format": "cabol-midnight-independent-evidence-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "REVISE",
+  "passingScopesVerdict": "ACCEPT",
+  "evidenceIntegrityVerdict": "ACCEPT",
+  "requiredGateCompletionVerdict": "REVISE",
+  "staticUnloweredContinuationVerdict": "ACCEPT",
+  "staticInstalledConsumerProposalVerdict": "ACCEPT",
+  "scope": "Two completed affected-source batches at source130, plus the independent unchanged full-corpus guard controls and the unapplied two-line installed-consumer correction. Passing scopes are accepted individually. Both reviewed batches retain failed status; required-gate completion is not accepted.",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true,
+    "forkTurns": "none",
+    "provenance": "Controller confirmed the explicit dispatch model and effort.",
+    "authorOfReviewedImplementationOrEvidenceOrProposal": false,
+    "nestedAgents": false
+  },
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "controllerEvidenceCommits": {
+    "affected": "b33f44e8a",
+    "configured": "05a5c3e4e",
+    "configuredGrant": "7f0b3acf8b25dfc0d84b1abff5626669a1810e6e",
+    "unloweredRelease": "b68580d8626e4c2a2ca2c43ba9af2d89f9c61f8f"
+  },
+  "sourceRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+  "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+  "instructionsRead": [
+    "Supplied global and project instructions; root AGENTS.md (CLAUDE.md content). Tracked inventories in controller and frozen source contain no CONTEXT.md or nested instruction files.",
+    "lode/STATE.md Midnight product integration; lode/GAPS.md current Midnight findings; lode/ROADMAP.md status and STATE authority.",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md independent review and installed exit criteria.",
+    "lode/GOAL-DEFECT-REMEDIATION-2026-09-12.md section 3 and the historical remediation log for L4."
+  ],
+  "restrictions": {
+    "buildsOrTestsRun": false,
+    "sourceOrTestsChanged": false,
+    "privateCacheOrUnknownUntrackedDataRead": false,
+    "generatedReplayFilesRead": false,
+    "mutableBuildBinaryRead": false,
+    "onlyWrittenPath": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINAL-AFFECTED-SOURCE-ACTUAL-1.json",
+    "gitMutation": "Controller authorized an exact-path report commit after releasing its Git window. No push."
+  },
+  "independentProcessAbsence": [
+    {
+      "observedUtc": "2026-10-04T09:04:27.637002+00:00",
+      "probe": "os.killpg(pgid, 0)",
+      "groups": [
+        27939,
+        28209,
+        28326,
+        32542,
+        46122
+      ],
+      "results": "All five raised ProcessLookupError; checked before reading their preserved command logs."
+    },
+    {
+      "observedUtc": "2026-10-04T09:05:11.730980+00:00",
+      "probe": "os.killpg(pgid, 0)",
+      "groups": [
+        92157,
+        92677,
+        25519,
+        25629,
+        25755
+      ],
+      "results": "All five raised ProcessLookupError; checked before reading configured metadata and the exact ten raw/preserved command logs."
+    }
+  ],
+  "evidence": {
+    "affected": {
+      "qualification": {
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-affected-first-qualification.json",
+        "sha256": "5808dd6028ada0f5d97ca564d261c0202e2f1ea15c3c6fddd58e7b6a6f8f67aa"
+      },
+      "transport": {
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-affected-first-transport-qualification.json",
+        "sha256": "487e1a9aa931c2fde61f895cbfae16f0cb931bbdcdebd84766d58a459f17caf4"
+      },
+      "grant": {
+        "path": "lode/midnight-product-work-orders/H-final-affected-source-execution.json",
+        "sha256": "9a45ea1e099cd3274ad37d569e8c13909cea35b05d15b04da6adb14b5e88b793"
+      },
+      "status": "failed",
+      "runs": [
+        {
+          "name": "phase-timings",
+          "argv": [
+            "timeout",
+            "--kill-after=30s",
+            "900",
+            "make",
+            "--no-print-directory",
+            "-j1",
+            "test-midnight-product-phase-timings"
+          ],
+          "exitCode": 0,
+          "seconds": 2.707674,
+          "ownedPid": 27939,
+          "publicFiles": {
+            "phase-timings.stdout": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "phase-timings.stderr": {
+              "bytes": 31,
+              "sha256": "cad0d9ee310719d4fd80f2a21f889ac50766d5ded9c7c23ca102ba1a7d2f0b21"
+            }
+          }
+        },
+        {
+          "name": "phase-cli",
+          "argv": [
+            "timeout",
+            "--kill-after=30s",
+            "900",
+            "make",
+            "--no-print-directory",
+            "-j1",
+            "test-midnight-product-phase-cli"
+          ],
+          "exitCode": 0,
+          "seconds": 1.341205,
+          "ownedPid": 28209,
+          "publicFiles": {
+            "phase-cli.stdout": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "phase-cli.stderr": {
+              "bytes": 103,
+              "sha256": "dac219cdef9b1fb24b18f2dfb2b9e936298e05612913ddd97ff40b44cc35aa4a"
+            }
+          }
+        },
+        {
+          "name": "product-ocaml",
+          "argv": [
+            "timeout",
+            "--kill-after=30s",
+            "900",
+            "make",
+            "--no-print-directory",
+            "-j1",
+            "test-midnight-product-ocaml"
+          ],
+          "exitCode": 0,
+          "seconds": 49.759803,
+          "ownedPid": 28326,
+          "publicFiles": {
+            "product-ocaml.stdout": {
+              "bytes": 108,
+              "sha256": "f4981495fe5b1826c1c144f1e16c5c364fa91cdf2783c9b4c8555681020a805d"
+            },
+            "product-ocaml.stderr": {
+              "bytes": 3295,
+              "sha256": "86cf88112be6b7b43c543ff2984e12fac59f67ff9118d2a103c48ed8da3cf308"
+            }
+          }
+        },
+        {
+          "name": "compatibility",
+          "argv": [
+            "timeout",
+            "--kill-after=30s",
+            "900",
+            "make",
+            "--no-print-directory",
+            "-j1",
+            "test-midnight-product-compatibility"
+          ],
+          "exitCode": 0,
+          "seconds": 142.030352,
+          "ownedPid": 32542,
+          "publicFiles": {
+            "compatibility.stdout": {
+              "bytes": 396,
+              "sha256": "94483e8874de110f89c2356f1d18dd4a7bd1560fb0491c929d714440af348b96"
+            },
+            "compatibility.stderr": {
+              "bytes": 704,
+              "sha256": "61cf4397534e5eab0c0befdce133a97bd643085b4fc11ec4556352218b154f37"
+            }
+          }
+        },
+        {
+          "name": "cli-tokens",
+          "argv": [
+            "timeout",
+            "--kill-after=30s",
+            "900",
+            "make",
+            "--no-print-directory",
+            "-j1",
+            "test-midnight-cli-tokens"
+          ],
+          "exitCode": 2,
+          "seconds": 87.296294,
+          "ownedPid": 46122,
+          "publicFiles": {
+            "cli-tokens.stdout": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "cli-tokens.stderr": {
+              "bytes": 370,
+              "sha256": "57d62a4c30f80b042ec0ed18b696160911b18a4481a2a4990abf657303dfe17c"
+            }
+          }
+        }
+      ]
+    },
+    "configured": {
+      "qualification": {
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-configured-first-qualification.json",
+        "sha256": "9870d63536fb468f1d748cae2d56910f4c14f9248b7bd36ac58799e1dab8cd5b"
+      },
+      "transport": {
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-configured-first-transport-qualification.json",
+        "sha256": "dcc2845798dd1c031d4dd09ea2dd3675173aca0e659f136e942f14fe66386ae7"
+      },
+      "grant": {
+        "path": "lode/midnight-product-work-orders/H-final-configured-source-execution.json",
+        "sha256": "ce9370a6cd13f23e71501388deffad0ba71417f8c6d7e87972cd24aa3689627c"
+      },
+      "status": "failed",
+      "runs": [
+        {
+          "name": "cli-tokens-configured",
+          "argv": [
+            "timeout",
+            "--kill-after=30s",
+            "900",
+            "env",
+            "CABOL_MIDNIGHT_STATE_DIR=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-cli-public-state",
+            "CABOL_MIDNIGHT_DEFAULT_PROFILE=/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/profiles/preprod.json",
+            "CABOL_MIDNIGHT_INSTALLED_TOOLS=/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/tools.json",
+            "XDG_CACHE_HOME=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-tool-cache",
+            "make",
+            "--no-print-directory",
+            "-j1",
+            "test-midnight-cli-tokens"
+          ],
+          "exitCode": 0,
+          "seconds": 5.255182,
+          "ownedPid": 92157,
+          "publicFiles": {
+            "cli-tokens-configured.stdout": {
+              "bytes": 148,
+              "sha256": "ab20473f1ad12caf500ea53c44c4b265b7d184ea054947ff6e722cb1b8797973"
+            },
+            "cli-tokens-configured.stderr": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          }
+        },
+        {
+          "name": "properties",
+          "argv": [
+            "timeout",
+            "--kill-after=30s",
+            "900",
+            "make",
+            "--no-print-directory",
+            "-j1",
+            "test-property-midnight",
+            "PROPERTY_REPLAY_DIR=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-composed-configured-first/generated-property"
+          ],
+          "exitCode": 0,
+          "seconds": 342.907841,
+          "ownedPid": 92677,
+          "publicFiles": {
+            "properties.stdout": {
+              "bytes": 135858,
+              "sha256": "50b4a8b10ac7ca7a807143e3aea7739397c127f0265736bab74943487eb5b092"
+            },
+            "properties.stderr": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          }
+        },
+        {
+          "name": "schema",
+          "argv": [
+            "timeout",
+            "--kill-after=30s",
+            "900",
+            "make",
+            "--no-print-directory",
+            "-j1",
+            "test-midnight-product-schema"
+          ],
+          "exitCode": 0,
+          "seconds": 1.699575,
+          "ownedPid": 25519,
+          "publicFiles": {
+            "schema.stdout": {
+              "bytes": 2750,
+              "sha256": "5f8ed9578e40a5c6cf2c47650057a7e1cb66b043bc66926373d999096b9330c8"
+            },
+            "schema.stderr": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          }
+        },
+        {
+          "name": "walkthrough",
+          "argv": [
+            "timeout",
+            "--kill-after=30s",
+            "900",
+            "make",
+            "--no-print-directory",
+            "-j1",
+            "test-midnight-product-walkthrough"
+          ],
+          "exitCode": 0,
+          "seconds": 1.502627,
+          "ownedPid": 25629,
+          "publicFiles": {
+            "walkthrough.stdout": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "walkthrough.stderr": {
+              "bytes": 116,
+              "sha256": "baec47df1e65c7d49ae66941eb7fdc7c2689cd1cde49c36408c5f6a3e1c41882"
+            }
+          }
+        },
+        {
+          "name": "installed-common-native-byte",
+          "argv": [
+            "timeout",
+            "--kill-after=30s",
+            "900",
+            "make",
+            "--no-print-directory",
+            "-j1",
+            "test-common-findlib-link"
+          ],
+          "exitCode": 2,
+          "seconds": 262.504231,
+          "ownedPid": 25755,
+          "publicFiles": {
+            "installed-common-native-byte.stdout": {
+              "bytes": 184,
+              "sha256": "6238dff07d946d736da990888d024a05cf5591552ce209ccc06c1220385342c9"
+            },
+            "installed-common-native-byte.stderr": {
+              "bytes": 1104,
+              "sha256": "9c50b9234f5553c04af8c8ef5dd008da3bd80c44712b8b97a3de3e7a65a2cc34"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "checks": [
+    {
+      "check": "Exact grants and recorded command order",
+      "result": "PASS",
+      "evidence": "The SHA-256 of each committed grant equals its transport and derived qualification grantSha256. Each batch contains exactly the first five commands of its grant, with exact names and argv, then stops at its first nonzero exit. Every command has timeout 900, kill-after 30 and controller bound 940; Make receives -j1. Both sourceHead fields equal source130. All ten runs record controllerFailure null and both group-absence fields true."
+    },
+    {
+      "check": "Public output integrity and derived records",
+      "result": "PASS",
+      "evidence": "All twenty preserved stdout/stderr files match their recorded size and SHA-256. The configured transport record equals the authorized external qualification.json byte for byte; all ten configured preserved logs equal their exact external counterparts byte for byte. In both batches, removing only controllerVerification from the derived qualification reproduces the transport JSON object. The earlier batch was checked against its committed preserved evidence, without claiming a reread of its external output root."
+    },
+    {
+      "check": "Frozen source binding",
+      "result": "PASS",
+      "evidence": "All 24 repository public pins in each grant match both source130 Git objects and files in the frozen checkout. The checkout HEAD is source130 and tracked status is clean. Controller source/test/Make/package inputs match source130. The configured two absolute Nix metadata pins match between grant and transport; their terminal content hashes were independently checked by the controller and are attributed to it here, not claimed as reviewer file reads."
+    },
+    {
+      "check": "Approved changes and retained bounds",
+      "result": "PASS",
+      "evidence": "git diff 7c0f25f08^ source130 -- test scripts/test contains only four replacements in scripts/test/family/test_common_findlib_link.sh: three approved Digestif provider expectation/mutation replacements from 7c0f25f08 and approved -j1 on @install from 81a7d6131. Existing Make installed-consumer bound600 and command bound300 remain; phase-timing120, phase-CLI600 and ordinary product-test180 bounds remain under outer900."
+    },
+    {
+      "check": "Prior CLI failure and configured retry",
+      "result": "PASS",
+      "evidence": "The first CLI stderr retains GUARD-FAIL at leg4, baseline compile exit4, and Make exit2. The accepted driver constructs a restricted environment without HOME, XDG_STATE_HOME or CABOL_MIDNIGHT_STATE_DIR. source130 src/midnight_product_config.ml:23-36 deterministically returns ENVIRONMENT when none is available. Grant7f0 adds precisely the four declared PUBLIC state/profile/tools/cache references for the CLI command; it changes no test or assertion. The configured CLI log then reports PASS for all six legs. No cache contents or task-state contents were inspected."
+    },
+    {
+      "check": "Observed counts without inferred cache passes",
+      "result": "PASS",
+      "evidence": "Prior phase-timing stderr reports four custom checks. Phase-CLI prints five Python dots and Ran5/OK. Product stderr contains OUnit runs5/14/8/16/11/6 (60 dots, six OKs), plus two Python dots/Ran2/OK; stdout records the public CLI checks. Compatibility stdout explicitly says41 selected passed and718 deselected (not passes); its fourteen separate OUnit runs sum73, with73 dots and14 OKs. These are distinct counts; they are not inflated into the full Midnight suite."
+    },
+    {
+      "check": "Configured property, schema and walkthrough outcomes",
+      "result": "PASS",
+      "evidence": "Property stdout contains the six generated-property execution/replay groups and three replay JSON summaries, matching the nine sequential Make phases. Summary file arrays contain120,18,122 unique paths respectively. Every per-file row has status valid, exactReplay true and empty errors; summaries have invalid/skipped/unsupported/generic counts zero. These are replay validations, including deliberately invalid-source replay fixtures, not real cryptographic proof passes. Node reports30 tests/pass and zero fail/cancelled/skipped/todo. Walkthrough has17 dots and Ran17/OK."
+    },
+    {
+      "check": "Installed-consumer failure and unattempted guard",
+      "result": "PASS",
+      "evidence": "Installed stdout reaches private-copy build/install, META requires digestif.c unix and external bytecode compilation. stderr then reports unbound Cabol_common.Ast_printer on consumer.ml line2. Make exits2 at262.504231s, before the600/300 limits. The shell exits under set -e; bytecode execution, native compilation/execution, later private-API negatives and missing-provider mutation control were not reached. Neither reviewed batch contains an all21 run."
+    }
+  ],
+  "acceptedScopes": [
+    {
+      "batch": "affected",
+      "gate": "phase-timings",
+      "observed": "4 custom checks",
+      "seconds": 2.707674
+    },
+    {
+      "batch": "affected",
+      "gate": "phase-cli",
+      "observed": "5 Python methods",
+      "seconds": 1.341205
+    },
+    {
+      "batch": "affected",
+      "gate": "product-ocaml",
+      "observed": "60 OUnit leaves, 2 Python methods and reported public CLI checks",
+      "seconds": 49.759803
+    },
+    {
+      "batch": "affected",
+      "gate": "compatibility",
+      "observed": "41 selected cases;718 deselected;73 separate forced integration/LSP OUnit leaves",
+      "seconds": 142.030352
+    },
+    {
+      "batch": "configured",
+      "gate": "cli-tokens-configured",
+      "observed": "6 guard legs",
+      "seconds": 5.255182
+    },
+    {
+      "batch": "configured",
+      "gate": "properties",
+      "observed": "9 phases; exact-valid replay summaries120/18/122 with zero invalid/skipped/unsupported",
+      "seconds": 342.907841
+    },
+    {
+      "batch": "configured",
+      "gate": "schema",
+      "observed": "30 Node tests; zero skips",
+      "seconds": 1.699575
+    },
+    {
+      "batch": "configured",
+      "gate": "walkthrough",
+      "observed": "17 Python methods",
+      "seconds": 1.502627
+    }
+  ],
+  "materialFindings": [
+    {
+      "id": "F1",
+      "verdict": "REVISE",
+      "gate": "installed-common-native-byte",
+      "finding": "The required installed consumer is failed and later checks remain unexecuted. A correct proposed test repair does not turn the existing result into PASS.",
+      "nextUsefulCheck": "After explicit user approval of the independently reviewed proposal, apply only the two lines, freeze the resulting checkout and run the full existing make test-common-findlib-link under its retained600/300 bounds and controller scheduling."
+    },
+    {
+      "id": "F2",
+      "verdict": "REVISE",
+      "gate": "all21-unlowered",
+      "finding": "The full guard was not attempted in either reviewed batch. Controller later released an independent source gate; that active execution is outside this actual-evidence review.",
+      "nextUsefulCheck": "After the separately owned guard terminates and group absence is independently confirmed, inspect its fresh complete corpus result. Do not carry a partial corpus as full PASS."
+    }
+  ],
+  "staticUnloweredContinuation": {
+    "verdict": "ACCEPT",
+    "grant": {
+      "path": "lode/midnight-product-work-orders/H-final-unlowered-source-execution.json",
+      "sha256": "babfad4a8894d4c5dcab94024547d587e1212e79f5708e7fdcb3c0b38d22adfc"
+    },
+    "driver": {
+      "bytes": 4891,
+      "sha256": "bb9583b74eb1507e0fdae7429550af473960a436dda3657c65aea8fb88450697"
+    },
+    "comparisonDriver": {
+      "bytes": 4892,
+      "sha256": "221d3b819301973e84ae5e0a68b623a31c64a9848af5beddf29db794bd2f8fec"
+    },
+    "evidence": "Both exact driver hashes verified; textual diff is only configured grant pathname to unlowered grant pathname. Source/pin checks, load admission below40, restricted environment, exclusive no-follow output, new owned session, bounded cleanup and independent absence-before-parse remain unchanged. The single argv exactly equals the previously released all21 command. The Make recipe uses _build_midnight source cabol and the unchanged guard enumerates source examples/goldens/probes, independently of installed-consumer results. Tracked source corpus inventory contains21 files; no guard, fuel, timeout or corpus edit is authorized. Release b685 changes status and records this static review, without changing command or driver.",
+    "executionBoundary": "Controller subsequently reported session51270, group11968 started09:07:47Z. No logs or mutable binaries from that active run were read. Static ACCEPT makes no claim about its outcome."
+  },
+  "staticInstalledConsumerProposal": {
+    "verdict": "ACCEPT",
+    "independentReviewOfProposal": true,
+    "applied": false,
+    "requiresExplicitUserApproval": true,
+    "proposal": {
+      "path": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
+      "sha256": "023bff3111ce184a4b47ccac34bbd3e970b90bfd51ba5bf9fe6b21f381a2b68e"
+    },
+    "target": "scripts/test/family/test_common_findlib_link.sh",
+    "beforeSha256": "c51064f36706933d528be61b7f449fb245a9dc1df86cb404f902ef8dfa29932f",
+    "proposedAfterSha256": "808f674cb537403be01b92a4b00ffc96a6c8c65db666fb8eaefede2798c901c7",
+    "evidence": [
+      "Historical dd427af0dfa02fd665df003188e2034a1c424bd6 deliberately deleted the constant-result Ast_printer implementation and its Dune module entry. The surviving interface does not install an implementation.",
+      "lode/GOAL-DEFECT-REMEDIATION-2026-09-12.md section3 explicitly gives updating the findlib Ast_printer reference as the L4 dead-code-removal example; REMEDIATION-LOG records dd427 as the intentional removal.",
+      "src/common/ast_pp.mli exports show_contract : Ast.program -> string; src/common/ast_pp.ml:1640 implements it as show_program; src/common/dune includes ast_pp; src/cabol.ml:33 calls it for the real AST command.",
+      "The proposed patch removes only ast_printer from the interface-presence loop and replaces only the obsolete positive symbol reference with Ast_pp.show_contract. In-memory replacement finds each old line exactly once and produces the proposed after hash. It retains the pretty-printer linkage purpose, both native/bytecode modes, digest assertions, private-API negative cases, provider expectations, mutation rejection and existing bounds."
+    ],
+    "limits": "No patch application, compiler run or test run was performed. Static acceptance does not qualify the corrected installed consumer. The orphan ast_printer.mli is left untouched. Existing-test edits still require explicit user approval under the supplied test rule."
+  },
+  "validation": {
+    "commands": [
+      "git status --short --untracked-files=no in controller and frozen checkout",
+      "git rev-parse HEAD in controller and frozen checkout",
+      "git ls-files '*AGENTS.md' '*CONTEXT.md' '*CLAUDE.md'",
+      "git diff --name-status 130c839348d8bff1dd97a79fced30b4c258b095f HEAD -- Makefile dune-project cabol.opam src scripts/test test",
+      "git diff --stat 7c0f25f08^ 130c839348d8bff1dd97a79fced30b4c258b095f -- test scripts/test",
+      "git show 7c0f25f08; git show 81a7d6131; git show dd427af0d for their named affected paths",
+      "python3 -B static-only heredocs: JSON equality, SHA-256/size checks, exact argv comparisons, source Git-object/current-file identity, output count and per-file replay-summary checks, driver diff and in-memory proposal comparison",
+      "Python zero-signal os.killpg(pgid, 0) probes for the two exact five-group lists"
+    ],
+    "outcomes": "All integrity, argv, pin, process-absence and scoped-count checks passed. One initial rg lookup used nonexistent src/midnight_product and returned2; the corrected tracked git grep located src/midnight_product_config.ml. No build/test command was executed. The two actual nonzero gate outcomes remain preserved."
+  },
+  "limits": [
+    "The two Nix metadata content hashes and terminal compiler hash105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a (17563992 bytes) are controller observations. This reviewer did not rehash Nix metadata or a shared build binary.",
+    "Property acceptance is based on the authorized immutable stdout and its per-file summary records. Generated replay artifacts themselves were outside the exact log-read scope.",
+    "No installed compiler/native Nix build, real proof, live devnet/preprod operation, wallet readiness, general platform readiness or performance improvement is qualified by this report.",
+    "Prior pending/active annotations remain historical snapshots; the two reviewed batches are terminal. The newly separate all21 execution remains outside this review."
+  ]
+}
