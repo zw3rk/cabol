@@ -861,3 +861,11 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (modules test_ra_select_case_binds)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
    digestif ounit2))
+
+; Gap-closure 2026-10-03 lane D-A: output-datum / continuation reads.
+(test
+ (name test_da_continuation_datum)
+ (modules test_da_continuation_datum)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe))

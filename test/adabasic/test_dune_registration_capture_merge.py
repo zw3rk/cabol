@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Preserve the protected inventory and the complete captured IA registration.
+"""Preserve the protected inventory and the complete captured DA/IA registrations.
 
-IA source: b5a533dda2148e7cc16948efbd39b1bcbb1eba97:test/adabasic/dune.
+Captured source: b5a533dda2148e7cc16948efbd39b1bcbb1eba97:test/adabasic/dune.
 Existing 76 historical pins remain authoritative and unchanged.
 """
 
@@ -22,15 +22,72 @@ IA_SOURCE = """(test
    cabol.common ounit2 adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe))"""
 IA_STANZA = stanzas(IA_SOURCE)[0]
+DA_NAME = "test_da_continuation_datum"
+DA_SOURCE = """(test
+ (name test_da_continuation_datum)
+ (modules test_da_continuation_datum)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe))"""
+DA_STANZA = stanzas(DA_SOURCE)[0]
+CAPTURED_STANZAS = {IA_NAME: IA_STANZA, DA_NAME: DA_STANZA}
+
+# Complete public input files, independently captured from Git blobs. Compare
+# their whole inventories so a second addition outside a conflict cannot vanish.
+PREVIOUS_CAPTURED_SOURCE = """; Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates.
+; Gap-closure 2026-10-03 lane R-A: SELECT CASE redeemer payload binds.
+(test
+ (name test_va_value_predicates)
+ (modules test_va_value_predicates)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe))
+
+(test
+ (name test_ra_select_case_binds)
+ (modules test_ra_select_case_binds)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2))
+"""
+CAPTURED_SOURCE = """; Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates.
+; Gap-closure 2026-10-03 lane R-A: SELECT CASE redeemer payload binds.
+(test
+ (name test_va_value_predicates)
+ (modules test_va_value_predicates)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe))
+
+; Gap-closure 2026-10-03 lane I-A: own-script identity + credential equality.
+(test
+ (name test_ia_own_script_identity)
+ (modules test_ia_own_script_identity)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.cps cabol.uplc
+   cabol.common ounit2 adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe))
+
+(test
+ (name test_ra_select_case_binds)
+ (modules test_ra_select_case_binds)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2))
+
+; Gap-closure 2026-10-03 lane D-A: output-datum / continuation reads.
+(test
+ (name test_da_continuation_datum)
+ (modules test_da_continuation_datum)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe))
+"""
 
 
 def capture_merge_errors(source):
     errors = inventory_errors(source)
     parsed = stanzas(source)
-    count = Counter(parsed)[IA_STANZA]
-    if count != 1:
-        errors.append(f"{IA_NAME}: complete captured stanza expected once, found {count}")
-    registered = 0
+    for name, stanza in CAPTURED_STANZAS.items():
+        count = Counter(parsed)[stanza]
+        if count != 1:
+            errors.append(f"{name}: complete captured stanza expected once, found {count}")
+    registered = Counter()
     for stanza in parsed:
         if stanza[1] not in ("test", "tests", "executable", "executables"):
             continue
@@ -45,11 +102,12 @@ def capture_merge_errors(source):
                     if name == ")":
                         break
                     try:
-                        registered += name_value(name) == IA_NAME
+                        registered[name_value(name)] += 1
                     except ValueError:
                         pass  # inventory_errors already reports unsupported names.
-    if registered != 1:
-        errors.append(f"{IA_NAME}: registration expected once, found {registered}")
+    for name in CAPTURED_STANZAS:
+        if registered[name] != 1:
+            errors.append(f"{name}: registration expected once, found {registered[name]}")
     return errors
 
 
@@ -65,7 +123,7 @@ class CaptureMergeTest(unittest.TestCase):
     def test_complete_union_is_accepted(self):
         self.assertEqual(capture_merge_errors(self.source), [])
         self.assertEqual(len(EXPECTED), 76)
-        self.assertEqual(len(stanzas(self.source)), 77)
+        self.assertEqual(len(stanzas(self.source)), 78)
 
     def test_omitted_ia_is_rejected(self):
         source = render(s for s in stanzas(self.source) if s != IA_STANZA)
@@ -81,26 +139,58 @@ class CaptureMergeTest(unittest.TestCase):
                 errors = capture_merge_errors(render(s for s in parsed if s != lost))
                 self.assertTrue(any(EXPECTED[digest(lost)] in e for e in errors))
                 self.assertFalse(any(IA_NAME in e for e in errors))
+                self.assertFalse(any(DA_NAME in e for e in errors))
 
-    def test_changed_ia_fields_are_rejected(self):
+    def assert_fields_rejected(self, name, stanza):
         for field in ("modules", "libraries", "deps"):
             with self.subTest(field=field):
-                changed = list(IA_STANZA)
+                changed = list(stanza)
                 changed[changed.index(field) + 1] += "_changed"
-                source = render(changed if s == IA_STANZA else s
-                                for s in stanzas(self.source))
-                self.assertTrue(any(IA_NAME in e for e in capture_merge_errors(source)))
+                candidate = render(changed if s == stanza else s
+                                   for s in stanzas(self.source))
+                self.assertTrue(any(name in e for e in capture_merge_errors(candidate)))
 
-    def test_exact_and_changed_ia_duplicates_are_rejected(self):
-        additions = [IA_SOURCE]
+    def test_changed_ia_fields_are_rejected(self):
+        self.assert_fields_rejected(IA_NAME, IA_STANZA)
+
+    def assert_duplicates_rejected(self, registration_name, registration_source):
+        additions = [registration_source]
         for kind, field in (("test", "name"), ("tests", "names"),
                             ("executable", "name"), ("executables", "names")):
-            for name in (IA_NAME, f'"{IA_NAME}"', r'"\116est_ia_own_script_identity"'):
+            for name in (registration_name, f'"{registration_name}"',
+                         '"' + r"\116" + registration_name[1:] + '"'):
                 additions.append(f"({kind} ({field} {name}) (libraries ounit2))")
         for addition in additions:
             with self.subTest(addition=addition):
-                self.assertTrue(any(IA_NAME in e for e in
+                self.assertTrue(any(registration_name in e for e in
                                     capture_merge_errors(self.source + "\n" + addition)))
+
+    def test_exact_and_changed_ia_duplicates_are_rejected(self):
+        self.assert_duplicates_rejected(IA_NAME, IA_SOURCE)
+
+    def test_omitted_da_is_rejected(self):
+        source = render(s for s in stanzas(self.source) if s != DA_STANZA)
+        self.assertEqual(inventory_errors(source), [])
+        self.assertTrue(any(DA_NAME in e for e in capture_merge_errors(source)))
+        self.assertFalse(any(IA_NAME in e for e in capture_merge_errors(source)))
+
+    def test_changed_da_fields_are_rejected(self):
+        self.assert_fields_rejected(DA_NAME, DA_STANZA)
+
+    def test_exact_and_changed_da_duplicates_are_rejected(self):
+        self.assert_duplicates_rejected(DA_NAME, DA_SOURCE)
+
+    def test_captured_addition_inventory_is_complete(self):
+        previous = Counter(stanzas(PREVIOUS_CAPTURED_SOURCE))
+        captured = Counter(stanzas(CAPTURED_SOURCE))
+        self.assertEqual(len(previous), 2)
+        self.assertEqual(len(captured), 4)
+        self.assertEqual(previous - captured, Counter())
+        self.assertEqual(captured - previous, Counter(CAPTURED_STANZAS.values()))
+        merged = Counter(digest(s) for s in stanzas(self.source))
+        protected = Counter({pin: 1 for pin in EXPECTED})
+        additions = Counter(digest(s) for s in (captured - previous).elements())
+        self.assertEqual(merged, protected + additions)
 
 
 if __name__ == "__main__":
