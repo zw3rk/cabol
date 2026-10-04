@@ -2422,23 +2422,24 @@
       "commit": "7c0f25f08",
       "scope": "Only expected digestif.c provider plus two mutation matcher/substitution lines; all other assertions/limits unchanged."
     },
-    "pendingInstalledSerialBuildCorrection": {
-      "proposal": "lode/midnight-product-work-orders/H-findlib-serial-build-correction-proposal.patch",
-      "scope": "Only add -j1 to existing dune build @install; independently ACCEPT; user approval pending. Not part of first source batch."
+    "approvedInstalledSerialBuildCorrection": {
+      "approval": "Approve the one-line scheduling correction",
+      "commit": "81a7d6131",
+      "scope": "Only dune build -j1 @install; existing assertions,300/600/900 bounds and cleanup unchanged. Applied and executed; build completed before separate stale printer consumer failure."
     }
   },
   "finalSourceComposition": {
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
-    "head": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae",
+    "head": "130c839348d8bff1dd97a79fced30b4c258b095f",
     "originalPin": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
     "controllerParent": "2a3683642562c1650248946ed99a64cf3109045c",
     "sourceProviderCandidateIntegrated": true,
-    "status": "isolatedcomposition8a staticACCEPTd000 and integratedcontrollerfe032; no originalworkingtreeupdate or finalsourcegates",
+    "status": "first-source-pass-affected-source-pass-installed-common-failed",
     "originalChangedPathsPreservedOutsideOverlap": 461,
     "controllerChangedPathsPreservedOutsideOverlap": 514,
     "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
-    "pending": "Freeze and run first source batch at exact composed HEAD, then affected source/compatibility/property/all21 and installed/current compiler gates. Original checkout unchanged.",
+    "pending": "Resolve verified installed-consumer mismatch; full unchanged21/fuel512 guard, nativeNix compiler/current installed/offline/SDK/proof/devnet, final exact review/integration. Conditional preprod readiness remains incomplete.",
     "controllerIntegration": "fe0320086",
     "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
     "pendingTestConfigurationApproval": {
@@ -2448,6 +2449,37 @@
       "source": "Original commit 5fa347b169e585573c3a686cfb81f1a1da574fa3; preserved by composition, not introduced by conflict resolution.",
       "appliedCommit": "ea141030d"
     },
-    "firstBatchControlsReview": "c0dd092b39b4752aecd6208e648d5ab5d674337f"
+    "firstBatchControlsReview": "c0dd092b39b4752aecd6208e648d5ab5d674337f",
+    "firstSourceQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-source-first-qualification.json",
+    "firstSourceActualReview": "96750d87ee99fe18612975e7daa5858704a85210",
+    "firstSourceObserved": {
+      "OUnit": 61,
+      "digestModes": 2
+    },
+    "configuredQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-configured-first-qualification.json",
+    "affectedSourceObserved": {
+      "phaseChecks": 4,
+      "phaseCliPython": 5,
+      "productOUnit": 60,
+      "productPython": 2,
+      "compatibilitySelected": 41,
+      "compatibilityDeselected": 718,
+      "compatibilityForcedOUnit": 73,
+      "cliLegs": 6,
+      "propertyExactReplay": [
+        120,
+        18,
+        122
+      ],
+      "schemaNode": 30,
+      "walkthroughPython": 17
+    },
+    "visualPreview": "CUA returned No browser is available; no desktop/mobile visual qualification."
+  },
+  "finalNativeCompilerEvaluation": {
+    "status": "eval-only-build-not-run",
+    "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "derivation": "/nix/store/912pk20l1g2bm6f1pl5jzjii1f4w6fk8-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0"
   }
 }

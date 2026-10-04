@@ -57,7 +57,7 @@
     "Integrate safely preserving all unrelated original tracked/untrackedwork; revalidate original HEAD/index before integration.",
     "Mainnet and authorized visual preview remain separate conditional qualification, no claims inferred."
   ],
-  "currentSourceExecutionHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "currentSourceExecutionHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
   "latestSourceIntegration": {
     "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
     "capture": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
@@ -105,7 +105,7 @@
     "H-current-focused-make-execution.json"
   ],
   "requiredFocusedExecutionQualification": "candidate66 actualphaseCLI5/allocation19/affectedNode53/MakePython6 PASS, groupsabsent, H-current-focused-make-first-qualification.json",
-  "currentPerformanceInvestigation": "Matched settled original507.908231/C312.843257 exact artifact/output identity ACCEPT55fede531. Local summarySHA46.946529->4.891237 and summary49.228467->7.697591; separatecompile153.424272s reduction remains unattributed. Csource integratedab2daef98/4159ac374; finalsource/installed/all21 unqualified.",
+  "currentPerformanceInvestigation": "Matched settled C-provider local SHA/summary ACCEPT55fede531; fresh composed source61OUnit+2digest PASS/ACCEPT967. Existing installed-common consumer fails at intentionally removed historic Ast_printer stub reference; no final installed/all21/current compiler proof/live qualification.",
   "finalComposition": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae staticACCEPTd000 and integratedfe032; preserves b7bf original newCPS/familydatum plus FE work, commentonly overlap. Finalcompilerfreeze aftervalidated Cprovider; no sourcegatesororiginalupdate yet.",
   "currentProviderQualification": {
     "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
@@ -159,6 +159,96 @@
     "approval": "Approve the three-line correction",
     "assertionsOtherwiseUnchanged": true
   },
-  "pendingInstalledSerialBuildCorrection": "Only add -j1 to dune build @install; exact proposed patch independently accepted; user approval pending.",
-  "firstSourceBatchControls": "c0dd092b39b4752aecd6208e648d5ab5d674337f: static ACCEPT only, requires exact frozen HEAD/pins and fresh admission."
+  "firstSourceBatchControls": "c0dd092b39b4752aecd6208e648d5ab5d674337f: static ACCEPT only, requires exact frozen HEAD/pins and fresh admission.",
+  "approvedInstalledSerialBuildCorrection": {
+    "approval": "Approve the one-line scheduling correction",
+    "commit": "81a7d6131",
+    "scope": "Only dune build -j1 @install; existing assertions,300/600/900 bounds and cleanup unchanged. Applied and executed; build completed before separate stale printer consumer failure."
+  },
+  "finalComposedSourceQualification": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+    "head": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "originalPin": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+    "controllerParent": "2a3683642562c1650248946ed99a64cf3109045c",
+    "sourceProviderCandidateIntegrated": true,
+    "status": "first-source-pass-affected-source-pass-installed-common-failed",
+    "originalChangedPathsPreservedOutsideOverlap": 461,
+    "controllerChangedPathsPreservedOutsideOverlap": 514,
+    "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
+    "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
+    "pending": "Resolve verified installed-consumer mismatch; full unchanged21/fuel512 guard, nativeNix compiler/current installed/offline/SDK/proof/devnet, final exact review/integration. Conditional preprod readiness remains incomplete.",
+    "controllerIntegration": "fe0320086",
+    "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
+    "pendingTestConfigurationApproval": {
+      "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",
+      "status": "User explicitly approved both module declarations; exact two-line patch applied and committed. Assertions and source files unchanged. Actual test execution remains pending at final source.",
+      "finding": "Two existing test/family_datums Dune stanzas each claim both local modules. The independently accepted proposal explicitly assigns one module per stanza and preserves all tests and assertions.",
+      "source": "Original commit 5fa347b169e585573c3a686cfb81f1a1da574fa3; preserved by composition, not introduced by conflict resolution.",
+      "appliedCommit": "ea141030d"
+    },
+    "firstBatchControlsReview": "c0dd092b39b4752aecd6208e648d5ab5d674337f",
+    "firstSourceQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-source-first-qualification.json",
+    "firstSourceActualReview": "96750d87ee99fe18612975e7daa5858704a85210",
+    "firstSourceObserved": {
+      "OUnit": 61,
+      "digestModes": 2
+    },
+    "configuredQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-configured-first-qualification.json",
+    "affectedSourceObserved": {
+      "phaseChecks": 4,
+      "phaseCliPython": 5,
+      "productOUnit": 60,
+      "productPython": 2,
+      "compatibilitySelected": 41,
+      "compatibilityDeselected": 718,
+      "compatibilityForcedOUnit": 73,
+      "cliLegs": 6,
+      "propertyExactReplay": [
+        120,
+        18,
+        122
+      ],
+      "schemaNode": 30,
+      "walkthroughPython": 17
+    },
+    "visualPreview": "CUA returned No browser is available; no desktop/mobile visual qualification."
+  },
+  "latestConfiguredBatch": {
+    "allFiveGroupsIndependentlyAbsentBeforeParse": true,
+    "all26PublicPinsMatchedAtTerminal": true,
+    "sourceTrackedClean": true,
+    "cliLegs": 6,
+    "propertyExactReplayCounts": [
+      120,
+      18,
+      122
+    ],
+    "propertyInvalidSkippedUnsupported": [
+      0,
+      0,
+      0
+    ],
+    "propertyPhases": 9,
+    "nodeSchemaPass": 30,
+    "pythonWalkthroughPass": 17,
+    "installedCommon": {
+      "status": "failed",
+      "exitCode": 2,
+      "stage": "external-bytecode-consumer-compile",
+      "diagnostic": "Error: Unbound module \"Cabol_common.Ast_printer\"",
+      "notReached": [
+        "bytecode-run",
+        "native-compile-and-run",
+        "missing-provider-control"
+      ]
+    },
+    "all21": "not-attempted",
+    "compilerAtTerminal": {
+      "path": "_build/default/src/cabol.exe",
+      "bytes": 17563992,
+      "sha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a"
+    },
+    "scope": "Only four completed passing source gates. Installed-common failure preserved; all21/nativeNix/current-installed/proof/live/readiness remain unqualified."
+  },
+  "measuredCompilePhaseAnalysis": "a9216ae93 / H-measured-compile-phase-analysis.json:303.904250s measured direct scopes/0.727992s remainder; compile reduction remains unattributed, optional diagnostic conditional on actual failure."
 }
