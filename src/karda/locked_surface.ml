@@ -443,23 +443,27 @@ let expect_ident (p : parser_state) what =
    reductions; atoms with postfix key lookup / index-at-depth. *)
 let rec parse_expr p = parse_or p
 and parse_or p =
-  let left = parse_and p in
-  match ppeek p with
-  | Some TBar ->
-      let t = Option.get (pcurrent p) in
-      ignore (ptake p);
-      let right = parse_and p in
-      EOr (left, right, tok_span t)
-  | _ -> left
+  let rec loop left =
+    match ppeek p with
+    | Some TBar ->
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        let right = parse_and p in
+        loop (EOr (left, right, tok_span t))
+    | _ -> left
+  in
+  loop (parse_and p)
 and parse_and p =
-  let left = parse_cmp p in
-  match ppeek p with
-  | Some TAmp ->
-      let t = Option.get (pcurrent p) in
-      ignore (ptake p);
-      let right = parse_cmp p in
-      EAnd (left, right, tok_span t)
-  | _ -> left
+  let rec loop left =
+    match ppeek p with
+    | Some TAmp ->
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        let right = parse_cmp p in
+        loop (EAnd (left, right, tok_span t))
+    | _ -> left
+  in
+  loop (parse_cmp p)
 and parse_cmp p =
   let left = parse_add p in
   match ppeek p with
@@ -491,9 +495,13 @@ and parse_add p =
 and parse_reduce p =
   match ppeek p with
   | Some (TSumRed | TAllRed) ->
+      (* q's reduce applies to the expression at its right — the corpus
+         spells the element-wise threshold idiom `+/x=y` (CU-052:93, the
+         count of matching positions), so the operand parses at comparison
+         level. *)
       let t = Option.get (pcurrent p) in
       ignore (ptake p);
-      let operand = parse_postfix p in
+      let operand = parse_cmp p in
       (match t.tok with
        | TSumRed -> EReduce (RSum, operand, tok_span t)
        | _ -> EReduce (RAll, operand, tok_span t))
@@ -659,52 +667,49 @@ let parse_lambda_body (p : parser_state) :
                "require takes a message string first: require[\"message\"; condition]"
          | None ->
              pfail kw_span "expected the require message string"))
-    | Some (TIdent _) -> (
-        (* binding or final expression: peek the colon *)
+    | Some (TIdent _) ->
+        (* binding or final expression: a unit starting with a name is a
+           binding when a colon follows the name, otherwise the head of the
+           final expression (e.g. the corpus's `coveredCount>=1` unit). *)
         let name_t = Option.get (pcurrent p) in
-        ignore (ptake p);
-        match ppeek p with
-        | Some TColon ->
-            ignore (ptake p);
-            (match name_t.tok with
-             | TIdent name ->
-                 let value = parse_expr p in
-                 stmts :=
-                   (SBind (name, value, tok_span name_t), tok_span name_t)
-                   :: !stmts;
-                 after_unit ()
-             | _ -> assert false)
-        | _ ->
-            (* final expression unit (the name already consumed) *)
-            let value =
-              match name_t.tok with
-              | TIdent _ ->
-                  (* re-parse the consumed atom as the expression head *)
-                  (match name_t.tok with
-                   | TIdent name -> EName (name, tok_span name_t)
-                   | _ -> assert false)
-              | _ -> assert false
-            in
-            let finished =
-              (* allow postfix chains on the final name (q: `x`k` as value) *)
-              let rec loop e =
-                match pcurrent p with
-                | Some ({ tok = TSym key; _ } as t) ->
-                    ignore (ptake p);
-                    loop (EKey (e, key, tok_span t))
-                | _ -> e
-              in
-              loop value
-            in
-            final := Some (finished, tok_span name_t);
-            (match ppeek p with
-             | Some TRbrace -> ignore (ptake p)
-             | Some _ ->
-                 pfail (tok_span (Option.get (pcurrent p)))
-                   "expected `}` after the lambda's final expression"
-             | None ->
-                 pfail (point_span ~line:1 ~col:1)
-                   "expected `}` closing the lambda body"))
+        let colon_next =
+          p.idx + 1 < Array.length p.toks
+          && (match p.toks.(p.idx + 1).tok with TColon -> true | _ -> false)
+        in
+        if colon_next then begin
+          ignore (ptake p);
+          ignore (ptake p);
+          let name =
+            match name_t.tok with
+            | TIdent name -> name
+            | _ -> assert false
+          in
+          let value = parse_expr p in
+          stmts :=
+            (SBind (name, value, tok_span name_t), tok_span name_t) :: !stmts;
+          after_unit ()
+        end
+        else begin
+          (* the final expression unit — a full expression, head included *)
+          let value = parse_expr p in
+          let span =
+            match value with
+            | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
+            | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, _, sp)
+            | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
+            | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+            | ECall (_, _, sp) -> sp
+          in
+          final := Some (value, span);
+          (match ppeek p with
+           | Some TRbrace -> ignore (ptake p)
+           | Some _ ->
+               pfail (tok_span (Option.get (pcurrent p)))
+                 "expected `}` after the lambda's final expression"
+           | None ->
+               pfail (point_span ~line:1 ~col:1)
+                 "expected `}` closing the lambda body")
+        end
     | Some _ ->
         (* a non-name final expression (1b, 0b, a comparison, …) *)
         let value = parse_expr p in
