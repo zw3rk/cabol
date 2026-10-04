@@ -1,0 +1,53 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-legacy-phase-measurement-review",
+  "date": "2026-10-04",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "sourcePin": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-measurement-review-20261004",
+  "branch": "midnight/legacy-phase-measurement-review-20261004",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json"
+  ],
+  "scope": "Independent factual review of actual public wholecompiler tiny off/on characterization and complete largelegacy inclusiveelapsedmeasurement. Source-only investigation of the unmeasuredcommand remainder and smallest next diagnostic instrument if needed. No performance optimization or cause inference from call counts.",
+  "readAllowlist": [
+    "CLAUDE.md",
+    "src/cabol.ml",
+    "src/midnight/backend.ml",
+    "src/midnight/phase_timings.ml",
+    "src/midnight/phase_timings.mli",
+    "src/midnight/midnight_js_package.ml",
+    "src/common/sha256.ml",
+    "scripts/test/midnight_product_acceptance.py",
+    "examples/midnight/r7_dyn_if_defer.cabol",
+    "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-characterization-qualification.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-legacy-phase-measurement.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-characterization-off.stdout",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-characterization-off.stderr",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-characterization-on.stdout",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-characterization-on.stderr",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-legacy-measurement.stdout",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-legacy-measurement.stderr",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-TIMERS-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SOURCE-MERGE-AND-PHASE-GLUE-1.json",
+    "lode/midnight-product-work-orders/H-combined-legacy-phase-characterization.json"
+  ],
+  "requirements": [
+    "Recompute56fixedrows, repeated12artifactparse andtwoexecutorsha invocations, hashes of archivedsource stdout/stderr and33artifact numeric totals. Characterization35allbyteidentical andstdout/nontimingstderr/status1 preserved, off0/on56. Preserve originalparserattempt failure and unknownfirstonexit.",
+    "Recompute coarse disjointinclusivephase split244.058078compileir,130.929882render,48.183306proofindex,26.590583manifest,0.857718package,289.912389command and45.841465unmeasuredremainder; do notdoublecount parents/children.",
+    "Verify measured .ok means returnedbody nottrust/proof success. Exit1expectedfailclosed, no actual21guard or SDK/native/livequalification. Confirmownedgroupabsentauthorrecord; reviewerdoesnotsignal/executeanything.",
+    "Read exact source to identify possible unwrappedsummary/defaultargument/CLI boundaries but label all sourceonly possibilities unmeasured. Propose smallest committed defaultoff instrumentation with pairedchecks before any optimization. No crypto rewrite, auditartifact omission,512fuel changes,deadline/gate relaxation.",
+    "Record measurementlimits: nonmonotonic instrument, commandwrapperoverhead, noCPU/allocation, no comparison with earlier7min different source/host/cache state."
+  ],
+  "restrictions": [
+    "Read-only exceptnewJSONreviewcommit; no test/build/compiler/profiler/runtime/SDK/wallet/service/network execution, source/test changes or nestedagents.",
+    "No broad archivedcapture search, privateprofiles/seeds/native stderr/rawwalletcaptures/cachecontent or large outsideoutput reads/hashes/copies. The allowlisted compiler stdout/stderr are explicitly public fixedfixture offline logs, not nativewalletstderr.",
+    "No optimization/hypothesisfromcallcount/sourcearithmetic, no unrelatedsignals,push,or originalworktree edit."
+  ]
+}

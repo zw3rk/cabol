@@ -797,11 +797,11 @@
     "fiveMinuteThreshold": 40,
     "latestFiveMinuteLoad": 28.7421875,
     "heavyRunning": true,
-    "nextHeavy": "None until actual legacy phase measurement terminal; no concurrent native/source/live gate.",
+    "nextHeavy": "None until unchanged900s full21-sourceguard terminal; review/design may continue read-only.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals.",
     "latestObservationUtc": "2026-10-04T00:16:51.501455+00:00",
-    "ownedSession": 91704,
-    "ownedGroup": 78687
+    "ownedSession": 60507,
+    "ownedGroup": 5538
   },
   "newCapturedIntegration": {
     "status": "native-installed-offline-sdk-replay-devnet-qualified",
@@ -2154,5 +2154,20 @@
     "allArtifactsStdoutDiagnosticsIdentical": true,
     "ownedGroupsAbsent": true,
     "scope": "Wholecompiler small public offline frozen legacy route only, both expected failclosed. No timing-speed comparison or proof success."
+  },
+  "legacyFirstActualPhaseMeasurement": {
+    "status": "completed-failclosed",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-legacy-phase-measurement.json",
+    "sha256": "b460dfbfed6dca63affde956839963ffb1d85313efca284125250149d7d85245",
+    "sourcePin": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+    "commandSeconds": 289.912389,
+    "compileSeconds": 244.070924,
+    "renderSeconds": 130.929882,
+    "proofIndexSeconds": 48.183306,
+    "packageSeconds": 0.857718,
+    "commandRemainderSeconds": 45.84146500000003,
+    "ownedGroupAbsent": true,
+    "reviewWorkOrder": "lode/midnight-product-work-orders/H-legacy-phase-measurement-review.json",
+    "scope": "Singleelapsedmeasurement only; no CPU/cause/improvement/new21guard qualification."
   }
 }
