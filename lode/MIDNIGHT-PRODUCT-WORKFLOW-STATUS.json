@@ -1851,5 +1851,26 @@
     "startedProcess": false,
     "createdLog": false,
     "qualification": "Admission hold only; no Dune/keygen/test/runtime/wallet started, not a failedtest orpass. Retry after fresh below40 admission; no unrelatedprocesssignals."
+  },
+  "approvedCorrectionsIntegrationReview": {
+    "status": "independent-static-ACCEPT",
+    "reviewedHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-APPROVED-CORRECTIONS-INTEGRATION-1.json",
+    "sha256": "d0b68a23bdd6fa8a04c64e6119729e8025ac0026d3deacdd18f4af95bd7555d0",
+    "reviewCommit": "80422edd409023727ef42fe604ee715587a0361f",
+    "scope": "Exact approved patches, frozen source/helper bytes and Make preservation only; no runtime gates. Reviewer recorded accidental broad archived-capture search; no private profiles/seeds/native stderr/cache reads or copied capture data."
+  },
+  "freshOriginalCapture": {
+    "head": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "prior": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "committedChangedPaths": 198,
+    "srcChangedPaths": 83,
+    "controllerOverlaps": [
+      "test/adabasic/dune"
+    ],
+    "trackedDirtyCount": 18,
+    "untrackedEntryCount": 26,
+    "originalUntouched": true,
+    "scope": "Read-only snapshot. Isolated exact committed-source merge preparation underway. New compiler identity requires fresh native/source/install/proof gates before current-target qualification."
   }
 }
