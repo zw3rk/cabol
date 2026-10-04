@@ -2579,8 +2579,9 @@
     }
   },
   "finalDevnetExecution": {
-    "status": "prepared-static-actual-review-pending",
+    "status": "released-not-started",
     "grant": "lode/midnight-product-work-orders/H-final-devnet-execution.json",
-    "scope": "Existinglocaldevnet42step workflow only/current1bg/fresh matchingoffline/replay; no mainnet/preprod."
+    "scope": "Existinglocaldevnet42step workflow only/current1bg/fresh matchingoffline/replay; no mainnet/preprod.",
+    "staticIndependentReview": "gpt-6-astra xhigh native/offlineactualreviewer ACCEPT controls"
   }
 }
