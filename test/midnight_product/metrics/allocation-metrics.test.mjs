@@ -306,3 +306,86 @@ test('setup latency consumes the fixed origin window instead of shifting it', as
   assert.equal(a.startRequestMs, 10000); assert.equal(a.stopRequestMs, 30000);
   assert.equal(qualify(a, facts(), rows()).qualified, 1);
 });
+
+// Separate cancellation harness leaves the original fifteen tests unchanged.
+// Failed cancellation can either remove its timer before throwing, or leave it
+// pending. Both outcomes must retain the observer fault; the latter must retain
+// ownership until a later successful cancellation or the bounded timer fires.
+function cancellationHarness(failPhase = null, removeBeforeThrow = false) {
+  let time = 0, next = 1, activePhase = null, injected = false;
+  let disconnected = 0, closed = 0, failedId;
+  const pending = new Map(), cancellations = new Map(), callbacks = {}, writes = [];
+  const observer = observe({ enabled: true, registry, baseOriginOffsetMs: 200,
+    now: () => time,
+    setTimeout(fn, delay) { const id = next++; pending.set(id, { fn, at: time + delay }); return id; },
+    clearTimeout(id) {
+      cancellations.set(id, (cancellations.get(id) ?? 0) + 1);
+      if (!injected && activePhase === failPhase && failPhase !== null) {
+        injected = true; failedId = id;
+        if (removeBeforeThrow) pending.delete(id);
+        throw Error(SECRET);
+      }
+      pending.delete(id);
+    },
+    sessionFactory: () => ({ connect() {}, disconnect() { disconnected++; },
+      post(method, params, callback) {
+        const phase = method.split('.')[1]; callbacks[phase] = callback;
+        activePhase = phase;
+        callback(null, phase === 'stopSampling' ? { profile: profile() } : {});
+        activePhase = null;
+      },
+    }),
+    sink: { write(value) { writes.push(clone(value)); }, close() { closed++; } },
+  });
+  async function advance(target) {
+    while (true) {
+      const due = [...pending].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at || a[0] - b[0]);
+      if (!due.length) break;
+      const [id, timer] = due[0]; pending.delete(id); time = timer.at;
+      timer.fn(); await flush();
+    }
+    time = target; await flush();
+  }
+  return { observer, advance, callbacks, writes, pending,
+    counts: () => ({ disconnected, closed }),
+    cancellationAttempts: () => cancellations.get(failedId) ?? 0,
+  };
+}
+
+test('successful watchdog cancellation remains a qualified, bounded control', async () => {
+  const h = cancellationHarness(); await h.advance(30000);
+  const a = await h.observer.done;
+  assert.equal(a.errorCode, 0); assert.equal(a.profileComplete, 1);
+  assert.equal(qualify(a, facts(), rows()).qualified, 1);
+  assert.equal(h.pending.size, 0);
+  h.observer.settle(); h.observer.settle();
+  assert.deepEqual(h.counts(), { disconnected: 1, closed: 1 });
+  assert.equal(h.writes.length, 2);
+});
+
+for (const phase of ['enable', 'startSampling', 'stopSampling']) {
+  test(`${phase} cancellation fault survives successful reduction and later cleanup`, async () => {
+    for (const removeBeforeThrow of [false, true]) {
+      const h = cancellationHarness(phase, removeBeforeThrow);
+      await h.advance(30000);
+      const a = await h.observer.done;
+      assert.equal(a.profileComplete, 1);
+      assert.equal(a.sessionClosed, 1);
+      assert.equal(a.errorCode, 8);
+      assert.equal(h.writes[1].errorCode, 8);
+      assert.equal(qualify(a, facts(), rows()).qualified, 0);
+      assert.equal(h.pending.size, 0);
+      // Stop's failed watchdog is still pending at close, so the owner must
+      // retain its ID and retry, even when cancellation threw after removal.
+      if (phase === 'stopSampling') assert.ok(h.cancellationAttempts() >= 2);
+      h.observer.settle(); h.observer.settle();
+      const lateResponse = new Proxy({}, { ownKeys() { throw Error(SECRET); } });
+      h.callbacks[phase](null, lateResponse);
+      await h.advance(40000);
+      assert.deepEqual(h.counts(), { disconnected: 1, closed: 1 });
+      assert.equal(h.writes.length, 2);
+      assert.equal(h.pending.size, 0);
+      assert.ok(!JSON.stringify(h.writes).includes(SECRET));
+    }
+  });
+}

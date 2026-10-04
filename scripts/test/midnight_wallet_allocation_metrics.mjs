@@ -256,9 +256,10 @@ export function createAllocationObserver(options = {}) {
   const done = new Promise(resolve => { resolveDone = resolve; });
   const fault = code => { if (row.errorCode === 0) row.errorCode = code; };
   function clear(id) {
-    if (id === undefined) return;
-    timers.delete(id);
-    try { cancel(id); } catch { fault(8); }
+    if (id === undefined || !timers.has(id)) return;
+    // A throwing cancel leaves ownership uncertain. Keep the ID for bounded
+    // cleanup retry or its eventual one-shot callback; never erase the fault.
+    try { cancel(id); timers.delete(id); } catch { fault(8); }
   }
   function timer(callback, delay) {
     const id = schedule(() => { timers.delete(id); callback(); }, delay);
@@ -361,7 +362,9 @@ export function createAllocationObserver(options = {}) {
         const timing = { startRequestMs: row.startRequestMs, startAckMs: row.startAckMs,
           stopRequestMs: row.stopRequestMs, stopResponseMs: row.stopResponseMs,
           baseOriginOffsetMs: row.baseOriginOffsetMs, reductionMs: reductionEnd - row.stopResponseMs };
-        row = { ...reduced, ...timing };
+        // Reduction replaces numeric profile fields, never an earlier observer
+        // fault (for example, a watchdog cancellation that threw).
+        row = { ...reduced, ...timing, errorCode: row.errorCode || reduced.errorCode };
         reduced = null;
         // Leave the response callback stack before any numeric sink write.
         Promise.resolve().then(() => close());

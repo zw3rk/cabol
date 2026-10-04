@@ -3,7 +3,7 @@
   "version": 1,
   "date": "2026-10-04",
   "task": "H-wallet-allocation-instrument-mock",
-  "decision": "MOCK_GATE_PASSED_PENDING_INDEPENDENT_IMPLEMENTATION_REVIEW",
+  "decision": "AM1_CORRECTION_COMMITTED_PENDING_REGRESSION_GATE_AND_REVIEW",
   "author": {
     "agent": "/root/implement_wallet_allocation_mock",
     "requestedProvider": "gpt-6-astra",
@@ -75,7 +75,7 @@
     ],
     "testStatus": "The single authorized new-file synthetic gate passed. No other test, build, runtime, inspector or wallet operation ran.",
     "staticInspection": "Reviewed only allowlisted public work-order/design/helper content and the new files. git diff --check --no-index /dev/null on the new helper printed no whitespace diagnostic and returned 1 because the files differ; this is not a test pass. git diff --cached --check passed before the implementation commit.",
-    "independentReview": "Pending. This author grants no ACCEPT verdict.",
+    "independentReview": "Fresh review 116afa3cfa3a2762f0f91c0c0e675477850b7d71 requested AM-1 correction. Independent rereview remains pending.",
     "independentDesignReview": "Parent reported separate design ACCEPT at d985b282; this task does not independently attest or replace that review."
   },
   "deferred": [
@@ -100,5 +100,18 @@
     "walletReadinessEstablished": false,
     "pushed": false
   },
-  "implementationCommitBeforeGate": "b078da3e0"
+  "implementationCommitBeforeGate": "b078da3e0",
+  "am1Revision": {
+    "reviewCommit": "116afa3cfa3a2762f0f91c0c0e675477850b7d71",
+    "finding": "Successful reduction erased prior watchdog cancellation errorCode 8; timer ownership was removed before cancellation succeeded.",
+    "correction": "Preserve prior row.errorCode when installing reduced profile fields. Delete owned timer IDs only after cancellation succeeds; retained IDs remain eligible for bounded close/publication cleanup attempts or one-shot expiry.",
+    "tests": "Append one successful cancellation control and three enable/start/stop watchdog failure tests, each covering throw-before-removal and throw-after-removal. Prior 15-test file preserved byte-for-byte as prefix.",
+    "guards": "Require fixed errorCode 8 in done and emitted aggregate, false qualification despite valid profile/facts, retry ownership for stop watchdog, bounded/idempotent close, no raw diagnostic and ignored late response.",
+    "testStatus": "No revision tests executed. Waiting for explicit controller serial grant after source-timer gate; request red baseline and corrected green single-file runs.",
+    "implementationBeforeTesting": true,
+    "existingCommitsPreserved": [
+      "b078da3e0",
+      "8a54cda86"
+    ]
+  }
 }
