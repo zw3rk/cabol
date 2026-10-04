@@ -89,6 +89,10 @@ type binding_kind =
   | Parameter
   | Dim
   | Let
+  (* Lane M-A: the [COMPUTE name AS Type = expr] statement. Distinct from
+     [Let] so the lowering plans can tell the new COMPUTE form from legacy
+     [LET] spellings at the Core level (round-2 review finding N1). *)
+  | Compute
   | Const
   | Loop_variable
 
@@ -120,6 +124,10 @@ type unary_operator =
 type binary_operator =
   | Multiply
   | Divide
+  | Mod
+      (** Lane M-A: integer remainder, sign of the divisor (UPLC modInteger /
+          Haskell [mod]). Pairs with [Divide]'s floor semantics so
+          [a = b * (a / b) + (a MOD b)] holds for every b <> 0. *)
   | Add
   | Subtract
   | Equal

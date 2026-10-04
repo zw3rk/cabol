@@ -7054,6 +7054,7 @@ let a3a_binding_kind_shape = function
   | Basic_core.Parameter -> "PARAMETER"
   | Basic_core.Dim -> "DIM"
   | Basic_core.Let -> "LET"
+  | Basic_core.Compute -> "COMPUTE"
   | Basic_core.Const -> "CONST"
   | Basic_core.Loop_variable -> "LOOP_VARIABLE"
 

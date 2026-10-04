@@ -30,6 +30,14 @@ let rec collect_items declared = function
 
 and collect_statement declared = function
   | Require _ | Accept | Reject _ | Assign _ -> Ok declared
+  (* Lane M-A: COMPUTE declares its name for the rest of the block (a
+     duplicate name is the same duplicate-declaration defect as DIM). *)
+  | Compute (name, _, _) ->
+      let key = String.lowercase_ascii name.spelling in
+      if String_map.mem key declared then
+        error_at name.span duplicate_declaration
+          (Printf.sprintf "duplicate declaration %S" name.spelling)
+      else Ok (String_map.add key () declared)
   | Sum_into (_, name) ->
       if String_map.mem (String.lowercase_ascii name.spelling) declared then Ok declared
       else error_at name.span undefined_identifier
@@ -87,6 +95,7 @@ and validate_statement declared = function
   | Require expression -> validate_expr declared expression
   | Accept | Reject _ -> Ok ()
   | Assign (_, expression) -> validate_expr declared expression
+  | Compute (_, _, expression) -> validate_expr declared expression
   | Sum_into (expression, _) -> validate_expr declared expression
   | For_each (name, iterable, body) ->
       (match validate_expr declared iterable with

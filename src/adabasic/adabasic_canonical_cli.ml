@@ -704,11 +704,305 @@ let compile_parameterized_structural ~output_file ~filename ~source
   | Ok outcome -> outcome
   | Error message -> backend_error_outcome message
 
+(* ======================================================================== *)
+(* Gap-closure 2026-10-03 lane M-A: parameterized integer arithmetic.        *)
+(*                                                                          *)
+(* A Spending validator with at least one [PARAMETER x AS INT], whose body  *)
+(* is COMPUTE binds + comparison REQUIRE legs + a terminal ACCEPT, lowers   *)
+(* here as a real on-chain arithmetic program: the parameters are the       *)
+(* leading UPLC lambdas (the established parameterized convention), every   *)
+(* COMPUTE/operand is computed at UPLC runtime with multiplyInteger / the   *)
+(* division-family builtins, and every division or modulo by zero rejects   *)
+(* through an explicit located error term — never a default value.          *)
+(*                                                                          *)
+(* Sign semantics (fixed and tested): [a * b] is multiplyInteger; [a / b]   *)
+(* is FLOOR division (divideInteger, Haskell [div] — rounds toward -∞;      *)
+(* see the basic_eval.ml UPLC DivideInteger audit); [a MOD b] is modInteger *)
+(* (Haskell [mod] — remainder with the sign of the divisor), so             *)
+(* [a = b * (a / b) + (a MOD b)] holds for every b <> 0. The CPS substrate  *)
+(* exposes [/] as quotientInteger (truncating, DEF-A-01 D-1(a) for COBOL),  *)
+(* so the floor quotient is derived exactly:                                *)
+(*    a / b  =  (a - (a MOD b)) quotientInteger b                           *)
+(* [a - (a MOD b)] is an exact multiple of [b], so the truncating quotient  *)
+(* is exact there for every sign combination and equals the floor quotient. *)
+(* ======================================================================== *)
+
+module Cps = Cabol_cps.Cps_ast
+
+let arith_div_zero_message operator (span : Syntax.span) =
+  Printf.sprintf "AdaBasic integer %s by zero at %s:%d:%d" operator
+    span.Syntax.start.filename span.Syntax.start.line span.Syntax.start.column
+
+let rec strip_parens (expression : Core.expr) =
+  match expression.node with
+  | Core.Parenthesized inner -> strip_parens inner
+  | _ -> expression
+
+let rec is_arith_expression (expression : Core.expr) =
+  match (strip_parens expression).node with
+  | Core.Int _ | Core.Name _ -> true
+  | Core.Unary ((Core.Negate | Core.Positive), inner) ->
+      is_arith_expression inner
+  | Core.Binary
+      ((Multiply | Divide | Mod | Add | Subtract), left, right) ->
+      is_arith_expression left && is_arith_expression right
+  | _ -> false
+
+let is_arith_comparison operator =
+  match operator with
+  | Core.Less | Core.Less_equal | Core.Greater | Core.Greater_equal
+  | Core.Equal | Core.Not_equal ->
+      true
+  | Multiply | Divide | Mod | Add | Subtract | And | Or ->
+      false
+
+(* Recognize the lane-M-A parameterized arithmetic shape: parameters all
+   Integer (at least one), body = AT LEAST ONE COMPUTE bind plus comparison
+   REQUIRE legs in any order, terminal ACCEPT, no CONTEXT. Anything else is
+   [None] and falls through to the existing routes unchanged. The >=1-bind
+   requirement is the additive-only guard: a zero-bind walk would also
+   capture pre-existing programs that use no new form — an accept-only body
+   would lose the legacy route's purpose guard, and a comparison-only body
+   would stop being the ABAS-E2401 it always was. Round-2 review N1: the
+   bind kind required here is [Compute] — set only by the COMPUTE
+   elaboration arm — NOT the generic [Let], which a legacy [LET x = expr]
+   statement also elaborates to (a pure-LET arithmetic body must keep its
+   ABAS-E2401, pinned by the P3 test). *)
+let parameterized_arithmetic_plan (validator : Core.validator) :
+    Core.binding list option =
+  match validator.parameters with
+  | [] -> None
+  | parameters when List.for_all (is_parameter Core.Integer) parameters -> (
+      let rec walk saw_compute = function
+        | [] -> false
+        | [ { Core.node = Core.Accept; _ } ] -> saw_compute
+        | { Core.node = Core.Bind (binding, value); _ } :: rest
+          when binding.Core.kind = Core.Compute
+               && binding.Core.typ = Core.Integer
+               && is_arith_expression value ->
+            walk true rest
+        | { Core.node = Core.Require { Core.node = Core.Binary (op, l, r); _ }; _ }
+          :: rest
+          when is_arith_comparison op
+               && is_arith_expression l
+               && is_arith_expression r ->
+            walk saw_compute rest
+        | _ -> false
+      in
+      if walk false validator.body then Some parameters else None)
+  | _ -> None
+
+(* Lower one checked arithmetic expression to CPS. [k] receives a VALUE term
+   (a literal or a variable); non-leaf nodes bind their result with a fresh
+   [letcont] first, so primop arguments are always values. [fresh] supplies
+   unique generated names; [use] registers a source-located operand use. *)
+let rec lower_arith ~(fresh : string -> string)
+    ~(use : string -> string -> Syntax.span -> string)
+    env (expression : Core.expr)
+    (k : Cps.term -> Cps.term) : Cps.term =
+  let stripped = strip_parens expression in
+  let sp = Runtime.builder_span stripped.span in
+  let bound_var binding =
+    match
+      List.find_opt
+        (fun (candidate, _) -> same_binding candidate binding)
+        env
+    with
+    | Some (_, var) -> var
+    | None -> invalid_arg "lane M-A: arithmetic name lost its binding"
+  in
+  let binary primop left right =
+    lower_arith ~fresh ~use env left (fun left_value ->
+        lower_arith ~fresh ~use env right (fun right_value ->
+            let k_op = fresh "op" in
+            let result = fresh "v" in
+            Builder.letcont sp k_op [ result ]
+              (k (Builder.var sp result))
+              (Builder.prim sp primop [ left_value; right_value ] k_op)))
+  in
+  match stripped.node with
+  | Core.Int value -> k (Builder.integer sp value)
+  | Core.Name binding ->
+      k (Builder.var sp (use "arith" (bound_var binding) stripped.span))
+  | Core.Unary (Core.Positive, inner) -> lower_arith ~fresh ~use env inner k
+  | Core.Unary (Core.Negate, inner) ->
+      lower_arith ~fresh ~use env inner (fun value ->
+          let k_neg = fresh "neg" in
+          let result = fresh "negv" in
+          Builder.letcont sp k_neg [ result ]
+            (k (Builder.var sp result))
+            (Builder.prim sp Cps.PSub
+               [ Builder.integer sp Z.zero; value ] k_neg))
+  | Core.Binary (Core.Add, l, r) -> binary Cps.PAdd l r
+  | Core.Binary (Core.Subtract, l, r) -> binary Cps.PSub l r
+  | Core.Binary (Core.Multiply, l, r) -> binary Cps.PMul l r
+  | Core.Binary (Core.Mod, l, r) ->
+      (* modInteger directly; the explicit zero check below fail-closes. *)
+      lower_zero_checked ~fresh ~use env "MOD" l r k
+        (fun left_value right_value k_result ->
+           Builder.prim sp Cps.PMod [ left_value; right_value ] k_result)
+  | Core.Binary (Core.Divide, l, r) ->
+      (* Floor division derived from the truncating pieces (see the module
+         header): (a - a MOD b) quotientInteger b. *)
+      lower_zero_checked ~fresh ~use env "DIV" l r k
+        (fun left_value right_value k_result ->
+           let k_mod = fresh "fmod" in
+           let m = fresh "m" in
+           let k_num = fresh "num" in
+           let n = fresh "n" in
+           Builder.letcont sp k_mod [ m ]
+             (Builder.letcont sp k_num [ n ]
+                (Builder.prim sp Cps.PDiv
+                   [ Builder.var sp n; right_value ] k_result)
+                (Builder.prim sp Cps.PSub
+                   [ left_value; Builder.var sp m ] k_num))
+             (Builder.prim sp Cps.PMod [ left_value; right_value ] k_mod))
+  | _ -> invalid_arg "lane M-A: unsupported arithmetic node"
+
+(* [a / 0] and [a MOD 0] reject with a located error term before any
+   division-family builtin runs. The check-time pass (ABAS-E2278) catches
+   literal-zero divisors; this is the runtime mirror for dynamic divisors. *)
+and lower_zero_checked
+    ~(fresh : string -> string)
+    ~(use : string -> string -> Syntax.span -> string)
+    env operator left right
+    (k : Cps.term -> Cps.term)
+    (mk : Cps.term -> Cps.term -> Cps.cont -> Cps.term) : Cps.term =
+  let divisor_span = (strip_parens right).span in
+  let sp = Runtime.builder_span divisor_span in
+  lower_arith ~fresh ~use env left (fun left_value ->
+      lower_arith ~fresh ~use env right (fun right_value ->
+          let k_zero = fresh "zero" in
+          let k_result = fresh "res" in
+          let result = fresh "v" in
+          Builder.letcont sp k_zero [ "is_zero" ]
+            (Builder.if_ sp (Builder.var sp "is_zero")
+               (Builder.error sp (arith_div_zero_message operator divisor_span))
+               (Builder.letcont sp k_result [ result ]
+                  (k (Builder.var sp result))
+                  (mk left_value right_value k_result)))
+            (Builder.prim sp Cps.PEq
+               [ right_value; Builder.integer sp Z.zero ] k_zero)))
+
+(* One comparison REQUIRE leg over computed integer values: reject through
+   the located error term when the comparison fails, continue to [success]
+   when it holds. *)
+let lower_arith_comparison ~fresh ~use env comparison left right ~success span
+    =
+  let sp = Runtime.builder_span span in
+  let reject = "AdaBasic arithmetic REQUIRE failed" in
+  lower_arith ~fresh ~use env left (fun left_value ->
+      lower_arith ~fresh ~use env right (fun right_value ->
+          let k_cmp = fresh "cmp" in
+          let ok = fresh "ok" in
+          let held, failed =
+            match comparison with
+            | Core.Not_equal -> (Builder.error sp reject, success)
+            | _ -> (success, Builder.error sp reject)
+          in
+          Builder.letcont sp k_cmp [ ok ]
+            (Builder.if_ sp (Builder.var sp ok) held failed)
+            ((match comparison with
+              | Core.Less -> Builder.prim sp Cps.PLt [ left_value; right_value ]
+              | Core.Less_equal ->
+                  Builder.prim sp Cps.PLte [ left_value; right_value ]
+              | Core.Greater -> Builder.prim sp Cps.PLt [ right_value; left_value ]
+              | Core.Greater_equal ->
+                  Builder.prim sp Cps.PLte [ right_value; left_value ]
+              | Core.Equal -> Builder.prim sp Cps.PEq [ left_value; right_value ]
+              | Core.Not_equal ->
+                  Builder.prim sp Cps.PEq [ left_value; right_value ]
+              | Multiply | Divide | Mod | Add | Subtract | And | Or ->
+                  invalid_arg "lane M-A: comparison recognition changed")
+               k_cmp)))
+
+let compile_parameterized_arithmetic ~output_file ~filename ~source
+    (contract : Core.contract) (validator : Core.validator)
+    (parameters : Core.binding list) : Compile.compile_outcome =
+  let e2401 () = e2401_outcome ~span:validator.span in
+  try
+    let counter = ref 0 in
+    let fresh label =
+      incr counter;
+      Printf.sprintf "ma_%s_%d" label !counter
+    in
+    let operands = ref [] in
+    let computed_bindings = ref [] in
+    let use role name span =
+      incr counter;
+      let use_name =
+        Printf.sprintf "$adabasic-arith:%d:%s:%s" !counter name role in
+      operands :=
+        { Runtime.Cps_spans.use_name; binding_name = name;
+          origin = Runtime.Cps_spans.loc_of_span span }
+        :: !operands;
+      use_name
+    in
+    let parameter_vars = List.mapi (fun i _ -> parameter_var i) parameters in
+    let rec walk env statements =
+      match statements with
+      | [ { Core.node = Core.Accept; span; _ } ] ->
+          let sp = Runtime.builder_span span in
+          Builder.halt sp (Builder.unit sp)
+      | { Core.node = Core.Bind (binding, value); span; _ } :: rest ->
+          let var = Printf.sprintf "adabasic_computed_%d" (List.length env) in
+          computed_bindings := (var, binding.Core.span) :: !computed_bindings;
+          let sp = Runtime.builder_span span in
+          lower_arith ~fresh ~use env value (fun value_term ->
+              let k_bind = fresh "bind" in
+              Builder.letcont sp k_bind [ var ]
+                (walk ((binding, var) :: env) rest)
+                (Builder.cont_app sp k_bind [ value_term ]))
+      | { Core.node = Core.Require { Core.node = Core.Binary (op, l, r); span; _ }; _ }
+        :: rest when is_arith_comparison op ->
+          lower_arith_comparison ~fresh ~use env op l r
+            ~success:(walk env rest) span
+      | _ -> invalid_arg "lane M-A: statement shape changed after recognition"
+    in
+    let env = List.combine parameters parameter_vars in
+    let body = walk env validator.body in
+    let explicit =
+      { (Runtime.Cps_spans.empty_locs ~output_file) with
+        Input.loc_map =
+          List.map2
+            (fun name (binding : Core.binding) ->
+              (name, Runtime.backend_loc binding.span))
+            parameter_vars parameters
+          @ List.map
+              (fun (name, span) -> (name, Runtime.backend_loc span))
+              !computed_bindings }
+    in
+    let program =
+      Builder.program ~name:contract.name
+        ~params:(parameter_vars @ [ "ctx" ]) ~body ()
+    in
+    let program, locs =
+      Runtime.Cps_spans.attach_program ~operands:!operands ~explicit
+        ~filename ~source program
+    in
+    let input =
+      { Input.program;
+        source_files = [ { path = filename; content = Some source } ];
+        field_strategy = Input.No_fields;
+        language_id = "adabasic";
+        language_version = "adabasic-parameterized-arithmetic";
+        purpose = None;
+        source_map_locs = Some locs }
+    in
+    Compile.compile_from_cps
+      (backend_config ~version:"adabasic-parameterized-arithmetic"
+         ~residual_mode:Artifacts.Residual)
+      input
+  with
+  | Invalid_argument _ -> e2401 ()
+
 (** Structural non-CONTEXT lowerer: [ACCEPT] (Spending-gated), or one
     signer/validity REQUIRE then ACCEPT. Unsupported shapes are ABAS-E2401.
     Non-Spending declarations are ABAS-E2402 at the validator span. Out-of-range
     PosixTime literals are ABAS-E2403 at the literal span ([Z.fits_int] before
-    the sole [Z.to_int]). Supported route purpose remains Spending. *)
+    the sole [Z.to_int]). Supported route purpose remains Spending.
+    Lane M-A adds the parameterized arithmetic plan ahead of the legacy
+    structural shapes. *)
 let compile_structural_validator ~output_file ~filename source
     (contract : Core.contract) (validator : Core.validator) =
   let unsupported_at (statements : Core.statement list) =
@@ -726,6 +1020,11 @@ let compile_structural_validator ~output_file ~filename source
           compile_parameterized_structural ~output_file ~filename ~source
             contract validator plan
       | None -> (
+        match parameterized_arithmetic_plan validator with
+        | Some parameters ->
+            compile_parameterized_arithmetic ~output_file ~filename ~source
+              contract validator parameters
+        | None -> (
       match validator.body with
       | [ { Core.node = Core.Accept; span = accept_span; _ } ] -> (
           match
@@ -872,7 +1171,7 @@ let compile_structural_validator ~output_file ~filename source
              unsupported statement (e.g. REJECT), not the earlier REQUIRE. *)
           | Ok _, _, _ -> unsupported_at [ rest ]
           | Error _, _, _ -> unsupported_at [ require ])
-      | body -> unsupported_at body))
+      | body -> unsupported_at body)))
 
 module RSS = Residual_sc_surface
 

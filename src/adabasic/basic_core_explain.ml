@@ -34,6 +34,7 @@ let binding_type (binding : Basic_core.binding) = type_name binding.typ
 let binary_operator = function
   | Basic_core.Multiply -> "*"
   | Divide -> "/"
+  | Mod -> "MOD"
   | Add -> "+"
   | Subtract -> "-"
   | Equal -> "="
@@ -71,7 +72,7 @@ let precedence (node : Basic_core.expr_node) =
   | Transaction_outputs _ | Call _ | Field_projection _ | Parenthesized _ ->
       6
   | Unary _ -> 5
-  | Binary ((Multiply | Divide), _, _) -> 4
+  | Binary ((Multiply | Divide | Mod), _, _) -> 4
   | Binary ((Add | Subtract), _, _) -> 3
   | Binary
       ((Equal | Not_equal | Less | Less_equal | Greater | Greater_equal), _, _) ->
@@ -289,6 +290,7 @@ and render_statement ~level (statement : Basic_core.statement) =
          (Printf.sprintf "%s %s AS %s = %s"
             (match binding.kind with
              | Basic_core.Let -> "LET"
+             | Basic_core.Compute -> "COMPUTE"
              | Basic_core.Const -> "CONST"
              | Basic_core.Parameter -> "PARAMETER"
              | Basic_core.Dim -> "DIM"

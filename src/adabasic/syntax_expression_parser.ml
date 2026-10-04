@@ -26,6 +26,15 @@ let token_is_not (token : Syntax.token) =
   | Keyword Not -> true
   | _ -> false
 
+(* Lane M-A: MOD is a soft keyword. It is the modulo operator only when it
+   appears in multiplicative-operator position; anywhere else it stays an
+   ordinary identifier, so a program that already names a binding [MOD]
+   keeps parsing exactly as before. *)
+let token_is_mod (token : Syntax.token) =
+  match token.kind with
+  | Identifier spelling -> String.equal (String.uppercase_ascii spelling) "MOD"
+  | _ -> false
+
 let z_of_integer (token : Syntax.token) text =
   try Ok (Z.of_string text) with
   | Z.Overflow ->
@@ -53,7 +62,7 @@ let logical_operator_of_token (token : Syntax.token) =
 
 let comparison_operator = function
   | Equal | Not_equal | Less | Less_equal | Greater | Greater_equal -> true
-  | Multiply | Divide | Add | Subtract | And | Or -> false
+  | Multiply | Divide | Mod | Add | Subtract | And | Or -> false
 
 let rec parse_expression ~fallback (tokens : Syntax.token list) =
   parse_or ~fallback tokens
@@ -178,6 +187,15 @@ and parse_multiplicative ~fallback tokens =
               | Ok (right, after) ->
                   let expression =
                     make_expr (Binary (operator, left, right))
+                      { start = left.span.start; stop = right.span.stop }
+                  in
+                  loop expression after)
+         | _ when token_is_mod token ->
+             (match parse_unary ~fallback:(point_at_stop token.span) tail with
+              | Error error -> Error error
+              | Ok (right, after) ->
+                  let expression =
+                    make_expr (Binary (Mod, left, right))
                       { start = left.span.start; stop = right.span.stop }
                   in
                   loop expression after)

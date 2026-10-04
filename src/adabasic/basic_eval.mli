@@ -84,7 +84,9 @@ val second_assignment : string
 val immutable_assignment : string
 (* Division uses exactly Zarith [Z.fdiv] (floor) semantics, matching Plutus
    divideInteger (not [Z.div], which zarith >=1.13 truncates toward zero);
-   division by zero remains an explicit evaluator error. *)
+   MOD (lane M-A) is the paired Haskell [mod] — remainder with the sign of
+   the divisor, matching Plutus modInteger. Division or modulo by zero
+   remains an explicit evaluator error. *)
 val divide_by_zero : string
 val call_depth_exceeded : string
 val missing_terminal : string

@@ -34,3 +34,10 @@
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
    ounit2 adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe))
+
+; Gap-closure 2026-10-03 lane M-A: adabasic mul/div/mod arithmetic.
+(test
+ (name test_ma_arith_operators)
+ (modules test_ma_arith_operators)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.uplc zarith
+   ounit2 adabasic_test_support))
