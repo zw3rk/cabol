@@ -1872,5 +1872,25 @@
     "untrackedEntryCount": 26,
     "originalUntouched": true,
     "scope": "Read-only snapshot. Isolated exact committed-source merge preparation underway. New compiler identity requires fresh native/source/install/proof gates before current-target qualification."
+  },
+  "currentUnloweredGuard": {
+    "status": "inconclusive-timeout",
+    "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-unlowered-9f9-timeout-qualification.json",
+    "sha256": "9b0f24ec85c8a5f47e240beae7966a432848b423bf883957be6381623a1646b8",
+    "completedSourceInvocations": 14,
+    "expectedSourceInvocations": 21,
+    "controllerExitCode": 70,
+    "childExitCode": 124,
+    "seconds": 900.139,
+    "independentOwnedGroupAbsentAfterTerminal": true,
+    "next": "Default-off phase instrumentation then measured actualsingle-source split; no deadline/test weakenings."
+  },
+  "legacyEmissionPhaseInstrumentation": {
+    "status": "isolated-author-preparing-no-optimization",
+    "workOrder": "lode/midnight-product-work-orders/H-legacy-emission-phase-timers.json",
+    "agent": "/root/instrument_legacy_phase_timers",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-20261004",
+    "scope": "Defaultoffnumericelapsedstderrphases only, existingcrypto/lowering/output/readiness/tests/deadlines preserved. Freshreview+sourcebuild beforemeasurement."
   }
 }

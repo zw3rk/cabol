@@ -1,0 +1,28 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Resolve captured integration registration conflict without losing coverage",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-20261004",
+  "branch": "midnight/integration-refresh-third-20261004",
+  "controllerBase": "c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af",
+  "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+  "provider": "gpt-6-astra",
+  "reasoning": "high",
+  "acl": [
+    "test/adabasic/dune",
+    "test/adabasic/test_dune_registration_capture_merge.py",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third.json"
+  ],
+  "authority": "Controller-owned bounded transfer: resolve ONLY registration merge conflict in task worktree, preserving all protected stanzas and captured added IA stanza; exact committed source integration. No FE program source/test body changes.",
+  "required": [
+    "Retain every complete protected stanza fromc12 (including VA sequential action and RA). Add exact capturedOriginal test_ia_own_script_identity stanza once, retain associated comments, remove markers only. Verify no other captured/controller committed file changed beyond expected auto-merge.",
+    "NEW paired guards only: union inventory succeeds; omitted IA fails; lost protected registration fails. Existing24methods/assertions/76pins unchanged. Add meaningful complete-stanza identity for captured IA in new guard without altering old inventory.",
+    "Run RED/GREEN and existing registration guards only after root grants serial scheduling; preparation/source-only static work can continue. Keep30+5 bound, no builds/fullFEsuite/SDK/wallet/network/private data.",
+    "Commit resolved exactmerge/source guard then NEW provenance report with comparison counts, pins and actualsourcequalification requirements. Original tree untouched. Fresh independent nonauthorAstraxhigh review required before root integration."
+  ],
+  "additionalAcl": [
+    "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch"
+  ],
+  "existingTestBoundary": "Old24guardtestbytes/76pins unchanged. Two old exhaustive loops assume all currentstanzas are protected76; proposed77union exposes2failures. Prepare exact unapplied correction scope to protected76, preservingall assertions/mutation/deletion/duplicatecontrols; newguard coverswholeIA. Fresh proposal review then explicituserapproval required before apply/execution."
+}

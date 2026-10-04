@@ -30,7 +30,7 @@
       "target": "test-midnight-unlowered-guard",
       "expectedSourceInvocations": 21,
       "limit": "Source sweeps include intended negative exits, not21positivecompiles or9tests.",
-      "latestAttempt": "Exact approved script applied. Actual current-source21-source gate running at9f9, source/-j1/public environment with900+30 bound. No pass claim before terminal."
+      "latestAttempt": "Actual21-source correctedgate timedout900sat9f9 after14completedinvocations; nofullPASS. ControllercleanupPermissionError preserved; laterownedgroupabsentverified. Phaseinstrumentation then measuredfix, no deadline/testrelaxation."
     }
   ],
   "rules": [
