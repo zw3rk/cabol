@@ -1,0 +1,52 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-summary-digest-final-review",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "base": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-final-review-20261004",
+  "branch": "midnight/legacy-summary-digest-final-review-20261004",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-SUMMARY-DIGEST-TIMERS-2.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "src/cabol.ml",
+    "src/midnight/backend.ml",
+    "src/midnight/backend.mli",
+    "src/midnight/phase_timings.ml",
+    "src/midnight/phase_timings.mli",
+    "src/midnight/cli_summary.ml",
+    "src/common/sha256.ml",
+    "test/midnight_product/phase_cli/dune",
+    "test/midnight_product/phase_cli/test_legacy_phase_cli.py",
+    "test/midnight_product/timings/dune",
+    "test/midnight_product/timings/test_phase_timings.ml",
+    "scripts/test/midnight_ocaml_env.sh",
+    "scripts/test/midnight_product_acceptance.py",
+    "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers-result.json"
+  ],
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "additionalControllerReadAllowlist": [
+    "lode/midnight-product-work-orders/H-legacy-phase-cli-signal-ownership.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-SUMMARY-DIGEST-TIMERS-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json",
+    "Makefile"
+  ],
+  "sharedMakeGlueCommit": "73bd91da3",
+  "requirements": [
+    "Fresh reviewer never initial instrumentation author or signal correction author; actual selected dispatch Astra xhigh/forknone, no backend attestation invention. Review cf000e270+c85025702+fb14e86a0 relative c3292bb3f and exactly five added rootMake lines73bd91da3.",
+    "Inspect instrumentation-only fixed enum/output labels, defaultoff semantics, preserved summary/stat/read/close/catch/crypto branches. No optimization/schema/artifact/readiness/deadline/fuel or existingtest changes. Existing120s standalone remains separate; NEWsourceCLI600+10 target only.",
+    "Independently verify original LegacyPhaseCli class bytes preserved vs c850, six actualCLI modes/assertions and three NEW real synthetic lifecycle guards. SIGINT/SIGTERM deferral through Popen, kill/reap own child/groupabsence, handlerrestoration, escape unittest and exit130/143 without continuation. Explicit hardSIGKILL/Popen scheduling limits retained.",
+    "No tests/build/compiler/lifecycleprobe execution until explicit serial controller grant. Controller focused lifecycle/source600 gates still pending. Static first, request exact independent5-test actualCLI600+10 gate after controllerterminal andfresh5min<40.",
+    "Write only NEWreviewJSON verdict ACCEPT | REVISE | REJECT with evidence, commands/counts orpending exact. No source21/native/install/proof/live/performance/rootcause/readiness qualification."
+  ],
+  "restrictions": [
+    "No source/test/Make/Nix/fixture changes, existingassertion/budget corrections, installedSDK/privateprofile/seed/state/nativewalletstderr/rawcaptures/cache, network/wallet/prover/services, unrelatedsignals,nestedagents,fallbackorpush."
+  ]
+}
