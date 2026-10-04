@@ -476,6 +476,12 @@ test-unit: ## Fast unit layer: parser+validation suites (M60: test/unit holds no
 test-sha256: ## Run shared SHA-256 API tests
 	@dune exec test/test_sha256.exe
 
+.PHONY: test-digest-provider
+test-digest-provider: ## Check shared digests and Midnight file statuses in native and bytecode modes
+	@timeout --kill-after=30s 600 dune build --no-config --cache=disabled -j 1 test/midnight_product/digest_provider/test_digest_provider.exe test/midnight_product/digest_provider/test_digest_provider.bc
+	@timeout --kill-after=10s 120 _build/default/test/midnight_product/digest_provider/test_digest_provider.exe
+	@timeout --kill-after=10s 120 _build/default/test/midnight_product/digest_provider/test_digest_provider.bc
+
 test-backend: ## Run cabol.backend tests (Mock + compile_from_cps fixtures)
 	@echo "Running backend tests (test/backend)..."
 	@dune build @test/backend/runtest --force
