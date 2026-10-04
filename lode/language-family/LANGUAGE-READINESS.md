@@ -1,5 +1,15 @@
 # Language readiness matrix (living)
 
+> **GAP-CLOSURE 2026-10-03 goal CLOSED (2026-10-05, HEAD dc16389fb):** all
+> P0–P3 backlog items shipped or recorded-deferred across 41 lanes
+> (W1 9, W2 21, Q-R 5, W3 6); 770/770 boundary HOLD; 516 corpus rows
+> route-accepted. Close report:
+> [`gap-closure-2026-10-03/CLOSE-REPORT.md`](./gap-closure-2026-10-03/CLOSE-REPORT.md).
+> Open at close: 102 route residuals (first-error classes recorded),
+> cardalog lowering (CLOG-LOCKED-ROUTE), compile-gated sub-forms, karda
+> minting combinator (declined-with-record), H-3 conventions --apply
+> (user decision).
+
 > **Surface policy (2026-08-27):** Legacy grammars are **retired by product
 > decision**, not maintained as no-flag defaults. See
 > [`SURFACE-RETIREMENT-POLICY.md`](./SURFACE-RETIREMENT-POLICY.md) and
