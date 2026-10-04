@@ -204,7 +204,12 @@ let baseline_interfaces =
     (* I-L (gap-closure 2026-10-03) merged: the analyze_source fixture
        parameters, the reserved_registry/t fields, and the limitations
        record. *)
-    ("cardano_relations.mli", "236f6716ff91127862773c82e090187b");
+    (* XR (gap-closure 2026-10-03) merged: re-pinned for the rewarding
+       purpose boundary — the reward_pubkey_credential/reward_script_credential
+       views, the keyed withdrawal probes, the withdrawal_count view, the
+       stake_credential fixture type, the analyze_source fixture parameters,
+       and the new registry/t/limitations fields. *)
+    ("cardano_relations.mli", "9fe32197c1856822a9a9738abfabdb91");
     (* Gap-closure 2026-10-03 lane M-L: digests re-pinned for the integer
        mul/div/mod evaluation builtins — the arithmetic marker on the syntax
        and checked goal records, the planner arithmetic evidence + scheduler

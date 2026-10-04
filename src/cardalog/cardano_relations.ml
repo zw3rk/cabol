@@ -592,13 +592,14 @@ let expected_determinism = function
       Checked.Det
   | Tx_output_datum -> Checked.Nondet
   | Tx_output_datum_integer | Tx_output_datum_bytes -> Checked.Semidet
-  (* XR: the purpose head views and the keyed withdrawals probes hold at
-     most one row per context (one stake credential per REWARDING
-     ScriptInfo; the withdrawals map keys each credential at most once);
-     the count view is the det transaction-level probe. *)
+  (* XR: the purpose head views, the keyed withdrawals probes, and the
+     count view hold at most one row per context (one stake credential per
+     REWARDING ScriptInfo; the withdrawals map keys each credential at most
+     once). An absent fixture materializes zero rows for every view — the
+     policy fails closed, never a default credential, amount, or count. *)
   | Reward_pubkey_credential | Reward_script_credential -> Checked.Semidet
   | Tx_pubkey_withdrawal | Tx_script_withdrawal -> Checked.Semidet
-  | Withdrawal_count -> Checked.Det
+  | Withdrawal_count -> Checked.Semidet
 
 let validation_codes = function
   | Tx_signatory -> ("CLOG-E2503", "CLOG-E2504", "CLOG-E2505", "CLOG-E2506", "CLOG-E2507")
@@ -1977,7 +1978,7 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                 Ok
                   {
                     Planner.name = relation_name Withdrawal_count;
-                    determinism = Checked.Det;
+                    determinism = Checked.Semidet;
                     multiplicity = Checked.Set;
                     source_occurrence_count = Z.zero;
                     admitted_count = Z.zero;

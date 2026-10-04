@@ -36,8 +36,8 @@
     [tx_pubkey_withdrawal] / [tx_script_withdrawal] /
     [withdrawal_count] read the transaction's withdrawals view (the
     claimed lovelace keyed by the decoded stake credential payload, and
-    the transaction-level count; an absent withdrawals fixture
-    materializes zero rows — no default count). Stake-credential fixture
+    the transaction-level count; every view is semidet and an absent
+    withdrawals fixture materializes zero rows — no default count). Stake-credential fixture
     values canonicalize to their decoded 28-byte payload, so a quoted
     typed credential constant joins a context-derived credential bytewise.
     This module does not decode

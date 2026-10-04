@@ -97,6 +97,22 @@
        (modules test_validity_upper)
        (package cabol))
 
+; XR (gap-closure 2026-10-03): rewarding purpose boundary — the REWARDING
+; purpose-head credential views, the keyed withdrawals probes, the
+; transaction-level count view, fail-closed wrong-purpose/wrong-kind
+; accept/reject on concrete fixtures, and located diagnostics. The final
+; group runs the GEN-10 residual route: purpose(rewarding). gated against
+; concrete V3 ScriptContext data.
+(test
+       (name test_rewarding_boundary)
+       (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2
+         str zarith)
+       (modules test_rewarding_boundary)
+       (package cabol)
+       (action
+        (setenv OUNIT_RUNNER sequential
+         (run %{test}))))
+
 (test
        (name test_c4g_extensional)
        (libraries cabol.cardalog ounit2 str)
