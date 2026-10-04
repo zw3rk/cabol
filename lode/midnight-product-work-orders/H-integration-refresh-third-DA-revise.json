@@ -1,0 +1,24 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Preserve both captured DA and IA test registrations and strengthen new capture guard",
+  "base": "026671e678e2969bfc690e812aedf0df66209b68",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-20261004",
+  "branch": "midnight/integration-refresh-third-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "high",
+  "finding": "Independentreviewverifiedcapturedb5 addsDA andIA relativecommon678; a71dropsDA, new5guardssoundnessinsufficient. No accepted/finalintegration.",
+  "acl": [
+    "test/adabasic/dune",
+    "test/adabasic/test_dune_registration_capture_merge.py",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third-DA-revise.json"
+  ],
+  "required": [
+    "Add EXACT captured test_da_continuation_datum whole stanza/comment once alongsideIA, preserving protected76/VAaction/RA andeveryothercaptured/controller blob. Derivecapturedadditionalinventory by comparingbothinputDune complete stanzas, not conflicttext alone. Expectedunion78.",
+    "Strengthen the still-unintegrated NEW captureguard to cover both exact capturedstanzas+all76protected. Preserve all five intent/methodnames and negativecases; add pairedomittedDA,DAfieldmutations,changed/exact/quoted duplicates and entirecapturedadditioncompleteness. No weakening.",
+    "Existingthreeguardfiles/all24methods/76pins/testprogrambodies remainbyte-identical. Unappliedtwo selectionlineproposal remainsunapplied; ifunchangedstillvalidrecheckstaticscope for78union; nooldtestfix beforeexplicitapproval.",
+    "Preserve originalauthorreport/proposal/commit and newreview verbatim; NEWrevisionreport only. Commit narrowfix/newguard/report withpairedRED/GREEN afterrootschedulergrant freshbelow40/30+5. No builds/SDK/network/privatecapture/profile/seed/cache/native stderr/push.",
+    "FreshindependentnonauthorAstraxhighreview of correctedwholecapture + proposal beforeanyintegration/userapprovalpacket."
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Fresh captured-source registration merge and unapplied test proposal review",
+  "sourcePin": "026671e678e2969bfc690e812aedf0df66209b68",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-review-20261004",
+  "branch": "midnight/integration-refresh-third-review-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "xhigh",
+  "freshContext": true,
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-REFRESH-THIRD-1.json"
+  ],
+  "required": [
+    "Review exact mergeparents c12/b5, common678, soleoverlapDune. Verify preservation of all197capturednonoverlap+384controlleronly paths, all76oldstanzas/pins/VAaction/RA and exactnewIAstanzaonce; noFEprogram/testbodymodification.",
+    "Review new5pairedguards and unchanged24bytes. Oldsuiteactual22pass/2knownfail from77vs76/IAunprotectedoldloop. Scopeproposal onlyoldexhaustive selection tooriginalprotected76 whilepreservingall assertions/mutation/deletion/duplicatecontrols and NEWIA coverage. Validateproposal statically; do NOT apply or execute proposedoldtestcorrection beforeexplicituserapproval.",
+    "No source/native/proof/runtime qualification from priorwq/vi0 or actualauthorpureguards. Record new83src/198pathcaptured changes and requiredfreshgates, source identity."
+  ],
+  "rules": [
+    "READ-ONLY except NEWreport. No builds/SDK/network/wallet/private profiles/seeds/captures/native stderr/cache contents. Explicit publicsource/reportallowlist only; no broad dossier search.",
+    "Rootactualread-onlywalletmeasurement active. Preparestaticreview now; askrootbefore any bounded puretest, rootserialscheduler/freshbelow40.",
+    "No existingtestchanges, no proposedoldtestexecution, no originalmutations or push. Report ACCEPT|REVISE|REJECT with exactscope/findings/provenance."
+  ],
+  "publicReadAllowlist": [
+    "test/adabasic/dune",
+    "test/adabasic/test_dune_registration_inventory.py",
+    "test/adabasic/test_dune_registration_additions.py",
+    "test/adabasic/test_dune_registration_quoted_names.py",
+    "test/adabasic/test_dune_registration_capture_merge.py",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third.json",
+    "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+    "src/adabasic/dune"
+  ],
+  "metadataAllowance": "Git metadata/blobidentity comparisons overcaptured198/controller385paths; no otherdossier/capturecontent."
+}

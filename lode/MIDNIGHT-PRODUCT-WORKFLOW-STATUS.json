@@ -1499,6 +1499,35 @@
       "makePythonTests": 6,
       "terminalExecSession": 96765,
       "ownedGroupAbsent": true
+    },
+    "actualExecution": {
+      "status": "incomplete-native-OOM-signature",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-qualification.json",
+      "sha256": "398101d0e2602b0b5e4b86fb17a5c7b7dae5fe78010090d0d65ca6b71288a9c2",
+      "executionSourceHead": "fa99bc3585c6bd439f90ed2de0f95a59609cb819",
+      "executorSourceSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+      "makeExitCode": 2,
+      "elapsedSeconds": 173.822,
+      "ownedGroupAbsent": true,
+      "nativeOomSignature": true,
+      "complete": false,
+      "hypothesis": {
+        "id": "WALLET-INNER-REPLAY-SHARE-1",
+        "threshold": 0.8,
+        "lanes": [
+          {
+            "lane": "shielded",
+            "ratio": null,
+            "verdict": "inconclusive"
+          },
+          {
+            "lane": "dust",
+            "ratio": null,
+            "verdict": "inconclusive"
+          }
+        ]
+      },
+      "freshIndependentReviewRequired": true
     }
   },
   "candidateRefresh04": {
@@ -1914,5 +1943,34 @@
     "makePythonTests": 6,
     "terminalExecSession": 96765,
     "ownedGroupAbsent": true
+  },
+  "walletReplayFourStreamMeasurement": {
+    "status": "incomplete-native-OOM-signature",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-qualification.json",
+    "sha256": "398101d0e2602b0b5e4b86fb17a5c7b7dae5fe78010090d0d65ca6b71288a9c2",
+    "executionSourceHead": "fa99bc3585c6bd439f90ed2de0f95a59609cb819",
+    "executorSourceSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+    "makeExitCode": 2,
+    "elapsedSeconds": 173.822,
+    "ownedGroupAbsent": true,
+    "nativeOomSignature": true,
+    "complete": false,
+    "hypothesis": {
+      "id": "WALLET-INNER-REPLAY-SHARE-1",
+      "threshold": 0.8,
+      "lanes": [
+        {
+          "lane": "shielded",
+          "ratio": null,
+          "verdict": "inconclusive"
+        },
+        {
+          "lane": "dust",
+          "ratio": null,
+          "verdict": "inconclusive"
+        }
+      ]
+    },
+    "freshIndependentReviewRequired": true
   }
 }
