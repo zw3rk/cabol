@@ -2,6 +2,10 @@ type t = bool
 
 type phase =
   | Compile
+  | Legacy_summary
+  | File_sha256_read
+  | File_sha256_hash
+  | Artifact_md5
   | Compile_ir
   | Frontend_validation
   | Lower
@@ -51,6 +55,10 @@ let from_env () = Sys.getenv_opt "CABOL_MIDNIGHT_PHASE_TIMINGS" = Some "1"
 
 let label = function
   | Compile -> "compile"
+  | Legacy_summary -> "legacy-summary"
+  | File_sha256_read -> "file-sha256-read"
+  | File_sha256_hash -> "file-sha256-hash"
+  | Artifact_md5 -> "artifact-md5"
   | Compile_ir -> "compile-ir"
   | Frontend_validation -> "frontend-validation"
   | Lower -> "lower"

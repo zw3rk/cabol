@@ -1,0 +1,54 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-summary-and-file-digest-timers",
+  "workOrder": "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
+  "providerRequested": {"model": "gpt-6-astra", "reasoning": "high", "freshContext": true},
+  "assignedBase": "c3292bb3f580c13954705d1f1d341f9f689a11e2",
+  "workOrderRecordedBase": "0380545af105f9461979e4b9b70182ca80ff94b0",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
+  "branch": "midnight/legacy-summary-digest-timers-20261004",
+  "status": "instrumentation-authored-gate-pending-controller-slot",
+  "changes": [
+    "Wrap only the existing conditional legacy summary construction, printf and flush with Legacy_summary; leave diagnostics and exit decision in their original order.",
+    "Wrap the existing regular-file SHA256 open/read/close and SHA256 operation as separate sibling scopes; preserve stat checks, close_in_noerr, outer catch-to-None and hash implementation.",
+    "Wrap only the existing Digest.file MD5 operation; preserve stat checks, Digest.to_hex and outer catch-to-None.",
+    "Add fixed enum labels and inclusive-scope documentation without changing the timing helper body or enable predicate.",
+    "Add a separate actual-CLI Dune rule and two regression methods with three timing modes each. Compare every fresh artifact byte, stdout, non-timing stderr and expected exit 1 at the same canonical output path; validate compile, summary and file scopes and malformed-source diagnostics."
+  ],
+  "newTestIsolation": {
+    "timingModes": ["unset", "0", "1"],
+    "compilerSubprocessTimeoutSeconds": 45,
+    "cleanupCommunicateTimeoutSeconds": 5,
+    "environment": "Allowlisted child environment with empty test-owned PATH, temporary HOME/TMPDIR, fixed locale and inherited OCaml runtime library path only. No SDK/tool/runner/profile configuration is inherited.",
+    "processes": "Each CLI gets an owned session/process group. Timeout or interruption kills only that group. Normal completion checks for a surviving group and fails after killing it.",
+    "artifacts": "All compiler output is under a temporary directory and removed between timing modes; comparison keeps complete bytes in memory. No production cache or private captures are read.",
+    "existingStandaloneSeam": "Untouched; its existing four checks and 120-second controller target remain backend-free."
+  },
+  "verification": {
+    "buildsOrTestsRun": false,
+    "requestedGate": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 600 dune runtest -j1 test/midnight_product/phase_cli",
+    "requestedGateScope": "Build the actual src/cabol.exe dependency and run only the new CLI regression rule, serially after controller authorization.",
+    "staticDiffCheck": "git diff --check: exit 0; production diff contains only the four fixed scopes and enum/documentation additions.",
+    "independentReview": "pending"
+  },
+  "limits": [
+    "Instrumentation only; no measurements or root-cause, speed, allocation, or optimization findings.",
+    "The new source CLI build and paired tests remain pending. No claim of source guard, backend gate, bundle, proof, SDK/native/runtime, network, readiness, or integration qualification.",
+    "Existing helper tests cover returned values and raised exceptions; no public digest API or hash implementation mirror is introduced solely for testing.",
+    "File timers are nested in existing inclusive compile phases and summary. Their totals must not be added to parent totals. Repeated labels are individual invocations, not a cost inference from source counts.",
+    "The original 21-source guard remains unqualified after its recorded 900-second timeout. Nothing here changes its source pin, tests, budget, fuel, or acceptance criteria.",
+    "No large remeasurement before the instrumentation commit, independent review, and required controller gates."
+  ],
+  "boundaries": {
+    "writes": "Seven exact work-order ACL paths only, plus Git commit metadata.",
+    "makeOrExistingTestsEdited": false,
+    "cryptoImplementationOrAlgorithmsChanged": false,
+    "optimizationStreamingOrCachingAdded": false,
+    "schemaReadinessArtifactSetOrDeadlineChanged": false,
+    "sdkWalletServicesNetworkPrivateProfilesOrCacheRead": false,
+    "nestedAgents": false,
+    "push": false
+  }
+}

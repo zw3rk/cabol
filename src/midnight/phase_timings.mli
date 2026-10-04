@@ -18,11 +18,22 @@
     includes final IR/diagnostic/replay serialization. Package-assets includes
     the existing asset copies and their digests. Repeated labels represent
     separate invocations. Unwrapped work remains in the parent remainder.
+    Legacy-summary covers summary construction, printing and flushing after
+    compile returns. File-sha256-read includes opening, reading and closing;
+    file-sha256-hash is its following sibling. Artifact-md5 covers Digest.file.
+    These file scopes can occur inside compile phases or legacy-summary; do
+    not add them to their inclusive parents. An .ok marks a returned body,
+    not semantic success, proof, or readiness. A file-scope exception can be
+    caught by the existing digest helper and returned as None.
     No record is guaranteed for a process killed before its scope completes. *)
 type t
 
 type phase =
   | Compile
+  | Legacy_summary
+  | File_sha256_read
+  | File_sha256_hash
+  | Artifact_md5
   | Compile_ir
   | Frontend_validation
   | Lower

@@ -1,0 +1,11 @@
+; Actual CLI characterization is separate from the backend-free timings seam.
+(rule
+ (alias runtest)
+ (deps
+  test_legacy_phase_cli.py
+  ../../../src/cabol.exe
+  ../../golden/midnight/map_insert_abi/map_insert_abi.cabol)
+ (action
+  (run %{bin:python3} -B %{dep:test_legacy_phase_cli.py}
+   %{dep:../../../src/cabol.exe}
+   %{dep:../../golden/midnight/map_insert_abi/map_insert_abi.cabol})))

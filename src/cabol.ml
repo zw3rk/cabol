@@ -200,7 +200,9 @@ let compile_midnight_legacy_command (opts : Cli_args.compile_options) program =
       List.iter Cli_support.print_midnight_diagnostic result.diagnostics;
       Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
       if opts.midnight_summary_json || opts.midnight_product_common.json then
-        Printf.printf "%s\n%!" (Cabol_midnight.Cli_summary.to_string result);
+        Cabol_midnight.Phase_timings.with_phase
+          (Cabol_midnight.Phase_timings.from_env ()) Legacy_summary (fun () ->
+            Printf.printf "%s\n%!" (Cabol_midnight.Cli_summary.to_string result));
       if Cabol_midnight.Backend.has_errors result then exit 1 else exit 0
 
 let compile_error_exit (opts : Cli_args.compile_options) kind =

@@ -622,23 +622,31 @@ let artifact_size ~output_dir path =
 
 let artifact_digest ~output_dir path =
   let full_path = Filename.concat output_dir path in
+  let timings = Phase_timings.from_env () in
   try
     let stat = Unix.stat full_path in
     if stat.Unix.st_kind = Unix.S_REG then
-      Some (Digest.file full_path |> Digest.to_hex)
+      Some
+        (Phase_timings.with_phase timings Artifact_md5
+           (fun () -> Digest.file full_path)
+        |> Digest.to_hex)
     else None
   with _ -> None
 
 let file_sha256_digest path =
+  let timings = Phase_timings.from_env () in
   try
     let stat = Unix.stat path in
     if stat.Unix.st_kind = Unix.S_REG then
-      let ic = open_in_bin path in
       Some
-        (Fun.protect
-           ~finally:(fun () -> close_in_noerr ic)
-           (fun () -> really_input_string ic (in_channel_length ic))
-        |> sha256_hex)
+        (Phase_timings.with_phase timings File_sha256_read (fun () ->
+           let ic = open_in_bin path in
+           Fun.protect
+             ~finally:(fun () -> close_in_noerr ic)
+             (fun () -> really_input_string ic (in_channel_length ic)))
+        |> fun contents ->
+        Phase_timings.with_phase timings File_sha256_hash
+          (fun () -> sha256_hex contents))
     else None
   with _ -> None
 
