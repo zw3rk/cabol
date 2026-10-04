@@ -37,6 +37,10 @@ let leg_of_predicate = function
       Error "own-credential SignedBy uses the Value_predicates route"
   | P.V2_signed_by { signer = P.Bytes_output_datum_field _; _ } ->
       Error "output-datum-field SignedBy uses the output-datum route"
+  (* XR (2026-10-03): reward-credential reads are Reward_cred-route
+     operands — the teaching route refuses them. *)
+  | P.V2_signed_by { signer = P.Bytes_reward_cred _; _ } ->
+      Error "reward-credential SignedBy uses the Reward_cred route"
   | P.V2_validity_starts_at_or_after
       { deadline = P.Int_redeemer_field _; _ }
   | P.V2_validity_starts_at_or_after
@@ -95,6 +99,8 @@ let leg_of_predicate = function
       Error "own-credential Sha256 digests have no canonical route"
   | P.V2_redeemer_sha256 { digest = P.Bytes_output_datum_field _; _ } ->
       Error "output-datum-field Sha256 digests have no route here"
+  | P.V2_redeemer_sha256 { digest = P.Bytes_reward_cred _; _ } ->
+      Error "reward-credential Sha256 digests have no route here"
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least _ ->
@@ -115,6 +121,12 @@ let leg_of_predicate = function
      Validity_upper first. Kept total with a located-free refusal. *)
   | P.V2_validity_ends_before _ | P.V2_validity_ends_at_or_before _ ->
       Error "validity upper fences use the Validity_upper route"
+  (* XR lane (gap-closure 2026-10-03): the rewarding boundary guards never
+     reach the teaching leg extraction — Canonical_v2 routes them to
+     Reward_cred first. Kept total with a located-free refusal. *)
+  | P.V2_reward_cred_is _ | P.V2_reward_cred_is_pub_key _
+  | P.V2_withdraws_from _ | P.V2_withdraws_at_least _ ->
+      Error "rewarding boundary guards use the Reward_cred route"
 
 let extract_legs (body : P.v2_statement list) : (leg list, string) result =
   let rec go acc = function

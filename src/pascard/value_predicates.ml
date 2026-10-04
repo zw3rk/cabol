@@ -440,6 +440,16 @@ let unsupported_own_hash : string =
   "the own-credential operand has no decoded binder (internal: the \
    own-hash scan and the leg builder disagree)"
 
+(* XR lane (gap-closure 2026-10-03): the rewarding boundary's stake
+   credential read lowers on its own route ([Reward_cred]); it never
+   reaches a value-predicate leg — the route scans keep the families
+   apart, so this arm is the defensive refusal, wrapped located by
+   [operand_bytes] if a scan/builder disagreement ever produces it. *)
+let unsupported_reward_cred : string =
+  "the reward-credential read is unsupported in this position: rewarding \
+   boundary guards lower on their own route (Reward_cred), not on the \
+   value-predicate route"
+
 let bytes_operand_term ~bytes_vars ~own (op : P.bytes_operand) :
     (bytes_term, string) result =
   match op with
@@ -454,6 +464,7 @@ let bytes_operand_term ~bytes_vars ~own (op : P.bytes_operand) :
       match own with
       | Some var -> Ok (B_var var)
       | None -> Error unsupported_own_hash)
+  | P.Bytes_reward_cred _ -> Error unsupported_reward_cred
   | P.Bytes_output_datum_field { output; field; _ } ->
       Error
         (unsupported_output_datum
@@ -1457,6 +1468,9 @@ let datum_needs (body : (P.v2_predicate * S.span) list) :
            datum slot. *)
         | P.Bytes_own_hash _ -> ()
         | P.Bytes_output_datum_field _ -> ()
+        (* XR reward-credential reads decode in the rewarding prologue —
+           no datum slot (and they never reach this route's legs). *)
+        | P.Bytes_reward_cred _ -> ()
       in
       let rec int_op = function
         | P.Int_lit _ -> ()
@@ -1538,6 +1552,9 @@ let check_datum_operands ~records (body : (P.v2_predicate * S.span) list) :
         (* I-P own-credential reads: the context binding was validated at
            resolve time; the derivation itself fails closed at run time. *)
         | P.Bytes_own_hash _ -> []
+        (* XR reward-credential reads: a context read consumes no datum
+           slot; the route scans keep it on the rewarding route. *)
+        | P.Bytes_reward_cred _ -> []
         | P.Bytes_output_datum_field { output; field; output_span; _ } ->
             [ located_diagnostic ~code:placement_code ~span:output_span
                 ~message:
@@ -1614,6 +1631,12 @@ let pretty_predicate_name = function
   | P.V2_authority_spent _ -> "AuthoritySpent"
   | P.V2_mints_exactly_one _ -> "MintsExactlyOne"
   | P.V2_own_hash_is _ -> "OwnHashIs"
+  (* XR lane (gap-closure 2026-10-03): the rewarding boundary (the route
+     owns its own names; this shared pretty-printer names them honestly). *)
+  | P.V2_reward_cred_is _ -> "RewardCredIs"
+  | P.V2_reward_cred_is_pub_key _ -> "RewardCredIsPubKey"
+  | P.V2_withdraws_from _ -> "WithdrawsFrom"
+  | P.V2_withdraws_at_least _ -> "WithdrawsAtLeast"
 
 exception Leg_error of B.Diagnostic.t
 

@@ -263,6 +263,10 @@ let resolve_expr nominal_declarations scope = function
      script-record posture as the R-P reads). *)
   | S.Own_hash_ref { span; _ } ->
       (fallback_expr span, [])
+  (* XR reward-credential reads are canonical-v2 operands too (the same
+     posture; the script-record surface never constructs them). *)
+  | S.Reward_cred_ref { span; _ } ->
+      (fallback_expr span, [])
   (* M-P arithmetic is likewise a canonical-v2 operand form only; the
      script-record surface never constructs it. *)
   | S.Arith { span; _ } ->
@@ -1396,6 +1400,11 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     | S.Own_hash_ref { context; _ } ->
         ignore (expect_context context);
         P.Bytes_own_hash (S.span_of_expr expr)
+    (* XR lane (gap-closure 2026-10-03): [Ctx.RewardCred] — the rewarding
+       ScriptInfo's stake credential payload as a bytes operand. *)
+    | S.Reward_cred_ref { context; _ } ->
+        ignore (expect_context context);
+        P.Bytes_reward_cred (S.span_of_expr expr)
     | S.Output_datum_bytes_field
         { context; output; output_span; field; field_span; _ } ->
         let output, output_span, field, field_span =
@@ -1569,6 +1578,11 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     | S.Own_hash_ref { span = read_span; _ } ->
         add "PASC-P5-E005" read_span
           "Ctx.OwnHash names the running script's own credential, not a \
+           Sha256 digest — the digest operand is the expected hash bytes";
+        P.Bytes_lit ("", read_span)
+    | S.Reward_cred_ref { span = read_span; _ } ->
+        add "PASC-P5-E005" read_span
+          "Ctx.RewardCred names the stake credential being rewarded, not a \
            Sha256 digest — the digest operand is the expected hash bytes";
         P.Bytes_lit ("", read_span)
     | S.Redeemer_bytes_field { span = read_span; _ }
@@ -1913,6 +1927,29 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         P.V2_own_hash_is
           { context = expect_context context;
             expected = expect_bytes_operand expected; span }
+    (* XR lane (gap-closure 2026-10-03): the rewarding boundary. The
+       credential operands resolve like any bytes operand (literal, const,
+       or the context-derived RewardCred read); the lovelace bound is an
+       ordinary integer operand with the finite/non-negative check. *)
+    | S.V2_reward_cred_is { context; expected; span; _ } ->
+        P.V2_reward_cred_is
+          { context = expect_context context;
+            expected = expect_bytes_operand expected; span }
+    | S.V2_reward_cred_is_pub_key { context; span; _ } ->
+        P.V2_reward_cred_is_pub_key
+          { context = expect_context context; span }
+    | S.V2_withdraws_from { context; cred; span; _ } ->
+        P.V2_withdraws_from
+          { context = expect_context context;
+            cred = expect_bytes_operand cred; span }
+    | S.V2_withdraws_at_least { context; cred; minimum; span; _ } ->
+        let minimum_value = expect_int_operand minimum in
+        validate_int_operand "PASC-P5-E009" "withdrawal minimum"
+          (S.span_of_expr minimum) minimum_value;
+        P.V2_withdraws_at_least
+          { context = expect_context context;
+            cred = expect_bytes_operand cred;
+            minimum = minimum_value; span }
   in
   let fallback_action =
     { P.id = -1; spelling = "<unknown-action>"; constructors = [];

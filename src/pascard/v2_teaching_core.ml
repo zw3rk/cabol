@@ -191,6 +191,10 @@ let leg_of_predicate = function
   | P.V2_signed_by
       { signer = P.Bytes_output_datum_field { output_span; _ }; _ } ->
       Error (Unsupported output_span)
+  (* XR (2026-10-03): reward-credential reads are Reward_cred-route
+     operands; the teaching route refuses them, located at the read. *)
+  | P.V2_signed_by { signer = P.Bytes_reward_cred read_span; _ } ->
+      Error (Unsupported read_span)
   | P.V2_validity_starts_at_or_after
       { deadline = P.Int_redeemer_field { index_span; _ }; _ }
   | P.V2_validity_starts_at_or_after
@@ -242,6 +246,8 @@ let leg_of_predicate = function
   | P.V2_redeemer_sha256
       { digest = P.Bytes_output_datum_field { output_span; _ }; _ } ->
       Error (Unsupported output_span)
+  | P.V2_redeemer_sha256 { digest = P.Bytes_reward_cred read_span; _ } ->
+      Error (Unsupported read_span)
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least { span; _ } -> Error (Unsupported span)
@@ -263,6 +269,14 @@ let leg_of_predicate = function
      refusal. *)
   | ( P.V2_validity_ends_before { span; _ }
     | P.V2_validity_ends_at_or_before { span; _ } ) ->
+      Error (Unsupported span)
+  (* XR lane (gap-closure 2026-10-03): the rewarding boundary guards never
+     reach the teaching route — [Canonical_v2] routes them to [Reward_cred]
+     first. This arm keeps the match total with a located refusal. *)
+  | ( P.V2_reward_cred_is { span; _ }
+    | P.V2_reward_cred_is_pub_key { span; _ }
+    | P.V2_withdraws_from { span; _ }
+    | P.V2_withdraws_at_least { span; _ } ) ->
       Error (Unsupported span)
 
 let extract_legs (body : P.v2_statement list) :

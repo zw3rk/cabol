@@ -159,7 +159,10 @@ type pkh_constant = {
     (spending ScriptInfo TxOutRef resolved against TxInfo inputs).
     [Bytes_output_datum_field] (D-P, 2026-10-03) reads the inline datum of
     the TxInfo.outputs element at [output] (zero-based), decoded as bytes;
-    a missing or hash-only datum is a policy failure at the read. *)
+    a missing or hash-only datum is a policy failure at the read.
+    [Bytes_reward_cred] (XR, 2026-10-03) is the rewarding boundary's stake
+    credential payload, read from the Rewarding ScriptInfo (Constr 2
+    [Credential]) at run time — identity from the context only. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
@@ -171,6 +174,7 @@ type bytes_operand =
       field_span : Surface_ast.span;
     }
   | Bytes_own_hash of Surface_ast.span
+  | Bytes_reward_cred of Surface_ast.span
 
 (** M-P (gap-closure 2026-10-03): the multiplicative arithmetic operators.
     [AMul] spells [*], [ADiv] spells [div], [AMod] spells [mod]. *)
@@ -310,6 +314,32 @@ type v2_predicate =
   | V2_own_hash_is of {
       context : binding;
       expected : bytes_operand;
+      span : Surface_ast.span;
+    }
+  (* XR lane (gap-closure 2026-10-03): the rewarding boundary over the
+     Rewarding ScriptInfo's stake credential (the withdrawals view's
+     reward recipient). [V2_reward_cred_is] is bytewise equality of the
+     reward credential payload against a declared credential operand;
+     [V2_reward_cred_is_pub_key] demands the PubKey (stake-key) variant,
+     fail-closed on a Script credential; [V2_withdraws_from] demands the
+     tx's withdrawals map carry an entry keyed by the credential operand;
+     [V2_withdraws_at_least] demands that entry's withdrawn lovelace be at
+     least the bound. Lowering lives in [Reward_cred]. *)
+  | V2_reward_cred_is of {
+      context : binding;
+      expected : bytes_operand;
+      span : Surface_ast.span;
+    }
+  | V2_reward_cred_is_pub_key of { context : binding; span : Surface_ast.span }
+  | V2_withdraws_from of {
+      context : binding;
+      cred : bytes_operand;
+      span : Surface_ast.span;
+    }
+  | V2_withdraws_at_least of {
+      context : binding;
+      cred : bytes_operand;
+      minimum : int_operand;
       span : Surface_ast.span;
     }
 
