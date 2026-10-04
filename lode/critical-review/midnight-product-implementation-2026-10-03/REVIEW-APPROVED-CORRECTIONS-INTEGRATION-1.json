@@ -1,0 +1,199 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Fresh static review of integrated approved corrections and four-stream Make glue",
+  "verdict": "ACCEPT",
+  "acceptedScope": "Static integration and preservation of the three explicitly approved patches, accepted observation source and final fixture review, four metric helpers, public OCaml environment recipes, and bounded default-off Make transport. No execution qualification is granted by this review.",
+  "summary": "All three current files are byte-identical to applying their exact approved patches to their respective prior sources. The scripts match 451 and the corrected fixture matches 061. The observation source matches the accepted bc33d251 SHA256 and final fixture review matches edea. All four helpers are preserved. The complete Make delta from 595 contains only the intended fourth-stream additions. No blocking static integration defect was found.",
+  "reviewer": {
+    "agent": "/root/review_approved_integration",
+    "provider": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true,
+    "implementationAuthor": false
+  },
+  "pins": {
+    "reviewedHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "integrationBase": "595c05aceaad0c262a75bfc075880c8ded18c28e",
+    "approvedScriptCommit": "451482d31841d855fe13355da2968a85f5db7b80",
+    "approvedFixtureCommit": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+    "acceptedObservationSourceCommit": "6c00cd6b2f6f91ac45ce5ff5ef816d7e00bbdb5e",
+    "finalFixtureReviewCommit": "edea8fabbcfd6b83dbabe3f84c5f32d926a02ddc",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-approved-integration-review-20261004",
+    "branch": "midnight/approved-integration-review-20261004",
+    "workOrderPath": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-approved-corrections-final-integration-review.json",
+    "workOrderSha256": "458e00cfdede07b42bc41d6f1fe74c5f636d6e0704cb230f4db065b153091f7b",
+    "MakefileSha256": "4b9836082e325e98cb232805cb9b02dd163c2d8a07b8eaa87115c22b65fe6198"
+  },
+  "instructions": {
+    "read": [
+      "User-supplied global AGENTS instructions",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-approved-corrections-final-integration-review.json"
+    ],
+    "contextFiles": "No CONTEXT.md exists in the repository root or the reviewed source/report ancestor paths. No ancestor AGENTS.md or CONTEXT.md was present above this worktree in the checked hierarchy."
+  },
+  "approval": {
+    "answer": "Approve all three corrections",
+    "questionItemId": "[\"request_user_input_async\",\"call_tulMSDdqDXyqKz1yn8ZUDw6h\",0]",
+    "authority": "Explicit user approval relayed in the assignment and recorded in the pinned work order and repository approval packet. Scope remains exactly the three SHA256-pinned patches."
+  },
+  "approvedCorrections": [
+    {
+      "path": "scripts/test/midnight_cli_machine_tokens.sh",
+      "sha256": "8526fad1f586c46cfacc1e601ba82adc2ad666e6dc81e699e558d87b3dae01bc",
+      "patch": "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
+      "patchSha256": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9",
+      "patchBase": "ebe4f5f1f063138a8c286407fa2d21f73a758748",
+      "exactApprovedPatch": true,
+      "matches451": true,
+      "evidence": "Lines 86-124 isolate legacy proof configuration in a subshell, require exit 1 and MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED, and retain every previous navigation assertion. Legs 1-5 remain byte-preserved; successful product compile in leg 4 still needs the configured public tool/profile/state environment. Navigation does not establish valid official proof artifacts."
+    },
+    {
+      "path": "scripts/test/midnight_unlowered_guard.sh",
+      "sha256": "06651a5b33967ed51b59c516855af10918302372964d1e542d934f13f5434548",
+      "patch": "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
+      "patchSha256": "214beb844dd5a4c8df9980652f873a1cc8163d63dead287b686380119e50d8c6",
+      "patchBase": "ebe4f5f1f063138a8c286407fa2d21f73a758748",
+      "exactApprovedPatch": true,
+      "matches451": true,
+      "evidence": "Lines 41-79 use the frozen --midnight-summary-json route, fresh mktemp root and monotonically numbered per-source output directories. Each source must leave nonempty contract.midnight-ir.json; empty corpus fails. Source producer and emitted-token sweeps remain byte-preserved. Intended nonzero compile exits remain allowed only with emission coverage; this does not qualify 21 successful compiles or proofs."
+    },
+    {
+      "path": "test/midnight_product/metrics/test_wallet_replay_observation.py",
+      "sha256": "8b8233d2949967392868e7b98ca63a2e0a495d84bc7225df9ed2a5edee50d205",
+      "patch": "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
+      "patchSha256": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
+      "patchBase": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946",
+      "exactApprovedPatch": true,
+      "matches061": true,
+      "evidence": "Line 60 adds only replayBatches=count to the shared pipeline fixture. Applying the one-line patch in memory reproduces every current byte, preserving all other fields and assertions. The fixture now agrees with hypothesis count reconciliation at observation-source lines 260-274."
+    }
+  ],
+  "preservation": {
+    "existingTestChangesSince595": [],
+    "productionSrcChangesSinceApproval": [],
+    "observation": {
+      "path": "scripts/test/midnight_wallet_replay_observation.py",
+      "sha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+      "matches061": true,
+      "matchesAccepted6c00": true
+    },
+    "finalFixtureReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-FINAL-FIXTURE-1.json",
+      "sha256": "288dd2853c8dc700f40f325af9ca792d3f2818a4bab8a41e23507c3a3396a777",
+      "matchesEdea": true,
+      "priorVerdict": "ACCEPT",
+      "scope": "Prior independent final 63 offline qualification is retained at 061; this review confirms integration byte identity and does not execute or requalify that gate."
+    },
+    "helperSha256": {
+      "scripts/test/midnight_wallet_sync_metrics.mjs": "46b15692d8818aeade0f4692d9931d99f979810f65a4aaa1a3c8d50c3a8ac0b4",
+      "scripts/test/midnight_wallet_pipeline_metrics.mjs": "222d1adbd19ccc4d75f5be7b97594387d8d3e0b7ce7c258fa7167c52c0bee194",
+      "scripts/test/midnight_wallet_apply_metrics.mjs": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03",
+      "scripts/test/midnight_wallet_replay_metrics.mjs": "6c92ad02e5c92facc34fa0452fa8c373adcf9d24ba10f74b03bcd1e8e5720e82"
+    },
+    "allFourHelpersMatch595And061": true,
+    "otherPublicFilesPreservedFrom595": {
+      "scripts/test/midnight_ocaml_env.sh": "05772ac3183259708d5b82d44e620a8bf259e9a89fbfd5bf4a8f41d52bff7a6e",
+      "scripts/test/midnight_product_acceptance.py": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+      "test/midnight_product/toolchain/test_ocaml_environment.py": "f07d51eaaeaf825aa3efdffa6606e63db2e90f59ccb68b6cf0249e96430d622d",
+      "test/midnight_product/acceptance/test_unlowered_emission_coverage.py": "018b5f1a576bd370edf914cbc24493477370fb473e284ba3252f302fcdcaf634"
+    },
+    "replayGateFilesAllMatch061": true,
+    "staticTestMethodInventory": {
+      "test_make_wallet_replay.py": 3,
+      "test_wallet_replay_corrections.py": 19,
+      "test_wallet_replay_count_elapsed.py": 10,
+      "test_wallet_replay_observation.py": 31
+    },
+    "inventoryLimit": "63 method declarations parsed from source; zero methods executed by this reviewer."
+  },
+  "makeIntegration": {
+    "onlyIntendedFourthStreamDeltaSince595": true,
+    "evidence": "Removing only the replay export name, replay prerequisites check, quoted --replay-metrics append, new PHONY declaration and new pure target reconstructs 595 Makefile byte-for-byte.",
+    "publicOcamlRecipes": "Makefile 78-79 and 152/154 retain /bin/bash -p scripts/test/midnight_ocaml_env.sh with Dune -j1 and their original timeouts. The environment guard target and serialized product-unit invocation remain present. This differs intentionally from the earlier 061 Makefile and prevents regression to the old incomplete env-i Dune setup.",
+    "defaultOffTransport": "Makefile 64 requires base, pipeline and apply sinks before replay is requested. Line 70 appends a literal --replay-metrics argument and quoted path only when the replay variable is nonempty. No replay defaults or implicit wallet execution were added.",
+    "walletBounds": {
+      "operationDefaultSeconds": 180,
+      "outerSeconds": 210,
+      "killAfterSeconds": 10,
+      "sanitizedEnvironment": "env -i PATH=\"$PATH\"",
+      "sourceEvidence": "Makefile 10,60-72; original sync helper byte-preserved."
+    },
+    "pureGate": "Makefile 103-104 supplies a self-documented PHONY target using env-i PATH, timeout 60+10 and python3 -B unittest discover test_*replay*.py. The existing apply target and test_make*.py discovery remain intact. New source requires explicit --execute at main and retains its import guard.",
+    "gateLimits": "The dedicated replay target must still be scheduled explicitly; it is not a new prerequisite of test-midnight-product-unit. Legacy CLI/unlowered targets at 404-411 retain original Dune recipes; controller scheduling must supply the public environment and wall-clock wrapper stated in its runbook."
+  },
+  "findings": [],
+  "verification": [
+    {
+      "command": "git status --short; git rev-parse HEAD; git branch --show-current",
+      "outcome": "Clean initial review worktree at the assigned 9f92 head and branch."
+    },
+    {
+      "command": "git diff --name-status 595c05aceaad0c262a75bfc075880c8ded18c28e HEAD",
+      "outcome": "Only Makefile modified; observation source, four replay test modules and final fixture review added."
+    },
+    {
+      "command": "git diff --name-status --diff-filter=MDR 595c05aceaad0c262a75bfc075880c8ded18c28e HEAD -- test scripts/test",
+      "outcome": "Empty: no modifications, deletions or renames of existing tests/scripts after 595."
+    },
+    {
+      "command": "git diff --name-status ebe4f5f1f HEAD -- src",
+      "outcome": "Empty: production src tree unchanged since explicit approval."
+    },
+    {
+      "command": "git diff 451482d31 HEAD -- scripts/test/midnight_cli_machine_tokens.sh scripts/test/midnight_unlowered_guard.sh",
+      "outcome": "Empty: both approved scripts retained exactly."
+    },
+    {
+      "command": "git diff 0617fbb8045b921716fc3814d98b842e382bcc7f HEAD -- test/midnight_product/metrics/test_wallet_replay_observation.py scripts/test/midnight_wallet_replay_observation.py",
+      "outcome": "Empty: accepted fixture and observation source retained exactly."
+    },
+    {
+      "command": "git diff 595c05ace HEAD -- Makefile; git diff 0617fbb8045b921716fc3814d98b842e382bcc7f HEAD -- Makefile",
+      "outcome": "Reviewed complete merged changes; four-stream additions and public environment recipes coexist without removing prior Make behavior."
+    },
+    {
+      "command": "python3 -B stdin static source audit; no repository module import or execution",
+      "outcome": "Applied unified proposal hunks to git-show bytes in memory and compared current bytes; checked SHA256 of explicit public source/review allowlist, helper/final-review identities and test AST declaration counts. A separate in-memory Make reconstruction matches 595 exactly."
+    }
+  ],
+  "remainingControllerGates": [
+    "Run final affected Make transport, public OCaml environment, replay observation and aggregate gates on their recorded current source with controller-owned serialization and existing timeouts.",
+    "Run corrected six-leg CLI and complete source/artifact unlowered sweep with the reviewed public environment and exact source identity. A capacity admission hold is neither a gate pass nor a gate failure.",
+    "Reconcile current status after actual executions: 81 acceptance and 195 Node results remain historical at 770. Adding a six-case acceptance file and merging Make changes does not automatically transfer those historical counts or results to 9f92.",
+    "Any actual fourth-stream wallet observation, owned-process cleanup verification and measured hypothesis interpretation remain separate. Static count/time checks and synthetic guards establish no wallet synchronization, funding, CPU/allocation attribution, root cause or improvement.",
+    "Installed runtime, SDK, local proofs, devnet, preprod, mainnet, visual preview and original-tree integration retain their own source-bound requirements. No chain/product readiness follows from this report."
+  ],
+  "processDeviation": {
+    "kind": "Out-of-scope broad dossier content search",
+    "description": "An early rg pin search across the public repository dossier directory unintentionally searched archived observation/capture JSON and logs, and returned portions of those files. This violated the explicit no-capture-read instruction. The reviewer stopped the broad search and disclosed it to the controller before continuing.",
+    "response": "The controller required an explicit public source/review/proposal allowlist for all later reads and a precise record of this deviation. All later source checks used explicit paths. No private outside profiles, seed files, caches or native-stderr paths were opened, but this report does not claim that no archived capture content was read.",
+    "evidenceBoundary": "No captured values or capture hashes are reproduced in this report or used to support its verdict. ACCEPT is limited to independently compared public source integration and approved patch preservation; it is not a privacy-process compliance verdict."
+  },
+  "executionRestrictions": {
+    "testsRun": false,
+    "buildsRun": false,
+    "repositoryModulesImportedOrExecuted": false,
+    "sdkRun": false,
+    "networkAccess": false,
+    "walletRun": false,
+    "actualMeasurementRun": false,
+    "push": false,
+    "contentWrites": "Only this new JSON report."
+  },
+  "scopeDecision": {
+    "approvedCorrectionsPreserved": true,
+    "staticIntegrationAccepted": true,
+    "currentSourceGatesExecutedByReviewer": false,
+    "historical81Or195Requalified": false,
+    "runtimeQualified": false,
+    "walletQualified": false,
+    "mainnetQualified": false,
+    "chainReadinessClaim": false,
+    "performanceClaim": false
+  },
+  "nextStep": "Controller may integrate this new report and complete its separately owned, serialized current-source gates; preserve the static/execution and historical/current evidence boundaries."
+}
