@@ -30,11 +30,15 @@
     "runtime/midnight/*",
     "src/midnight/*",
     "src/cabol.ml",
-    "scripts/test/midnight_product_acceptance.py"
+    "scripts/test/midnight_product_acceptance.py",
+    "nix/midnight-runtime.nix",
+    "test/midnight_product/**",
+    "scripts/test/midnight_product_installed.sh"
   ],
   "requirements": [
     "Map original user workflow and plan requirements to exact existing source and qualification evidence. Distinguish current source from older compiler/runtime qualifications; no claim from mock/static to live. Identify concrete remaining functional changes, exact smallest required gates/commands and prerequisites. Review whether fresh runtime-only evidence stays valid when runtime inputs are unchanged, without promoting changed compiler outputs. Do not repeatedly require untouched full suites when a smaller valid check is sufficient.",
     "Check conditional scope for preprod/mainnet/visual review and final safe integration. No completion verdict until required evidence exists. Include ACCEPT|REVISE|REJECT with precise findings and requirement IDs; current runtime capability is static only. Existing sourceguard900/all21 and profiler qualification remain pending; no budget/assertion/source-test changes.",
-    "Only NEW assigned JSON may be written; root may advance with controller docs while you read. Pin exact source/public blobs used, record any moving-file limitation. No tests/builds/Node/inspector/network/wallet/proof/private profiles/seeds/state/nativewalletstderr/rawcaptures/cache access. Do not read untracked original files. No nested agents/provider fallback/push/signals. Commit only assigned JSON."
+    "Only NEW assigned JSON may be written; root may advance with controller docs while you read. Pin exact source/public blobs used, record any moving-file limitation. No tests/builds/Node/inspector/network/wallet/proof/private profiles/seeds/state/nativewalletstderr/rawcaptures/cache access. Do not read untracked original files. No nested agents/provider fallback/push/signals. Commit only assigned JSON.",
+    "Identify exact preprod qualification requirements: devnet sufficiency versus separately mandatory preprod live gate. Optional allocation investigation must not silently become a CLI release prerequisite. Expanded read ACL is tracked PUBLIC source only, never installed SDK/private inputs."
   ]
 }
