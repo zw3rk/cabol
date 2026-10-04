@@ -807,3 +807,100 @@ or lowering capability (the checked-route gate ABAS-E2279 stands until a
 datum-modules lane lands).
 
 ---
+
+## Gap-closure W3 stage additions (2026-10-05)
+
+Applied verbatim from lane XR-adabasic's REGISTER PROPOSAL (round-2
+review-ACCEPTed after a round-1 REJECT and fix round; evidence in
+`lode/language-family/gap-closure-2026-10-03/lanes/XRadabasic-REPORT.md`, dossier
+`lode/critical-review/gap-closure-w3/xr-adabasic/REVIEW-R2.md`).
+Numbering as drafted: **ABA-28** (continues the Q-R row's ABA-27 above —
+the report's own numbering assumption held).
+
+
+Verbatim, ready to paste into
+`lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md`
+(controller owns the register; numbering continues after the highest
+applied rule — shown as ABA-28 assuming the QR lane's ABA-27
+route-landing rule lands first; renumber as the controller prefers).
+
+---
+
+Amendment to the **ABA-20** table row (non-spending purposes):
+
+> | Non-spending purposes (MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING) | Only `SPENDING CONTEXT` was sanctioned (LD-A3); **the REWARDING member is sanctioned as of gap-closure 2026-10-03 (lane X-R, ABA-28): `REWARDING CONTEXT Ctx` is the rewarding boundary and `MINTING/CERTIFYING/VOTING/PROPOSING CONTEXT` remain ABAS-E2280 rejections — record those four as purpose gaps; never write them by analogy** | Spell rewarding per ABA-28; record the other four as gaps |
+
+New rule:
+
+**ABA-28 — The rewarding boundary: `REWARDING CONTEXT Ctx`, the payload
+record, and the four reward-credential legs.** A validator serving the
+REWARDING script purpose opens with the purpose line `REWARDING CONTEXT
+Ctx` (the canonical skeleton's purpose-constrained context line, mirroring
+`SPENDING CONTEXT`; a `MINTING/CERTIFYING/VOTING/PROPOSING CONTEXT` line by
+analogy is an ABAS-E2280 rejection). The policy view is the credential
+being rewarded — Plutus V3 ScriptInfo's `RewardingScript = Constr 2
+[Credential]` — read from the transaction context only; the compiler never
+fabricates identity (FAM-2). The body decodes the purpose payload once —
+`WITH PAYLOAD AS <Record>`, a REWARDING-only form: a rewarding ScriptInfo
+carries no datum, so the payload is the redeemer position every V3 purpose
+shares (Constr 0, exactly the declared field count, fields typed as
+declared; byte-typed, integer-typed, and `Credential` fields are the
+sanctioned shapes) — and states the four sanctioned legs, one per
+`REQUIRE` (ABA-10), before `ACCEPT`:
+
+- `REWARD_CREDENTIAL_EQ(Cred)` — the reward credential equals the
+  `Credential`-typed payload field `Cred`; equality is bytewise on the
+  credential payload and tag-sensitive on the operand (both well-formed
+  shapes decode; a wrong tag fails closed). Credentials carry no literal
+  spelling (ABA-16).
+- `REWARD_PAYS_TO_KEY(Key)` — the reward credential is a PubKey credential
+  whose payload equals `Key` (a `PaymentKeyHash` payload field or a 56-hex
+  string literal, the beneficiary law). A Script credential is a
+  well-formed "no" — the leg fails and the validator rejects.
+- `REWARD_WITHDRAWN_PRESENT()` — the withdrawals view (`TxInfo.wdrl`)
+  lists an entry keyed by the reward credential; a pointer-keyed entry
+  cannot match and is skipped.
+- `REWARD_WITHDRAWN_AT_LEAST(Bound)` — the lovelace withdrawn for the
+  reward credential reaches `Bound` (a non-negative integer literal or an
+  Integer payload field; an absent entry counts as quantity 0; a negative
+  literal is ABAS-E2261 and a negative field bound is runtime-rejected).
+
+Every missing or malformed shape on the path (wrong-purpose ScriptInfo,
+malformed payload, malformed credential or withdrawals entry) fails closed;
+no partly decoded payload reaches a leg. DO:
+
+```basic
+CONTRACT RewardGate
+TARGET PlutusV3
+TYPE RewardPayload AS RECORD
+  PayTo AS Credential
+  StakeKey AS PaymentKeyHash
+  Min AS Integer
+END TYPE
+VALIDATOR Claim
+    REWARDING CONTEXT Ctx
+    WITH PAYLOAD AS RewardPayload
+        ' The reward goes to the payload-declared party, at its stake key.
+        REQUIRE REWARD_CREDENTIAL_EQ(PayTo)
+        REQUIRE REWARD_PAYS_TO_KEY(StakeKey)
+        REQUIRE REWARD_WITHDRAWN_AT_LEAST(Min)
+        ACCEPT
+    END WITH
+END VALIDATOR
+END CONTRACT
+```
+
+DON'T: a `MINTING CONTEXT Ctx` line by analogy (ABAS-E2280; ABA-20);
+`WITH DATUM AS` under the rewarding line (the route refuses it with a
+located ABAS-XR-CORE diagnostic — a rewarding context has no datum);
+embedding a credential or key-hash literal (ABA-16/FAM-2 — the operands
+are payload fields, except the sanctioned 56-hex key spelling at
+`REWARD_PAYS_TO_KEY`); comparing a `PaymentKeyHash` field at
+`REWARD_CREDENTIAL_EQ` (that leg takes a `Credential` field; the payload
+comparison inside it is the compiler's job); writing a `REWARD_*` leg
+outside REQUIRE position or under a non-REWARDING purpose (the other
+routes refuse them with their own located diagnostics); or leaving a leg's
+failure direction implicit — the pubkey probe rejects on a script
+credential, it does not skip it.
+
+---
