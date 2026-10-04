@@ -1,0 +1,13 @@
+{"sourceHead": "451482d31841d855fe13355da2968a85f5db7b80", "fiveMinuteLoad": 24.73291015625, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=10s", "60", "python3", "-B", "-m", "unittest", "discover", "-s", "test/midnight_product/acceptance", "-p", "test_unlowered_emission_coverage.py", "-v"], "startedUtc": "2026-10-04T01:06:52.468289+00:00"}
+test_complete_emission_accepts_intentional_nonzero_exit (test_unlowered_emission_coverage.UnloweredEmissionCoverage.test_complete_emission_accepts_intentional_nonzero_exit) ... ok
+test_empty_corpus_is_rejected (test_unlowered_emission_coverage.UnloweredEmissionCoverage.test_empty_corpus_is_rejected) ... ok
+test_missing_all_fresh_ir_is_rejected (test_unlowered_emission_coverage.UnloweredEmissionCoverage.test_missing_all_fresh_ir_is_rejected) ... ok
+test_retired_emitted_token_is_rejected (test_unlowered_emission_coverage.UnloweredEmissionCoverage.test_retired_emitted_token_is_rejected) ... ok
+test_retired_source_producer_is_rejected (test_unlowered_emission_coverage.UnloweredEmissionCoverage.test_retired_source_producer_is_rejected) ... ok
+test_shared_basename_cannot_cover_a_missing_emission (test_unlowered_emission_coverage.UnloweredEmissionCoverage.test_shared_basename_cannot_cover_a_missing_emission) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 4.281s
+
+OK
+{"phase": "terminal", "sourceHead": "451482d31841d855fe13355da2968a85f5db7b80", "exitCode": 0, "controllerFailure": false, "ownedPid": 4573, "ownedPgid": 4573, "ownedGroupAbsent": true, "elapsedSeconds": 4.564}

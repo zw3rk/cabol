@@ -1368,7 +1368,7 @@
       "checks": "34new+13unchangedMake+3applyMake;69independent schema controls+2synthetic signal probes. All old38files81methods/helper4/priorwrapper preserved."
     },
     "fixtureCorrection": {
-      "status": "explicitly-approved-exact-one-field-awaiting-apply63-and-final-review",
+      "status": "approved-applied63green-fresh-final-review-running",
       "path": "test/midnight_product/metrics/test_wallet_replay_observation.py",
       "change": "Append replayBatches=count in shared pipeline fixture; currently0 despite positivehelper/innercalls. Assertions and all other fields unchanged. Explicit user approval required before applying.",
       "next": "Wait for explicit user approval before editing existing fixture. Source review proceeds independently; no integration or measurement before reviewed final source/fixture gates.",
@@ -1376,7 +1376,32 @@
       "proposalCommit": "156e8935314e96168e21e08e7ddd3fe54feb5572",
       "approvalBoundary": "Only append replayBatches=count; all assertions and other fields unchanged. Earlier five outcome/PID approvals do not cover this fixture.",
       "proposalSha256": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
-      "canonicalProposalArchived": true
+      "canonicalProposalArchived": true,
+      "appliedCommit": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+      "authorResultCommit": "0ac9043880a257cfb7cdab0b33e9e2842077a851",
+      "authorAll63": {
+        "tests": 63,
+        "exitCode": 0,
+        "errors": 0,
+        "failures": 0,
+        "skips": 0,
+        "seconds": 5.566
+      },
+      "authorRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-final-fixture-result.json",
+      "authorRecordSha256": "7f26c841ad2938d509cef7d5def5986b56b353bd2e1995b8db9d48d2c9c96fed",
+      "reviewAgent": "/root/review_final_replay_fixture",
+      "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-final-fixture-review-20261004",
+      "independentAll63": {
+        "tests": 63,
+        "seconds": 7.909,
+        "exitCode": 0,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "fiveMinuteLoad": 24.5478515625,
+        "freshReviewReportPending": true
+      },
+      "freshReviewSourcePin": "0617fbb8045b921716fc3814d98b842e382bcc7f"
     },
     "correction": {
       "status": "R1-R4-resolved-independent-REVISE-R5",
@@ -1585,7 +1610,7 @@
     "diagnosisWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-cli-token-diagnosis-20261004",
     "ordinaryCompile": "Exit0/22.018s with explicit public state/profile/tools/cache; both keys generated; proof not-requested. Bare scrubbed environment exits4 before profile; defaults without public SRS cache reaches tool but exits4.",
     "legacySummary": "Exit1 with MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED and public navigation; absent verified chain. Existing success expectation remains unresolved, no test correction applied.",
-    "next": "All diagnosis/proposals and NEW paired guards independently ACCEPTED for their exact scopes. Consolidated three-patch human approval pending; apply only exact approved existing-test corrections, then qualify final tests/gates. No heavyweight process running.",
+    "next": "Exact approvedscript corrections applied451, new6guardsPASS. Refresh clean candidate to currentcontroller then actualCLI+unlowered serialgates with explicit public state/profile/tools/cache as needed. Final replay fixture all63 independentlyPASS, finalreportpending beforeglueintegration.",
     "workOrder": "lode/midnight-product-work-orders/H-cli-token-diagnosis.json",
     "approvalScope": "Earlier outcome/PID fixture approvals do not authorize new CLI/unlowered contract corrections or the pending replay fixture patch.",
     "diagnosis": {
@@ -1658,7 +1683,7 @@
     "scope": "Actual current-source Make generated schema, replay-file validation and CLI replay consumers in a previously absent output directory. 59/9/56 generation windows are not test/file counts; first profile also emits static-readiness control. Replays encode success and intended failure outcomes; valid replay records do not claim invalid inputs accepted. No real proof/server/SDK/chain or wallet qualification. Existing tests/assertions unchanged."
   },
   "pendingTestCorrectionPacket": {
-    "status": "explicit-user-approved-all-three-not-yet-applied",
+    "status": "explicit-three-patches-applied-in-scoped-trees-qualification-proceeding",
     "scope": "Three exact existing-test changes only; earlier five outcome/PID approvals remain in force. This consolidated question includes the still-pending replay fixture correction. No patch has been applied.",
     "rule": "/Users/angerman/.config/ai/AGENTS.md:111-113; If tests seem wrong, ask first with a clear rationale.",
     "patches": [
@@ -1666,19 +1691,22 @@
         "path": "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
         "sha256": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
         "change": "Only add replayBatches=count; preserve all assertions/other fields.",
-        "approvalReceived": true
+        "approvalReceived": true,
+        "appliedFixtureCommit": "0617fbb8045b921716fc3814d98b842e382bcc7f"
       },
       {
         "path": "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
         "sha256": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9",
         "change": "Isolated unconfigured legacy summary requires exit1 and failuretoken; all navigation checks preserved.",
-        "approvalReceived": true
+        "approvalReceived": true,
+        "appliedControllerCommit": "451482d31841d855fe13355da2968a85f5db7b80"
       },
       {
         "path": "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
         "sha256": "214beb844dd5a4c8df9980652f873a1cc8163d63dead287b686380119e50d8c6",
         "change": "Explicit frozen legacy artifact route, unique sourceoutput dirs, require fresh nonempty IR for every source and nonempty corpus. Keep producer/token sweeps and intended nonzero compiler exits.",
-        "approvalReceived": true
+        "approvalReceived": true,
+        "appliedControllerCommit": "451482d31841d855fe13355da2968a85f5db7b80"
       }
     ],
     "newGuards": {
@@ -1771,6 +1799,18 @@
         "scope": "NEW characterization guards only, expected RED on unchanged script. No approved correction or successful corrected gate.",
         "sha256": "000d4b467e22d85bd3cca657f6a70571b51b17d28d2ec7c533fa2cfeac738529",
         "integratedCommit": "1050558d2"
+      },
+      "integratedControllerCommit": "0029ab52b",
+      "greenQualification": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-unlowered-six-guards-451-qualification.json",
+        "sha256": "68038f8f5714b704e8e77120cb698e52380c7867443a33f1c1a3389c0305fc8c",
+        "sourceHead": "451482d31841d855fe13355da2968a85f5db7b80",
+        "tests": 6,
+        "exitCode": 0,
+        "errors": 0,
+        "skips": 0,
+        "seconds": 4.281,
+        "scope": "Actual paired mock regression guards after exact explicitly approved script correction. Prior3red/3controls nowall6pass; missing artifacts/emptycorpus/basename reuse fail, intendednonzero withfreshIR passes, retiredtokens/producers fail. No actual21-source sweep,SDK/wallet/proof/chain claim."
       }
     },
     "afterApproval": [
