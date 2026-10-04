@@ -796,10 +796,12 @@
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
     "latestFiveMinuteLoad": 28.7421875,
-    "heavyRunning": false,
-    "nextHeavy": "Fresh below40 exactcombinedsource productOCaml/phase Make gate; serialize all fullgates, no unrelatedsignals.",
+    "heavyRunning": true,
+    "nextHeavy": "None until actual legacy phase measurement terminal; no concurrent native/source/live gate.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals.",
-    "latestObservationUtc": "2026-10-04T00:16:51.501455+00:00"
+    "latestObservationUtc": "2026-10-04T00:16:51.501455+00:00",
+    "ownedSession": 91704,
+    "ownedGroup": 78687
   },
   "newCapturedIntegration": {
     "status": "native-installed-offline-sdk-replay-devnet-qualified",
@@ -2088,7 +2090,13 @@
     "capturedSourceOutsideMidnightExact": true,
     "runtimePreserved": true,
     "originalUntouched": true,
-    "qualification": "Source integration only. New captured83 compiler paths plus reviewed phase instrumentation require fresh backend/native/source/install/proof/live qualification. Older wq evidence stays at recorded identity."
+    "qualification": "Source integration only. New captured83 compiler paths plus reviewed phase instrumentation require fresh backend/native/source/install/proof/live qualification. Older wq evidence stays at recorded identity.",
+    "review": {
+      "verdict": "ACCEPT",
+      "commit": "e3c3841a9be3f49f720fe00d39f1c3783b83f031",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SOURCE-MERGE-AND-PHASE-GLUE-1.json",
+      "scope": "Static complete source union and five Make additions only."
+    }
   },
   "currentCombinedSourceGate": {
     "format": "cabol-midnight-combined-source-gate",
@@ -2130,5 +2138,21 @@
     "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-product-ocaml-first.log",
     "logSha256": "6436a32196b731d5c13c2b3a99cd2c05dc5b4f352a30dd9191cb92b3883c681b",
     "scope": "Actual exactcombinedsource full backend build/typecheck plus productOCaml/standalonephase Make gates, with no existingtest changes or skips requested. No installed/native/proof/live/newperformancequalification yet."
+  },
+  "combinedWholeCompilerPhaseCharacterization": {
+    "status": "pass",
+    "sourcePin": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-characterization-qualification.json",
+    "sha256": "420ffd8e0d4c73dfef9816dea40321a18186337eb9c34f86e00e689baa5fbc58",
+    "artifacts": 35,
+    "offTimingRows": 0,
+    "onTimingRows": 56,
+    "exitCodes": [
+      1,
+      1
+    ],
+    "allArtifactsStdoutDiagnosticsIdentical": true,
+    "ownedGroupsAbsent": true,
+    "scope": "Wholecompiler small public offline frozen legacy route only, both expected failclosed. No timing-speed comparison or proof success."
   }
 }
