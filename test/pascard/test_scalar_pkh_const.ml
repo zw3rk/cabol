@@ -372,7 +372,11 @@ let test_residual_undeclared_bare_name_still_teaching _ =
            | P.Bytes_own_hash _ ->
                (* I-P (2026-10-03) added Bytes_own_hash; this teaching-atom
                   program must still resolve to Bytes_lit. *)
-               assert_failure "expected Bytes_lit teaching atom, not OwnHash")
+               assert_failure "expected Bytes_lit teaching atom, not OwnHash"
+           | P.Bytes_reward_cred _ ->
+               (* XR (2026-10-03) added Bytes_reward_cred; this teaching-atom
+                  program must still resolve to Bytes_lit. *)
+               assert_failure "expected Bytes_lit teaching atom, not RewardCred")
        | _ -> assert_failure "expected SignedBy require"));
   assert_bool "teaching bne accepts UTF-8 signatory"
     (Eval.is_unit_success
@@ -1137,6 +1141,11 @@ let test_scalar_reference_use_span_in_typed_core _ =
               (* D-P (2026-10-03) added Bytes_output_datum_field to the
                  operand type; this literal-const program must still resolve
                  to Bytes_lit, so the new variant keeps the same refusal. *)
+              assert_failure "expected Bytes_lit for scalar SignedBy(ben)"
+          | P.Bytes_reward_cred _ ->
+              (* XR (2026-10-03) added Bytes_reward_cred to the operand type;
+                 this literal-const program must still resolve to Bytes_lit,
+                 so the new variant keeps the same refusal. *)
               assert_failure "expected Bytes_lit for scalar SignedBy(ben)")
       | _ -> assert_failure "expected SignedBy require shape")
 

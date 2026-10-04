@@ -120,8 +120,10 @@ let bytes_operand_problem span (op : P.bytes_operand) : B.Diagnostic.t option =
               Rewarding ScriptInfo carries only the stake credential, so \
               the credential operand takes a quoted hex literal, a \
               declared const, or the context-derived Ctx.RewardCred read"
-  | P.Bytes_redeemer_field { index; _ } ->
-      refuse ~code:"PASC-P5-E022" (unsupported_redeemer ~field:(Some index))
+  | P.Bytes_redeemer_field { index; index_span; _ } ->
+      (* The R-P posture: locate the refusal at the read itself. *)
+      refuse ~code:"PASC-P5-E022" ~at:index_span
+        (unsupported_redeemer ~field:(Some index))
   | P.Bytes_own_hash _ ->
       refuse "Ctx.OwnHash is the spending identity read — a rewarding \
               guard's credential operand takes Ctx.RewardCred, a quoted \
@@ -143,10 +145,12 @@ let int_operand_problem span (op : P.int_operand) : B.Diagnostic.t option =
       refuse "a rewarding residual has no spending datum to read: the \
               withdrawal minimum takes an integer literal (the rewarding \
               ScriptInfo carries only the stake credential)"
-  | P.Int_redeemer_field { index; _ } ->
-      refuse ~code:"PASC-P5-E022" (unsupported_redeemer ~field:(Some index))
-  | P.Int_redeemer_tag _ ->
-      refuse ~code:"PASC-P5-E022" (unsupported_redeemer ~field:None)
+  | P.Int_redeemer_field { index; index_span; _ } ->
+      refuse ~code:"PASC-P5-E022" ~at:index_span
+        (unsupported_redeemer ~field:(Some index))
+  | P.Int_redeemer_tag index_span ->
+      refuse ~code:"PASC-P5-E022" ~at:index_span
+        (unsupported_redeemer ~field:None)
   | P.Int_arith { span = arith_span; _ } ->
       refuse ~at:arith_span
         "arithmetic operands are unsupported in withdrawal minimums: a \

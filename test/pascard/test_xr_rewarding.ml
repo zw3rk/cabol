@@ -1,0 +1,626 @@
+(* XR lane (gap-closure 2026-10-03) — the pascard rewarding boundary tests.
+
+   Value-level, per COMMON-LAWS: each new rewarding guard
+   (RewardCredIs / RewardCredIsPubKey / WithdrawsFrom / WithdrawsAtLeast)
+   is compiled through the shipped public canonical route
+   ([Canonical_v2.compile_source]) and evaluated on concrete Plutus V3
+   ScriptContext fixtures — a REWARDING ScriptContext (Constr 2
+   [Credential]) for the accepts, and the wrong-purpose cases both at
+   compile time (the E013 purpose gate) and at evaluation time (a Spending
+   fixture fed to a rewarding residual must reject through the runtime
+   S-02 gate). Also pins: the withdrawals-map duplicate law, the
+   pointer-credential no-match rule, the FAM-2 identity form
+   (WithdrawsFrom(Context.RewardCred)), located diagnostics for malformed
+   purpose shapes and operand misplacement, and additivity (the
+   GEN-7 empty [purpose rewarding] accept keeps its teaching-route
+   residual; the route register still parses). *)
+
+open OUnit2
+
+module B = Cabol_pascard.Surface_bridge
+module CV2 = Cabol_pascard.Canonical_v2
+module Eval = Cabol_backend.Eval_reference
+module Arts = Cabol_backend.Backend_artifacts
+module Diag = Cabol_backend.Diagnostic
+module U = Cabol_uplc.Uplc_ast
+module Fix = Cabol_kernel.Sc_fixture
+
+let filename = "test-xr.pascard"
+
+(* 56 hex chars = 28 bytes (the quoted key-hash literal law, PAS-08). *)
+let hex56 c = String.make 56 c
+let target_hex = hex56 '1'
+
+(* The matching fixture payload bytes: 28 bytes of 0x11 / 0x22. *)
+let target_bytes = Bytes.of_string (String.init 28 (fun _ -> Char.chr 0x11))
+let other_bytes = Bytes.of_string (String.init 28 (fun _ -> Char.chr 0x22))
+
+let assert_unit ~msg ev =
+  assert_bool
+    (Printf.sprintf "%s: expected unit success; got %s" msg
+       (Eval.string_of_outcome ev))
+    (Eval.is_unit_success ev)
+
+let assert_failure_outcome ~msg ev =
+  assert_bool
+    (Printf.sprintf "%s: expected failure; got %s" msg
+       (Eval.string_of_outcome ev))
+    (Eval.is_failure ev)
+
+let compile_ok ~msg src =
+  let outcome = CV2.compile_source ~filename src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
+    ->
+        assert_bool
+          (Printf.sprintf "%s: expected a UPLC residual" msg)
+          (String.length arts.Arts.uplc_text > 0);
+        arts
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: compile failed: [%s]" msg diags)
+
+let parse_ok ~msg src =
+  match CV2.parse ~filename src with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "%s: expected parse success; got %s" msg
+           (B.error_to_string error))
+
+module Pascard = Cabol_pascard.Pascard
+
+(** The public CLI-equivalent entry (era-carrying shells route to the
+    legacy surface through Product_compile). *)
+let public_parse_ok ~msg src =
+  let out = Pascard.compile_source src in
+  assert_bool
+    (Printf.sprintf "%s: expected public-route compile success; got [%s]" msg
+       (String.concat "; "
+          (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics)))
+    (Option.is_some out.Cabol_backend.Compile.artifacts)
+
+let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
+
+(* ------------------------------------------------------------------ *)
+(* Concrete V3 ScriptContext fixtures (the test_gen7 surgery, plus the *)
+(* withdrawals map on TxInfo field 6).                                 *)
+(* ------------------------------------------------------------------ *)
+
+let pubkey_cred bytes = U.Constr (Z.zero, [ U.B bytes ])
+let script_cred bytes = U.Constr (Z.one, [ U.B bytes ])
+
+(* StakingCredential = Constr 0 [Credential] (base) | Constr 1 [pointer]. *)
+let staking_base cred = U.Constr (Z.zero, [ cred ])
+let staking_ptr = U.Constr (Z.one, [ U.I Z.zero ])
+
+(** Replace TxInfo field 6 (wdrl) wholesale. *)
+let set_wdrl (wdrl : U.data) (txinfo : U.data) : U.data =
+  match txinfo with
+  | U.Constr (tag, fields) when List.length fields > 6 ->
+      U.Constr (tag, (List.mapi (fun i f -> if i = 6 then wdrl else f) fields))
+  | _ -> assert_failure "fixture TxInfo is not a 16-field Constr"
+
+(** A REWARDING ScriptContext: Constr 0 [TxInfo; Redeemer; ScriptInfo=Constr 2
+    [Credential]], with the withdrawals map set. *)
+let rewarding_ctx ?(wdrl = []) ~(cred : U.data) () : U.data =
+  match
+    Fix.to_script_context_data ~signatories:[] ~validity_lower:0
+      (Fix.Spending
+         {
+           tx_id = "xr-rewarding";
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 0;
+           lovelace_have = 100;
+           lovelace_need = 0;
+           datum_beneficiary = "ben";
+         })
+  with
+  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      let txinfo = set_wdrl (U.Map wdrl) txinfo in
+      U.Constr (tag, [ txinfo; redeemer; U.Constr (Z.of_int 2, [ cred ]) ])
+  | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
+
+(** The SPENDING fixture, unmodified — the wrong-purpose evaluation case. *)
+let spending_ctx () =
+  Fix.to_script_context_data ~signatories:[] ~validity_lower:0
+    (Fix.Spending
+       {
+         tx_id = "xr-spending";
+         out_index = 0;
+         redeemer_int = 0;
+         deadline_posix_ms = 0;
+         lovelace_have = 100;
+         lovelace_need = 0;
+         datum_beneficiary = "ben";
+       })
+
+let wdrl_entry cred lovelace = (staking_base cred, U.I (Z.of_int lovelace))
+
+(* ------------------------------------------------------------------ *)
+(* Sources                                                             *)
+(* ------------------------------------------------------------------ *)
+
+let shell body =
+  Printf.sprintf
+    {|program RewardGate;
+params Context
+purpose rewarding;
+begin
+%s
+  accept
+end.
+|}
+    body
+
+let reward_cred_is_lit operand =
+  shell (Printf.sprintf "  require Context.RewardCredIs(\"%s\");" operand)
+
+let reward_cred_is_const =
+  Printf.sprintf
+    {|program RewardGate;
+params Context
+purpose rewarding;
+const target: PaymentKeyHash = "%s";
+begin
+  require Context.RewardCredIs(target);
+  accept
+end.
+|}
+    target_hex
+
+let reward_cred_is_self = shell "  require Context.RewardCredIs(Context.RewardCred);"
+
+let reward_cred_is_pub_key = shell "  require Context.RewardCredIsPubKey();"
+
+let withdraws_from operand =
+  shell (Printf.sprintf "  require Context.Tx.WithdrawsFrom(%s);" operand)
+
+let withdraws_from_reward_cred =
+  shell "  require Context.Tx.WithdrawsFrom(Context.RewardCred);"
+
+let withdraws_at_least cred n =
+  shell
+    (Printf.sprintf "  require Context.Tx.WithdrawsAtLeast(%s, %d);" cred n)
+
+let composite =
+  Printf.sprintf
+    {|program RewardGate;
+params Context
+purpose rewarding;
+const target: PaymentKeyHash = "%s";
+begin
+  require Context.RewardCredIsPubKey();
+  require Context.Tx.WithdrawsFrom(Context.RewardCred);
+  require Context.Tx.WithdrawsAtLeast(Context.RewardCred, 1000);
+  accept
+end.
+|}
+    target_hex
+
+(* ------------------------------------------------------------------ *)
+(* 1-4. RewardCredIs — value-level accept/reject.                      *)
+(* ------------------------------------------------------------------ *)
+
+let test_reward_cred_is_literal _ =
+  let arts = compile_ok ~msg:"RewardCredIs(lit)" (reward_cred_is_lit target_hex) in
+  (* PubKey credential carrying the target payload: accept. *)
+  assert_unit ~msg:"pubkey credential matches"
+    (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()));
+  (* A different payload: reject. *)
+  assert_failure_outcome ~msg:"other payload rejects"
+    (eval arts (rewarding_ctx ~cred:(pubkey_cred other_bytes) ()));
+  (* A Script (stake script) credential with the SAME payload: accept — the
+     equality is on the payload bytes, not the credential variant. *)
+  assert_unit ~msg:"script credential with same payload matches"
+    (eval arts (rewarding_ctx ~cred:(script_cred target_bytes) ()))
+
+let test_reward_cred_is_const _ =
+  let arts = compile_ok ~msg:"RewardCredIs(const)" reward_cred_is_const in
+  assert_unit ~msg:"const target matches"
+    (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()));
+  assert_failure_outcome ~msg:"const target vs other credential rejects"
+    (eval arts (rewarding_ctx ~cred:(pubkey_cred other_bytes) ()))
+
+let test_reward_cred_is_self _ =
+  (* The FAM-2 sanity form: the credential equals itself (identity from the
+     context, never a literal). *)
+  let arts = compile_ok ~msg:"RewardCredIs(RewardCred)" reward_cred_is_self in
+  assert_unit ~msg:"self equality accepts"
+    (eval arts (rewarding_ctx ~cred:(pubkey_cred other_bytes) ()))
+
+let test_reward_cred_is_pub_key _ =
+  let arts = compile_ok ~msg:"RewardCredIsPubKey()" reward_cred_is_pub_key in
+  assert_unit ~msg:"pubkey credential accepts"
+    (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()));
+  assert_failure_outcome ~msg:"script credential rejects (stake script)"
+    (eval arts (rewarding_ctx ~cred:(script_cred target_bytes) ()))
+
+(* ------------------------------------------------------------------ *)
+(* 5-6. Withdrawals probes — value-level accept/reject.                *)
+(* ------------------------------------------------------------------ *)
+
+let test_withdraws_from_literal _ =
+  let arts = compile_ok ~msg:"WithdrawsFrom(lit)" (withdraws_from ("\"" ^ target_hex ^ "\"")) in
+  assert_unit ~msg:"withdrawal for the credential present"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+       ()));
+  assert_failure_outcome ~msg:"no withdrawal for the credential"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 1000 ]
+       ()));
+  assert_failure_outcome ~msg:"empty withdrawals map"
+    (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()));
+  (* A pointer staking credential can never equal a hash operand: the entry
+     is skipped, the map exhausts, not-found rejects. *)
+  assert_failure_outcome ~msg:"pointer credential never matches"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ (staking_ptr, U.I (Z.of_int 1000)) ]
+       ()));
+  (* The duplicate law: a second entry for the same key is a malformed map,
+     rejected rather than merged. *)
+  assert_failure_outcome ~msg:"duplicate matching entry rejects"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[
+            wdrl_entry (pubkey_cred target_bytes) 1000;
+            wdrl_entry (pubkey_cred target_bytes) 2000;
+          ]
+       ()))
+
+let test_withdraws_from_reward_cred _ =
+  let arts =
+    compile_ok ~msg:"WithdrawsFrom(RewardCred)" withdraws_from_reward_cred
+  in
+  (* The canonical FAM-2 form: the tx must withdraw from THE credential
+     being rewarded, keyed by the context read. *)
+  assert_unit ~msg:"withdrawal matches the rewarded credential"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 500 ]
+       ()));
+  assert_failure_outcome ~msg:"withdrawal keyed by another credential"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 500 ]
+       ()))
+
+let test_withdraws_at_least _ =
+  let arts =
+    compile_ok ~msg:"WithdrawsAtLeast"
+      (withdraws_at_least ("\"" ^ target_hex ^ "\"") 1000)
+  in
+  assert_unit ~msg:"withdrawal exactly at the minimum"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+       ()));
+  assert_unit ~msg:"withdrawal above the minimum"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 2000 ]
+       ()));
+  assert_failure_outcome ~msg:"withdrawal below the minimum (999 < 1000)"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 999 ]
+       ()));
+  assert_failure_outcome ~msg:"missing entry is quantity 0, fails the bound"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 5000 ]
+       ()))
+
+let test_composite _ =
+  let arts = compile_ok ~msg:"composite" composite in
+  assert_unit ~msg:"composite accepts on the matching fixture"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+       ()));
+  assert_failure_outcome ~msg:"composite rejects a stake-script credential"
+    (eval arts
+       (rewarding_ctx ~cred:(script_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+       ()))
+
+(* ------------------------------------------------------------------ *)
+(* 7. Wrong purpose — compile-time gate AND runtime gate.              *)
+(* ------------------------------------------------------------------ *)
+
+let wrong_purpose_src =
+  Printf.sprintf
+    {|program RewardGate;
+params Context
+purpose spending;
+begin
+  require Context.RewardCredIs("%s");
+  accept
+end.
+|}
+    target_hex
+
+let no_purpose_src =
+  Printf.sprintf
+    {|program RewardGate;
+params Context
+begin
+  require Context.RewardCredIs("%s");
+  accept
+end.
+|}
+    target_hex
+
+let test_wrong_purpose_compile_refusal _ =
+  (* A spending-declared program with rewarding guards refuses located
+     (PASC-P5-E013, at the program span), and produces no artifacts. *)
+  let check = CV2.check_source ~filename wrong_purpose_src in
+  assert_bool "spending purpose must be refused"
+    (Diag.has_error check);
+  assert_bool
+    (Printf.sprintf "expected PASC-P5-E013 in: %s"
+       (String.concat "; " (List.map Diag.to_string check)))
+    (List.exists
+       (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E013")
+       check);
+  let outcome = CV2.compile_source ~filename wrong_purpose_src in
+  assert_equal ~msg:"spending purpose produces no artifacts" None
+    outcome.Cabol_backend.Compile.artifacts;
+  (* No purpose clause: the effective purpose defaults to Spending — the
+     same refusal (fail-closed, never a silent spending residual). *)
+  let check = CV2.check_source ~filename no_purpose_src in
+  assert_bool "missing purpose must be refused" (Diag.has_error check);
+  assert_bool
+    "expected PASC-P5-E013 for the default-purpose program"
+    (List.exists
+       (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E013")
+       check)
+
+let test_wrong_purpose_runtime_gate _ =
+  (* A compiling rewarding residual rejects a SPENDING fixture at
+     evaluation — the S-02 runtime purpose gate. *)
+  let arts = compile_ok ~msg:"runtime gate" reward_cred_is_self in
+  assert_failure_outcome ~msg:"spending fixture rejects a rewarding residual"
+    (eval arts (spending_ctx ()));
+  assert_failure_outcome ~msg:"minting-shaped ScriptInfo rejects"
+    (eval arts
+       (match spending_ctx () with
+       | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+           U.Constr (tag,
+             [ txinfo; redeemer;
+               U.Constr (Z.zero, [ U.B (Bytes.of_string "policy") ]) ])
+       | _ -> assert_failure "spending fixture is not a ScriptContext Constr"))
+
+(* ------------------------------------------------------------------ *)
+(* 8. Located diagnostics for malformed uses.                          *)
+(* ------------------------------------------------------------------ *)
+
+let assert_diagnostic ~msg ~code ~line src =
+  let outcome = CV2.compile_source ~filename src in
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.code = code)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  match errors with
+  | [] ->
+      let all =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "%s: expected %s; got [%s]" msg code all)
+  | d :: _ -> (
+      match d.Diag.primary with
+      | Some primary ->
+          assert_bool
+            (Printf.sprintf
+               "%s: expected primary at line %d; got %s:%d (%s)" msg line
+               primary.Diag.filename primary.Diag.line_start d.Diag.message)
+            (primary.Diag.line_start = line)
+      | None ->
+          assert_failure (Printf.sprintf "%s: diagnostic has no primary" msg))
+
+let test_located_diagnostics _ =
+  (* Under case dispatch: flat-body law, located at the require (line 8).
+     The case itself is well-formed (declared action enum, bare labels) so
+     the refusal is the composition law, not a shape error. *)
+  assert_diagnostic ~msg:"rewarding guard under case" ~code:"PASC-P5-E025"
+    ~line:8
+    {|program RewardGate;
+params Context
+purpose rewarding;
+type Act = (Claim, Sweep);
+begin
+  case Context.Redeemer of
+  Claim: begin
+    require Context.RewardCredIsPubKey();
+    accept
+  end;
+  Sweep: begin
+    accept
+  end
+  end
+end.
+|};
+  (* A datum operand: the rewarding ScriptInfo carries no spending datum —
+     refused located at the require, never a silent default. *)
+  assert_diagnostic ~msg:"datum operand refused" ~code:"PASC-P5-E025" ~line:8
+    {|program RewardGate;
+params Context
+purpose rewarding;
+type D record
+  cred: PaymentKeyHash;
+end;
+begin
+  require Context.RewardCredIs(Datum.cred);
+  accept
+end.
+|};
+  (* A redeemer operand: the recorded unsupported-read posture, located at
+     the read's own index span (line 5, col 38 — the field index). *)
+  assert_diagnostic ~msg:"redeemer operand refused" ~code:"PASC-P5-E022"
+    ~line:5
+    {|program RewardGate;
+params Context
+purpose rewarding;
+begin
+  require Context.Tx.WithdrawsFrom(Context.Redeemer.BytesField(0));
+  accept
+end.
+|};
+  (* A wrong-typed slot: RewardCred in an Integer slot is a located E005
+     on the read (line 5). *)
+  assert_diagnostic ~msg:"RewardCred in an int slot" ~code:"PASC-P5-E005"
+    ~line:5
+    {|program RewardGate;
+params Context
+purpose rewarding;
+begin
+  require Context.Validity.StartsAtOrAfter(Context.RewardCred);
+  accept
+end.
+|};
+  (* RewardCred as a Sha256 digest: located refusal (the digest is the
+     expected preimage hash, not an identity). *)
+  assert_diagnostic ~msg:"RewardCred as digest" ~code:"PASC-P5-E005" ~line:5
+    {|program RewardGate;
+params Context
+purpose rewarding;
+begin
+  require Context.Redeemer.Sha256(Context.RewardCred);
+  accept
+end.
+|};
+  (* A negative withdrawal minimum: refused at resolve (E009, line 5). *)
+  assert_diagnostic ~msg:"negative minimum" ~code:"PASC-P5-E009" ~line:5
+    {|program RewardGate;
+params Context
+purpose rewarding;
+begin
+  require Context.Tx.WithdrawsAtLeast(Context.RewardCred, -1);
+  accept
+end.
+|}
+
+let test_malformed_purpose_shapes _ =
+  (* RewardCredIsPubKey with an operand: parse-refused (located). *)
+  (match CV2.parse ~filename (shell "  require Context.RewardCredIsPubKey(Datum.x);") with
+   | Ok _ -> assert_failure "RewardCredIsPubKey(x) must not parse"
+   | Error _ -> ());
+  (* An unknown dotted member after RewardCred: parse-refused, not a
+     silent accept. *)
+  (match CV2.parse ~filename (shell "  require Context.RewardCredIs;") with
+   | Ok _ -> assert_failure "bare Context.RewardCredIs must not parse"
+   | Error _ -> ());
+  (* Ctx.RewardCred in the legacy teaching surface refuses located, naming
+     the read (E022), instead of a generic failure. *)
+  assert_diagnostic ~msg:"RewardCred on the teaching surface"
+    ~code:"PASC-P5-E022" ~line:5
+    {|program RewardGate;
+params Context
+purpose spending;
+begin
+  require Context.Tx.SignedBy(Context.RewardCred);
+  accept
+end.
+|}
+
+(* ------------------------------------------------------------------ *)
+(* 9. Additivity pins.                                                 *)
+(* ------------------------------------------------------------------ *)
+
+let test_additivity _ =
+  (* The GEN-7 empty rewarding accept keeps its teaching-route residual:
+     matching ScriptInfo accepts, Spending rejects. *)
+  let empty =
+    {|program AnyReward;
+params Context
+purpose rewarding;
+begin
+  accept
+end.
+|}
+  in
+  parse_ok ~msg:"empty rewarding accept parses" empty;
+  let arts = compile_ok ~msg:"empty rewarding accept compiles" empty in
+  assert_unit ~msg:"empty accept takes the matching rewarding fixture"
+    (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()));
+  assert_failure_outcome ~msg:"empty accept still rejects Spending"
+    (eval arts (spending_ctx ()));
+  (* The route register shell-4 (era+purpose, minimal) still parses and
+     compiles — the pre-lane surface is byte-stable through the new scan. *)
+  let shell4 =
+    {|program ShellFour;
+plutus v3
+purpose spending
+params Context
+begin
+  accept
+end.
+|}
+  in
+  public_parse_ok ~msg:"shell-4 still parses" shell4;
+  (* A legacy value-predicate program still takes the V-P route: compiles
+     and evaluates exactly as before the lane. *)
+  let value_pred =
+    {|program VpStill;
+params Context
+type D record
+  beneficiary: PaymentKeyHash;
+  amount: Integer;
+end;
+begin
+  require Context.Tx.OutputPaysLovelaceAtLeast(Datum.beneficiary, 100);
+  accept
+end.
+|}
+  in
+  let arts = compile_ok ~msg:"value predicates still compile" value_pred in
+  assert_failure_outcome ~msg:"value probe still rejects on the rewarding fixture (purpose gate)"
+    (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()))
+
+(* ------------------------------------------------------------------ *)
+(* Suite                                                               *)
+(* ------------------------------------------------------------------ *)
+
+let suite =
+  "xr-rewarding"
+  >::: [
+         "RewardCredIs(literal) value-level accept/reject"
+         >:: test_reward_cred_is_literal;
+         "RewardCredIs(const) value-level accept/reject"
+         >:: test_reward_cred_is_const;
+         "RewardCredIs(Context.RewardCred) identity-from-context"
+         >:: test_reward_cred_is_self;
+         "RewardCredIsPubKey() stake-key predicate"
+         >:: test_reward_cred_is_pub_key;
+         "WithdrawsFrom(literal) presence probes incl. pointer + duplicate law"
+         >:: test_withdraws_from_literal;
+         "WithdrawsFrom(Context.RewardCred) FAM-2 form"
+         >:: test_withdraws_from_reward_cred;
+         "WithdrawsAtLeast lovelace bound"
+         >:: test_withdraws_at_least;
+         "composite guard program"
+         >:: test_composite;
+         "wrong purpose refuses at compile (declared and default)"
+         >:: test_wrong_purpose_compile_refusal;
+         "wrong purpose rejects at evaluation (S-02 runtime gate)"
+         >:: test_wrong_purpose_runtime_gate;
+         "located diagnostics for malformed uses"
+         >:: test_located_diagnostics;
+         "malformed purpose shapes refuse located"
+         >:: test_malformed_purpose_shapes;
+         "additivity: teaching route + shell-4 + value route unchanged"
+         >:: test_additivity;
+       ]
+
+let () = run_test_tt_main suite

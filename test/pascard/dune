@@ -61,6 +61,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; XR lane (gap-closure 2026-10-03): rewarding boundary tests. Dedicated
+; stanza so the focused executable runs sequentially (host-load law).
+(test
+ (name test_xr_rewarding)
+ (modules test_xr_rewarding)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; GEN-8: CLI compile FILE -o equals Pascard.compile_source. Dedicated
 ; stanza so PASCARD_GEN8_CLI is injected (the grouped (tests names) stanza
 ; cannot setenv per executable).
