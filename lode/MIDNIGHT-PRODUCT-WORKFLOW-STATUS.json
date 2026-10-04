@@ -2528,12 +2528,32 @@
     "bytecode": "passed",
     "native": "passed",
     "missingProviderNegativeExit": 2,
-    "scope": "Installed sharedlibrary externalclient guard; no productnativecompiler/proof/livequalification."
+    "scope": "Installed sharedlibrary externalclient guard; no productnativecompiler/proof/livequalification.",
+    "actualReview": "46817c6a6"
   },
   "finalNativeExecution": {
-    "status": "released-not-started",
+    "status": "pass",
     "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
     "grant": "lode/midnight-product-work-orders/H-final-native-source-execution.json",
-    "scope": "One final nativecompiler build only; expected912derivation, unchangedruntimevi0, no installedprooflivepromotion."
+    "scope": "One final nativecompiler build only; expected912derivation, unchangedruntimevi0, no installedprooflivepromotion.",
+    "seconds": 192.262795,
+    "ownedPid": 12527,
+    "ownedGroupIndependentlyAbsent": true,
+    "actualDerivation": "/nix/store/912pk20l1g2bm6f1pl5jzjii1f4w6fk8-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "actualOutput": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-native-130-first-qualification.json"
+  },
+  "finalInstalledWorkflowExecution": {
+    "status": "released-not-started",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-installed-offline-replay-execution.json",
+    "stages": [
+      "installed11-offline12",
+      "SDK6",
+      "replay18-threeproofs"
+    ],
+    "currentCli": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "scope": "Fresh currentnative/prerequisitepaths only; devnetseparate after terminalproofreceiptmatch; no preprod/mainnet readinessclaim."
   }
 }
