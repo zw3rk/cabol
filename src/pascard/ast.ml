@@ -88,6 +88,32 @@ and cardano_predicate =
       col_end : int;
     }
   (** Additive located twin of {!Cardano_validity_datum}. *)
+  | Cardano_signed_by_datum_ref of {
+      record : string;
+          (** The module-qualified datum record exactly as the [as] downcast
+              spelled it (e.g. "VestingDatumV1.VestingDatum"). *)
+      field : string;
+      filename : string;
+      line : int;
+      col_start : int;
+      col_end : int;
+          (** Half-open 1-based span of the field-use site. *)
+    }
+  (** QR route-landing (gap-closure 2026-10-03): locked-surface signer leg
+      reading field [field] of a datum record the program does NOT declare
+      in-file (it is imported through the [uses] clause). The parser cannot
+      know the field's positional index — the ledger ABI lives in the
+      imported module, not the source — so this form parses but is
+      fail-closed at lowering ([Lower] refuses; never a guessed index). *)
+  | Cardano_validity_datum_ref of {
+      record : string;
+      field : string;
+      filename : string;
+      line : int;
+      col_start : int;
+      col_end : int;
+    }
+  (** QR route-landing validity twin of {!Cardano_signed_by_datum_ref}. *)
   | Cardano_signed_by_redeemer
   (** The required signer is the bound redeemer ([redeemer <name>: bytes]),
       decoded at run time, instead of a literal baked into the artifact.

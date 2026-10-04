@@ -101,6 +101,29 @@ and cardano_predicate =
       col_end : int;
     }
   (** Additive located twin of {!Cardano_validity_datum}. *)
+  | Cardano_signed_by_datum_ref of {
+      record : string;
+      field : string;
+      filename : string;
+      line : int;
+      col_start : int;
+      col_end : int;
+    }
+  (** QR route-landing (gap-closure 2026-10-03): locked-surface signer leg
+      reading [field] of a module-imported datum record (bound through the
+      [uses] clause and an [as] downcast). The record is not declared
+      in-file, so no positional index exists at parse time; the form parses
+      and lowering refuses it fail-closed. *)
+  | Cardano_validity_datum_ref of {
+      record : string;
+      field : string;
+      filename : string;
+      line : int;
+      col_start : int;
+      col_end : int;
+    }
+  (** QR route-landing validity twin of
+      {!Cardano_signed_by_datum_ref}. *)
   | Cardano_signed_by_redeemer
       (** The required signer is the bound redeemer
           ([redeemer <name>: bytes]), decoded at run time, instead of a
