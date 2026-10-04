@@ -1,0 +1,50 @@
+{
+  "format": "cabol-midnight-controller-execution-grant",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-provider-candidate-measured",
+  "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+  "binaryBuildHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+  "candidateEvidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+  "baselineHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "compiler": {
+    "bytes": 17207272,
+    "sha256": "9993a6af8199ca850f37d8fbdd0da6316694effdb35b3d2bc9870e54b10f03d8"
+  },
+  "driver": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/measured-driver.py",
+    "bytes": 10266,
+    "sha256": "c20d5ce1ac59939290170a207e0b63bb4ddc46069046a7544ea0dd549aeeabb6"
+  },
+  "reviewCommit": "0cfe462a1081df4401036f586414ad8ea5224d26",
+  "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-MEASURED-DRIVER-1.json",
+  "warmup": {
+    "pidPgid": 44226,
+    "terminal": true,
+    "independentlyAbsent": true,
+    "timingRows": 220,
+    "artifacts": 33,
+    "artifactBytes": 783017571,
+    "fullArtifactBytesEqual": true,
+    "stdoutEqual": true,
+    "nonTimingStderrEqual": true,
+    "orderedLabelsStatusesEqual": true,
+    "recordSha256": "b877ea9226226996ea69d709a7b2b4f537e780706bc74070f4403bca447baaa9",
+    "preservedRootCommit": "5add91e48",
+    "comparisonEligible": false
+  },
+  "release": "RELEASED after verified warmup identity and independent static measured-driver ACCEPT. Fresh five-minute load below40 before approved artifact rename and before NEW measured logs/process; sole heavy executor.",
+  "rules": [
+    "Keep authorHEAD0128, code603a, compiler size/SHA and canonical baseline66 source/fixture/output unchanged. Do not write or commit in author repo. PUBLIC sanitized wrapper and validated Nix roles only; no ambient credentials or private profile/state/cache/core reads.",
+    "Before rename, independently recheck prior44226 group absent, exact warmup record/raw pins and full known33 canonical artifacts matching warmup+baseline. Under fresh load5 below40 rename ONLY owned canonical-output to previously absent candidate-warmup-artifacts. Preserve all full bytes; never alter baseline-artifacts. Capture a PUBLIC numeric rename observation under the sibling candidate-control directory, not benchmark root.",
+    "If parked warmup is already present, do not repeat rename; verify its exact known record/inventory, canonical output absent, and prior group absent. The measured driver expects this exact layout. Stop on any unknown file, link or inventory mismatch.",
+    "Run the exact reviewed measured driver once under fresh load5 below40 before NEW logs/process; timeout900+30/controller940, fuel512 unchanged. Expected fail-closed legacy child exit1 is not compiler trust/proof/deployment success.",
+    "Publish owned PID/PGID then terminal metadata BEFORE output parsing; independently confirm group absence before hashes/parse/next. Stop on timeout, unexpected exit or cleanup failure; never signal unrelated processes.",
+    "Post-terminal qualification: verify exact source/build/evidence/fixture/command/binary pins, 220 valid rows and ordered(label,status) equality,33 regular artifacts totaling783017571 bytes. Rehash all33 baseline and candidate files and compare FULL bytes; verify stdout139926bytes/SHA03e20b6112f215c6c469eb423b86c619216f4965fc32bf68c97f3019d699e1e3 and non-timingstderr734bytes/SHAba15b1771e4d98150d555ba909f7f442423582f15795ae825631cb48929879b1. Raw artifacts/public logs remain preserved.",
+    "Only matched settled original and C measured runs may support elapsed-phase comparison. Never compare warmup to settled, add nested timers twice, infer CPU/allocation/root cause from wallclock or count, or claim all21/final source/installed/platform qualification.",
+    "No new source/assertion/Make/test changes, baseline rerun, all21, final source build, native install, SDK, proof, private, wallet, network, live or readiness execution from this grant. Separate interpretation review and final source gates remain required. No model fallback, nested agents, push or attribution footer."
+  ],
+  "baselineMeasurement": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-baseline-measured.json",
+  "canonicalBenchmarkRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first",
+  "limits": "comparisonEligible is capture metadata; it does not replace actual identity/cleanup qualification or independent interpretation. C-provider source remains isolated until accepted measured outcome."
+}
