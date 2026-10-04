@@ -1552,7 +1552,7 @@
     "currentTurnClassification": "progress",
     "consecutiveNoProgressTurns": 0,
     "observedUtc": "2026-10-04T00:03:31.859124+00:00",
-    "blocker": "Test approval received; correction implementation/qualification now proceeding. All3sourcegates passed; no current heavyjob.",
+    "blocker": "Test corrections approved/applied and purechecks green. Currentheavygateadmission held byfive-minute57.19775>=40; finalfixture staticreview integration work continues.",
     "evidence": {
       "fiveMinuteLoad": 67.087890625,
       "threshold": 40,
@@ -1610,7 +1610,7 @@
     "diagnosisWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-cli-token-diagnosis-20261004",
     "ordinaryCompile": "Exit0/22.018s with explicit public state/profile/tools/cache; both keys generated; proof not-requested. Bare scrubbed environment exits4 before profile; defaults without public SRS cache reaches tool but exits4.",
     "legacySummary": "Exit1 with MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED and public navigation; absent verified chain. Existing success expectation remains unresolved, no test correction applied.",
-    "next": "Exact approvedscript corrections applied451, new6guardsPASS. Refresh clean candidate to currentcontroller then actualCLI+unlowered serialgates with explicit public state/profile/tools/cache as needed. Final replay fixture all63 independentlyPASS, finalreportpending beforeglueintegration.",
+    "next": "Candidate023 cleanrefreshed/compilerruntimepreserved. Exact approvedscript/new6guards green. CLIgate held beforelog/process at57.19775>=40. Finalfixture all63independentPASS/reportpending, then integrate sourceglue and qualify affectedcombinedgate/aggregate below40.",
     "workOrder": "lode/midnight-product-work-orders/H-cli-token-diagnosis.json",
     "approvalScope": "Earlier outcome/PID fixture approvals do not authorize new CLI/unlowered contract corrections or the pending replay fixture patch.",
     "diagnosis": {
@@ -1842,5 +1842,17 @@
     "candidateTrackedClean": true,
     "runningHeavyJobs": 0,
     "qualification": "Reports, proposals and scoped evidence only; production source and existing tests not changed on this resumed turn. NEW tests remain isolated atb5."
+  },
+  "approvedLegacyGateCapacity": {
+    "candidate": "02386fc736e262bf9895cb227f8901d9bea8fee9",
+    "target": "test-midnight-cli-tokens",
+    "utc": "2026-10-04T01:14:01.439931+00:00",
+    "fiveMinuteLoad": 57.19775390625,
+    "threshold": 40,
+    "exitCode": 75,
+    "terminalExecSession": 88778,
+    "startedProcess": false,
+    "createdLog": false,
+    "qualification": "Admission hold only; no Dune/keygen/test/runtime/wallet started, not a failedtest orpass. Retry after fresh below40 admission; no unrelatedprocesssignals."
   }
 }
