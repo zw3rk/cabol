@@ -188,11 +188,19 @@ let leg_of_predicate = function
      operands; the teaching route refuses them, located at the read. *)
   | P.V2_signed_by { signer = P.Bytes_own_hash read_span; _ } ->
       Error (Unsupported read_span)
+  | P.V2_signed_by
+      { signer = P.Bytes_output_datum_field { output_span; _ }; _ } ->
+      Error (Unsupported output_span)
   | P.V2_validity_starts_at_or_after
       { deadline = P.Int_redeemer_field { index_span; _ }; _ }
   | P.V2_validity_starts_at_or_after
       { deadline = P.Int_redeemer_tag index_span; _ } ->
       Error (Unsupported index_span)
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_output_datum_field { output_span; _ }; _ }
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_output_datum_tag { output_span; _ }; _ } ->
+      Error (Unsupported output_span)
   | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
       if not (Z.fits_int deadline) then
         Error (Message "deadline is outside the finite backend integer range")
@@ -231,6 +239,9 @@ let leg_of_predicate = function
      route refuses the read, located at the read. *)
   | P.V2_redeemer_sha256 { digest = P.Bytes_own_hash read_span; _ } ->
       Error (Unsupported read_span)
+  | P.V2_redeemer_sha256
+      { digest = P.Bytes_output_datum_field { output_span; _ }; _ } ->
+      Error (Unsupported output_span)
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least { span; _ } -> Error (Unsupported span)

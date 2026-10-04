@@ -18,6 +18,12 @@ type unary_operator =
 type binary_operator =
   | Multiply
   | Divide
+  | Mod
+      (** Gap-closure 2026-10-03 lane M-A: [a MOD b] — integer remainder with
+          the sign of the divisor (UPLC modInteger / Haskell [mod]). The
+          spelling is a soft keyword: [MOD] only acts as an operator in
+          multiplicative-operator position, so programs that use [MOD] as a
+          name keep parsing. *)
   | Add
   | Subtract
   | Equal
@@ -89,6 +95,11 @@ type statement_node =
   | Accept
   | Reject of string
   | Assign of identifier * expr
+  | Compute of identifier * type_name * expr
+      (** Gap-closure 2026-10-03 lane M-A: [COMPUTE Fee AS INT = …] — the
+          typed linear arithmetic statement. The declared type must be the
+          type of the initializer; the name binds as an immutable LET-kind
+          local for the rest of the validator. *)
   | Sum_into of expr * identifier
   | If of expr * block * block
   | Select of expr * case_arm list * default_arm option

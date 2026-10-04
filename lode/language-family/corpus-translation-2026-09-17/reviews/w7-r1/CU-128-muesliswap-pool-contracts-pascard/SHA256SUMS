@@ -1,0 +1,5 @@
+e6537e1bf1e5eb90103e030afe906a1473d8055554b5dbb16178f5ff23f243ba  examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.pascard
+d20fd6d01832571ce57c8305aa5d3afb38763f02b136c2a427ff4ebe76644441  examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/SOURCE.md
+7683e7b8f6ed28298996b91c8b20fd9637dcf175d71d7ee7fcabdb78db1480f1  examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/LIMITATIONS.md
+49e3b14754992b3eaa50abcb6954f424d37968aa79f0b6416d6307abc824751f  examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/VERIFICATION.md
+7879dad21ac9261398fd5c932ed511f07db67eb07037310023e5ad1aadcfcbe7  repositories/MuesliSwapTeam/muesliswap-cardano-pool-contracts/19f5418d385f/dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs (corpus root: /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29, read-only)

@@ -28,16 +28,23 @@ type reduction =
 
 (** One argument of a checked TxInfo value view: the symbolic party
     [View_script_symbol] (`` `script ``) or a quoted hex string
-    ([View_hex_arg]).  Widths are checked at typing, not here. *)
+    ([View_hex_arg]).  The datum views (WO D-K) add [View_int_arg] — the
+    declared Constr tag / field index — and [View_type_arg], the inline
+    declared field-type symbol (`` `int ``).  Widths, signs, and the
+    field-type spelling are checked at typing, not here. *)
 type view_arg =
   | View_script_symbol
   | View_hex_arg of string * span
+  | View_int_arg of Z.t * span
+  | View_type_arg of string * span
 
 (** A checked TxInfo value view, `` tx[`domain;`key(args)] `` — the locked
     index-at-depth idiom (`` tx[`validity;`from] ``) applied to value domains:
-    output/input sums at a party, minted quantities, output counts.  Keys are
-    lowercase underscore-spelled backtick symbols (`` `lovelace_at ``); the
-    spelling set is checked at access in {!Typed}. *)
+    output/input sums at a party, minted quantities, output counts, and —
+    datum reads — the continuation output's datum tag and Constr fields
+    (`` `datum_tag_at `` / `` `datum_field_at ``).  Keys are lowercase
+    underscore-spelled backtick symbols (`` `lovelace_at ``); the spelling
+    set is checked at access in {!Typed}. *)
 type value_view = {
   view_domain : string located;
   view_key : string located;
@@ -74,6 +81,21 @@ and expr =
   | Alignment of alignment
   | Greater_equal of expr located * expr located
   | Greater_than of expr located * expr located
+  | Mul of expr located * expr located
+      (** `` left * right `` — integer-width multiplication (WO-M-K). The
+          percent sign is the canonical line comment, so modulo spells
+          [mod] and multiplication keeps `` * ``. *)
+  | Div of expr located * expr located
+      (** `` left / right `` — integer division truncating toward zero
+          (UPLC ``quotientInteger``). A `` / `` in infix position (it has a
+          left operand on its line) tokenizes as division; a `` / `` that
+          opens a line keeps the pre-arithmetic lex error, so the locked
+          fixture's q-slash comment header still rejects byte-identically.
+          `` // `` keeps its comment reading. *)
+  | Mod of expr located * expr located
+      (** `` left mod right `` — remainder with the sign of the left operand
+          (UPLC ``remainderInteger``): ``(a / b) * b + a mod b = a`` for
+          every sign combination. *)
   | Boolean_and of expr located * expr located
   | Boolean_or of expr located * expr located
   | Lookup of expr located * expr located * expr located option

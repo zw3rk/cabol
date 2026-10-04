@@ -473,3 +473,294 @@ for an absent position.
 (including the compile-gate regression check against the pre-fix
 helpers) and §4 the round-2 digests + route exits; the round-1 record
 is retained beneath each as history.*
+
+
+---
+
+## Gap-closure W2 stage additions (2026-10-03)
+
+Applied verbatim from lane I-C's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/IC-REPORT.md`).
+
+Verbatim, ready to paste into
+`corpus-translation-2026-09-17/sections/cabol.md` (numbering continues
+after CBL-30; CBL-25/CBL-26 amendments included).
+
+---
+
+**CBL-25 (amendment — replace the CALL-catalogue bullet and the
+identity gap):** In the CBL-25 list, the bullet
+
+> Parameterized subroutines — `PERFORM <paragraph>` passes nothing;
+> `CALL` invokes only the documented builtin spellings (LD-C4), e.g.
+> FC06:48 … There is no user-defined FUNCTION/PROCEDURE definition …
+
+now reads "`CALL` invokes only the documented builtin spellings
+(LD-C4) **as amended by CBL-31**", and the final bullet
+
+> Whole-record structural equality and arbitrary Data introspection
+> beyond the shipped intrinsic catalogue and documented `CALL`
+> spellings — treat as a gap, not a place to improvise.
+
+gains the exception "**except own-script identity, which CBL-31
+sanctions** (an artifact must still never invent its own script hash
+as a literal — FAM-2)."
+
+**CBL-26 (amendment):** After "… citing the CBL-25 bullet." insert:
+"*Exception:* an own-identity leg (the contract's own script
+credential/hash, role-token equality, outputs-at-own-script probes) is
+no longer a CBL-26 gap — CBL-31 expresses it on the surface. Record a
+CBL-26 gap for identity legs only where the running purpose carries no
+own credential (CERTIFYING/VOTING/PROPOSING, where the I-C forms are
+compile-time rejects) or where *another* party's script identity is
+needed."
+
+**CBL-31 — Own-script identity comes from the context, never a
+literal.** State the running validator's own credential/hash with the
+five I-C CALL forms; never `SELECT`-deploy or hardcode the contract's
+own script hash to approximate it (FAM-2: the compiler never hashes a
+label to invent an identity).
+
+- DO (role-token: "is this output/datum credential MINE?"):
+
+```
+       CALL "own-script-credential" RETURNING WS-OWN-CRED.
+       CALL "script-credential-equals"
+            USING ROLE-CREDENTIAL OF ROLE-DATUM WS-OWN-CRED
+            RETURNING WS-IS-MINE.
+       IF WS-IS-MINE IS NOT EQUAL TO 1
+          REJECT BECAUSE "credential is not this script's".
+```
+
+- DO (continuing-output / value-at-own-script probes; SPENDING):
+
+```
+       CALL "count-tx-outputs-at-own-script" RETURNING WS-CONTINUE-COUNT.
+       IF WS-CONTINUE-COUNT IS NOT EQUAL TO 1
+          REJECT BECAUSE "no single continuing output at own script".
+       CALL "value-paid-to-own-script"
+            USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+            RETURNING WS-PAID.
+```
+
+- DON'T: `SELECT OWN-SCRIPT ASSIGN TO SCRIPT-HASH "ab…"` used as
+  "my hash" (a deployment literal, not context identity — the exact
+  approximation CBL-31 retires); comparing hashes with
+  `FUNCTION` string equality before validating the credential tag;
+  or any of the five forms under CERTIFYING/VOTING/PROPOSING (compile
+  reject: ScriptInfo carries no own credential for those purposes).
+
+---
+
+*Checks run for this section (2026-10-04, branch `family/ic-gap01`):*
+`dune build -j 1` exit 0; `test_call_cps.exe` 153/153 OK (12 new);
+`test_call_statement.exe` 5/5 OK (1 new); `test_features.exe` 20/20 OK
+(2 new); full `dune test -j 1` = the recorded base-failure set only;
+`make test-golden-uplc`/`make compile-examples` red at base, zero
+lane-added failures; LOCK sha256 + five route exits byte-identical
+before/after; FC00–FC07 parse exit 0 ×8.
+
+---
+
+Applied verbatim from lane T-C's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TC-REPORT.md`).
+
+*(controller applies; register file untouched by this lane per COMMON-LAWS)*
+
+**Amendment to CBL-18** (append to the rule text):
+
+> Upper-bound fences mirror the lower-bound pair: `VALIDATE TIME-RANGE IS
+> BEFORE` is the strict reading (vodka `valid_before`: effective upper end
+> `< t`), `VALIDATE TIME-RANGE IS AT OR BEFORE` the inclusive reading
+> (effective upper end `<= t`); see CBL-31 for the finite-bound law.
+
+**New rule CBL-31 — Validity upper-bound fences and the finite-bound law.**
+
+> **CBL-31 — Upper-bound fences are `IS BEFORE` (strict) and
+> `IS AT OR BEFORE` (inclusive); they are FALSE on a non-finite upper
+> bound.** The upper fence reads the transaction validity range's
+> effective inclusive upper endpoint — a closed upper bound `v` counts as
+> "valid through v" (endpoint `v`), a strict upper bound `v` as endpoint
+> `v-1` — and compares it against a POSIX-ms bound operand: `IS BEFORE t`
+> accepts iff `endpoint < t` (the vodka `valid_before` mirror, per
+> CBL-27's helper-pinned strictness), `IS AT OR BEFORE t` accepts iff
+> `endpoint <= t`. A fence demanding a finite upper bound is FALSE when
+> the interval's upper bound is `NegInf`/`PosInf` — fail-closed, never a
+> wall clock (CBL-19), never a sentinel integer. The endpoint also stays
+> readable as a value via `FUNCTION TX-VALID-TO()` /
+> `CALL "tx-valid-to" RETURNING WS-END` (closure-decoded).
+>
+> DO (strict, vodka-templated units — CU-005/CU-112 valid_before shape):
+>
+> ```cobol
+> VALIDATE TIME-RANGE IS BEFORE EXPIRY OF VESTING-DATUM.
+> ```
+>
+> DO (inclusive — opshin `contains`-style upper leg, WS bound):
+>
+> ```cobol
+> VALIDATE TIME-RANGE IS AT OR BEFORE WS-EXPIRY.
+> ```
+>
+> DON'T: approximate an upper fence with the lower-bound readings
+> (`IS AFTER`/`IS AT OR AFTER` read the range's START, CBL-27 — a
+> one-tick-to-infinite fail-open swap); DON'T test the fence's direction
+> by hand-rolling `FUNCTION TX-VALID-TO() < t` arithmetic — the bare
+> lookup errors (rather than reading FALSE) on infinite bounds, while the
+> fence spellings own the fail-closed decode; DON'T spell the strict
+> reading as `IS AT OR BEFORE` (or vice versa) — the helper's pinned
+> strictness chooses the spelling, never the translator's convenience.
+
+**CBL-25/CBL-26 annotation** (the gap-law lists stay, with this row
+narrowed):
+
+> Row narrowed 2026-10-04 (lane T-C): the validity upper bound is no
+> longer a CBL-25 gap — `IS BEFORE` / `IS AT OR BEFORE` (CBL-31) express
+> the strict/inclusive upper fences with fail-closed infinite handling.
+> The locked qualified subject form (`VALIDATE TIME-RANGE OF TX-INFO OF
+> SCRIPT-CONTEXT IS …`, LOCK:50-51) remains pending-route.
+
+---
+
+Applied verbatim from lane M-C's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/MC-REPORT.md`).
+
+Amendment to `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md` —
+apply verbatim (controller-owned file; numbering continues after CBL-30):
+
+---
+
+**CBL-31 — COMPUTE arithmetic: glyph `*` and `/`, word `MOD`; zero-divisor
+law.** Fee/price/bond arithmetic is expressed in COMPUTE expressions (and
+the same expressions inside IF conditions) with the glyph operators
+`COMPUTE WS-TOTAL = WS-PRICE * WS-QTY.` / `COMPUTE WS-SHARE = WS-POT /
+WS-N.` and the COBOL word form `COMPUTE WS-PARITY = WS-N MOD 2.` — `MOD`
+binds at the `*`/`/` tier, so `A + B MOD 2` is `A + (B MOD 2)`. Sign
+semantics are fixed by the lowered builtins and must not be re-derived
+per artifact: `/` truncates toward zero (`quotientInteger`), `MOD` takes
+the divisor's sign (`modInteger`); for a consistent divide/mod pair on
+possibly-negative operands use `FUNCTION DIVIDE-INTEGER`/`FUNCTION
+MOD-INTEGER` (floor pair) or `FUNCTION QUOTIENT-INTEGER`/`FUNCTION
+REMAINDER-INTEGER` (truncating pair) instead of mixing the glyph with
+the word form. A literal-zero divisor never compiles: `X / 0` is the
+validator's `STMT002` diagnostic, `X MOD 0` / `X MOD ZERO` is the
+parser's located `PARSE-040`; a runtime zero divisor (from datum data)
+fails the script on-chain — never write a guard that substitutes a
+default value. `MOD` takes simple operands on both sides; compute a
+compound sub-expression into a WORKING-STORAGE item first (the parser's
+`PARSE-039` says so at the MOD word). DO (parity over a datum field,
+CU-229 idiom):
+
+```cobol
+       COMPUTE WS-PARITY = WS-NIBBLE MOD 2.
+       IF WS-PARITY IS EQUAL TO 0
+          REJECT BECAUSE "even branch"
+       END-IF.
+```
+
+DON'T: `COMPUTE X = ( WS-A + WS-B ) MOD 2.` (compound operand —
+`PARSE-039`), `COMPUTE X = WS-N MOD 0.` (`PARSE-040`), `*` as a leading
+comment asterisk after tokens on the same line (a `*` following any token
+is MULTIPLY — full-line comments live in column 7, CBL-02/23), and
+C-family spellings (`%`, `%%`, `**` — no exponentiation exists; CBL-25).
+
+Also amend the CBL-25 list: strike nothing (word-form arithmetic was
+never listed), but the CBL-26 gap-law citations for "modulo not
+expressible" should now cite CBL-31 instead — modulo IS expressible as
+`FUNCTION MOD-INTEGER` (pre-existing) and word `MOD` (this lane); what
+remains a gap is only compound-operand MOD and arbitrary-precision floor
+division spelled infix.
+
+---
+
+---
+
+Applied verbatim from lane S-C's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/SC-REPORT.md`).
+
+Verbatim-ready amendment for
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`
+(numbering continues CBL-01..CBL-30). The substrate lane adds no
+artifact-writable surface; the rule records that fact so reviewers can cite
+it when the FE lanes land mixed-leg composition.
+
+---
+
+**CBL-31 — Substrate composition seam is not surface; mixed-leg programs
+cite their lanes, not the backend.** The backend fragment module now exposes
+a leaf-fragment constructor (`Residual_sc_fragment.leaf_term`), bound-vs-bound
+integer comparisons (`bound_int_at_least`, `bound_int_greater_than`), and a
+CountUnique threshold-from-bound-variable combinator
+(`bounded_authorized_signer_count_at_least_bound{,_in_context}`) — the seams
+the V-P/V-A/R-K/R-P lanes recorded as their ACL-blocked follow-ups
+(gap-closure W2, S-C lane). These are **implementation-layer names, not CABOL
+spellings**: no artifact may reference them, and no new `.cabol` construct
+exists (CBL-25 unchanged). A translation whose policy needs a mixed body
+(a value predicate leg composed with a legacy fragment leg) keeps the
+CBL-26 gap law until the language's own lane wires the composition and its
+register row is amended; when that happens, the artifact cites its language's
+sanctioned spelling, never the backend combinator names.
+
+DO (unchanged surface; express the policy in the sanctioned predicates and
+record any mixing need as a gap):
+
+```cobol
+      * Policy: owner signed AND payout carried the asset.
+           VALIDATE SIGNATURE OF OWNER.
+      * (value leg: per-language sanctioned predicate spelling, when the
+      *  language's register amends to allow mixed bodies)
+```
+
+DON'T — invent a spelling for "compose with the fragment route"
+(`COMPOSE WITH Residual_sc_fragment.leaf_term`, `USE COMBINATOR
+bound_int_at_least`), reference backend identifiers in an artifact or its
+LIMITATIONS as if they were language features, or claim mixed-leg
+composition before the language's own lane lands it.
+
+---
+
+---
+
+Applied verbatim from lane D-S's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DS-REPORT.md`).
+
+Cabol register (CBL-31, new — controller files; number continues
+CBL-01..CBL-30):
+
+```markdown
+**CBL-31 — Datum-schema references resolve against the mined product
+library.** A cabol artifact that names a corpus datum module spells the
+reference as a CALL literal in the datum-schema family:
+`CALL "datum-schema-<module>" RETURNING <var>.` where `<module>` is the
+mined module in either spelling (CamelCase `<T>DatumV1` as
+Karda/AdaBasic import it, or snake_case `<t>_datum_v1` as CardaLog
+imports it); resolution is checked at compile time and `<var>` binds the
+module's declared primary Constr tag. DO (the lane's own probe,
+test/family_datums/test_datum_schema_hook.ml):
+`CALL "datum-schema-vesting_datum_v1" RETURNING WS-TAG.` Unknown modules
+in the family are located compile-time errors that name near-miss
+spellings — DO check the spelling against the library's known set
+(`src/family_datums/`) before shipping. DON'T: import a datum module
+with an invented name or inline a fabricated shape (CBL-25 gap law
+still applies — the module set is the mined census, not a free
+namespace); DON'T pass USING parameters to a schema reference; DON'T
+treat a shape-unrecorded module (e.g. `factory_datum_v1`) as tag-0 —
+it is a located error, not a default.
+```
+
+CBL side-effects noted (no register text change proposed):
+
+- **CBL-24 (single self-contained files, A3 bans imports):** unaffected —
+  the CALL family carries no file inclusion; the module reference is a
+  checked name, not a copybook (LD-C7 stays the only copybook route).
+- **CBL-25 (gap law, "no type aliases / no user-defined types"):**
+  unaffected — the library is substrate-side; an artifact still declares
+  its LINKAGE records inline (CBL-08/09/10); the schema reference yields
+  a tag integer, not a type.
+- **CLG-15 (cardalog) row "datum modules not resolvable products"** and
+  the sibling KRD/ABA/PAS register rows recording the same gap: the
+  library layer that those rows deferred to now exists; the per-language
+  flips belong to lanes D-P/D-A/D-K/D-L (they should cite this report's
+  mli when amending their registers).
+
+---

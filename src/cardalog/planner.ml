@@ -699,7 +699,7 @@ let arithmetic_for (_declarations : (Checked.declaration * Syntax.span) StringMa
         (make_error "CLOG-E2917" goal.span
            "arithmetic scheduler was given a non-arithmetic goal")
 
-let schedule_rule declarations predicate_plans rule =
+let schedule_rule declarations predicate_plans ~computed_for rule =
   let declaration_for goal = declaration_for_goal declarations goal in
   let aggregate_for (_bound : Planner_schedule.StringSet.t)
       (_rule : Checked.rule) (goal : Checked.goal)
@@ -723,11 +723,14 @@ let schedule_rule declarations predicate_plans rule =
     arithmetic_for declarations bound rule goal
   in
   Planner_schedule.schedule_rule ~declaration_for ~aggregate_for ~comparison_for
-    ~arithmetic_for rule
+    ~arithmetic_for ~computed_for rule
 
 let schedule_single_rule checked rule =
+  (* The shared mode/safety seam for narrow route admission: those routes
+     declare no computed relations, so the computed-relation refusal set is
+     empty here (T-L, gap-closure 2026-10-03 round-2 review F2). *)
   let* declarations = declarations_of_program checked in
-  schedule_rule declarations [] rule
+  schedule_rule declarations [] ~computed_for:(fun _ -> false) rule
 
 let compare_rule_plan = Planner_schedule.compare_rule_plan
 
@@ -960,7 +963,12 @@ let explain plan =
     @ limitation_lines @ scc_lines @ edge_lines @ predicate_lines
     @ predicate_fact_lines @ rule_lines)
 
-let plan ~bounds (program : Checked.program) =
+let plan ?(computed_relations = []) ~bounds (program : Checked.program) =
+  (* T-L (gap-closure 2026-10-03, round-2 review F2): names of computed
+     relations — rows derived at call time, never materialized. A negated
+     goal over one would inspect an always-empty table and succeed
+     vacuously, so the scheduler refuses it (fail-closed). *)
+  let computed_for name = List.exists (String.equal name) computed_relations in
   let program_span = first_or_default_span program in
   let* declarations = declarations_of_program program in
   let* bound_map = validate_bounds declarations program_span bounds in
@@ -1081,7 +1089,9 @@ let plan ~bounds (program : Checked.program) =
   let rec schedule_rules scheduled = function
     | [] -> Ok (List.sort compare_rule_plan scheduled)
     | rule :: rest ->
-        let* scheduled_rule = schedule_rule declarations predicate_plans rule in
+        let* scheduled_rule =
+          schedule_rule declarations predicate_plans ~computed_for rule
+        in
         schedule_rules (scheduled_rule :: scheduled) rest
   in
   let* rule_plans = schedule_rules [] checked_rules in

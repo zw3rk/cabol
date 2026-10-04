@@ -94,6 +94,10 @@ type binding_kind =
   | Parameter
   | Dim
   | Let
+  (* Lane M-A: the [COMPUTE name AS Type = expr] statement. Distinct from
+     [Let] so the lowering plans can tell the new COMPUTE form from legacy
+     [LET] spellings at the Core level (round-2 review finding N1). *)
+  | Compute
   | Const
   | Loop_variable
 
@@ -125,6 +129,10 @@ type unary_operator =
 type binary_operator =
   | Multiply
   | Divide
+  | Mod
+      (** Lane M-A: integer remainder, sign of the divisor (UPLC modInteger /
+          Haskell [mod]). Pairs with [Divide]'s floor semantics so
+          [a = b * (a / b) + (a MOD b)] holds for every b <> 0. *)
   | Add
   | Subtract
   | Equal
@@ -164,6 +172,17 @@ and expr_node =
   | Transaction_mints_exactly_one
   | Transaction_validity_starts_at_or_after of { deadline : expr }
   | Transaction_validity_starts_after of { deadline : expr }
+  (* Gap-closure 2026-10-03 lane T-A: validity-interval UPPER bound. The
+     projection is the readable finite-case value (PosixTime); the two fence
+     shapes pin the ordering so only the sanctioned spellings reach lowering
+     (Basic_validity_end_residual). [Validity_ends_before] is strict (<),
+     [Validity_ends_at_or_before] is non-strict (<=), both against the
+     effective upper bound: a finite closed bound t reads t ("valid through
+     t"), a finite open bound reads t - 1; an infinite upper bound makes any
+     fence FALSE (fail closed — never wall-clock, never a sentinel). *)
+  | Context_validity_end
+  | Validity_ends_at_or_before of { bound : expr }
+  | Validity_ends_before of { bound : expr }
   | Value_paid_to_at_least of { beneficiary : expr; minimum : expr }
   | Sha2_256_equals of { preimage : expr; digest : expr }
   (* Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates in

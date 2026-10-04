@@ -3,6 +3,12 @@ let ( let* ) result f = match result with Ok value -> f value | Error _ as error
 type relation_kind =
   | Tx_signatory
   | Tx_validity_lower
+  (* T-L (gap-closure 2026-10-03): the validity-interval UPPER bound. The
+     readable finite value is the [tx_validity_end] table; the strict
+     upper-bound fence is the computed [tx_validity_strict_before]
+     relation. *)
+  | Tx_validity_end
+  | Tx_validity_strict_before
   | Tx_output
   | Tx_redeemer_int
   | Tx_output_value
@@ -22,10 +28,15 @@ type relation_kind =
   | Tx_input_value_at_script
   | Sum_output_asset_at_script
   | Sum_input_asset_at_script
+  | Tx_output_datum
+  | Tx_output_datum_integer
+  | Tx_output_datum_bytes
 
 let relation_name = function
   | Tx_signatory -> "tx_signatory"
   | Tx_validity_lower -> "tx_validity_lower"
+  | Tx_validity_end -> "tx_validity_end"
+  | Tx_validity_strict_before -> "tx_validity_strict_before"
   | Tx_output -> "tx_output"
   | Tx_redeemer_int -> "tx_redeemer_int"
   | Tx_output_value -> "tx_output_value"
@@ -41,6 +52,9 @@ let relation_name = function
   | Tx_input_value_at_script -> "tx_input_value_at_script"
   | Sum_output_asset_at_script -> "sum_output_asset_at_script"
   | Sum_input_asset_at_script -> "sum_input_asset_at_script"
+  | Tx_output_datum -> "tx_output_datum"
+  | Tx_output_datum_integer -> "tx_output_datum_integer"
+  | Tx_output_datum_bytes -> "tx_output_datum_bytes"
 
 type error = {
   code : string;
@@ -114,6 +128,16 @@ type semantic_status = Supported | Deferred
 type limitations = {
   tx_signatory_fixture_row_identity : semantic_status;
   tx_validity_lower_fixture_row_identity : semantic_status;
+  (* T-L (gap-closure 2026-10-03): the finite upper-bound view materializes
+     its 0-or-1-row fixture table with the same typed Set semantics as the
+     lower bound (no finite upper bound in the fixture ⇒ exactly zero rows,
+     never a sentinel value). *)
+  validity_end_fixture_row_identity : semantic_status;
+  (* T-L: the strict upper-bound fence is computed at call time from the
+     captured interval bound: finite [u] holds exactly for ground bound
+     [t] with [u < t]; an infinite (absent) upper bound is FALSE for every
+     bound — fail-closed, never wall-clock, never a sentinel. *)
+  validity_strict_before_fence_semantics : semantic_status;
   tx_output_fixture_row_identity : semantic_status;
   tx_redeemer_int_fixture_row_identity : semantic_status;
   (* V-L (gap-closure 2026-10-03): the enumerated value relations
@@ -124,6 +148,7 @@ type limitations = {
   (* V-L: sum_output_asset / sum_input_asset are computed det relations:
      the reference executor derives exactly one solution per ground key by
      summing the corresponding enumeration table, with absent assets
+     totaling zero. Supported records that this computed semantics is
      totaling zero. The status records that this computed semantics is
      implemented and validated, not fixture-materialized. *)
   summed_asset_computed_semantics : semantic_status;
@@ -136,6 +161,14 @@ type limitations = {
      script_hash column is canonicalized to the decoded 28-byte payload, so
      a quoted typed constant (datum-declared credential) joins bytewise. *)
   script_party_enumerated_fixture_row_identity : semantic_status;
+  (* D-L (gap-closure 2026-10-03): the output-datum relations read the raw
+     Constr datum a tx output carries. tx_output_datum materializes one
+     (party, tag) row per datum fixture row; tx_output_datum_integer and
+     tx_output_datum_bytes materialize one row per typed field. A read that
+     demands a datum shape the output does not carry (missing datum, wrong
+     tag, out-of-arity index, wrong field type) has no row, so the goal
+     fails and the policy fails closed at the read. *)
+  output_datum_fixture_row_identity : semantic_status;
   (* The reference model materializes tx_output with SET semantics (declared
      multiplicity is Set; duplicate identical tuples collapse to one row and
      keep duplicate provenance). Since the S1 migration's distinct-pair sum
@@ -158,6 +191,13 @@ type t = {
   reserved_relations : reserved_declaration list;
   signatories : external_relation;
   validity_lower : typed_external_relation;
+  (* T-L: the interval's effective upper bound exactly as fixed by the
+     fixture: [Some u] is the finite closed bound "valid through u";
+     [None] is the infinite upper bound (and the absent-fixture case —
+     both fail closed; the model never invents a default or reads a
+     clock). *)
+  validity_upper : Z.t option;
+  validity_end : typed_external_relation;
   outputs : typed_external_relation;
   redeemer_int : typed_external_relation;
   output_assets : typed_external_relation;
@@ -174,12 +214,17 @@ type t = {
   output_lovelace_at_script : typed_external_relation;
   output_assets_at_script : typed_external_relation;
   input_assets_at_script : typed_external_relation;
+  output_datums : typed_external_relation;
+  output_datum_integers : typed_external_relation;
+  output_datum_bytes : typed_external_relation;
   limitations : limitations;
 }
 
 type reserved_registry = {
   signatory : reserved_declaration;
   validity_lower : reserved_declaration option;
+  validity_end : reserved_declaration option;
+  validity_strict_before : reserved_declaration option;
   output : reserved_declaration option;
   redeemer_int : reserved_declaration option;
   output_value : reserved_declaration option;
@@ -195,6 +240,9 @@ type reserved_registry = {
   input_value_at_script : reserved_declaration option;
   sum_output_at_script : reserved_declaration option;
   sum_input_at_script : reserved_declaration option;
+  output_datum : reserved_declaration option;
+  output_datum_integer : reserved_declaration option;
+  output_datum_bytes : reserved_declaration option;
   all : reserved_declaration list;
 }
 
@@ -218,6 +266,9 @@ let declaration_span (program : Checked.program) =
 let reserved_kind name =
   if String.equal name "tx_signatory" then Some Tx_signatory
   else if String.equal name "tx_validity_lower" then Some Tx_validity_lower
+  else if String.equal name "tx_validity_end" then Some Tx_validity_end
+  else if String.equal name "tx_validity_strict_before" then
+    Some Tx_validity_strict_before
   else if String.equal name "tx_output" then Some Tx_output
   else if String.equal name "tx_redeemer_int" then Some Tx_redeemer_int
   else if String.equal name "tx_output_value" then Some Tx_output_value
@@ -238,6 +289,9 @@ let reserved_kind name =
     Some Sum_output_asset_at_script
   else if String.equal name "sum_input_asset_at_script" then
     Some Sum_input_asset_at_script
+  else if String.equal name "tx_output_datum" then Some Tx_output_datum
+  else if String.equal name "tx_output_datum_integer" then Some Tx_output_datum_integer
+  else if String.equal name "tx_output_datum_bytes" then Some Tx_output_datum_bytes
   else None
 
 let find_declarations program =
@@ -247,6 +301,37 @@ let find_declarations program =
       | Checked.Predicate declaration -> Some declaration
       | Checked.Fact _ | Checked.Rule _ | Checked.Query _ -> None)
     program
+
+(* T-L (gap-closure 2026-10-03, round-2 review F2): the names of this
+   program's computed relations — the classification the reference runtime
+   re-derives per declaration. Computed rows derive at call time and are
+   never materialized, so a negated ground call would inspect an
+   always-empty table and succeed vacuously; the planner refuses negation
+   over them at scheduling (fail-closed), extending its "negative goal has
+   an out argument" refusal. The summed-asset relations carry an
+   `integer::out` total, so their negation is already refused by the
+   out-argument law; the strict fence is the all-In computed relation. *)
+let computed_relation_names (program : Checked.program) : string list =
+  let declarations = find_declarations program in
+  let reserved_declared name =
+    List.exists
+      (fun (declaration : Checked.declaration) ->
+        String.equal declaration.Checked.name name)
+      declarations
+  in
+  List.filter_map
+    (fun (declaration : Checked.declaration) ->
+      let name = declaration.Checked.name in
+      let computed =
+        if String.equal name "tx_validity_strict_before" then true
+        else if String.equal name "sum_output_asset" then
+          reserved_declared "tx_output_value"
+        else if String.equal name "sum_input_asset" then
+          reserved_declared "tx_input_value"
+        else false
+      in
+      if computed then Some name else None)
+    declarations
 
 let syntax_type_equal checked source =
   match (checked, source) with
@@ -340,6 +425,11 @@ let expected_signature = function
   | Tx_signatory ->
       [ (Checked.Named "payment_key_hash", Checked.Out) ]
   | Tx_validity_lower -> [ (Checked.Integer, Checked.Out) ]
+  (* T-L: the finite-case upper bound is readable (Out); the strict fence
+     consumes a ground datum/literal bound (In) — the datum deadline joins
+     at the fence goal, never inside it. *)
+  | Tx_validity_end -> [ (Checked.Integer, Checked.Out) ]
+  | Tx_validity_strict_before -> [ (Checked.Integer, Checked.In) ]
   | Tx_output ->
       [ (Checked.Named "payment_key_hash", Checked.Out);
         (Checked.Integer, Checked.Out) ]
@@ -404,9 +494,29 @@ let expected_signature = function
         (Checked.Named "currency_symbol", Checked.In);
         (Checked.Named "token_name", Checked.In);
         (Checked.Integer, Checked.Out) ]
+  (* D-L (gap-closure 2026-10-03): raw Constr reads of a tx output's datum.
+     tx_output_datum enumerates (party, constructor tag); the field reads
+     take the ground (party, tag, field index) key and yield the typed
+     field value — the inline declared field type is the relation's own
+     spelling (integer / string bytes), the stand-in until the shared
+     datum-schema library resolves datum modules by name. *)
+  | Tx_output_datum ->
+      [ (Checked.Named "payment_key_hash", Checked.Out);
+        (Checked.Integer, Checked.Out) ]
+  | Tx_output_datum_integer ->
+      [ (Checked.Named "payment_key_hash", Checked.In);
+        (Checked.Integer, Checked.In);
+        (Checked.Integer, Checked.In);
+        (Checked.Integer, Checked.Out) ]
+  | Tx_output_datum_bytes ->
+      [ (Checked.Named "payment_key_hash", Checked.In);
+        (Checked.Integer, Checked.In);
+        (Checked.Integer, Checked.In);
+        (Checked.String, Checked.Out) ]
 
 let expected_determinism = function
   | Tx_validity_lower | Tx_redeemer_int | Own_script_hash -> Checked.Semidet
+  | Tx_validity_end | Tx_validity_strict_before -> Checked.Semidet
   | Tx_signatory | Tx_output
   | Tx_output_value | Tx_output_lovelace | Tx_input_value | Tx_mint
   | Tx_output_at_script | Tx_output_lovelace_at_script
@@ -415,10 +525,16 @@ let expected_determinism = function
   | Sum_output_asset | Sum_input_asset
   | Sum_output_asset_at_script | Sum_input_asset_at_script ->
       Checked.Det
+  | Tx_output_datum -> Checked.Nondet
+  | Tx_output_datum_integer | Tx_output_datum_bytes -> Checked.Semidet
 
 let validation_codes = function
   | Tx_signatory -> ("CLOG-E2503", "CLOG-E2504", "CLOG-E2505", "CLOG-E2506", "CLOG-E2507")
   | Tx_validity_lower -> ("CLOG-E2520", "CLOG-E2521", "CLOG-E2522", "CLOG-E2523", "CLOG-E2524")
+  | Tx_validity_end ->
+      ("CLOG-E2943", "CLOG-E2944", "CLOG-E2945", "CLOG-E2946", "CLOG-E2947")
+  | Tx_validity_strict_before ->
+      ("CLOG-E2949", "CLOG-E2950", "CLOG-E2951", "CLOG-E2952", "CLOG-E2600")
   | Tx_output -> ("CLOG-E2530", "CLOG-E2531", "CLOG-E2532", "CLOG-E2533", "CLOG-E2534")
   | Tx_redeemer_int -> ("CLOG-E2540", "CLOG-E2541", "CLOG-E2542", "CLOG-E2543", "CLOG-E2544")
   | Tx_output_value -> ("CLOG-E2550", "CLOG-E2551", "CLOG-E2552", "CLOG-E2553", "CLOG-E2554")
@@ -442,6 +558,11 @@ let validation_codes = function
       ("CLOG-E2644", "CLOG-E2645", "CLOG-E2646", "CLOG-E2647", "CLOG-E2648")
   | Sum_input_asset_at_script ->
       ("CLOG-E2651", "CLOG-E2652", "CLOG-E2653", "CLOG-E2654", "CLOG-E2655")
+  | Tx_output_datum -> ("CLOG-E2954", "CLOG-E2955", "CLOG-E2956", "CLOG-E2957", "CLOG-E2958")
+  | Tx_output_datum_integer ->
+      ("CLOG-E2959", "CLOG-E2960", "CLOG-E2597", "CLOG-E2598", "CLOG-E2599")
+  | Tx_output_datum_bytes ->
+      ("CLOG-E2927", "CLOG-E2928", "CLOG-E2929", "CLOG-E2930", "CLOG-E2931")
 
 let validate_declaration kind (declaration : Checked.declaration) =
   match validate_source_consistency kind declaration with
@@ -536,6 +657,8 @@ let source_syntax_defines_reserved (program : Syntax.program) =
 let duplicate_code = function
   | Tx_signatory -> "CLOG-E2502"
   | Tx_validity_lower | Tx_output -> "CLOG-E2525"
+  | Tx_validity_end -> "CLOG-E2948"
+  | Tx_validity_strict_before -> "CLOG-E2953"
   | Tx_redeemer_int -> "CLOG-E2545"
   | Tx_output_value -> "CLOG-E2555"
   | Tx_output_lovelace -> "CLOG-E2561"
@@ -550,6 +673,9 @@ let duplicate_code = function
   | Tx_input_value_at_script -> "CLOG-E2643"
   | Sum_output_asset_at_script -> "CLOG-E2649"
   | Sum_input_asset_at_script -> "CLOG-E2656"
+  | Tx_output_datum -> "CLOG-E2932"
+  | Tx_output_datum_integer -> "CLOG-E2933"
+  | Tx_output_datum_bytes -> "CLOG-E2934"
 
 let validate_registry (program : Checked.program) =
   match source_defines_reserved program with
@@ -636,6 +762,8 @@ let validate_registry (program : Checked.program) =
             {
               signatory;
               validity_lower = find Tx_validity_lower;
+              validity_end = find Tx_validity_end;
+              validity_strict_before = find Tx_validity_strict_before;
               output = find Tx_output;
               redeemer_int = find Tx_redeemer_int;
               output_value = find Tx_output_value;
@@ -651,6 +779,9 @@ let validate_registry (program : Checked.program) =
               input_value_at_script = find Tx_input_value_at_script;
               sum_output_at_script = find Sum_output_asset_at_script;
               sum_input_at_script = find Sum_input_asset_at_script;
+              output_datum = find Tx_output_datum;
+              output_datum_integer = find Tx_output_datum_integer;
+              output_datum_bytes = find Tx_output_datum_bytes;
               all = List.map (fun (kind, declaration) -> { kind; declaration }) declarations;
             }
 
@@ -859,6 +990,239 @@ let script_asset_fixture_rows kind fixtures =
   in
   loop [] fixtures
 
+(* D-L (gap-closure 2026-10-03) output-datum fixtures. One fixture row is
+   (party, constructor tag, fields): the raw Constr datum the tx output at
+   that party carries. A field is an Integer or raw bytes; the datum read
+   relations project one typed row per field. Fail-closed fixture law: a
+   malformed fixture (negative tag, unbounded field count, a datum without
+   an output to attach to, a datum party that is not an output party, more
+   datum rows than outputs for a party, or an ambiguous repeated
+   (party, tag) with different fields) fails the analyze step with a
+   located diagnostic, never a silently-enumerable wrong row. *)
+type datum_field = Datum_integer of Z.t | Datum_bytes of string
+
+type output_datum_fixture =
+  Cabol_kernel.Types.Pub_key_hash.t * Z.t * datum_field list
+
+let max_datum_fields = Z.of_int 8
+
+let datum_tag_negative_error =
+  "tx_output_datum fixture constructor tag must be non-negative"
+
+let datum_fields_overflow_error =
+  Printf.sprintf
+    "tx_output_datum fixture carries more than %s fields; the teaching \
+     datum model is bounded like every enumeration (explicit bound, LD-D3)"
+    (Z.to_string max_datum_fields)
+
+let datum_without_outputs_error =
+  "output datum fixtures require the tx_output outputs fixture; there is \
+   no output for the datum to attach to"
+
+let datum_party_not_output_error =
+  "tx_output_datum fixture party is not an outputs fixture party; a datum \
+   can only attach to an output of its own party"
+
+let datum_more_than_outputs_error =
+  "tx_output_datum fixture gives a party more datum rows than outputs; an \
+   output carries at most one datum"
+
+let datum_ambiguous_repeat_error =
+  "tx_output_datum fixture repeats a (party, tag) datum with different \
+   fields; the tag-keyed read would be ambiguous and fails closed"
+
+(* Structural datum-field equality with exact Z arithmetic (never the
+   polymorphic compare, whose result on Z.t internals is not mathematical
+   equality). *)
+let rec datum_fields_equal left right =
+  match (left, right) with
+  | [], [] -> true
+  | Datum_integer a :: left_rest, Datum_integer b :: right_rest ->
+      Z.equal a b && datum_fields_equal left_rest right_rest
+  | Datum_bytes a :: left_rest, Datum_bytes b :: right_rest ->
+      String.equal a b && datum_fields_equal left_rest right_rest
+  | _ -> false
+
+let datum_fixture_error span code message = error code span message
+
+let datum_fixture_rows ~span ~outputs fixtures =
+  let output_parties =
+    match outputs with
+    | None -> []
+    | Some values -> List.map fst values
+  in
+  let party_occurs party =
+    List.exists
+      (fun output_party ->
+        Cabol_kernel.Types.Pub_key_hash.equal output_party party)
+      output_parties
+  in
+  let party_output_count party =
+    List.fold_left
+      (fun count (output_party, _) ->
+        if Cabol_kernel.Types.Pub_key_hash.equal output_party party then
+          Z.succ count
+        else count)
+      Z.zero (Option.value outputs ~default:[])
+  in
+  let seen_lookup party tag seen =
+    let rec loop = function
+      | [] -> None
+      | (party', tag', fields) :: rest ->
+          if Cabol_kernel.Types.Pub_key_hash.equal party' party && Z.equal tag' tag
+          then Some fields
+          else loop rest
+    in
+    loop seen
+  in
+  let rec validate seen acc = function
+    | [] -> Ok (List.rev acc)
+    | (party, tag, fields) :: rest ->
+        if Z.sign tag < 0 then
+          datum_fixture_error span "CLOG-E2935" datum_tag_negative_error
+        else if Z.compare (Z.of_int (List.length fields)) max_datum_fields > 0 then
+          datum_fixture_error span "CLOG-E2936" datum_fields_overflow_error
+        else if outputs = None then
+          datum_fixture_error span "CLOG-E2937" datum_without_outputs_error
+        else if not (party_occurs party) then
+          datum_fixture_error span "CLOG-E2938" datum_party_not_output_error
+        else
+          (match seen_lookup party tag seen with
+           | Some previous_fields when not (datum_fields_equal previous_fields fields) ->
+               datum_fixture_error span "CLOG-E2942" datum_ambiguous_repeat_error
+           | Some _ -> validate seen ((party, tag, fields) :: acc) rest
+           | None ->
+               validate ((party, tag, fields) :: seen)
+                 ((party, tag, fields) :: acc) rest)
+  in
+  let* validated = validate [] [] fixtures in
+  let* () =
+    (* Order-insensitive: a party's datum rows are totaled across the whole
+       fixture list, never per contiguous run — an interleaved listing
+       [(a,..); (b,..); (a,..)] states the same fixtures as the grouped one
+       and must reach the same verdict (an output carries at most one
+       datum, CLOG-E2939). *)
+    let rec add_party counts party =
+      match counts with
+      | [] -> [ (party, Z.one) ]
+      | (counted_party, count) :: rest ->
+          if Cabol_kernel.Types.Pub_key_hash.equal counted_party party then
+            (counted_party, Z.succ count) :: rest
+          else (counted_party, count) :: add_party rest party
+    in
+    let rec close_out = function
+      | [] -> Ok ()
+      | (party, datum_count) :: rest ->
+          let* () =
+            if Z.compare datum_count (party_output_count party) > 0 then
+              datum_fixture_error span "CLOG-E2939"
+                datum_more_than_outputs_error
+            else Ok ()
+          in
+          close_out rest
+    in
+    close_out
+      (List.fold_left
+         (fun counts (party, _, _) -> add_party counts party)
+         [] validated)
+  in
+  let tag_rows =
+    List.map
+      (fun (party, tag, _) ->
+        [ value_for party; Fact_catalog.Integer tag ])
+      validated
+  in
+  let integer_rows =
+    List.concat_map
+      (fun (party, tag, fields) ->
+        List.mapi
+          (fun index field ->
+            match field with
+            | Datum_integer value ->
+                Some
+                  [ value_for party; Fact_catalog.Integer tag;
+                    Fact_catalog.Integer (Z.of_int index);
+                    Fact_catalog.Integer value ]
+            | Datum_bytes _ -> None)
+          fields
+        |> List.filter_map (fun row -> row))
+      validated
+  in
+  let bytes_rows =
+    List.concat_map
+      (fun (party, tag, fields) ->
+        List.mapi
+          (fun index field ->
+            match field with
+            | Datum_bytes value ->
+                Some
+                  [ value_for party; Fact_catalog.Integer tag;
+                    Fact_catalog.Integer (Z.of_int index);
+                    Fact_catalog.String value ]
+            | Datum_integer _ -> None)
+          fields
+        |> List.filter_map (fun row -> row))
+      validated
+  in
+  Ok (tag_rows, integer_rows, bytes_rows)
+
+(* D-L: a datum field read takes its constructor tag and field index as In
+   arguments. A negative integer literal in either position is a malformed
+   read — an index into a Constr's field list is non-negative by
+   construction — and is a located check error at the literal's span, never
+   a silently-empty enumeration. Bound variables stay dynamic (a policy may
+   demand the tag the continuation output actually carries). *)
+let reject_negative_datum_read_literal ~relation_name ~position_name code
+    (term : Checked.term) =
+  match term.source with
+  | Syntax.Integer_literal value when Z.sign value < 0 ->
+      error code term.span
+        (Printf.sprintf
+           "%s %s must be a non-negative integer literal or a bound \
+            variable; found %s"
+           relation_name position_name (Z.to_string value))
+  | _ -> Ok ()
+
+let validate_datum_read_goals (program : Checked.program) =
+  let check_goal (goal : Checked.goal) =
+    let kind = reserved_kind goal.atom.predicate in
+    match kind with
+    | Some (Tx_output_datum_integer | Tx_output_datum_bytes) -> (
+        let relation_name = goal.atom.predicate in
+        match goal.atom.arguments with
+        | _party :: tag :: index :: _ ->
+            let* () =
+              reject_negative_datum_read_literal ~relation_name
+                ~position_name:"constructor tag" "CLOG-E2940" tag
+            in
+            reject_negative_datum_read_literal ~relation_name
+              ~position_name:"field index" "CLOG-E2941" index
+        | _ ->
+            (* Arity is owned by the registry declaration check; this walk
+               only narrows the In literal domain. *)
+            Ok ())
+    | _ -> Ok ()
+  in
+  let rec first_error = function
+    | [] -> Ok ()
+    | goal :: rest ->
+        let* () = check_goal goal in
+        first_error rest
+  in
+  List.filter_map
+    (fun (statement : Checked.statement) ->
+      match statement.form with
+      | Checked.Rule rule -> Some rule.body
+      (* A top-level query goal is a datum read too: its negative
+         tag/index literals get the same located diagnostic as a rule
+         body's (execution alone would fail closed without naming the
+         malformed literal). *)
+      | Checked.Query query -> Some query.goals
+      | Checked.Predicate _ | Checked.Fact _ -> None)
+    program
+  |> List.concat
+  |> first_error
+
 let external_id kind index value =
   Printf.sprintf "external:%s:index=%s:value=%s" (relation_name kind)
     (Z.to_string index) (Fact_catalog.string_of_value value)
@@ -989,17 +1353,31 @@ let planner_predicate (planner : Planner.t) kind span =
       error "CLOG-E2510" span
         (Printf.sprintf "planner did not produce `%s`" (relation_name kind))
 
-let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
+let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_upper ?outputs
     ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
     ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
-    checked_program =
+    ?output_datums checked_program =
           let* registry = validate_registry checked_program in
+          let* () = validate_datum_read_goals checked_program in
           let* () =
             match validity_lower, registry.validity_lower with
             | None, _ | Some _, Some _ -> Ok ()
             | Some _, None ->
                 error "CLOG-E2512" (declaration_span checked_program)
                   "provided tx_validity_lower fixture has no exact declaration"
+          in
+          (* T-L: a provided upper-bound fixture is admissible exactly when
+             the program observes the interval's upper half — the readable
+             [tx_validity_end] view or the strict fence. Absent fixture =
+             the infinite-upper-bound corner: both views fail closed
+             (empty table / FALSE fence), never a default bound. *)
+          let* () =
+            match validity_upper, registry.validity_end, registry.validity_strict_before with
+            | None, _, _ -> Ok ()
+            | Some _, Some _, _ | Some _, _, Some _ -> Ok ()
+            | Some _, None, None ->
+                error "CLOG-E2512" (declaration_span checked_program)
+                  "provided tx_validity_end fixture has no exact declaration"
           in
           let* () =
             match outputs, registry.output, registry.output_lovelace with
@@ -1073,8 +1451,26 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                   "provided tx_input_value_at_script fixture has no exact \
                    declaration"
           in
+          let* () =
+            match output_datums with
+            | None -> Ok ()
+            | Some _ ->
+                if
+                  Option.is_some registry.output_datum
+                  || Option.is_some registry.output_datum_integer
+                  || Option.is_some registry.output_datum_bytes
+                then Ok ()
+                else
+                  error "CLOG-E2512" (declaration_span checked_program)
+                    "provided output datum fixture has no exact \
+                     tx_output_datum declaration"
+          in
           let* planner =
-            match Planner.plan ~bounds checked_program with
+            match
+              Planner.plan
+                ~computed_relations:(computed_relation_names checked_program)
+                ~bounds checked_program
+            with
             | Ok planner -> Ok planner
             | Error planner_error -> Error (convert_planner_error planner_error)
           in
@@ -1095,6 +1491,30 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                            scc_id = 0; stratum = 0; finite_bound = Z.zero;
                            recursion = Planner.Acyclic;
                            declaration_span = registry.signatory.declaration.span }
+          in
+          let* validity_end_plan =
+            match registry.validity_end with
+            | Some declaration ->
+                planner_predicate planner Tx_validity_end declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_validity_end;
+                           determinism = Checked.Semidet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          (* The strict fence carries no materialized table, so it needs no
+             planner finite_bound here; its exact reserved declaration shape
+             was certified by validate_registry above. *)
+          let* () =
+            match registry.validity_strict_before with
+            | Some declaration ->
+                let* _plan =
+                  planner_predicate planner Tx_validity_strict_before
+                    declaration.declaration.span
+                in
+                Ok ()
+            | None -> Ok ()
           in
           let* output_plan =
             match registry.output with
@@ -1222,8 +1642,51 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                            recursion = Planner.Acyclic;
                            declaration_span = registry.signatory.declaration.span }
           in
+          let* output_datum_plan =
+            match registry.output_datum with
+            | Some declaration ->
+                planner_predicate planner Tx_output_datum declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_output_datum;
+                           determinism = Checked.Nondet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          let* output_datum_integer_plan =
+            match registry.output_datum_integer with
+            | Some declaration ->
+                planner_predicate planner Tx_output_datum_integer
+                  declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_output_datum_integer;
+                           determinism = Checked.Semidet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
+          let* output_datum_bytes_plan =
+            match registry.output_datum_bytes with
+            | Some declaration ->
+                planner_predicate planner Tx_output_datum_bytes
+                  declaration.declaration.span
+            | None -> Ok { Planner.name = relation_name Tx_output_datum_bytes;
+                           determinism = Checked.Semidet; multiplicity = Checked.Set;
+                           source_occurrence_count = Z.zero; admitted_count = Z.zero;
+                           scc_id = 0; stratum = 0; finite_bound = Z.zero;
+                           recursion = Planner.Acyclic;
+                           declaration_span = registry.signatory.declaration.span }
+          in
           let validity_values =
             match validity_lower with
+            | None -> []
+            | Some value -> [ [ Fact_catalog.Integer value ] ]
+          in
+          (* T-L: the finite upper bound materializes one closed row "valid
+             through u"; an absent (infinite) bound materializes exactly
+             zero rows — the view fails, it never reports a sentinel. *)
+          let validity_end_values =
+            match validity_upper with
             | None -> []
             | Some value -> [ [ Fact_catalog.Integer value ] ]
           in
@@ -1307,6 +1770,26 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                 script_asset_fixture_rows Tx_input_value_at_script fixtures
             | _ -> Ok []
           in
+          let* output_datum_tag_values, output_datum_integer_values,
+              output_datum_bytes_values =
+            datum_fixture_rows
+              ~span:
+                (* Locate the fixture law at whichever datum-family relation
+                   the module declares — the tag enumeration first, then the
+                   field reads; the internal default span is unreachable
+                   when a datum fixture is supplied (E2512 rejects a datum
+                   fixture with none of the three declared). *)
+                (match registry.output_datum with
+                 | Some declaration -> declaration.declaration.span
+                 | None -> (
+                     match registry.output_datum_integer with
+                     | Some declaration -> declaration.declaration.span
+                     | None -> (
+                         match registry.output_datum_bytes with
+                         | Some declaration -> declaration.declaration.span
+                         | None -> default_span)))
+              ~outputs (Option.value output_datums ~default:[])
+          in
           let* validity_lower =
             match registry.validity_lower with
             | None -> Ok (empty_typed_external_relation Tx_validity_lower Z.zero)
@@ -1314,6 +1797,15 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                 materialize_typed ~span:declaration.declaration.span
                   ~kind:Tx_validity_lower ~finite_bound:validity_plan.finite_bound
                   validity_values
+          in
+          let* validity_end =
+            match registry.validity_end with
+            | None -> Ok (empty_typed_external_relation Tx_validity_end Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_validity_end
+                  ~finite_bound:validity_end_plan.finite_bound
+                  validity_end_values
           in
           let* outputs =
             match registry.output with
@@ -1415,6 +1907,33 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
                   ~finite_bound:input_value_at_script_plan.finite_bound
                   input_asset_at_script_values
           in
+          let* output_datums =
+            match registry.output_datum with
+            | None -> Ok (empty_typed_external_relation Tx_output_datum Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_output_datum
+                  ~finite_bound:output_datum_plan.finite_bound
+                  output_datum_tag_values
+          in
+          let* output_datum_integers =
+            match registry.output_datum_integer with
+            | None -> Ok (empty_typed_external_relation Tx_output_datum_integer Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_output_datum_integer
+                  ~finite_bound:output_datum_integer_plan.finite_bound
+                  output_datum_integer_values
+          in
+          let* output_datum_bytes =
+            match registry.output_datum_bytes with
+            | None -> Ok (empty_typed_external_relation Tx_output_datum_bytes Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_output_datum_bytes
+                  ~finite_bound:output_datum_bytes_plan.finite_bound
+                  output_datum_bytes_values
+          in
           Ok
             {
               checked_program;
@@ -1424,6 +1943,8 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
               reserved_relations = registry.all;
               signatories;
               validity_lower;
+              validity_upper;
+              validity_end;
               outputs;
               redeemer_int;
               output_assets;
@@ -1435,13 +1956,19 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
               output_lovelace_at_script;
               output_assets_at_script;
               input_assets_at_script;
+              output_datums;
+              output_datum_integers;
+              output_datum_bytes;
               limitations =
                 {
                   tx_signatory_fixture_row_identity = Supported;
                   tx_validity_lower_fixture_row_identity = Supported;
+                  validity_end_fixture_row_identity = Supported;
+                  validity_strict_before_fence_semantics = Supported;
                   tx_output_fixture_row_identity = Supported;
                   tx_redeemer_int_fixture_row_identity = Supported;
                   enumerated_value_fixture_row_identity = Supported;
+                  output_datum_fixture_row_identity = Supported;
                   summed_asset_computed_semantics = Supported;
                   own_script_hash_fixture_row_identity = Supported;
                   script_party_enumerated_fixture_row_identity = Supported;
@@ -1458,15 +1985,15 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?outputs
             }
 
 let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
-    ?validity_lower ?outputs ?redeemer_int ?output_assets ?input_assets ?mint
+    ?validity_lower ?validity_upper ?outputs ?redeemer_int ?output_assets ?input_assets ?mint
     ?own_script_hash ?outputs_at_script ?output_assets_at_script
-    ?input_assets_at_script source =
+    ?input_assets_at_script ?output_datums source =
   match Cardalog_public_private.current () with
   | Some context ->
-      analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
+      analyze_checked_impl ~bounds ~signatories ?validity_lower ?validity_upper ?outputs
         ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
         ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
-        context.checked
+        ?output_datums context.checked
   | None -> (
       match Syntax.parse ~filename source with
       | Error parse_error ->
@@ -1484,10 +2011,10 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
             | Error checked_error ->
                 error checked_error.code checked_error.span checked_error.message
           in
-          analyze_checked_impl ~bounds ~signatories ?validity_lower ?outputs
+          analyze_checked_impl ~bounds ~signatories ?validity_lower ?validity_upper ?outputs
             ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
             ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
-            checked_program)
+            ?output_datums checked_program)
 
 let ordered_raw ~span ~name ~source_occurrence_count entries =
   let entries = List.sort (fun (left, _) (right, _) -> Z.compare left right) entries in
@@ -1520,6 +2047,7 @@ let validate_raw_bound ~span ~name ~finite_bound entries =
 
 let typed_tuple_matches kind = function
   | [ Fact_catalog.Integer _ ] when kind = Tx_validity_lower -> true
+  | [ Fact_catalog.Integer _ ] when kind = Tx_validity_end -> true
   | [ Fact_catalog.Integer _ ] when kind = Tx_redeemer_int -> true
   | [ Fact_catalog.Named { type_name; _ }; Fact_catalog.Integer _ ]
     when kind = Tx_output || kind = Tx_output_lovelace ->
@@ -1552,6 +2080,17 @@ let typed_tuple_matches kind = function
       String.equal sh "script_hash"
       && String.equal cs "currency_symbol"
       && String.equal tn "token_name"
+  | [ Fact_catalog.Named { type_name; _ }; Fact_catalog.Integer _ ]
+    when kind = Tx_output_datum ->
+      String.equal type_name "payment_key_hash"
+  | [ Fact_catalog.Named { type_name; _ }; Fact_catalog.Integer _;
+      Fact_catalog.Integer _; Fact_catalog.Integer _ ]
+    when kind = Tx_output_datum_integer ->
+      String.equal type_name "payment_key_hash"
+  | [ Fact_catalog.Named { type_name; _ }; Fact_catalog.Integer _;
+      Fact_catalog.Integer _; Fact_catalog.String _ ]
+    when kind = Tx_output_datum_bytes ->
+      String.equal type_name "payment_key_hash"
   | _ -> false
 
 let validate_external_tables analysis =
@@ -1705,6 +2244,12 @@ let validate_external_tables analysis =
     validate_typed Tx_validity_lower registry.validity_lower
       analysis.validity_lower
   in
+  (* T-L: the finite upper-bound view re-materializes from its raw origins
+     the same way; the fence carries no table (its [validity_upper] capture
+     is checked at analyze admission above). *)
+  let* () =
+    validate_typed Tx_validity_end registry.validity_end analysis.validity_end
+  in
   let* () = validate_typed Tx_output registry.output analysis.outputs in
   let* () =
     validate_typed Tx_redeemer_int registry.redeemer_int analysis.redeemer_int
@@ -1741,6 +2286,17 @@ let validate_external_tables analysis =
   let* () =
     validate_typed Tx_input_value_at_script registry.input_value_at_script
       analysis.input_assets_at_script
+  in
+  let* () =
+    validate_typed Tx_output_datum registry.output_datum analysis.output_datums
+  in
+  let* () =
+    validate_typed Tx_output_datum_integer registry.output_datum_integer
+      analysis.output_datum_integers
+  in
+  let* () =
+    validate_typed Tx_output_datum_bytes registry.output_datum_bytes
+      analysis.output_datum_bytes
   in
   (* V-L: the mint field is an on-chain map keyed by (currency symbol,
      token name); a fixture carrying the same key twice with different
@@ -1859,6 +2415,16 @@ let explain relation =
          (status_name relation.limitations.tx_signatory_fixture_row_identity);
        Printf.sprintf "limitation tx_validity_lower_fixture_row_identity=%s"
          (status_name relation.limitations.tx_validity_lower_fixture_row_identity);
+       Printf.sprintf "limitation validity_end_fixture_row_identity=%s \
+                       (finite upper bound u materializes the single closed \
+                        row 'valid through u'; an infinite or absent upper \
+                        bound materializes exactly zero rows — no sentinel)"
+         (status_name relation.limitations.validity_end_fixture_row_identity);
+       Printf.sprintf "limitation validity_strict_before_fence_semantics=%s \
+                       (computed semidet fence: finite upper u accepts ground \
+                        bound t exactly when u < t; an infinite or absent \
+                        upper bound accepts nothing — fail-closed)"
+         (status_name relation.limitations.validity_strict_before_fence_semantics);
        Printf.sprintf "limitation tx_output_fixture_row_identity=%s"
          (status_name relation.limitations.tx_output_fixture_row_identity);
        Printf.sprintf "limitation tx_output_residual_sum_multiplicity=%s \
@@ -1888,6 +2454,13 @@ let explain relation =
                        credential constants join bytewise)"
          (status_name
             relation.limitations.script_party_enumerated_fixture_row_identity);
+       Printf.sprintf "limitation output_datum_fixture_row_identity=%s \
+                       (tx_output_datum materializes one (party, tag) row per \
+                       datum; tx_output_datum_integer/tx_output_datum_bytes \
+                       materialize one row per typed field; a read demanding \
+                       a datum shape the output does not carry has no row and \
+                       fails the policy closed at the read)"
+         (status_name relation.limitations.output_datum_fixture_row_identity);
        Printf.sprintf "limitation duplicate_rule_derivation_analysis=%s"
          (status_name relation.limitations.duplicate_rule_derivation_analysis);
        Printf.sprintf "limitation script_context_data_decoding=%s"
@@ -1904,6 +2477,25 @@ let explain relation =
            (fun (r : reserved_declaration) -> r.kind = Tx_validity_lower)
            relation.reserved_relations))
         relation.validity_lower
+    @ typed_explain Tx_validity_end (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_validity_end)
+           relation.reserved_relations))
+        relation.validity_end
+    @ (if
+         List.exists
+           (fun (r : reserved_declaration) -> r.kind = Tx_validity_strict_before)
+           relation.reserved_relations
+       then
+         [
+           Printf.sprintf
+             "computed fence relation tx_validity_strict_before captured \
+              upper_bound=%s strictness=u<t infinite_upper_bound=accepts_nothing"
+             (match relation.validity_upper with
+              | None -> "infinite"
+              | Some upper -> Z.to_string upper)
+         ]
+       else [])
     @ typed_explain Tx_output (Option.is_some
         (List.find_opt
            (fun (r : reserved_declaration) -> r.kind = Tx_output)
@@ -1959,6 +2551,21 @@ let explain relation =
         (List.find_opt
            (fun (r : reserved_declaration) -> r.kind = Tx_input_value_at_script)
            relation.reserved_relations))
-        relation.input_assets_at_script)
+        relation.input_assets_at_script
+    @ typed_explain Tx_output_datum (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_output_datum)
+           relation.reserved_relations))
+        relation.output_datums
+    @ typed_explain Tx_output_datum_integer (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_output_datum_integer)
+           relation.reserved_relations))
+        relation.output_datum_integers
+    @ typed_explain Tx_output_datum_bytes (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_output_datum_bytes)
+           relation.reserved_relations))
+        relation.output_datum_bytes)
 
 let string_of_error = format_error

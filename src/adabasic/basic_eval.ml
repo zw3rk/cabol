@@ -403,6 +403,16 @@ let execute ?context declarations function_index (validator : Basic_core.validat
         | Basic_core.Output_paid_any_asset_own_script _ ->
             fail trace e.span malformed_core
               "CONTEXT residual intrinsics are not evaluated by Basic_eval"
+        (* Gap-closure 2026-10-03 lane T-A: the validity-end projection and
+           fences lower only through Basic_validity_end_residual, which the
+           teaching eval route does not model (its transaction context
+           carries no validity upper bound). Compile the validator and
+           evaluate the residual artifact instead. *)
+        | Basic_core.Context_validity_end
+        | Basic_core.Validity_ends_at_or_before _
+        | Basic_core.Validity_ends_before _ ->
+            fail trace e.span malformed_core
+              "the validity-end fence is not evaluated by Basic_eval (compile and evaluate the residual artifact)"
         | Basic_core.Transaction_outputs { max_outputs; _ } ->
             (match context with
              | None -> fail trace e.span malformed_core
@@ -511,14 +521,33 @@ let execute ?context declarations function_index (validator : Basic_core.validat
                            [Z.div] here made AdaBasic's [/] disagree with the
                            chain on every negative inexact division, so this
                            is [Z.fdiv]: [fdiv (-7) 2 = -4], [fdiv 7 (-2) =
-                           -4], [fdiv (-7) (-2) = 3]. The AdaBasic surface
-                           exposes no quotient/rem/mod operators, so this is
-                           the only site in the division family. *)
+                           -4], [fdiv (-7) (-2) = 3]. Lane M-A added [MOD];
+                           its evaluator below is the same Haskell-[mod]
+                           family, so [a = b * (a / b) + (a MOD b)] holds on
+                           the evaluator exactly as on chain. *)
                         (match left, right with
                         | Integer _, Integer b when Z.equal b Z.zero ->
                             fail trace e.span divide_by_zero "integer division by zero"
                         | Integer a, Integer b -> finish (Integer (Z.fdiv a b)) trace
                         | _ -> fail trace e.span malformed_core "division operand type")
+                    | Basic_core.Mod ->
+                        (* Lane M-A: MOD is UPLC modInteger — Haskell [mod],
+                           remainder with the SIGN OF THE DIVISOR
+                           (eval_reference.ml derives it from [Z.rem] the
+                           same way): [(-7) MOD 2 = 1], [7 MOD -2 = -1],
+                           [(-7) MOD -2 = -1]. Zero divisor is the same
+                           fail-closed rejection as `/`. *)
+                        (match left, right with
+                        | Integer _, Integer b when Z.equal b Z.zero ->
+                            fail trace e.span divide_by_zero "integer modulo by zero"
+                        | Integer a, Integer b ->
+                            let r = Z.rem a b in
+                            let r =
+                              if Z.sign r = 0 || Z.sign r = Z.sign b then r
+                              else Z.add r b
+                            in
+                            finish (Integer r) trace
+                        | _ -> fail trace e.span malformed_core "modulo operand type")
                     | Basic_core.Equal | Basic_core.Not_equal ->
                         let equal = value_equal left right in
                         finish

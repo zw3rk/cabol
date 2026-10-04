@@ -35,10 +35,11 @@
   ],
   "digests": {
     "array_core.mli": "8f7e8459677d6a931bbedbd75832e32f",
-    "array_ir.mli": "7efdd8b3d47a0c6c2e65c821ea4877e2",
+    "array_ir.mli": "55ca209f9dce1f61407e20cfd55c8c77",
     "array_live.mli": "67525c57829bd0d2a59d09bd2f5fb9bb",
     "audit_plan.mli": "fba4e7c37f79194ddef648a7574de8c4",
     "compatibility.mli": "810d635bf26e251f2fcf5b7a5741c02f",
+    "compile_stage_probe.mli": "4aab4cd81d597c2b56034d1867cfc125",
     "constr_case.mli": "13a1b118ccae2d3c8905ec67b1bbd514",
     "constr_dispatch.mli": "c05b7a0dfc831c82803293163f26193e",
     "family_policy.mli": "f506b34d6b4ba7803d40976b3ca73f2c",
@@ -60,9 +61,9 @@
     "reference.mli": "eb40d79d6344d0decdbd27d18af92826",
     "script_argument.mli": "28388204afbf33624096afef5195351f",
     "semantic_specialization.mli": "99dc30d9b1370033a9227c81e6c4ee9b",
-    "syntax.mli": "1a101bc6ca09f2ec41afe8afbd70442a",
-    "typed.mli": "b6c51f4a12910bd100f7d24706d16df0",
-    "compile_stage_probe.mli": "4aab4cd81d597c2b56034d1867cfc125",
+    "surface.mli": "81243950f504c1d7dbf05bc0032c2152",
+    "syntax.mli": "b9836623756080f089f6d6c8b6f6c548",
+    "typed.mli": "5c01b8515c24c0d202622a35241bfc1f",
     "value_view.mli": "8d368de4660db4840183545c78ed49bf"
   },
   "surface": {

@@ -136,6 +136,35 @@ type expr =
       rhs : expr;
       span : span;
     }
+  (** D-P (2026-10-03): typed output-datum reads usable as predicate
+      operands — [Ctx.Tx.OutputDatum(<output>)] selects the output at the
+      zero-based [output] index of TxInfo.outputs and reads its inline
+      datum. [Tag] reads the datum Constr's tag as an Integer;
+      [IntField(n)] / [BytesField(n)] read the zero-based field [n] of the
+      datum Constr decoded as an Integer / bytes. A missing (NoDatum) or
+      hash-only datum is a policy failure at the read, never a default. *)
+  | Output_datum_tag of {
+      context : ident;
+      output : Z.t;
+      output_span : span;
+      span : span;
+    }
+  | Output_datum_int_field of {
+      context : ident;
+      output : Z.t;
+      output_span : span;
+      field : Z.t;
+      field_span : span;
+      span : span;
+    }
+  | Output_datum_bytes_field of {
+      context : ident;
+      output : Z.t;
+      output_span : span;
+      field : Z.t;
+      field_span : span;
+      span : span;
+    }
 
 type requirement =
   | Signed_by of {
@@ -439,6 +468,9 @@ let span_of_expr = function
   | Redeemer_tag { span; _ } -> span
   | Own_hash_ref { span; _ } -> span
   | Arith { span; _ } -> span
+  | Output_datum_tag { span; _ }
+  | Output_datum_int_field { span; _ }
+  | Output_datum_bytes_field { span; _ } -> span
 
 let span_of_requirement = function
   | Signed_by { span; _ }

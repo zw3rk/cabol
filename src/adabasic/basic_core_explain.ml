@@ -34,6 +34,7 @@ let binding_type (binding : Basic_core.binding) = type_name binding.typ
 let binary_operator = function
   | Basic_core.Multiply -> "*"
   | Divide -> "/"
+  | Mod -> "MOD"
   | Add -> "+"
   | Subtract -> "-"
   | Equal -> "="
@@ -60,6 +61,8 @@ let precedence (node : Basic_core.expr_node) =
   | Transaction_redeemer_message _ | Transaction_authority_spent _
   | Transaction_mints_exactly_one
   | Transaction_validity_starts_after _
+  | Context_validity_end | Validity_ends_at_or_before _
+  | Validity_ends_before _
   | Value_paid_to_at_least _ | Sha2_256_equals _
   | Outputs_pay_asset_at_least _ | Inputs_pay_asset_at_least _
   | Mints_asset_at_least _ | Output_paid_any_asset _
@@ -69,7 +72,7 @@ let precedence (node : Basic_core.expr_node) =
   | Transaction_outputs _ | Call _ | Field_projection _ | Parenthesized _ ->
       6
   | Unary _ -> 5
-  | Binary ((Multiply | Divide), _, _) -> 4
+  | Binary ((Multiply | Divide | Mod), _, _) -> 4
   | Binary ((Add | Subtract), _, _) -> 3
   | Binary
       ((Equal | Not_equal | Less | Less_equal | Greater | Greater_equal), _, _) ->
@@ -129,6 +132,11 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
     | Transaction_validity_starts_after { deadline } ->
         Printf.sprintf "TRANSACTION_VALIDITY_STARTS_AFTER(%s)"
           (expression deadline)
+    | Context_validity_end -> "Ctx.ValidityEnd"
+    | Validity_ends_at_or_before { bound } ->
+        Printf.sprintf "VALIDITY_ENDS_AT_OR_BEFORE(%s)" (expression bound)
+    | Validity_ends_before { bound } ->
+        Printf.sprintf "VALIDITY_ENDS_BEFORE(%s)" (expression bound)
     | Value_paid_to_at_least { beneficiary; minimum } ->
         Printf.sprintf "VALUE_PAID_TO_AT_LEAST(%s, %s)" (expression beneficiary)
           (expression minimum)
@@ -282,6 +290,7 @@ and render_statement ~level (statement : Basic_core.statement) =
          (Printf.sprintf "%s %s AS %s = %s"
             (match binding.kind with
              | Basic_core.Let -> "LET"
+             | Basic_core.Compute -> "COMPUTE"
              | Basic_core.Const -> "CONST"
              | Basic_core.Parameter -> "PARAMETER"
              | Basic_core.Dim -> "DIM"

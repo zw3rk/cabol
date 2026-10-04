@@ -19,6 +19,11 @@ type node =
   | Greater_than of operation * operation
       (** Strict-after; produced only from [Checked_greater_than] (a value
           view operand) and consumed only by the value-view route. *)
+  | Arith of Typed.arith * operation * operation
+      (** WO-M-K integer-width arithmetic ([Mul] `` * `` / [Div] `` / ``
+          truncating / [Mod] `` mod ``). Lowered only by the value-view
+          route inside require comparisons; the minting-array fusion
+          refuses it with its own idiom diagnostic. *)
   | Value_view of Typed.resolved_view
       (** A checked TxInfo value view. Lowered only by the value-view route;
           the host IR evaluator refuses it. *)

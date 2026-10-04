@@ -175,6 +175,38 @@ let parse_assignment (tokens : Syntax.token list) =
                  span = span_of_expr name_token value }))
   | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
 
+(* Lane M-A: COMPUTE is a soft keyword. [COMPUTE name AS Type = expr] is the
+   typed linear arithmetic statement; any other line whose first word spells
+   COMPUTE keeps following the ordinary assignment rules, so a program that
+   already names a binding [COMPUTE] (or [compute]) is unaffected. An empty
+   [code] signals "not this statement's shape" so the caller can fall
+   through. *)
+let is_compute_head (token : Syntax.token) =
+  match token.kind with
+  | Identifier spelling ->
+      String.equal (String.uppercase_ascii spelling) "COMPUTE"
+  | _ -> false
+
+let parse_compute (tokens : Syntax.token list) =
+  match tokens with
+  | compute :: name :: as_token :: type_token :: equal :: rhs
+    when is_compute_head compute
+         && (match as_token.kind with
+             | Keyword Syntax.As -> true
+             | _ -> false)
+         && token_is_operator Syntax.Equal equal ->
+      (match identifier_of_token name, type_name_of_token type_token,
+             Expression_parser.parse_full_expression
+               ~fallback:(point_at_stop equal.span) rhs with
+       | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+           Error error
+       | Ok name, Ok type_name, Ok value ->
+           Ok
+             (Statement
+                { node = Compute (name, type_name, value);
+                  span = span_of_expr compute value }))
+  | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
+
 let parse_sum (tokens : Syntax.token list) =
   match tokens with
   | sum_token :: rest when is_sum_token sum_token ->
@@ -422,6 +454,8 @@ let block_of_items ~fallback items =
 let rec statement_terminal = function
   | { node = Accept | Reject _; _ } -> true
   | { node = Assign _; _ } -> false
+  (* Lane M-A: a COMPUTE bind never terminates; control continues past it. *)
+  | { node = Compute (_, _, _); _ } -> false
   | { node = If (_, then_block, else_block); _ } ->
       block_terminal then_block && block_terminal else_block
   | { node = Select (_, cases, default_arm); _ } ->
@@ -486,6 +520,23 @@ let parse_item ~fallback line : (item, error) result =
            error_at (first_token_span tokens) malformed
              "ACCEPT takes no operands")
   | Some { kind = Keyword Syntax.Reject; _ } -> parse_reject tokens
+  | Some { kind = Identifier _; _ } when
+      (match first_token tokens with
+       | Some token -> is_compute_head token
+       | None -> false) ->
+      (match parse_compute tokens with
+       | Ok item -> Ok item
+       | Error error when error.code <> "" -> Error error
+       | Error _ ->
+           (* Not COMPUTE's shape: the head word stays an ordinary
+              identifier and the line follows the assignment rules. *)
+           (match parse_assignment tokens with
+            | Ok item -> Ok item
+            | Error error when error.code <> "" -> Error error
+            | Error _ ->
+                error_at (first_token_span tokens) malformed
+                  "malformed assignment; COMPUTE expects \
+                   COMPUTE name AS Type = expression"))
   | Some { kind = Identifier _; _ } ->
       (match parse_assignment tokens with
        | Ok item -> Ok item

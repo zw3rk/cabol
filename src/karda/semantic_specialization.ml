@@ -412,6 +412,7 @@ let rec expr_mentions_projection path (expression : S.expr S.located) =
       List.exists (expr_mentions_projection path) values
   | S.Equality_each (a, b) | S.Mask_where (a, b) | S.Membership (a, b)
   | S.Greater_equal (a, b) | S.Greater_than (a, b)
+  | S.Mul (a, b) | S.Div (a, b) | S.Mod (a, b)
   | S.Boolean_and (a, b) | S.Boolean_or (a, b) ->
       expr_mentions_projection path a || expr_mentions_projection path b
   | S.Alignment { left; right; on; missing } ->
@@ -554,6 +555,9 @@ let rec normalize_expr aliases (expression : T.checked_expr) =
     | T.Checked_greater_than (left, right) ->
         T.Checked_greater_than
           (normalize_expr aliases left, normalize_expr aliases right)
+    | T.Checked_arith (op, left, right) ->
+        T.Checked_arith
+          (op, normalize_expr aliases left, normalize_expr aliases right)
     | T.Checked_value_view _ -> expression.T.form
     | T.Checked_boolean_and (left, right) ->
         T.Checked_boolean_and

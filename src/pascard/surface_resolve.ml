@@ -250,12 +250,15 @@ let resolve_expr nominal_declarations scope = function
       ({ term = P.Posix_time_literal (value, span); typ = P.Scalar P.PosixTime }, [])
   | S.String_literal { span; _ }
   | S.Datum_field_ref { span; _ }
-  (* R-P redeemer reads are canonical-v2 operands; this resolver serves the
-     script-record surface, where they have no meaning — same fallback as
-     the other non-expression shapes. *)
+  (* R-P redeemer reads and D-P output-datum reads are canonical-v2
+     operands; this resolver serves the script-record surface, where they
+     have no meaning — same fallback as the other non-expression shapes. *)
   | S.Redeemer_int_field { span; _ }
   | S.Redeemer_bytes_field { span; _ }
   | S.Redeemer_tag { span; _ }
+  | S.Output_datum_tag { span; _ }
+  | S.Output_datum_int_field { span; _ }
+  | S.Output_datum_bytes_field { span; _ }
   (* I-P own-credential reads are canonical-v2 operands too (same
      script-record posture as the R-P reads). *)
   | S.Own_hash_ref { span; _ } ->
@@ -1301,6 +1304,42 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
       None)
     else Some (Z.to_int index)
   in
+  (* D-P (2026-10-03): typed output-datum reads. The accessor names its
+     context binding like any other dotted path and carries its own
+     zero-based output index (into TxInfo.outputs) and field index (into
+     the datum Constr), so all three are validated here — a wrong context
+     spelling and a negative or out-of-range index are located diagnostics
+     on the read itself. The read is a plain operand: it is valid exactly
+     where its type fits, and each resolver refuses the wrong-typed
+     accessors with the slot rule spelled out. *)
+  let read_index ~what index_span index =
+    if Z.sign index < 0 then (
+      add "PASC-P5-E025" index_span
+        (Printf.sprintf "output-datum %s index must be non-negative, got %s"
+           what (Z.to_string index));
+      None)
+    else if not (Z.fits_int index) then (
+      add "PASC-P5-E025" index_span
+        (Printf.sprintf
+           "output-datum %s index is outside the finite backend integer \
+            range: %s" what (Z.to_string index));
+      None)
+    else Some (Z.to_int index)
+  in
+  let output_datum_operand ~context ~output ~output_span ~field ~field_span =
+    ignore (expect_context context);
+    let output =
+      match read_index ~what:"output" output_span output with
+      | Some output -> output
+      | None -> 0
+    in
+    let field =
+      match read_index ~what:"field" field_span field with
+      | Some field -> field
+      | None -> 0
+    in
+    (output, output_span, field, field_span)
+  in
   let expect_bytes_operand expr =
     let use_span = S.span_of_expr expr in
     match expr with
@@ -1357,17 +1396,39 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     | S.Own_hash_ref { context; _ } ->
         ignore (expect_context context);
         P.Bytes_own_hash (S.span_of_expr expr)
+    | S.Output_datum_bytes_field
+        { context; output; output_span; field; field_span; _ } ->
+        let output, output_span, field, field_span =
+          output_datum_operand ~context ~output ~output_span ~field
+            ~field_span
+        in
+        P.Bytes_output_datum_field { output; output_span; field; field_span }
     | S.Redeemer_int_field { span = read_span; _ } ->
         add "PASC-P5-E005" read_span
           "Context.Redeemer.IntField(n) reads an Integer — bytes slots take \
-           a signer literal/const, Datum.<field>, or \
-           Context.Redeemer.BytesField(n)";
+           a signer literal/const, Datum.<field>, \
+           Context.Redeemer.BytesField(n), or \
+           Context.Tx.OutputDatum(<output>).BytesField(<field>)";
         P.Bytes_lit ("<invalid>", read_span)
     | S.Redeemer_tag { span = read_span; _ } ->
         add "PASC-P5-E005" read_span
           "Context.Redeemer.Tag reads an Integer — bytes slots take a \
            signer literal/const, Datum.<field>, or \
            Context.Redeemer.BytesField(n)";
+        P.Bytes_lit ("<invalid>", read_span)
+    | S.Output_datum_int_field { span = read_span; _ } ->
+        add "PASC-P5-E005" read_span
+          "Context.Tx.OutputDatum(<output>).IntField(<field>) reads an \
+           Integer — bytes slots take a signer literal/const, Datum.<field>, \
+           Context.Redeemer.BytesField(n), or \
+           Context.Tx.OutputDatum(<output>).BytesField(<field>)";
+        P.Bytes_lit ("<invalid>", read_span)
+    | S.Output_datum_tag { span = read_span; _ } ->
+        add "PASC-P5-E005" read_span
+          "Context.Tx.OutputDatum(<output>).Tag reads an Integer — bytes \
+           slots take a signer literal/const, Datum.<field>, \
+           Context.Redeemer.BytesField(n), or \
+           Context.Tx.OutputDatum(<output>).BytesField(<field>)";
         P.Bytes_lit ("<invalid>", read_span)
     | _ ->
         add "PASC-P5-E005" use_span
@@ -1418,11 +1479,34 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     | S.Redeemer_tag { context; span }, _ ->
         ignore (expect_context context);
         P.Int_redeemer_tag span
+    | S.Output_datum_int_field
+        { context; output; output_span; field; field_span; _ }, _ ->
+        let output, output_span, field, field_span =
+          output_datum_operand ~context ~output ~output_span ~field
+            ~field_span
+        in
+        P.Int_output_datum_field { output; output_span; field; field_span }
+    | S.Output_datum_tag { context; output; output_span; _ }, _ ->
+        ignore (expect_context context);
+        let output =
+          match read_index ~what:"output" output_span output with
+          | Some output -> output
+          | None -> 0
+        in
+        P.Int_output_datum_tag { output; output_span }
     | S.Redeemer_bytes_field { span = read_span; _ }, _ ->
         add "PASC-P5-E005" read_span
           "Context.Redeemer.BytesField(n) reads bytes — integer slots take \
            an integer literal/const, Datum.<field>, \
-           Context.Redeemer.IntField(n), or Context.Redeemer.Tag";
+           Context.Redeemer.IntField(n), Context.Redeemer.Tag, or \
+           Context.Tx.OutputDatum(<output>).IntField(<field>)";
+        P.Int_lit Z.zero
+    | S.Output_datum_bytes_field { span = read_span; _ }, _ ->
+        add "PASC-P5-E005" read_span
+          "Context.Tx.OutputDatum(<output>).BytesField(<field>) reads bytes \
+           — integer slots take an integer literal/const, Datum.<field>, \
+           Context.Redeemer.IntField(n), Context.Redeemer.Tag, or \
+           Context.Tx.OutputDatum(<output>).IntField(<field>)";
         P.Int_lit Z.zero
     (* M-P (gap-closure 2026-10-03): infix integer arithmetic. Literal-only
        trees fold here with exact Z arithmetic — the truncating pair
@@ -1494,6 +1578,14 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           "a Sha256 digest operand names the expected digest (literal or \
            Datum.<field>) — the preimage hashed is the redeemer itself, so \
            a Context.Redeemer read cannot be a digest";
+        P.Bytes_lit ("", read_span)
+    | S.Output_datum_bytes_field { span = read_span; _ }
+    | S.Output_datum_int_field { span = read_span; _ }
+    | S.Output_datum_tag { span = read_span; _ } ->
+        add "PASC-P5-E010" read_span
+          "a Sha256 digest operand names the expected digest (literal or \
+           Datum.<field>) — the preimage hashed is the redeemer itself, so \
+           a Context.Tx.OutputDatum read cannot be a digest";
         P.Bytes_lit ("", read_span)
     | _ ->
         add "PASC-P5-E010" use_span
@@ -1627,10 +1719,12 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         validate_finite code label span value;
         if Z.sign value < 0 then add code span (label ^ " must be non-negative")
     | P.Int_datum _ -> ()
-    (* R-P redeemer reads carry no literal to range-check here; the index
-       was validated at resolution time (PASC-P5-E025) and the value is
-       decoded (fail-closed) at run time. *)
+    (* R-P redeemer reads and D-P output-datum reads carry no literal to
+       range-check here; the indices were validated at resolution time
+       (PASC-P5-E025) and the values are decoded (fail-closed) at run
+       time. *)
     | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
+    | P.Int_output_datum_field _ | P.Int_output_datum_tag _ -> ()
     (* M-P: a dynamic arithmetic tree carries no single literal; its
        literal leaves are finite-range-checked, while the non-negative law
        stays a use-site law — a computed bound is checked live by the
@@ -1640,6 +1734,7 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           | P.Int_lit value -> validate_finite code label span value
           | P.Int_datum _ -> ()
           | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
+          | P.Int_output_datum_field _ | P.Int_output_datum_tag _ -> ()
           | P.Int_arith { lhs; rhs; _ } -> leaf lhs; leaf rhs
         in
         leaf lhs;

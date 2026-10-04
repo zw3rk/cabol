@@ -32,6 +32,38 @@ type resolved_view =
   | View_mint_asset of identity_source * Bytes.t
       (** (cs, tn) minted quantity (negative when burned). *)
   | View_count_at of view_side * view_party
+  | View_datum_tag of view_party
+      (** WO D-K: the Constr tag of the unique datum-carrying output's datum
+          at a party credential (script credentials first by spelling; pubkey
+          outputs carrying inline datums read the same way). *)
+  | View_datum_field of
+      view_party * datum_field_type * Z.t * Z.t
+      (** WO D-K: the declared-tag Constr's field [index], read with the
+          inline declared field type (the raw Constr field read until the
+          shared datum-module library resolves module shapes). *)
+
+  | View_validity_from
+      (** `` tx[`validity;`from] `` — effective finite lower bound: closed
+          t→t, open t→t+1 ms; infinite/malformed rejected on access. *)
+  | View_validity_to
+      (** `` tx[`validity;`to] `` — effective finite upper bound: closed
+          t→t, open t→t−1 ms; an infinite upper bound has no readable
+          value, so every fence over it fails closed. *)
+
+
+(** The inline declared field type of a [View_datum_field] read.  Exactly one
+    value today — integer fields, the only policy-bound comparable — because
+    the shared datum-module library (lane D-S) has not landed; the variant is
+    the hook the module shapes plug into. *)
+and datum_field_type = Datum_field_int
+
+(** WO-M-K arithmetic kinds. [Mul] spells `` * ``; [Div] spells `` / `` and
+    truncates toward zero (UPLC ``quotientInteger``); [Mod] spells
+    `` left mod right `` and carries the left operand's sign (UPLC
+    ``remainderInteger``) — the pair satisfies
+    ``(a / b) * b + a mod b = a`` for every sign combination. The percent
+    sign is the canonical line comment, so `%` is not a spelling. *)
+type arith = Mul | Div | Mod
 
 type checked_expr = {
   source : Syntax.expr Syntax.located;
@@ -59,6 +91,11 @@ and checked_form =
       (** Strict-after, typed only when a value view is an operand: the
           value-view route lowers it (PLt); every other route keeps refusing
           [>] with KARD-E2511, so this form is unreachable there. *)
+  | Checked_arith of arith * checked_expr * checked_expr
+      (** [Mul]/[Div]/[Mod] over scalar integer widths ([Integer], and
+          [Lovelace] where the unit table keeps the result a width). The
+          value-view route lowers these in require comparisons; every other
+          route refuses them at its own idiom gate. *)
   | Checked_boolean_and of checked_expr * checked_expr
   | Checked_boolean_or of checked_expr * checked_expr
   | Checked_value_view of resolved_view
@@ -115,9 +152,43 @@ let shape_of_type = function
   | Array (_, axis) -> Some { axis; bound = Unbounded }
   | Scalar _ | Keyed_array _ | Option _ -> None
 
+(** [const_value ~names checked] folds a compile-time-constant integer
+    expression: an integer literal, a name bound (transitively) to one, or
+    WO-M-K arithmetic over those (division and modulo fold with the
+    surface's documented truncating semantics; a constant zero divisor
+    folds to [None] — the zero check refuses it before folding matters).
+    GEN-3 admitted literals; WO-M-K extends the same "carries no unit"
+    property to constant arithmetic trees, which only exist through the new
+    `` * `` / `` / `` / `` mod `` forms, so no previously rejected program
+    becomes accepted except through the new forms. *)
+let rec const_value ~names (checked : checked_expr) : Z.t option =
+  match checked.form with
+  | Checked_integer_literal value -> Some value
+  | Checked_name name -> (
+      match List.assoc_opt name names with
+      | Some bound -> const_value ~names bound
+      | None -> None)
+  | Checked_arith (op, left, right) -> (
+      match const_value ~names left, const_value ~names right with
+      | Some left_value, Some right_value -> (
+          match op with
+          | Mul -> Some (Z.mul left_value right_value)
+          | Div ->
+              if Z.sign right_value = 0 then None
+              else Some (Z.div left_value right_value)
+          | Mod ->
+              if Z.sign right_value = 0 then None
+              else Some (Z.rem left_value right_value))
+      | _ -> None)
+  | _ -> None
+
 (** GEN-3: an integer literal — or a name bound (transitively) to one — may
     take the unit of the other comparison operand. Shared by the
-    greater-equal and view greater-than rules. *)
+    greater-equal and view greater-than rules. WO-M-K: a constant
+    arithmetic tree over those (`` price * qty ``) has the same property —
+    its value is fixed at compile time from literals — so it carries no
+    unit either. A constant zero divisor is refused by the arithmetic rule
+    before any comparison sees the tree. *)
 let rec is_unit_literal ~names expression =
   match expression.Syntax.node with
   | Syntax.Integer_literal _ -> true
@@ -127,22 +198,36 @@ let rec is_unit_literal ~names expression =
           match bound.form with
           | Checked_integer_literal _ -> true
           | Checked_name _ -> is_unit_literal ~names bound.source
+          | Checked_arith (_, left, right) ->
+              is_unit_literal ~names left.source
+              && is_unit_literal ~names right.source
           | _ -> false)
       | None -> false)
+  | Syntax.Mul (left, right) | Syntax.Div (left, right)
+  | Syntax.Mod (left, right) ->
+      is_unit_literal ~names left && is_unit_literal ~names right
   | _ -> false
 
-(** [true] when the expression is a checked TxInfo value view — directly or
-    through a name bound to one — the only operand kind whose strict [>] the
-    typing layer admits (the value-view route lowers it; KRD-16 attests
-    strict-after over checked views). *)
-let is_view_operand ~names expression =
+(** [true] when the expression is a checked TxInfo value view — directly,
+    through a name bound to one, or inside WO-M-K arithmetic — the only
+    operand kind whose strict [>] the typing layer admits (the value-view
+    route lowers it; KRD-16 attests strict-after over checked views). *)
+let rec is_view_operand ~names expression =
   match expression.Syntax.node with
   | Syntax.Value_view _ -> true
   | Syntax.Name name -> (
       match List.assoc_opt name names with
       | Some bound -> (
-          match bound.form with Checked_value_view _ -> true | _ -> false)
+          match bound.form with
+          | Checked_value_view _ -> true
+          | Checked_arith (_, left, right) ->
+              is_view_operand ~names left.source
+              || is_view_operand ~names right.source
+          | _ -> false)
       | None -> false)
+  | Syntax.Mul (left, right) | Syntax.Div (left, right)
+  | Syntax.Mod (left, right) ->
+      is_view_operand ~names left || is_view_operand ~names right
   | _ -> false
 
 (** KRD-E2700..E2704 — checked-at-access resolution of one TxInfo value view.
@@ -196,6 +281,13 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
             (fun bytes -> { party = Fixed bytes; party_span = arg.Syntax.span })
             (decode_bytes ~what:"party credential" ~width:28
                ~arg_span:arg.Syntax.span value)
+      | Syntax.View_int_arg _ ->
+          refuse "KARD-E2701" arg.Syntax.span
+            "this view argument is a party credential (quoted 56-hex), not an integer"
+      | Syntax.View_type_arg (value, _) ->
+          refuse "KARD-E2701" arg.Syntax.span
+            (Printf.sprintf
+               "this view argument is a party credential (quoted 56-hex), not the symbol `%s" value)
     in
     let expect_cs (arg : Syntax.view_arg Syntax.located) =
       match arg.node with
@@ -208,6 +300,13 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
           Result.map (fun bytes -> Fixed bytes)
             (decode_bytes ~what:"currency symbol" ~width:28
                ~arg_span:arg.Syntax.span value)
+      | Syntax.View_int_arg _ ->
+          refuse "KARD-E2701" arg.Syntax.span
+            "this view argument is a currency symbol (quoted 56-hex), not an integer"
+      | Syntax.View_type_arg (value, _) ->
+          refuse "KARD-E2701" arg.Syntax.span
+            (Printf.sprintf
+               "this view argument is a currency symbol (quoted 56-hex), not the symbol `%s" value)
     in
     let expect_tn (arg : Syntax.view_arg Syntax.located) =
       match arg.node with
@@ -228,11 +327,57 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
               (Printf.sprintf
                  "checked-view token name must be even-length hex of 1..32 bytes (2..64 characters), got %d characters"
                  len)
+      | Syntax.View_int_arg _ ->
+          refuse "KARD-E2701" arg.Syntax.span
+            "this view argument is a token name (quoted even-length hex, 1..32 bytes), not an integer"
+      | Syntax.View_type_arg (value, _) ->
+          refuse "KARD-E2701" arg.Syntax.span
+            (Printf.sprintf
+               "this view argument is a token name (quoted even-length hex, 1..32 bytes), not the symbol `%s" value)
     in
     let side_of = function
       | "outputs" -> Some View_outputs
       | "inputs" -> Some View_inputs
       | _ -> None
+    in
+    (* WO D-K datum-view argument checks: the declared Constr tag and field
+       index are integer-literal arguments, non-negative, and the declared
+       field type is exactly `` `int `` — the only field type readable as a
+       policy bound until the shared datum-module library (lane D-S) resolves
+       module shapes.  Located at each argument's own span. *)
+    let datum_int_arg (a : Syntax.view_arg Syntax.located) ~what :
+        (Z.t, error) result =
+      match a.node with
+      | Syntax.View_int_arg (value, _) ->
+          if Z.sign value < 0 then
+            refuse "KARD-E2707" a.Syntax.span
+              (Printf.sprintf
+                 "checked-view datum %s must be a non-negative integer literal, got %s"
+                 what (Z.to_string value))
+          else Ok value
+      | Syntax.View_script_symbol | Syntax.View_hex_arg _ ->
+          refuse "KARD-E2707" a.Syntax.span
+            (Printf.sprintf
+               "checked-view datum %s must be an integer literal, not a party or hex string" what)
+      | Syntax.View_type_arg (value, _) ->
+          refuse "KARD-E2707" a.Syntax.span
+            (Printf.sprintf
+               "checked-view datum %s must be an integer literal, got the symbol `%s" what value)
+    in
+    let datum_field_type_arg (a : Syntax.view_arg Syntax.located) :
+        (datum_field_type, error) result =
+      match a.node with
+      | Syntax.View_type_arg ("int", _) -> Ok Datum_field_int
+      | Syntax.View_type_arg (value, _) ->
+          refuse "KARD-E2708" a.Syntax.span
+            (Printf.sprintf
+               "checked-view datum field type must be `int (the only field type the checked datum views read as a policy bound; datum-module shapes are the D-S lane), got `%s" value)
+      | Syntax.View_script_symbol ->
+          refuse "KARD-E2708" a.Syntax.span
+            "checked-view datum field type must be `int, got `script"
+      | Syntax.View_int_arg _ | Syntax.View_hex_arg _ ->
+          refuse "KARD-E2708" a.Syntax.span
+            "checked-view datum field type must be the backtick symbol `int, not a literal"
     in
     let arity_error expected =
       refuse "KARD-E2701" view.view_key.Syntax.span
@@ -248,6 +393,34 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
            form = Checked_value_view resolved }
     in
     match side_of domain, key with
+    | Some View_outputs, "datum_tag_at" ->
+        if List.length args = 1 then
+          (match expect_party (arg 0) with
+           | Error _ as e -> e
+           | Ok party -> scalar Integer (View_datum_tag party))
+        else arity_error 1
+    | Some View_outputs, "datum_field_at" ->
+        if List.length args = 4 then
+          (match expect_party (arg 0), datum_int_arg (arg 1) ~what:"tag",
+                 datum_int_arg (arg 2) ~what:"field index",
+                 datum_field_type_arg (arg 3) with
+           | Error e, _, _, _ | _, Error e, _, _ | _, _, Error e, _
+           | _, _, _, Error e -> Error e
+           | Ok party, Ok tag, Ok index, Ok field_type ->
+               (* The lowering spells the field read as a static Head/Tail
+                  chain indexed by [index] and the tag as a host-int VInt, so
+                  both are compile-time bounded: a tag outside the host
+                  integer domain, or an index beyond the readable Constr
+                  domain, is a located refusal, never a generated blow-up. *)
+               if not (Z.fits_int tag) then
+                 refuse "KARD-E2707" (arg 1).Syntax.span
+                   "checked-view datum tag is outside the host integer domain"
+               else if Z.sign index < 0 || Z.compare index (Z.of_int 1024) > 0 then
+                 refuse "KARD-E2707" (arg 2).Syntax.span
+                   "checked-view datum field index must be between 0 and 1024 (the static read chain's bound)"
+               else
+                 scalar Integer (View_datum_field (party, field_type, tag, index)))
+        else arity_error 4
     | Some side, "lovelace_at" ->
         if List.length args = 1 then
           (match expect_party (arg 0) with
@@ -284,16 +457,35 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
           (Printf.sprintf
              "unknown checked-view key `%s` for `mint`; the sanctioned key is `asset` — unknown keys fail checking, there is no fallback (KRD-06)"
              key)
+    (* Gap-closure T-K: the validity endpoints as checked views. `` from ``
+       is the documented KRD-06/KRD-09 view (closed t→t, open t→t+1,
+       infinite/malformed rejected on access); `` to `` is its mirror
+       (closed t→t, open t→t−1; an infinite upper bound has no readable
+       value, so every fence over it fails closed). No arguments: the
+       endpoints take none. *)
+    | None, "from" when domain = "validity" ->
+        if List.length args = 0 then scalar Posix_time View_validity_from
+        else arity_error 0
+    | None, "to" when domain = "validity" ->
+        if args = [] then scalar Posix_time View_validity_to else arity_error 0
+    | None, _ when domain = "validity" ->
+        refuse "KARD-E2700" view.view_key.Syntax.span
+          (Printf.sprintf
+             "unknown checked-view key `%s` for `validity`; the sanctioned keys are `from`, `to` — unknown keys fail checking, there is no fallback (KRD-06)"
+             key)
     | Some _, _ ->
         refuse "KARD-E2700" view.view_key.Syntax.span
           (Printf.sprintf
-             "unknown checked-view key `%s` for `%s`; sanctioned keys are `lovelace_at`, `asset_at`, `count_at`%s — unknown keys fail checking, there is no fallback (KRD-06)"
+             "unknown checked-view key `%s` for `%s`; sanctioned keys are `lovelace_at`, `asset_at`, `count_at`%s%s — unknown keys fail checking, there is no fallback (KRD-06)"
              key domain
-             (if domain = "outputs" then ", `asset`" else ""))
+             (if domain = "outputs" then ", `asset`" else "")
+             (if domain = "outputs" then
+                ", `datum_tag_at`, `datum_field_at`"
+              else ""))
     | None, _ ->
         refuse "KARD-E2700" view.view_domain.Syntax.span
           (Printf.sprintf
-             "unknown checked-view domain `%s`; sanctioned domains are `outputs`, `inputs`, `mint` — unknown keys fail checking, there is no fallback (KRD-06)"
+             "unknown checked-view domain `%s`; sanctioned domains are `outputs`, `inputs`, `mint`, `validity` — unknown keys fail checking, there is no fallback (KRD-06)"
              domain)
 
 let rec infer ?(names = []) ?resolve_name schema expression =
@@ -449,6 +641,31 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                 error ~code:"KARD-E2015" expression
                   (Printf.sprintf "sha256' requires scalar String, got %s"
                      (string_of_type typ))))
+  | Syntax.Equality_each (left_source, right_source)
+    when is_view_operand ~names left_source || is_view_operand ~names right_source -> (
+      (* WO D-K: the continuation check verifies the EXACT next state, so a
+         checked-view datum read also compares with [=] — but only against an
+         integer literal (or a name bound to one, GEN-3), the same bound
+         vocabulary the value-view route lowers for [>=]/[>].  Before this
+         lane, every view equality was refused (the generic equality rule
+         below), so admitting this shape is purely additive.  A view on both
+         sides, or a non-literal bound, is a located refusal — never a
+         silently-weaker predicate. *)
+      let view_equality_ok =
+        (is_view_operand ~names left_source && is_unit_literal ~names right_source)
+        || (is_unit_literal ~names left_source
+            && is_view_operand ~names right_source)
+      in
+      if view_equality_ok then
+        (match infer ~names ?resolve_name schema left_source,
+               infer ~names ?resolve_name schema right_source with
+         | Error error, _ | _, Error error -> Error error
+         | Ok left, Ok right ->
+             Ok { source; typ = Scalar Boolean;
+                  form = Checked_equality (left, right) })
+      else
+        error ~code:"KARD-E2704" expression
+          "an `=` over a tx[...] datum view verifies the exact next state: the bound must be an integer literal (or a name bound to one), never a second view or a computed value")
   | Syntax.Equality_each (left, right) ->
       (match infer ~names ?resolve_name schema left,
              infer ~names ?resolve_name schema right with
@@ -579,6 +796,84 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                  (Printf.sprintf
                     "boolean reduction requires a Boolean array, got %s"
                     (string_of_type typ))))
+  | Syntax.Mul (left_source, right_source)
+  | Syntax.Div (left_source, right_source)
+  | Syntax.Mod (left_source, right_source) ->
+      (* WO-M-K integer-width arithmetic. Units (KRD-09's law): a Lovelace
+         width scales and divides by an Integer and stays Lovelace; two
+         Lovelace operands have no sanctioned result (lovelace-squared is
+         not a width, a lovelace ratio would widen the comparison surface).
+         PosixTime never multiplies or divides. Division and modulo by a
+         CONSTANT zero divisor are refused at check time (KARD-E2031) — the
+         runtime keeps a fail-closed guard for divisors only known at
+         execution. *)
+      let op : arith =
+        match expression.Syntax.node with
+        | Syntax.Mul _ -> Mul
+        | Syntax.Div _ -> Div
+        | _ -> Mod
+      in
+      (match infer ~names ?resolve_name schema left_source,
+             infer ~names ?resolve_name schema right_source with
+       | Error error, _ | _, Error error -> Error error
+       | Ok left, Ok right ->
+           let refuse_zero_divisor () =
+             match const_value ~names right with
+             | Some divisor when Z.sign divisor = 0 ->
+                 Some
+                   { code = "KARD-E2031";
+                     span = right_source.Syntax.span;
+                     message =
+                       Printf.sprintf
+                         "the divisor of `%s` is the constant 0; division by \
+                          zero rejects the transaction at runtime \
+                          (fail-closed), so a constant zero divisor is \
+                          refused here"
+                         (match op with Mul -> "*" | Div -> "/" | Mod -> "mod")
+                   }
+             | _ -> None
+           in
+           let scalar_width (checked : checked_expr) =
+             match checked.typ with
+             | Scalar Integer -> Some `Integer
+             | Scalar Lovelace -> Some `Lovelace
+             | _ -> None
+           in
+           let refuse_units () =
+             error ~code:"KARD-E2030" expression
+               (match op, scalar_width left, scalar_width right with
+                | Mul, Some `Lovelace, Some `Lovelace ->
+                    "multiplying two Lovelace amounts has no unit; `*` scales \
+                     an integer width by an integer, it does not square one"
+                | Div, Some `Lovelace, Some `Lovelace ->
+                    "dividing a Lovelace by a Lovelace is not sanctioned; `/` \
+                     truncating-divides an integer width by an integer (a \
+                     unit ratio would widen the attested comparison set)"
+                | _ ->
+                    Printf.sprintf
+                      "%s requires scalar Integer operands, or a Lovelace \
+                       width combined with an Integer; got %s and %s"
+                      (match op with Mul -> "*" | Div -> "/" | Mod -> "mod")
+                      (string_of_type left.typ) (string_of_type right.typ))
+           in
+           let result : (typ, unit) result =
+             match (op, scalar_width left, scalar_width right) with
+             | (Mul | Div | Mod), Some `Integer, Some `Integer -> Ok (Scalar Integer)
+             | (Mul | Div | Mod), Some `Lovelace, Some `Integer ->
+                 Ok (Scalar Lovelace)
+             | Mul, Some `Integer, Some `Lovelace -> Ok (Scalar Lovelace)
+             | _ -> Error ()
+           in
+           match result with
+           | Error () -> refuse_units ()
+           | Ok typ -> (
+               (match op with
+                | Mul -> None
+                | Div | Mod -> refuse_zero_divisor ())
+               |> function
+               | Some error -> Error error
+               | None ->
+                   Ok { source; typ; form = Checked_arith (op, left, right) }))
   | Syntax.Generic_each (name, _) ->
       (* M36: the form parses, but no route can lower it. Say so precisely
          and name the enrolled replacements instead of a vague "not
@@ -726,19 +1021,6 @@ let rec infer ?(names = []) ?resolve_name schema expression =
               fits_int with a located "outside the host integer domain" error,
               so an out-of-range literal is refused with a diagnostic rather
               than wrapping. *)
-           let rec is_literal expression =
-             match expression.Syntax.node with
-             | Syntax.Integer_literal _ -> true
-             | Syntax.Name name -> (
-                 match List.assoc_opt name names with
-                 | Some bound -> (
-                     match bound.form with
-                     | Checked_integer_literal _ -> true
-                     | Checked_name _ -> is_literal bound.source
-                     | _ -> false)
-                 | None -> false)
-             | _ -> false
-           in
            let compatible =
              match (left.typ, right.typ) with
              | Scalar Integer, Scalar Integer
@@ -746,9 +1028,9 @@ let rec infer ?(names = []) ?resolve_name schema expression =
              | Scalar Posix_time, Scalar Posix_time ->
                  true
              | Scalar Integer, Scalar (Lovelace | Posix_time) ->
-                 is_literal left_source
+                 is_unit_literal ~names left_source
              | Scalar (Lovelace | Posix_time), Scalar Integer ->
-                 is_literal right_source
+                 is_unit_literal ~names right_source
              | _ -> false
            in
            if compatible then
@@ -950,6 +1232,9 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
           | Syntax.Mask_where (l, r)
           | Syntax.Greater_equal (l, r)
           | Syntax.Greater_than (l, r)
+          | Syntax.Mul (l, r)
+          | Syntax.Div (l, r)
+          | Syntax.Mod (l, r)
           | Syntax.Boolean_and (l, r)
           | Syntax.Boolean_or (l, r) ->
               expr_mentions_view l || expr_mentions_view r
@@ -1009,7 +1294,10 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         | Syntax.Equality_each (left, right)
         | Syntax.Mask_where (left, right)
         | Syntax.Greater_equal (left, right)
-        | Syntax.Greater_than (left, right) ->
+        | Syntax.Greater_than (left, right)
+        | Syntax.Mul (left, right)
+        | Syntax.Div (left, right)
+        | Syntax.Mod (left, right) ->
             references left @ references right
         | Syntax.Boolean_and (left, right) ->
             references left @ references right

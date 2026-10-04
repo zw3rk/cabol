@@ -1,0 +1,7 @@
+13c59a58ba674a95556d2d924e10b8a437e2fd79d222de46bb81036f004dfe92  examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.clog
+3c7ab799cbde8acb390624e9a4814dfc25942677c56ec6584f6c1e3532a3c668  examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/SOURCE.md
+a9589f50e8b93cffb7184fb11826be331cd9a7fd63cf66d742a03782cef0db9f  examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/LIMITATIONS.md
+518dc48d95b6a2216e7865a1806fec19a111d8c7d3be258831c06b59a49279f6  examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/VERIFICATION.md
+3720864b9d9365504baab5e9c40d5dadb6bd7d03df059811a951343f3a91d6a0  CORPUS-ROOT:/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/SmartTokens/Contracts/ProgrammableLogicBase.hs
+# Lines 1-4 are relative to the campaign repo root (/Users/angerman/Projects/zw3rk/cabol).
+# CORPUS-ROOT = /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29 (read-only).

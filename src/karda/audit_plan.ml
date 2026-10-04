@@ -81,6 +81,9 @@ let string_of_side = function
   | T.View_outputs -> "outputs"
   | T.View_inputs -> "inputs"
 
+let string_of_datum_field_type = function
+  | T.Datum_field_int -> "int"
+
 let rec checked_expr_text (checked : T.checked_expr) =
   match checked.T.form with
   | T.Checked_string_literal value -> Printf.sprintf "%S" value
@@ -113,6 +116,11 @@ let rec checked_expr_text (checked : T.checked_expr) =
       "(" ^ checked_expr_text left ^ " >= " ^ checked_expr_text right ^ ")"
   | T.Checked_greater_than (left, right) ->
       "(" ^ checked_expr_text left ^ " > " ^ checked_expr_text right ^ ")"
+  | T.Checked_arith (op, left, right) ->
+      let spelling =
+        match op with T.Mul -> " * " | T.Div -> " / " | T.Mod -> " mod "
+      in
+      "(" ^ checked_expr_text left ^ spelling ^ checked_expr_text right ^ ")"
   | T.Checked_value_view _ ->
       (* The source spelling, so audit rows stay paste-back-able. *)
       (match checked.T.source.Syntax.node with
@@ -121,6 +129,8 @@ let rec checked_expr_text (checked : T.checked_expr) =
              match a.node with
              | Syntax.View_script_symbol -> "`script"
              | Syntax.View_hex_arg (value, _) -> Printf.sprintf "%S" value
+             | Syntax.View_int_arg (value, _) -> Z.to_string value
+             | Syntax.View_type_arg (value, _) -> "`" ^ value
            in
            Printf.sprintf "tx[`%s;`%s(%s)]" v.view_domain.node v.view_key.node
              (String.concat ";" (List.map arg v.view_args))
@@ -154,6 +164,9 @@ let constructor = function
   | I.Sum _ -> "sum"
   | I.Greater_equal _ -> "greater-equal"
   | I.Greater_than _ -> "greater-than"
+  | I.Arith (T.Mul, _, _) -> "mul"
+  | I.Arith (T.Div, _, _) -> "div"
+  | I.Arith (T.Mod, _, _) -> "mod"
   | I.Value_view _ -> "value-view"
   | I.Boolean_and _ -> "boolean-and"
   | I.Boolean_or _ -> "boolean-or"
@@ -181,6 +194,11 @@ let rec operation_text operation =
       "(" ^ operation_text left ^ " >= " ^ operation_text right ^ ")"
   | I.Greater_than (left, right) ->
       "(" ^ operation_text left ^ " > " ^ operation_text right ^ ")"
+  | I.Arith (op, left, right) ->
+      let spelling =
+        match op with T.Mul -> " * " | T.Div -> " / " | T.Mod -> " mod "
+      in
+      "(" ^ operation_text left ^ spelling ^ operation_text right ^ ")"
   | I.Value_view resolved ->
       let identity_text = function
         | T.Fixed bytes -> Bytes.to_string bytes
@@ -203,7 +221,17 @@ let rec operation_text operation =
              (Bytes.to_string tn)
        | T.View_count_at (side, party) ->
            Printf.sprintf "view:count_at:%s:%s"
-             (string_of_side side) (party_text party))
+             (string_of_side side) (party_text party)
+       | T.View_datum_tag party ->
+           Printf.sprintf "view:datum_tag_at:%s"
+             (party_text party)
+       | T.View_datum_field (party, field_type, tag, index) ->
+           Printf.sprintf "view:datum_field_at:%s:%s:%s:%s"
+             (party_text party)
+             (string_of_datum_field_type field_type)
+             (Z.to_string tag) (Z.to_string index)
+       | T.View_validity_from -> "view:validity:from"
+       | T.View_validity_to -> "view:validity:to")
   | I.Boolean_and (left, right) ->
       "(" ^ operation_text left ^ " & " ^ operation_text right ^ ")"
   | I.Boolean_or (left, right) ->
@@ -383,6 +411,7 @@ let operation_children operation =
   | I.Membership_each (left, right) | I.Equality_each (left, right)
   | I.Equality (left, right) | I.Mask_where (left, right)
   | I.Greater_equal (left, right) | I.Greater_than (left, right)
+  | I.Arith (_, left, right)
   | I.Boolean_and (left, right)
   | I.Boolean_or (left, right) -> [ left; right ]
   | I.Value_view _ -> []

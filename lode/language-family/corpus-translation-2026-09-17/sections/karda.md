@@ -507,3 +507,237 @@ on Claim:
 
 *Prepared by the R-K lane worker (GLM-5.3-Flash); expect independent
 GLM-5.3 review per COMMON-LAWS.*
+
+
+---
+
+## Gap-closure W2 stage additions (2026-10-03)
+
+Applied verbatim from lane I-K's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/IK-REPORT.md`).
+
+Verbatim, ready to paste into
+`lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
+(controller applies; numbering continues KRD-01..KRD-20):
+
+---
+
+**KRD-21 — Own-script identity views (`` `script `` party / policy id).**
+DO: read the running script's own credential as a context-derived view
+argument — the symbolic `` `script `` spelling in **party slots** and
+**policy-id (currency-symbol) slots** of the KRD-20 views:
+```
+purpose: spending
+mine: tx[`outputs;`count_at(`script)]           # outputs at MY script
+paid: tx[`outputs;`lovelace_at(`script)]        # lovelace at MY script
+locked: tx[`outputs;`asset_at(`script;"<56-hex policy>";"<hex tn>")]
+token: tx[`outputs;`asset(`script;"<hex tn>")]  # my own policy's token
+minted: tx[`mint;`asset(`script;"<hex tn>")]    # my own policy's mint
+ownin: tx[`inputs;`count_at(`script)]           # my own input is spent
+require["self"] (ownin >= 1) & (mine >= 1)
+```
+Identity comes from the transaction context only (FAM-2): under
+`purpose: spending` the checked view derives the script hash from the
+ScriptInfo's own TxOutRef resolved against `tx.inputs` (a complete
+no-cap walk; the resolved output's payment credential must be the Script
+credential); under `purpose: minting` it is the ScriptInfo's currency
+symbol. Credential equality is typed (constructor tag) and bytewise on
+the payload — a PubKey address carrying the own hash bytes never
+matches. Malformed shapes fail closed (own reference absent from the
+inputs; a PubKey credential at the own address; a ScriptInfo shape
+without a derivable credential). Consumption is the KRD-20 law
+(require comparisons, `&`/`|`, strict `>` per KRD-16); the hash is
+derived once per require and shared by every own view in the predicate.
+DON'T: write `` `script `` in a token-name slot (a token name is data,
+never identity — a located refusal), treat the own script hash as a
+signatory (script credentials are not signatories), or spell the own
+identity as ANY literal (no 56-hex self-hash literal exists; KRD-12's
+open literal decision is not needed for the own position). A standalone
+own-credential = datum-field equality awaits the datum-at-script views
+(KRD-15(5) remainder, lane-owned); until then spell the role-token and
+outputs-at-MY-script policies with the party views above.
+
+**Amendment to KRD-20 (DON'T clause).** The clause "key a view at
+`` `script `` (own-script identity is unsanctioned until the I-*
+substrate lands — record the gap per KRD-15)" is superseded by KRD-21:
+`` `script `` party and policy-id views are sanctioned; that DON'T
+narrows to the token-name slot and to non-context identities.
+
+**Amendment to KRD-15(5)/(6).** In the rows narrowed by KRD-20, the
+remaining "views keyed at the running script (own-script identity)" gap
+is closed by KRD-21 for the value domains; the other unsanctioned
+traversal shapes in (5) and the redeemer/`script_info` inspection shapes
+in (6) stand as recorded.
+
+---
+
+---
+
+Applied verbatim from lane D-K's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DK-REPORT.md`).
+
+*(controller applies; numbering continues KRD-01..KRD-19)*
+
+---
+
+**KRD-20 — Continuation datum reads are checked `tx[...]` views, fail-closed
+and exactly-one.** DO: read the unique datum-carrying output at a party
+credential as a checked view — ``tx[`outputs;`datum_tag_at("cred56")]`` for
+the datum's Constr tag, ``tx[`outputs;`datum_field_at("cred56"; tag; index;
+`int)]`` for a declared-typed integer field — and consume it in `require` as
+a policy bound (`>=`, or the attested strict `>` of KRD-16) or as the exact
+next state (`=` against an integer literal):
+```
+/ Escrow ladder: the continuation output declares the next state and deadline.
+next: tx[`outputs;`datum_field_at("cred56"; 1; 0; `int)]
+require["wrong next state"] next = 2
+```
+The party is the validator's own script credential (own script's outputs
+first); a datum-carrying pubkey output at the same spelling reads
+identically. The read consumes EXACTLY ONE datum-carrying output at the
+party: zero is a missing datum and two or more an ambiguous continuation —
+both reject fail-closed at the read, never a silent default; a DatumHash
+resolves through `tx.datums` and an unresolvable hash is missing. DON'T:
+spell a field read without its declared type
+(``datum_field_at(…; 1; 0)`` — arity refusal), compare a datum view with a
+second view or a computed bound, or accept on an ambiguous continuation —
+a wrong declared tag, an index beyond the datum's arity, and a non-`` `int ``
+field all fail the read fail-closed.
+
+**KRD-15(5) amendment** — append to row 5: *"Datum reads on outputs are no
+longer in this row: the checked datum views (`datum_tag_at` /
+`datum_field_at`, KRD-20) are sanctioned on the current route
+(2026-10-03 gap-closure, lane D-K). The row keeps the remaining pre-lock
+traversal views (`where` masks, `credential'`, `int'`, `sha256'` beyond the
+checked-view set)."*
+
+---
+
+### Gate-run transcript pointers
+
+All gates were executed in this session, after the two implementation
+commits and before this report's commit: the full serialized suite (log
+`/tmp/dk_full_test.log`), the after-pin `shasum -a 256` (five digests above,
+byte-identical to the before-pins), the five after-pin route exits (all 1,
+karda's diagnostic verbatim-identical to the baseline), and the two CLI
+routes on an escrow-ladder program (both exit 0). The base-commit
+demonstration for the five pre-existing failures ran in a throwaway clone at
+`ac04a625e` (deleted afterwards; no controller-repo write).
+
+**Round 2** (at the fixed head, before this commit): `dune build -j 1`
+→ exit 0; `dune build @install` → exit 0; `dune runtest -j 1 --force
+--display=short test/karda` → exit 0 (69 executables; log
+`/tmp/dk2_forced_runtest.log`, decisive blocks quoted in §3);
+`test_datum_views.exe` direct → `Ran: 13 tests in: 0.95 seconds. OK`;
+`test_audit_plan.exe` direct → exit 1, `FAILED: Cases: 6 Tried: 6 …
+Failures: 3` (both from the worktree root and from
+`_build/default/test/karda` — the F3 artifact, reproduced this round);
+after-pin `shasum -a 256` → five digests byte-identical to the table above;
+the five after-pin route exits → all 1 (cabol `CABOL-SYNTAX-ERROR` 10:36,
+pascard `PASC-E2001`, adabasic `ABAS-E2101`, karda `karda syntax line 1,
+column 1-line 1, column 1: unexpected character` verbatim, cardalog
+`CLOG-LC2-E-PARSE`). The stray `typescript` worktree-root file was deleted
+(F4); the transcript paste inside round-1 commit `6f24c9b35` is recorded in
+§6 finding 9, history not rewritten.
+
+---
+
+Applied verbatim from lane T-K's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TK-REPORT.md`).
+
+Verbatim, ready to paste into
+`lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
+(amends KRD-06/KRD-09/KRD-15/KRD-16; continues the v1.1 numbering with
+KRD-20 — the controller owns the file and final numbering).
+
+```markdown
+**KRD-20 — Validity upper-bound view and fences (post gap-closure
+2026-10-03).** The checked-view idiom covers both validity endpoints:
+``tx[`validity;`to]`` reads the effective *finite* upper bound in POSIX ms
+— closed ``t`` ("valid through ``t``") reads as ``t``, open ``t`` ("valid
+before ``t``") reads as ``t−1`` — the mirror of ``tx[`validity;`from]``
+(KRD-06/KRD-09: closed ``t``→``t``, open ``t``→``t+1``). DO: fence the
+upper bound bound-first against a literal (or a name bound to one) —
+``require["expired";deadline >= tx[`validity;`to]]`` (inclusive through-t)
+or, for the vodka ``valid_before(t)`` mapping, STRICT:
+``require["expired";deadline > tx[`validity;`to]]`` (KRD-16 mirror law:
+the helper's pinned strictness carries over — opshin-contains stays
+inclusive on the lower bound with ``tx[`validity;`from]``, vodka
+``valid_after``/``valid_before`` stay strict). View-first spellings
+(``tx[`validity;`to] >= d``) are sanctioned on the value-view route.
+DON'T: read an unbounded interval's upper endpoint as a value — when the
+interval's upper bound is infinite (``PosInf``) or degenerate (``NegInf``)
+EVERY fence over ``tx[`validity;`to]`` is FALSE (fail-closed: never
+substitute the current slot time, never a sentinel integer; a policy
+demanding a readable expiry rejects unbounded intervals — net relation
+"stronger than the mathematical reading"); DON'T expect ``from`` to
+fail-closed the same way — an infinite *lower* bound still REJECTS ON
+ACCESS (KRD-06), the asymmetry is pinned by test
+(``test/karda/test_karda_validity_upper.ml``); DON'T bound an upper fence
+with a datum field on the checked-view route — datum-bound fences still
+need the datum-schema products (KRD-15), record the gap. This amends
+KRD-15: the validity endpoints are no longer "views beyond the documented
+set" (KRD-15(5)/(6) validity row closed for karda).
+```
+
+---
+
+Applied verbatim from lane M-K's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/MK-REPORT.md`).
+
+Verbatim, ready to paste into
+`lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
+(controller applies; numbering continues at the controller's discretion —
+the W1 lanes' proposals landed as KRD-20 on the integration branch, so
+this is written as KRD-21 there; renumber freely, the ID is cited
+nowhere else):
+
+---
+
+**KRD-21 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** DO: state
+fee/price/bond math as integer-width arithmetic in `require` comparisons
+over checked views (KRD-20), with the bound a literal, a name bound to
+one, an integer view, or arithmetic over those:
+
+```
+purpose: spending
+paid: tx[`outputs;`lovelace_at("<56-hex payment credential>")]
+price: 1000
+qty: 2
+require["fee short"] paid >= price * qty
+require["half escrow"] paid / 2 >= 1000000
+```
+
+`/` truncates toward zero and `mod` keeps the dividend's sign
+(`quotientInteger`/`remainderInteger`), so ``(a / b) * b + a mod b = a``
+for every sign combination — `-7 / 2` is `-3` and `-7 mod 2` is `-1`.
+A Lovelace width scales or divides by an integer and stays Lovelace;
+`%` is NOT a modulo spelling (it is the canonical line comment, KRD-02's
+comment law on the canonical lexer) — modulo spells the keyword `mod`, and
+a `/` that opens a line is the q-slash comment header, not an operator.
+A comparison's constant bound narrows to a host integer: a literal (or
+name bound to one) outside the host integer domain, or a constant that
+only exceeds it by folding (`5000000000000 * 5000000000000`), refuses
+`KARD-E2704` located instead of compiling at full precision.
+Constant zero divisors are refused at check time (`KARD-E2031`, located
+at the divisor); a divisor known only at execution is guarded at runtime
+and rejects the transaction — never a default, never a partial program.
+DON'T: multiply or divide two Lovelace amounts (no unit — `KARD-E2030`),
+do PosixTime arithmetic, exponentiate, widen the comparison set, expect
+`%` to divide (it comments out the rest of the line), fold a
+non-constant bound (`+/ …` sums are another route's fold and refuse
+`KARD-E2704` in view arithmetic), or bound a comparison beyond the host
+integer domain — a 10^32 literal or a folded 2.5e25 product refuses
+`KARD-E2704`, it does not widen the comparison's range.
+
+**Amendment to the KRD-15 preamble** (attested-operator set): the locked
+surface's sanctioned expression set now additionally includes the KRD-21
+arithmetic operators `` * `` / `` / `` / `` mod `` over integer widths in
+require comparisons; the expressibility-gap rows KRD-15(5)/(6) as amended
+by KRD-20 are unchanged, and subtraction/addition remain unsanctioned on
+this surface (the class is "arithmetic beyond +/-" because neither ever
+existed here — a translation needing them still records the gap).
+
+---
+
+---

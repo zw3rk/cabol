@@ -340,6 +340,9 @@ let rec collect_expr_datum_fields acc (expression : S.expr S.located) =
   | S.Membership (left, right)
   | S.Greater_equal (left, right)
   | S.Greater_than (left, right)
+  | S.Mul (left, right)
+  | S.Div (left, right)
+  | S.Mod (left, right)
   | S.Boolean_and (left, right)
   | S.Boolean_or (left, right) ->
       collect_expr_datum_fields (collect_expr_datum_fields acc left) right

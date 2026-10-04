@@ -79,6 +79,24 @@
        (modules test_arithmetic)
        (package cabol))
 
+; D-L (gap-closure 2026-10-03): output-datum / continuation reads — the
+; raw Constr datum an output carries, typed Set tag and field tables,
+; fail-closed reads, and located malformed-read diagnostics.
+(test
+       (name test_output_datum_relations)
+       (libraries cabol.cardalog ounit2 str zarith)
+       (modules test_output_datum_relations)
+       (package cabol))
+
+; T-L (gap-closure 2026-10-03): validity upper bound — the finite-case
+; tx_validity_end view, the computed tx_validity_strict_before fence,
+; and the infinite-upper-bound fail-closed corner.
+(test
+       (name test_validity_upper)
+       (libraries cabol.cardalog ounit2 str zarith)
+       (modules test_validity_upper)
+       (package cabol))
+
 (test
        (name test_c4g_extensional)
        (libraries cabol.cardalog ounit2 str)

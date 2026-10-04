@@ -169,8 +169,7 @@ let observed_ordinary_call relations (scheduled : Planner.scheduled_goal)
   let* key = goal_in_key substitution scheduled.goal relation.declaration in
   let* candidate_rows =
     match relation.computed with
-    | Some _ ->
-        Runtime.computed_sum_rows relations relation scheduled.goal substitution
+    | Some _ -> Runtime.computed_rows relations relation scheduled.goal substitution
     | None -> Ok relation.rows
   in
   let rec count_matches count = function
@@ -182,9 +181,12 @@ let observed_ordinary_call relations (scheduled : Planner.scheduled_goal)
         in
         count_matches count rows
   in
+  (* T-L: the observed computed count is the derived row count itself — one
+     det sum solution, zero-or-one fence solutions — never a hardcoded
+     success count. *)
   let* match_count =
     match relation.computed with
-    | Some _ -> Ok Z.one
+    | Some _ -> Ok (Z.of_int (List.length candidate_rows))
     | None -> count_matches Z.zero candidate_rows
   in
   let passed = determinism_passes relation.declaration.determinism match_count in
@@ -325,7 +327,8 @@ let validate_evidence analysis
                  match row.proof with
                  | Rule_application _ -> true
                  | Source_fact _ | External_signatory _ | External_typed _
-                 | Negative_absence _ | Computed_sum _ -> false)
+                 | Negative_absence _ | Computed_sum _
+                 | Validity_strict_before _ -> false)
                relation.rows
   then
     error "CLOG-E2619" scheduled.goal.atom.span
@@ -428,7 +431,7 @@ let validate_sum_row_origin span relation_name (row : Runtime.row) =
     | Rule_application { predicate; _ } -> String.equal predicate relation_name
     (* V-L: computed rows never extend a relation's rows, so a computed
        proof here would be forged evidence. *)
-    | Negative_absence _ | Computed_sum _ -> false
+    | Negative_absence _ | Computed_sum _ | Validity_strict_before _ -> false
   in
   if String.equal row.predicate relation_name && valid_proof then Ok ()
   else
@@ -636,7 +639,8 @@ let validate_sum_evidence analysis
           (fun (row : Runtime.row) ->
             match row.proof with Rule_application _ -> true
             | Source_fact _ | External_signatory _ | External_typed _
-            | Negative_absence _ | Computed_sum _ -> false)
+            | Negative_absence _ | Computed_sum _
+            | Validity_strict_before _ -> false)
           relation.rows
   then error "CLOG-E2619" scheduled.goal.atom.span
       "derived Bag Sum targets are outside the planner-certified subset"
@@ -768,7 +772,7 @@ let run_goal relations analysis
             let* candidate_rows =
               match relation.computed with
               | Some _ ->
-                  Runtime.computed_sum_rows relations relation scheduled.goal
+                  Runtime.computed_rows relations relation scheduled.goal
                     substitution
               | None -> Ok relation.rows
             in

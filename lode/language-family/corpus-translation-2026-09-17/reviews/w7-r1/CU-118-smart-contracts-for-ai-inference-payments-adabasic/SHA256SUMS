@@ -1,0 +1,7 @@
+# Hashes recorded during this review (all run 2026-09-30 with shasum -a 256)
+d07d8fc717a723135c56d23fe9775691d1a76c3e93278d94da71b4eb86e7142c  examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.abas
+b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/unboundedmarket/Smart-Contracts-for-AI/85fd9d2bf263/onchain/contract.py
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+f9df0a9d73f11c1b536325e53c28685f0269fb61e05412b938e19647a3685e3b  examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/SOURCE.md
+aa9c92b64e72dd0fac95ac1066f7afd281fb8eeb6f46bcfaee79a487703edeec  examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/LIMITATIONS.md
+774fe1c5994dd1aeb782c56067af6995093e3bab360a2188bb465d7edc343356  examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/VERIFICATION.md

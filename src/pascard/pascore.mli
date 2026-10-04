@@ -156,11 +156,20 @@ type pkh_constant = {
     index of the redeemer Constr at run time, decoded as bytes.
     [Bytes_own_hash] (I-P, 2026-10-03) is the running script's own
     credential payload, derived from the transaction context at run time
-    (spending ScriptInfo TxOutRef resolved against TxInfo inputs). *)
+    (spending ScriptInfo TxOutRef resolved against TxInfo inputs).
+    [Bytes_output_datum_field] (D-P, 2026-10-03) reads the inline datum of
+    the TxInfo.outputs element at [output] (zero-based), decoded as bytes;
+    a missing or hash-only datum is a policy failure at the read. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
   | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
+  | Bytes_output_datum_field of {
+      output : int; (* zero-based TxInfo.outputs index *)
+      output_span : Surface_ast.span;
+      field : int; (* zero-based field index within the datum Constr *)
+      field_span : Surface_ast.span;
+    }
   | Bytes_own_hash of Surface_ast.span
 
 (** M-P (gap-closure 2026-10-03): the multiplicative arithmetic operators.
@@ -173,6 +182,18 @@ type int_operand =
   | Int_redeemer_field of { index : int; index_span : Surface_ast.span }
   (** The redeemer Constr tag itself, read as an Integer (R-P, 2026-10-03). *)
   | Int_redeemer_tag of Surface_ast.span
+  | Int_output_datum_field of {
+      output : int; (* zero-based TxInfo.outputs index *)
+      output_span : Surface_ast.span;
+      field : int; (* zero-based field index within the datum Constr *)
+      field_span : Surface_ast.span;
+    }
+  (** The output datum Constr's tag itself, read as an Integer
+      (D-P, 2026-10-03). *)
+  | Int_output_datum_tag of {
+      output : int;
+      output_span : Surface_ast.span;
+    }
   (** M-P (gap-closure 2026-10-03): dynamic integer arithmetic over the
       atom operands above — [lhs op rhs], left-associative chains. Literal-
       only trees fold to [Int_lit] at resolve; dynamic trees lower in CPS on

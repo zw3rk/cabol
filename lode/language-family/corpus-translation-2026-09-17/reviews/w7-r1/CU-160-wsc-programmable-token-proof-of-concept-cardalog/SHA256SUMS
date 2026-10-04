@@ -1,0 +1,8 @@
+# SHA256SUMS — W7 r1 review, CU-160-wsc-programmable-token-proof-of-concept × cardalog
+# Reviewer: GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), 2026-10-02 session
+016870097976a9c6935a0be626533d63a325ed2018e7aa06f761eebb0db67638  examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.clog
+99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/input-output-hk/wsc-poc/2e815a1c034b/src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs
+c6ccdd967da87c37cf9f871ddfe6bb291996b516619bc263714afa8663ad8f35  examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/SOURCE.md
+b1f158d712f58a53e0e100a2bcaa547aad77f6b10e81b91bd4c205fbc4a329a7  examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/LIMITATIONS.md
+cb516b3b2337b8593b70ba124b7a7bd7353646e6b265e35ca2c933d7211424f1  examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog

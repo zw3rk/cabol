@@ -155,8 +155,15 @@ type error = {
 (** [plan ~bounds program] validates the supplied finite cardinalities and
     computes a deterministic graph, stratification, and mode-safe rule plan.
     Among independently runnable goals, the earliest original source index
-    wins the scheduler tie-break. *)
+    wins the scheduler tie-break.
+
+    [computed_relations] (T-L, gap-closure 2026-10-03 round-2 review F2)
+    names relations whose rows are derived at call time rather than
+    materialized; a negated goal over such a relation has no inspectable
+    absence and is refused at scheduling (fail-closed), mirroring the
+    existing "negative goal has an out argument" refusal. *)
 val plan :
+  ?computed_relations:string list ->
   bounds:finite_bound list -> Checked.program -> (t, error) result
 
 (** [schedule_single_rule program rule] resolves declarations from [program]
@@ -172,7 +179,10 @@ val plan_source :
   string ->
   (t, error) result
 
+(** [analyze] is [plan] under another name (lower-level callers and
+    hardening tests); it carries the same [computed_relations] refusal. *)
 val analyze :
+  ?computed_relations:string list ->
   bounds:finite_bound list -> Checked.program -> (t, error) result
 
 (** Classify positive recursion from the dependency SCCs without requiring

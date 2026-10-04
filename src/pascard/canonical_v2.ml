@@ -68,6 +68,14 @@ let rec expr_text = function
         match op with S.Mul -> "*" | S.Div -> "div" | S.Mod -> "mod"
       in
       "(" ^ expr_text lhs ^ " " ^ op_spelling ^ " " ^ expr_text rhs ^ ")"
+  | S.Output_datum_tag { context; output; _ } ->
+      context.S.spelling ^ ".Tx.OutputDatum(" ^ Z.to_string output ^ ").Tag"
+  | S.Output_datum_int_field { context; output; field; _ } ->
+      context.S.spelling ^ ".Tx.OutputDatum(" ^ Z.to_string output
+      ^ ").IntField(" ^ Z.to_string field ^ ")"
+  | S.Output_datum_bytes_field { context; output; field; _ } ->
+      context.S.spelling ^ ".Tx.OutputDatum(" ^ Z.to_string output
+      ^ ").BytesField(" ^ Z.to_string field ^ ")"
 
 let path3 context tx field =
   context.S.spelling ^ "." ^ tx.S.spelling ^ "." ^ field.S.spelling
@@ -1934,7 +1942,8 @@ let arith_legacy_code = "PASC-P5-E027"
 let arith_operand_span = function
   | P.Int_arith { span; _ } -> Some span
   | P.Int_lit _ | P.Int_datum _ | P.Int_redeemer_field _
-  | P.Int_redeemer_tag _ -> None
+  | P.Int_redeemer_tag _ | P.Int_output_datum_field _
+  | P.Int_output_datum_tag _ -> None
 
 let predicate_arith_span = function
   | P.V2_validity_starts_at_or_after { deadline; _ }
@@ -1990,6 +1999,29 @@ let arith_legacy_refusal ~filename span what =
 let check_typed_without_fences
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
+  (* D-P lane (gap-closure 2026-10-03): programs carrying output-datum
+     reads route to [Output_datum] — the pascard-side CPS lowering — before
+     the value-predicate scan, so a read-carrying program is never silently
+     re-routed. Composition between the two pascard-side residuals is the
+     located PASC-P5-E025 refusal. *)
+  match Output_datum.scan_program program with
+  | Output_datum.Route_output_datum ->
+      Output_datum.check_program ~purpose ~filename ?output_file ~source program
+  | Output_datum.Refuse (span, message) ->
+      [
+        B.Diagnostic.error
+          ~code:Output_datum.placement_code ~message
+          ~primary:
+            {
+              B.Diagnostic.filename = span.S.filename;
+              line_start = span.S.start_pos.line;
+              line_end = span.S.end_pos.line;
+              col_start = span.S.start_pos.column;
+              col_end = span.S.end_pos.column;
+            }
+          ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+      ]
+  | Output_datum.No_output_datum_reads ->
   (* VP lane (gap-closure 2026-10-03): programs carrying the value/token
      predicate family route to [Value_predicates] — the pascard-side CPS
      lowering. A misplaced or mixed use gets this lane's located PASC-P5-E025
@@ -2064,6 +2096,32 @@ let check_source ?purpose ?(filename = "<input>") ?output_file source =
 let compile_typed_without_fences ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
+  (* D-P lane (gap-closure 2026-10-03): output-datum-reading programs lower
+     through the pascard-side [Output_datum] residual builder; see
+     [check_typed] for the placement-refusal routing. *)
+  match Output_datum.scan_program program with
+  | Output_datum.Route_output_datum ->
+      Output_datum.compile_program ?config ~purpose ~filename ?output_file
+        ~source program
+  | Output_datum.Refuse (span, message) ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            B.Diagnostic.error
+              ~code:Output_datum.placement_code ~message
+              ~primary:
+                {
+                  B.Diagnostic.filename = span.S.filename;
+                  line_start = span.S.start_pos.line;
+                  line_end = span.S.end_pos.line;
+                  col_start = span.S.start_pos.column;
+                  col_end = span.S.end_pos.column;
+                }
+              ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+          ];
+      }
+  | Output_datum.No_output_datum_reads ->
   (* VP lane (gap-closure 2026-10-03): value/token predicate programs lower
      through the pascard-side [Value_predicates] residual builder; see
      [check_typed] for the placement-refusal routing. *)
