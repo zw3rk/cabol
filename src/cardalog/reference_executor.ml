@@ -226,16 +226,18 @@ let replay_ordinary_goal relations (goal : Planner.scheduled_goal) substitution 
   let* key = goal_in_key substitution goal.goal relation.declaration in
   (* V-L: a computed relation is re-derived at replay time, exactly as the
      execution path derived it, so its observed solution count is the
-     computed one (exactly one det solution per ground key). *)
+     computed one (exactly one det solution per ground key). T-L: the
+     observed count is the computed row count itself — one det sum
+     solution, zero-or-one fence solutions — never a hardcoded success
+     count, so a FALSE fence replays honestly as match_count=0. *)
   let* candidate_rows =
     match relation.computed with
-    | Some _ ->
-        Runtime.computed_sum_rows relations relation goal.goal substitution
+    | Some _ -> Runtime.computed_rows relations relation goal.goal substitution
     | None -> Ok relation.rows
   in
   let* match_count =
     match relation.computed with
-    | Some _ -> Ok Z.one
+    | Some _ -> Ok (Z.of_int (List.length candidate_rows))
     | None -> count_key_matches relation key goal.goal.span
   in
   let passed = determinism_passes relation.declaration.determinism match_count in
@@ -586,6 +588,9 @@ let proof_name = function
   | Computed_sum { relation; enumeration; key; total } ->
       Printf.sprintf "computed-sum:%s:enumeration=%s:key=%s:total=%s" relation
         enumeration (Fact_catalog.string_of_tuple key) (Z.to_string total)
+  | Validity_strict_before { relation; bound; upper } ->
+      Printf.sprintf "validity-strict-before:%s:bound=%s:upper=%s" relation
+        (Z.to_string bound) (Z.to_string upper)
 
 let rec explain_proof indent proof =
   let p = String.make indent ' ' in
@@ -606,6 +611,10 @@ let rec explain_proof indent proof =
           relation enumeration
           (Fact_catalog.string_of_tuple key)
           (Z.to_string total) ]
+  | Validity_strict_before { relation; bound; upper } ->
+      [ Printf.sprintf
+          "%svalidity-strict-before-proof relation=%s bound=%s upper=%s \
+           strictness=u<t" p relation (Z.to_string bound) (Z.to_string upper) ]
   | Negative_absence { predicate; grounded_tuple; source_index; scheduled_index;
                        goal_span; finite_bound; caller_stratum; callee_stratum;
                        inspected_row_ids } ->

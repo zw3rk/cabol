@@ -277,7 +277,8 @@ let proof_contains_naf expected_predicate (candidate : Reference_types.proof) =
     | Reference_types.Rule_application { goals; _ } ->
         List.find_map (fun (goal : Reference_types.goal_witness) -> proof goal.proof) goals
     | Reference_types.Source_fact _ | Reference_types.External_signatory _
-    | Reference_types.External_typed _ | Reference_types.Computed_sum _ -> None
+    | Reference_types.External_typed _ | Reference_types.Computed_sum _
+    | Reference_types.Validity_strict_before _ -> None
   in
   proof candidate
 

@@ -199,11 +199,12 @@ let baseline_interfaces =
        for the merged interfaces (V-L's relations, R-L's constr_redeemer_head).
        I-L merged: cardano_relations.mli re-pinned for the own-script identity
        + credential-equality relations; D-L merged: re-pinned again for the
-       output-datum read relations (both lanes' interfaces now coexist). *)
+       output-datum read relations; T-L merged: re-pinned for the validity
+       upper bound / strict fence interfaces (both lanes' interfaces coexist). *)
     (* I-L (gap-closure 2026-10-03) merged: the analyze_source fixture
        parameters, the reserved_registry/t fields, and the limitations
        record. *)
-    ("cardano_relations.mli", "0c554b422460a922cff5432236b0f02b");
+    ("cardano_relations.mli", "236f6716ff91127862773c82e090187b");
     (* Gap-closure 2026-10-03 lane M-L: digests re-pinned for the integer
        mul/div/mod evaluation builtins — the arithmetic marker on the syntax
        and checked goal records, the planner arithmetic evidence + scheduler
@@ -228,7 +229,7 @@ let baseline_interfaces =
     ("fc06_dispatch_family.mli", "8d1ddf7adcde1e665b34e0efab0615ad");
     ("fc_live_common.mli", "642ca34aa8d1e47514c93f530ec45fab");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
-    ("planner.mli", "0157edc5d87411bfde522944ce7e37cc");
+    ("planner.mli", "64a8510f95065ab6733214a56bb8c84b");
     ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");
     ("syntax.mli", "9048a43c043fe8ac49ec36df4c86f98e") ]
 
@@ -294,11 +295,15 @@ let baseline_inferred_interfaces =
     ("facts.ml", "a57173b91e6ca205e72b7b39204b4b54");
     ("family_ports.ml", "604975de21bc300fe7c6d1d32a294a87");
     ("planner_aggregate.ml", "46b2840d93e56ce67cde933eb70437d8");
-    ("planner_schedule.ml", "32f53e775f3d2a215d55777fa9659572");
+    (* T-L (gap-closure 2026-10-03): inferred digests re-pinned for the
+       validity upper bound / strict fence interfaces and the
+       computed-relation negative-goal block (round-1 review F1/F2);
+       recomputed on the merged T-L x M-L x D-L x I-L tree. *)
+    ("planner_schedule.ml", "444dd878d2a42b0ec032c940a40037a6");
     ("planner_types.ml", "8d3aa8dcb0700fcc6c15edc44084e80f");
     ("reference_aggregate.ml", "a19a43d5ca387a022edab747b364b205");
-    ("reference_runtime.ml", "f570132145f475ba70a76212e6b0d2ce");
-    ("reference_types.ml", "fec9c436bc4cd5457334705f08c18968");
+    ("reference_runtime.ml", "68eeeff638d37292331a6df814067cfd");
+    ("reference_types.ml", "95f1df7456168519d4a18377ae4a1a5a");
     ("relcore.ml", "63f391e4fbf5490cec91aaf0e018a581");
     ("residual_sc.ml", "647050cf74d7fb4e3a33575977965bbe");
     ("residual_sc_narrowing.ml", "53b626daa1c6be3d44e27841c830a2d2");
