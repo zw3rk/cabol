@@ -744,4 +744,5 @@
  (package cabol)
  (action
   (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
-   (run %{test}))))
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (run %{test})))))

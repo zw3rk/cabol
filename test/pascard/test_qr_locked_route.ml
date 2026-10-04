@@ -55,6 +55,17 @@ let cli_path =
         "PASCARD_PUBLIC_CLI unset — run via the dune test stanza (injected \
          test path)"
 
+(** Under [dune test] the working directory is not the workspace root; the
+   stanza injects PASCARD_WORKSPACE_ROOT so the byte-frozen fixture, the
+   route-register examples, and FC01-claim resolve from the source tree.
+   Direct runs (unset) fall back to the current directory. *)
+let workspace_root =
+  match Sys.getenv_opt "PASCARD_WORKSPACE_ROOT" with
+  | Some r when r <> "" -> r
+  | _ -> Sys.getcwd ()
+
+let repo_path rel = Filename.concat workspace_root rel
+
 let read_text path =
   let ic = open_in_bin path in
   Fun.protect
@@ -147,7 +158,8 @@ let eval_reject artifact label data =
 (* The locked fixture (read-only, byte-frozen by campaign law)          *)
 (* ------------------------------------------------------------------ *)
 
-let locked_fixture_path = "test/family/locked_fc01/family_vesting_claim.pascard"
+let locked_fixture_rel = "test/family/locked_fc01/family_vesting_claim.pascard"
+let locked_fixture_path = repo_path locked_fixture_rel
 
 (* ------------------------------------------------------------------ *)
 (* Minimal locked-form programs (this lane's own writing)              *)
@@ -269,8 +281,9 @@ end.
 (* ------------------------------------------------------------------ *)
 
 let route_register_examples =
-  [
-    "examples/family/contracts/FC00-always-accept/pascard/port.pascard";
+  List.map repo_path
+    [
+      "examples/family/contracts/FC00-always-accept/pascard/port.pascard";
     "examples/family/contracts/FC01-vesting/pascard/port.pascard";
     "examples/family/contracts/FC01-vesting/pascard/claim.pascard";
     "examples/family/contracts/FC01-vesting/pascard/refund.pascard";
@@ -281,8 +294,8 @@ let route_register_examples =
     "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard";
     "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard";
     "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard";
-    "examples/family/contracts/FC07-gift-simple/pascard/port.pascard";
-  ]
+      "examples/family/contracts/FC07-gift-simple/pascard/port.pascard";
+    ]
 
 (* ------------------------------------------------------------------ *)
 (* Tests                                                               *)
@@ -400,7 +413,9 @@ let test_route_register_regression _test_ctxt =
     route_register_examples
 
 let test_fc01_claim_still_residual _test_ctxt =
-  let path = "examples/family/contracts/FC01-vesting/pascard/claim.pascard" in
+  let path =
+    repo_path "examples/family/contracts/FC01-vesting/pascard/claim.pascard"
+  in
   let src = read_text path in
   let out = Cabol_pascard.Pascard.compile_source src in
   match out.Cabol_backend.Compile.artifacts with
