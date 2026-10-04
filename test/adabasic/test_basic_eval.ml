@@ -98,14 +98,19 @@ let test_arithmetic_and_division_error _ =
      END CONTRACT\n"
   in
   assert_accepted (eval source []);
-  let division_by_zero =
+  (* W2 da/ma lanes: a LITERAL zero divisor is now a check-time error
+     (ABAS-E2278, the M-A ruling: static zero divisors refuse when
+     detectable), so the runtime guard is exercised through a zero the
+     checker cannot see — a FUNCTION PARAMETER bound to 0 by the caller.
+     The test's intent (runtime divide_by_zero) is preserved. *)
+  let runtime_division_by_zero =
     String.concat "\n"
       [ "CONTRACT C"; "TARGET Cardano.PlutusV3";
-        "FUNCTION Bad() AS Integer"; "RETURN 1 / 0"; "END FUNCTION";
-        "VALIDATOR V SPENDING"; "REQUIRE Bad() = 0"; "ACCEPT";
+        "FUNCTION Bad(n AS Integer) AS Integer"; "RETURN 1 / n"; "END FUNCTION";
+        "VALIDATOR V SPENDING"; "REQUIRE Bad(0) = 0"; "ACCEPT";
         "END VALIDATOR"; "END CONTRACT"; "" ]
   in
-  assert_error_code Basic_eval.divide_by_zero (eval division_by_zero [])
+  assert_error_code Basic_eval.divide_by_zero (eval runtime_division_by_zero [])
 
 let span =
   let position =

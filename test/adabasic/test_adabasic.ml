@@ -6346,6 +6346,7 @@ let rec a2a_expr_shape (expression : Syntax_ast.expr) =
          match operator with
          | Syntax_ast.Multiply -> "*"
          | Syntax_ast.Divide -> "/"
+         | Syntax_ast.Mod -> "MOD"
          | Syntax_ast.Add -> "+"
          | Syntax_ast.Subtract -> "-"
          | Syntax_ast.Equal -> "="
@@ -6379,6 +6380,9 @@ let rec a2a_item_shape (item : Syntax_ast.item) =
         | Syntax_ast.Reject message -> "REJECT:" ^ message
         | Syntax_ast.Assign (name, value) ->
             "ASSIGN:" ^ name.spelling ^ "=" ^ a2a_expr_shape value
+        | Syntax_ast.Compute (name, type_name, value) ->
+            "COMPUTE:" ^ name.spelling ^ ":" ^ type_name.spelling ^ "="
+            ^ a2a_expr_shape value
         | Syntax_ast.Sum_into (value, name) ->
             "SUM:" ^ a2a_expr_shape value ^ "->" ^ name.spelling
         | Syntax_ast.If (condition, then_block, else_block) ->
@@ -7086,9 +7090,13 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   | Basic_core.Transaction_mints_exactly_one
   | Basic_core.Transaction_validity_starts_at_or_after _
   | Basic_core.Transaction_validity_starts_after _
+  | Basic_core.Context_validity_end
+  | Basic_core.Validity_ends_at_or_before _ | Basic_core.Validity_ends_before _
   | Basic_core.Value_paid_to_at_least _ | Basic_core.Sha2_256_equals _
   | Basic_core.Outputs_pay_asset_at_least _ | Basic_core.Inputs_pay_asset_at_least _
   | Basic_core.Mints_asset_at_least _ | Basic_core.Output_paid_any_asset _
+  | Basic_core.Continuation_datum_int_at_least _
+  | Basic_core.Continuation_datum_bytes_equal _
   | Basic_core.Own_script_credential_eq _
   | Basic_core.Outputs_pay_asset_at_least_own_script _
   | Basic_core.Output_paid_any_asset_own_script _
@@ -7115,6 +7123,7 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
         match operator with
         | Basic_core.Multiply -> "*"
         | Basic_core.Divide -> "/"
+        | Basic_core.Mod -> "MOD"
         | Basic_core.Add -> "+"
         | Basic_core.Subtract -> "-"
         | Basic_core.Equal -> "="
@@ -8182,6 +8191,7 @@ let a3c_with_functions functions body =
 let a3c_binary_shape = function
   | Syntax_ast.Multiply -> "*"
   | Syntax_ast.Divide -> "/"
+  | Syntax_ast.Mod -> "MOD"
   | Syntax_ast.Add -> "+"
   | Syntax_ast.Subtract -> "-"
   | Syntax_ast.Equal -> "="
@@ -8266,6 +8276,9 @@ and a3c_item_shape (item : Syntax_ast.item) =
            "REJECT(" ^ String.escaped message ^ ")"
        | Syntax_ast.Assign (name, value) ->
            "ASSIGN(" ^ name.spelling ^ "=" ^ a3c_expression_shape value ^ ")"
+       | Syntax_ast.Compute (name, type_name, value) ->
+           "COMPUTE(" ^ name.spelling ^ ":" ^ type_name.spelling ^ "="
+           ^ a3c_expression_shape value ^ ")"
        | Syntax_ast.Sum_into (value, name) ->
            "SUM(" ^ a3c_expression_shape value ^ "->" ^ name.spelling ^ ")"
        | Syntax_ast.If (condition, then_block, else_block) ->
