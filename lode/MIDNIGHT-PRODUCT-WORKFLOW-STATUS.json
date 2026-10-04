@@ -2433,7 +2433,7 @@
     "controllerChangedPathsPreservedOutsideOverlap": 514,
     "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
-    "pending": "Final nativecompiler/current installed-offline12/SDK6/replay18/devnet42, exactfinalreviewand safeoriginalintegration; all21ACCEPT7b00 and installed-commonPASS290.777049. Conditionalpreprodwalletreadiness/fundingstillunverified.",
+    "pending": "Currentnative1bg freshdevnet42, exactfinalevidencedocreview/safeoriginalintegration; conditionalpreprodreadiness/fundingunverified. Fullsource/installedcommon/native11/offline12/SDK6/replay18(3proof) passed.",
     "controllerIntegration": "fe0320086",
     "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
     "pendingTestConfigurationApproval": {
@@ -2544,7 +2544,7 @@
     "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-native-130-first-qualification.json"
   },
   "finalInstalledWorkflowExecution": {
-    "status": "released-not-started",
+    "status": "pass",
     "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
     "grant": "lode/midnight-product-work-orders/H-final-installed-offline-replay-execution.json",
     "stages": [
@@ -2554,6 +2554,33 @@
     ],
     "currentCli": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
     "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
-    "scope": "Fresh currentnative/prerequisitepaths only; devnetseparate after terminalproofreceiptmatch; no preprod/mainnet readinessclaim."
+    "scope": "Current1bg compiler/vi0 runtime freshinstalled/offline/SDK/local3proofs qualified. No chain/preprod/mainnet/readiness.",
+    "session": 72524,
+    "ownedPids": [
+      60871,
+      62334,
+      62488
+    ],
+    "allGroupsIndependentlyAbsent": true,
+    "runtimeTests": 11,
+    "offlineSteps": 12,
+    "sdkTests": 6,
+    "sdkFailedSkipped": [
+      0,
+      0
+    ],
+    "replaySteps": 18,
+    "realVerifiedProofs": 3,
+    "transactions": 0,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-installed-offline-replay-first-qualification.json",
+    "packages": {
+      "board": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+      "scalar": "d12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067"
+    }
+  },
+  "finalDevnetExecution": {
+    "status": "prepared-static-actual-review-pending",
+    "grant": "lode/midnight-product-work-orders/H-final-devnet-execution.json",
+    "scope": "Existinglocaldevnet42step workflow only/current1bg/fresh matchingoffline/replay; no mainnet/preprod."
   }
 }
