@@ -1,0 +1,68 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-digestif-native-provider",
+  "date": "2026-10-04",
+  "status": "authored-awaiting-independent-review-and-controller-execution-grant",
+  "author": {
+    "selectedModel": "gpt-6-astra",
+    "selectedReasoning": "high",
+    "freshContext": true,
+    "backendAttestation": "unavailable"
+  },
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+  "branch": "midnight/backend-sha256-library-20261004",
+  "base": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "sourcePin": "The commit containing this result; resolve and record its exact hash before execution.",
+  "changes": [
+    "src/common/dune: select digestif.c instead of digestif.ocaml in the existing first library position.",
+    "NEW test/midnight_product/digest_provider/dune and test_digest_provider.ml: provider-independent known-answer and file-status characterization."
+  ],
+  "providerEvidence": {
+    "installedPackage": "/nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif",
+    "metadata": "META and dune-package inspected as text. Digestif is virtual, digestif.c is its default implementation, digestif.c and digestif.ocaml implement it in byte and native modes. The C archive and foreign archive are installed. No archive was executed or imported.",
+    "primaryReference": "https://raw.githubusercontent.com/mirage/digestif/0763eb3b34ac8881925c4f50055f4bff3808aed4/README.md",
+    "linkOrder": "The explicit implementation remains first in cabol.common's dependency list as directed by the upstream README. Final executable link selection still requires a bounded build and link-log inspection.",
+    "consumerScan": "Controller granted read-only tracked **/dune, **/dune.inc and public referenced build configuration. git grep found no js_of_ocaml or JS mode declaration, and src/common/dune was the only explicit digestif.c/digestif.ocaml selection. cabol.common already requires Unix and secure_os C stubs. nix/cabol.nix builds src/cabol.exe for Unix platforms using the existing digestif dependency.",
+    "portabilityLimit": "The candidate uses the installed C implementation for the shared native/bytecode closure. No actual JS consumer was found in tracked Dune configuration. This does not establish compatibility with hypothetical external JS consumers or prove builds on untested architectures."
+  },
+  "characterization": {
+    "commonApis": ["hex_string", "hex_bytes", "sha256_bytes", "sha3_256_bytes", "keccak_256_bytes", "blake2b_256_bytes", "blake2b_224_bytes"],
+    "sha256Inputs": ["empty", "abc", "bytes 0 through 255", "55 a bytes", "56 a bytes", "63 a bytes", "64 a bytes", "65 a bytes", "1000000 a bytes"],
+    "otherInputs": "SHA3-256 and both BLAKE2b lengths: empty, abc, bytes 0 through 255, one million a bytes. Keccak-256: empty and one CC byte.",
+    "oracle": "Authoring-time Python 3.12.10 -I -B stdlib hashlib on generated PUBLIC bytes, expressly authorized by controller. No CABOL/Digestif import or execution. Constants are frozen in the test, which has no Python dependency.",
+    "keccakOracle": "PyCryptodome v3.23.0 primary vector file at commit cde63f8f9b64f1c8cd86249128cfd5986c2c43af, Len=0 and Len=8/CC, cited in test source.",
+    "controls": "Expected bytes and digest lengths; lowercase hex; unchanged input buffers; wrong digest of the correct hex length; single-bit altered public inputs; Keccak/SHA3 distinction; direct Backend SHA and semantic fingerprint wrappers with unchanged algorithm label.",
+    "fileSeams": "Backend.file_sha256_digest, absolute_file_sha256_digest, artifact_sha256_digest and both SHA256 status JSON functions. Regular files including empty/binary/large; wrong and altered-file digest controls; missing path, directory, FIFO, dangling symlink and ENOTDIR path. Exact status fields and sha256/null algorithm labels asserted.",
+    "baseline": "Existing digest semantics are correct. These new guards are expected green on the original OCaml provider; no semantic RED is claimed. Existing unchanged all21/900 timeout remains the performance RED."
+  },
+  "checksPerformed": [
+    "Read-only tracked source, Dune consumer configuration, exact installed dependency metadata/public source and pinned primary documentation.",
+    "git diff --check: exit 0 before commit.",
+    "Python stdlib generated only independent public fixture constants; this was authoring, not a CABOL test."
+  ],
+  "execution": {
+    "builds": "not run",
+    "tests": "not run",
+    "compilerOrLibraryImports": "not run",
+    "reason": "Work order requires source, NEW tests and result committed before a separate controller grant with source pin, bounds and load admission.",
+    "proposedSmallestTarget": "test/midnight_product/digest_provider/test_digest_provider.exe",
+    "pendingBuild": "nix develop -c timeout 300 dune build -j 1 --display verbose test/midnight_product/digest_provider/test_digest_provider.exe",
+    "pendingRun": "nix develop -c timeout 120 _build/default/test/midnight_product/digest_provider/test_digest_provider.exe",
+    "pendingExistingCommonGuard": "nix develop -c timeout 180 make test-sha256",
+    "driverNote": "Existing make test-sha256 is retained. The new bounded Dune target is directly named because Makefile is outside the author write ACL. Controller must admit environment startup and each command separately; no command here grants execution."
+  },
+  "hypothesis": {
+    "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
+    "status": "unvalidated",
+    "basis": "Accepted independent 95d067 measurement: SHA computation 45.186731s inside summary 47.448268s. The helper already used Digestif, so an identical-library replacement was retracted; this changes its implementation selection only.",
+    "pending": [
+      "Fresh nonauthor Astra review of source and guard coverage.",
+      "Bounded candidate build, C-provider link evidence and independent known-answer/file-status tests, plus original-provider characterization baseline.",
+      "Controller-owned matched settled PUBLIC baseline/candidate timings with identical canonical output path, input/fuel/artifact sets/environment/caps and default-off/on characterization.",
+      "Exact digest, artifact, stdout and nontiming stderr identity; no settled-versus-warming comparison.",
+      "Separate unchanged all21/900 gate; no speedup, CPU cause, broader compile improvement, readiness or completion claim before evidence. Retract if matched measurements do not improve."
+    ]
+  },
+  "scope": "No custom cryptography/C/stubs, dependency/flake change, old-test edit, FE edit, algorithm/MD5 change, public API/source-lowering/readiness/manifest/artifact change, nested agent, fallback provider, push or process signal."
+}
