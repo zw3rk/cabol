@@ -2433,7 +2433,7 @@
     "controllerChangedPathsPreservedOutsideOverlap": 514,
     "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
-    "pending": "Resolve verified installed-consumer mismatch; full unchanged21/fuel512 guard, nativeNix compiler/current installed/offline/SDK/proof/devnet, final exact review/integration. Conditional preprod readiness remains incomplete.",
+    "pending": "Final nativecompiler/current installed-offline12/SDK6/replay18/devnet42, exactfinalreviewand safeoriginalintegration; all21ACCEPT7b00 and installed-commonPASS290.777049. Conditionalpreprodwalletreadiness/fundingstillunverified.",
     "controllerIntegration": "fe0320086",
     "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
     "pendingTestConfigurationApproval": {
@@ -2495,7 +2495,8 @@
       "1": 21
     },
     "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-qualification.json",
-    "scope": "Legacy artifact producer/token guard only; all21 intendedfailclosed compileexits1 retained; no prooftrust/installed/liveclaim."
+    "scope": "Legacy artifact producer/token guard only; all21 intendedfailclosed compileexits1 retained; no prooftrust/installed/liveclaim.",
+    "actualReview": "7b00e6437"
   },
   "pendingInstalledPrinterTestCorrection": {
     "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
@@ -2512,14 +2513,27 @@
   "preparedFinalInstalledPlan": {
     "commit": "c8b5c712d",
     "path": "lode/midnight-product-work-orders/H-final-installed-execution-plan.json",
-    "status": "prepared-static-review-pending-noexecution",
+    "status": "static-accepted-1cf096af0-rootreleased-native-only",
     "scope": "One finalnativecompiler and freshinstalled11/offline12/SDK6/replay18/devnet42; unchangedvi0runtime; no receiptpromotion."
   },
   "finalInstalledCommonExecution": {
-    "status": "released-not-started",
+    "status": "pass",
     "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
     "grant": "lode/midnight-product-work-orders/H-final-installed-common-source-execution.json",
     "approvedCorrection": "0658ea07d",
-    "limits": "600Make/300commands/900+30outer/940controller; all assertions and cleanup retained."
+    "limits": "600Make/300commands/900+30outer/940controller; all assertions and cleanup retained.",
+    "seconds": 290.777049,
+    "ownedGroupIndependentlyAbsent": true,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-installed-common-second-qualification.json",
+    "bytecode": "passed",
+    "native": "passed",
+    "missingProviderNegativeExit": 2,
+    "scope": "Installed sharedlibrary externalclient guard; no productnativecompiler/proof/livequalification."
+  },
+  "finalNativeExecution": {
+    "status": "released-not-started",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-native-source-execution.json",
+    "scope": "One final nativecompiler build only; expected912derivation, unchangedruntimevi0, no installedprooflivepromotion."
   }
 }

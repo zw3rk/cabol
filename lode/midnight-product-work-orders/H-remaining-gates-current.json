@@ -58,8 +58,6 @@
     "qualification": "Reviewed fullb5 capture plus both accepted timer slices integrated. Combined123a productOCaml46/phase4 PASS, fb14 primary/independent actualCLI5 PASS. New full21/install/composition/affected compiler gates pending at stablecandidate."
   },
   "pendingCombinedSourceGates": [
-    "unchanged900-second-all21-unlowered-sweep",
-    "final-affected-compiler-CLI-compatibility-property-schema-walkthrough",
     "new-final-compiler-native-build",
     "fresh-compiler-offline12-SDK6-replay18-devnet42",
     "conditionally-authorized-ready-preprod-smoke",
@@ -262,19 +260,8 @@
       "1": 21
     },
     "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-qualification.json",
-    "scope": "Legacy artifact producer/token guard only; all21 intendedfailclosed compileexits1 retained; no prooftrust/installed/liveclaim."
-  },
-  "pendingInstalledPrinterTestCorrection": {
-    "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
-    "proposalCommit": "24628de14",
-    "independentReview": "be563d69f",
-    "status": "explicitly-approved-applied-fresh-gate-pending",
-    "scope": "Only remove orphan ast_printer interface guard and replace removedstub reference with live Ast_pp.show_contract; existingmodulecoverage/digest/native/byte/negativechecks/600/300 bounds otherwise unchanged.",
-    "reason": "Intentional historicdd427 stubremoval; originaldefectplan explicitly required consumer update. No sourcefix justified.",
-    "approval": "Approve the two-line printer correction",
-    "appliedCommit": "0658ea07d09765223710ef8566ba1141732f1408",
-    "afterSha256": "808f674cb537403be01b92a4b00ffc96a6c8c65db666fb8eaefede2798c901c7",
-    "doNotAskAgain": true
+    "scope": "Legacy artifact producer/token guard only; all21 intendedfailclosed compileexits1 retained; no prooftrust/installed/liveclaim.",
+    "actualReview": "7b00e6437"
   },
   "finalAffectedActualReview": "be563d69f: eight passing source scopes/evidence integrity ACCEPT; incomplete overallrequiredgates REVISE.",
   "preparedFinalInstalledPlan": {
@@ -284,10 +271,35 @@
     "scope": "One finalnativecompiler and freshinstalled11/offline12/SDK6/replay18/devnet42; unchangedvi0runtime; no receiptpromotion."
   },
   "finalInstalledCommonExecution": {
-    "status": "released-not-started",
+    "status": "pass",
     "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
     "grant": "lode/midnight-product-work-orders/H-final-installed-common-source-execution.json",
     "approvedCorrection": "0658ea07d",
-    "limits": "600Make/300commands/900+30outer/940controller; all assertions and cleanup retained."
+    "limits": "600Make/300commands/900+30outer/940controller; all assertions and cleanup retained.",
+    "seconds": 290.777049,
+    "ownedGroupIndependentlyAbsent": true,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-installed-common-second-qualification.json",
+    "bytecode": "passed",
+    "native": "passed",
+    "missingProviderNegativeExit": 2,
+    "scope": "Installed sharedlibrary externalclient guard; no productnativecompiler/proof/livequalification."
+  },
+  "finalNativeExecution": {
+    "status": "released-not-started",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-native-source-execution.json",
+    "scope": "One final nativecompiler build only; expected912derivation, unchangedruntimevi0, no installedprooflivepromotion."
+  },
+  "approvedInstalledPrinterTestCorrection": {
+    "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
+    "proposalCommit": "24628de14",
+    "independentReview": "be563d69f",
+    "status": "applied-and-gate-passed",
+    "scope": "Only remove orphan ast_printer interface guard and replace removedstub reference with live Ast_pp.show_contract; existingmodulecoverage/digest/native/byte/negativechecks/600/300 bounds otherwise unchanged.",
+    "reason": "Intentional historicdd427 stubremoval; originaldefectplan explicitly required consumer update. No sourcefix justified.",
+    "approval": "Approve the two-line printer correction",
+    "appliedCommit": "0658ea07d09765223710ef8566ba1141732f1408",
+    "afterSha256": "808f674cb537403be01b92a4b00ffc96a6c8c65db666fb8eaefede2798c901c7",
+    "doNotAskAgain": true
   }
 }
