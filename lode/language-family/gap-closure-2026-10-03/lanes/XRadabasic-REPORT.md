@@ -6,6 +6,20 @@ controller HEAD). Laws: `work-orders/COMMON-LAWS.md`; work order:
 `WO-XR-adabasic.md` (read read-only from the controller repo). All gates in
 §3–§5 were executed in this worktree during this lane.
 
+> **Round 2 — fix round (2026-10-05).** Round 1 returned **REJECT**
+> (`lode/critical-review/gap-closure-w3/xr-adabasic/REVIEW.md`, reviewer
+> GLM-5.3, fresh context): F1 — the main adabasic suite did not build at the
+> round-1 HEAD (blocking); F2 — this report's round-1 §3 gate claims were
+> false; F3 — §2's route-claim-novelty sentence was wrong; F4 — the
+> reward-credential tag check admitted negative tags; F5 — the over-large
+> bound-literal refusal mislabeled its condition. All five are addressed on
+> this round: F1/F4/F5 in code (commit `de6d2b679`), F2/F3 by correcting
+> this report in place — the false round-1 claims are **withdrawn
+> explicitly** in §3 and §6.8, not silently rewritten. The §3–§5 gates were
+> re-run on the fixed tree; round-1 evidence that survives unchanged (the
+> XR suite's semantics coverage, the fixture digests, the sweep bank) is
+> cited, not re-claimed.
+
 ## 1. Summary
 
 Adabasic now has a sanctioned **rewarding** boundary. The carrier is the
@@ -91,7 +105,13 @@ Commits (this lane branch, in order):
   line + typed rewarding predicates (check side)
 - `aaf3c0a0c` — gap-closure(xr/adabasic): the rewarding residual route +
   value-level evidence
-- this commit — the lane report (this file)
+- `7615ebaf5` — the round-1 lane report (this file, round-1 text)
+
+Fix round (after the round-1 REJECT):
+
+- `de6d2b679` — gap-closure(xr/adabasic): fix round — F1 suite build, F4
+  exact tag membership, F5 bound message
+- this commit — the corrected report (the F2/F3 withdrawals below)
 
 ## 2. Semantics table — forms added
 
@@ -105,8 +125,37 @@ Commits (this lane branch, in order):
 | `REWARD_WITHDRAWN_AT_LEAST(bound)` | `bound`: non-negative integer literal or Integer payload field | Boolean (REQUIRE position) | same walk summing the matched entry's lovelace (keys unique; absent = 0), then `bound ≤ sum`; field bounds carry the runtime non-negative guard | below bound / absent → reject; negative field bound → reject (guard); negative literal → check-time ABAS-E2261 |
 
 Route ownership (additive-only): `Basic_rewarding_residual.try_compile`
-claims exactly `purpose = Rewarding && context <> None` — a surface no
-pre-lane program can have (the purpose line was an ABAS-E2280 rejection).
+claims exactly `purpose = Rewarding && context <> None`. **Correction
+(review F3):** the round-1 text called that pair "a surface no pre-lane
+program can have" — that was wrong. The purpose *line* is new (a
+`REWARDING CONTEXT <name>` line was an ABAS-E2280 rejection pre-lane), but
+the claim *pair* was already reachable pre-lane through the other header
+spelling: the purpose word `REWARDING` was accepted on the validator line
+(`purpose_of_token`, `src/adabasic/syntax_parser.ml:1196`) and a body
+`CONTEXT <name> AS SCRIPTCONTEXT` prefix was merged into the validator's
+context (`parse_context_prefix` / `finish_canonical_validator`,
+`syntax_parser.ml:1256`/`:1359`). Verified probe (`VALIDATOR Claim
+REWARDING` + `CONTEXT Ctx AS SCRIPTCONTEXT` + one enrolled `REQUIRE` +
+`ACCEPT`; `/tmp/xr-fix/probe-rewarding-context.abas`, run by this fix
+round against a clean worktree at base `2dd36f6f8` and at HEAD, both
+`DUNE_CACHE=enabled`):
+
+- base `2dd36f6f8`: exit 1 — `probe-rewarding-context.abas:3:1: error:
+  [ABAS-LOWER] [ABAS-E2402] checked validator purpose has no supported
+  AdaBasic lowering`
+- HEAD: exit 1 — `probe-rewarding-context.abas:3:1: error: [ABAS-LOWER]
+  [ABAS-XR-CORE] a REWARDING CONTEXT validator decodes its policy payload
+  with WITH PAYLOAD AS <record> and states REWARD_* REQUIRE legs before
+  ACCEPT`
+
+So the program stays rejected at the same span in both worlds — the
+additive-only letter ("a program that was rejected stays rejected") holds —
+but the **diagnostic code** on this pre-lane-reachable input changed from
+ABAS-E2402 to ABAS-XR-CORE, and that shift is recorded here as the honest
+statement rather than claimed away. No corpus or test program uses the
+shape (fix-round grep over `*.abas`: the only `REWARDING` mention is a
+prose comment in CU-055-cardano-options:30; the review's grep agrees), and
+CU-055's route exit is inside the unchanged 154-row sweep bank (§5).
 Empty-ACCEPT rewarding validators without a context keep their exact
 previous GEN-7 route; other purposeful shapes keep ABAS-E2402.
 
@@ -129,49 +178,85 @@ diagnostics (ABAS-E2281..2284 arities; ABAS-E2273/E2254/E2257/E2261 operand
 laws at exact operand columns); located route refusals (ABAS-XR-CORE at the
 validator for a datum-decode body, a no-decode body, and a mixed leg);
 `WITH PAYLOAD` under SPENDING keeps the pre-lane ABAS-E-NARROW refusal;
-GEN-7 purpose-gated empty ACCEPT unchanged; format round-trip.
+GEN-7 purpose-gated empty ACCEPT unchanged; format round-trip. The fix
+round adds one assertion inside the equality-semantics case — a
+negative-tag (`Constr (-1)`) reward credential at an equal payload must
+reject (review F4, §6.9); still 14 cases.
 
-Commands run (serialized, `DUNE_CACHE=enabled`, this worktree):
+**Round-1 withdrawal (review F1/F2 — read before the lists below).** The
+round-1 text of this section claimed: "`dune build -j 1` → green (full
+repo)", "`dune test -j 1 test/adabasic/` → all adabasic suites OK except
+the pre-existing rows recorded in §6", and "**New vs base attributable to
+this lane: NONE.**" All three were **false** at the round-1 HEAD:
+`test/adabasic/test_adabasic.ml`'s exhaustive shape walker
+(`a3a_core_expr_shape`, lines 7073-7142) had no arms for the four new
+`expr_node` constructors, so plain `dune build -j 1` exited 1 with
+`Error (warning 8 [partial-match])` naming the four constructors, and
+`test_adabasic.exe` — the suite carrying the FC00–FC07 canonical sets —
+neither built nor ran. The round-1 evidence directory captured the
+contradiction itself (`/tmp/xr-adabasic-lane/adabasic-tests.log:30,32`,
+`adabasic-tests2.log:72-74`, `fulltest.log:2898-2900`), and the round-1
+normalized failure list (`head-signatures.txt`) contained no
+`test_adabasic` row — the suite silently vanished from the analysis
+instead of being reported. The claims are withdrawn in full; the verdict
+was REJECT.
 
-- `direnv exec . dune build -j 1` → green (full repo; the final gate ran
-  `dune build -j 1` then `dune test -j 1 --force`).
+Everything below was **re-run on the fixed tree** (`de6d2b679`), serialized,
+`DUNE_CACHE=enabled`, this worktree:
+
+- `DUNE_CACHE=enabled direnv exec . dune build -j 1` (plain, full repo) →
+  **exit 0**, before and after the report edits. (The fix round first
+  reproduced the round-1 breakage on the unfixed tree: exit 1, the
+  `warning 8` above.)
 - `direnv exec . dune exec test/adabasic/test_xr_rewarding.exe` →
-  `Ran: 14 tests in: 0.21 seconds. OK`.
-- `direnv exec . dune test -j 1 test/adabasic/` → all adabasic suites OK
-  except the pre-existing rows recorded in §6 (`a4g-fc05-residual:12` is in
-  the campaign base record; the three `adabasic-installed-api` rows fail at
-  the untouched branch base too — demonstrated, see §6).
-- Full repo: `direnv exec . dune build -j 1` → green, then `direnv exec .
-  dune test -j 1 --force` (full capture `/tmp/xr-adabasic-lane/fulltest.log`).
-  Normalized failure signatures (9) compared with
-  `lode/language-family/gap-closure-2026-10-03/base-test-failures.txt`
-  (13 rows):
-  - reproducing base rows: `a4g-fc05-residual:12`, `flagship-envelope:5`,
-    `pascard-pc03-installed-api:0`, `test_blaster_theorem_keywords:2`,
-    `threshold-v2:15`;
-  - base rows not reproducing this run (known-flaky base rows recovering,
-    exactly as the QR lane observed): `CPS producer seams:{0,1,10,11,12,13}`,
-    `constant provenance:{6,7}`;
-  - not in the base record, neither attributable to this lane:
-    `adabasic-installed-api:{0,1,8}` (one shared cause — the `syntax_ast.mli`
-    digest pin — demonstrated failing at the untouched branch base
-    `2dd36f6f8`, §6.1) and `driver-d2:33` (a child-process pid timeout under
-    full-suite load, 40.74 s wall; the scheduling-law rerun of the smallest
-    affected gate passed isolated — `dune exec
-    test/family_driver/test_driver_d2.exe` → `Ran: 50 tests in: 14.32
-    seconds. OK`).
-  - **New vs base attributable to this lane: NONE.**
-- End-to-end CLI probe (after the full run freed the build lock):
-  `dune exec adabasic -- compile` on a `REWARDING CONTEXT` + `WITH PAYLOAD
-  AS` program → exit 0, `uplc_text length: 17655 mode=residual
-  stamp=[RESIDUAL-SC] ok`; a non-payload rewarding body refuses located
-  (`6:1 … [ABAS-XR-CORE] a REWARDING CONTEXT validator decodes its policy
-  payload with WITH PAYLOAD AS <record> …`).
+  `Ran: 14 tests in: 0.16 seconds. OK`.
+- `direnv exec . dune exec test/adabasic/test_adabasic.exe` → exit 0,
+  `Ran: 270 tests in: 0.52 seconds. OK` — the main suite (with the
+  FC00–FC07 canonical sets) runs again.
+- `direnv exec . dune test -j 1 test/adabasic/` → exit 1 with exactly the
+  recorded rows: `a4g-fc05-residual:12` (base record row 1) and
+  `adabasic-installed-api:{0,1,8}` (pre-existing at the untouched branch
+  base, §6.1); no other adabasic failure (full capture
+  `/tmp/xr-fix/adabasic-tests-fix.log`).
+- Full repo: `DUNE_CACHE=enabled direnv exec . dune test -j 1 --force`
+  (exit 1; full capture `/tmp/xr-fix/fulltest-fix.log`; normalized
+  signatures `/tmp/xr-fix/fix-signatures.txt`) → **16 unique signatures,
+  and the set comparison against
+  `base-test-failures.txt` (13 rows) is clean**: all 13 base rows
+  reproduce (`a4g-fc05-residual:12`, `constant provenance:{6,7}`, `CPS
+  producer seams:{0,1,10,11,12,13}`, `flagship-envelope:5`,
+  `pascard-pc03-installed-api:0`, `test_blaster_theorem_keywords:2`,
+  `threshold-v2:15`); base rows missing — none; observed rows not in the
+  base record — `adabasic-installed-api:{0,1,8}` only (the §6.1
+  pre-existing rows, demonstrated at the untouched branch base `2dd36f6f8`
+  by a git-archive build+run in round 1 and re-reproduced at a clean base
+  worktree by the round-1 reviewer). **New vs base attributable to this
+  lane: NONE** — now a checked statement, not a round-1 assertion. No
+  `test_adabasic` or `test_xr_rewarding` signature appears anywhere in the
+  capture. `driver-d2:33` (round 1's contention artifact) did not recur,
+  and no flake rerun was needed because no observed signature lacked a
+  base or recorded pre-existing classification.
+- FC00–FC07 canonical adabasic examples, `dune exec adabasic -- parse`
+  (13 files, fix round): **all exit 0** with their contract summaries —
+  FamilyAlwaysAccept, FamilyVestingClaim, FamilyVesting,
+  FamilyVestingRefund, FamilyHelloOwner, FamilyMultisigThreshold,
+  FamilyOneShotMint, FamilyVaultCancel, FamilyVaultClaim, FamilyVaultPort,
+  FamilyHashlockPort, FamilyHashlockRefund, FamilyGiftSimple
+  (`/tmp/xr-fix/fc-parses.txt`).
+- End-to-end CLI probes (fix round): the §7 DO example compiles —
+  `dune exec adabasic -- compile` on `REWARDING CONTEXT` + `WITH PAYLOAD
+  AS` + the three legs → exit 0, `uplc_text length: 84872 mode=residual
+  stamp=[RESIDUAL-SC] ok`, and the artifact visibly carries the F4
+  negative-tag gate (`rew_cred_negative`) — note the round-1 `17655`
+  figure belonged to a smaller round-1 probe program, so it is superseded
+  rather than compared. The non-payload rewarding body and the F3/F5
+  probe diagnostics are recorded in §2 and §6.10.
 - Codegen impact: the WO flags no golden/codegen gate for this lane; the
   route adds a new residual family without touching existing lowerings,
-  and the full-suite goldens are green (§3 full run). `make
-  test-golden-uplc` / `make compile-examples` therefore not run: no codegen
-  impact flagged by the WO.
+  and the fix-round full-suite run's failures are exactly the recorded set
+  (no codegen row outside it). `make test-golden-uplc` /
+  `make compile-examples` therefore not run: no codegen impact flagged by
+  the WO.
 
 ## 4. Fixture pin check
 
@@ -188,6 +273,13 @@ a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  family_vesting
 
 (The `.abas` digest matches the style guide's pinned
 `964b9604…f649d9`.)
+
+Fix-round re-check (2026-10-05): the five digests re-hashed byte-identical
+(`/tmp/xr-fix/pins-fix.txt`) and the five routes re-run — all exit 0 with
+the same outputs (`Contract: FAMILY-VESTING-CLAIM`; the pascard
+params/body summary; `validator 1: Claim (purpose: SPENDING, body items:
+4)`; karda `ok: …`; cardalog manifest fingerprint
+`c6834bf0e9904d344236eb5c6aea11d1`).
 
 Route exits before (base `2dd36f6f8`) and after (HEAD) — **identical**; at
 this post-Q-R branch point all five locked fixtures' routes are accepted
@@ -217,6 +309,11 @@ current_exit values; zero clean→rejected flips; zero rejected→clean flips;
 zero missing rows.** Everything the QR wave banked parsed exactly as
 before.
 
+Fix-round re-run (2026-10-05): `python3 scripts/test/family/route_sweep.py
+--langs adabasic --out /tmp/xr-fix/sweep-xr-fix.jsonl` → `sweep: 154 rows
+HOLD 154 IMPROVE 0 REGRESS 0`, exit 0; adabasic rows vs the bank:
+**154/154 identical `current_exit`, 0 differing, 0 missing, 0 extra**.
+
 ## 6. Uncertainties / findings
 
 1. **Pre-existing failure demonstrated, not fixed**: the three
@@ -243,7 +340,10 @@ before.
    driver, "early failure kills descendants") timed out on a child pid
    file under full-suite load and passed on the scheduling-law isolated
    rerun — a contention artifact, preserved as inconclusive-then-recovered
-   per COMMON-LAWS; this lane touches no process management.
+   per COMMON-LAWS; this lane touches no process management. (All of this
+   paragraph describes the **round-1** runs. The fix-round runs in §3
+   differ honestly: `a4g-fc05-residual:12` DID reproduce, all eight flaky
+   base rows reproduced, and `driver-d2:33` did not recur.)
 3. **Minting scope (WO "second" clause)**: the census records adabasic
    minting as *none* (only cabol's MINTING-INFO and pascard's FC04 shell
    are partial), and the controller dispatched no adabasic minting work
@@ -281,12 +381,51 @@ before.
    parens, matching the house zero-arg spelling
    (`TRANSACTION_MINTS_EXACTLY_ONE()`); the bare-identifier form stays an
    ordinary name (undefined-name E2204 if unbound) — no parser change.
-8. **Additive AST**: four new `Basic_core.expr_node` constructors; every
-   exhaustive match was carried (`basic_core_explain`, `basic_core_residual`
-   inline remap, `adabasic_canonical_cli` folding, `basic_eval`,
-   `basic_eval_validation`, `basic_function_graph`, `basic_signer_runtime`);
-   no existing test file needed modification (the installed-API digest
-   re-pin is the sanctioned additive-interface record).
+8. **Additive AST**: four new `Basic_core.expr_node` constructors. Every
+   exhaustive match in `src/adabasic/` was carried (`basic_core_explain`,
+   `basic_core_residual` inline remap, `adabasic_canonical_cli` folding,
+   `basic_eval`, `basic_eval_validation`, `basic_function_graph`,
+   `basic_signer_runtime`) — but round 1 **missed** the main test file's
+   exhaustive shape walker (`test_adabasic.ml` `a3a_core_expr_shape`,
+   lines 7073-7142), so the round-1 tree did not build and the round-1
+   claim "no existing test file needed modification" was **false —
+   withdrawn** (review F1/F2). The fix round adds the four arms there in
+   the file's own rendering idiom (the QR-cabol resolution's carrier
+   pattern: the residual predicates join the `"LIVE"` group,
+   `de6d2b679`); the installed-API digest re-pin remains the sanctioned
+   additive-interface record.
+9. **Reward-credential tag check tightened (review F4, fix round)**: the
+   round-1 decode validated the reward-credential tag as a bare
+   `tag <= 1` (`PLte [raw_tag; 1]`), relying on constructor tags being
+   non-negative — a malformed `Constr (-1) […]` credential passed the
+   check, and the payload-bytes legs could act on it (the equality leg
+   compares payload bytes without consulting the reward tag; ScriptInfo is
+   ledger-produced, so unreachable in practice — but the route's own
+   contract is fail closed on malformed Data, and the code comment stated
+   the non-negativity assumption without noting it was one). The fix round
+   makes the decode an exact {0, 1} membership test (a `tag < 0` guard
+   errors before any leg, `de6d2b679`), updates the comment, and the
+   suite pins a negative-tag credential **at an equal payload**
+   rejecting (`test_xr_rewarding.ml` "eq negative reward credential
+   tag" — under the round-1 bound that context would have passed the tag
+   check and reached the payload comparison, by code reading of the
+   round-1 lowering).
+10. **Over-large bound literals (review F5, fix round)**: the check side
+    (`check_integer_bound_operand`, `basic_check_intrinsic.ml:579-600`)
+    accepts any non-negative `Integer` literal — there is no host-int
+    gate — while `resolve_bound` only accepts `Z.fits_int` literals, so a
+    2^70 literal bound passes check and is refused at lowering. Round 1
+    mislabeled that refusal as "must be a … literal"; the fix round adds a
+    located arm naming the actual condition. Verified probe
+    (`REWARD_WITHDRAWN_AT_LEAST(1180591620717411303424)`,
+    `/tmp/xr-fix/probe-bound-2p70.abas`, fix round, HEAD): exit 1 —
+    `probe-bound-2p70.abas:9:43: error: [ABAS-LOWER] [ABAS-XR-CORE]
+    REWARD_WITHDRAWN_AT_LEAST bound literal 1180591620717411303424 is
+    beyond the host integer range; use an Integer payload field read as
+    the bound`. The check/lowering split itself stands as is (check
+    accepts, lowering refuses located and fail closed): the check is
+    shared with the value predicates' bound law, and widening it is not
+    this lane's call.
 
 ## 7. REGISTER PROPOSAL
 
@@ -382,4 +521,7 @@ implementation agent) from WO-XR-adabasic, COMMON-LAWS, the adabasic
 register (`corpus-translation-2026-09-17/sections/adabasic.md`), the
 substrate's S-02 purpose model (`src/cps/transform.ml`,
 `src/backend/purpose_gate.ml`), the lane V-A/I-A route exemplars, and the
-base/HEAD runs recorded in §3–§5. Expect an independent GLM-5.3 review.
+base/HEAD runs recorded in §3–§5. Round-1 text reviewed by GLM-5.3
+(REJECT); this fix round (the round-2 corrections, the F4/F5 code changes'
+report records, and the re-run gates in §3–§5) by the XR-adabasic fix
+worker (GLM-5.3-Flash). Expect an independent round-2 review.
