@@ -250,5 +250,25 @@
     },
     "scope": "Only four completed passing source gates. Installed-common failure preserved; all21/nativeNix/current-installed/proof/live/readiness remain unqualified."
   },
-  "measuredCompilePhaseAnalysis": "a9216ae93 / H-measured-compile-phase-analysis.json:303.904250s measured direct scopes/0.727992s remainder; compile reduction remains unattributed, optional diagnostic conditional on actual failure."
+  "measuredCompilePhaseAnalysis": "a9216ae93 / H-measured-compile-phase-analysis.json:303.904250s measured direct scopes/0.727992s remainder; compile reduction remains unattributed, optional diagnostic conditional on actual failure.",
+  "finalUnloweredExecution": {
+    "status": "active",
+    "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "grant": "lode/midnight-product-work-orders/H-final-unlowered-source-execution.json",
+    "releaseCommit": "b68580d86",
+    "session": 51270,
+    "ownedPid": 11968,
+    "startedUtc": "2026-10-04T09:07:47.137291+00:00",
+    "fiveMinuteLoad": 7.97509765625,
+    "limits": "Unchanged21sources/fuel512/900+30; sourcecompiler/corpus independent of installed consumer; no active log/binary reads."
+  },
+  "pendingInstalledPrinterTestCorrection": {
+    "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
+    "proposalCommit": "24628de14",
+    "independentReview": "be563d69f",
+    "status": "awaiting-required-explicit-user-approval-unapplied",
+    "scope": "Only remove orphan ast_printer interface guard and replace removedstub reference with live Ast_pp.show_contract; existingmodulecoverage/digest/native/byte/negativechecks/600/300 bounds otherwise unchanged.",
+    "reason": "Intentional historicdd427 stubremoval; originaldefectplan explicitly required consumer update. No sourcefix justified."
+  },
+  "finalAffectedActualReview": "be563d69f: eight passing source scopes/evidence integrity ACCEPT; incomplete overallrequiredgates REVISE."
 }

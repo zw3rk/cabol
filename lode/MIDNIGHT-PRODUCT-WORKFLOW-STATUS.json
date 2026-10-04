@@ -2474,12 +2474,32 @@
       "schemaNode": 30,
       "walkthroughPython": 17
     },
-    "visualPreview": "CUA returned No browser is available; no desktop/mobile visual qualification."
+    "visualPreview": "CUA returned No browser is available; no desktop/mobile visual qualification.",
+    "affectedActualReview": "be563d69f: eight passing source scopes/evidence integrity ACCEPT; incomplete overallrequiredgates REVISE."
   },
   "finalNativeCompilerEvaluation": {
     "status": "eval-only-build-not-run",
     "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
     "derivation": "/nix/store/912pk20l1g2bm6f1pl5jzjii1f4w6fk8-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
     "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0"
+  },
+  "finalUnloweredExecution": {
+    "status": "active",
+    "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "grant": "lode/midnight-product-work-orders/H-final-unlowered-source-execution.json",
+    "releaseCommit": "b68580d86",
+    "session": 51270,
+    "ownedPid": 11968,
+    "startedUtc": "2026-10-04T09:07:47.137291+00:00",
+    "fiveMinuteLoad": 7.97509765625,
+    "limits": "Unchanged21sources/fuel512/900+30; sourcecompiler/corpus independent of installed consumer; no active log/binary reads."
+  },
+  "pendingInstalledPrinterTestCorrection": {
+    "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
+    "proposalCommit": "24628de14",
+    "independentReview": "be563d69f",
+    "status": "awaiting-required-explicit-user-approval-unapplied",
+    "scope": "Only remove orphan ast_printer interface guard and replace removedstub reference with live Ast_pp.show_contract; existingmodulecoverage/digest/native/byte/negativechecks/600/300 bounds otherwise unchanged.",
+    "reason": "Intentional historicdd427 stubremoval; originaldefectplan explicitly required consumer update. No sourcefix justified."
   }
 }
