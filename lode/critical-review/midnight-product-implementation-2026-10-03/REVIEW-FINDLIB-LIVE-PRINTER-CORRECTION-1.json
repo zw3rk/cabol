@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-10-04",
+  "agentTask": "audit_installed_ast_printer_failure",
+  "role": "read-only investigator and correction-proposal author",
+  "independentReviewOfProposal": false,
+  "verdict": "REVISE",
+  "verdictScope": "Existing installed consumer references a deliberately removed placeholder module. Proposed test correction remains unapplied and requires user approval.",
+  "controllerCommit": "a9216ae93741ad0b790bd56c300987463ac8d36c",
+  "controllerEvidenceCommitBeforeProposalCommit": "05a5c3e4e",
+  "executedFrozenCommit": "130c839348d8bff1dd97a79fced30b4c258b095f",
+  "investigationConstraints": {
+    "buildsRun": false,
+    "testsRun": false,
+    "sourceOrTestsChanged": false,
+    "gitMutated": true,
+    "gitMutationScope": "Controller granted staging and commit of these two new proposal/report files only after completing evidence commit 05a5c3e4e; no existing source or tests are changed.",
+    "liveJobLogsRead": false,
+    "privateOrCacheOrUnknownUntrackedFilesRead": false,
+    "createdFiles": [
+      "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINDLIB-LIVE-PRINTER-CORRECTION-1.json"
+    ]
+  },
+  "failureEvidence": {
+    "stdout": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-composed-configured-first/installed-common-native-byte.stdout",
+    "stderr": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-composed-configured-first/installed-common-native-byte.stderr",
+    "terminalStatusProvenance": "Controller reported process 25755 independently absent before assigning the read-only investigation.",
+    "completedStage": "Private-copy build/install and installed META check reached external bytecode compilation.",
+    "diagnostic": "Error: Unbound module Cabol_common.Ast_printer",
+    "consumerLine": 2,
+    "installedRequires": "digestif.c unix",
+    "notYetQualified": [
+      "External bytecode consumer compilation and execution",
+      "External native consumer compilation and execution",
+      "Subsequent installed privacy guards and Digestif META mutation rejection"
+    ]
+  },
+  "rootCause": {
+    "classification": "Stale installed-consumer test after intentional placeholder removal",
+    "removalCommit": "dd427af0dfa02fd665df003188e2034a1c424bd6",
+    "removalDate": "2026-09-13",
+    "sourceFacts": [
+      "The removal commit deleted src/common/ast_printer.ml and removed ast_printer from src/common/dune in the same change.",
+      "The deleted implementation ignored every argument. string_of_program returned the constant Program.",
+      "src/common/ast_printer.mli remains tracked, but there is no corresponding implementation or installed library module.",
+      "The consumer module reference and interface-presence entry were introduced by 7434a6d4668e87068fab08163c22887e7ccfe66e and were not updated by the removal.",
+      "The removal commit's claim of no consumers overlooked the existing shell-generated external consumer. Restoring the placeholder is not a justified source fix.",
+      "The relevant source and consumer files are identical between the controller and executed frozen commits."
+    ],
+    "migrationEvidence": [
+      {
+        "path": "lode/GOAL-DEFECT-REMEDIATION-2026-09-12.md",
+        "line": 96,
+        "finding": "The dead-code-removal rule explicitly gives L4 as the example where the findlib link test stops referencing Ast_printer."
+      },
+      {
+        "path": "lode/critical-review/controller-full-code-review-2026-09-12/REMEDIATION-LOG.md",
+        "line": 124,
+        "finding": "Records dd427af0d as the intentional L1/L4 dead-helper and stub-printer removal."
+      }
+    ]
+  },
+  "proposedCorrection": {
+    "patch": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
+    "applied": false,
+    "requiresUserApproval": true,
+    "target": "scripts/test/family/test_common_findlib_link.sh",
+    "changes": [
+      "At line 64, remove only ast_printer from the common interface-presence loop; ast_pp is already present.",
+      "At line 106, replace ignore Cabol_common.Ast_printer.string_of_program with ignore Cabol_common.Ast_pp.show_contract."
+    ],
+    "coverageRationale": "Retains the external installed pretty-printer symbol linkage check with the live public Ast.program -> string printer. Other positive references, both bytecode/native modes, output digest assertions, private API negative cases, provider assertions and mutation rejection remain unchanged.",
+    "livePrinterEvidence": [
+      "src/common/ast_pp.mli:3 exports show_contract : Ast.program -> string.",
+      "src/common/ast_pp.ml:1640 implements show_contract as show_program.",
+      "src/common/dune:6 includes ast_pp in cabol.common.",
+      "src/cabol.ml:33 uses Cabol_common.Ast_pp.show_contract in the actual CLI."
+    ],
+    "deferredCleanup": "The orphan ast_printer.mli is outside this minimal test correction and remains untouched."
+  },
+  "fullConsumerStaticAudit": {
+    "positiveModuleReferences": 52,
+    "byLibrary": {
+      "common": 10,
+      "cps": 11,
+      "uplc": 6,
+      "backend": 6,
+      "midnight": 19
+    },
+    "interfacePresenceLoopEntries": 84,
+    "interfaceEntriesByLibrary": {
+      "common": 12,
+      "cps": 20,
+      "uplc": 14,
+      "backend": 19,
+      "midnight": 19
+    },
+    "onlyMissingPositiveModule": "Cabol_common.Ast_printer",
+    "onlyListedInterfaceWithoutImplementation": "src/common/ast_printer.mli",
+    "additionalChecks": [
+      "All other positive consumer modules occur in their explicit Dune library module list and have implementations and public interfaces.",
+      "All directly referenced public values/types were checked against their interfaces. Source_map_v3 intentionally includes module type of Source_map_v3_reader, providing decode and preserving decoded type identity.",
+      "Plutus_v3.TxInfo.mint is exported. The exhaustive CPS term match covers the current 12 constructors, including TLocated.",
+      "The later private-module negative references were read as deliberate rejection checks, not missing positive API dependencies."
+    ],
+    "limit": "Static source audit only. It does not prove the corrected consumer compiles or any later runtime assertion passes."
+  },
+  "nextGate": {
+    "after": "User approval, independent proposal review, application and final source freeze under controller scheduling",
+    "command": "make test-common-findlib-link",
+    "existingBounds": "Make target has a 600-second wall-clock limit; the script bounds individual commands and builds with dune -j1.",
+    "requiredOutcome": "Full existing bytecode/native consumer and later negative checks pass on the new frozen source."
+  }
+}

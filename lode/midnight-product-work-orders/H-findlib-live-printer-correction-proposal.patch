@@ -1,0 +1,18 @@
+diff --git a/scripts/test/family/test_common_findlib_link.sh b/scripts/test/family/test_common_findlib_link.sh
+--- a/scripts/test/family/test_common_findlib_link.sh
++++ b/scripts/test/family/test_common_findlib_link.sh
+@@ -63,5 +63,5 @@
+ for public_module in \
+-  ast ast_pp ast_printer cip171 cip57 ledger_v3 linkage_role \
++  ast ast_pp cip171 cip57 ledger_v3 linkage_role \
+   optimization_level plutus_v3 secure_os sha256 type_expansion
+ do
+   test -f "$private_root/src/common/${public_module}.mli"
+@@ -104,6 +104,6 @@
+ printf '%s\n' \
+   'let () =' \
+-  '  ignore Cabol_common.Ast_printer.string_of_program;' \
++  '  ignore Cabol_common.Ast_pp.show_contract;' \
+   '  ignore Cabol_common.Cip171.default_constructor_id;' \
+   '  ignore (Cabol_common.Cip57.double_cbor_wrap_hex Bytes.empty);' \
+   '  ignore Cabol_common.Linkage_role.empty;' \
