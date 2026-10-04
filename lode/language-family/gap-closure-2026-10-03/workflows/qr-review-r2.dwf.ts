@@ -4,7 +4,7 @@
 // its lane's round-1 dossier findings are actually fixed per the controller
 // rulings, re-attacks the fixed diff, and re-runs the scoped gates. Verdicts
 // ACCEPT | REVISE | REJECT; dossiers committed at
-// lode/critical-review/gap-closure-w2/<slug>/REVIEW-R2.md on the lane branch.
+// lode/critical-review/gap-closure-qr/<slug>/REVIEW-R2.md on the lane branch.
 
 interface Verdict {
   /** Lane id, e.g. "I-A". */
@@ -153,7 +153,7 @@ await artifact.markdown(
     "",
     ...verdicts.map((v) => `- **${v.lane}: ${v.verdict}** — ${v.summary}${v.newFindings.length ? ` (${v.newFindings.length} new findings)` : ""}`),
     "",
-    "Dossiers at `lode/critical-review/gap-closure-w2/<slug>/REVIEW-R2.md` on each lane branch. ACCEPT lanes proceed to controller merge gates.",
+    "Dossiers at `lode/critical-review/gap-closure-qr/<slug>/REVIEW-R2.md` on each lane branch. ACCEPT lanes proceed to controller merge gates.",
   ].join("\n"),
   { title: "Q-R round-2 review summary", description: "Verdicts on the ten revised lanes after findings were applied.", primary: true },
 );
