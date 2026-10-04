@@ -1,0 +1,390 @@
+{
+  "format": "cabol-midnight-independent-provider-guards-and-make-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-guards-and-make-review",
+  "verdict": "REVISE",
+  "verdictScope": "Actual paired native/byte/SHA and C-production qualification remains incomplete. Accept source preservation, completed baseline build/native facts, truthful STOP result, corrected Make source and unreleased third driver only. Historical direct-byte Make recipe required revision. This report grants no execution or integration.",
+  "reviewer": {
+    "agent": "/root/review_digestif_actual_guards_and_make",
+    "independent": true,
+    "authorOfSourceTestsMakeDriverOrExecutionResult": false,
+    "freshContext": true,
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh"
+    },
+    "provenance": "Requested model and effort supplied by controller. Independent backend attestation is unavailable; actual provider identity is not asserted beyond that request.",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "scope": {
+    "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "authorWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+    "baselineWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+    "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "secondExecutionGrantPin": "864ac7ee164788c2f85da7a6ed790157bc2e1e8b",
+    "secondResultPin": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+    "resultRecord": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/lode/midnight-product-work-orders/H-digestif-native-provider-execution-result-2.json",
+      "bytes": 16935,
+      "sha256": "bd87707e45f65d18ceb7b61041123907b8d9a20dfb69288380c3f37caa75cb9a"
+    },
+    "initialMakePin": "f29e858afdd441ab7e638be642ef11c93e95d6bc",
+    "correctedMakePin": "8bb8b12b3acb836b07345ca4c8f8334416c34491",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-GUARDS-AND-MAKE-1.json"
+    ],
+    "instructions": "Read identical root AGENTS.md/CLAUDE.md and current lode/STATE.md Midnight product gates. No CONTEXT.md or deeper applicable instructions were found on source/test/report paths. Prior 2ab2aeaa and d0000a08 reviews were read for narrow source/guard carry-forward. No whole-programme audit.",
+    "method": "Read-only Git/source inspection; exact public started/terminal records followed by fresh independent killpg-zero absence before corresponding raw logs and public artifacts; SHA256 identity checks; Python AST parse as text only. No reviewed driver, compiler, Dune, test or library was executed.",
+    "exclusions": [
+      "No duplicate build/test/runtime execution or provider/library import",
+      "No SDK, Node, network, live, proof or private profile/seed/state/cache content",
+      "No broad process data or nonzero signal",
+      "No source/test/Make/driver edits, baseline mutation, nested agent, provider fallback or push"
+    ]
+  },
+  "sourceStatic": {
+    "verdict": "ACCEPT",
+    "basis": "Preserve prior source/guard acceptance by exact blobs and inspect current frozen source. Candidate remains the shared common digestif.ocaml to digestif.c selection plus NEW seven-API/file-status characterization and NEW (modes byte exe); no existing production ML, signature, test assertion, artifact schema, dependency or C crypto edit.",
+    "sourceBlobs": {
+      "src/common/dune": "bfb29fa66a0ba7b5275ead0aa1cf5b6bfbea3b39",
+      "src/common/sha256.ml": "e812a196e3ee38d341764d627b78479374fd8979",
+      "src/common/sha256.mli": "dc326ded1db730766087ee74d862c8a2064bf3ac",
+      "test/midnight_product/digest_provider/dune": "eee3bd3dc9824ce4f58b7ca170c1d44f756847c2",
+      "test/midnight_product/digest_provider/test_digest_provider.ml": "db6e051e5a4a76cff3ce33ef6d5662472c41cd1e",
+      "test/test_sha256.ml": "a5d2bb1c9bc049c12484d3c00510713dde189649",
+      "scripts/test/midnight_ocaml_env.sh": "daec4f26394c7a4d8752f0ddada671d0fa13c513",
+      "scripts/test/midnight_product_acceptance.py": "942eb82d85a7ff278616dcdc47db95fcafdac0ad"
+    },
+    "postSourceDelta": "603a to 1eea2d292 changes only the new second-execution result JSON; both current tracked trees are clean. Baseline HEAD remains66fdb775 with only the previously authorized two-file untracked overlay.",
+    "guardCoverage": "Final PASS is emitted only after all three test functions return: seven common digest APIs, independent frozen answers, lowercase/raw lengths, mutated inputs, wrong digest controls, input preservation, backend/semantic SHA and status label, empty/nonempty/missing/directory/FIFO/dangling/ENOTDIR file cases, file mutations and temporary cleanup. No independent numerical oracle regeneration was performed.",
+    "tddLimit": "Digest correctness was already GREEN with the original provider. These are characterization guards. The separate unchanged all21/900 performance RED is neither rerun nor relaxed."
+  },
+  "makeStatic": {
+    "historical": {
+      "pin": "f29e858afdd441ab7e638be642ef11c93e95d6bc",
+      "verdict": "REVISE",
+      "finding": "The last NEW recipe directly launches _build/default/.../test_digest_provider.bc without arranging the build-local foreign-library search path. The same direct launch failed in actual baseline execution before assertions with missing dllcabol_common_stubs.",
+      "location": "Makefile:483"
+    },
+    "current": {
+      "pin": "8bb8b12b3acb836b07345ca4c8f8334416c34491",
+      "verdict": "ACCEPT",
+      "delta": "Only the NEW byte recipe changes to timeout --kill-after=10s 120 dune exec --no-build --no-config --cache=disabled -j 1 -- test/midnight_product/digest_provider/test_digest_provider.bc. Dune supplies its execution environment; --no-build prevents an implicit rebuild. Actual runtime success is still pending.",
+      "retained": "PHONY and self-documenting target; serial recipe lines; explicit Dune -j1/no-config/cache-disabled; build bounded600+30 and native/byte120+10; existing test-sha256 bytes unchanged.",
+      "availability": "Provider guard files are not yet integrated into controller source. Execute this target only after the separately qualified source files are integrated.",
+      "verification": "git diff --check f29e858af^ 8bb8b12b3 -- Makefile: exit0. No make or Dune invocation by reviewer.",
+      "runtimeVerdict": "PENDING: corrected Make command not executed in this review or in second attempt."
+    }
+  },
+  "actualSecondAttempt": {
+    "verdict": "REVISE",
+    "status": "STOPPED_BASELINE_BYTECODE_STUB_LOAD_FAILURE",
+    "resultReportingVerdict": "ACCEPT",
+    "rawRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second",
+    "resultMatch": "Every rawEvidence/driver/publicBaselineBinaries byte count and SHA256 in result2 independently matched. Started metadata is preserved in terminal records; command SHA256 values and result attempts matched.",
+    "independentOwnedAbsence": [
+      {
+        "step": "baseline-build",
+        "pgid": 84717,
+        "absent": true,
+        "method": "os.killpg(pgid, 0); ProcessLookupError",
+        "checkedUtc": "2026-10-04T06:18:40.888486+00:00"
+      },
+      {
+        "step": "baseline-native",
+        "pgid": 92213,
+        "absent": true,
+        "method": "os.killpg(pgid, 0); ProcessLookupError",
+        "checkedUtc": "2026-10-04T06:18:40.897467+00:00"
+      },
+      {
+        "step": "baseline-byte",
+        "pgid": 96429,
+        "absent": true,
+        "method": "os.killpg(pgid, 0); ProcessLookupError",
+        "checkedUtc": "2026-10-04T06:18:40.897926+00:00"
+      }
+    ],
+    "initialReadAbsenceUtc": "2026-10-04T06:11:44Z (PGIDs84717,92213,96429 absent before first public-log read); independently repeated before artifact/result validation.",
+    "attempts": [
+      {
+        "argv": [
+          "/bin/bash",
+          "-p",
+          "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/scripts/test/midnight_ocaml_env.sh",
+          "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+          "--kill-after=30s",
+          "600",
+          "/nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/bin/dune",
+          "build",
+          "--no-config",
+          "--cache=disabled",
+          "-j",
+          "1",
+          "--display",
+          "verbose",
+          "test/midnight_product/digest_provider/test_digest_provider.exe",
+          "test/midnight_product/digest_provider/test_digest_provider.bc",
+          "test/test_sha256.exe"
+        ],
+        "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+        "commandSha256": "b76153eceb521d097983cf27827948f1522d5e51c59edecd6e607b00d1adff46",
+        "controllerFailure": null,
+        "controllerSeconds": 640,
+        "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+        "elapsedSeconds": 75.35401620902121,
+        "exitCode": 0,
+        "load": [
+          42.29443359375,
+          34.974609375,
+          33.44189453125
+        ],
+        "ownedGroupAbsent": true,
+        "pgid": 84717,
+        "pid": 84717,
+        "reviewPin": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
+        "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+        "startedEpoch": 1791094090.962483,
+        "step": "baseline-build",
+        "terminalEpoch": 1791094166.31675
+      },
+      {
+        "argv": [
+          "/bin/bash",
+          "-p",
+          "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/scripts/test/midnight_ocaml_env.sh",
+          "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+          "--kill-after=10s",
+          "120",
+          "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.exe"
+        ],
+        "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+        "commandSha256": "5308aa31b19b8a4f37920f958e7e41b4101080cdbc9cc0c5ece3325aaa869f83",
+        "controllerFailure": null,
+        "controllerSeconds": 140,
+        "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+        "elapsedSeconds": 8.874787208624184,
+        "exitCode": 0,
+        "load": [
+          41.59375,
+          37.75634765625,
+          34.7578125
+        ],
+        "ownedGroupAbsent": true,
+        "pgid": 92213,
+        "pid": 92213,
+        "reviewPin": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
+        "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+        "startedEpoch": 1791094195.39249,
+        "step": "baseline-native",
+        "terminalEpoch": 1791094204.2673101
+      },
+      {
+        "argv": [
+          "/bin/bash",
+          "-p",
+          "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/scripts/test/midnight_ocaml_env.sh",
+          "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+          "--kill-after=10s",
+          "120",
+          "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc"
+        ],
+        "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+        "commandSha256": "88efbae329d68382d2f4c821d89f8327163f21fc144c089551d481f314cdb9e7",
+        "controllerFailure": null,
+        "controllerSeconds": 140,
+        "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+        "elapsedSeconds": 0.856867291033268,
+        "exitCode": -6,
+        "load": [
+          31.99609375,
+          35.74853515625,
+          34.15869140625
+        ],
+        "ownedGroupAbsent": true,
+        "pgid": 96429,
+        "pid": 96429,
+        "reviewPin": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
+        "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+        "startedEpoch": 1791094233.961328,
+        "step": "baseline-byte",
+        "terminalEpoch": 1791094234.818202
+      }
+    ],
+    "completedFacts": {
+      "baselineBuild": "ACCEPT: exit0 in75.354016209s; native and byte guard targets plus unchanged SHA executable built.",
+      "baselineNative": "ACCEPT: exit0 in8.874787209s; exact 39-byte PASS stdout, empty stderr; frozen baseline guard completed.",
+      "baselineByte": "Observed FAIL before test execution: exit-6 in0.856867291s; cannot load shared library dllcabol_common_stubs. No digest correctness failure is inferred.",
+      "baselineSha": "NOT RUN; built executable identity does not establish OUnit counts.",
+      "candidate": "No build/native/byte/SHA/compiler started or terminal record; no candidate C-provider positive, C-stub link, resolved C compiler hash or size established."
+    },
+    "publicBaselineBinaries": [
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.exe",
+        "bytes": 10316568,
+        "sha256": "9308aff3c33e64c8e363bca40e784ffb4a03750be08d579bc07d821c7e60a7b8"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc",
+        "bytes": 15142563,
+        "sha256": "cc263f66b0612177919766e53e3b019e93ff1e6d83af463806260b076934b374"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/test_sha256.exe",
+        "bytes": 2905008,
+        "sha256": "9ba7452b076863ee5f194e3a2e4220540adcad4a8f9600bb9e43895b99cf2cea"
+      }
+    ],
+    "localCommonStub": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/src/common/dllcabol_common_stubs.so",
+      "bytes": 58152,
+      "sha256": "5d55b66f457001b68c2df1fffbb14047202661139680992c1aa74c20ebb2943e"
+    },
+    "failure": "Fatal error: cannot load shared library dllcabol_common_stubs\nReason: dlopen(dllcabol_common_stubs.so, 0x000A): tried: 'dllcabol_common_stubs.so' (no such file), '/System/Volumes/Preboot/Cryptexes/OSdllcabol_common_stubs.so' (no such file), '/usr/lib/dllcabol_common_stubs.so' (no such file, not in dyld cache), 'dllcabol_common_stubs.so' (no such file), '/usr/local/lib/dllcabol_common_stubs.so' (no such file), '/usr/lib/dllcabol_common_stubs.so' (no such file, not in dyld cache)\n",
+    "diagnosisLimit": "The local stub exists and its directory is absent from the reported runtime search. A launch environment correction is warranted; no provider or digest defect follows from this baseline loader failure.",
+    "actualLinkEvidence": {
+      "source": "baseline-build.stderr",
+      "sha256": "b5b27c8ef176a6edeb55304e0fa3ee769151c4abd27f148eb2e9cd743ddf3390",
+      "nativeLineSha256": "e60b3b7ea717257bb07fe20f1b58d9831b4c23b48e4d413bf7ff517e6c120d0e",
+      "byteLineSha256": "f2ef3cdc6e4b236d4dfb780d29de6bb331cf6e93d942d7de9e7d3ee69c121ebe",
+      "observation": "Exact Running[62] final ocamlopt line contains digestif/ocaml/digestif_ocaml.cmxa; Running[63] final ocamlc line contains digestif/ocaml/digestif_ocaml.cma, both linking src/common and the NEW guard. Full lines in result2 were compared literally against raw build stderr. These are actual baseline links, not C-provider or production links.",
+      "productionCLink": "PENDING"
+    },
+    "rawEvidence": [
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/overlay.json",
+        "bytes": 888,
+        "sha256": "8a4d8e46f8df821a6421f2d35a33c0f22b62f0da8fd420bdd013017b1333bda8"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-build.started.json",
+        "bytes": 1194,
+        "sha256": "2cd7222d2548b050fc70aee198d61b8971c40ecbb0d1f088bdc8a1b3f37039ce"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-build.terminal.json",
+        "bytes": 1344,
+        "sha256": "62d847970f5e8f48a280b1db7dd991c007e907596c22263a7f89f0b3d6acc6b2"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-build.stdout",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-build.stderr",
+        "bytes": 76595,
+        "sha256": "b5b27c8ef176a6edeb55304e0fa3ee769151c4abd27f148eb2e9cd743ddf3390"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-native.started.json",
+        "bytes": 1010,
+        "sha256": "6022cba369aee045b0ac2e2f38dbf83df4c26cbd52001dfa717c3c5b8cc1710c"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-native.terminal.json",
+        "bytes": 1162,
+        "sha256": "cc85aa016df9ccb18cc7d9d626a17aa72a18b2e50e1758e837c13f6249f5d2dc"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-native.stdout",
+        "bytes": 39,
+        "sha256": "1cfa88177870ed9b218bfc33727086008e36db8a3ec154c1c58371d6229f10fc"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-native.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-byte.started.json",
+        "bytes": 1015,
+        "sha256": "62246a590ff5a0efbc554a22985db005af82775b1ff64440664c77b32545740b"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-byte.terminal.json",
+        "bytes": 1167,
+        "sha256": "8b28cc6aa3dba80da4ad08fce47b70382d7332872d9540d8cd6e2021a4200f01"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-byte.stdout",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-second/baseline-byte.stderr",
+        "bytes": 483,
+        "sha256": "420c7ad1c396c5e6b3dcd4c1b12f2db1e6a7e988299d39c4726ba74df0f50c61"
+      }
+    ],
+    "cache": "Actual second build argv explicitly --no-config --cache=disabled -j1; verbose raw says Shared cache: disabled. No ambient configuration/cache contents were inspected. No broader no-cache-I/O claim is made.",
+    "overlay": {
+      "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+      "epoch": 1791094079.254509,
+      "load": [
+        36.6474609375,
+        33.58203125,
+        32.9345703125
+      ],
+      "previousOverlaySha256": {
+        "test/midnight_product/digest_provider/dune": "33bdbd0ee7612ffec9e63fb40717493266d308d8bf925bbed8d7cff781aa2e9e",
+        "test/midnight_product/digest_provider/test_digest_provider.ml": "2313b676c1d8221dfe3b3b5384be238f17bd80de8edd56dbc78eb938a1386467"
+      },
+      "previousOverlaySourcePin": "2215b8144cbfed9a8600eb9616875092edacfc29",
+      "publicFiles": {
+        "test/midnight_product/digest_provider/dune": "1650a2f78d2cf504a04edc2b22f61c57444a4eca42ce693668ddd362455b3338",
+        "test/midnight_product/digest_provider/test_digest_provider.ml": "2313b676c1d8221dfe3b3b5384be238f17bd80de8edd56dbc78eb938a1386467"
+      },
+      "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "trackedClean": true
+    },
+    "overlayVerification": "Current baseline/author two files hash identically to603a. Git2215 old Dune hash33bdbd... and603a Dune1650a2... match old/new record; ML2313b6... is unchanged. Baseline tracked common remains original OCaml provider; production hash ML/signature and existing SHA test match source603a.",
+    "firstAttempt": "Preserve5ed8ae22ffd6d43f8914d34f2b9eeb4818a99bb4 missing-.bc STOP and first raw evidence unchanged; only the second raw root was read here."
+  },
+  "thirdDriverStatic": {
+    "verdict": "ACCEPT",
+    "identity": {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-third/driver.py",
+      "bytes": 9987,
+      "sha256": "5149fac45b1975ec11c988cdea6bf45ad61cd93b1df87f93c19b12c4e2df3a86"
+    },
+    "releaseState": {
+      "SOURCE": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "EXPECTED_HEAD": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+      "REVIEW": "AWAITING_FRESH_INDEPENDENT_REVIEW",
+      "GRANT": "NOT_RELEASED"
+    },
+    "headBinding": "Expected authorHEAD is the accepted report-only1eea2d292; source checks still compare src/test/scripts/Make/flake/dune/package paths and both frozen test files to603a. REVIEW and future GRANT remain separate provenance.",
+    "byteCorrection": "Only byte execution selects pinned installed Dune exec --no-build --no-config --cache=disabled -j1 -- TEST.bc instead of direct launch. Native/SHA direct commands and bounded verbose builds are retained.",
+    "carryForward": "observe-overlay reads exact existing603a two-file overlay and writes only new public overlay metadata. It reads tracked result2, verifies source/base, independently probes all three old groups absent, requires prior baseline build/native exit0, and hashes exact prior baseline binary identities. It does not rewrite overlay or repeat the passed baseline build/native.",
+    "pendingSteps": [
+      "baseline-byte",
+      "baseline-sha",
+      "candidate-build",
+      "candidate-native",
+      "candidate-byte",
+      "candidate-sha",
+      "candidate-compiler"
+    ],
+    "controls": "GRANT NOT_RELEASED exits before work. Five-minute load below40 checked twice before each gate; one named command per invocation; per-root existing started records require terminal exit0/no controller failure and fresh group absence. Exclusive public logs/metadata; start_new_session; accepted owned-process cleanup; terminal record before any reviewer log parse; 600+30/controller640 builds and120+10/controller140 guards. Existing public sanitized wrapper and sequential OUnit preserved.",
+    "controllerDuties": "Controller owns step order, global serialization and separate explicit third grant. No automatic retry after failure. Reviewer acceptance is not release; after release only REVIEW/GRANT substitutions may differ, and final driver identity must be recorded. Independently confirm each owned group absent before log/artifact access.",
+    "staticSyntax": "ast.parse of exact driver text passed; driver not imported or executed.",
+    "runtimeLimit": "Dune option support was reported verified by author, not independently invoked here. Bytecode foreign-stub resolution remains an actual pending check."
+  },
+  "requiredNextEvidence": [
+    "Separately grant only seven pending third-attempt steps after admission, retaining baseline build/native evidence without duplication.",
+    "Observe successful baseline byte characterization and unchanged SHA OUnit counts; candidate native/byte characterization and unchanged SHA counts.",
+    "Record actual candidate native/byte and production src/cabol.exe verbose links proving digestif.c and required stubs, and final resolved production binary SHA256/bytes after owned absence.",
+    "Qualify source before integration and actual Make target use; preserve both failed attempts and correction history."
+  ],
+  "limits": [
+    "No artifact equivalence, matched speedup or validated performance hypothesis",
+    "No installed consumer/platform compatibility, final-source native/install gate, all21 pass or product readiness",
+    "Existing runtime/SDK/live/proof evidence is not requalified by this report",
+    "No assertion, fuel, timeout, fixture, corpus or performance900 guard weakening"
+  ],
+  "verificationSummary": "No build/test/Make/Dune/runtime command was run by reviewer. Read-only Git diff checks, source/result/raw/binary identity checks and static AST parsing passed. Actual execution outcomes are independently verified records from the authorized author, not duplicate reviewer runs."
+}
