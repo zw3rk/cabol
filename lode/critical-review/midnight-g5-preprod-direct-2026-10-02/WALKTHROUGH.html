@@ -450,6 +450,20 @@ the board author secret. Losing that secret can prevent clearing a posted messag
 still work with the correct package and network. Keep decrypted backups private.</p>
 </details>
 <details id="qualification"><summary>Captured qualification and its limits</summary>
+<p><strong>Current qualification — 2026-10-04.</strong> Source
+<code>0658ea07d09765223710ef8566ba1141732f1408</code> and installed compiler
+<code>1bgvirg8x4k4hzcndj6j7rb54k9lq8bk</code> passed 11 installed runtime tests,
+12 offline steps, six SDK composition checks and 18 replay steps with three verified local proofs.
+The fresh local devnet cycle passed 42 steps with five confirmed transactions, nine public reads
+and three later status/resume checks. The board contributed deploy, POST and CLEAR; the scalar
+contract contributed deploy and a state change. These results qualify local devnet.</p>
+<p>Current evidence:
+<a href="../midnight-product-implementation-2026-10-03/H-final-installed-offline-replay-first-qualification.json">installed, offline, SDK and proof qualification</a>;
+<a href="../midnight-product-implementation-2026-10-03/H-final-devnet-first-qualification.json">devnet qualification</a>.
+The current SDK helper records its six-test summary; it does not preserve the underlying TAP log.
+Preprod, mainnet and desktop/mobile visual QA remain unqualified.</p>
+<p><strong>Historical captured qualification.</strong> The following records retain their original
+compiler and package identities.</p>
 <p>The captured installed product passed <strong>12 offline</strong> checks, <strong>18 replay</strong>
 checks with real local proofs, and <strong>42 live</strong> devnet checks. The live run recorded
 <strong>five confirmed</strong> transactions and <strong>nine public reads</strong> across this board

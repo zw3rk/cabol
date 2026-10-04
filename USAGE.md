@@ -49,7 +49,7 @@ cabol compile --no-optimize contract.cabol
 ### Midnight product commands
 
 These commands use a source with `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`.
-The direct backend is the default. The captured installed product passed 12
+The direct backend is the default. The historical captured installed product passed 12
 offline checks, 6 mandatory SDK tests, 18 replay checks with real local proofs,
 and 42 live devnet checks. The devnet run recorded five confirmed transactions
 and nine public reads across the board and scalar contracts. These reports bind
@@ -57,6 +57,16 @@ their captured source, package, tool, and executable identities; they do not
 qualify a later combined-source build. See the
 [installed CLI walkthrough](lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html)
 for the full contract, setup, privacy limits, and linked raw results.
+
+Current qualification (2026-10-04) binds source
+`0658ea07d09765223710ef8566ba1141732f1408` and installed compiler
+`1bgvirg8x4k4hzcndj6j7rb54k9lq8bk`. It passed 11 installed runtime checks,
+12 offline steps, six SDK composition checks and 18 replay steps with three
+verified local proofs. The fresh local devnet cycle passed 42 steps with five
+confirmed transactions, nine public reads and three later status/resume checks.
+See the exact [offline/proof qualification](lode/critical-review/midnight-product-implementation-2026-10-03/H-final-installed-offline-replay-first-qualification.json)
+and [devnet qualification](lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-qualification.json).
+These results qualify local devnet. They do not qualify preprod or mainnet.
 
 Fresh preprod wallet synchronization ran out of memory; full synchronization
 and funding remain unverified. The

@@ -70,33 +70,39 @@ separate. Source/bundle check, deploy, contract call/read/describe and transacti
 status/resume are implemented. Local cancellation uses exit4; actual chain failure
 uses exit6. Accepted fixes retain the approved existing-test corrections.
 
-The stable qualification checkout is `midnight/product-qualified-integration-20261003`
-at `66fdb775d`. It combines captured original `b5a533d` with reviewed product work
-and both default-off timer slices. The accepted source checks include the combined
-`123a3d35b` product OCaml run (46 newly executed OUnit leaves plus four phase checks)
-and `fb14e86a` actual-CLI five-method primary/independent gates. The approved
-registration corrections passed33 independent checks. These are source scopes.
-The unchanged900-second/all21 legacy sweep remains incomplete: its latest attempt
-finished only3 source invocations. The accepted PUBLIC phase measurement took
-288.603641 seconds. SHA computation took45.186731 seconds inside its47.448268-second
-summary. A reviewed change selects the existing Digestif C provider for common
-digest APIs. Paired digest, linking, artifact identity and matched timing checks
-remain pending. No compiler optimization has been qualified.
+The qualification checkout is `midnight/product-final-composition-20261004`
+at `0658ea07d09765223710ef8566ba1141732f1408`. Its production source tree is
+`dddb6be00e45ccb201c99f15bad6c17c835eb429`. The composed source checks passed:
+61 OUnit cases and native/bytecode digest consumers; affected product, CLI,
+compatibility, property, schema and walkthrough checks; and the installed shared
+library's native/bytecode consumers plus missing-provider rejection. Counts
+retain their individual execution scopes. The unchanged 900-second legacy guard
+passed all 21 source invocations in 498.811813 seconds. Its intended compile
+exits remain 1; this guard does not make the legacy proof trust gate green.
 
-Historical compiler `wq1vhb4khiwjgfbx2nlpz190a74hf6rk` binds captured678/a83.
-It passed12 offline steps,6 mandatory SDK checks,18 replay steps with3 real proofs,
-and42 devnet steps with5 distinct confirmed transactions,9 reads and3 later
-status/resume observations. These results do not qualify the newer compiler.
-Fresh native/install, affected compiler regression and fresh-bundle composition,
-proof and devnet evidence remain required after the final compiler is frozen.
+The final native compiler is
+`/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product`.
+Fresh installed acceptance passed 11 runtime checks, 12 offline steps, six SDK
+composition checks, and 18 replay steps with three verified local proofs.
+Fresh local devnet acceptance passed 42 steps: five distinct confirmed
+transactions, nine public reads and three later status/resume observations.
+The board and scalar bundles bind that exact compiler, source and toolchain.
+Historical `wq1vhb4khiwjgfbx2nlpz190a74hf6rk` receipts retain their older scope.
+
+The existing Digestif C provider is now selected for common digest APIs.
+Paired native/bytecode, linking and artifact checks passed. All 33 measured
+artifacts are byte-identical. The matched local SHA measurement fell from
+46.946529 to 4.891237 seconds; summary time fell from 49.228467 to 7.697591.
+The separate compile-time reduction remains unattributed. This one local pair
+does not establish a general platform speed claim.
 
 Runtime `vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0`
 and its closure/test inputs are unchanged. Independent audit
 `REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json` accepts scoped carry-forward of
 its195 Node tests and installed11/singleton checks with exact closure binding.
 It does not require repeated runtime rebuilds or unchanged suites for controller
-documentation changes. Earlier compatibility/property/acceptance results retain
-their recorded source identities; changed compiler inputs need affected checks.
+documentation changes. Fresh affected compiler checks passed at their recorded
+source pins; earlier acceptance results retain their original identities.
 
 Preprod all-three wallet readiness and spendable funding remain unverified.
 The latest260-row four-stream observation ended incomplete with a native OOM
@@ -106,16 +112,18 @@ passed2 tests on Node24.1.0/V8 13.6.233.10-node.16. Fresh review accepts only
 the callback API and numeric schema facts. It does not establish wallet readiness. Allocation
 profiling remains an optional investigation. Full-plan preprod smoke still needs
 its separate live scope and prerequisites. Mainnet is rejected and unqualified.
-Authorized visual QA was unavailable;17 walkthrough/source checks retain their
-scoped acceptance.
+Authorized visual QA was unavailable; 17 walkthrough/source checks retain their
+scoped acceptance. Static checks do not establish rendered layout quality.
 
 The detailed current schedule and immutable evidence references are in
 `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` and
 `lode/midnight-product-work-orders/H-remaining-gates-current.json`.
 Archived raw reports, external reviews and earlier results are preserved under
 `lode/critical-review/midnight-product-implementation-2026-10-03/` and Git history.
-Final independent review and integration remain pending. Preserve later original
-frontend work and all dirty/untracked files; do not recapture unrelated work or push.
+Final documentation/evidence review and original-checkout integration remain
+pending. Controller merge `3ffb48abb` preserves original `72038faa` and all 14
+outstanding path updates with exact compiler/runtime/test/Make/Nix inputs.
+Preserve all unknown untracked files; do not push.
 
 ## Blaster dual-path vocabulary and registry
 

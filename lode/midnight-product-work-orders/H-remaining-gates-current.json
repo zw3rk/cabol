@@ -2,17 +2,17 @@
   "format": "cabol-midnight-remaining-gates-current-supplement",
   "version": 1,
   "date": "2026-10-04",
-  "sourceBase": "66fdb775def74bce79610316ca3c4f20b3287e95",
-  "capturedCompilerFileset": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
-  "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
-  "candidate": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "sourceBase": "0658ea07d09765223710ef8566ba1141732f1408",
+  "capturedCompilerFileset": "dddb6be00e45ccb201c99f15bad6c17c835eb429",
+  "capturedOriginal": "72038faa75f93dec2097ceb8f50521ab790bc123",
+  "candidate": "0658ea07d09765223710ef8566ba1141732f1408",
   "historicalRunbook": {
     "path": "lode/midnight-product-work-orders/H-remaining-gates-runbook.json",
     "sha256": "158dff79580bea6ef676f73eaf76d9f07bbfd2f83df883b2ed15751bb6ec2b6b",
     "scope": "Retained original cd9/488 scheduling snapshot with15C07/78acceptance. This supplement supplies current scheduling; no retroactive scope/count edits."
   },
   "passed": {
-    "nativeInstalledOfflineSdkReplayDevnet": "Exact wq/vi0/a83 source qualification:11installed,12offline,6SDK,18replay/3realproofs,42devnet/5confirmedtx/9reads/3observations. Preserve raw files/identity.",
+    "nativeInstalledOfflineSdkReplayDevnet": "Current065/1bg/vi0: native build, installed11, offline12, SDK6, replay18/3realverifiedproofs, devnet42/5confirmedtransactions/9reads/3observations PASS. Exact current receipts retained; independent actualdevnet ACCEPT16b62dc7d.",
     "acceptance": {
       "methods": 81,
       "scope": "Atcaptured770; unchanged fixtures/semantics. Future final Make source changes require affected validation; no automatic requalification."
@@ -46,21 +46,21 @@
     "fourStreamObservation": "H-wallet-replay-first-numeric-observation.json:260rows58matchedsamples57adjacentintervals/lane; no terminalrows or completedwalletgate"
   },
   "closeout": [
-    "Reconcile current documentation and final exact evidence with fresh independentreview; old two timingdeviations stay recorded.",
-    "Integrate safely preserving all unrelated original tracked/untrackedwork; revalidate original HEAD/index before integration.",
-    "Mainnet and authorized visual preview remain separate conditional qualification, no claims inferred."
+    "Current compiler/source/installed/offline/SDK/replay/devnet evidence independently accepted. Finish current walkthrough check and final documentation/integration review.",
+    "Run the existing walkthrough source/static guard once after the qualification paragraph changes; obtain independent documentation and actual integration-union review.",
+    "Controller3ffb48abb preserves captured original720 with14 additional updates and exact production inputs. Recheck original HEAD/branch/index/unknown-name collisions, then safely fast-forward only to the reviewed descendant. Preserve all unknown files; no push.",
+    "Preprod smoke remains conditional on separate live scope, verified all-three readiness/spendable funding and fresh matching prerequisites. Mainnet and desktop/mobile visual QA remain unqualified. Wallet allocation profiling is optional."
   ],
   "currentSourceExecutionHead": "0658ea07d09765223710ef8566ba1141732f1408",
   "latestSourceIntegration": {
-    "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
-    "capture": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
-    "phaseSource": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
-    "qualification": "Reviewed fullb5 capture plus both accepted timer slices integrated. Combined123a productOCaml46/phase4 PASS, fb14 primary/independent actualCLI5 PASS. New full21/install/composition/affected compiler gates pending at stablecandidate."
+    "merge": "3ffb48abbacccfbea7971b4ba0a7125098249a0a",
+    "capture": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "qualification": "Complete controller/original union verified;14newlodeupdates; all compiler/runtime/test/Make/Nix modes/blobs exactunchanged. Actualindependentunion review pending; originalcheckout untouched."
   },
   "pendingCombinedSourceGates": [
-    "fresh-compiler-devnet42",
-    "conditionally-authorized-ready-preprod-smoke",
-    "final-exact-evidence-doc-review-safe-original-integration"
+    "current-doc-walkthrough-guard",
+    "final-doc-and-integration-review",
+    "safe-original-checkout-fast-forward"
   ],
   "previousScheduleIdentifiers": {
     "sourceBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
@@ -95,8 +95,8 @@
     "H-current-focused-make-execution.json"
   ],
   "requiredFocusedExecutionQualification": "candidate66 actualphaseCLI5/allocation19/affectedNode53/MakePython6 PASS, groupsabsent, H-current-focused-make-first-qualification.json",
-  "currentPerformanceInvestigation": "Matched settled C-provider local SHA/summary ACCEPT55fede531; fresh composed source61OUnit+2digest PASS/ACCEPT967. Existing installed-common consumer fails at intentionally removed historic Ast_printer stub reference; no final installed/all21/current compiler proof/live qualification.",
-  "finalComposition": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae staticACCEPTd000 and integratedfe032; preserves b7bf original newCPS/familydatum plus FE work, commentonly overlap. Finalcompilerfreeze aftervalidated Cprovider; no sourcegatesororiginalupdate yet.",
+  "currentPerformanceInvestigation": "Matched local C-provider SHA/summary accepted55fede531; final source/native/byte/link/digest installed checks PASS. All33artifactbytes equal. Compile reduction remains unattributed; no extra diagnostic gate required.",
+  "finalComposition": "Qualified execution065; controller actualunion3ffb48abb preserves both ancestries and exact production inputs. Final evidence/docsreview and safeoriginal update pending.",
   "currentProviderQualification": {
     "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
     "evidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
@@ -118,7 +118,7 @@
       "status": "Independent static ACCEPT0cfe; released exact execution grant4cb. AuthorHEAD0128 frozen; fresh load5 below40 before approved warmup rename and new measured logs/process.",
       "precondition": "Preserve successful verified C warmup full33 by authorized rename canonical-output to candidate-warmup-artifacts. Never alter baseline-artifacts. Driver expects preserved warmup33/220 and raw records, both prior groups absent, same canonical output absent before measured run."
     },
-    "next": "Freeze exact first-batch source and pins; run accepted c0dd controls, then required affected source/current installed compiler gates. No old compiler receipts promoted.",
+    "next": "Final source/all21/installed-common/native and freshinstalled/offline/SDK/proof/devnet passed. Documentation/evidence/original integration closeout remains.",
     "warmupComparisonEligible": false,
     "measuredGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-measured.json",
     "measuredReview": "55fede531",
@@ -131,7 +131,7 @@
     "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",
     "userApproval": "Approve the two module declarations",
     "commit": "ea141030d",
-    "change": "Only (modules test_family_datums) and (modules test_datum_schema_hook); no assertions/source changes. Static proposal accepted; final source test execution still required.",
+    "change": "Only two explicit module declarations; no assertions/source changes. Final source datum19/schemahook12 passed, independent ACCEPT96750d87e.",
     "doNotAskAgain": true
   },
   "preparedFinalQualificationOrder": [
@@ -157,21 +157,21 @@
   },
   "finalComposedSourceQualification": {
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
-    "head": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "head": "0658ea07d09765223710ef8566ba1141732f1408",
     "originalPin": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
     "controllerParent": "2a3683642562c1650248946ed99a64cf3109045c",
     "sourceProviderCandidateIntegrated": true,
-    "status": "first-source-pass-affected-source-pass-installed-common-failed",
+    "status": "source-affected-all21-installed-native-offline-sdk-replay-devnet-pass",
     "originalChangedPathsPreservedOutsideOverlap": 461,
     "controllerChangedPathsPreservedOutsideOverlap": 514,
     "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
-    "pending": "Resolve verified installed-consumer mismatch; full unchanged21/fuel512 guard, nativeNix compiler/current installed/offline/SDK/proof/devnet, final exact review/integration. Conditional preprod readiness remains incomplete.",
+    "pending": "Current walkthrough guard, independent documentation and actual union review, then safe original integration. Conditional preprod readiness/funding unverified.",
     "controllerIntegration": "fe0320086",
     "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
     "pendingTestConfigurationApproval": {
       "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",
-      "status": "User explicitly approved both module declarations; exact two-line patch applied and committed. Assertions and source files unchanged. Actual test execution remains pending at final source.",
+      "status": "Approved exact two-line change appliedea141030d; final source datum19/schemahook12 gates passed. Assertions and source unchanged.",
       "finding": "Two existing test/family_datums Dune stanzas each claim both local modules. The independently accepted proposal explicitly assigns one module per stanza and preserves all tests and assertions.",
       "source": "Original commit 5fa347b169e585573c3a686cfb81f1a1da574fa3; preserved by composition, not introduced by conflict resolution.",
       "appliedCommit": "ea141030d"
@@ -201,7 +201,8 @@
       "schemaNode": 30,
       "walkthroughPython": 17
     },
-    "visualPreview": "CUA returned No browser is available; no desktop/mobile visual qualification."
+    "visualPreview": "CUA returned No browser is available; no desktop/mobile visual qualification.",
+    "affectedActualReview": "be563d69f: eight passing source scopes/evidence integrity ACCEPT; incomplete overallrequiredgates REVISE."
   },
   "latestConfiguredBatch": {
     "allFiveGroupsIndependentlyAbsentBeforeParse": true,
@@ -238,7 +239,8 @@
       "bytes": 17563992,
       "sha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a"
     },
-    "scope": "Only four completed passing source gates. Installed-common failure preserved; all21/nativeNix/current-installed/proof/live/readiness remain unqualified."
+    "scope": "Only four completed passing source gates. Installed-common failure preserved; all21/nativeNix/current-installed/proof/live/readiness remain unqualified.",
+    "historicalScope": "Earlier configured firstbatch/source130 failure retained; correctedinstalled-common andall21 later passed at their final* records. This object is historical."
   },
   "measuredCompilePhaseAnalysis": "a9216ae93 / H-measured-compile-phase-analysis.json:303.904250s measured direct scopes/0.727992s remainder; compile reduction remains unattributed, optional diagnostic conditional on actual failure.",
   "finalUnloweredExecution": {
@@ -266,7 +268,7 @@
   "preparedFinalInstalledPlan": {
     "commit": "c8b5c712d",
     "path": "lode/midnight-product-work-orders/H-final-installed-execution-plan.json",
-    "status": "prepared-static-review-pending-noexecution",
+    "status": "static-accepted-1cf096af0-all-five-stages-executed-pass",
     "scope": "One finalnativecompiler and freshinstalled11/offline12/SDK6/replay18/devnet42; unchangedvi0runtime; no receiptpromotion."
   },
   "finalInstalledCommonExecution": {
@@ -294,7 +296,8 @@
     "ownedGroupIndependentlyAbsent": true,
     "actualDerivation": "/nix/store/912pk20l1g2bm6f1pl5jzjii1f4w6fk8-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
     "actualOutput": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product",
-    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-native-130-first-qualification.json"
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-native-130-first-qualification.json",
+    "actualReview": "9d785d643"
   },
   "approvedInstalledPrinterTestCorrection": {
     "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
@@ -363,6 +366,111 @@
     "ownedGroupIndependentlyAbsent": true,
     "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-qualification.json",
     "rawReportSha256": "891ba3cb782068d35607f51dfa01a23884e3b20a8eed2a58a7efaf1b98fb031c",
-    "actualReview": "pending-fresh-independent-review"
-  }
+    "actualReview": "16b62dc7ddcae5013084380d2396ff69b484cb16"
+  },
+  "historicalScheduleAt66": {
+    "sourceBase": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "capturedCompilerFileset": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "candidate": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "latestSourceIntegration": {
+      "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
+      "capture": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+      "phaseSource": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+      "qualification": "Reviewed fullb5 capture plus both accepted timer slices integrated. Combined123a productOCaml46/phase4 PASS, fb14 primary/independent actualCLI5 PASS. New full21/install/composition/affected compiler gates pending at stablecandidate."
+    },
+    "currentPerformanceInvestigation": "Matched settled C-provider local SHA/summary ACCEPT55fede531; fresh composed source61OUnit+2digest PASS/ACCEPT967. Existing installed-common consumer fails at intentionally removed historic Ast_printer stub reference; no final installed/all21/current compiler proof/live qualification.",
+    "finalComposition": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae staticACCEPTd000 and integratedfe032; preserves b7bf original newCPS/familydatum plus FE work, commentonly overlap. Finalcompilerfreeze aftervalidated Cprovider; no sourcegatesororiginalupdate yet.",
+    "finalComposedSourceQualification": {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+      "head": "130c839348d8bff1dd97a79fced30b4c258b095f",
+      "originalPin": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+      "controllerParent": "2a3683642562c1650248946ed99a64cf3109045c",
+      "sourceProviderCandidateIntegrated": true,
+      "status": "first-source-pass-affected-source-pass-installed-common-failed",
+      "originalChangedPathsPreservedOutsideOverlap": 461,
+      "controllerChangedPathsPreservedOutsideOverlap": 514,
+      "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
+      "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
+      "pending": "Resolve verified installed-consumer mismatch; full unchanged21/fuel512 guard, nativeNix compiler/current installed/offline/SDK/proof/devnet, final exact review/integration. Conditional preprod readiness remains incomplete.",
+      "controllerIntegration": "fe0320086",
+      "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
+      "pendingTestConfigurationApproval": {
+        "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",
+        "status": "User explicitly approved both module declarations; exact two-line patch applied and committed. Assertions and source files unchanged. Actual test execution remains pending at final source.",
+        "finding": "Two existing test/family_datums Dune stanzas each claim both local modules. The independently accepted proposal explicitly assigns one module per stanza and preserves all tests and assertions.",
+        "source": "Original commit 5fa347b169e585573c3a686cfb81f1a1da574fa3; preserved by composition, not introduced by conflict resolution.",
+        "appliedCommit": "ea141030d"
+      },
+      "firstBatchControlsReview": "c0dd092b39b4752aecd6208e648d5ab5d674337f",
+      "firstSourceQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-source-first-qualification.json",
+      "firstSourceActualReview": "96750d87ee99fe18612975e7daa5858704a85210",
+      "firstSourceObserved": {
+        "OUnit": 61,
+        "digestModes": 2
+      },
+      "configuredQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-configured-first-qualification.json",
+      "affectedSourceObserved": {
+        "phaseChecks": 4,
+        "phaseCliPython": 5,
+        "productOUnit": 60,
+        "productPython": 2,
+        "compatibilitySelected": 41,
+        "compatibilityDeselected": 718,
+        "compatibilityForcedOUnit": 73,
+        "cliLegs": 6,
+        "propertyExactReplay": [
+          120,
+          18,
+          122
+        ],
+        "schemaNode": 30,
+        "walkthroughPython": 17
+      },
+      "visualPreview": "CUA returned No browser is available; no desktop/mobile visual qualification."
+    },
+    "latestConfiguredBatch": {
+      "allFiveGroupsIndependentlyAbsentBeforeParse": true,
+      "all26PublicPinsMatchedAtTerminal": true,
+      "sourceTrackedClean": true,
+      "cliLegs": 6,
+      "propertyExactReplayCounts": [
+        120,
+        18,
+        122
+      ],
+      "propertyInvalidSkippedUnsupported": [
+        0,
+        0,
+        0
+      ],
+      "propertyPhases": 9,
+      "nodeSchemaPass": 30,
+      "pythonWalkthroughPass": 17,
+      "installedCommon": {
+        "status": "failed",
+        "exitCode": 2,
+        "stage": "external-bytecode-consumer-compile",
+        "diagnostic": "Error: Unbound module \"Cabol_common.Ast_printer\"",
+        "notReached": [
+          "bytecode-run",
+          "native-compile-and-run",
+          "missing-provider-control"
+        ]
+      },
+      "all21": "not-attempted",
+      "compilerAtTerminal": {
+        "path": "_build/default/src/cabol.exe",
+        "bytes": 17563992,
+        "sha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a"
+      },
+      "scope": "Only four completed passing source gates. Installed-common failure preserved; all21/nativeNix/current-installed/proof/live/readiness remain unqualified.",
+      "historicalScope": "Earlier configured firstbatch/source130 failure retained; correctedinstalled-common andall21 later passed at their final* records. This object is historical."
+    }
+  },
+  "conditionalSeparateQualification": [
+    "ready-funded-preprod-matching-prerequisites-and-separately-authorized-smoke",
+    "mainnet-compatible-profile-and-separately-authorized-smoke",
+    "desktop-mobile-visual-QA-when-authorized-preview-available"
+  ]
 }

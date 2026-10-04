@@ -61,7 +61,7 @@ or `resume` with the same profile and state directory; resume reconciles the
 existing operation and never submits again. See [USAGE](../USAGE.md) for
 exact command grammar, readiness fields, exit codes, and recovery.
 
-The captured installed product passed 12 offline checks, 6 mandatory SDK
+The historical captured installed product passed 12 offline checks, 6 mandatory SDK
 tests, 18 real-proof replay checks, and 42 live devnet checks. The live run
 recorded five confirmed transactions and nine public reads across the board
 and scalar contracts. The walkthrough links the exact raw reports. Those
@@ -69,6 +69,17 @@ reports qualify the captured installed executable and artifacts, not a later
 combined-source build. Fresh preprod wallet synchronization ran out of memory;
 full synchronization and funding remain unverified. The historical preprod
 report is earlier evidence. There is no mainnet compatibility claim.
+
+Current qualification (2026-10-04) binds source
+`0658ea07d09765223710ef8566ba1141732f1408` and installed compiler
+`1bgvirg8x4k4hzcndj6j7rb54k9lq8bk`. Fresh checks passed 11 installed runtime
+tests, 12 offline steps, six SDK composition checks and 18 replay steps with
+three verified local proofs. The local devnet cycle passed 42 steps with five
+confirmed transactions, nine public reads and three later status/resume checks.
+The exact [offline/proof qualification](../lode/critical-review/midnight-product-implementation-2026-10-03/H-final-installed-offline-replay-first-qualification.json)
+and [devnet qualification](../lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-qualification.json)
+bind the current board and scalar packages. Preprod and mainnet remain
+unqualified for this installed product.
 
 Legacy audit/replay flags select a separate frozen route with its own proof
 gate. Product compile uses the default direct backend and ordinary `--json`
