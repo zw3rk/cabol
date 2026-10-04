@@ -569,6 +569,72 @@ END CONTRACT test-mc-hyphen.
         (Printf.sprintf "hyphenated identifier ending in MOD must still parse: %s"
            (Parse.format_error err))
 
+
+(* XR gap-closure (WO-XR-cabol): the rewarding boundary CALL spellings
+   parse with their exact USING arities and RETURNING targets. *)
+let test_call_xr_rewarding_spellings _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-call-xr-rewarding.
+SCRIPT-PURPOSE. REWARDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-STAKE-CRED PIC X(200).
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-AMOUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "reward-credential" RETURNING WS-STAKE-CRED.
+        CALL "count-tx-withdrawals" RETURNING WS-COUNT.
+        CALL "count-tx-withdrawals-at-credential" USING WS-STAKE-CRED RETURNING WS-COUNT.
+        CALL "sum-withdrawal-lovelace" RETURNING WS-AMOUNT.
+        CALL "withdrawal-lovelace-at-credential" USING WS-STAKE-CRED RETURNING WS-AMOUNT.
+        GO-BACK.
+
+END CONTRACT test-call-xr-rewarding.
+|} in
+  match Parse.parse_string ~filename:"test_call_xr_rewarding.cabol" code with
+  | Ok prog ->
+      let proc = prog.procedure.node in
+      let stmts = List.concat (List.concat_map (fun p -> p.node.sentences) proc.paragraphs) in
+      let expected =
+        [ ("reward-credential", 0, "WS-STAKE-CRED");
+          ("count-tx-withdrawals", 0, "WS-COUNT");
+          ("count-tx-withdrawals-at-credential", 1, "WS-COUNT");
+          ("sum-withdrawal-lovelace", 0, "WS-AMOUNT");
+          ("withdrawal-lovelace-at-credential", 1, "WS-AMOUNT") ]
+      in
+      let calls =
+        List.filter_map
+          (fun s ->
+             match s.node with
+             | CallStmt { call_target = CallLiteral name;
+                          using_params; returning } ->
+                 Some (name, List.length using_params, returning)
+             | _ -> None)
+          stmts
+      in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"all five XR rewarding CALLs should parse"
+        5 (List.length calls);
+      List.iter2
+        (fun (name, arity, result_name) (actual_name, actual_arity, returning) ->
+           assert_equal ~printer:(fun s -> s) name actual_name;
+           assert_equal ~printer:string_of_int arity actual_arity;
+           assert_equal ~printer:(fun o -> Option.value o ~default:"none")
+             (Some result_name) returning)
+        expected calls
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+
 let suite =
   "CALL Statement Tests" >::: [
     "test_call_basic" >:: test_call_basic;
@@ -587,6 +653,7 @@ let suite =
     "test_mod_compound_right_operand_rejected" >:: test_mod_compound_right_operand_rejected;
     "test_mod_integer_function_spelling_still_parses" >:: test_mod_integer_function_spelling_still_parses;
     "test_mod_hyphenated_identifier_still_parses" >:: test_mod_hyphenated_identifier_still_parses;
+    "test_call_xr_rewarding_spellings" >:: test_call_xr_rewarding_spellings;
   ]
 
 let () =

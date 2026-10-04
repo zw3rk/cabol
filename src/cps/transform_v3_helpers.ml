@@ -5818,3 +5818,141 @@ let script_credentials_equal_lookup ~cred_a_term ~cred_b_term =
                            mk_value (VInt 0)),
                          TPrimApp (PEq,
                            [TVar a_tag; TVar b_tag], k_tags))))))))))))
+
+(** {2 XR gap-closure rewarding boundary (WO-XR-cabol, gap-closure-2026-10-03)}
+
+    The REWARDING script purpose: the stake credential the reward is
+    paid to (RewardingScript = Constr 2 [Credential], bound by the V3
+    preamble as CURRENT-STAKE-CRED only after the tag/arity
+    validation) and the transaction's withdrawals view
+    ([txInfo.wdrl], TxInfo field 6, a Plutus Map of Credential ->
+    Lovelace).
+
+    A reward is claimed by a transaction whose withdrawal list
+    carries the stake credential, so the rewarding policy is
+    two-sided: the identity half is context-derived only (FAM-2 —
+    never a literal), and the withdrawals half reads the map.
+    Missing keys aggregate 0 (map-sum semantics; the count probes
+    make presence explicit); a malformed credential key compares
+    unequal ([PEqualsData] is total — it can never fabricate a
+    match), and a malformed lovelace payload faults the machine via
+    [UnIData] — fail-closed both ways. *)
+
+(** [reward_credential_lookup result_var body] — bind [result_var]
+    to the stake credential being rewarded (RewardingScript field 0,
+    the preamble-validated CURRENT-STAKE-CRED).  Callers gate this on
+    the REWARDING purpose before lowering; under any other purpose the
+    preamble never binds the name and the CALL layer rejects with a
+    located diagnostic. *)
+let reward_credential_lookup result_var body =
+  TLet (result_var, TVar "CURRENT-STAKE-CRED", body)
+
+(** [withdrawals_pair_list ctx] — CPS term evaluating to the pair
+    list of [txInfo.wdrl] ([UnMapData] of TxInfo field 6). *)
+let withdrawals_pair_list ctx =
+  let txinfo = find_txinfo_var ctx in
+  let wdrl_data = fresh_var "xr_wdrl_d" in
+  let pairs = fresh_var "xr_wdrl_pairs" in
+  extract_txinfo_field_cached ctx txinfo
+    Cabol_common.Plutus_v3.TxInfo.wdrl wdrl_data
+    (bind_primop PUnMapData [TVar wdrl_data] pairs (TVar pairs))
+
+(** [withdrawals_fold ctx ~prefix ~delta] — unbounded fix fold over
+    the withdrawals pair list with a zero-seeded integer accumulator.
+    [~delta key_var val_var] is the per-entry contribution term (a
+    value): the caller decides match counting / unwrapping.  An empty
+    (or absent) map folds to 0 — the map-sum semantics the count
+    probes sharpen into an explicit presence test. *)
+let withdrawals_fold ctx ~prefix ~delta =
+  let pairs_d   = fresh_var (prefix ^ "pairs")  in
+  let walker_fn = fresh_var (prefix ^ "walker") in
+  let self_var  = fresh_var (prefix ^ "self")   in
+  let lst_var   = fresh_var (prefix ^ "lst")    in
+  let acc_var   = fresh_var (prefix ^ "acc")    in
+  let zero_v    = fresh_var (prefix ^ "zero")   in
+  let head_pair = fresh_var (prefix ^ "head")   in
+  let key_var   = fresh_var (prefix ^ "key")    in
+  let val_var   = fresh_var (prefix ^ "val")    in
+  let new_acc   = fresh_var (prefix ^ "acc1")   in
+  let tail_lst  = fresh_var (prefix ^ "tail")   in
+  let is_empty  = fresh_var (prefix ^ "empty")  in
+  let k_empty   = fresh_cont (prefix ^ "empk")  in
+  let k_add     = fresh_cont (prefix ^ "addk")  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var,
+        bind_primop PHeadList [TVar lst_var] head_pair
+          (bind_primop PFstPair [TVar head_pair] key_var
+            (bind_primop PSndPair [TVar head_pair] val_var
+              (TLet (new_acc, delta key_var val_var,
+                TLetCont (k_add, [new_acc],
+                  bind_primop PTailList [TVar lst_var] tail_lst
+                    (TApp (TVar self_var, [TVar tail_lst; TVar new_acc])),
+                  TPrimApp (PAdd, [TVar acc_var; TVar new_acc], k_add))))))),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (pairs_d, withdrawals_pair_list ctx,
+    TLet (walker_fn, fix_term,
+      TLet (zero_v, mk_value (VInt 0),
+        TApp (TVar walker_fn, [TVar pairs_d; TVar zero_v]))))
+
+(** [count_withdrawals_lookup ctx] — [count-tx-withdrawals]: the
+    number of withdrawal entries in the transaction. *)
+let count_withdrawals_lookup ctx =
+  withdrawals_fold ctx ~prefix:"xrw_cnt_"
+    ~delta:(fun _key_var _val_var -> mk_value (VInt 1))
+
+(** [sum_withdrawal_lovelace_lookup ctx] — [sum-withdrawal-lovelace]:
+    the total lovelace quantity across all withdrawal entries.
+    A non-integer entry value faults [UnIData] — fail-closed. *)
+let sum_withdrawal_lovelace_lookup ctx =
+  withdrawals_fold ctx ~prefix:"xrw_sum_"
+    ~delta:(fun _key_var val_var ->
+      let amount = fresh_var "xrw_sum_amt" in
+      bind_primop PUnIData [TVar val_var] amount (TVar amount))
+
+(** [count_withdrawals_at_credential_lookup ctx ~cred_data_term] —
+    [count-tx-withdrawals-at-credential]: entries whose key
+    credential equals [cred_data_term].  Key equality is
+    [PEqualsData] — tag-sensitive, total, and never true on a
+    malformed key. *)
+let count_withdrawals_at_credential_lookup ctx ~cred_data_term =
+  let cred_var = fresh_var "xrw_cc_cred" in
+  TLet (cred_var, cred_data_term,
+    withdrawals_fold ctx ~prefix:"xrw_cc_"
+      ~delta:(fun key_var _val_var ->
+        let matched = fresh_var "xrw_cc_eq" in
+        let k_eq = fresh_cont "xrw_cc_eqk" in
+        TLetCont (k_eq, [matched],
+          TIf (TVar matched, mk_value (VInt 1), mk_value (VInt 0)),
+          TPrimApp (PEqualsData, [TVar key_var; TVar cred_var], k_eq))))
+
+(** [withdrawal_lovelace_at_credential_lookup ctx ~cred_data_term] —
+    [withdrawal-lovelace-at-credential]: the lovelace quantity
+    withdrawn at [cred_data_term].  No matching entry contributes 0
+    (map-sum semantics — pair [count-tx-withdrawals-at-credential]
+    with it to separate "absent" from "zero"); a non-integer value
+    faults [UnIData]. *)
+let withdrawal_lovelace_at_credential_lookup ctx ~cred_data_term =
+  let cred_var = fresh_var "xrw_lc_cred" in
+  TLet (cred_var, cred_data_term,
+    withdrawals_fold ctx ~prefix:"xrw_lc_"
+      ~delta:(fun key_var val_var ->
+        let matched = fresh_var "xrw_lc_eq" in
+        let amount = fresh_var "xrw_lc_amt" in
+        let k_eq = fresh_cont "xrw_lc_eqk" in
+        TLetCont (k_eq, [matched],
+          TIf (TVar matched,
+            bind_primop PUnIData [TVar val_var] amount (TVar amount),
+            mk_value (VInt 0)),
+          TPrimApp (PEqualsData, [TVar key_var; TVar cred_var], k_eq))))

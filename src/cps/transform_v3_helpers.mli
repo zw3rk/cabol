@@ -496,3 +496,29 @@ val script_credential_hash_payload :
 val script_credentials_equal_lookup :
   cred_a_term:Cps_ast.term ->
   cred_b_term:Cps_ast.term -> Cps_ast.term
+
+(** {2 XR gap-closure rewarding boundary (WO-XR-cabol, gap-closure-2026-10-03)}
+
+    The REWARDING purpose's stake credential and the transaction's
+    withdrawals view ([txInfo.wdrl], a Map of Credential -> Lovelace).
+    Missing keys aggregate 0; malformed keys compare unequal
+    ([PEqualsData], total); malformed lovelace payloads fault
+    [UnIData] — fail-closed. *)
+
+val reward_credential_lookup :
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val withdrawals_pair_list : Transform_context.context -> Cps_ast.term
+
+val count_withdrawals_lookup : Transform_context.context -> Cps_ast.term
+
+val sum_withdrawal_lovelace_lookup :
+  Transform_context.context -> Cps_ast.term
+
+val count_withdrawals_at_credential_lookup :
+  Transform_context.context ->
+  cred_data_term:Cps_ast.term -> Cps_ast.term
+
+val withdrawal_lovelace_at_credential_lookup :
+  Transform_context.context ->
+  cred_data_term:Cps_ast.term -> Cps_ast.term

@@ -743,6 +743,118 @@ END CONTRACT IC-IDENTITY-WRONG-PURPOSE.
   | Error err ->
       assert_failure (Cabol_parser.Parse.format_error err)
 
+(* XR gap-closure (WO-XR-cabol): the rewarding boundary compiles
+   end-to-end through codegen (the CEK value-level accept/reject on
+   concrete V3 fixtures lives in test_call_cps.ml, which links the
+   backend evaluator), and reward-credential is a compile-time located
+   reject under any non-REWARDING declared purpose. *)
+let test_xr_rewarding_boundary_surface_compiles _ =
+  assert_compiles {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. XR-REWARD-BOUNDARY.
+SCRIPT-PURPOSE. REWARDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-STAKE-CRED PIC X(200).
+77 WS-CLAIM-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-CLAIM-AMOUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-TOTAL PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-IS-EXPECTED PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-ENTRY-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 REWARD-TRANSACTION.
+   10 FILLER PIC X(1).
+05 REWARD-REDEEMER.
+   10 EXPECTED-CRED USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "reward-credential" RETURNING WS-STAKE-CRED.
+        CALL "script-credential-equals"
+             USING EXPECTED-CRED OF REWARD-REDEEMER WS-STAKE-CRED
+             RETURNING WS-IS-EXPECTED.
+        IF WS-IS-EXPECTED IS NOT EQUAL TO 1
+           REJECT BECAUSE "reward paid to unexpected stake credential"
+        END-IF.
+        CALL "count-tx-withdrawals" RETURNING WS-ENTRY-COUNT.
+        IF WS-ENTRY-COUNT IS LESS THAN 1
+           REJECT BECAUSE "no reward claimed by this transaction"
+        END-IF.
+        CALL "count-tx-withdrawals-at-credential"
+             USING WS-STAKE-CRED
+             RETURNING WS-CLAIM-COUNT.
+        IF WS-CLAIM-COUNT IS LESS THAN 1
+           REJECT BECAUSE "reward not claimed at the stake credential"
+        END-IF.
+        CALL "withdrawal-lovelace-at-credential"
+             USING WS-STAKE-CRED
+             RETURNING WS-CLAIM-AMOUNT.
+        IF WS-CLAIM-AMOUNT IS LESS THAN 1000000
+           REJECT BECAUSE "reward amount below policy floor"
+        END-IF.
+        CALL "sum-withdrawal-lovelace" RETURNING WS-TOTAL.
+        ACCEPT.
+
+END CONTRACT XR-REWARD-BOUNDARY.
+|}
+
+let test_xr_reward_credential_wrong_purpose_reject_located _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. XR-REWARD-WRONG-PURPOSE.
+SCRIPT-PURPOSE. CERTIFYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-STAKE-CRED PIC X(200).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "reward-credential" RETURNING WS-STAKE-CRED.
+        ACCEPT.
+
+END CONTRACT XR-REWARD-WRONG-PURPOSE.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      (try
+         ignore (Cabol_cps.Transform.transform_program ast);
+         assert_failure
+           "reward-credential under CERTIFYING must be a compile-time reject"
+       with
+       | Cabol_cps.Transform_error.Error
+           (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
+           assert_bool
+             "the purpose reject must point at the CALL statement line"
+             (loc.Ast.line_start = 16);
+           assert_bool
+             "the purpose reject must point at the CALL statement column"
+             (loc.Ast.col_start = 8);
+           assert_bool
+             "the purpose reject must name the purpose"
+             (try
+                ignore (Str.search_forward
+                          (Str.regexp_string "CERTIFYING ScriptInfo carries no reward credential")
+                          msg 0);
+                true
+              with Not_found -> false)
+       | Cabol_cps.Transform_error.Error other ->
+           assert_failure
+             ("expected a Located error, got: "
+              ^ Cabol_cps.Transform_error.to_string other))
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
 (* T-C gap-closure (WO-T-C): parse-shape guards for the validity
    upper-bound surface. The new inclusive fence spelling desugars in
    the parser to the validate-time-at-or-before CALL primitive (the
@@ -1014,6 +1126,10 @@ let suite =
     "M-C word MOD emits modInteger" >:: test_mc_word_mod_codegen;
     "M-C word MOD in IF condition emits modInteger"
     >:: test_mc_word_mod_in_condition_codegen;
+    "XR rewarding boundary surface compiles"
+    >:: test_xr_rewarding_boundary_surface_compiles;
+    "XR reward-credential wrong purpose is a located reject"
+    >:: test_xr_reward_credential_wrong_purpose_reject_located;
   ]
 
 let () = run_test_tt_main suite

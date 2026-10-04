@@ -10540,6 +10540,663 @@ END CONTRACT TC-VALID-TO-READ.
     (tc_ctx ~upper_ext:(tc_finite_ext 1000) ~upper_cl:tc_closed_cl)
 
 
+(* ------------------------------------------------------------------ *)
+(* XR gap-closure rewarding boundary (WO-XR-cabol, gap-closure-        *)
+(* 2026-10-03): the REWARDING purpose boundary — the stake credential  *)
+(* being rewarded (reward-credential over the preamble-validated       *)
+(* CURRENT-STAKE-CRED) and the withdrawals view (txInfo.wdrl, TxInfo   *)
+(* field 6, Map Credential -> Lovelace) as presence/count/quantity     *)
+(* probes.                                                             *)
+(*                                                                     *)
+(* Tests are value-level (the T-C harness shape): the full pipeline    *)
+(* (parse -> CPS -> backend) is evaluated on the in-tree CEK reference *)
+(* against hand-built concrete V3 ScriptContext fixtures — a rewarding *)
+(* fixture (ScriptInfo Constr 2 [Credential]) and spending fixtures    *)
+(* both; the wrong-purpose case rejects at the preamble S-02A tag      *)
+(* gate, and reward-credential under a non-REWARDING declared purpose  *)
+(* is a compile-time located reject.                                   *)
+(*                                                                     *)
+(* Message surfaces: the backend lowers every TError to a bare         *)
+(* UPLC (error), so CEK-level rejections of policy branches report     *)
+(* "error term"; the diagnostic strings themselves are pinned at CPS   *)
+(* level (vc_contains_terror / vc_expect_located_error), the I-C       *)
+(* convention. CEK builtin failures carry their own names and are      *)
+(* asserted verbatim where they are the pinned contract.               *)
+(* ------------------------------------------------------------------ *)
+
+(* The rewarding policy under test: the transaction's redeemer carries
+   the DECLARED expected recipient credential (the role-config leg), the
+   ScriptInfo stake credential must equal it, the transaction must
+   actually withdraw that stake credential (the claim), at a policy
+   floor amount. Exercises reward-credential, script-credential-equals
+   against a declared credential (LINKAGE USAGE DATA field),
+   count-tx-withdrawals-at-credential and
+   withdrawal-lovelace-at-credential. *)
+let xr_reward_policy_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. XR-REWARD-POLICY.
+SCRIPT-PURPOSE. REWARDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-STAKE-CRED PIC X(200).
+77 WS-CLAIM-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-CLAIM-AMOUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-IS-EXPECTED PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 REWARD-TRANSACTION.
+   10 FILLER PIC X(1).
+05 REWARD-REDEEMER.
+   10 EXPECTED-CRED USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "reward-credential" RETURNING WS-STAKE-CRED.
+        CALL "script-credential-equals"
+             USING EXPECTED-CRED OF REWARD-REDEEMER WS-STAKE-CRED
+             RETURNING WS-IS-EXPECTED.
+        IF WS-IS-EXPECTED IS NOT EQUAL TO 1
+           REJECT BECAUSE "reward paid to unexpected stake credential"
+        END-IF.
+        CALL "count-tx-withdrawals-at-credential"
+             USING WS-STAKE-CRED
+             RETURNING WS-CLAIM-COUNT.
+        IF WS-CLAIM-COUNT IS LESS THAN 1
+           REJECT BECAUSE "reward not claimed in this transaction"
+        END-IF.
+        CALL "withdrawal-lovelace-at-credential"
+             USING WS-STAKE-CRED
+             RETURNING WS-CLAIM-AMOUNT.
+        IF WS-CLAIM-AMOUNT IS LESS THAN 1000000
+           REJECT BECAUSE "reward amount below policy floor"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT XR-REWARD-POLICY.
+|}
+
+(* Concrete V3 fixtures. Credential = Constr 0 [B pkh] (pubkey) /
+   Constr 1 [B sh] (script). wdrl = Map Credential (I lovelace).
+   ScriptInfo: REWARDING = Constr 2 [cred]; SPENDING = the mc_ shape
+   (Constr 1 [I outref; Just Constr 0 [Constr 0 [I; I]]]). *)
+let xr_pubkey_cred hash =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string hash) ])
+let xr_script_cred hash =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.one, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string hash) ])
+let xr_lovelace n = Cabol_uplc.Uplc_ast.I (Z.of_int n)
+
+(* TxInfo = Constr 0 [exactly 16 fields, canonical V3 order]; only
+   field 6 (wdrl) carries interesting data — the canonical preamble's
+   field walk needs all sixteen. *)
+let xr_txinfo ~wdrl =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ Cabol_uplc.Uplc_ast.DataList [];          (*  0 inputs *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  1 referenceInputs *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  2 outputs *)
+       xr_lovelace 0;                            (*  3 fee *)
+       Cabol_uplc.Uplc_ast.Map [];               (*  4 mint *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  5 certificates *)
+       wdrl;                                     (*  6 wdrl — the view under test *)
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.Constr
+                   (Z.one, [ xr_lovelace 0 ]); tc_closed_cl ]);
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero, [ tc_pos_inf_ext; tc_closed_cl ]) ]); (* 7 valid_range *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  8 signatories *)
+       Cabol_uplc.Uplc_ast.Map [];               (*  9 redeemers *)
+       Cabol_uplc.Uplc_ast.Map [];               (* 10 datums *)
+       Cabol_uplc.Uplc_ast.B Bytes.empty;        (* 11 txId *)
+       Cabol_uplc.Uplc_ast.Map [];               (* 12 votes *)
+       Cabol_uplc.Uplc_ast.DataList [];          (* 13 proposalProcedures *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []);   (* 14 treasury (Nothing) *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]) (* 15 donation (Nothing) *)
+
+let xr_ctx_data ~redeemer ~scriptinfo ~wdrl =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ xr_txinfo ~wdrl;
+       redeemer;
+       scriptinfo ])
+
+(* The rewarding fixture: ScriptInfo = Constr 2 [stake credential],
+   withdrawals map claiming that same credential, and the redeemer
+   carrying the declared expected recipient credential. *)
+let xr_rewarding_ctx ~redeemer_expected ~cred ~entries ~amount =
+  xr_ctx_data
+    ~redeemer:
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.zero, [ xr_script_cred redeemer_expected ]))
+    ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, [ cred ]))
+    ~wdrl:(Cabol_uplc.Uplc_ast.Map
+             ((cred, xr_lovelace amount) :: entries))
+
+(* The spending fixture (mc_ctx_data shape, tag 1 + Just datum). *)
+let xr_spending_ctx =
+  xr_ctx_data ~redeemer:(xr_lovelace 0)
+    ~scriptinfo:
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.one,
+          [ xr_lovelace 0;
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.Constr
+                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]))
+    ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
+
+type xr_outcome =
+  | Xr_accept
+  | Xr_reject of string
+  | Xr_compile_failed of string
+  | Xr_unsupported of string
+
+let xr_eval source sc =
+  match Parse.parse_string ~filename:"xr_reward_boundary.cabol" source with
+  | Error err -> Xr_compile_failed ("parse: " ^ Parse.format_error err)
+  | Ok ast -> (
+      try
+        let cps_prog = Transform.transform_program ast in
+        let field_info = Field_analysis.analyze_program ast cps_prog in
+        let input : Cabol_backend.Backend_input.t =
+          { program = cps_prog;
+            source_files = [];
+            field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+            language_id = "cabol";
+            language_version = "0.0.0";
+            purpose = None;
+            source_map_locs = None }
+        in
+        match
+          (Cabol_backend.Compile.compile_from_cps
+             (Cabol_backend.Backend_config.default ())
+             input).artifacts
+        with
+        | None -> Xr_compile_failed "compile_from_cps produced no artifacts"
+        | Some arts -> (
+            match Tc_eval.evaluate_validator_with_data arts sc with
+            | Tc_eval.Success _ -> Xr_accept
+            | Tc_eval.Failure msg -> Xr_reject msg
+            | Tc_eval.Unsupported msg -> Xr_unsupported msg)
+      with
+      | Cabol_cps.Transform_error.Error e ->
+          Xr_compile_failed (Cabol_cps.Transform_error.to_string e))
+
+let xr_expect_accept ~label source sc =
+  match xr_eval source sc with
+  | Xr_accept -> ()
+  | Xr_reject msg | Xr_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
+  | Xr_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* An evaluator gap must never count as a rejection (no faked gates). *)
+let xr_expect_reject ~label source sc =
+  match xr_eval source sc with
+  | Xr_reject _ -> ()
+  | Xr_accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | Xr_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | Xr_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* (a) The rewarding boundary on concrete V3 fixtures: the claimed,
+   floor-satisfaying reward to the declared recipient accepts; the
+   unclaimed / other-recipient / below-floor cases reject. *)
+let test_xr_rewarding_policy_accepts_claimed_reward _ =
+  xr_expect_accept
+    ~label:"reward policy accepts the claimed reward"
+    xr_reward_policy_source
+    (xr_rewarding_ctx ~redeemer_expected:"mypolicyhash"
+       ~cred:(xr_script_cred "mypolicyhash")
+       ~entries:[] ~amount:2_000_000)
+
+let test_xr_rewarding_policy_rejects_unclaimed_reward _ =
+  (* Empty withdrawals map: no entry claims the stake credential, so
+     the count probe reads 0 and the policy rejects. *)
+  xr_expect_reject
+    ~label:"reward policy rejects an empty withdrawals view"
+    xr_reward_policy_source
+    (xr_ctx_data
+       ~redeemer:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.zero, [ xr_script_cred "mypolicyhash" ]))
+       ~scriptinfo:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.of_int 2, [ xr_script_cred "mypolicyhash" ]))
+       ~wdrl:(Cabol_uplc.Uplc_ast.Map []))
+
+let test_xr_rewarding_policy_rejects_other_recipient _ =
+  (* The redeemer declares a DIFFERENT recipient credential than the
+     ScriptInfo names: the declared-credential equality leg rejects
+     before the count probe (the fixture's withdrawal map does claim
+     the ScriptInfo credential, so only the equality leg can reject). *)
+  xr_expect_reject
+    ~label:"reward policy rejects another stake credential"
+    xr_reward_policy_source
+    (xr_rewarding_ctx ~redeemer_expected:"otherpoolhash"
+       ~cred:(xr_script_cred "mypolicyhash")
+       ~entries:[] ~amount:9_000_000)
+
+let test_xr_rewarding_policy_rejects_below_floor _ =
+  xr_expect_reject
+    ~label:"reward policy rejects a below-floor amount"
+    xr_reward_policy_source
+    (xr_rewarding_ctx ~redeemer_expected:"mypolicyhash"
+       ~cred:(xr_script_cred "mypolicyhash")
+       ~entries:[] ~amount:999_999)
+
+(* Wrong-purpose fixtures: a REWARDING program run against a SPENDING
+   ScriptInfo rejects at the preamble tag gate (fail-closed), and a
+   SPENDING program against the rewarding fixture rejects the mirror
+   way. The S-02A diagnostic strings are pinned at CPS level below. *)
+let test_xr_rewarding_program_on_spending_fixture_rejects _ =
+  xr_expect_reject
+    ~label:"rewarding program on spending fixture"
+    xr_reward_policy_source
+    xr_spending_ctx
+
+let test_xr_rewarding_preamble_arity_fail_closed _ =
+  xr_expect_reject
+    ~label:"rewarding ScriptInfo arity 0"
+    xr_reward_policy_source
+    (xr_ctx_data
+       ~redeemer:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.zero, [ xr_script_cred "mypolicyhash" ]))
+       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, []))
+       ~wdrl:(Cabol_uplc.Uplc_ast.Map []))
+
+let test_xr_spending_program_on_rewarding_fixture_rejects _ =
+  let src = tc_fence_source
+      "        VALIDATE TIME-RANGE IS AT OR BEFORE WS-EXPIRY."
+  in
+  xr_expect_reject
+    ~label:"spending program on rewarding fixture"
+    src
+    (xr_ctx_data
+       ~redeemer:(xr_lovelace 0)
+       ~scriptinfo:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.of_int 2, [ xr_script_cred "mypolicyhash" ]))
+       ~wdrl:(Cabol_uplc.Uplc_ast.Map []))
+
+(* The preamble's S-02A gate strings are pinned at CPS level (the
+   backend lowers TErrors to bare UPLC error, so the CEK cannot carry
+   them). *)
+let test_xr_preamble_s02a_terror_strings _ =
+  let check ~label ~needle source =
+    match Parse.parse_string ~filename:"xr_s02a.cabol" source with
+    | Error err ->
+        assert_failure (Printf.sprintf "%s: parse %s" label
+                          (Parse.format_error err))
+    | Ok prog ->
+        let cps = Transform.transform_program prog in
+        assert_bool
+          (Printf.sprintf "%s: expected CPS TError %S" label needle)
+          (vc_contains_terror needle cps.body)
+  in
+  check ~label:"rewarding tag gate" ~needle:"S-02A: invalid Rewarding ScriptInfo tag"
+    xr_reward_policy_source;
+  check ~label:"spending tag gate"
+    ~needle:"S-02A: invalid Spending ScriptInfo tag"
+    (tc_fence_source "        VALIDATE TIME-RANGE IS AT OR BEFORE WS-EXPIRY.")
+
+(* sum-withdrawal-lovelace / count-tx-withdrawals evaluated on
+   concrete entries, plus the missing-key-is-zero law. *)
+let xr_lovelace_sum_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. XR-WDRL-SUM.
+SCRIPT-PURPOSE. REWARDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-TOTAL PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-ENTRY-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OTHER-CRED PIC X(200).
+77 WS-OTHER-AMOUNT PIC S9(18) USAGE COMP-5 VALUE 77.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 REWARD-TRANSACTION.
+   10 FILLER PIC X(1).
+05 REWARD-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-withdrawal-lovelace" RETURNING WS-TOTAL.
+        CALL "count-tx-withdrawals" RETURNING WS-ENTRY-COUNT.
+        CALL "withdrawal-lovelace-at-credential"
+             USING WS-OTHER-CRED
+             RETURNING WS-OTHER-AMOUNT.
+        COMPUTE WS-TOTAL = WS-TOTAL + WS-OTHER-AMOUNT + WS-ENTRY-COUNT.
+        GOBACK RETURNING WS-TOTAL.
+
+END CONTRACT XR-WDRL-SUM.
+|}
+
+let test_xr_withdrawal_lovelace_sums_and_missing_key_is_zero _ =
+  let artifacts =
+    mc_compile_artifacts ~label:"xr-wdrl-sum" xr_lovelace_sum_source in
+  let eval entries =
+    match
+      Tc_eval.run_applied artifacts.uplc_program
+        [ Cabol_uplc.Uplc_ast.Data
+            (xr_ctx_data
+               ~redeemer:(xr_lovelace 0)
+               ~scriptinfo:
+                 (Cabol_uplc.Uplc_ast.Constr
+                    (Z.of_int 2, [ xr_script_cred "mypolicyhash" ]))
+               ~wdrl:
+                 (Cabol_uplc.Uplc_ast.Map
+                    ((xr_script_cred "mypolicyhash", xr_lovelace 1_000)
+                     :: entries))) ]
+    with
+    | Tc_eval.Success (Tc_eval.VConst (Cabol_uplc.Uplc_ast.Integer z)) ->
+        Z.to_int z
+    | other ->
+        assert_failure
+          (Printf.sprintf "xr-wdrl-sum: expected integer, got %s"
+             (Tc_eval.string_of_outcome other))
+  in
+  (* sum 1000 + other entry 500 + absent-key read 0 + entry count 2. *)
+  assert_equal ~printer:string_of_int ~msg:"two-entry sum + absent key"
+    1502
+    (eval [ (xr_pubkey_cred "somepkh", xr_lovelace 500) ]);
+  (* sum 1000 + no other entries + absent-key read 0 + entry count 1. *)
+  assert_equal ~printer:string_of_int ~msg:"single-entry sum + absent key"
+    1001 (eval [])
+
+let test_xr_stake_key_predicate_composition _ =
+  (* "Was the reward paid to a stake KEY (pubkey credential) rather
+     than a script?" — the sanctioned data-constr-tag composition over
+     reward-credential (no new predicate form needed). *)
+  let src =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. XR-STAKE-KEY.
+SCRIPT-PURPOSE. REWARDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-STAKE-CRED PIC X(200).
+77 WS-CRED-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-CLAIM-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 REWARD-TRANSACTION.
+   10 FILLER PIC X(1).
+05 REWARD-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "reward-credential" RETURNING WS-STAKE-CRED.
+        CALL "data-constr-tag" USING WS-STAKE-CRED RETURNING WS-CRED-TAG.
+        IF WS-CRED-TAG IS NOT EQUAL TO 0
+           REJECT BECAUSE "reward must go to a stake key"
+        END-IF.
+        CALL "count-tx-withdrawals-at-credential"
+             USING WS-STAKE-CRED
+             RETURNING WS-CLAIM-COUNT.
+        IF WS-CLAIM-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "reward not claimed exactly once"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT XR-STAKE-KEY.
+|}
+  in
+  let ctx cred =
+    xr_ctx_data ~redeemer:(xr_lovelace 0)
+      ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, [ cred ]))
+      ~wdrl:
+        (Cabol_uplc.Uplc_ast.Map [ (cred, xr_lovelace 2_000_000) ])
+  in
+  xr_expect_accept ~label:"stake-key predicate accepts pubkey credential"
+    src (ctx (xr_pubkey_cred "stakepkh1234"));
+  xr_expect_reject ~label:"stake-key predicate rejects script credential"
+    src (ctx (xr_script_cred "scriptshhash"))
+
+(* CPS-shape pins: reward-credential reuses the preamble-bound
+   CURRENT-STAKE-CRED and registers its result Data-bound; the
+   withdrawals probes lower to the UnMapData pair-list fold with
+   PEqualsData key matches and UnIData lovelace unwraps; each RETURNING
+   adds exactly one binding (the I-C delta convention). *)
+let test_xr_reward_credential_rewarding_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-xr-reward-cred.
+SCRIPT-PURPOSE. REWARDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-STAKE-CRED PIC X(200).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 REWARD-TRANSACTION.
+   10 FILLER PIC X(1).
+05 REWARD-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "reward-credential" RETURNING WS-STAKE-CRED.
+        ACCEPT.
+
+END CONTRACT test-xr-reward-cred.
+|} in
+  match Parse.parse_string ~filename:"test_xr_reward_cred.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "reward-credential should reuse the preamble-bound \
+         CURRENT-STAKE-CRED"
+        (ic_count_var_use "CURRENT-STAKE-CRED" cps.body >= 1);
+      assert_bool
+        "reward-credential should register its result as Data-bound for \
+         downstream CALL arguments"
+        (Cabol_cps.Transform_utils.is_data_bound "WS-STAKE-CRED");
+      let without_calls =
+        Str.global_replace
+          (Str.regexp_string
+             "        CALL \"reward-credential\" RETURNING WS-STAKE-CRED.\n")
+          "" code
+      in
+      ic_assert_returning_bound_once
+        ~label:"test-xr-reward-cred" ~with_calls:code
+        ~without_calls "WS-STAKE-CRED"
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_xr_withdrawals_probes_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-xr-wdrl-probes.
+SCRIPT-PURPOSE. REWARDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-STAKE-CRED PIC X(200).
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-AMOUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 REWARD-TRANSACTION.
+   10 FILLER PIC X(1).
+05 REWARD-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "reward-credential" RETURNING WS-STAKE-CRED.
+        CALL "count-tx-withdrawals" RETURNING WS-COUNT.
+        CALL "count-tx-withdrawals-at-credential"
+             USING WS-STAKE-CRED
+             RETURNING WS-COUNT.
+        CALL "sum-withdrawal-lovelace" RETURNING WS-AMOUNT.
+        CALL "withdrawal-lovelace-at-credential"
+             USING WS-STAKE-CRED
+             RETURNING WS-AMOUNT.
+        ACCEPT.
+
+END CONTRACT test-xr-wdrl-probes.
+|} in
+  (* Delta counts over a purpose-matched no-CALL control: the
+     count_user_primop preamble baseline is a SPENDING program, whose
+     preamble's PNullList shape differs from the REWARDING preamble, so
+     the fold contribution is pinned by delta on this same source. *)
+  let count_in code counter =
+    match Parse.parse_string ~filename:"test_xr_wdrl_probes.cabol" code with
+    | Ok prog -> counter (Transform.transform_program prog).body
+    | Error err ->
+        assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+  in
+  let without_calls =
+    List.fold_left
+      (fun acc needle ->
+         Str.global_replace (Str.regexp_string needle) "" acc)
+      code
+      [ "        CALL \"count-tx-withdrawals\" RETURNING WS-COUNT.\n";
+        "        CALL \"count-tx-withdrawals-at-credential\"\n             USING WS-STAKE-CRED\n             RETURNING WS-COUNT.\n";
+        "        CALL \"sum-withdrawal-lovelace\" RETURNING WS-AMOUNT.\n";
+        "        CALL \"withdrawal-lovelace-at-credential\"\n             USING WS-STAKE-CRED\n             RETURNING WS-AMOUNT.\n" ]
+  in
+  let delta primop ~msg ~expected =
+    assert_equal ~printer:string_of_int ~msg expected
+      (count_in code (count_primop primop)
+       - count_in without_calls (count_primop primop))
+  in
+  delta Cps_ast.PUnMapData
+    ~msg:"the four withdrawals probes should decode the txInfo.wdrl Map           with UnMapData (one each)" ~expected:4;
+  delta Cps_ast.PEqualsData
+    ~msg:"the two at-credential probes should match keys with           PEqualsData (exactly one each)" ~expected:2;
+  delta Cps_ast.PUnIData
+    ~msg:"the lovelace probes should unwrap entry values with UnIData           (one each)" ~expected:2;
+  delta Cps_ast.PNullList
+    ~msg:"each fold should terminate on the empty pair list" ~expected:4;
+  (* fix walkers: one per probe *)
+  assert_equal ~printer:string_of_int
+    ~msg:"each withdrawals probe should keep its own unbounded fix walker"
+    4 (count_in code (count_builtin "fix")
+       - count_in without_calls (count_builtin "fix"))
+
+(* (b) Located diagnostics: reward-credential under a non-REWARDING
+   declared purpose is a compile-time located reject (the rewarding
+   boundary never fabricates the stake credential — under SPENDING the
+   I-C own-script-credential would silently return the spent input's
+   payment credential, a different thing), and every arity misuse is
+   a located reject. *)
+let test_xr_reward_credential_wrong_purpose_located _ =
+  let purpose_reject_program purpose =
+    Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-xr-purpose-reject.
+SCRIPT-PURPOSE. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC X(200).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "reward-credential" RETURNING WS-A.
+        ACCEPT.
+
+END CONTRACT test-xr-purpose-reject.
+|} purpose
+  in
+  List.iter
+    (fun purpose ->
+       vc_expect_located_error
+         (Printf.sprintf
+            "reward-credential requires SCRIPT-PURPOSE. REWARDING. (the \
+             stake credential exists only in Rewarding ScriptInfo); %s \
+             ScriptInfo carries no reward credential"
+            purpose)
+         16 8
+         (purpose_reject_program purpose))
+    [ "SPENDING"; "MINTING"; "CERTIFYING"; "VOTING"; "PROPOSING" ]
+
+let test_xr_withdrawals_probe_misuse_located _ =
+  let malformed_call call_sentence = Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-xr-malformed.
+SCRIPT-PURPOSE. REWARDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-xr-malformed.
+|} call_sentence in
+  vc_expect_located_error
+    "count-tx-withdrawals takes no USING params and requires a RETURNING \
+     variable"
+    17 8
+    (malformed_call
+       "        CALL \"count-tx-withdrawals\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "count-tx-withdrawals-at-credential requires (credential) and a \
+     RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"count-tx-withdrawals-at-credential\" RETURNING WS-B.");
+  vc_expect_located_error
+    "sum-withdrawal-lovelace takes no USING params and requires a \
+     RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"sum-withdrawal-lovelace\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "withdrawal-lovelace-at-credential requires (credential) and a \
+     RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"withdrawal-lovelace-at-credential\" USING WS-A.")
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -10883,6 +11540,34 @@ let suite =
       test_mc_mod_constant_route_evaluates;
     "test_mc_mod_in_condition_evaluates" >::
       test_mc_mod_in_condition_evaluates;
+    "test_xr_rewarding_policy_accepts_claimed_reward" >::
+      test_xr_rewarding_policy_accepts_claimed_reward;
+    "test_xr_rewarding_policy_rejects_unclaimed_reward" >::
+      test_xr_rewarding_policy_rejects_unclaimed_reward;
+    "test_xr_rewarding_policy_rejects_other_recipient" >::
+      test_xr_rewarding_policy_rejects_other_recipient;
+    "test_xr_rewarding_policy_rejects_below_floor" >::
+      test_xr_rewarding_policy_rejects_below_floor;
+    "test_xr_rewarding_program_on_spending_fixture_rejects" >::
+      test_xr_rewarding_program_on_spending_fixture_rejects;
+    "test_xr_rewarding_preamble_arity_fail_closed" >::
+      test_xr_rewarding_preamble_arity_fail_closed;
+    "test_xr_spending_program_on_rewarding_fixture_rejects" >::
+      test_xr_spending_program_on_rewarding_fixture_rejects;
+    "test_xr_withdrawal_lovelace_sums_and_missing_key_is_zero" >::
+      test_xr_withdrawal_lovelace_sums_and_missing_key_is_zero;
+    "test_xr_stake_key_predicate_composition" >::
+      test_xr_stake_key_predicate_composition;
+    "test_xr_reward_credential_rewarding_cps" >::
+      test_xr_reward_credential_rewarding_cps;
+    "test_xr_withdrawals_probes_cps" >::
+      test_xr_withdrawals_probes_cps;
+    "test_xr_reward_credential_wrong_purpose_located" >::
+      test_xr_reward_credential_wrong_purpose_located;
+    "test_xr_preamble_s02a_terror_strings" >::
+      test_xr_preamble_s02a_terror_strings;
+    "test_xr_withdrawals_probe_misuse_located" >::
+      test_xr_withdrawals_probe_misuse_located;
   ]
 
 let () =

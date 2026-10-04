@@ -3266,6 +3266,113 @@ and value_paid_to_own_script ctx call =
         "value-paid-to-own-script requires (policy, name) and a \
          RETURNING variable"
 
+(** {2 XR gap-closure rewarding boundary (WO-XR-cabol, gap-closure-2026-10-03)}
+
+    The REWARDING script purpose boundary.  [reward-credential] reads
+    the stake credential the reward is paid to — the withdrawals-view
+    identity half (RewardingScript = Constr 2 [Credential]; the V3
+    preamble binds it as CURRENT-STAKE-CRED only after validating the
+    tag and arity, so a REWARDING validator run against a non-rewarding
+    ScriptInfo fails closed at the preamble before any policy runs).
+    The other four forms are the withdrawals view ([txInfo.wdrl], TxInfo
+    field 6, Map Credential -> Lovelace) as presence/count/quantity
+    probes; they read txInfo and stay purpose-agnostic, exactly like
+    the V-C output probes.  Identity is context-derived only (FAM-2):
+    the rewarding boundary never fabricates the stake credential, and
+    [reward-credential] under a non-REWARDING declared purpose is a
+    compile-time located reject, not a substitution. *)
+
+and xr_require_rewarding form_name ctx =
+  match ctx.script_purpose with
+  | Rewarding -> ()
+  | other ->
+      Error.raise_located !Utils.current_stmt_loc
+        (Printf.sprintf
+           "%s requires SCRIPT-PURPOSE. REWARDING. (the stake credential \
+            exists only in Rewarding ScriptInfo); %s ScriptInfo carries \
+            no reward credential"
+           form_name (ic_purpose_spelling other))
+
+(** [reward-credential] — RETURNING var binds the stake credential
+    being rewarded, as Credential Data (Constr 0 [B pkh] pubkey /
+    Constr 1 [B script-hash]).  Data-bound, so it feeds
+    [script-credential-equals] / [count-tx-withdrawals-at-credential]
+    without re-wrapping. *)
+and reward_credential ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      xr_require_rewarding "reward-credential" ctx;
+      Utils.mark_data_bound result;
+      Transform_v3_helpers.reward_credential_lookup result
+        (mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "reward-credential takes no USING params and requires a \
+         RETURNING variable"
+
+(** [count-tx-withdrawals] — RETURNING var binds the number of
+    withdrawal entries in the transaction (the presence probe:
+    0 entries = no reward claimed by this transaction). *)
+and count_tx_withdrawals ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      TLet (result, Transform_v3_helpers.count_withdrawals_lookup ctx,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-withdrawals takes no USING params and requires a \
+         RETURNING variable"
+
+(** [count-tx-withdrawals-at-credential credential] — RETURNING var
+    binds the number of withdrawal entries whose key credential
+    equals [credential] (typically [reward-credential] under
+    REWARDING, or a datum-declared credential elsewhere). *)
+and count_tx_withdrawals_at_credential ctx call =
+  match call.using_params, call.returning with
+  | [cred_op], Some result ->
+      let cred_data_term =
+        Transform_expr.lift_operand_to_data ctx cred_op in
+      TLet (result,
+        Transform_v3_helpers.count_withdrawals_at_credential_lookup ctx
+          ~cred_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-withdrawals-at-credential requires (credential) and \
+         a RETURNING variable"
+
+(** [sum-withdrawal-lovelace] — RETURNING var binds the total lovelace
+    quantity across all withdrawal entries (the staking-side value
+    probe; missing map = 0). *)
+and sum_withdrawal_lovelace ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      TLet (result, Transform_v3_helpers.sum_withdrawal_lovelace_lookup ctx,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "sum-withdrawal-lovelace takes no USING params and requires a \
+         RETURNING variable"
+
+(** [withdrawal-lovelace-at-credential credential] — RETURNING var
+    binds the lovelace quantity withdrawn at [credential]; no matching
+    entry contributes 0 (map-sum semantics — pair it with
+    [count-tx-withdrawals-at-credential] to separate absent from
+    zero, per the CBL-31/CBL-32 presence-before-amount convention). *)
+and withdrawal_lovelace_at_credential ctx call =
+  match call.using_params, call.returning with
+  | [cred_op], Some result ->
+      let cred_data_term =
+        Transform_expr.lift_operand_to_data ctx cred_op in
+      TLet (result,
+        Transform_v3_helpers.withdrawal_lovelace_at_credential_lookup ctx
+          ~cred_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "withdrawal-lovelace-at-credential requires (credential) and \
+         a RETURNING variable"
+
 (** [count-tx-outputs-at-address-with-lovelace-at-least address min] —
     folds over [txInfo.outputs] counting entries whose full Address
     equals [address] and whose lovelace quantity is >= [min]. This is
@@ -4066,6 +4173,17 @@ and transform_call_stmt ctx call =
     ("count-tx-outputs-at-own-script",
      count_tx_outputs_at_own_script);
     ("value-paid-to-own-script",    value_paid_to_own_script);
+    (* XR gap-closure rewarding boundary (WO-XR-cabol): the rewarded
+       stake credential read (REWARDING-only, located reject
+       elsewhere) and the withdrawals view (txInfo.wdrl) as
+       presence/count/quantity probes. *)
+    ("reward-credential",           reward_credential);
+    ("count-tx-withdrawals",        count_tx_withdrawals);
+    ("count-tx-withdrawals-at-credential",
+     count_tx_withdrawals_at_credential);
+    ("sum-withdrawal-lovelace",     sum_withdrawal_lovelace);
+    ("withdrawal-lovelace-at-credential",
+     withdrawal_lovelace_at_credential);
     ("count-tx-outputs-at-address-with-lovelace-at-least",
      count_tx_outputs_at_address_lovelace_at_least);
     ("count-tx-inputs-at-address-with-lovelace-at-least",
