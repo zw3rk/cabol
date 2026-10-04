@@ -1,0 +1,231 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "REVISE",
+  "summary": "The merge preserves all non-overlapping paths and all 76 historical registrations, but drops the captured DA registration. The complete union requires 78 stanzas, not 77. The new guard protects IA only and therefore misses this loss. The historical two-selection-line proposal is appropriate for its protected-76 scope, but remains unapplied and unexecuted pending explicit user approval.",
+  "provenance": {
+    "reviewerProvider": "gpt-6-astra",
+    "reviewerReasoning": "xhigh",
+    "reviewerAgent": "/root/review_integration_refresh_third",
+    "freshContext": true,
+    "reviewerIsAuthor": false,
+    "workOrder": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-integration-refresh-third-review.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-review-20261004",
+    "branch": "midnight/integration-refresh-third-review-20261004",
+    "reviewedHead": "026671e678e2969bfc690e812aedf0df66209b68",
+    "reviewedTree": "411ff6799249b2df8c6e093dfc4dcf0df6e18136",
+    "mergeCommit": "a71e680a1de05e74050f7b8712fb0cb0956dc151",
+    "mergeTree": "9aca92f1efb90e15df3d1646ae7791b4d3dde904",
+    "mergeParentsInOrder": [
+      "c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af",
+      "b5a533dda2148e7cc16948efbd39b1bcbb1eba97"
+    ],
+    "commonAncestor": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "authorReport": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third.json",
+    "authorReportSha256": "ae3d726ecd0a5be2cb8f8b315d1f706d4acd75a898e67526d4e2eb4f35f536b2",
+    "evidenceMode": "Independent static review of explicitly allowlisted public files and Git object metadata. No test module was imported or executed."
+  },
+  "findings": [
+    {
+      "id": "IR3-1",
+      "priority": "P1",
+      "title": "Restore the second captured addition: DA",
+      "location": "test/adabasic/dune:863",
+      "evidence": [
+        "git diff 678d6bbb2ff4495ca927bf784960ac5e96821786 b5a533dda2148e7cc16948efbd39b1bcbb1eba97 -- test/adabasic/dune adds both test_ia_own_script_identity and test_da_continuation_datum.",
+        "The captured parent has four stanzas: VA, IA, RA, DA. Its common ancestor has VA and RA only.",
+        "The merged file is exactly the 76-stanza controller file plus the captured IA comment and stanza. It ends at RA; DA occurs zero times.",
+        "test/adabasic/test_da_continuation_datum.ml exists with mode 100644 and blob d8126c48d7864cbee7a78fb24e473464d9b6f510 in both the captured parent and the merge. Its registration is missing."
+      ],
+      "impact": "The captured DA regression executable is no longer registered in the merged AdaBasic Dune file. Blob preservation of its OCaml body does not preserve its test registration.",
+      "requiredChange": "Retain the exact controller registrations and append both complete captured additions, including DA's modules, libraries and executable dependency. The resulting union has 78 stanzas. Preserve the existing VA sequential action and all historical pins."
+    },
+    {
+      "id": "IR3-2",
+      "priority": "P1",
+      "title": "Make the new union guard protect every captured addition",
+      "location": "test/adabasic/test_dune_registration_capture_merge.py:68",
+      "evidence": [
+        "capture_merge_errors at lines 27-53 checks the historical inventory and IA's whole stanza and registration count only.",
+        "test_complete_union_is_accepted asserts a total of 77. A correct 78-stanza union would fail this assertion.",
+        "All new omission, field-mutation and duplicate controls name IA; none protects DA. Thus the reported five passing tests are compatible with the DA loss in IR3-1."
+      ],
+      "impact": "The new tests encode an incomplete merge as the expected union and cannot substantiate complete captured-registration preservation.",
+      "requiredChange": "Revise the new, unintegrated capture guard to pin both IA and DA whole stanzas and require each registration exactly once. Add positive complete-union coverage and negative omission, field-mutation and exact/changed/quoted-name duplicate coverage for each addition. Retain the 76 historical deletion controls and update only the new union total to 78. Correct the author report's completeness and 77-stanza claims."
+    }
+  ],
+  "scopeVerdicts": {
+    "mergeTopologyAndNonoverlapPreservation": "ACCEPT",
+    "historical76StanzasPinsVAActionAndRA": "ACCEPT",
+    "exactCapturedIAOnce": "ACCEPT",
+    "completeCapturedDuneUnion": "REVISE",
+    "newCaptureGuardCompleteness": "REVISE",
+    "historicalSelectionProposalStaticReview": "ACCEPT",
+    "existingTestsMayBeChangedNow": false,
+    "productSourceRuntimeNativeProofOrLiveQualification": "NOT QUALIFIED"
+  },
+  "independentStaticEvidence": {
+    "initialWorktreeClean": true,
+    "capturedDeltaPathCount": 198,
+    "capturedDeltaSourcePathCount": 83,
+    "controllerDeltaPathCount": 385,
+    "onlyOverlappingPath": "test/adabasic/dune",
+    "capturedNonoverlapPathsComparedByModeAndBlob": 197,
+    "capturedNonoverlapMismatches": [],
+    "controllerOnlyPathsComparedByModeAndBlob": 384,
+    "controllerOnlyMismatches": [],
+    "all83CapturedSourceBlobsAndModesPreserved": true,
+    "authorReport83SourceIdentitiesMatchGitObjects": true,
+    "sourceScopes": {
+      "adabasic": 13,
+      "backend": 2,
+      "cardalog": 28,
+      "cps": 5,
+      "karda": 17,
+      "parser": 2,
+      "pascard": 16
+    },
+    "pathsChangedUnderRuntimeDirectory": 0,
+    "mergeAddedPathOutsideBothParentDeltas": "test/adabasic/test_dune_registration_capture_merge.py",
+    "postMergeChangesAtReviewedHead": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third.json",
+      "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch"
+    ],
+    "frontendProgramOrExistingTestBodiesNewlyAuthoredByResolution": false,
+    "duneBlob": "23ac995a70bf368259b7ae3d29316eca7e9cbe76",
+    "stanzaCounts": {
+      "commonAncestor": 2,
+      "controllerParent": 76,
+      "capturedParent": 4,
+      "mergedActual": 77,
+      "completeRequiredUnion": 78
+    },
+    "historicalPins": 76,
+    "historicalWholeStanzaCountMismatches": [],
+    "historicalPinsDigest": "sha256:0e0df12aced8ca664d1c84648fda92f2b4a23092234e63f113841848b19afecf",
+    "mergedBytesEqualControllerPlusExactCapturedIABlock": true,
+    "vaActionPreserved": "(action (setenv OUNIT_RUNNER sequential (run %{test})))",
+    "raPreservedExactly": true,
+    "capturedAdditions": [
+      {
+        "name": "test_ia_own_script_identity",
+        "wholeStanzaTokenSha256": "951fdd544b23a577b4780c9378b9e71a3c0918d775ac783dc3963e527e53f7e5",
+        "exactOccurrencesInMerge": 1,
+        "newGuardLiteralMatchesCapturedStanza": true
+      },
+      {
+        "name": "test_da_continuation_datum",
+        "wholeStanzaTokenSha256": "ef6c64511b59c9a20ed155c9a70e3506b0676a558a95f4dd67490bb448a7cb48",
+        "exactOccurrencesInMerge": 0,
+        "capturedStanza": "(test\n (name test_da_continuation_datum)\n (modules test_da_continuation_datum)\n (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc\n   ounit2 adabasic_test_support)\n (deps ../../src/adabasic/adabasic_main.exe))"
+      }
+    ],
+    "guardFiles": [
+      {
+        "path": "test/adabasic/test_dune_registration_inventory.py",
+        "blob": "890025994d836cef01814d0ceb295470686f28b4",
+        "methods": 6,
+        "bytesUnchangedFromController": true
+      },
+      {
+        "path": "test/adabasic/test_dune_registration_additions.py",
+        "blob": "203cf162cb6088ac9c7e53eae939ecdcc59b63b0",
+        "methods": 8,
+        "bytesUnchangedFromController": true
+      },
+      {
+        "path": "test/adabasic/test_dune_registration_quoted_names.py",
+        "blob": "606ee644abbddaa4dab23b513299fca462046ca7",
+        "methods": 10,
+        "bytesUnchangedFromController": true
+      },
+      {
+        "path": "test/adabasic/test_dune_registration_capture_merge.py",
+        "blob": "1c95d09d23b4bad30ccd4787ef8ffb93ca12ca9d",
+        "methods": 5,
+        "status": "new, incomplete captured-union coverage"
+      }
+    ]
+  },
+  "unappliedHistoricalProposal": {
+    "path": "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+    "sha256": "dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71",
+    "verdict": "ACCEPT",
+    "scope": "Static review of the exact patch text only. This does not authorize modifying existing tests.",
+    "change": "Two historical exhaustive tests replace their whole-file stanza selection with selection by membership in the unchanged EXPECTED digest keys.",
+    "assertionsAndControlsPreserved": [
+      "The historical count remains exactly 76.",
+      "Every selected protected stanza is still individually deleted and exactly duplicated.",
+      "The deps/action/target/targets mutation loops, mutation count lower bound and rejected-mutation assertion remain unchanged.",
+      "All other assertions, protected names, digest pins and duplicate controls are untouched."
+    ],
+    "reasoning": "The original inventory explicitly allows unrelated additions. Selecting its original 76 pinned stanzas restores the intended scope of its exhaustive mutation controls. IA and DA need separate complete coverage in the new guard; the proposal alone does not provide that coverage or close IR3-1/IR3-2.",
+    "applied": false,
+    "reconstructedOrExecuted": false,
+    "existingFilesModified": false,
+    "explicitUserApprovalStillRequired": true
+  },
+  "testEvidence": {
+    "reviewerTestsRun": 0,
+    "reviewerBuildsRun": 0,
+    "reason": "The controller's read-only wallet measurement was active. Static evidence established the blocker; the controller then instructed a static-only REVISE report with no test execution.",
+    "authorReportedResultsOnly": {
+      "redPriorControllerMissingIA": "1 test, 1 failure, 0 errors",
+      "newCaptureGuards": "5 tests, 5 pass",
+      "unchangedHistoricalGuards": "24 tests, 22 pass, 2 failures, 0 errors",
+      "overallRegistrationGatePassed": false
+    },
+    "historicalFailureCausesSupportedByStaticInspection": [
+      "test_exhaustive_protected_deletions_and_exact_duplicates selects all 77 merged stanzas and asserts 76 at test_dune_registration_quoted_names.py:94.",
+      "test_dependency_action_and_helper_mutations_remain_rejected also selects IA, mutates its deps, then asks the historical 76-pin checker to reject an unprotected addition. IA has no historical EXPECTED digest."
+    ],
+    "authorFivePassesDoNotCloseDAOmission": true,
+    "reviewerDoesNotClaimIndependentRuntimeReproduction": true
+  },
+  "commandsAndOutcomes": [
+    {
+      "command": "git log -12 --format='%H %P %s'",
+      "outcome": "Confirmed exact merge parents and report-only child commit."
+    },
+    {
+      "command": "git merge-base c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+      "outcome": "678d6bbb2ff4495ca927bf784960ac5e96821786"
+    },
+    {
+      "command": "git diff 678d6bbb2ff4495ca927bf784960ac5e96821786 b5a533dda2148e7cc16948efbd39b1bcbb1eba97 -- test/adabasic/dune",
+      "outcome": "Adds IA and DA in full."
+    },
+    {
+      "command": "git diff c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af a71e680a1de05e74050f7b8712fb0cb0956dc151 -- test/adabasic/dune",
+      "outcome": "Adds IA only; no DA."
+    },
+    {
+      "command": "git diff --check c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af 026671e678e2969bfc690e812aedf0df66209b68 -- test/adabasic/dune test/adabasic/test_dune_registration_capture_merge.py lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third.json lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+      "outcome": "Exit 0; no whitespace diagnostics in these author-owned changes."
+    }
+  ],
+  "staticAnalysisMethods": [
+    "Compared git diff --name-only -z parent deltas with git ls-tree -r -z mode/blob maps; no non-allowlisted file content was read.",
+    "Independently tokenized the allowlisted Dune snapshots, counted complete stanzas and hashed their tokens. Used ast.literal_eval to inspect EXPECTED and IA_SOURCE constants without importing test modules.",
+    "Compared the three historical guard files byte-for-byte against c12, counted their test methods from Python ASTs and inspected the proposal's two exact hunks without applying or reconstructing it."
+  ],
+  "requiredNextSteps": [
+    "An authorized isolated author must restore exact DA registration and strengthen only the new capture guard and author report. Keep the old 24 test methods and 76 pins unchanged until explicit user approval of their selection proposal.",
+    "Obtain fresh independent review of the corrected 78-stanza union. Controller must schedule any bounded pure guard run after the active measurement and required host-load admission check.",
+    "After explicit approval of the historical selection change, apply the approved proposal and run make test-adabasic-registration-inventory. Do not describe the current 22/24 historical result as a passing gate.",
+    "Before source correctness claims, rebuild the exact merged compiler source with controller timeouts, Dune -j 1 and sequential OUnit scheduling; rerun focused parser/CPS/backend and affected language-family regressions, including IA, DA, VA and RA.",
+    "Before native/product qualification, produce fresh installed compiler and board/scalar bundles from the corrected source, record exact identities and rerun installed offline, affected unlowered/CLI/compatibility and six SDK composition checks.",
+    "Proof/replay requires fresh matching bundles and prerequisites. Live qualification requires separate authorization and matching fresh evidence. Prior wq/vi0 evidence and author source-only tests cannot qualify this source."
+  ],
+  "boundaries": {
+    "writes": "This new review report only.",
+    "testsOrBuildsExecuted": false,
+    "sdkOrNetworkUsed": false,
+    "privateProfilesSeedsCapturesNativeStderrOrCacheContentsRead": false,
+    "originalWorktreeReadOrMutated": false,
+    "proposalAppliedOrReconstructed": false,
+    "push": false,
+    "currentSourceNativeProofOrLiveQualification": false
+  }
+}
