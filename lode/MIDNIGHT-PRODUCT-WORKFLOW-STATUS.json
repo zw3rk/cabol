@@ -102,7 +102,7 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Evaluate smallest Digestifnative-provider candidate2215 underfreshstaticreview and separateboundedsource/testgrant. Existingacceptedmeasurement supports hashingopportunity; matchedsettledtimings/outputidentity and unchangedall21/900 remainrequired. Original-provider warmupcurrentlyrunning, nevercountas settledcomparison.",
+    "Finish the seven remaining paired digest checks under grant c50c4cc7a. The original-provider native guard passes; both direct bytecode and Dune exec failed to find the common stub. The explicit ocamlrun -I runner has independent static ACCEPT fc584ed7b. After actual C guard/link success, measure warmed C and original runs at the same canonical paths and compare all preserved artifact bytes. No speed improvement is qualified yet.",
     "Freeze any measured compiler fix, then pass the unchanged900-second/all21 source guard and the affected compiler/CLI/compatibility/property/schema/walkthrough checks once. Accepted unchanged source/test inputs retain their exact prior scope.",
     "Build one new final installed compiler, retaining exact unchanged runtimevi0 and its scoped195/installed evidence. Generate fresh offline12 bundles, SDK6 composition, replay18/3proofs and devnet42 acceptance bound to the new compiler.",
     "Preprod full-plan smoke remains conditional on existing separate live scope, actual all-three readiness/spendable funding and fresh matching offline/replay/devnet evidence. Latest four-stream observation is incomplete with nativeOOMsignature; no cause/readiness claim.",
@@ -2344,7 +2344,7 @@
   },
   "digestifProviderHypothesis": {
     "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
-    "status": "pairedexecutionpending hostadmission; original native7API/fileguards and native/byte links verified; byte runtime command corrected, C/SHA/production checks notyetexecuted",
+    "status": "Fourth attempt released with the verified build-local runtime search directory; actual bytecode and C checks pending.",
     "workOrder": "lode/midnight-product-work-orders/H-digestif-native-provider.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
     "authorPin": "2215b8144cbfed9a8600eb9616875092edacfc29",
@@ -2375,8 +2375,13 @@
     "pairedThirdGrant": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-3.json",
     "pairedThirdDriverSha256": "16bb48108d8c8bda4976e35872b56c04a84f5258a52bce1243edb7aea95c10aa",
     "makeTarget": "test-digest-provider",
-    "makeSource": "8bb8b12b3acb836b07345ca4c8f8334416c34491",
-    "makeScope": "NEWboundedMake target staticACCEPTf3, correctedbyte Duneexec --no-build; actual target pending finalsource"
+    "makeSource": "1e1eb86b7",
+    "makeScope": "New bounded Make target uses ocamlrun -I with the build-local common stub directory. Independent static ACCEPT; execution of the target remains pending at final source.",
+    "pairedThirdResult": "81a068f057a5c46a3c98903a057e5a28197dd046",
+    "pairedThirdScope": "The Dune exec attempt also aborted before assertions because dllcabol_common_stubs could not be found. Owned group 50932 was independently absent before parsing. The Dune-exec-only runner hypothesis was retracted.",
+    "publicLoaderInvestigation": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+    "pairedFourthGrant": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-4.json",
+    "pairedFourthReview": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2"
   },
   "finalSourceComposition": {
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
@@ -2391,6 +2396,12 @@
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
     "pending": "Final compiler source freeze afterqualifiedcommonprovider; actualnewdatumtestownership/source/native/install/compositiongates. Runtimevi0 unchanged.",
     "controllerIntegration": "fe0320086",
-    "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d"
+    "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
+    "pendingTestConfigurationApproval": {
+      "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",
+      "status": "Exact two-line approval requested; test configuration unchanged.",
+      "finding": "Two existing test/family_datums Dune stanzas each claim both local modules. The independently accepted proposal explicitly assigns one module per stanza and preserves all tests and assertions.",
+      "source": "Original commit 5fa347b169e585573c3a686cfb81f1a1da574fa3; preserved by composition, not introduced by conflict resolution."
+    }
   }
 }
