@@ -1,0 +1,175 @@
+{
+  "format": "cabol-midnight-provider-execution-result",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-native-provider-execution-3",
+  "status": "STOPPED_BYTECODE_STUB_LOAD_FAILURE_UNCHANGED_BY_DUNE_EXEC",
+  "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+  "authorHeadAtExecution": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+  "reviewPin": "f3aaf0a8a023fca94fb7fffa4c1c015cbb166972",
+  "controllerGrantPin": "58e9f838a",
+  "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "authorWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+  "baselineWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "publicRawRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-third",
+  "driver": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-third/driver.py",
+    "bytes": 9991,
+    "sha256": "16bb48108d8c8bda4976e35872b56c04a84f5258a52bce1243edb7aea95c10aa"
+  },
+  "loadAdmission": "Explicit release was initially deferred: fresh five-minute load57.6025390625 exceeded40. Periodic checks used waits of30s or less and no gate logs/process were started during deferral. A fresh reading38.662109375 at06:44:19.756025Z admitted overlay observation; driver performed its own fresh checks before the gate, recorded below.",
+  "overlayObservation": {
+    "action": "observed-only-no-overlay-file-written",
+    "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "epoch": 1791096268.131144,
+    "load": [
+      25.3291015625,
+      38.20263671875,
+      43.552734375
+    ],
+    "preservedBaselineBinaryIdentities": [
+      {
+        "bytes": 10316568,
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.exe",
+        "sha256": "9308aff3c33e64c8e363bca40e784ffb4a03750be08d579bc07d821c7e60a7b8"
+      },
+      {
+        "bytes": 15142563,
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc",
+        "sha256": "cc263f66b0612177919766e53e3b019e93ff1e6d83af463806260b076934b374"
+      },
+      {
+        "bytes": 2905008,
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/test_sha256.exe",
+        "sha256": "9ba7452b076863ee5f194e3a2e4220540adcad4a8f9600bb9e43895b99cf2cea"
+      }
+    ],
+    "preservedBaselineEvidenceCommit": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+    "publicFiles": {
+      "test/midnight_product/digest_provider/dune": "1650a2f78d2cf504a04edc2b22f61c57444a4eca42ce693668ddd362455b3338",
+      "test/midnight_product/digest_provider/test_digest_provider.ml": "2313b676c1d8221dfe3b3b5384be238f17bd80de8edd56dbc78eb938a1386467"
+    },
+    "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "trackedClean": true
+  },
+  "attempt": {
+    "argv": [
+      "/bin/bash",
+      "-p",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/scripts/test/midnight_ocaml_env.sh",
+      "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+      "--kill-after=10s",
+      "120",
+      "/nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/bin/dune",
+      "exec",
+      "--no-build",
+      "--no-config",
+      "--cache=disabled",
+      "-j",
+      "1",
+      "--",
+      "test/midnight_product/digest_provider/test_digest_provider.bc"
+    ],
+    "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "commandSha256": "6bd9aa6e9e036618ecc1289807fa3a7b41492cb001ef091f4813108553f08ea1",
+    "controllerFailure": null,
+    "controllerSeconds": 140,
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+    "elapsedSeconds": 0.8300000000745058,
+    "exitCode": -6,
+    "load": [
+      21.33740234375,
+      36.45654296875,
+      42.8017578125
+    ],
+    "ownedGroupAbsent": true,
+    "pgid": 50932,
+    "pid": 50932,
+    "reviewPin": "f3aaf0a8a023fca94fb7fffa4c1c015cbb166972",
+    "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "startedEpoch": 1791096286.210003,
+    "step": "baseline-byte",
+    "terminalEpoch": 1791096287.040009
+  },
+  "rawEvidence": [
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-third/overlay.json",
+      "bytes": 1566,
+      "sha256": "8366dc73987ef978d714334d1a87d7975cec276d44d2082da586d81ad5b2d5fd"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-third/baseline-byte.started.json",
+      "bytes": 1091,
+      "sha256": "247f138255b91a306b3eb96e64e7a8e9f54e462f4cd813d4f9671b0087f65756"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-third/baseline-byte.terminal.json",
+      "bytes": 1244,
+      "sha256": "37eeb87bc9a7e99729af821c8ee26756cab2f5f77e37ae03e574983e3b8c8894"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-third/baseline-byte.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-third/baseline-byte.stderr",
+      "bytes": 483,
+      "sha256": "420c7ad1c396c5e6b3dcd4c1b12f2db1e6a7e988299d39c4726ba74df0f50c61"
+    }
+  ],
+  "exactFailure": "Fatal error: cannot load shared library dllcabol_common_stubs\nReason: dlopen(dllcabol_common_stubs.so, 0x000A): tried: 'dllcabol_common_stubs.so' (no such file), '/System/Volumes/Preboot/Cryptexes/OSdllcabol_common_stubs.so' (no such file), '/usr/lib/dllcabol_common_stubs.so' (no such file, not in dyld cache), 'dllcabol_common_stubs.so' (no such file), '/usr/local/lib/dllcabol_common_stubs.so' (no such file), '/usr/lib/dllcabol_common_stubs.so' (no such file, not in dyld cache)\n",
+  "retractedHypothesis": "Dune exec --no-build alone would provide the necessary local common-stub runtime path. The exact reviewed invocation produced the same missing dllcabol_common_stubs failure as direct bytecode; it did not resolve the observed runner defect.",
+  "diagnosisLimit": "The bytecode runtime reports inability to load dllcabol_common_stubs before any assertions. The underlying build-local library availability/search-path cause remains unverified in this attempt. No further runtime/environment/source experiment was made after failure.",
+  "carryForward": {
+    "recordCommit": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+    "scope": "Original-provider baseline build75.354016s, actual OCaml native/byte link lines, native all-seven-API characterization PASS remain preserved. Observe-overlay rechecked prior groups absent and exact carried public baseline binary sizes/SHA256; no baseline build/native repeat or overlay rewrite.",
+    "priorFailuresPreserved": [
+      "5ed8ae22ffd6d43f8914d34f2b9eeb4818a99bb4",
+      "1eea2d292aa2cafcbc497c3b2b9f037904665fa2"
+    ]
+  },
+  "cleanup": {
+    "terminalMetadataBeforeLogParse": true,
+    "independentAbsenceBeforeLogParse": true,
+    "pgid": 50932,
+    "secondIndependentAbsenceBeforeResult": true
+  },
+  "checks": {
+    "authorTrackedCleanBeforeResult": true,
+    "sourceDiffEmptyFrom603a": true,
+    "baselineTrackedClean": true,
+    "overlayExact603a": true,
+    "newGateLaunches": 1,
+    "successfulBytecodeGuardRuns": 0,
+    "remainingSixStepsRun": 0,
+    "candidateBuilds": 0,
+    "productionCompilerBuilds": 0,
+    "benchmarkRuns": 0,
+    "all21Runs": 0
+  },
+  "remainingSteps": [
+    "baseline-sha",
+    "candidate-build",
+    "candidate-native",
+    "candidate-byte",
+    "candidate-sha",
+    "candidate-compiler"
+  ],
+  "nextStep": "Controller-owned bounded investigation of public build-local foreign-library metadata/search path and a new reviewed source-free invocation scope. No retry or fix is authorized by this record.",
+  "limits": [
+    "No paired original/C guard pass.",
+    "No unchanged SHA run in these attempts.",
+    "No actual C native/byte/production link evidence or new C compiler hash.",
+    "No performance, artifact equivalence, installed/platform compatibility, all21, readiness or completion claim."
+  ],
+  "provenance": {
+    "selectedModel": "gpt-6-astra",
+    "selectedReasoning": "high",
+    "backendAttestation": "unavailable",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "pushes": 0,
+    "privateOrCoreReads": 0
+  }
+}
