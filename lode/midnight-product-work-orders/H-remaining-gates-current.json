@@ -266,9 +266,19 @@
     "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
     "proposalCommit": "24628de14",
     "independentReview": "be563d69f",
-    "status": "awaiting-required-explicit-user-approval-unapplied",
+    "status": "explicitly-approved-applied-fresh-gate-pending",
     "scope": "Only remove orphan ast_printer interface guard and replace removedstub reference with live Ast_pp.show_contract; existingmodulecoverage/digest/native/byte/negativechecks/600/300 bounds otherwise unchanged.",
-    "reason": "Intentional historicdd427 stubremoval; originaldefectplan explicitly required consumer update. No sourcefix justified."
+    "reason": "Intentional historicdd427 stubremoval; originaldefectplan explicitly required consumer update. No sourcefix justified.",
+    "approval": "Approve the two-line printer correction",
+    "appliedCommit": "0658ea07d09765223710ef8566ba1141732f1408",
+    "afterSha256": "808f674cb537403be01b92a4b00ffc96a6c8c65db666fb8eaefede2798c901c7",
+    "doNotAskAgain": true
   },
-  "finalAffectedActualReview": "be563d69f: eight passing source scopes/evidence integrity ACCEPT; incomplete overallrequiredgates REVISE."
+  "finalAffectedActualReview": "be563d69f: eight passing source scopes/evidence integrity ACCEPT; incomplete overallrequiredgates REVISE.",
+  "preparedFinalInstalledPlan": {
+    "commit": "c8b5c712d",
+    "path": "lode/midnight-product-work-orders/H-final-installed-execution-plan.json",
+    "status": "prepared-static-review-pending-noexecution",
+    "scope": "One finalnativecompiler and freshinstalled11/offline12/SDK6/replay18/devnet42; unchangedvi0runtime; no receiptpromotion."
+  }
 }
