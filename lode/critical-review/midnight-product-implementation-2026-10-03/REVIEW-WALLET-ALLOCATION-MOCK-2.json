@@ -1,0 +1,234 @@
+{
+  "format": "cabol-midnight-implementation-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "REVISE",
+  "status": "PENDING_REQUIRED_GATES",
+  "scope": "Static fresh independent review of AM-1 correction at 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff. Only the synthetic helper and its tests are assessed. No revised executable gate has run in this review.",
+  "summary": "The static correction addresses AM-1: cancellation faults remain sticky across reduction, and failed cancellation retains timer ownership for bounded cleanup or one-shot expiry. The original 15 tests are an exact byte prefix, followed by four cancellation cases. No further source defect was found. REVISE records outstanding validation only: author RED/GREEN and the independent 19-test gate remain required before acceptance. It does not request a source or assertion change.",
+  "reviewer": {
+    "agent": "/root/review_wallet_allocation_mock_correction",
+    "role": "Fresh independent reviewer; neither implementation author nor prior reviewer",
+    "controllerConfirmedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "fork_turns": "none"
+    },
+    "provenance": "The controller explicitly confirmed the selected spawn arguments in this review session. These are requested/selected settings, not independent backend attestation.",
+    "actualBackendAttestationAvailable": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "workOrder": {
+    "pathRead": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-allocation-mock-rereview.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-rereview-20261004",
+    "branch": "midnight/wallet-allocation-mock-rereview-20261004",
+    "observedCleanBase": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+    "sourcePinMatched": true,
+    "instructions": "Read the exact work order, root CLAUDE.md and its AGENTS.md symlink. Root-to-working-path checks found no applicable CONTEXT.md or deeper instruction file. Public reads stayed within the explicit allowlists and Git metadata.",
+    "onlyPersistentContentWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json"
+  },
+  "reviewedArtifacts": [
+    {
+      "path": "scripts/test/midnight_wallet_allocation_metrics.mjs",
+      "bytes": 20658,
+      "sha256": "d0a36d3838ac2d098be266dde2ae99c27d0bc9121f5e8c63902a2ed46fe4b3df"
+    },
+    {
+      "path": "test/midnight_product/metrics/allocation-metrics.test.mjs",
+      "bytes": 22229,
+      "sha256": "2fe333598357b3cd29404ddbfd5a1c66bd51c1d34e4d7c8146b1cdc3ea24bc63"
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock-result.json",
+      "bytes": 8807,
+      "sha256": "261b18bcc5eacb2cded18e35134438c6ce0a5d49f49cc9be189c6477c50b8f24",
+      "duplicateKeysRejected": true
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json",
+      "bytes": 41844,
+      "sha256": "98343d88b61587bd90daffb3ef40c17b01b7af782e1275c0cbf9e80f5a8d6926",
+      "duplicateKeysRejected": true
+    }
+  ],
+  "priorReviews": [
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-1.json",
+      "root": "controller",
+      "verdict": "REVISE",
+      "commit": "116afa3cfa3a2762f0f91c0c0e675477850b7d71",
+      "matchesExactCommitBytes": true,
+      "sha256": "430ef70d21d55578386d6c831fdfc4d436437d200ec5121a2ba27492a1f6b14e",
+      "meaning": "AM-1 correction and paired regression gates are required. Its prior 15 PASS is not revised 19-test evidence."
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
+      "root": "controller",
+      "verdict": "ACCEPT",
+      "sha256": "76ab9711497f3d003f430f4b6fe00196e427ccc1338a125fa0c15ab5c66c026e",
+      "meaning": "Architecture/design acceptance only; does not qualify this implementation, installed runtime or live integration."
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json",
+      "root": "controller",
+      "verdict": "ACCEPT",
+      "sha256": "0c3b050db0bb81e9089ccf95287f57861a81bbb02a33c476e20ab8ba9457f395",
+      "meaning": "Read as allowed public context only. Its independent compiler timing evidence is not allocation, profiler-overhead or cause evidence for this mock helper."
+    }
+  ],
+  "sourceFindings": [],
+  "requiredSourceCorrections": [],
+  "am1Assessment": {
+    "result": "STATIC_CORRECTION_CONFIRMED_GATES_PENDING",
+    "stickyFault": {
+      "path": "scripts/test/midnight_wallet_allocation_metrics.mjs",
+      "lines": [
+        257,
+        262,
+        322,
+        359,
+        367,
+        282,
+        285,
+        224
+      ],
+      "evidence": "fault records the first nonzero fixed code. receive clears the watchdog before the protocol callback. The replacement aggregate now explicitly sets errorCode to prior row.errorCode || reduced.errorCode. Thus enable/start/stop cancellation error 8 survives a successful reducer returning error 0. Cleanup cannot reset it; sink and done receive detached numeric projections carrying the fault. The unchanged qualifier requires errorCode === 0, so the faulty observation remains unqualified."
+    },
+    "ownership": {
+      "path": "scripts/test/midnight_wallet_allocation_metrics.mjs",
+      "lines": [
+        258,
+        262,
+        265,
+        278,
+        291,
+        294,
+        301,
+        304,
+        321
+      ],
+      "evidence": "clear returns for absent/unowned IDs and deletes an owned ID only after cancel returns successfully. A throwing cancel retains the ID even if the dependency removed the timer before throwing. close and publish traverse bounded snapshots for cleanup attempts; successful cancellation or the one-shot callback removes ownership. An expired enable/start watchdog reaches an inactive token and does no further protocol work. The stop watchdog is still eligible for retry at close. There is no polling loop, new retry window or unbounded retry task."
+    },
+    "boundedCleanupAndLateCallbacks": {
+      "path": "scripts/test/midnight_wallet_allocation_metrics.mjs",
+      "lines": [
+        273,
+        275,
+        287,
+        289,
+        301,
+        303,
+        321,
+        335,
+        348,
+        390
+      ],
+      "evidence": "Closing is idempotent; pending tokens become inactive. Cleanup retains its 1000-ms watchdog. finished is set before disconnect/export. Late protocol responses return before profile inspection, late disable responses return when finished, and late window callbacks see closing. The retained timer set is finite and every scheduled callback is one-shot. If cancellation repeatedly throws, uncertainty remains visible as a nonzero error; reference/timer release is not falsely inferred from sessionClosed alone.",
+      "limit": "Static boundedness assumes the documented synchronous, nonblocking Node-like injected methods and timers. Same-thread watchdogs cannot interrupt synchronous dependency work. External cleanup qualification remains required."
+    }
+  },
+  "testReview": {
+    "originalCommit": "b078da3e0410cf724746938428943802f67125ff",
+    "originalBytes": 18384,
+    "originalLines": 308,
+    "originalTests": 15,
+    "originalSha256": "cc69475db47cce1cebf7f79a42d3291b2d17b94d835b530992f0940adf7753eb",
+    "exactOriginalBytePrefix": true,
+    "appendedBytes": 3845,
+    "appendedLines": 83,
+    "newCases": 4,
+    "expectedTotalTests": 19,
+    "evidence": "A standard-library byte comparison against git show b078da3e0410cf724746938428943802f67125ff:test/midnight_product/metrics/allocation-metrics.test.mjs passed. Every original byte, including all assertions, remains unchanged. Lines 314-353 append a separate harness; 355-364 add a normal control; 366-391 instantiate three phase cases.",
+    "pairedAdequacy": "The control reaches a complete profile and qualification with zero error, no pending timer, two writes and one disconnect/close. Each enable/startSampling/stopSampling fault case runs both throw-before-removal and throw-after-removal. It requires profileComplete 1, sessionClosed 1, errorCode 8 in done and the emitted aggregate, qualification 0, no pending timer and no synthetic secret in output. Stop additionally requires at least two cancellation attempts. Repeated settlement and a late response followed by advancing beyond all deadlines must not republish or repeat cleanup.",
+    "staticFailureSensitivity": "On the original helper, successful reduction replaces errorCode 8 with 0, so each new fault case should fail its nonzero-code assertion. If only the error-preservation hunk is applied, the stop case with cancellation throwing before removal should retain a pending fake timer at publication and fail its pending-size assertion. These are static predictions, not executed RED results.",
+    "executionStatus": "NOT_RUN_IN_THIS_REVIEW"
+  },
+  "preservedInvariants": [
+    {
+      "topic": "Privacy and fixed export",
+      "result": "PASS_STATIC",
+      "evidence": "The only implementation changes are clear ownership and aggregate error retention. No import, logger, raw serialization, SDK hook or live entrypoint is added. Reduction still clears maps/worklist/raw parameter references; close runs after callback unwinding and copyAggregate creates numeric category copies. Catch paths discard diagnostics and retain only fixed numeric codes. The late-response guard precedes inspection. Reference release does not prove secure erasure or provider storage behavior."
+    },
+    {
+      "topic": "Bounded reducer and classifier",
+      "result": "PASS_STATIC",
+      "evidence": "Unchanged iterative reducer enforces node/sample/depth/metadata limits, validates exact data-descriptor schemas, rejects cycles/duplicate IDs/positive ordinals/missing sample links/unsafe weights, and counts each sample once. Exact own-node URLs determine frozen categories; root/native/eval/WASM, lookalikes and unverified entries remain unknown. selfSize is not added and ordinal gaps remain valid."
+    },
+    {
+      "topic": "Qualification and registered experiment",
+      "result": "PASS_STATIC",
+      "evidence": "No change to 10000/30000-ms targets, 524288-byte interval, collected flags, callback/cleanup deadlines, sample and effective-weight thresholds, unknown-fraction limit, workload coverage or strict 0.5 decision. All eight categories remain in the denominator. Unknown upper bounds remain conservative. OOM, missing tail, controller/sink failure, timeout or uncertain whole-run cleanup invalidates an early aggregate."
+    },
+    {
+      "topic": "Scope of synthetic seams",
+      "result": "PRESERVED",
+      "evidence": "Frozen registry verification, matched-stream pairing and whole-run facts remain injected trust assertions. No real SDK identity or four-stream byte-preservation check is claimed. Future CLI/Make/sink-path integration and exact-runtime/profile/resource qualification remain deferred."
+    }
+  ],
+  "pendingRequiredGates": {
+    "reason": "The work order and controller require serial grants. No grant was issued. The controller reported five-minute load 67.166 and deferred executable jobs; this load was controller-reported, not independently sampled by this reviewer.",
+    "authorRedGreen": "Required and pending at report creation. The source-pinned author result explicitly records no revision tests executed. Prior 15-test passes do not establish RED/GREEN for the correction.",
+    "independentGateRequested": true,
+    "independentGateGranted": false,
+    "independentGateExecuted": false,
+    "requestedCommand": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-rereview-20261004",
+    "requirements": "Run once only after author RED/GREEN terminal evidence and explicit controller serial grant. Recheck exact source bytes/pin, clean tracked tree and fresh five-minute load below 40 immediately before launch. Use isolated public environment and subprocess.Popen(start_new_session=True); retain terminal exit/counts and owned-group absence evidence. No broad suite, profiler or live run is authorized.",
+    "resume": "Controller requested this pending static record and release of the agent slot. Resume this independent reviewer against unchanged source/test bytes after the required author evidence and grant. Amend the review verdict only after inspecting the terminal independent result.",
+    "expectedNextUsefulCheck": "The requested single-file 60-second plus 5-second kill-grace synthetic Node gate; expected registration is 19 tests, with no skipped/cancelled/todo cases."
+  },
+  "verification": [
+    {
+      "command": "pwd && git status --short && git rev-parse HEAD && git branch --show-current",
+      "exit": 0,
+      "outcome": "Assigned rereview worktree was clean at 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff on the exact branch before report creation."
+    },
+    {
+      "command": "git diff b078da3e0410cf724746938428943802f67125ff 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff -- scripts/test/midnight_wallet_allocation_metrics.mjs test/midnight_product/metrics/allocation-metrics.test.mjs",
+      "exit": 0,
+      "outcome": "Two localized lifecycle hunks and appended-only cancellation harness/cases; no original test hunk changed."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "Standard-library SHA256 and byte reads of allowed helper/test/result/design; duplicate-key rejection in the allowed JSON artifacts and three prior reviews; original test prefix comparison against git show; exact first-review bytes compared with 116afa3cfa3a2762f0f91c0c0e675477850b7d71.",
+      "exit": 0,
+      "outcome": "All assertions passed. No application/test module was imported or executed."
+    },
+    {
+      "command": "git diff --check b078da3e0410cf724746938428943802f67125ff 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff -- scripts/test/midnight_wallet_allocation_metrics.mjs test/midnight_product/metrics/allocation-metrics.test.mjs lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock-result.json",
+      "exit": 0,
+      "outcome": "No whitespace diagnostic."
+    }
+  ],
+  "preservedLimits": [
+    "The question concerns the returned sampled live-JS allocation-site profile, not lifetime traffic, a complete allocation census, retaining ownership, native/WASM backing memory or CPU attribution.",
+    "providerLossKnown remains 0. Unknown provider loss remains unknown; gaps caused by collection are not reclassified as dropped samples.",
+    "Reducer/export bounds do not cap V8 accumulation, protocol serialization, parsing, profile materialization or collection GC. No hard profiler-memory bound is proved.",
+    "No installed Node/V8 identity, actual GC/resource behavior, module-source identity, profiler exclusivity, real stream alignment or integration behavior was qualified.",
+    "No overhead measurement, allocation/native cause, optimization, proof, wallet readiness or live authorization follows from this static review."
+  ],
+  "scopeDecision": {
+    "am1StaticallyCorrected": true,
+    "requiredSourceCorrections": 0,
+    "mockImplementationAccepted": false,
+    "revisedAuthorRedGreenPassed": false,
+    "independent19TestGatePassed": false,
+    "sourceOrTestChangedByReviewer": false,
+    "nodeOrProjectTestsExecutedByReviewer": false,
+    "inspectorOrSdkImportedOrExecuted": false,
+    "privateInputsAccessed": false,
+    "nativeStderrOrRawCaptureAccessed": false,
+    "installedSourceAccessed": false,
+    "exactInstalledRuntimeQualified": false,
+    "liveIntegrationAccepted": false,
+    "liveRunAuthorizedByThisReview": false,
+    "hardV8MemoryBoundProved": false,
+    "zeroHiddenProviderLossProved": false,
+    "profilerOverheadMeasured": false,
+    "allocationOrNativeCauseKnown": false,
+    "optimizationJustified": false,
+    "walletReadinessEstablished": false,
+    "pushed": false
+  }
+}
