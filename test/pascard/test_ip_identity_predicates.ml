@@ -1,0 +1,612 @@
+(* IP lane (gap-closure 2026-10-03) — pascard own-script identity +
+   credential equality tests.
+
+   Value-level, per COMMON-LAWS: every new form is compiled through the
+   shipped public route ([Pascard.Canonical_v2.compile_source]) and
+   evaluated on concrete Plutus V3 ScriptContext fixtures, not merely
+   parsed. The own credential is derived from the transaction context
+   (ScriptInfo Spending TxOutRef resolved against TxInfo.inputs), so the
+   positive fixtures carry the script's own input; the negatives walk the
+   fail-closed matrix (unresolved reference, PubKey credential where the
+   script credential belongs, duplicate identically-keyed input, malformed
+   Address/Credential shapes, non-Spending ScriptInfo). Also pins the
+   located diagnostics and the additive behavior of the existing surface
+   (FC05 vault still compiles). *)
+
+open OUnit2
+
+module B = Cabol_pascard.Surface_bridge
+module CV2 = Cabol_pascard.Canonical_v2
+module Eval = Cabol_backend.Eval_reference
+module Arts = Cabol_backend.Backend_artifacts
+module Diag = Cabol_backend.Diagnostic
+module U = Cabol_uplc.Uplc_ast
+module Fix = Cabol_kernel.Sc_fixture
+
+let filename = "test-ip.pascard"
+
+(* The running script's own credential payload used across the fixtures:
+   28 ASCII bytes, and its 56-hex spelling for quoted/const operands. *)
+let own_ascii = "ownscripthash" ^ String.make 15 '0'
+let own_hex = "6f776e73637269707468617368" ^ String.concat "" (List.init 15 (fun _ -> "30"))
+let other_ascii = "otherscript00" ^ String.make 15 '0'
+
+let assert_unit ~msg ev =
+  assert_bool
+    (Printf.sprintf "%s: expected unit success; got %s" msg
+       (Eval.string_of_outcome ev))
+    (Eval.is_unit_success ev)
+
+let assert_failure_outcome ~msg ev =
+  assert_bool
+    (Printf.sprintf "%s: expected failure; got %s" msg
+       (Eval.string_of_outcome ev))
+    (Eval.is_failure ev)
+
+(** Compile [src]; fail the test with the diagnostics if it does not admit. *)
+let compile_ok ~msg src =
+  let outcome = CV2.compile_source ~filename src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
+    ->
+        assert_bool
+          (Printf.sprintf "%s: expected a UPLC residual" msg)
+          (String.length arts.Arts.uplc_text > 0);
+        arts
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: compile failed: [%s]" msg diags)
+
+let parse_ok ~msg src =
+  match CV2.parse ~filename src with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "%s: expected parse success; got %s" msg
+           (B.error_to_string error))
+
+let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
+
+(* ------------------------------------------------------------------ *)
+(* Fixture shaping                                                     *)
+(* ------------------------------------------------------------------ *)
+
+(** The c01 spending fixture with the inline datum's bytes field 0 set to
+    [pkh] (the declared record's [beneficiary: PaymentKeyHash]). *)
+let c01_with_datum_beneficiary pkh =
+  match Fix.c01_accept_fixture () with
+  | Fix.Spending s -> Fix.Spending { s with Fix.datum_beneficiary = pkh }
+  | m -> m
+
+(** TxOut with a Script-credential address (Constr 1 [B script_hash]). *)
+let txout_script ~script_hash ~lovelace =
+  U.Constr
+    ( Z.of_int 0,
+      [
+        Fix.data_ledger_script_address ~script_hash;
+        Fix.data_map_value_ada ~lovelace;
+        U.Constr (Z.of_int 0, []);
+        U.Constr (Z.of_int 1, []);
+      ] )
+
+(** TxOut with a PubKey-credential address (the negative twin). *)
+let txout_pubkey ~pkh ~lovelace =
+  U.Constr
+    ( Z.of_int 0,
+      [
+        Fix.data_ledger_address ~pkh;
+        Fix.data_map_value_ada ~lovelace;
+        U.Constr (Z.of_int 0, []);
+        U.Constr (Z.of_int 1, []);
+      ] )
+
+(** TxInInfo = Constr 0 [TxOutRef; TxOut]. *)
+let txin ~(tx_id : string) ~(index : int) ~(txout : U.data) =
+  U.Constr
+    ( Z.of_int 0,
+      [ U.Constr (Z.of_int 0, [ U.B (Bytes.of_string tx_id); U.I (Z.of_int index) ]);
+        txout ] )
+
+(** Replace TxInfo field 0 (inputs) wholesale. *)
+let set_inputs (ins : U.data) (ctx : U.data) : U.data =
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi (fun i field -> if i = 0 then ins else field) fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "ip: TxInfo not Constr")
+  | _ -> assert_failure "ip: ScriptContext not Constr"
+
+(** Replace TxInfo field 2 (outputs) wholesale. *)
+let set_outputs (outs : U.data) (ctx : U.data) : U.data =
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi (fun i field -> if i = 2 then outs else field) fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "ip: TxInfo not Constr")
+  | _ -> assert_failure "ip: ScriptContext not Constr"
+
+(** Replace the ScriptContext's ScriptInfo (field 2) wholesale — the
+    non-Spending negative. *)
+let set_script_info (si : U.data) (ctx : U.data) : U.data =
+  match ctx with
+  | U.Constr (sc_tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (sc_tag, [ txinfo; redeemer; si ])
+  | _ -> assert_failure "ip: ScriptContext not 3-field Constr"
+
+(** The canonical own-input list: the script's own spending reference
+    ("c01tx", 0) resolved to a Script-credential output at [own_ascii],
+    plus one unrelated PubKey input the walk must skip. *)
+let own_inputs =
+  U.DataList
+    [ txin ~tx_id:"unrelated_tx" ~index:3
+        ~txout:(txout_pubkey ~pkh:"unrelated" ~lovelace:7);
+      txin ~tx_id:"c01tx" ~index:0
+        ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]
+
+(* ------------------------------------------------------------------ *)
+(* Sources (PAS-17 shells 1/2, clauseless route register)              *)
+(* ------------------------------------------------------------------ *)
+
+let shell1 program_body =
+  Printf.sprintf
+    "program IpIdentity;\nparams Context\ntype D record\n  beneficiary: \
+     PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n%s  accept\nend.\n"
+    program_body
+
+let shell2 program_body =
+  Printf.sprintf
+    "program IpIdentity;\nparams Context\npurpose spending\ntype D record\n  \
+     beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n%s  \
+     accept\nend.\n"
+    program_body
+
+let shell1_const program_body =
+  Printf.sprintf
+    "program IpIdentity;\nparams Context\nconst expected: PaymentKeyHash = \
+     \"%s\";\ntype D record\n  beneficiary: PaymentKeyHash;\n  minimum: \
+     Integer;\nend;\nbegin\n%s  accept\nend.\n"
+    own_hex program_body
+
+(* ------------------------------------------------------------------ *)
+(* 1. Parse positivity — both forms, own-keyed probes, both shells,    *)
+(*    all evidenced operand spellings.                                 *)
+(* ------------------------------------------------------------------ *)
+
+let test_parse_positive _ =
+  let cases =
+    [
+      ("own-hash-is datum operand",
+       shell1 "  require Context.OwnHashIs(Datum.beneficiary);\n");
+      ("own-hash-is quoted 56-hex operand",
+       shell1 ("  require Context.OwnHashIs(\"" ^ own_hex ^ "\");\n"));
+      ("own-hash-is const operand",
+       shell1_const "  require Context.OwnHashIs(expected);\n");
+      ("own-hash-is shell2",
+       shell2 "  require Context.OwnHashIs(Datum.beneficiary);\n");
+      ("own-keyed output-pays-lovelace",
+       shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(Context.OwnHash, 5);\n");
+      ("own-keyed output-pays-asset",
+       shell1
+         "  require Context.Tx.OutputPaysAssetAtLeast(Context.OwnHash, policyA, tokenA, 5);\n");
+      ("own-keyed asset-paid-to",
+       shell1
+         "  require Context.Tx.AssetPaidToAtLeast(Context.OwnHash, policyA, tokenA, 5);\n");
+      ("own-policy role-token mint",
+       shell1 "  require Context.Tx.MintsAssetAtLeast(Context.OwnHash, tokenA, 1);\n");
+      ("own-policy spends-asset",
+       shell1 "  require Context.Tx.SpendsAssetAtLeast(Context.OwnHash, tokenA, 1);\n");
+      ("composite two legs",
+       shell1
+         "  require Context.OwnHashIs(Datum.beneficiary);\n  require Context.Tx.OutputPaysLovelaceAtLeast(Context.OwnHash, 5);\n");
+    ]
+  in
+  List.iter (fun (name, src) -> parse_ok ~msg:name src) cases
+
+(* ------------------------------------------------------------------ *)
+(* 2. OwnHashIs — bytewise equality on concrete contexts               *)
+(* ------------------------------------------------------------------ *)
+
+let test_own_hash_is_semantics _ =
+  let ctx_of datum_beneficiary inputs =
+    Fix.to_script_context_data (c01_with_datum_beneficiary datum_beneficiary)
+    |> set_inputs inputs
+  in
+  let arts =
+    compile_ok ~msg:"own-hash-is"
+      (shell1 "  require Context.OwnHashIs(Datum.beneficiary);\n")
+  in
+  (* Positive: the own reference resolves (through the unrelated input the
+     walk must skip) and the datum-declared credential equals the derived
+     own hash. *)
+  assert_unit ~msg:"datum credential equals own hash"
+    (eval arts (ctx_of own_ascii own_inputs));
+  (* Datum credential opposite. *)
+  assert_failure_outcome ~msg:"datum credential differs"
+    (eval arts (ctx_of other_ascii own_inputs));
+  (* Unresolved own reference (default inputs are ("in_tx", i)) — the
+     derivation rejects fail closed. *)
+  assert_failure_outcome ~msg:"own reference unresolved rejects"
+    (eval arts
+       (Fix.to_script_context_data (c01_with_datum_beneficiary own_ascii)));
+  (* Tx id mismatch on the carrying input. *)
+  assert_failure_outcome ~msg:"tx id mismatch rejects"
+    (eval arts
+       (ctx_of own_ascii
+          (U.DataList
+             [ txin ~tx_id:"wrong_tx" ~index:0
+                 ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ])));
+  (* Index mismatch on the carrying input. *)
+  assert_failure_outcome ~msg:"index mismatch rejects"
+    (eval arts
+       (ctx_of own_ascii
+          (U.DataList
+             [ txin ~tx_id:"c01tx" ~index:5
+                 ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ])));
+  (* A PubKey credential where the running script's own credential belongs
+     is a malformed context: rejected, never matched bytewise. *)
+  assert_failure_outcome ~msg:"pubkey own credential rejects"
+    (eval arts
+       (ctx_of own_ascii
+          (U.DataList
+             [ txin ~tx_id:"c01tx" ~index:0
+                 ~txout:(txout_pubkey ~pkh:own_ascii ~lovelace:9) ])));
+  (* A second identically-keyed input is malformed: rejected, not merged. *)
+  assert_failure_outcome ~msg:"duplicate own reference rejects"
+    (eval arts
+       (ctx_of own_ascii
+          (U.DataList
+             [ txin ~tx_id:"c01tx" ~index:0
+                 ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9);
+               txin ~tx_id:"c01tx" ~index:0
+                 ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ])))
+
+let test_own_hash_is_literal_and_const _ =
+  (* Quoted 56-hex literal decodes to the same 28 payload bytes the
+     fixture address carries. *)
+  let src_lit = shell1 ("  require Context.OwnHashIs(\"" ^ own_hex ^ "\");\n") in
+  let arts_lit = compile_ok ~msg:"own-hash-is literal" src_lit in
+  let ctx =
+    Fix.to_script_context_data (c01_with_datum_beneficiary "irrelevant")
+    |> set_inputs
+         (U.DataList
+            [ txin ~tx_id:"c01tx" ~index:0
+                ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ])
+  in
+  assert_unit ~msg:"quoted hex literal equals own hash" (eval arts_lit ctx);
+  let other_hex =
+    "6f746865727363726970743030" ^ String.concat "" (List.init 15 (fun _ -> "30"))
+  in
+  let src_other =
+    shell1 ("  require Context.OwnHashIs(\"" ^ other_hex ^ "\");\n")
+  in
+  let arts_other = compile_ok ~msg:"own-hash-is other literal" src_other in
+  assert_failure_outcome ~msg:"other literal differs" (eval arts_other ctx);
+  (* Declared const operand (the PAS-08 const form). *)
+  let arts_const =
+    compile_ok ~msg:"own-hash-is const"
+      (shell1_const "  require Context.OwnHashIs(expected);\n")
+  in
+  assert_unit ~msg:"const equals own hash" (eval arts_const ctx)
+
+(* ------------------------------------------------------------------ *)
+(* 3. Own-keyed value probes — outputs-at-own-script variants          *)
+(* ------------------------------------------------------------------ *)
+
+let test_own_keyed_probes _ =
+  (* Existence: SOME output at MY script carries >= n lovelace. *)
+  let src_ll =
+    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(Context.OwnHash, 5);\n"
+  in
+  let arts_ll = compile_ok ~msg:"own lovelace probe" src_ll in
+  let own_input_only =
+    U.DataList
+      [ txin ~tx_id:"c01tx" ~index:0
+          ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]
+  in
+  let ctx_at_own =
+    Fix.to_script_context_data (c01_with_datum_beneficiary "irrelevant")
+    |> set_inputs own_input_only
+    |> set_outputs (U.DataList [ txout_script ~script_hash:own_ascii ~lovelace:10 ])
+  in
+  let ctx_at_other =
+    Fix.to_script_context_data (c01_with_datum_beneficiary "irrelevant")
+    |> set_inputs own_input_only
+    |> set_outputs
+         (U.DataList [ txout_script ~script_hash:other_ascii ~lovelace:10 ])
+  in
+  assert_unit ~msg:"output at own script 10 >= 5" (eval arts_ll ctx_at_own);
+  let src_ll11 =
+    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(Context.OwnHash, 11);\n"
+  in
+  let arts_ll11 = compile_ok ~msg:"own lovelace probe 11" src_ll11 in
+  assert_failure_outcome ~msg:"output at own script 10 < 11"
+    (eval arts_ll11 ctx_at_own);
+  assert_failure_outcome ~msg:"output at another script is not mine"
+    (eval arts_ll ctx_at_other);
+  (* Asset existence at my script under my own policy (the
+     continuing-output role-token half): symbol = own hash too. *)
+  let src_asset =
+    shell1
+      "  require Context.Tx.OutputPaysAssetAtLeast(Context.OwnHash, Context.OwnHash, tokenA, 5);\n"
+  in
+  let arts_asset = compile_ok ~msg:"own asset probe" src_asset in
+  let ctx_asset =
+    Fix.to_script_context_data (c01_with_datum_beneficiary "irrelevant")
+    |> set_inputs own_input_only
+    |> set_outputs
+         (U.DataList
+            [ txout_script ~script_hash:own_ascii ~lovelace:10 ])
+  in
+  (* Swap the output Value for the asset under the own policy. *)
+  let ctx_asset =
+    match ctx_asset with
+    | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+        match txinfo with
+        | U.Constr (ti_tag, fields) ->
+            let fields =
+              List.mapi
+                (fun i field ->
+                  if i = 2 then
+                    match field with
+                    | U.DataList [ out ] ->
+                        (match out with
+                         | U.Constr (o_tag, addr :: _ :: rest) ->
+                             U.DataList
+                               [ U.Constr
+                                   ( o_tag,
+                                     addr
+                                     :: Fix.data_mint_value
+                                          [ (own_ascii, [ ("tokenA", 10) ]) ]
+                                       :: rest ) ]
+                         | _ -> assert_failure "ip: TxOut shape")
+                    | _ -> assert_failure "ip: outputs not single list"
+                  else field)
+                fields
+            in
+            U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+        | _ -> assert_failure "ip: TxInfo not Constr")
+    | _ -> assert_failure "ip: ScriptContext not Constr"
+  in
+  assert_unit ~msg:"asset at own script under own policy 10 >= 5"
+    (eval arts_asset ctx_asset);
+  assert_failure_outcome ~msg:"asset under a foreign policy is not mine"
+    (eval arts_asset ctx_at_own);
+  (* Role-token mint under the OWN policy id (symbol = own hash). *)
+  let src_mint =
+    shell1 "  require Context.Tx.MintsAssetAtLeast(Context.OwnHash, tokenA, 1);\n"
+  in
+  let arts_mint = compile_ok ~msg:"role-token mint" src_mint in
+  let ctx_with_mint mint =
+    Fix.to_script_context_data ~mint
+      (c01_with_datum_beneficiary "irrelevant")
+    |> set_inputs own_input_only
+  in
+  assert_unit ~msg:"own-policy mint >= 1"
+    (eval arts_mint
+       (ctx_with_mint (Fix.data_mint_value [ (own_ascii, [ ("tokenA", 4) ]) ])));
+  assert_failure_outcome ~msg:"foreign-policy mint rejects"
+    (eval arts_mint
+       (ctx_with_mint (Fix.data_mint_value [ ("policyA", [ ("tokenA", 4) ]) ])))
+
+(* ------------------------------------------------------------------ *)
+(* 4. Fail-closed runtime shapes                                       *)
+(* ------------------------------------------------------------------ *)
+
+let test_fail_closed_shapes _ =
+  let src = shell1 "  require Context.OwnHashIs(Datum.beneficiary);\n" in
+  let arts = compile_ok ~msg:"fail-closed program" src in
+  let own_datum = c01_with_datum_beneficiary own_ascii in
+  let own_input_only =
+    U.DataList
+      [ txin ~tx_id:"c01tx" ~index:0
+          ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]
+  in
+  (* Non-Spending ScriptInfo (a Minting info) rejects. *)
+  let ctx_minting_info =
+    Fix.to_script_context_data own_datum
+    |> set_inputs own_input_only
+    |> set_script_info
+         (U.Constr (Z.of_int 0, [ U.B (Bytes.of_string own_ascii) ]))
+  in
+  assert_failure_outcome ~msg:"minting ScriptInfo rejects"
+    (eval arts ctx_minting_info);
+  (* Malformed Address (not Constr 0) rejects. *)
+  let ctx_bad_address =
+    Fix.to_script_context_data own_datum
+    |> set_inputs
+         (U.DataList
+            [ U.Constr
+                ( Z.of_int 0,
+                  [ U.Constr
+                      ( Z.of_int 0,
+                        [ U.B (Bytes.of_string "c01tx"); U.I (Z.of_int 0) ] );
+                    U.Constr (Z.of_int 5, []) ] ) ])
+  in
+  assert_failure_outcome ~msg:"malformed address rejects" (eval arts ctx_bad_address);
+  (* Credential tag outside 0/1 rejects. *)
+  let ctx_bad_cred =
+    Fix.to_script_context_data own_datum
+    |> set_inputs
+         (U.DataList
+            [ txin ~tx_id:"c01tx" ~index:0
+                ~txout:
+                  (U.Constr
+                     ( Z.of_int 0,
+                       [ U.Constr (Z.of_int 0, [ U.Constr (Z.of_int 7, []) ]);
+                         U.Constr (Z.of_int 1, []) ] )) ])
+  in
+  assert_failure_outcome ~msg:"credential tag 7 rejects" (eval arts ctx_bad_cred)
+
+(* ------------------------------------------------------------------ *)
+(* 5. Residual structure + source map presence                         *)
+(* ------------------------------------------------------------------ *)
+
+let test_residual_structure _ =
+  let src = shell1 "  require Context.OwnHashIs(Datum.beneficiary);\n" in
+  let arts = compile_ok ~msg:"structure" src in
+  let text = arts.Arts.uplc_text in
+  List.iter
+    (fun needle ->
+      assert_bool
+        (Printf.sprintf "residual must mention %s (real context walk)" needle)
+        (let n = String.length text and m = String.length needle in
+         let rec scan i = i + m <= n && (String.sub text i m = needle || scan (i + 1)) in
+         scan 0))
+    [ "unConstrData"; "unBData"; "unIData"; "equalsByteString" ];
+  (match arts.Arts.residual_mode with
+   | Some mode ->
+       assert_bool "residual mode is Residual" (mode = Arts.Residual)
+   | None -> assert_failure "expected a residual-mode artifact");
+  (match arts.Arts.source_map_v3 with
+   | Some map -> assert_bool "source map v3 non-empty" (String.length map > 2)
+   | None -> assert_failure "expected a source map alongside the residual")
+
+(* ------------------------------------------------------------------ *)
+(* 6. Located diagnostics                                              *)
+(* ------------------------------------------------------------------ *)
+
+let assert_diagnostic ~msg ~code ~line src =
+  let outcome = CV2.compile_source ~filename src in
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.code = code)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  match errors with
+  | [] ->
+      let all =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "%s: expected %s; got [%s]" msg code all)
+  | d :: _ -> (
+      match d.Diag.primary with
+      | Some primary ->
+          assert_bool
+            (Printf.sprintf
+               "%s: expected primary at line %d; got %s:%d (%s)" msg line
+               primary.Diag.filename primary.Diag.line_start d.Diag.message)
+            (primary.Diag.line_start = line)
+      | None ->
+          assert_failure (Printf.sprintf "%s: diagnostic has no primary" msg))
+
+let unknown_context_src =
+  shell1 "  require NotTheContext.OwnHashIs(Datum.beneficiary);\n"
+
+let arity_src = shell1 "  require Context.OwnHashIs();\n"
+
+let bare_read_src = shell1 "  require Context.OwnHash;\n"
+
+let undeclared_field_src = shell1 "  require Context.OwnHashIs(Datum.nofield);\n"
+
+let digest_src = shell1 "  require Context.Redeemer.Sha256(Context.OwnHash);\n"
+
+let case_placement_src =
+  "program IpIdentity;\nparams Context\ntype D record\n  beneficiary: \
+   PaymentKeyHash;\n  minimum: Integer;\nend;\ntype A = (Go, Stop);\nbegin\n  \
+   case Context.Redeemer of\n  Go: begin\n    require \
+   Context.OwnHashIs(Datum.beneficiary);\n    accept\n  end;\n  Stop: \
+   begin\n    accept\n  end\n  end\nend.\n"
+
+let mixed_src =
+  shell1
+    "  require Context.Tx.SignedBy(Datum.beneficiary);\n  require Context.OwnHashIs(Datum.beneficiary);\n"
+
+let test_diagnostics _ =
+  (* Unknown context spelling: located at the read's context token. *)
+  assert_diagnostic ~msg:"unknown context must refuse" ~code:"PASC-P5-E002"
+    ~line:8 unknown_context_src;
+  (* Missing operand: the bridge names the exact expected-token position. *)
+  assert_diagnostic ~msg:"zero-arg OwnHashIs must refuse" ~code:"PASC-P5-E010"
+    ~line:8 arity_src;
+  (* The bare read is a typed operand, not a policy by itself. *)
+  assert_diagnostic ~msg:"bare Context.OwnHash require must refuse"
+    ~code:"PASC-P5-E010" ~line:8 bare_read_src;
+  (* Undeclared datum operand field: refused at resolve time, located at
+     the field. *)
+  assert_diagnostic ~msg:"undeclared datum field must refuse"
+    ~code:"PASC-P5-E023" ~line:8 undeclared_field_src;
+  (* The own credential is not a Sha256 digest. *)
+  assert_diagnostic ~msg:"OwnHash as digest must refuse" ~code:"PASC-P5-E005"
+    ~line:8 digest_src;
+  (* Case placement refusal (fail-closed, located). *)
+  assert_diagnostic ~msg:"OwnHashIs under case must refuse"
+    ~code:"PASC-P5-E025" ~line:11 case_placement_src;
+  (* Mixed legacy + own-identity legs refuse with the lane's placement
+     code, located at the legacy leg. *)
+  assert_diagnostic ~msg:"mixed SignedBy + OwnHashIs must refuse"
+    ~code:"PASC-P5-E025" ~line:8 mixed_src
+
+(* ------------------------------------------------------------------ *)
+(* 7. Additivity: the existing route-register surface is unchanged     *)
+(* ------------------------------------------------------------------ *)
+
+let fc05_vault_source =
+  {|program VaultClaimCancelV2;
+params Context
+type VaultDatum record
+  beneficiary: PaymentKeyHash;
+  custodian: PaymentKeyHash;
+  deadline: Integer;
+  minimum: Integer;
+end;
+type RecoveryAction = (Claim, Cancel);
+begin
+  case Context.Redeemer of
+  Claim: begin
+    require Context.Tx.SignedBy(Datum.beneficiary);
+    require Context.Validity.StartsAtOrAfter(Datum.deadline);
+    require Context.Tx.ValuePaidToAtLeast(Datum.beneficiary, Datum.minimum);
+    accept
+  end;
+  Cancel: begin
+    require Context.Tx.SignedBy(Datum.custodian);
+    accept
+  end
+  end
+end.|}
+
+let test_additive_fc05_still_compiles _ =
+  let outcome = CV2.compile_source ~filename:"vault.pascard" fc05_vault_source in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
+    ->
+        assert_bool "FC05 residual non-empty"
+          (String.length arts.Arts.uplc_text > 0)
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "FC05 vault regressed: [%s]" diags)
+
+let suite =
+  "IP own-script identity and credential equality"
+  >::: [
+         "parse positive (2 forms, own-keyed probes, 2 shells, operands)"
+         >:: test_parse_positive;
+         "OwnHashIs bytewise equality semantics" >:: test_own_hash_is_semantics;
+         "OwnHashIs literal and const operands"
+         >:: test_own_hash_is_literal_and_const;
+         "own-keyed value probes (outputs-at-own-script, role-token mint)"
+         >:: test_own_keyed_probes;
+         "fail-closed runtime shapes" >:: test_fail_closed_shapes;
+         "residual structure + source map" >:: test_residual_structure;
+         "located diagnostics" >:: test_diagnostics;
+         "additive: FC05 vault still compiles"
+         >:: test_additive_fc05_still_compiles;
+       ]
+
+let () = run_test_tt_main suite

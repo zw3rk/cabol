@@ -48,7 +48,7 @@ classes over LIMITATIONS.md bullets, overlapping, frequency signal):
 - `scripts/test/family/gap_census.py` — the gap census (re-run at close for
   the retired-class before/after evidence).
 
-## Stage W1 (P0: value algebra ×5 + redeemer binding ×4) — REVIEW IN FLIGHT
+## Stage W1 (P0: value algebra ×5 + redeemer binding ×4) — COMPLETE 2026-10-03
 
 **Authoring complete 2026-10-03: 9/9 lanes done, 0 blocked, every branch
 verified (3–8 commits each; ACL audit clean across all nine diffs;
@@ -95,3 +95,30 @@ the W1/W2 boundaries; H-4 consistency one-shot and register/status exits at
 stage boundaries. Q-R (route landing) merges after feature-lane forms
 stabilize; final gate: 618-row re-verification sweep, gap re-census, close
 report.
+
+### W1 close-out record (2026-10-03)
+
+- **All nine lanes merged**: va f66e366c7, ra 1e7120d5c, rk 2c237a8d3,
+  vc c1fdcb4a1, vp d3393b183, vl 1e9aeaa55, rl 04f989dff, vp(+rp
+  integration) 037217bbc, vk ac04a625e. R-P merged as an ancestor of the
+  integrated vp merge; its PC-03 re-pin landed deliberately (e09c16cdf).
+- Review trail: round-1 3 ACCEPT / 5 REVISE / 1 REJECT → revise round 6/6
+  → round-2 6/6 ACCEPT; two merge-gate catches (V-K fl-w2 client+baseline,
+  V-P×R-P type-level integration) fixed by gated Flash micro-lanes with
+  focused reviews ACCEPT. Dossiers: lode/critical-review/gap-closure-w1/.
+- Gates: every merge serial (build -j 1; failure-set test gate vs the
+  confirmed 13-signature base record with flake discrimination; 5/5
+  fixture pins; per-language sweep 154/154 HOLD). **Boundary sweep:
+  770/770 HOLD, 0 IMPROVE, 0 REGRESS** (sweep-w1-boundary.jsonl) —
+  additive-only holds corpus-wide.
+- Register amendments applied verbatim to sections/*.md (0c8c3dc17).
+- Process incidents, all resolved with evidence: ungated accidental
+  V-A commit (tree-identity surgery), verdict-parser shapes (heading
+  anchor), gate flake class (reg-c07 build-state; bisect-proven),
+  c07/PC-03/OX-H11 pin recomputes, stash-pop misfire (tree reset, old
+  stashes intact).
+
+### W2 (21 lanes: I-*, D-S, D-*, T-*, M-*, S-C) — IN FLIGHT
+
+Dispatched from the W1-final HEAD (dwfrun-623550eb) per the user
+directive ("right after W1 is done").

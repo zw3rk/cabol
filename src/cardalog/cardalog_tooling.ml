@@ -103,11 +103,22 @@ let comparison_json (comparison : Checked.comparison) =
         field "operator" (str (Syntax.string_of_comparison_operator comparison.operator));
         field "right" (term_json comparison.right); field "span" (span_json comparison.span) ]
 
+(* M-L (gap-closure 2026-10-03): the checked mul/div/mod evaluation goal,
+   rendered like the comparison marker with its result position. *)
+let arithmetic_json (arithmetic : Checked.arithmetic) =
+  obj [ field "kind" (str "arithmetic");
+        field "left" (term_json arithmetic.left);
+        field "operator" (str (Syntax.string_of_arithmetic_operator arithmetic.operator));
+        field "right" (term_json arithmetic.right);
+        field "result" (term_json arithmetic.result);
+        field "span" (span_json arithmetic.span) ]
+
 let checked_goal_json (goal : Checked.goal) =
   obj [ field "predicate" (str goal.atom.predicate); field "negated" (bool goal.negated);
         field "atom" (atom_json goal.atom);
         field "aggregate" (match goal.aggregate with None -> null | Some a -> aggregate_json a);
         field "comparison" (match goal.comparison with None -> null | Some c -> comparison_json c);
+        field "arithmetic" (match goal.arithmetic with None -> null | Some a -> arithmetic_json a);
         field "binding_before" (list (List.map str goal.binding_before));
         field "binding_after" (list (List.map str goal.binding_after));
         field "span" (span_json goal.span) ]
@@ -168,7 +179,13 @@ let semantic_goal_json (goal : Checked.goal) =
           | None -> null
           | Some comparison -> obj [ field "left" (semantic_term_json comparison.left);
                                     field "operator" (str (Syntax.string_of_comparison_operator comparison.operator));
-                                    field "right" (semantic_term_json comparison.right) ]) ]
+                                    field "right" (semantic_term_json comparison.right) ]);
+        field "arithmetic" (match goal.arithmetic with
+          | None -> null
+          | Some arithmetic -> obj [ field "left" (semantic_term_json arithmetic.left);
+                                    field "operator" (str (Syntax.string_of_arithmetic_operator arithmetic.operator));
+                                    field "right" (semantic_term_json arithmetic.right);
+                                    field "result" (semantic_term_json arithmetic.result) ]) ]
 
 let semantic_rule_json (rule : Checked.rule) =
   obj [ field "head" (semantic_atom_json rule.head);
@@ -262,6 +279,23 @@ let comparison_evidence_json (evidence : Planner.comparison_evidence) =
         field "operator_span" (span_json evidence.operator_span);
         field "right_span" (span_json evidence.right_span) ]
 
+(* M-L (gap-closure 2026-10-03): the planner-certified arithmetic evaluation
+   evidence, rendered like the comparison evidence with its result position. *)
+let arithmetic_evidence_json (evidence : Planner.arithmetic_evidence) =
+  obj [ field "kind" (str "arithmetic");
+        field "operator" (str (Syntax.string_of_arithmetic_operator evidence.operator));
+        field "left" (term_json evidence.left); field "right" (term_json evidence.right);
+        field "result" (term_json evidence.result);
+        field "left_type" (type_json evidence.left_type);
+        field "right_type" (type_json evidence.right_type);
+        field "result_type" (type_json evidence.result_type);
+        field "result_name" (str evidence.result_name);
+        field "arithmetic_span" (span_json evidence.arithmetic_span);
+        field "left_span" (span_json evidence.left_span);
+        field "operator_span" (span_json evidence.operator_span);
+        field "right_span" (span_json evidence.right_span);
+        field "result_span" (span_json evidence.result_span) ]
+
 let scheduled_goal_json (goal : Planner.scheduled_goal) =
   obj [ field "source_index" (int goal.source_index); field "predicate" (str goal.goal.atom.predicate);
         field "polarity" (if goal.goal.negated then str "negative" else str "positive");
@@ -270,6 +304,7 @@ let scheduled_goal_json (goal : Planner.scheduled_goal) =
         field "goal" (checked_goal_json goal.goal);
         field "aggregate" (match goal.aggregate_evidence with None -> null | Some e -> aggregate_evidence_json e);
         field "comparison" (match goal.comparison_evidence with None -> null | Some e -> comparison_evidence_json e);
+        field "arithmetic" (match goal.arithmetic_evidence with None -> null | Some e -> arithmetic_evidence_json e);
         field "span" (span_json goal.goal.span) ]
 
 let rule_plan_json (rule : Planner.rule_plan) =
@@ -335,6 +370,11 @@ let rec proof_json (proof : Reference_types.proof) =
       obj [ field "kind" (str "rule_application"); field "predicate" (str predicate);
             field "rule_span" (span_json rule_span);
             field "goals" (list (List.map goal_witness_json goals)) ]
+  | Computed_sum { relation; enumeration; key; total } ->
+      obj [ field "kind" (str "computed_sum"); field "relation" (str relation);
+            field "enumeration" (str enumeration);
+            field "key" (str (Fact_catalog.string_of_tuple key));
+            field "total" (z total) ]
 
 and goal_witness_json (witness : Reference_types.goal_witness) =
   obj [ field "scheduled_index" (int witness.scheduled_index);
@@ -342,7 +382,8 @@ and goal_witness_json (witness : Reference_types.goal_witness) =
         field "row_id" (str witness.row_id); field "goal_span" (span_json witness.goal_span);
         field "proof" (proof_json witness.proof);
         field "aggregate" (match witness.count_observation with None -> null | Some check -> aggregate_check_json check);
-        field "comparison" (match witness.comparison_observation with None -> null | Some check -> comparison_check_json check) ]
+        field "comparison" (match witness.comparison_observation with None -> null | Some check -> comparison_check_json check);
+        field "arithmetic" (match witness.arithmetic_observation with None -> null | Some check -> arithmetic_check_json check) ]
 
 and aggregate_check_json (check : Reference_types.aggregate_check) =
   obj [ field "relation" (str check.relation); field "key" (str (Fact_catalog.string_of_tuple check.key));
@@ -361,6 +402,15 @@ and comparison_check_json (check : Reference_types.comparison_check) =
         field "goal_span" (span_json check.goal_span);
         field "comparison_span" (span_json check.comparison_span);
         field "source_index" (int check.source_index); field "passed" (bool check.passed) ]
+
+(* M-L: observed evidence of one executed mul/div/mod evaluation goal. *)
+and arithmetic_check_json (check : Reference_types.arithmetic_check) =
+  obj [ field "operator" (str (Syntax.string_of_arithmetic_operator check.operator));
+        field "left" (z check.left); field "right" (z check.right);
+        field "result" (z check.result); field "result_name" (str check.result_name);
+        field "goal_span" (span_json check.goal_span);
+        field "arithmetic_span" (span_json check.arithmetic_span);
+        field "source_index" (int check.source_index) ]
 
 let row_json (row : Reference_types.row) =
   obj [ field "id" (str row.id); field "predicate" (str row.predicate);
@@ -385,6 +435,7 @@ let reference_json (reference : Reference_executor.t) =
                 field "span" (span_json check.goal_span) ]) reference.call_checks));
         field "aggregate_checks" (list (List.map aggregate_check_json reference.aggregate_checks));
         field "comparison_checks" (list (List.map comparison_check_json reference.comparison_checks));
+        field "arithmetic_checks" (list (List.map arithmetic_check_json reference.arithmetic_checks));
         field "limitations" (obj [
           field "negation" (status limitations.negation);
           field "recursion" (status limitations.recursion);
@@ -1749,7 +1800,13 @@ let compile_bounded_auth_structured ~input_file =
                       && String.sub code 0 6 = "CLOG-E"
                       &&
                       match String.sub code 6 2 with
-                      | "27" | "28" -> true
+                      (* "29" = route-local family-FE ranges such as the
+                         constr_redeemer head's CLOG-E2900..E2909 (R-L,
+                         gap-closure 2026-10-03): their located refusals
+                         surface on the default compile route instead of
+                         being replaced by the stale bounded-auth
+                         envelope. *)
+                      | "27" | "28" | "29" -> true
                       | _ -> false
                     in
                     if is_family_fe surface_failure.code then

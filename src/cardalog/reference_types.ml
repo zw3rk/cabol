@@ -14,6 +14,22 @@ type comparison_check = {
   passed : bool;
 }
 
+(* M-L (gap-closure 2026-10-03): observed evidence of one executed integer
+   arithmetic evaluation goal. Unlike a comparison, an arithmetic goal never
+   "fails": either it computes the result and binds it (this record), or the
+   execution errors fail-closed (division/modulo by zero → CLOG-E2918), so
+   there is no [passed] flag. *)
+type arithmetic_check = {
+  operator : Syntax.arithmetic_operator;
+  left : Z.t;
+  right : Z.t;
+  result : Z.t;
+  result_name : string;
+  goal_span : Syntax.span;
+  arithmetic_span : Syntax.span;
+  source_index : int;
+}
+
 type proof =
   | Source_fact of { predicate : string; row_id : string; span : Syntax.span }
   | External_signatory of { row_id : string; fixture_index : Z.t }
@@ -38,6 +54,17 @@ type proof =
       rule_span : Syntax.span;
       goals : goal_witness list;
     }
+  (* V-L (gap-closure 2026-10-03): provenance of a computed summed-asset
+     row. The row is not fixture-materialized; it is derived at call time
+     by summing the enumeration table over the ground key, so its
+     provenance names the summing relation, the enumeration it walked, the
+     key, and the total. *)
+  | Computed_sum of {
+      relation : string;
+      enumeration : string;
+      key : Fact_catalog.tuple;
+      total : Z.t;
+    }
 
 and goal_witness = {
   scheduled_index : int;
@@ -48,6 +75,7 @@ and goal_witness = {
   proof : proof;
   count_observation : aggregate_check option;
   comparison_observation : comparison_check option;
+  arithmetic_observation : arithmetic_check option;
 }
 
 and count_match = {
@@ -83,7 +111,16 @@ type row = {
 type relation = {
   declaration : Checked.declaration;
   rows : row list;
+  (* V-L: a computed relation carries no extensional rows; its solutions
+     are derived at call time from the named enumeration relation.
+     [Computed_sum_assets enumeration] yields exactly one det solution per
+     ground key: the sum of that enumeration's quantities for the key, with
+     absent assets totaling zero (fail-closed law: the enumeration table
+     itself was fail-closed materialized). *)
+  computed : computed_semantics option;
 }
+
+and computed_semantics = Computed_sum_assets of string
 
 type semantic_status = Supported | Deferred
 

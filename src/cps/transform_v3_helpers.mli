@@ -363,3 +363,136 @@ val read_output_datum_field_lookup :
   hash_data_term:Cps_ast.term ->
   field_idx:int ->
   unwrap_op:Cps_ast.primop option -> Cps_ast.term
+
+(** {2 V-C gap-closure value probes (WO-VC, gap-closure-2026-10-03)} *)
+
+val vc_side_is_wrapped : int -> bool
+val vc_txout_fields_of_element :
+  side:int ->
+  prefix:string ->
+  Cps_ast.var -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val vc_value_bounds_for :
+  int ->
+  (string * Cabol_common.Ast.loc *
+   Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  (int * int) option
+val vc_asset_delta :
+  prefix:string ->
+  value_bounds:(int * int) option ->
+  policy_ref:Cps_ast.term ->
+  name_ref:Cps_ast.term -> Cps_ast.var -> Cps_ast.term
+val vc_lovelace_delta :
+  prefix:string -> ada_data_var:Cps_ast.var -> Cps_ast.var -> Cps_ast.term
+val vc_bounded_side_fold :
+  Transform_context.context ->
+  prefix:string ->
+  txinfo_field:int ->
+  side:int ->
+  delta:(Cps_ast.var -> Cps_ast.term) -> int -> Cps_ast.term
+val vc_side_fold :
+  Transform_context.context ->
+  prefix:string ->
+  txinfo_field:int ->
+  side:int ->
+  delta:(Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
+val vc_side_fold_bounded_aware :
+  Transform_context.context ->
+  prefix:string ->
+  txinfo_field:int ->
+  side:int ->
+  delta:(Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
+val sum_output_value_of_asset_lookup :
+  Transform_context.context ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val sum_reference_input_value_of_asset_lookup :
+  Transform_context.context ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val sum_input_lovelace_lookup : Transform_context.context -> Cps_ast.term
+val sum_output_lovelace_lookup : Transform_context.context -> Cps_ast.term
+val vc_bounded_count_side_at_script_with_asset :
+  Transform_context.context ->
+  prefix:string ->
+  txinfo_field:int ->
+  side:int ->
+  hash_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> int -> Cps_ast.term
+val vc_count_side_at_script_with_asset :
+  Transform_context.context ->
+  prefix:string ->
+  txinfo_field:int ->
+  side:int ->
+  hash_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val count_outputs_at_script_with_asset_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val count_inputs_at_script_with_asset_lookup :
+  Transform_context.context ->
+  hash_data_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val vc_bounded_count_value_assets :
+  prefix:string -> policy_limit:int -> token_limit:int -> Cps_ast.var -> Cps_ast.term
+val vc_count_value_assets : prefix:string -> Cps_ast.var -> Cps_ast.term
+val vc_count_value_assets_bounded_aware :
+  prefix:string ->
+  value_map_bounds:(int * int) option -> pairs_var:Cps_ast.var -> Cps_ast.term
+val count_output_assets_lookup : Transform_context.context -> int -> Cps_ast.term
+val count_input_assets_lookup : Transform_context.context -> int -> Cps_ast.term
+val count_mint_assets_lookup : Transform_context.context -> Cps_ast.term
+val vc_nth_side_asset_lookup :
+  Transform_context.context ->
+  prefix:string ->
+  txinfo_field:int ->
+  side:int ->
+  index_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> error_msg:string -> Cps_ast.term
+val nth_input_asset_lookup :
+  Transform_context.context ->
+  index_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val nth_output_asset_lookup :
+  Transform_context.context ->
+  index_term:Cps_ast.term ->
+  policy_data_term:Cps_ast.term ->
+  name_data_term:Cps_ast.term -> Cps_ast.term
+val sum_reference_input_lovelace_lookup :
+  Transform_context.context -> Cps_ast.term
+
+(** {2 I-C gap-closure own-script identity (WO-I-C, gap-closure-2026-10-03)}
+
+    The running validator's own Plutus credential, always derived
+    from the transaction context — never from a source literal. *)
+
+val own_spending_credential_lookup :
+  Transform_context.context ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val own_script_credential_lookup :
+  Transform_context.context ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val own_script_hash_data_lookup :
+  Transform_context.context ->
+  prefix:string ->
+  (Cps_ast.term -> Cps_ast.term) -> Cps_ast.term
+
+val own_script_hash_bytes_lookup :
+  Transform_context.context ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val script_credential_hash_payload :
+  prefix:string ->
+  Cps_ast.var -> (Cps_ast.term -> Cps_ast.term) -> Cps_ast.term
+
+val script_credentials_equal_lookup :
+  cred_a_term:Cps_ast.term ->
+  cred_b_term:Cps_ast.term -> Cps_ast.term

@@ -240,7 +240,8 @@ let redeemer_row (analysis : Cardano_relations.t) tag span =
 
 let expected_goal index source_index goal_span predicate row_id proof =
   { Reference_types.scheduled_index = index; source_index; goal_span; predicate; row_id;
-    proof; count_observation = None; comparison_observation = None }
+    proof; count_observation = None; comparison_observation = None;
+    arithmetic_observation = None }
 
 let final_association ~analysis ~reference ~(rule : Planner.rule_plan) ~tag
     ~tag_predicate ~fact_span span =

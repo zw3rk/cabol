@@ -248,7 +248,21 @@ let resolve_expr nominal_declarations scope = function
       ({ term = P.Lovelace_literal (value, span); typ = P.Scalar P.Lovelace }, [])
   | S.Posix_time_literal { value; span } ->
       ({ term = P.Posix_time_literal (value, span); typ = P.Scalar P.PosixTime }, [])
-  | S.String_literal { span; _ } | S.Datum_field_ref { span; _ } ->
+  | S.String_literal { span; _ }
+  | S.Datum_field_ref { span; _ }
+  (* R-P redeemer reads are canonical-v2 operands; this resolver serves the
+     script-record surface, where they have no meaning — same fallback as
+     the other non-expression shapes. *)
+  | S.Redeemer_int_field { span; _ }
+  | S.Redeemer_bytes_field { span; _ }
+  | S.Redeemer_tag { span; _ }
+  (* I-P own-credential reads are canonical-v2 operands too (same
+     script-record posture as the R-P reads). *)
+  | S.Own_hash_ref { span; _ } ->
+      (fallback_expr span, [])
+  (* M-P arithmetic is likewise a canonical-v2 operand form only; the
+     script-record surface never constructs it. *)
+  | S.Arith { span; _ } ->
       (fallback_expr span, [])
   | S.Identifier identifier -> (
       match find_binding identifier.S.spelling scope with
@@ -1266,6 +1280,27 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     if pkh_hex_shaped value then refuse_hex_shaped_pkh span value
     else P.Bytes_lit (value, span)
   in
+  (* R-P (2026-10-03): typed Constr redeemer reads. The accessor names its
+     context binding like any other dotted path, and carries its own field
+     index, so both are validated here — a wrong context spelling and a
+     negative or out-of-range index are located diagnostics on the read
+     itself. The read is a plain operand: it is valid exactly where its
+     type fits, and each resolver refuses the wrong-typed accessors with
+     the slot rule spelled out. *)
+  let redeemer_field_index index_span index =
+    if Z.sign index < 0 then (
+      add "PASC-P5-E025" index_span
+        (Printf.sprintf "redeemer field index must be non-negative, got %s"
+           (Z.to_string index));
+      None)
+    else if not (Z.fits_int index) then (
+      add "PASC-P5-E025" index_span
+        (Printf.sprintf
+           "redeemer field index is outside the finite backend integer \
+            range: %s" (Z.to_string index));
+      None)
+    else Some (Z.to_int index)
+  in
   let expect_bytes_operand expr =
     let use_span = S.span_of_expr expr in
     match expr with
@@ -1309,17 +1344,52 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                 P.Bytes_lit ("<invalid>", ident.S.span)
             | None, None ->
                 teaching_or_hex_shaped_pkh ident.S.span ident.S.spelling))
+    | S.Redeemer_bytes_field { context; index; index_span; _ } ->
+        ignore (expect_context context);
+        let index = match redeemer_field_index index_span index with
+          | Some index -> index
+          | None -> 0 in
+        P.Bytes_redeemer_field { index; index_span }
+    (* I-P lane (gap-closure 2026-10-03): [Ctx.OwnHash] — the running
+       script's own credential payload as a bytes operand. The dotted path
+       names its context binding like every other context read, so a wrong
+       context spelling is a located diagnostic on the read. *)
+    | S.Own_hash_ref { context; _ } ->
+        ignore (expect_context context);
+        P.Bytes_own_hash (S.span_of_expr expr)
+    | S.Redeemer_int_field { span = read_span; _ } ->
+        add "PASC-P5-E005" read_span
+          "Context.Redeemer.IntField(n) reads an Integer — bytes slots take \
+           a signer literal/const, Datum.<field>, or \
+           Context.Redeemer.BytesField(n)";
+        P.Bytes_lit ("<invalid>", read_span)
+    | S.Redeemer_tag { span = read_span; _ } ->
+        add "PASC-P5-E005" read_span
+          "Context.Redeemer.Tag reads an Integer — bytes slots take a \
+           signer literal/const, Datum.<field>, or \
+           Context.Redeemer.BytesField(n)";
+        P.Bytes_lit ("<invalid>", read_span)
     | _ ->
         add "PASC-P5-E005" use_span
           "expected a PaymentKeyHash element or Datum.<field>";
         P.Bytes_lit ("<invalid>", use_span)
   in
-  let expect_int_operand expr =
+  let rec expect_int_operand expr =
     let named =
       match expr with
       | S.Payment_key_hash_literal { value; span } -> Some (value, span)
       | S.Identifier ident -> Some (ident.S.spelling, ident.S.span)
       | _ -> None
+    in
+    let refuse_literal_zero_divisor rhs rhs_term =
+      match rhs_term with
+      | P.Int_lit b when Z.equal b Z.zero ->
+          add "PASC-P5-E026" (S.span_of_expr rhs)
+            "literal zero divisor: division and modulo by 0 always reject at \
+             run time — this static use is refused here, located, instead of \
+             compiling a program that can only fail";
+          true
+      | _ -> false
     in
     match expr, named with
     | S.Integer_literal { value; _ }, _ -> P.Int_lit value
@@ -1339,6 +1409,55 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                        or Lovelace"
                       field.S.spelling (v2_type_name declared.S.typ));
                  P.Int_datum field.S.spelling))
+    | S.Redeemer_int_field { context; index; index_span; _ }, _ ->
+        ignore (expect_context context);
+        let index = match redeemer_field_index index_span index with
+          | Some index -> index
+          | None -> 0 in
+        P.Int_redeemer_field { index; index_span }
+    | S.Redeemer_tag { context; span }, _ ->
+        ignore (expect_context context);
+        P.Int_redeemer_tag span
+    | S.Redeemer_bytes_field { span = read_span; _ }, _ ->
+        add "PASC-P5-E005" read_span
+          "Context.Redeemer.BytesField(n) reads bytes — integer slots take \
+           an integer literal/const, Datum.<field>, \
+           Context.Redeemer.IntField(n), or Context.Redeemer.Tag";
+        P.Int_lit Z.zero
+    (* M-P (gap-closure 2026-10-03): infix integer arithmetic. Literal-only
+       trees fold here with exact Z arithmetic — the truncating pair
+       (Z.div toward zero, Z.rem sign of the dividend), matching the UPLC
+       lowering (quotientInteger / remainderInteger, the backend DEF-A-01
+       law). A literal zero divisor refuses at check time (PASC-P5-E026);
+       dynamic trees carry [P.Int_arith] to the lowering routes. *)
+    | S.Arith { op; lhs; rhs; span }, _ -> (
+        let lhs_term = expect_int_operand lhs in
+        let rhs_term = expect_int_operand rhs in
+        let pascore_op =
+          match op with
+          | S.Mul -> P.AMul
+          | S.Div -> P.ADiv
+          | S.Mod -> P.AMod
+        in
+        match lhs_term, rhs_term with
+        | P.Int_lit a, P.Int_lit b ->
+            let folded =
+              match op with
+              | S.Mul -> P.Int_lit (Z.mul a b)
+              | S.Div ->
+                  if refuse_literal_zero_divisor rhs rhs_term then
+                    P.Int_lit Z.zero
+                  else P.Int_lit (Z.div a b)
+              | S.Mod ->
+                  if refuse_literal_zero_divisor rhs rhs_term then
+                    P.Int_lit Z.zero
+                  else P.Int_lit (Z.rem a b)
+            in
+            folded
+        | _ ->
+            if op <> S.Mul then
+              ignore (refuse_literal_zero_divisor rhs rhs_term);
+            P.Int_arith { op = pascore_op; lhs = lhs_term; rhs = rhs_term; span })
     | _, Some (name, span) -> (
         match find_int_constant name with
         | Some (_, value, _) -> P.Int_lit value
@@ -1363,9 +1482,140 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     | S.Datum_field_ref { field; _ } ->
         ignore (find_record_field field);
         P.Bytes_datum field.S.spelling
+    | S.Own_hash_ref { span = read_span; _ } ->
+        add "PASC-P5-E005" read_span
+          "Ctx.OwnHash names the running script's own credential, not a \
+           Sha256 digest — the digest operand is the expected hash bytes";
+        P.Bytes_lit ("", read_span)
+    | S.Redeemer_bytes_field { span = read_span; _ }
+    | S.Redeemer_int_field { span = read_span; _ }
+    | S.Redeemer_tag { span = read_span; _ } ->
+        add "PASC-P5-E010" read_span
+          "a Sha256 digest operand names the expected digest (literal or \
+           Datum.<field>) — the preimage hashed is the redeemer itself, so \
+           a Context.Redeemer read cannot be a digest";
+        P.Bytes_lit ("", read_span)
     | _ ->
         add "PASC-P5-E010" use_span
           "expected a sha256 digest literal or Datum.<field>";
+        P.Bytes_lit ("", use_span)
+  in
+  (* VP lane (gap-closure 2026-10-03): currency-symbol / token-name bytes.
+     Quoted literals must be even-length lowercase/uppercase hex, at most
+     32 bytes (the ledger's policy-id / token-name cap); the empty string
+     is the empty byte string (the Ada pair is spelled ("", "")). Bare
+     identifiers stay teaching raw-byte spellings (as with SignedBy) but a
+     hex-shaped identifier refuses — baking hex text as UTF-8 bytes is the
+     silent-bug class the PAS-08 law refuses for key hashes. *)
+  let decode_asset_bytes ~label span value =
+    let len = String.length value in
+    let fail message =
+      add "PASC-P5-E005" span
+        (Printf.sprintf "%s: %s" label message);
+      None
+    in
+    if len land 1 = 1 then
+      fail (Printf.sprintf "quoted %s must be even-length hex" label)
+    else if len > 64 then
+      fail
+        (Printf.sprintf
+           "quoted %s exceeds the 32-byte ledger cap (64 hex characters)"
+           label)
+    else if
+      not
+        (String.for_all
+           (function '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true | _ -> false)
+           value)
+    then fail (Printf.sprintf "quoted %s must be hexadecimal" label)
+    else
+      let decoded = Bytes.create (len / 2) in
+      let digit c =
+        match c with
+        | '0' .. '9' -> Char.code c - Char.code '0'
+        | 'a' .. 'f' -> Char.code c - Char.code 'a' + 10
+        | _ -> Char.code c - Char.code 'A' + 10
+      in
+      String.iteri
+        (fun i c ->
+          if i land 1 = 0 then
+            Bytes.set decoded (i / 2)
+              (Char.chr ((digit c * 16) + digit value.[i + 1])))
+        value;
+      Some (Bytes.to_string decoded)
+  in
+  let refuse_hex_shaped_asset ~label span value =
+    add "PASC-P5-E005" span
+      (Printf.sprintf
+         "undeclared hexadecimal %s identifier %S must be a quoted hex \
+          literal or a declared constant (unquoted hex must not become a \
+          UTF-8 teaching atom)"
+         label value)
+  in
+  let expect_asset_bytes_operand ~label expr =
+    let use_span = S.span_of_expr expr in
+    match expr with
+    | S.String_literal { value; span } -> (
+        match decode_asset_bytes ~label span value with
+        | Some decoded -> P.Bytes_lit (decoded, span)
+        | None -> P.Bytes_lit ("", span))
+    | S.Payment_key_hash_literal { value; span } -> (
+        match find_pkh_constant value with
+        | Some constant -> P.Bytes_lit (constant.P.value, span)
+        | None ->
+            if is_hex_alphabet value && String.length value land 1 = 0 then
+              refuse_hex_shaped_asset ~label span value
+            else
+              (match find_int_constant value, find_constant value with
+               | Some _, _ | _, Some _ ->
+                   add "PASC-P5-E005" span
+                     (Printf.sprintf
+                        "expected a %s quoted hex literal, Datum.<field>, or \
+                         declared constant" label)
+               | None, None -> ());
+            P.Bytes_lit (value, span))
+    | S.Identifier ident -> (
+        match find_pkh_constant ident.S.spelling with
+        | Some constant -> P.Bytes_lit (constant.P.value, ident.S.span)
+        | None ->
+            if is_hex_alphabet ident.S.spelling
+               && String.length ident.S.spelling land 1 = 0 then
+              refuse_hex_shaped_asset ~label ident.S.span ident.S.spelling
+            else
+              (match
+                 ( find_int_constant ident.S.spelling,
+                   find_constant ident.S.spelling )
+               with
+               | Some _, _ | _, Some _ ->
+                   add "PASC-P5-E005" ident.S.span
+                     (Printf.sprintf
+                        "expected a %s quoted hex literal, Datum.<field>, or \
+                         declared constant" label)
+               | None, None -> ());
+            P.Bytes_lit (ident.S.spelling, ident.S.span))
+    | S.Datum_field_ref { field; _ } -> (
+        match find_record_field field with
+        | None -> P.Bytes_datum field.S.spelling
+        | Some declared -> (
+            match declared.S.typ with
+            | S.Scalar S.PaymentKeyHash -> P.Bytes_datum field.S.spelling
+            | _ ->
+                add "PASC-P5-E005" field.S.span
+                  (Printf.sprintf
+                     "datum field %S has type %s, expected PaymentKeyHash \
+                      (the only evidenced byte field type on this surface)"
+                     field.S.spelling (v2_type_name declared.S.typ));
+                P.Bytes_datum field.S.spelling))
+    (* I-P lane (gap-closure 2026-10-03): [Ctx.OwnHash] as an asset-bytes
+       operand — the role-token spelling (a mint/policy key equal to the
+       running script's own credential). *)
+    | S.Own_hash_ref { context; _ } ->
+        ignore (expect_context context);
+        P.Bytes_own_hash (S.span_of_expr expr)
+    | _ ->
+        add "PASC-P5-E005" use_span
+          (Printf.sprintf
+             "expected a %s quoted hex literal, Datum.<field>, or declared \
+              constant" label);
         P.Bytes_lit ("", use_span)
   in
   let validate_finite code label span value =
@@ -1377,6 +1627,23 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         validate_finite code label span value;
         if Z.sign value < 0 then add code span (label ^ " must be non-negative")
     | P.Int_datum _ -> ()
+    (* R-P redeemer reads carry no literal to range-check here; the index
+       was validated at resolution time (PASC-P5-E025) and the value is
+       decoded (fail-closed) at run time. *)
+    | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
+    (* M-P: a dynamic arithmetic tree carries no single literal; its
+       literal leaves are finite-range-checked, while the non-negative law
+       stays a use-site law — a computed bound is checked live by the
+       leg's [guard_non_negative] at run time. *)
+    | P.Int_arith { lhs; rhs; _ } ->
+        let rec leaf = function
+          | P.Int_lit value -> validate_finite code label span value
+          | P.Int_datum _ -> ()
+          | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
+          | P.Int_arith { lhs; rhs; _ } -> leaf lhs; leaf rhs
+        in
+        leaf lhs;
+        leaf rhs
   in
   let resolve_requirement = function
     | S.V2_signed_by { context; signer; span; _ } ->
@@ -1395,6 +1662,22 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           (S.span_of_expr deadline) deadline_value;
         P.V2_validity_starts_after
           { context = expect_context context; deadline = deadline_value; span }
+    (* T-P lane (gap-closure 2026-10-03): upper-bound fences resolve their
+       bound exactly like the Starts* deadline (integer literal/const,
+       Datum.<field> typed Integer/PosixTime/Lovelace); the negative-literal
+       law is the family's (PASC-P5-E009, "must be non-negative"). *)
+    | S.V2_validity_ends_before { context; bound; span; _ } ->
+        let bound_value = expect_int_operand bound in
+        validate_int_operand "PASC-P5-E009" "bound" (S.span_of_expr bound)
+          bound_value;
+        P.V2_validity_ends_before
+          { context = expect_context context; bound = bound_value; span }
+    | S.V2_validity_ends_at_or_before { context; bound; span; _ } ->
+        let bound_value = expect_int_operand bound in
+        validate_int_operand "PASC-P5-E009" "bound" (S.span_of_expr bound)
+          bound_value;
+        P.V2_validity_ends_at_or_before
+          { context = expect_context context; bound = bound_value; span }
     | S.V2_validity_datum_deadline { context; span; _ } ->
         ignore (find_record_field { S.spelling = "deadline"; span });
         P.V2_validity_datum_deadline { context = expect_context context; span }
@@ -1479,6 +1762,62 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         P.V2_unique_count_at_least
           { context = expect_context context; set_value; runtime_bound; threshold;
             span; runtime_bound_span; threshold_span }
+    | S.V2_output_pays_asset_at_least
+        { context; party; symbol; token; quantity; span; _ } ->
+        let quantity_value = expect_int_operand quantity in
+        validate_int_operand "PASC-P5-E009" "asset quantity bound"
+          (S.span_of_expr quantity) quantity_value;
+        P.V2_output_pays_asset_at_least
+          { context = expect_context context;
+            party = expect_bytes_operand party;
+            symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
+            token = expect_asset_bytes_operand ~label:"token name" token;
+            quantity = quantity_value; span }
+    | S.V2_asset_paid_to_at_least
+        { context; party; symbol; token; bound; span; _ } ->
+        let bound_value = expect_int_operand bound in
+        validate_int_operand "PASC-P5-E009" "asset bound"
+          (S.span_of_expr bound) bound_value;
+        P.V2_asset_paid_to_at_least
+          { context = expect_context context;
+            party = expect_bytes_operand party;
+            symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
+            token = expect_asset_bytes_operand ~label:"token name" token;
+            bound = bound_value; span }
+    | S.V2_output_pays_lovelace_at_least { context; party; lovelace; span; _ } ->
+        let lovelace_value = expect_int_operand lovelace in
+        validate_int_operand "PASC-P5-E009" "lovelace bound"
+          (S.span_of_expr lovelace) lovelace_value;
+        P.V2_output_pays_lovelace_at_least
+          { context = expect_context context;
+            party = expect_bytes_operand party;
+            lovelace = lovelace_value; span }
+    | S.V2_mints_asset_at_least { context; symbol; token; bound; span; _ } ->
+        let bound_value = expect_int_operand bound in
+        validate_int_operand "PASC-P5-E009" "mint bound"
+          (S.span_of_expr bound) bound_value;
+        P.V2_mints_asset_at_least
+          { context = expect_context context;
+            symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
+            token = expect_asset_bytes_operand ~label:"token name" token;
+            bound = bound_value; span }
+    | S.V2_spends_asset_at_least { context; symbol; token; bound; span; _ } ->
+        let bound_value = expect_int_operand bound in
+        validate_int_operand "PASC-P5-E009" "input bound"
+          (S.span_of_expr bound) bound_value;
+        P.V2_spends_asset_at_least
+          { context = expect_context context;
+            symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
+            token = expect_asset_bytes_operand ~label:"token name" token;
+            bound = bound_value; span }
+    (* I-P lane (gap-closure 2026-10-03): own-credential equality. The
+       expected credential is an ordinary bytes operand (datum field /
+       const / quoted hex literal); the own side is derived from the
+       transaction context at run time. *)
+    | S.V2_own_hash_is { context; expected; span; _ } ->
+        P.V2_own_hash_is
+          { context = expect_context context;
+            expected = expect_bytes_operand expected; span }
   in
   let fallback_action =
     { P.id = -1; spelling = "<unknown-action>"; constructors = [];

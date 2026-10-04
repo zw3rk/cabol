@@ -1,0 +1,830 @@
+(* Karda checked value views — the route that lowers tx[`…] reads.
+
+   The locked surface's context access is the checked view
+   tx[`validity;`from]: backtick-keyed, checked at access, rejecting
+   malformed bounds. This route gives the same shape to TxInfo value reads
+   (the gap-closure WO-VK minimum set):
+
+     tx[`outputs;`lovelace_at("pkh56")]        Scalar Lovelace
+     tx[`outputs;`asset_at("pkh56";cs;tn)]     Scalar Integer
+     tx[`outputs;`asset(cs;tn)]                Scalar Integer (any output)
+     tx[`inputs;`lovelace_at("pkh56")]         Scalar Lovelace
+     tx[`inputs;`asset_at("pkh56";cs;tn)]      Scalar Integer
+     tx[`mint;`asset(cs;tn)]                   Scalar Integer
+     tx[`outputs;`count_at("pkh56")]           Scalar Integer
+     tx[`inputs;`count_at("pkh56")]            Scalar Integer
+
+   WO-I-K adds the running script's own identity as a context-derived
+   argument — the symbolic `script spelling, sanctioned in party slots
+   (outputs/inputs at MY script) and policy-id slots (my own policy's
+   token), never as a token name:
+
+     tx[`outputs;`lovelace_at(`script)]        Scalar Lovelace
+     tx[`outputs;`asset_at(`script;cs;tn)]     Scalar Integer
+     tx[`outputs;`asset(`script;tn)]           Scalar Integer (own policy)
+     tx[`mint;`asset(`script;tn)]              Scalar Integer
+     tx[`outputs;`count_at(`script)]           Scalar Integer
+     … and the same three party views over `inputs.
+
+   Own identity derivation (fail-closed): the ScriptContext's script info
+   (field 2) carries the running validator's identity. Spending
+   ScriptInfo = Constr 1 [TxOutRef; Maybe Datum]: the own TxOutRef is
+   resolved against TxInfo.inputs (a complete, no-cap walk comparing
+   TxOutRefs as Data), the resolved output's Address payment credential
+   must be the Script credential (Constr 1 [B hash]) — its payload IS the
+   running script's hash. Minting ScriptInfo = Constr 0 [CurrencySymbol]:
+   the currency symbol is the minting script's own hash. Any other
+   ScriptInfo shape, a pubkey credential at the own address, or an own
+   reference absent from the inputs is a CEK failure — malformed own
+   identity never degrades to a guess. Credential equality at a party is
+   TYPED (script-credential tag) and bytewise on the payload (Data
+   equality); literal hex parties keep their PubKey-credential reading.
+
+   A view is a READ, not a fold exposed to user code: the only attested
+   consumption is a require comparison against an integer literal (>=, or
+   the attested strict `>` of KRD-16), composed with `&` / `|`. Anything
+   else is a located KARD-E2704 refusal.
+
+   Lowering: the predicate tree fuses into one residual program of ledger
+   walks over the ScriptContext (Plutus V3 Data shapes, the same teaching
+   ABI the backend fragments walk). The walks are complete fix-point
+   traversals — the same no-numeric-cap law as signer membership (KRD-10);
+   nothing is truncated. Comparisons short-circuit like the substrate
+   fragments (`&` / `|` through letconts): a view walks only where the
+   boolean evaluation reaches it, and a REACHED view is then accessed
+   whole — malformed ledger structure fails at the CEK
+   (unMap/unConstr/unList on the wrong shape): fail-closed, mirroring the
+   validity view's rejection of malformed bounds on access. Absent assets
+   are quantity 0. The own hash is derived once per require and shared by
+   every own-view in the predicate; a predicate with no own-view never
+   derives it (view-free failure behavior is unchanged). *)
+
+module S = Syntax
+module T = Typed
+module I = Array_ir
+module C = Cabol_cps.Cps_ast
+module H = Cabol_cps.Transform_v3_helpers
+module Ctx = Cabol_cps.Transform_context
+module P = Cabol_common.Plutus_v3
+module Arts = Cabol_backend.Backend_artifacts
+module Compile = Cabol_backend.Compile
+module Backend_input = Cabol_backend.Backend_input
+module Backend_config = Cabol_backend.Backend_config
+module Cps_builder = Cabol_backend.Cps_builder
+
+let code_not_comparison = "KARD-E2704"
+let code_backend = "KARD-E2706"
+
+(** The linker name the V3 walkers read the TxInfo Data from
+    ({!H.find_txinfo_var} on the empty context), bound by {!bind_context}. *)
+let txinfo_var = "v3txInfo"
+
+type atom = {
+  view : T.resolved_view;
+  strict : bool;  (* false = >=, true = > *)
+  bound : Z.t;
+  view_span : S.span;
+}
+
+type predicate =
+  | Atom of atom
+  | And of predicate * predicate
+  | Or of predicate * predicate
+
+let make_error code span message = Error { T.code; span; message }
+
+let located_of_span ~(path : string) (span : S.span) : Cabol_common.Ast.loc =
+  { Cabol_common.Ast.filename = path;
+    line_start = span.start_pos.line;
+    line_end = span.end_pos.line;
+    col_start = span.start_pos.column - 1;
+    col_end = span.end_pos.column - 1 }
+
+(* ------------------------------------------------------------------ *)
+(* Route ownership                                                     *)
+(* ------------------------------------------------------------------ *)
+
+let rec expr_mentions_view (expression : S.expr S.located) =
+  match expression.S.node with
+  | S.Value_view _ -> true
+  | S.Array_literal values | S.Generic_each (_, values) ->
+      List.exists expr_mentions_view values
+  | S.Int_each value
+  | S.Credential_each value
+  | S.Lovelace_of value
+  | S.Sha256_of value
+  | S.Reduction (_, value)
+  | S.Scan value -> expr_mentions_view value
+  | S.Alignment { left; right; on; missing } ->
+      expr_mentions_view left || expr_mentions_view right
+      || expr_mentions_view on || expr_mentions_view missing
+  | S.Membership (l, r)
+  | S.Equality_each (l, r)
+  | S.Mask_where (l, r)
+  | S.Greater_equal (l, r)
+  | S.Greater_than (l, r)
+  | S.Boolean_and (l, r)
+  | S.Boolean_or (l, r) -> expr_mentions_view l || expr_mentions_view r
+  | S.Lookup (source, key, default) ->
+      expr_mentions_view source || expr_mentions_view key
+      || Option.fold ~none:false ~some:expr_mentions_view default
+  | S.String_literal _ | S.Integer_literal _ | S.Name _ | S.Projection _ ->
+      false
+
+(** The route owns programs that use the tx[...] view idiom — by mention,
+    not shape, so a malformed view reaches the view diagnostics instead of
+    a generic route-miss. *)
+let mentions (program : S.program) =
+  List.exists
+    (fun (statement : S.statement S.located) ->
+      match statement.S.node with
+      | S.Binding binding -> expr_mentions_view binding.value
+      | S.Require require -> expr_mentions_view require.predicate
+      | S.Purpose _ | S.Require_always_accept _ -> false)
+    program
+
+(* ------------------------------------------------------------------ *)
+(* Predicate fusion (over the Array IR, bindings resolved)             *)
+(* ------------------------------------------------------------------ *)
+
+let let_env (plan : I.plan) =
+  List.filter_map
+    (fun op ->
+      match I.node op with
+      | I.Let (name, body) -> Some (name, body)
+      | _ -> None)
+    (I.operations plan)
+
+let rec resolve env (op : I.operation) =
+  match I.node op with
+  | I.Reference name -> (
+      match List.assoc_opt name env with
+      | Some bound -> resolve env bound
+      | None -> op)
+  | _ -> op
+
+let integer_literal (op : I.operation) =
+  match I.node op with
+  | I.Constant checked -> (
+      match checked.T.form with
+      | T.Checked_integer_literal n when Z.fits_int n ->
+          Some (n, checked.T.source.S.span)
+      | _ -> None)
+  | _ -> None
+
+let rec fuse env (op : I.operation) : (predicate, T.error) result =
+  match I.node (resolve env op) with
+  | I.Boolean_and (left, right) ->
+      (match fuse env left, fuse env right with
+       | Ok a, Ok b -> Ok (And (a, b))
+       | Error e, _ | _, Error e -> Error e)
+  | I.Boolean_or (left, right) ->
+      (match fuse env left, fuse env right with
+       | Ok a, Ok b -> Ok (Or (a, b))
+       | Error e, _ | _, Error e -> Error e)
+  | I.Greater_equal (l, r) -> view_atom env op l r false
+  | I.Greater_than (l, r) -> view_atom env op l r true
+  | _ ->
+      make_error code_not_comparison (I.span op)
+        "a tx[...] view is a read: consume it in require as `tx[...] >= literal` (or the attested strict `>`, composed with `&` / `|`); this predicate is not a view comparison"
+
+and view_atom env op l r strict =
+  let l = resolve env l and r = resolve env r in
+  match I.node l, I.node r with
+  | I.Value_view view, I.Constant _ -> (
+      match integer_literal r with
+      | Some (bound, _bound_span) ->
+          Ok (Atom { view; strict; bound; view_span = I.span l })
+      | None ->
+          make_error code_not_comparison (I.span r)
+            "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
+  | I.Value_view _, _ | _, I.Value_view _ ->
+      make_error code_not_comparison (I.span op)
+        "a tx[...] view comparison is `tx[...] >= literal` (view on the left, integer literal on the right)"
+  | _ ->
+      make_error code_not_comparison (I.span op)
+        "this comparison has no tx[...] view; the value-view route only lowers view comparisons"
+
+let fuse_plan (plan : I.plan) : (predicate * string * S.span, T.error) result
+    =
+  let env = let_env plan in
+  match I.node (I.root plan) with
+  | I.Require (message, predicate) -> (
+      match fuse env predicate with
+      | Error _ as e -> e
+      | Ok pred -> Ok (pred, message, I.span (I.root plan)))
+  | _ ->
+      make_error "KARD-E2621" (I.span (I.root plan))
+        "value-view fusion requires a Require root"
+
+(* ------------------------------------------------------------------ *)
+(* CPS: ledger walks                                                   *)
+(* ------------------------------------------------------------------ *)
+
+(** Bind [bytes] as a Data bytestring ([B bytes]) and run [body] on the
+    Data variable. *)
+let with_data (bytes : Bytes.t) (body : C.var -> C.term) : C.term =
+  let data_var = H.fresh_var "vv_data_b" in
+  H.bind_primop C.PBData [ C.TValue (C.VByteString bytes) ] data_var
+    (body data_var)
+
+(** Continue the walker on the list tail with the new accumulator. *)
+let walk_tail ~(self : C.var) ~(lst : C.var) ~(new_acc : C.var) : C.term =
+  let tail = H.fresh_var "vv_tail" in
+  H.bind_primop C.PTailList [ C.TVar lst ] tail
+    (C.TApp (C.TVar self, [ C.TVar tail; C.TVar new_acc ]))
+
+(** Fields of the TxOut a list element carries: outputs are TxOut Constr
+    rows directly; inputs are TxInInfo Constr [ref; resolved], resolved at
+    field 1 (the real ledger shape, S1). *)
+let txout_flds_of_head ~prefix ~is_input ~(head : C.var)
+    ~(continue : C.var -> C.term) : C.term =
+  if is_input then
+    let in_flds = H.fresh_var (prefix ^ "_inflds") in
+    let txout_d = H.fresh_var (prefix ^ "_txout_d") in
+    let out_flds = H.fresh_var (prefix ^ "_oflds") in
+    H.unpack_constr_fields head in_flds
+      (H.access_field_at in_flds 1 txout_d
+         (H.unpack_constr_fields txout_d out_flds (continue out_flds)))
+  else
+    let out_flds = H.fresh_var (prefix ^ "_oflds") in
+    H.unpack_constr_fields head out_flds (continue out_flds)
+
+(** A party to match output addresses against: the payment-credential
+    constructor tag to require (0 = PubKey for literal hex parties, 1 =
+    Script for the running script's own credential) and the payload Data
+    term to compare bytewise. *)
+type party_match = { cred_tag : int; payload_ref : C.term }
+
+(** [true] when a TxOut's payment credential is the [cred_tag] credential
+    carrying [payload_ref] (Data): Address = Constr [cred; stake],
+    PubKey cred = tag 0, Script cred = tag 1, hash in the credential's
+    first field.  Credential equality is typed (constructor tag) and
+    bytewise on the payload (Data equality). *)
+let when_at_party ~(out_flds : C.var) ~(party : party_match)
+    ~(if_match : C.term) ~(if_no : C.term) : C.term =
+  let addr_d = H.fresh_var "vv_addr_d" in
+  let addr_flds = H.fresh_var "vv_addr_flds" in
+  let cred_d = H.fresh_var "vv_cred_d" in
+  let cred_pair = H.fresh_var "vv_cred_pair" in
+  let cred_tag = H.fresh_var "vv_cred_tag" in
+  let is_match_tag = H.fresh_var "vv_is_pk" in
+  let k_tag = H.fresh_cont "vv_k_tag" in
+  let cred_flds = H.fresh_var "vv_cred_flds" in
+  let actual_payload = H.fresh_var "vv_actual_pkh" in
+  let matched = H.fresh_var "vv_pkh_eq" in
+  let k_eq = H.fresh_cont "vv_k_eq" in
+  (* hash equality of the credential's first field *)
+  let hash_equal =
+    C.TLetCont (k_eq, [ matched ],
+      C.TIf (C.TVar matched, if_match, if_no),
+      C.TPrimApp (C.PEqualsData, [ C.TVar actual_payload; party.payload_ref ], k_eq))
+  in
+  let hash_of_cred =
+    H.bind_primop C.PHeadList [ C.TVar cred_flds ] actual_payload hash_equal
+  in
+  let match_branch =
+    H.bind_primop C.PSndPair [ C.TVar cred_pair ] cred_flds hash_of_cred
+  in
+  let tag_test =
+    C.TPrimApp
+      ( C.PEq,
+        [ C.TVar cred_tag; C.TValue (C.VInt party.cred_tag) ],
+        k_tag )
+  in
+  let cred_dispatch =
+    C.TLetCont (k_tag, [ is_match_tag ],
+      C.TIf (C.TVar is_match_tag, match_branch, if_no),
+      tag_test)
+  in
+  let cred_fields =
+    H.bind_primop C.PFstPair [ C.TVar cred_pair ] cred_tag cred_dispatch
+  in
+  let unpack_cred =
+    H.bind_primop C.PUnConstrData [ C.TVar cred_d ] cred_pair cred_fields
+  in
+  let cred_of_addr = H.access_field_at addr_flds 0 cred_d unpack_cred in
+  let addr_fields = H.unpack_constr_fields addr_d addr_flds cred_of_addr in
+  H.access_field_at out_flds P.TxOut.address addr_d addr_fields
+
+(** Sum one asset (or ADA, with the ("", "") refs) over the outputs/
+    resolved inputs carried by a [party] address.  Mirrors the substrate
+    walk shape: the per-element delta is computed as a value (0 or the
+    read amount) and the recursion happens once, outside the branch. *)
+let sum_at_party_step ~is_input ~(party : party_match) ~(policy_ref : C.term)
+    ~(name_ref : C.term) ~(head : C.var) ~(acc : C.var) ~(self : C.var)
+    ~(lst : C.var) : C.term =
+  let value_d = H.fresh_var "vv_sum_value" in
+  let outer_pairs = H.fresh_var "vv_sum_outer" in
+  let amt = H.fresh_var "vv_sum_amt" in
+  let delta = H.fresh_var "vv_sum_delta" in
+  let new_acc = H.fresh_var "vv_sum_acc1" in
+  let k_add = H.fresh_cont "vv_sum_k_add" in
+  let recurse = walk_tail ~self ~lst ~new_acc in
+  let read_amount out_flds =
+    H.access_field_at out_flds P.TxOut.value value_d
+      (H.bind_primop C.PUnMapData [ C.TVar value_d ] outer_pairs
+         (C.TLet
+            ( amt,
+              H.value_of_asset_lookup ~policy_data_term:policy_ref
+                ~name_data_term:name_ref (C.TVar outer_pairs),
+              C.TVar amt )))
+  in
+  let delta_term =
+    txout_flds_of_head ~prefix:"vv_sum" ~is_input ~head
+      ~continue:(fun out_flds ->
+        when_at_party ~out_flds ~party ~if_match:(read_amount out_flds)
+          ~if_no:(C.TValue (C.VInt 0)))
+  in
+  C.TLet (delta, delta_term,
+    C.TLetCont (k_add, [ new_acc ], recurse,
+      C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar delta ], k_add)))
+
+(** Count the outputs/inputs carried by a [party] address. *)
+let count_at_party_step ~is_input ~(party : party_match) ~(head : C.var)
+    ~(acc : C.var) ~(self : C.var) ~(lst : C.var) : C.term =
+  let delta = H.fresh_var "vv_cnt_delta" in
+  let new_acc = H.fresh_var "vv_cnt_acc1" in
+  let k_add = H.fresh_cont "vv_cnt_k_add" in
+  let recurse = walk_tail ~self ~lst ~new_acc in
+  let delta_term =
+    txout_flds_of_head ~prefix:"vv_cnt" ~is_input ~head
+      ~continue:(fun out_flds ->
+        when_at_party ~out_flds ~party ~if_match:(C.TValue (C.VInt 1))
+          ~if_no:(C.TValue (C.VInt 0)))
+  in
+  C.TLet (delta, delta_term,
+    C.TLetCont (k_add, [ new_acc ], recurse,
+      C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar delta ], k_add)))
+
+(** Sum one asset across every output, no address filter. *)
+let anywhere_asset_step ~(policy_ref : C.term) ~(name_ref : C.term)
+    ~(head : C.var) ~(acc : C.var) ~(self : C.var) ~(lst : C.var) : C.term =
+  let out_flds = H.fresh_var "vv_any_oflds" in
+  let value_d = H.fresh_var "vv_any_value" in
+  let outer_pairs = H.fresh_var "vv_any_outer" in
+  let amt = H.fresh_var "vv_any_amt" in
+  let new_acc = H.fresh_var "vv_any_acc1" in
+  let k_add = H.fresh_cont "vv_any_k_add" in
+  let recurse = walk_tail ~self ~lst ~new_acc in
+  H.unpack_constr_fields head out_flds
+    (H.access_field_at out_flds P.TxOut.value value_d
+       (H.bind_primop C.PUnMapData [ C.TVar value_d ] outer_pairs
+          (C.TLet
+             ( amt,
+               H.value_of_asset_lookup ~policy_data_term:policy_ref
+                 ~name_data_term:name_ref (C.TVar outer_pairs),
+               C.TLetCont (k_add, [ new_acc ], recurse,
+                 C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar amt ], k_add)) ))))
+
+(** Fold TxInfo list field [field_idx] with a fix walker from accumulator
+    zero — a complete traversal, no numeric cap (KRD-10's law).  The
+    walker is [fix (\self.\lst.\acc. …)] applied to [lst; 0], the same
+    shape the substrate's value walks use. *)
+let fold_list ~prefix ~field_idx
+    ~(step : head:C.var -> acc:C.var -> self:C.var -> lst:C.var -> C.term) :
+    C.term =
+  let field_d = H.fresh_var (prefix ^ "_fld_d") in
+  let lst = H.fresh_var (prefix ^ "_lst") in
+  let acc = H.fresh_var (prefix ^ "_acc") in
+  let self = H.fresh_var (prefix ^ "_self") in
+  let walker = H.fresh_var (prefix ^ "_walker") in
+  let head = H.fresh_var (prefix ^ "_head") in
+  let is_empty = H.fresh_var (prefix ^ "_empty") in
+  let k_empty = H.fresh_cont (prefix ^ "_k_empty") in
+  let body =
+    let head_inspection = step ~head ~acc ~self ~lst in
+    C.TLetCont (k_empty, [ is_empty ],
+      C.TIf (C.TVar is_empty, C.TVar acc,
+        H.bind_primop C.PHeadList [ C.TVar lst ] head head_inspection),
+      C.TPrimApp (C.PNullList, [ C.TVar lst ], k_empty))
+  in
+  let fix =
+    C.TApp (C.TValue (C.VBuiltin "fix"),
+      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+          [ C.TVar self;
+            C.TApp (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar lst;
+                C.TApp (C.TValue (C.VBuiltin "lambda"),
+                  [ C.TVar acc; body ]) ]) ]) ])
+  in
+  H.extract_txinfo_field txinfo_var field_idx field_d
+    (H.bind_primop C.PUnListData [ C.TVar field_d ] lst
+       (C.TLet (walker, fix,
+          C.TApp (C.TVar walker, [ C.TVar lst; C.TValue (C.VInt 0) ]))))
+
+let side_field_idx = function
+  | T.View_outputs -> P.TxInfo.outputs
+  | T.View_inputs -> P.TxInfo.inputs
+
+(* ------------------------------------------------------------------ *)
+(* CPS: the running script's own identity (WO-I-K)                     *)
+(* ------------------------------------------------------------------ *)
+
+(** Derive the running script's own credential payload from the script
+    info and continue [found] with it (a Data bytestring).  Spending
+    ScriptInfo = Constr 1 [TxOutRef; Maybe Datum]: the own TxOutRef is
+    resolved against TxInfo.inputs — a complete, no-cap walk comparing
+    TxOutRefs as Data (bytewise tx id, integer index) — and the resolved
+    output's payment credential must be the Script credential (Constr 1
+    [B hash]); its payload is the running script's hash.  Minting
+    ScriptInfo = Constr 0 [CurrencySymbol]: the currency symbol is the
+    minting script's own hash.  Any other ScriptInfo shape, a PubKey
+    credential at the own address, or an own reference absent from the
+    inputs is a located-shaped CEK failure: malformed own identity is
+    fail-closed, never a guess. *)
+let rec derive_own_credential ~(txinfo : C.var) ~(scriptinfo : C.var)
+    ~(found : C.var -> C.term) : C.term =
+  let si_pair = H.fresh_var "ik_si_pair" in
+  let si_tag = H.fresh_var "ik_si_tag" in
+  let si_fields = H.fresh_var "ik_si_flds" in
+  let is_spending = H.fresh_var "ik_is_spend" in
+  let is_minting = H.fresh_var "ik_is_mint" in
+  let k_found = H.fresh_cont "ik_k_found" in
+  (* Minting: the currency symbol at field 0 IS the script's own hash. *)
+  let own_policy = H.fresh_var "ik_own_policy" in
+  let minting_branch =
+    H.access_field_at si_fields P.ScriptInfo.Minting.currency_symbol_idx
+      own_policy
+      (C.TContApp (k_found, [ C.TVar own_policy ]))
+  in
+  let spending_branch =
+    let own_ref = H.fresh_var "ik_own_ref" in
+    H.access_field_at si_fields P.ScriptInfo.Spending.tx_out_ref_idx own_ref
+      (find_own_input ~txinfo ~own_ref
+         ~with_payload:(fun payload ->
+            C.TContApp (k_found, [ C.TVar payload ])))
+  in
+  (* k_found scopes the WHOLE dispatch: both branches converge on it. *)
+  let dispatch =
+    H.bind_primop
+      C.PEq
+      [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.spending_tag) ]
+      is_spending
+      (C.TIf (C.TVar is_spending, spending_branch,
+         H.bind_primop
+           C.PEq
+           [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.minting_tag) ]
+           is_minting
+           (C.TIf (C.TVar is_minting, minting_branch,
+              C.TError
+                "karda own-script identity: the ScriptInfo shape does not \
+                 carry a derivable own credential (spending and minting \
+                 do; this purpose does not)"))))
+  in
+  let bound = C.TLetCont (k_found, [ own_policy ], found own_policy, dispatch) in
+  let fields_dispatch = H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields bound in
+  let tag_of_pair = H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag fields_dispatch in
+  H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair tag_of_pair
+
+(* The spending branch's own-reference resolution: walk TxInfo.inputs
+    (complete, no cap — KRD-10's law) for the TxInInfo whose TxOutRef is
+    the script info's own reference (Data equality), then read the
+    resolved output's Address payment credential; it must be the Script
+    credential and its payload continues.  (A plain comment: a doc comment
+    here would terminate the let/and chain.) *)
+and find_own_input ~(txinfo : C.var) ~(own_ref : C.var)
+    ~(with_payload : C.var -> C.term) : C.term =
+  let field_d = H.fresh_var "ik_in_fld_d" in
+  let lst = H.fresh_var "ik_in_lst" in
+  let self = H.fresh_var "ik_in_self" in
+  let walker = H.fresh_var "ik_in_walker" in
+  let head = H.fresh_var "ik_in_head" in
+  let is_empty = H.fresh_var "ik_in_empty" in
+  let k_empty = H.fresh_cont "ik_in_k_empty" in
+  let body =
+    let in_flds = H.fresh_var "ik_in_flds" in
+    let in_ref = H.fresh_var "ik_in_ref" in
+    let matched = H.fresh_var "ik_in_match" in
+    let k_match = H.fresh_cont "ik_in_k_match" in
+    let txout_d = H.fresh_var "ik_txout_d" in
+    let out_flds = H.fresh_var "ik_oflds" in
+    let addr_d = H.fresh_var "ik_addr_d" in
+    let addr_flds = H.fresh_var "ik_aflds" in
+    let cred_d = H.fresh_var "ik_cred_d" in
+    let cred_pair = H.fresh_var "ik_cpair" in
+    let cred_tag = H.fresh_var "ik_ctag" in
+    let is_script = H.fresh_var "ik_is_script" in
+    let k_tag = H.fresh_cont "ik_k_tag" in
+    let cred_flds = H.fresh_var "ik_cflds" in
+    let payload = H.fresh_var "ik_payload" in
+    let tail = H.fresh_var "ik_in_tail" in
+    let script_payload =
+      H.bind_primop C.PSndPair [ C.TVar cred_pair ] cred_flds
+        (H.bind_primop C.PHeadList [ C.TVar cred_flds ] payload
+           (with_payload payload))
+    in
+    let tag_test =
+      C.TLetCont (k_tag, [ is_script ],
+        C.TIf
+          ( C.TVar is_script,
+            script_payload,
+            C.TError
+              "karda own-script identity: the spent output's payment \
+               credential is not a script credential" ),
+        C.TPrimApp
+          ( C.PEq,
+            [ C.TVar cred_tag; C.TValue (C.VInt 1) ],
+            k_tag ))
+    in
+    let cred_fields =
+      H.bind_primop C.PFstPair [ C.TVar cred_pair ] cred_tag tag_test
+    in
+    let unpack_cred =
+      H.bind_primop C.PUnConstrData [ C.TVar cred_d ] cred_pair cred_fields
+    in
+    let cred_of_addr = H.access_field_at addr_flds 0 cred_d unpack_cred in
+    let addr_fields = H.unpack_constr_fields addr_d addr_flds cred_of_addr in
+    let address_of_out = H.access_field_at out_flds P.TxOut.address addr_d addr_fields in
+    let on_match =
+      C.TIf (C.TVar matched,
+        (* the resolved TxOut: TxInInfo field 1 *)
+        H.access_field_at in_flds 1 txout_d
+          (H.unpack_constr_fields txout_d out_flds address_of_out),
+        H.bind_primop C.PTailList [ C.TVar lst ] tail
+          (C.TApp (C.TVar self, [ C.TVar tail ])))
+    in
+    let ref_match =
+      C.TLetCont (k_match, [ matched ], on_match,
+        C.TPrimApp
+          ( C.PEqualsData,
+            [ C.TVar in_ref; C.TVar own_ref ],
+            k_match ))
+    in
+    let ref_of_head =
+      H.unpack_constr_fields head in_flds
+        (H.access_field_at in_flds 0 in_ref ref_match)
+    in
+    C.TLetCont (k_empty, [ is_empty ],
+      C.TIf
+        ( C.TVar is_empty,
+          C.TError
+            "karda own-script identity: the spending ScriptInfo's own \
+             reference is not among the transaction inputs",
+          H.bind_primop C.PHeadList [ C.TVar lst ] head ref_of_head ),
+      C.TPrimApp (C.PNullList, [ C.TVar lst ], k_empty))
+  in
+  let fix =
+    C.TApp (C.TValue (C.VBuiltin "fix"),
+      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+          [ C.TVar self;
+            C.TApp (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar lst; body ]) ]) ])
+  in
+  H.extract_txinfo_field txinfo P.TxInfo.inputs field_d
+    (H.bind_primop C.PUnListData [ C.TVar field_d ] lst
+       (C.TLet (walker, fix, C.TApp (C.TVar walker, [ C.TVar lst ]))))
+
+(** [true] when a resolved view's identity arguments mention the running
+    script's own identity — the predicate then derives the own hash once
+    and shares it. *)
+let view_mentions_own (view : T.resolved_view) =
+  let party_is_own (party : T.view_party) = party.T.party = T.Own_script in
+  match view with
+  | T.View_lovelace_at (_, party) | T.View_count_at (_, party) ->
+      party_is_own party
+  | T.View_asset_at (_, party, cs, _) ->
+      party_is_own party || cs = T.Own_script
+  | T.View_asset_anywhere (cs, _) | T.View_mint_asset (cs, _) ->
+      cs = T.Own_script
+
+(** Bind an identity argument as a Data term and continue: quoted hex
+    lifts its decoded bytes; [Own_script] reuses the derived own-hash
+    variable (bound once per require — see [build_program]). *)
+let with_identity (own : C.var option) (source : T.identity_source)
+    (k : C.var -> C.term) : C.term =
+  match source with
+  | T.Fixed bytes -> with_data bytes k
+  | T.Own_script -> (
+      match own with
+      | Some own_var -> k own_var
+      | None ->
+          (* Unreachable: build_program derives the own hash whenever any
+             atom mentions it. *)
+          failwith "value_view: Own_script identity without the derived own hash")
+
+(** Bind the party's payload as a Data term and continue with the party
+    matcher: literal hex parties lift their decoded bytes (PBData) and
+    match the PubKey credential tag; the own script reuses the derived
+    own-hash variable and matches the Script credential tag — bytewise on
+    the payload either way. *)
+let with_party_data ~(own : C.var option) (party : T.view_party)
+    (k : party_match -> C.term) : C.term =
+  match party.T.party with
+  | T.Fixed bytes -> with_data bytes (fun payload -> k { cred_tag = 0; payload_ref = C.TVar payload })
+  | T.Own_script -> (
+      match own with
+      | Some own_var -> k { cred_tag = 1; payload_ref = C.TVar own_var }
+      | None ->
+          failwith "value_view: Own_script party without the derived own hash")
+
+(** The CPS term binding the view's integer quantity and continuing.
+    [own] is the derived own-hash variable when the predicate mentions an
+    own view ([None] otherwise — [Own_script] identities cannot occur). *)
+let view_amount ~(own : C.var option) (view : T.resolved_view)
+    ~(bind : C.var -> C.term) : C.term =
+  let amount binding =
+    let amt = H.fresh_var "vv_amount" in
+    C.TLet (amt, binding, bind amt)
+  in
+  let party_matcher = with_party_data ~own in
+  let policy_ref_of source k =
+    with_identity own source (fun policy -> k (C.TVar policy))
+  in
+  let party_sum ~side ~(party : T.view_party) ~(policy : T.identity_source)
+      ~(name_bytes : Bytes.t) =
+    with_data name_bytes (fun name ->
+      policy_ref_of policy (fun policy_ref ->
+        party_matcher party (fun match_party ->
+          match side, party.T.party with
+          | T.View_outputs, T.Fixed _ ->
+              (* Hex-party outputs keep the substrate lookup lowering (the
+                  exact residual shape WO-VK shipped; PubKey-tag match). *)
+              amount
+                (H.value_paid_to_pubkey_lookup Ctx.empty_context
+                   ~pkh_data_term:match_party.payload_ref
+                   ~policy_data_term:policy_ref
+                   ~name_data_term:(C.TVar name))
+          | _ ->
+              (* Own parties (either side) and inputs walk through the
+                 lane-owned walker so the own script's Script-credential
+                 tag is honored; the substrate outputs lookup matches
+                 PubKey credentials only. *)
+              amount
+                (fold_list
+                   ~prefix:(match side with
+                            | T.View_outputs -> "vv_osum"
+                            | T.View_inputs -> "vv_isum")
+                   ~field_idx:(side_field_idx side)
+                   ~step:(sum_at_party_step
+                             ~is_input:(side = T.View_inputs)
+                             ~party:match_party ~policy_ref
+                             ~name_ref:(C.TVar name))))))
+  in
+  match view with
+  | T.View_lovelace_at (side, party) ->
+      (* Lovelace is the ("", "") asset of every Value map (DEF-002). *)
+      party_sum ~side ~party ~policy:T.(Fixed Bytes.empty)
+        ~name_bytes:Bytes.empty
+  | T.View_asset_at (side, party, cs, tn) ->
+      party_sum ~side ~party ~policy:cs ~name_bytes:tn
+  | T.View_asset_anywhere (cs, tn) ->
+      with_data tn (fun name ->
+        policy_ref_of cs (fun policy_ref ->
+          amount
+            (fold_list ~prefix:"vv_any" ~field_idx:P.TxInfo.outputs
+               ~step:(anywhere_asset_step ~policy_ref ~name_ref:(C.TVar name)))))
+  | T.View_mint_asset (cs, tn) ->
+      with_data tn (fun name ->
+        policy_ref_of cs (fun policy_ref ->
+          amount
+            (H.mint_asset_value_lookup Ctx.empty_context
+               ~policy_data_term:policy_ref ~name_data_term:(C.TVar name))))
+  | T.View_count_at (side, party) ->
+      party_matcher party (fun match_party ->
+          amount
+            (fold_list ~prefix:"vv_cnt" ~field_idx:(side_field_idx side)
+               ~step:(count_at_party_step ~is_input:(side = T.View_inputs)
+                        ~party:match_party)))
+
+(* ------------------------------------------------------------------ *)
+(* CPS: predicate tree + program assembly                              *)
+(* ------------------------------------------------------------------ *)
+
+(** Validate the ScriptContext constr and bind its TxInfo field 0 as
+    {!txinfo_var} and its script-info field 2 (WO-I-K's own-identity
+    source) for [body]. Malformed context = located-shaped CEK failure. *)
+let bind_context ~(body : C.var -> C.var -> C.term) : C.term =
+  let pair = H.fresh_var "vv_sc_pair" in
+  let tag = H.fresh_var "vv_sc_tag" in
+  let tag_ok = H.fresh_var "vv_sc_tag_ok" in
+  let fields = H.fresh_var "vv_sc_fields" in
+  let scriptinfo = H.fresh_var "vv_sc_info" in
+  H.bind_primop C.PUnConstrData [ C.TVar "ctx" ] pair
+    (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+       (H.bind_primop
+          C.PEq
+          [ C.TVar tag; C.TValue (C.VInt P.ScriptContext.constr_tag) ]
+          tag_ok
+          (C.TIf (C.TVar tag_ok,
+             H.bind_primop C.PSndPair [ C.TVar pair ] fields
+               (H.access_field_at fields P.ScriptContext.script_info_idx
+                  scriptinfo
+                  (H.access_field_at fields P.ScriptContext.txinfo_idx
+                     txinfo_var (body txinfo_var scriptinfo))),
+             C.TError
+               "karda value view: the context is not a Plutus V3 \
+                ScriptContext"))))
+
+let build_program ~(path : string) ~(require_message : string)
+    ~(require_span : S.span) (pred : predicate) : C.term =
+  let locate span term =
+    C.TLocated (located_of_span ~path span, term)
+  in
+  let accept = C.THalt (C.TValue C.VUnit) in
+  let fail = C.TError require_message in
+  let k_out = H.fresh_cont "vv_k_out" in
+  let result_b = H.fresh_var "vv_result" in
+  let rec emit ~(own : C.var option) (pred : predicate)
+      ~(k_target : C.cont) : C.term =
+    match pred with
+    | Atom a ->
+        locate a.view_span
+          (view_amount ~own a.view ~bind:(fun amt ->
+               C.TPrimApp
+                 ( (if a.strict then C.PLt else C.PLte),
+                   [ C.TValue (C.VInt (Z.to_int a.bound)); C.TVar amt ],
+                   k_target )))
+    | And (left, right) ->
+        let left_b = H.fresh_var "vv_and_l" in
+        let k_left = H.fresh_cont "vv_k_and_l" in
+        C.TLetCont (k_left, [ left_b ],
+          C.TIf (C.TVar left_b, emit ~own right ~k_target,
+            C.TContApp (k_target, [ C.TValue (C.VBool false) ])),
+          emit ~own left ~k_target:k_left)
+    | Or (left, right) ->
+        let left_b = H.fresh_var "vv_or_l" in
+        let k_left = H.fresh_cont "vv_k_or_l" in
+        C.TLetCont (k_left, [ left_b ],
+          C.TIf (C.TVar left_b,
+            C.TContApp (k_target, [ C.TValue (C.VBool true) ]),
+            emit ~own right ~k_target),
+          emit ~own left ~k_target:k_left)
+  in
+  let rec mentions_own = function
+    | Atom a -> view_mentions_own a.view
+    | And (left, right) | Or (left, right) ->
+        mentions_own left || mentions_own right
+  in
+  let predicate own =
+    C.TLetCont (k_out, [ result_b ],
+      C.TIf (C.TVar result_b, accept, fail),
+      emit ~own pred ~k_target:k_out)
+  in
+  locate require_span
+    (bind_context ~body:(fun txinfo scriptinfo ->
+         if mentions_own pred then
+           derive_own_credential ~txinfo ~scriptinfo
+             ~found:(fun own -> predicate (Some own))
+         else predicate None))
+
+(* ------------------------------------------------------------------ *)
+(* Compile                                                             *)
+(* ------------------------------------------------------------------ *)
+
+let compile ~(path : string) ~(source : string) (program : S.program) :
+    (Compile.compile_outcome, T.error) result =
+  match T.check_program program with
+  | Error _ as e -> e
+  | Ok checked -> (
+      match I.lower_program checked with
+      | Error _ as e -> e
+      | Ok plan -> (
+          match fuse_plan plan with
+          | Error _ as e -> e
+          | Ok (pred, message, require_span) ->
+              let body =
+                build_program ~path ~require_message:message
+                  ~require_span pred
+              in
+              let cps_program =
+                Cps_builder.program ~name:"karda-value-view"
+                  ~params:[ "ctx" ] ~body ()
+              in
+              let purpose =
+                match S.declared_purpose program with
+                | Some (purpose, _) -> Some purpose
+                | None -> Some Cabol_kernel.Script_context.Spending
+              in
+              let input : Backend_input.t =
+                { Backend_input.program = cps_program;
+                  source_files = [ { Backend_input.path; content = Some source } ];
+                  field_strategy = Backend_input.No_fields;
+                  language_id = "karda";
+                  language_version = "0.0.0";
+                  purpose;
+                  source_map_locs = None }
+              in
+              let config =
+                let c = Backend_config.default () in
+                { c with
+                  Backend_config.language_id = "karda";
+                  language_version = "0.0.0";
+                  compiler_version = "karda-value-view";
+                  deterministic_seed = "karda-value-view";
+                  residual_mode = Some Arts.Residual;
+                  emit_source_map = true }
+              in
+              let outcome = Compile.compile_from_cps config input in
+              match outcome.artifacts with
+              | None ->
+                  let backend_message =
+                    String.concat "; "
+                      (List.map Cabol_backend.Diagnostic.to_string
+                         outcome.diagnostics)
+                  in
+                  make_error code_backend require_span
+                    (if backend_message = "" then
+                       "value-view backend produced no artifact"
+                     else backend_message)
+              | Some _ -> Ok outcome))

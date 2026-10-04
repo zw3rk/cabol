@@ -1,0 +1,761 @@
+(* VP lane (gap-closure 2026-10-03) — value/token predicate tests.
+
+   Value-level, per COMMON-LAWS: every new predicate is compiled through the
+   shipped public route ([Pascard.Canonical_v2.compile_source]) and evaluated
+   on concrete Plutus V3 ScriptContext fixtures ([Sc_fixture] chain shapes +
+   [Eval_reference]), not merely parsed. Also pins the located diagnostics
+   (parse arity, resolve operand shapes, PASC-P5-E025 placement refusals),
+   the emitted-residual structure markers, and the additive behavior of the
+   existing route-register surface (FC05 vault still compiles). *)
+
+open OUnit2
+
+module B = Cabol_pascard.Surface_bridge
+module CV2 = Cabol_pascard.Canonical_v2
+module Eval = Cabol_backend.Eval_reference
+module Arts = Cabol_backend.Backend_artifacts
+module Diag = Cabol_backend.Diagnostic
+module U = Cabol_uplc.Uplc_ast
+module Fix = Cabol_kernel.Sc_fixture
+
+let filename = "test-vp.pascard"
+
+let assert_unit ~msg ev =
+  assert_bool
+    (Printf.sprintf "%s: expected unit success; got %s" msg
+       (Eval.string_of_outcome ev))
+    (Eval.is_unit_success ev)
+
+let assert_failure_outcome ~msg ev =
+  assert_bool
+    (Printf.sprintf "%s: expected failure; got %s" msg
+       (Eval.string_of_outcome ev))
+    (Eval.is_failure ev)
+
+(** Compile [src]; fail the test with the diagnostics if it does not admit. *)
+let compile_ok ~msg src =
+  let outcome = CV2.compile_source ~filename src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
+    ->
+        assert_bool
+          (Printf.sprintf "%s: expected a UPLC residual" msg)
+          (String.length arts.Arts.uplc_text > 0);
+        arts
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: compile failed: [%s]" msg diags)
+
+let parse_ok ~msg src =
+  match CV2.parse ~filename src with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "%s: expected parse success; got %s" msg
+           (B.error_to_string error))
+
+let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
+
+(** Rebuild SC→TxInfo outputs, replacing each TxOut Value (field 1). *)
+let map_output_values (f : unit -> U.data) (ctx : U.data) : U.data =
+  let swap_txout (o : U.data) : U.data =
+    match o with
+    | U.Constr (tag, addr :: _value :: rest) ->
+        U.Constr (tag, addr :: f () :: rest)
+    | _ -> assert_failure "vp: TxOut not Constr[addr; Value; …]"
+  in
+  let swap_outputs (field : U.data) : U.data =
+    match field with
+    | U.DataList outs -> U.DataList (List.map swap_txout outs)
+    | _ -> assert_failure "vp: outputs not DataList"
+  in
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi
+              (fun i field -> if i = 2 then swap_outputs field else field)
+              fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "vp: TxInfo not Constr")
+  | _ -> assert_failure "vp: ScriptContext not Constr"
+
+(** Set TxInfo field 2 (outputs) wholesale. *)
+let set_outputs (outs : U.data) (ctx : U.data) : U.data =
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi (fun i field -> if i = 2 then outs else field) fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "vp: TxInfo not Constr")
+  | _ -> assert_failure "vp: ScriptContext not Constr"
+
+(** Replace TxInfo field 0 (inputs) wholesale. *)
+let set_inputs (ins : U.data) (ctx : U.data) : U.data =
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi (fun i field -> if i = 0 then ins else field) fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "vp: TxInfo not Constr")
+  | _ -> assert_failure "vp: ScriptContext not Constr"
+
+(** Replace the spending datum's field 1 (the vesting Integer). *)
+let set_datum_int (v : int) (ctx : U.data) : U.data =
+  let swap_datum (maybe_datum : U.data) : U.data =
+    match maybe_datum with
+    | U.Constr (just_tag, [ datum ]) -> (
+        match datum with
+        | U.Constr (d_tag, fields) when List.length fields >= 2 ->
+            let fields =
+              List.mapi
+                (fun i field -> if i = 1 then U.I (Z.of_int v) else field)
+                fields
+            in
+            U.Constr (just_tag, [ U.Constr (d_tag, fields) ])
+        | _ -> assert_failure "vp: datum not Constr with 2+ fields")
+    | _ -> assert_failure "vp: Maybe datum not Just"
+  in
+  match ctx with
+  | U.Constr (sc_tag, [ txinfo; redeemer; script_info ]) -> (
+      match script_info with
+      | U.Constr (si_tag, [ ref; maybe_datum ]) ->
+          U.Constr
+            ( sc_tag,
+              [
+                txinfo;
+                redeemer;
+                U.Constr (si_tag, [ ref; swap_datum maybe_datum ]);
+              ] )
+      | _ -> assert_failure "vp: ScriptInfo not Spending")
+  | _ -> assert_failure "vp: ScriptContext not 3-field Constr"
+
+let base_ctx () = Fix.to_script_context_data (Fix.c01_accept_fixture ())
+
+let mint_value cs tns = Fix.data_mint_value [ (cs, tns) ]
+
+let asset_10 = mint_value "policyA" [ ("tokenA", 10) ]
+let asset_3 = mint_value "policyA" [ ("tokenA", 3) ]
+
+(* ------------------------------------------------------------------ *)
+(* Sources (PAS-17 shell 1, clauseless route register)                 *)
+(* ------------------------------------------------------------------ *)
+
+let shell1 program_body =
+  Printf.sprintf
+    "program VpProbe;\nparams Context\ntype D record\n  beneficiary: \
+     PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n%s  accept\nend.\n"
+    program_body
+
+let shell2 program_body =
+  Printf.sprintf
+    "program VpProbe;\nparams Context\npurpose spending\ntype D record\n  \
+     beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n%s  \
+     accept\nend.\n"
+    program_body
+
+(* ------------------------------------------------------------------ *)
+(* 1. Parse positivity — all five forms, both canonical shells, all    *)
+(*    evidenced operand spellings.                                     *)
+(* ------------------------------------------------------------------ *)
+
+let test_parse_positive _ =
+  let cases =
+    [
+      ("output-pays-asset",
+       shell1
+         "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, 5);\n");
+      ("asset-paid-to-at-least",
+       shell1
+         "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, 5);\n");
+      ("output-pays-lovelace",
+       shell1
+         "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 5);\n");
+      ("mints-asset", shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n");
+      ("spends-asset", shell1 "  require Context.Tx.SpendsAssetAtLeast(policyA, tokenA, 1);\n");
+      ("quoted-hex-operands",
+       shell1
+         "  require Context.Tx.MintsAssetAtLeast(\"706f6c69637941\", \"746f6b654e41\", 1);\n");
+      ("empty-token-name",
+       shell1
+         "  require Context.Tx.MintsAssetAtLeast(\"706f6c69637941\", \"\", 1);\n");
+      ("datum-operand",
+       shell1
+         "  require Context.Tx.AssetPaidToAtLeast(Datum.beneficiary, policyA, tokenA, Datum.minimum);\n");
+      ("composite-two-legs",
+       shell1
+         "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 5);\n  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n");
+      ("shell2-params-purpose",
+       shell2
+         "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 5);\n");
+    ]
+  in
+  List.iter (fun (name, src) -> parse_ok ~msg:name src) cases
+
+(* ------------------------------------------------------------------ *)
+(* 2. OutputPaysAssetAtLeast — existence semantics on concrete outputs *)
+(* ------------------------------------------------------------------ *)
+
+let test_output_pays_asset _ =
+  let src =
+    shell1 "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, 5);\n"
+  in
+  let arts = compile_ok ~msg:"output-pays-asset" src in
+  (* Positive: the single c01 output (address out_addr0) carries 10 tokenA. *)
+  assert_unit ~msg:"qty 10 >= 5 to out_addr0"
+    (eval arts (map_output_values (fun _ -> asset_10) (base_ctx ())));
+  (* Quantity opposite. *)
+  assert_failure_outcome ~msg:"qty 3 < 5"
+    (eval arts (map_output_values (fun _ -> asset_3) (base_ctx ())));
+  (* Policy opposite: the quantity lives under a foreign symbol. *)
+  assert_failure_outcome ~msg:"foreign policy"
+    (eval arts
+       (map_output_values (fun _ -> mint_value "policyB" [ ("tokenA", 10) ])
+          (base_ctx ())));
+  (* Token opposite. *)
+  assert_failure_outcome ~msg:"foreign token"
+    (eval arts
+       (map_output_values (fun _ -> mint_value "policyA" [ ("tokenB", 10) ])
+          (base_ctx ())));
+  (* Party opposite: an address no output pays to. *)
+  let src_other =
+    shell1
+      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr9, policyA, tokenA, 5);\n"
+  in
+  let arts_other = compile_ok ~msg:"output-pays-asset other party" src_other in
+  assert_failure_outcome ~msg:"party mismatch"
+    (eval arts_other (map_output_values (fun _ -> asset_10) (base_ctx ())));
+  (* Quoted-hex operands decode to the same bytes as the teaching labels:
+     "706f6c69637941" = policyA, "746f6b656e41" = tokenA. *)
+  let src_hex =
+    shell1
+      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, \"706f6c69637941\", \"746f6b656e41\", 5);\n"
+  in
+  let arts_hex = compile_ok ~msg:"output-pays-asset quoted hex" src_hex in
+  assert_unit ~msg:"quoted hex matches raw fixture bytes"
+    (eval arts_hex (map_output_values (fun _ -> asset_10) (base_ctx ())));
+  (* Script credential (tag 1) matches by raw bytes too — the party may be
+     a script hash. *)
+  let script_addr_ctx =
+    let swap_addr (o : U.data) : U.data =
+      match o with
+      | U.Constr (tag, _ :: value :: rest) ->
+          U.Constr
+            ( tag,
+              Fix.data_ledger_script_address ~script_hash:"out_addr0"
+                :: value :: rest )
+      | _ -> assert_failure "vp: TxOut not Constr"
+    in
+    match map_output_values (fun _ -> asset_10) (base_ctx ()) with
+    | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+        match txinfo with
+        | U.Constr (ti_tag, fields) ->
+            let fields =
+              List.mapi
+                (fun i field ->
+                  if i = 2 then
+                    match field with
+                    | U.DataList outs -> U.DataList (List.map swap_addr outs)
+                    | _ -> assert_failure "vp: outputs not DataList"
+                  else field)
+                fields
+            in
+            U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+        | _ -> assert_failure "vp: TxInfo not Constr")
+    | _ -> assert_failure "vp: ScriptContext not Constr"
+  in
+  assert_unit ~msg:"script credential party match"
+    (eval arts script_addr_ctx)
+
+(* ------------------------------------------------------------------ *)
+(* 3. AssetPaidToAtLeast — distinct-output sum with dedup              *)
+(* ------------------------------------------------------------------ *)
+
+let test_asset_paid_to_at_least _ =
+  let src =
+    shell1 "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, 10);\n"
+  in
+  let arts = compile_ok ~msg:"asset-paid-to-at-least" src in
+  (* A TxOut carrying the asset: Constr 0 [Address; Value; NoOutputDatum; Nothing]. *)
+  let txout pkh qty =
+    U.Constr
+      ( Z.of_int 0,
+        [
+          Fix.data_ledger_address ~pkh;
+          mint_value "policyA" [ ("tokenA", qty) ];
+          U.Constr (Z.of_int 0, []);
+          U.Constr (Z.of_int 1, []);
+        ] )
+  in
+  (* Two DISTINCT outputs (different quantities → distinct serialization)
+     BOTH paid to out_addr0: 6 + 7 = 13 ≥ 10. A distinct-serialization
+     output paying a DIFFERENT address contributes nothing — the sum is
+     scoped to the party. *)
+  let ctx_two =
+    set_outputs (U.DataList [ txout "out_addr0" 6; txout "out_addr0" 7 ])
+      (base_ctx ())
+  in
+  assert_unit ~msg:"6+7 to the party >= 10" (eval arts ctx_two);
+  let ctx_other_party =
+    set_outputs (U.DataList [ txout "out_addr0" 6; txout "out_addr1" 6 ])
+      (base_ctx ())
+  in
+  assert_failure_outcome ~msg:"second output pays another party: 6 < 10"
+    (eval arts ctx_other_party);
+  let ctx_three =
+    set_outputs (U.DataList [ txout "out_addr0" 3; txout "out_addr0" 4 ])
+      (base_ctx ())
+  in
+  assert_failure_outcome ~msg:"3+4 to the party < 10" (eval arts ctx_three);
+  (* Dedup: two byte-identical TxOuts count ONCE (Set semantics, the
+     backend's documented rule for the same-class lovelace walk). *)
+  let identical = txout "out_addr0" 6 in
+  let ctx_dup = set_outputs (U.DataList [ identical; identical ]) (base_ctx ()) in
+  assert_failure_outcome ~msg:"identical outputs dedup: 6 not 12"
+    (eval arts ctx_dup);
+  let src6 =
+    shell1 "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, 6);\n"
+  in
+  let arts6 = compile_ok ~msg:"asset-paid bound 6" src6 in
+  assert_unit ~msg:"dedup 6 >= 6" (eval arts6 ctx_dup);
+  (* Datum-bound bound: Datum.minimum drives the comparison. *)
+  let src_datum =
+    shell1
+      "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, Datum.minimum);\n"
+  in
+  let arts_datum = compile_ok ~msg:"asset-paid datum bound" src_datum in
+  let ctx_min10 = set_datum_int 10 ctx_two in
+  let ctx_min13 = set_datum_int 13 ctx_two in
+  let ctx_min14 = set_datum_int 14 ctx_two in
+  assert_unit ~msg:"datum minimum 10, sum 13" (eval arts_datum ctx_min10);
+  assert_unit ~msg:"datum minimum 13, sum 13 (inclusive >=)"
+    (eval arts_datum ctx_min13);
+  assert_failure_outcome ~msg:"datum minimum 14, sum 13"
+    (eval arts_datum ctx_min14);
+  (* Negative datum bound rejects (a negative live minimum is never met). *)
+  assert_failure_outcome ~msg:"datum minimum -5 rejects"
+    (eval arts_datum (set_datum_int (-5) ctx_two))
+
+(* ------------------------------------------------------------------ *)
+(* 4. OutputPaysLovelaceAtLeast — lovelace-only existence variant      *)
+(* ------------------------------------------------------------------ *)
+
+let test_output_pays_lovelace _ =
+  let src =
+    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 10);\n"
+  in
+  let arts = compile_ok ~msg:"output-pays-lovelace" src in
+  (* c01 default output: out_addr0 with lovelace_have = 10. *)
+  assert_unit ~msg:"lovelace 10 >= 10" (eval arts (base_ctx ()));
+  let src11 =
+    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 11);\n"
+  in
+  let arts11 = compile_ok ~msg:"output-pays-lovelace 11" src11 in
+  assert_failure_outcome ~msg:"lovelace 10 < 11" (eval arts11 (base_ctx ()));
+  let src_other =
+    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr9, 1);\n"
+  in
+  let arts_other = compile_ok ~msg:"output-pays-lovelace other" src_other in
+  assert_failure_outcome ~msg:"no output to out_addr9"
+    (eval arts_other (base_ctx ()))
+
+(* ------------------------------------------------------------------ *)
+(* 5. MintsAssetAtLeast — the spending-context view of TxInfo.mint     *)
+(* ------------------------------------------------------------------ *)
+
+let test_mints_asset _ =
+  let src =
+    shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 4);\n"
+  in
+  let arts = compile_ok ~msg:"mints-asset" src in
+  let ctx_with_mint mint =
+    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
+  in
+  let m4 = mint_value "policyA" [ ("tokenA", 4) ] in
+  let m5 = mint_value "policyA" [ ("tokenA", 5) ] in
+  assert_unit ~msg:"mint 4 >= 4" (eval arts (ctx_with_mint m4));
+  let src5 =
+    shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 5);\n"
+  in
+  let arts5 = compile_ok ~msg:"mints-asset bound 5" src5 in
+  assert_failure_outcome ~msg:"mint 4 < 5" (eval arts5 (ctx_with_mint m4));
+  assert_unit ~msg:"mint 5 >= 5" (eval arts5 (ctx_with_mint m5));
+  (* Absent mint map entry counts as 0: bound 0 accepts on an empty mint. *)
+  let src0 =
+    shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 0);\n"
+  in
+  let arts0 = compile_ok ~msg:"mints-asset bound 0" src0 in
+  assert_unit ~msg:"absent asset = 0 >= 0"
+    (eval arts0 (Fix.to_script_context_data (Fix.c01_accept_fixture ())));
+  (* Quoted-hex symbol spelling. *)
+  let srchex =
+    shell1
+      "  require Context.Tx.MintsAssetAtLeast(\"706f6c69637941\", \"746f6b656e41\", 4);\n"
+  in
+  let artshex = compile_ok ~msg:"mints-asset hex" srchex in
+  let m4b = mint_value "policyA" [ ("tokenA", 4) ] in
+  assert_unit ~msg:"hex symbol matches raw key" (eval artshex (ctx_with_mint m4b))
+
+(* ------------------------------------------------------------------ *)
+(* 5b. Round-2 review F-2: duplicate Value entries reject at BOTH map  *)
+(*     levels (the backend mint-walk law), on both routes that share   *)
+(*     the walk.                                                       *)
+(* ------------------------------------------------------------------ *)
+
+let test_duplicate_entries _ =
+  let src =
+    shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 5);\n"
+  in
+  let arts = compile_ok ~msg:"dup-entry walk" src in
+  let ctx_with_mint mint =
+    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
+  in
+  (* Controls: ledger-legal single-entry mints accept at their quantity —
+     no first-match truncation, no merging. *)
+  assert_unit ~msg:"single entry 5 >= 5"
+    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 5) ])));
+  assert_unit ~msg:"single entry 7 >= 5"
+    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 7) ])));
+  (* A second cs-identical symbol entry is a malformed Value: rejected,
+     not merged and not first-match-wins (round-1 review F-2; the backend
+     mint walk's "a second entry for our own policy is rejected rather
+     than merged"). *)
+  assert_failure_outcome ~msg:"second cs-identical entry rejects"
+    (eval arts
+       (ctx_with_mint
+          (Fix.data_mint_value
+             [ ("policyA", [ ("tokenA", 5) ]); ("policyA", [ ("tokenA", 7) ]) ])));
+  (* Duplicate matching token names within ONE token map reject too. *)
+  assert_failure_outcome ~msg:"duplicate token entry in one map rejects"
+    (eval arts
+       (ctx_with_mint
+          (Fix.data_mint_value
+             [ ("policyA", [ ("tokenA", 5); ("tokenA", 7) ]) ])));
+  (* An unrelated second policy is skipped, not rejected. *)
+  assert_unit ~msg:"unrelated second policy skipped"
+    (eval arts
+       (ctx_with_mint
+          (Fix.data_mint_value
+             [ ("policyA", [ ("tokenA", 5) ]); ("policyB", [ ("tokenA", 9) ]) ])));
+  (* The same walk serves the output route: a duplicate-cs output Value
+     rejects there too. *)
+  let src_out =
+    shell1
+      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, 5);\n"
+  in
+  let arts_out = compile_ok ~msg:"dup-entry output walk" src_out in
+  assert_failure_outcome ~msg:"duplicate cs entry in an output Value rejects"
+    (eval arts_out
+       (map_output_values
+          (fun _ ->
+            Fix.data_mint_value
+              [ ("policyA", [ ("tokenA", 5) ]); ("policyA", [ ("tokenA", 7) ]) ])
+          (base_ctx ())))
+
+(* ------------------------------------------------------------------ *)
+(* 5c. Round-2 review F-3: the existence legs carry the negative-bound *)
+(*     guard too (a negative live minimum rejects).                    *)
+(* ------------------------------------------------------------------ *)
+
+let test_existence_negative_datum_bound _ =
+  let src =
+    shell1
+      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, Datum.minimum);\n"
+  in
+  let arts = compile_ok ~msg:"existence datum bound" src in
+  let ctx_min v =
+    set_datum_int v (map_output_values (fun _ -> asset_10) (base_ctx ()))
+  in
+  (* Controls: a positive datum minimum keeps the existence semantics. *)
+  assert_unit ~msg:"datum minimum 5, output carries 10" (eval arts (ctx_min 5));
+  assert_failure_outcome ~msg:"datum minimum 11, output carries 10"
+    (eval arts (ctx_min 11));
+  (* A negative live minimum rejects instead of holding trivially
+     (bound <= have with absent-as-0 quantities). *)
+  assert_failure_outcome ~msg:"datum minimum -5 rejects" (eval arts (ctx_min (-5)));
+  (* Lovelace twin (the second existence leg, same guard). *)
+  let src_ll =
+    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, Datum.minimum);\n"
+  in
+  let arts_ll = compile_ok ~msg:"lovelace datum bound" src_ll in
+  (* The c01 default output pays out_addr0 lovelace 10. *)
+  assert_unit ~msg:"lovelace datum minimum 5 <= 10"
+    (eval arts_ll (set_datum_int 5 (base_ctx ())));
+  assert_failure_outcome ~msg:"lovelace datum minimum -5 rejects"
+    (eval arts_ll (set_datum_int (-5) (base_ctx ())))
+
+(* ------------------------------------------------------------------ *)
+(* 6. SpendsAssetAtLeast — asset quantity across TxInfo inputs         *)
+(* ------------------------------------------------------------------ *)
+
+let test_spends_asset _ =
+  let src =
+    shell1 "  require Context.Tx.SpendsAssetAtLeast(policyA, tokenA, 10);\n"
+  in
+  let arts = compile_ok ~msg:"spends-asset" src in
+  let txin_with_asset qty index =
+    U.Constr
+      ( Z.of_int 0,
+        [
+          U.Constr (Z.of_int 0, [ Fix.data_ledger_address ~pkh:"irrelevant" ]);
+          U.Constr
+            ( Z.of_int 0,
+              [
+                Fix.data_ledger_address ~pkh:(Printf.sprintf "in_addr%d" index);
+                mint_value "policyA" [ ("tokenA", qty) ];
+                U.Constr (Z.of_int 0, []);
+                U.Constr (Z.of_int 1, []);
+              ] );
+        ] )
+    |> fun _ ->
+    (* Real TxInInfo = Constr 0 [TxOutRef, TxOut] *)
+    U.Constr
+      ( Z.of_int 0,
+        [
+          U.Constr (Z.of_int 0, [ U.B (Bytes.of_string "c01tx"); U.I (Z.of_int index) ]);
+          U.Constr
+            ( Z.of_int 0,
+              [
+                Fix.data_ledger_address
+                  ~pkh:(Printf.sprintf "in_addr%d" index);
+                mint_value "policyA" [ ("tokenA", qty) ];
+                U.Constr (Z.of_int 0, []);
+                U.Constr (Z.of_int 1, []);
+              ] );
+        ] )
+  in
+  let wrong_first =
+    U.Constr
+      ( Z.of_int 0,
+        [
+          Fix.data_ledger_address ~pkh:"placeholder";
+          mint_value "policyA" [ ("tokenA", 99) ];
+          U.Constr (Z.of_int 0, []);
+          U.Constr (Z.of_int 1, []);
+        ] )
+  in
+  ignore wrong_first;
+  let ctx_inputs a b =
+    set_inputs (U.DataList [ txin_with_asset a 0; txin_with_asset b 1 ])
+      (base_ctx ())
+  in
+  assert_unit ~msg:"inputs 6+6 >= 10" (eval arts (ctx_inputs 6 6));
+  assert_failure_outcome ~msg:"inputs 3+3 < 10" (eval arts (ctx_inputs 3 3));
+  (* Bound 0 accepts even with no inputs carrying the asset (absent = 0). *)
+  let src0 =
+    shell1 "  require Context.Tx.SpendsAssetAtLeast(policyA, tokenA, 0);\n"
+  in
+  let arts0 = compile_ok ~msg:"spends-asset bound 0" src0 in
+  assert_unit ~msg:"no inputs at all, bound 0" (eval arts0 (base_ctx ()))
+
+(* ------------------------------------------------------------------ *)
+(* 7. Residual structure + source map presence                         *)
+(* ------------------------------------------------------------------ *)
+
+let test_residual_structure _ =
+  let src =
+    shell1
+      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, 5);\n"
+  in
+  let arts = compile_ok ~msg:"structure" src in
+  let text = arts.Arts.uplc_text in
+  List.iter
+    (fun needle ->
+      assert_bool
+        (Printf.sprintf "residual must mention %s (real ledger walk)" needle)
+        (let n = String.length text and m = String.length needle in
+         let rec scan i = i + m <= n && (String.sub text i m = needle || scan (i + 1)) in
+         scan 0))
+    [ "unMapData"; "unBData"; "equalsByteString"; "unIData"; "unConstrData" ];
+  (* The residual is stamped pascard / residual mode. *)
+  (match arts.Arts.residual_mode with
+   | Some mode ->
+       assert_bool "residual mode is Residual" (mode = Arts.Residual)
+   | None -> assert_failure "expected a residual-mode artifact");
+  (* Source map v3 present (derived from the per-leg TLocated spans). *)
+  (match arts.Arts.source_map_v3 with
+   | Some map -> assert_bool "source map v3 non-empty" (String.length map > 2)
+   | None -> assert_failure "expected a source map alongside the residual")
+
+(* ------------------------------------------------------------------ *)
+(* 8. Located diagnostics                                              *)
+(* ------------------------------------------------------------------ *)
+
+let assert_diagnostic ~msg ~code ~line src =
+  let outcome = CV2.compile_source ~filename src in
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.code = code)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  match errors with
+  | [] ->
+      let all =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure
+        (Printf.sprintf "%s: expected %s; got [%s]" msg code all)
+  | d :: _ -> (
+      match d.Diag.primary with
+      | Some primary ->
+          assert_bool
+            (Printf.sprintf
+               "%s: expected primary at line %d; got %s:%d (%s)" msg line
+               primary.Diag.filename primary.Diag.line_start d.Diag.message)
+            (primary.Diag.line_start = line)
+      | None ->
+          assert_failure (Printf.sprintf "%s: diagnostic has no primary" msg))
+
+let arity_src =
+  shell1 "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, 5);\n"
+
+let bad_hex_src =
+  shell1 "  require Context.Tx.MintsAssetAtLeast(\"xyz\", tokenA, 1);\n"
+
+let odd_hex_src =
+  shell1 "  require Context.Tx.MintsAssetAtLeast(\"abc\", tokenA, 1);\n"
+
+let hex_shaped_ident_src =
+  shell1 "  require Context.Tx.MintsAssetAtLeast(aabbccdd, tokenA, 1);\n"
+
+let negative_bound_src =
+  shell1 "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, -5);\n"
+
+let case_placement_src =
+  "program VpProbe;\nparams Context\ntype D record\n  beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\ntype A = (Go, Stop);\nbegin\n  case Context.Redeemer of\n  Go: begin\n    require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n    accept\n  end;\n  Stop: begin\n    accept\n  end\n  end\nend.\n"
+
+let mixed_src =
+  shell1
+    "  require Context.Tx.SignedBy(out_addr0);\n  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n"
+
+let test_diagnostics _ =
+  (* Wrong arity: the bridge names the exact missing-comma position. *)
+  assert_diagnostic ~msg:"3-arg AssetPaidToAtLeast must refuse" ~code:"PASC-P5-E010"
+    ~line:8 arity_src;
+  (* Bad hex operand. *)
+  assert_diagnostic ~msg:"non-hex symbol must refuse" ~code:"PASC-P5-E005"
+    ~line:8 bad_hex_src;
+  assert_diagnostic ~msg:"odd-length hex must refuse" ~code:"PASC-P5-E005"
+    ~line:8 odd_hex_src;
+  (* Hex-shaped bare identifier must not become a UTF-8 teaching atom. *)
+  assert_diagnostic ~msg:"hex-shaped ident must refuse" ~code:"PASC-P5-E005"
+    ~line:8 hex_shaped_ident_src;
+  (* Negative literal bound. *)
+  assert_diagnostic ~msg:"negative literal bound must refuse" ~code:"PASC-P5-E009"
+    ~line:8 negative_bound_src;
+  (* Case placement refusal (fail-closed, located). *)
+  assert_diagnostic ~msg:"value predicate under case must refuse"
+    ~code:"PASC-P5-E025" ~line:11 case_placement_src;
+  (* Mixed legacy + value legs refuse with the lane's placement code. *)
+  assert_diagnostic ~msg:"mixed SignedBy + value predicate must refuse"
+    ~code:"PASC-P5-E025" ~line:8 mixed_src
+
+(* ------------------------------------------------------------------ *)
+(* 8b. Round-2 review F-1: the DECLARED purpose rides the value route  *)
+(*     under the source-wins convention — a non-Spending declaration   *)
+(*     refuses located (PASC-P5-E013) instead of silently compiling a  *)
+(*     Spending-gated residual.                                        *)
+(* ------------------------------------------------------------------ *)
+
+let test_purpose_declaration _ =
+  let minting_src =
+    Printf.sprintf
+      "program VpProbe;\nparams Context\npurpose minting\ntype D record\n  \
+       beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n  \
+       require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n  \
+       accept\nend.\n"
+  in
+  (* Located at the program span (the program keyword, line 1). *)
+  assert_diagnostic ~msg:"declared minting purpose refuses located"
+    ~code:"PASC-P5-E013" ~line:1 minting_src;
+  let outcome = CV2.compile_source ~filename minting_src in
+  assert_bool "declared minting purpose compiles no artifacts"
+    (Option.is_none outcome.Cabol_backend.Compile.artifacts);
+  (* Control: the same shape declaring Spending admits and evaluates. *)
+  let spending_src =
+    shell2 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 4);\n"
+  in
+  let arts = compile_ok ~msg:"declared spending purpose admits" spending_src in
+  assert_unit ~msg:"declared spending evaluates"
+    (eval arts
+       (Fix.to_script_context_data ~mint:asset_10 (Fix.c01_accept_fixture ())))
+
+(* ------------------------------------------------------------------ *)
+(* 9. Additivity: the existing route-register surface is unchanged     *)
+(* ------------------------------------------------------------------ *)
+
+let fc05_vault_source =
+  {|program VaultClaimCancelV2;
+params Context
+type VaultDatum record
+  beneficiary: PaymentKeyHash;
+  custodian: PaymentKeyHash;
+  deadline: Integer;
+  minimum: Integer;
+end;
+type RecoveryAction = (Claim, Cancel);
+begin
+  case Context.Redeemer of
+  Claim: begin
+    require Context.Tx.SignedBy(Datum.beneficiary);
+    require Context.Validity.StartsAtOrAfter(Datum.deadline);
+    require Context.Tx.ValuePaidToAtLeast(Datum.beneficiary, Datum.minimum);
+    accept
+  end;
+  Cancel: begin
+    require Context.Tx.SignedBy(Datum.custodian);
+    accept
+  end
+  end
+end.|}
+
+let test_additive_fc05_still_compiles _ =
+  let outcome = CV2.compile_source ~filename:"vault.pascard" fc05_vault_source in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
+    ->
+        assert_bool "FC05 residual non-empty"
+          (String.length arts.Arts.uplc_text > 0)
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "FC05 vault regressed: [%s]" diags)
+
+let suite =
+  "VP value and token predicates"
+  >::: [
+         "parse positive (5 forms, 2 shells, operand spellings)"
+         >:: test_parse_positive;
+         "OutputPaysAssetAtLeast existence semantics" >:: test_output_pays_asset;
+         "AssetPaidToAtLeast distinct-output sum + dedup + datum bound"
+         >:: test_asset_paid_to_at_least;
+         "OutputPaysLovelaceAtLeast" >:: test_output_pays_lovelace;
+         "MintsAssetAtLeast mint-field view" >:: test_mints_asset;
+         "duplicate Value entries reject at both map levels"
+         >:: test_duplicate_entries;
+         "existence legs negative datum bound"
+         >:: test_existence_negative_datum_bound;
+         "SpendsAssetAtLeast input-side sum" >:: test_spends_asset;
+         "residual structure + source map" >:: test_residual_structure;
+         "located diagnostics" >:: test_diagnostics;
+         "declared purpose source-wins (PASC-P5-E013)"
+         >:: test_purpose_declaration;
+         "additive: FC05 vault still compiles"
+         >:: test_additive_fc05_still_compiles;
+       ]
+
+let () = run_test_tt_main suite

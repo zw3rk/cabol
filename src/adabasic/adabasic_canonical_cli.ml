@@ -910,6 +910,11 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
     | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
     | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _
+    | Core.Continuation_datum_int_at_least _
+    | Core.Continuation_datum_bytes_equal _
+    | Core.Own_script_credential_eq _
+    | Core.Outputs_pay_asset_at_least_own_script _
+    | Core.Output_paid_any_asset_own_script _
     | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
     | Core.Unary _ | Core.Binary _ -> false
   in
@@ -985,6 +990,28 @@ let normalize_compile_constants (contract : Core.contract) =
           Core.Output_paid_any_asset
             { beneficiary = expression constants beneficiary;
               policy = expression constants policy;
+              name = expression constants name }
+      | Core.Continuation_datum_int_at_least { party; tag; arity; field; bound }
+        ->
+          Core.Continuation_datum_int_at_least
+            { party = expression constants party; tag; arity; field;
+              bound = expression constants bound }
+      | Core.Continuation_datum_bytes_equal { party; tag; arity; field; own }
+        ->
+          Core.Continuation_datum_bytes_equal
+            { party = expression constants party; tag; arity; field;
+              own = expression constants own }
+      | Core.Own_script_credential_eq { credential } ->
+          Core.Own_script_credential_eq
+            { credential = expression constants credential }
+      | Core.Outputs_pay_asset_at_least_own_script { policy; name; bound } ->
+          Core.Outputs_pay_asset_at_least_own_script
+            { policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Output_paid_any_asset_own_script { policy; name } ->
+          Core.Output_paid_any_asset_own_script
+            { policy = expression constants policy;
               name = expression constants name }
       | Core.Call (signature, arguments) ->
           Core.Call (signature, List.map (expression constants) arguments)
@@ -1132,6 +1159,18 @@ let compile_checked_contract ~output_file ~filename source
       | Basic_value_residual.Lowering_error error ->
           context_lowering_outcome error
       | Basic_value_residual.Not_applicable ->
+      (* Gap-closure 2026-10-03 lane D-A: the output-datum / continuation
+         reads own SPENDING datum-WITH bodies whose REQUIRE legs are all
+         lane-D-A builtins; anything else falls through to the CONTEXT
+         residual / structural routes below. *)
+      match
+        Basic_datum_residual.try_compile ~output_file ~filename ~source
+          contract validator
+      with
+      | Basic_datum_residual.Compiled outcome -> outcome
+      | Basic_datum_residual.Lowering_error error ->
+          context_lowering_outcome error
+      | Basic_datum_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
          structural SHA2_256_EQ, GEN-11 FUNCTION+SHA2 after

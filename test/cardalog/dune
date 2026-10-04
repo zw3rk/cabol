@@ -53,6 +53,32 @@
        (modules test_cardano_relations)
        (package cabol))
 
+; V-L (gap-closure 2026-10-03): bounded value relations — enumerated
+; external tables and computed det summed-asset relations.
+(test
+       (name test_value_relations)
+       (libraries cabol.cardalog ounit2 str zarith)
+       (modules test_value_relations)
+       (package cabol))
+
+; I-L (gap-closure 2026-10-03): own-script identity + credential equality —
+; own_script_hash context reads, script-party at-script value probes, and
+; bytewise credential joins.
+(test
+       (name test_own_script_identity)
+       (libraries cabol.cardalog ounit2 str zarith)
+       (modules test_own_script_identity)
+       (package cabol))
+
+; M-L (gap-closure 2026-10-03): integer arithmetic evaluation builtins
+; (mul/div/mod) — positive semantics incl. sign tables, the two halves of
+; the division-by-zero law, and located diagnostics.
+(test
+       (name test_arithmetic)
+       (libraries cabol.cardalog ounit2 str zarith)
+       (modules test_arithmetic)
+       (package cabol))
+
 (test
        (name test_c4g_extensional)
        (libraries cabol.cardalog ounit2 str)
@@ -508,3 +534,14 @@
    ../../test/family/frozen_semantic_cases.json
    (glob_files ../../examples/family/contracts/*/cardalog/*.clog))
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; R-L (gap-closure 2026-10-03) — constr_redeemer redeemer-payload clause
+; schema: check-positive head shapes, the semantic eval matrix, located
+; diagnostics, and the unmarked-program regression. The CLI-level refusal
+; test shells out to cardalog_main.exe (review F2, round 2).
+(test
+ (name test_constr_redeemer_head)
+ (modules test_constr_redeemer_head)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.uplc ounit2 str unix zarith)
+ (deps ../../src/cardalog/cardalog_main.exe)
+ (package cabol))

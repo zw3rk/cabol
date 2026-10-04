@@ -583,3 +583,33 @@ Reopen only under a dedicated tooling goal. Do not claim FE IDE parity.
 **Forbidden claims:** FE IDE parity, “PasCard has LSP”, multi-language language servers.
 
 Reopen only under a dedicated tooling goal with W5-027 skeleton scope. Spirit/ergonomics work proceeds via CLI diagnostics + residual honesty labels.
+
+## Gap-closure W1 stage (2026-10-03) — value/multi-asset + redeemer payload binding
+
+All nine P0 lanes merged at the W1 boundary (each review-ACCEPTed by an
+independent GLM-5.3 reviewer, merged through the serial gate: build -j 1,
+failure-set test gate, five locked-fixture pins, language-scoped sweep
+154/154 HOLD each; full-corpus boundary sweep 770/770 HOLD, 0 REGRESS —
+`gap-closure-2026-10-03/sweep-w1-boundary.jsonl`):
+
+- cabol: 11 new value/multi-asset CALL probes (per-asset sums, censuses,
+  distinct-asset enumeration, positional nth-input/output reads);
+  compile-level tests per CALL name in both bounded/unbounded configs.
+- pascard: five value/token predicates (OutputPaysAssetAtLeast,
+  AssetPaidToAtLeast, OutputPaysLovelaceAtLeast, MintsAssetAtLeast,
+  SpendsAssetAtLeast) + Context.Redeemer.Tag/.IntField/.BytesField
+  (incl. the with_redeemer_tag substrate combinator, ACL-amended
+  dwfq-a796225f-1); value-predicate x redeemer composition refuses
+  located (documented, W2 S-C substrate will lift it).
+- adabasic: four REQUIRE value predicates (OUTPUTS/INPUTS/MINTS_.._AT_LEAST,
+  OUTPUT_PAID_ANY_ASSET) + SELECT CASE REDEEMER payload binds
+  (CASE Label (Name AS Type)); no-bind ABA-12 form byte-identical.
+- karda: 8 checked tx[...] value views (lovelace/asset sums at party or
+  anywhere, minted quantity, party counts; `script` party refuses naming
+  the I-* dependency) + sanctioned on-dispatch payload binds (equality).
+- cardalog: six value relations (tx_output_value/lovelace, tx_input_value,
+  tx_mint, sum_output/input_asset) + constr_redeemer(Tag, Fields)
+  clause heads with per-field decode legs.
+- Known deferrals (recorded, W2+): own-script identity (I-*), output-datum
+  reads (D-*), strict payload compares and predicate/legacy-leg mixing
+  (S-C substrate), shells-3/4 spellings (Q-R route landing).

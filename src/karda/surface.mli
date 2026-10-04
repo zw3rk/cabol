@@ -100,7 +100,8 @@ val compile_expected_route :
   string ->
   Cabol_backend.Compile.compile_outcome
 
-type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Unsupported ]
+type canonical_route =
+  [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Value_view | `Unsupported ]
 
 val canonical_route : Syntax.program -> canonical_route
 

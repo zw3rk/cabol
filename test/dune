@@ -46,7 +46,7 @@
 
 (test
  (name test_call_cps)
- (libraries cabol_parser cabol_common cabol_cps ounit2 str)
+ (libraries cabol_parser cabol_common cabol_cps cabol_backend ounit2 str)
  (modules test_call_cps))
 
 (test

@@ -25,7 +25,7 @@
    output_mask output_mask_residual
    reference reference_scalar smoke residual_sc
    script_argument script_argument_impl semantic_specialization surface syntax typed
-   typed_refusal_boundary typed_schema))
+   typed_refusal_boundary typed_schema value_view))
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
 (executable
  (public_name karda)

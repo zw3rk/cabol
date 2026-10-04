@@ -23,6 +23,10 @@ type scalar_type =
   | PosixTime
   | ScriptContext
 
+(* M-P (gap-closure 2026-10-03): the multiplicative arithmetic operators —
+   see the [arith_op] documentation in the .mli. *)
+type arith_op = Mul | Div | Mod
+
 type type_ref =
   | Scalar of scalar_type
   | Named of ident
@@ -91,6 +95,45 @@ type expr =
       context : ident;
       projection : ident;
       action_type : ident;
+      span : span;
+    }
+  (** R-P (2026-10-03): typed Constr redeemer field reads — dotted
+      [Context.Redeemer.] accessors usable as predicate operands.
+      [index] is the zero-based field index within the redeemer Constr
+      (never the tag). *)
+  | Redeemer_int_field of {
+      context : ident;
+      index : Z.t;
+      index_span : span;
+      span : span;
+    }
+  | Redeemer_bytes_field of {
+      context : ident;
+      index : Z.t;
+      index_span : span;
+      span : span;
+    }
+  (** The redeemer Constr tag itself, read as an Integer. *)
+  | Redeemer_tag of {
+      context : ident;
+      span : span;
+    }
+  (** I-P lane (gap-closure 2026-10-03): the running script's own
+      credential payload, read from the transaction context — the spending
+      ScriptInfo's TxOutRef resolved against TxInfo inputs, then the
+      address credential's script-hash bytes. Dotted [Ctx.OwnHash]; usable
+      as a bytes predicate operand. Identity comes from the context only —
+      never a literal, never a label hash. *)
+  | Own_hash_ref of {
+      context : ident;
+      span : span;
+    }
+  (** M-P (gap-closure 2026-10-03): infix integer arithmetic — see the
+      [expr] documentation in the .mli. *)
+  | Arith of {
+      op : arith_op;
+      lhs : expr;
+      rhs : expr;
       span : span;
     }
 
@@ -212,6 +255,23 @@ type v2_requirement =
       deadline : expr;
       span : span;
     }
+  (* T-P lane (gap-closure 2026-10-03): validity UPPER-bound fences — the
+     mirror image of the Starts* family (PAS-16 helper-mapping law). Both
+     decode the REAL interval upper bound and fail closed (FALSE) when it
+     is infinite: [EndsBefore(b)] demands the effective upper endpoint
+     strictly before [b]; [EndsAtOrBefore(b)] demands it at or before [b]. *)
+  | V2_validity_ends_before of {
+      context : ident;
+      validity : ident;
+      bound : expr;
+      span : span;
+    }
+  | V2_validity_ends_at_or_before of {
+      context : ident;
+      validity : ident;
+      bound : expr;
+      span : span;
+    }
   | V2_value_paid_to_at_least of {
       context : ident;
       tx : ident;
@@ -258,6 +318,61 @@ type v2_requirement =
   | V2_mints_exactly_one of {
       context : ident;
       tx : ident;
+      span : span;
+    }
+  (* VP lane (gap-closure 2026-10-03): value/token predicate family.
+     Semantics are the register's `>=`-only comparison law (PAS-15(11)):
+     every form is a require guard over real Plutus V3 ledger shapes.
+     [symbol]/[token] are byte operands (quoted hex / const / Datum field);
+     [quantity]/[bound]/[lovelace] are integer operands. *)
+  | V2_output_pays_asset_at_least of {
+      context : ident;
+      tx : ident;
+      party : expr;
+      symbol : expr;
+      token : expr;
+      quantity : expr;
+      span : span;
+    }
+  | V2_asset_paid_to_at_least of {
+      context : ident;
+      tx : ident;
+      party : expr;
+      symbol : expr;
+      token : expr;
+      bound : expr;
+      span : span;
+    }
+  | V2_output_pays_lovelace_at_least of {
+      context : ident;
+      tx : ident;
+      party : expr;
+      lovelace : expr;
+      span : span;
+    }
+  | V2_mints_asset_at_least of {
+      context : ident;
+      tx : ident;
+      symbol : expr;
+      token : expr;
+      bound : expr;
+      span : span;
+    }
+  | V2_spends_asset_at_least of {
+      context : ident;
+      tx : ident;
+      symbol : expr;
+      token : expr;
+      bound : expr;
+      span : span;
+    }
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality. Bytewise
+     equality of the running script's own credential payload (context
+     derived) against a declared credential operand — datum field, const,
+     or literal (role-token / "is this output at MY script" policies). *)
+  | V2_own_hash_is of {
+      context : ident;
+      expected : expr;
       span : span;
     }
 
@@ -319,6 +434,11 @@ let span_of_expr = function
   | String_literal { span; _ } | Datum_field_ref { span; _ } -> span
   | Identifier { span; _ } -> span
   | Context_redeemer { span; _ } -> span
+  | Redeemer_int_field { span; _ }
+  | Redeemer_bytes_field { span; _ }
+  | Redeemer_tag { span; _ } -> span
+  | Own_hash_ref { span; _ } -> span
+  | Arith { span; _ } -> span
 
 let span_of_requirement = function
   | Signed_by { span; _ }

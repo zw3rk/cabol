@@ -26,6 +26,8 @@ let with_context_origins ?context_var ~filename ~source term =
     | S.V2_signed_by p -> p.context
     | S.V2_validity_starts_at_or_after p -> p.context
     | S.V2_validity_starts_after p -> p.context
+    | S.V2_validity_ends_before p -> p.context
+    | S.V2_validity_ends_at_or_before p -> p.context
     | S.V2_value_paid_to_at_least p -> p.context
     | S.V2_unique_count_at_least p -> p.context
     | S.V2_validity_datum_deadline p -> p.context
@@ -33,6 +35,12 @@ let with_context_origins ?context_var ~filename ~source term =
     | S.V2_redeemer_sha256 p -> p.context
     | S.V2_authority_spent p -> p.context
     | S.V2_mints_exactly_one p -> p.context
+    | S.V2_output_pays_asset_at_least p -> p.context
+    | S.V2_asset_paid_to_at_least p -> p.context
+    | S.V2_output_pays_lovelace_at_least p -> p.context
+    | S.V2_mints_asset_at_least p -> p.context
+    | S.V2_spends_asset_at_least p -> p.context
+    | S.V2_own_hash_is p -> p.context
   in
   let rec occurrences = function
     | S.V2_accept _ | S.V2_call _ -> []

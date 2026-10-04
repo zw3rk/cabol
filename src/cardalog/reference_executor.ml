@@ -10,6 +10,9 @@ type t = {
   call_checks : call_check list;
   aggregate_checks : aggregate_check list;
   comparison_checks : comparison_check list;
+  (* M-L (gap-closure 2026-10-03): observed evidence of every executed
+     integer mul/div/mod evaluation goal. *)
+  arithmetic_checks : arithmetic_check list;
   limitations : limitations;
 }
 
@@ -221,7 +224,20 @@ let replay_ordinary_goal relations (goal : Planner.scheduled_goal) substitution 
           (Printf.sprintf "goal refers to unknown relation `%s`" goal.goal.atom.predicate)
   in
   let* key = goal_in_key substitution goal.goal relation.declaration in
-  let* match_count = count_key_matches relation key goal.goal.span in
+  (* V-L: a computed relation is re-derived at replay time, exactly as the
+     execution path derived it, so its observed solution count is the
+     computed one (exactly one det solution per ground key). *)
+  let* candidate_rows =
+    match relation.computed with
+    | Some _ ->
+        Runtime.computed_sum_rows relations relation goal.goal substitution
+    | None -> Ok relation.rows
+  in
+  let* match_count =
+    match relation.computed with
+    | Some _ -> Ok Z.one
+    | None -> count_key_matches relation key goal.goal.span
+  in
   let passed = determinism_passes relation.declaration.determinism match_count in
   let check =
     {
@@ -255,7 +271,7 @@ let replay_ordinary_goal relations (goal : Planner.scheduled_goal) substitution 
               in
               matched (next_substitution :: acc) rows)
     in
-    let* substitutions = matched [] relation.rows in
+    let* substitutions = matched [] candidate_rows in
     Ok (check, substitutions)
 
 let replay_negative_goal relations (goal : Planner.scheduled_goal) substitution =
@@ -304,6 +320,7 @@ let collect_call_checks relations (rules : Planner.rule_plan list) =
     | (goal : Planner.scheduled_goal) :: rest ->
         if Option.is_some goal.goal.aggregate
            || Option.is_some goal.comparison_evidence
+           || Option.is_some goal.arithmetic_evidence
         then replay_goals checks substitutions rest
         else if goal.goal.negated then
           let rec each checks = function
@@ -351,7 +368,10 @@ let dedup_aggregate_checks checks =
   loop [] checks
 
 let dedup_comparison_checks checks =
-  let same left right =
+  (* annotated: [arithmetic_check] now also carries left/right/goal_span/
+     source_index labels, so the label inference here must be pinned to the
+     comparison type *)
+  let same (left : comparison_check) (right : comparison_check) =
     left.left = right.left && left.right = right.right
     && left.operator = right.operator
     && left.goal_span = right.goal_span
@@ -362,6 +382,27 @@ let dedup_comparison_checks checks =
   let rec loop seen = function
     | [] -> List.rev seen
     | (check : comparison_check) :: rest ->
+        if List.exists (same check) seen then loop seen rest
+        else loop (check :: seen) rest
+  in
+  loop [] checks
+
+(* M-L: identity of an executed arithmetic evaluation — same operator, same
+   operand values, same result binding, same located goal. *)
+let dedup_arithmetic_checks checks =
+  let same (left : arithmetic_check) (right : arithmetic_check) =
+    left.operator = right.operator
+    && Z.equal left.left right.left
+    && Z.equal left.right right.right
+    && Z.equal left.result right.result
+    && String.equal left.result_name right.result_name
+    && left.goal_span = right.goal_span
+    && left.arithmetic_span = right.arithmetic_span
+    && left.source_index = right.source_index
+  in
+  let rec loop seen = function
+    | [] -> List.rev seen
+    | (check : arithmetic_check) :: rest ->
         if List.exists (same check) seen then loop seen rest
         else loop (check :: seen) rest
   in
@@ -425,11 +466,11 @@ let execute cardano =
             error "CLOG-E2605" span "rule execution for Bag predicates is unsupported"
         | None -> Ok ()
       in
-      let* relations, ordinary_comparison_checks =
+      let* relations, ordinary_comparison_checks, ordinary_arithmetic_checks =
         Runtime.run_rules analysis relations ordinary_rules
       in
       let* relations, aggregate_checks, aggregate_call_checks,
-          aggregate_comparison_checks =
+          aggregate_comparison_checks, aggregate_arithmetic_checks =
         Aggregate.run_rules analysis relations count_rules
       in
       let* ordinary_call_checks = collect_call_checks relations ordinary_rules in
@@ -440,6 +481,10 @@ let execute cardano =
         dedup_comparison_checks
           (ordinary_comparison_checks @ aggregate_comparison_checks)
       in
+      let arithmetic_checks =
+        dedup_arithmetic_checks
+          (ordinary_arithmetic_checks @ aggregate_arithmetic_checks)
+      in
       let has_aggregates = count_rules <> [] in
       Ok
         {
@@ -449,6 +494,7 @@ let execute cardano =
           call_checks;
           aggregate_checks = dedup_aggregate_checks aggregate_checks;
           comparison_checks;
+          arithmetic_checks;
           limitations =
             {
               extensional_tables = Supported;
@@ -537,6 +583,9 @@ let proof_name = function
         caller_stratum callee_stratum (String.concat "," inspected_row_ids)
   | Rule_application { predicate; rule_span; _ } ->
       Printf.sprintf "rule:%s:%s" predicate (span_str rule_span)
+  | Computed_sum { relation; enumeration; key; total } ->
+      Printf.sprintf "computed-sum:%s:enumeration=%s:key=%s:total=%s" relation
+        enumeration (Fact_catalog.string_of_tuple key) (Z.to_string total)
 
 let rec explain_proof indent proof =
   let p = String.make indent ' ' in
@@ -551,6 +600,12 @@ let rec explain_proof indent proof =
       [ Printf.sprintf
           "%sexternal-proof relation=%s row_id=%s fixture_index=%s" p relation
           row_id (Z.to_string fixture_index) ]
+  | Computed_sum { relation; enumeration; key; total } ->
+      [ Printf.sprintf
+          "%scomputed-sum-proof relation=%s enumeration=%s key=%s total=%s" p
+          relation enumeration
+          (Fact_catalog.string_of_tuple key)
+          (Z.to_string total) ]
   | Negative_absence { predicate; grounded_tuple; source_index; scheduled_index;
                        goal_span; finite_bound; caller_stratum; callee_stratum;
                        inspected_row_ids } ->
@@ -568,12 +623,16 @@ let rec explain_proof indent proof =
                "%s  goal scheduled_index=%d source_index=%d predicate=%s row_id=%s span=%s"
                p g.scheduled_index g.source_index g.predicate g.row_id
                (span_str g.goal_span)
-             :: (match g.count_observation, g.comparison_observation with
-                 | Some observation, _ ->
+             :: (match g.count_observation, g.comparison_observation,
+                       g.arithmetic_observation
+                 with
+                 | Some observation, _, _ ->
                      explain_aggregate_observation (indent + 4) observation
-                 | None, Some observation ->
+                 | None, Some observation, _ ->
                      explain_comparison_observation (indent + 4) observation
-                 | None, None -> explain_proof (indent + 4) g.proof))
+                 | None, None, Some observation ->
+                     explain_arithmetic_observation (indent + 4) observation
+                 | None, None, None -> explain_proof (indent + 4) g.proof))
            goals
 
 and explain_aggregate_observation indent (check : aggregate_check) =
@@ -620,6 +679,15 @@ and explain_comparison_observation indent (check : comparison_check) =
       (Syntax.string_of_comparison_operator check.operator)
       (Z.to_string check.right) check.source_index
       check.passed (span_str check.goal_span) (span_str check.comparison_span) ]
+
+and explain_arithmetic_observation indent (check : arithmetic_check) =
+  let p = String.make indent ' ' in
+  [ Printf.sprintf
+      "%sarithmetic-observation operator=%s left=%s right=%s result=%s result_name=%s source_index=%d goal_span=%s arithmetic_span=%s"
+      p (Syntax.string_of_arithmetic_operator check.operator)
+      (Z.to_string check.left) (Z.to_string check.right)
+      (Z.to_string check.result) check.result_name check.source_index
+      (span_str check.goal_span) (span_str check.arithmetic_span) ]
 
 let explain result =
   let bounds =
@@ -700,6 +768,17 @@ let explain result =
           check.passed (span_str check.goal_span) (span_str check.comparison_span))
       result.comparison_checks
   in
+  let arithmetic_checks =
+    List.map
+      (fun (check : arithmetic_check) ->
+        Printf.sprintf
+          "arithmetic-check operator=%s left=%s right=%s result=%s result_name=%s source_index=%d goal_span=%s arithmetic_span=%s"
+          (Syntax.string_of_arithmetic_operator check.operator)
+          (Z.to_string check.left) (Z.to_string check.right)
+          (Z.to_string check.result) check.result_name check.source_index
+          (span_str check.goal_span) (span_str check.arithmetic_span))
+      result.arithmetic_checks
+  in
   String.concat "\n"
     ([ "cardalog reference executor C4e";
        "planner-scheduled positive Set rule execution Supported";
@@ -707,6 +786,7 @@ let explain result =
        "planner-certified terminal Count/Sum execution Supported only for positive, finite, acyclic aggregate rules over stable Set/Bag tables";
        "aggregate observed evidence: every executed Count/Sum yields exactly one solution";
        "planner-certified positive Integer comparison execution Supported with exact Z arithmetic";
+       "planner-certified integer mul/div/mod evaluation Supported with exact Z arithmetic (truncating div, dividend-sign rem; zero divisor fails closed)";
        "cardano_analysis retained; Planner available as cardano_analysis.planner";
        "source, external, derived, Count, and comparison provenance rendered recursively";
        "source Query execution Deferred";
@@ -714,4 +794,5 @@ let explain result =
        "recursion Deferred";
        "Compound terms Deferred";
        "aggregate+negation composition, ScriptContext decoding, validator decisions, residual/UPLC lowering Deferred" ]
-    @ bounds @ rows @ call_checks @ aggregate_checks @ comparison_checks)
+    @ bounds @ rows @ call_checks @ aggregate_checks @ comparison_checks
+    @ arithmetic_checks)

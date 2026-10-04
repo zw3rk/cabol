@@ -231,14 +231,36 @@ type pkh_constant = {
 }
 
 (** Literal vs datum-field operand. Field spellings name Constr indices on
-    the declared datum record; unknown names are a located family error. *)
+    the declared datum record; unknown names are a located family error.
+    R-P (2026-10-03) adds the typed Constr redeemer reads: field [index]
+    is the zero-based position within the redeemer Constr (never the tag);
+    [index_span] locates the source index for diagnostics. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
+  | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
+  (** I-P lane (gap-closure 2026-10-03): the running script's own
+      credential payload, derived from the transaction context at run time
+      (spending ScriptInfo TxOutRef resolved against TxInfo inputs). The
+      span locates the [Ctx.OwnHash] read for diagnostics. *)
+  | Bytes_own_hash of Surface_ast.span
+
+type arith_op = AMul | ADiv | AMod
 
 type int_operand =
   | Int_lit of Z.t
   | Int_datum of string
+  | Int_redeemer_field of { index : int; index_span : Surface_ast.span }
+  (** The redeemer Constr tag itself, read as an Integer. *)
+  | Int_redeemer_tag of Surface_ast.span
+  (* M-P (gap-closure 2026-10-03): dynamic integer arithmetic — see the
+     [int_operand] documentation in the .mli. *)
+  | Int_arith of {
+      op : arith_op;
+      lhs : int_operand;
+      rhs : int_operand;
+      span : Surface_ast.span;
+    }
 
 type v2_predicate =
   | V2_signed_by of {
@@ -254,6 +276,19 @@ type v2_predicate =
   | V2_validity_starts_after of {
       context : binding;
       deadline : int_operand;
+      span : Surface_ast.span;
+    }
+  (* T-P lane (gap-closure 2026-10-03): validity UPPER-bound fences — the
+     mirror image of the Starts* family; both FALSE on an infinite upper
+     bound (fail closed), reject on a malformed interval. *)
+  | V2_validity_ends_before of {
+      context : binding;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_validity_ends_at_or_before of {
+      context : binding;
+      bound : int_operand;
       span : Surface_ast.span;
     }
   | V2_validity_datum_deadline of { context : binding; span : Surface_ast.span }
@@ -280,17 +315,70 @@ type v2_predicate =
       runtime_bound_span : Surface_ast.span;
       threshold_span : Surface_ast.span;
     }
+  (* VP lane (gap-closure 2026-10-03): value/token predicate family. *)
+  | V2_output_pays_asset_at_least of {
+      context : binding;
+      party : bytes_operand;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      quantity : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_asset_paid_to_at_least of {
+      context : binding;
+      party : bytes_operand;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_output_pays_lovelace_at_least of {
+      context : binding;
+      party : bytes_operand;
+      lovelace : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_mints_asset_at_least of {
+      context : binding;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_spends_asset_at_least of {
+      context : binding;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality — bytewise
+     equality of the running script's own credential payload against a
+     declared credential operand. *)
+  | V2_own_hash_is of {
+      context : binding;
+      expected : bytes_operand;
+      span : Surface_ast.span;
+    }
 
 let equal_bytes_operand a b =
   match a, b with
   | Bytes_lit (a, _), Bytes_lit (b, _) -> String.equal a b
   | Bytes_datum a, Bytes_datum b -> String.equal a b
+  | Bytes_redeemer_field a, Bytes_redeemer_field b -> a.index = b.index
+  | Bytes_own_hash _, Bytes_own_hash _ -> true
   | _ -> false
 
-let equal_int_operand a b =
+let rec equal_int_operand a b =
   match a, b with
   | Int_lit a, Int_lit b -> Z.equal a b
   | Int_datum a, Int_datum b -> String.equal a b
+  | Int_redeemer_field a, Int_redeemer_field b -> a.index = b.index
+  | Int_redeemer_tag _, Int_redeemer_tag _ -> true
+  | Int_arith a, Int_arith b ->
+      a.op = b.op
+      && equal_int_operand a.lhs b.lhs
+      && equal_int_operand a.rhs b.rhs
   | _ -> false
 
 type v2_action_constructor = {
@@ -415,6 +503,12 @@ let rec equal_v2_semantic a b =
              | V2_validity_starts_after a, V2_validity_starts_after b ->
                  a.context.id = b.context.id
                  && equal_int_operand a.deadline b.deadline
+             | V2_validity_ends_before a, V2_validity_ends_before b ->
+                 a.context.id = b.context.id
+                 && equal_int_operand a.bound b.bound
+             | V2_validity_ends_at_or_before a, V2_validity_ends_at_or_before b ->
+                 a.context.id = b.context.id
+                 && equal_int_operand a.bound b.bound
              | V2_value_paid_to_at_least a, V2_value_paid_to_at_least b ->
                  a.context.id = b.context.id
                  && equal_bytes_operand a.beneficiary b.beneficiary
@@ -436,6 +530,36 @@ let rec equal_v2_semantic a b =
                  a.context.id = b.context.id && a.tx_id = b.tx_id && a.index = b.index
              | V2_mints_exactly_one a, V2_mints_exactly_one b ->
                  a.context.id = b.context.id
+             | V2_output_pays_asset_at_least a, V2_output_pays_asset_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.party b.party
+                 && equal_bytes_operand a.symbol b.symbol
+                 && equal_bytes_operand a.token b.token
+                 && equal_int_operand a.quantity b.quantity
+             | V2_asset_paid_to_at_least a, V2_asset_paid_to_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.party b.party
+                 && equal_bytes_operand a.symbol b.symbol
+                 && equal_bytes_operand a.token b.token
+                 && equal_int_operand a.bound b.bound
+             | V2_output_pays_lovelace_at_least a
+               , V2_output_pays_lovelace_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.party b.party
+                 && equal_int_operand a.lovelace b.lovelace
+             | V2_mints_asset_at_least a, V2_mints_asset_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.symbol b.symbol
+                 && equal_bytes_operand a.token b.token
+                 && equal_int_operand a.bound b.bound
+             | V2_spends_asset_at_least a, V2_spends_asset_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.symbol b.symbol
+                 && equal_bytes_operand a.token b.token
+                 && equal_int_operand a.bound b.bound
+             | V2_own_hash_is a, V2_own_hash_is b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.expected b.expected
              | _ -> false)
          | V2_case a, V2_case b ->
              equal_expr a.scrutinee b.scrutinee
@@ -463,6 +587,10 @@ and equal_v2_statement a b =
           a.context.id = b.context.id && equal_int_operand a.deadline b.deadline
       | V2_validity_starts_after a, V2_validity_starts_after b ->
           a.context.id = b.context.id && equal_int_operand a.deadline b.deadline
+      | V2_validity_ends_before a, V2_validity_ends_before b ->
+          a.context.id = b.context.id && equal_int_operand a.bound b.bound
+      | V2_validity_ends_at_or_before a, V2_validity_ends_at_or_before b ->
+          a.context.id = b.context.id && equal_int_operand a.bound b.bound
       | V2_value_paid_to_at_least a, V2_value_paid_to_at_least b ->
           a.context.id = b.context.id
           && equal_bytes_operand a.beneficiary b.beneficiary
@@ -482,6 +610,35 @@ and equal_v2_statement a b =
           a.context.id = b.context.id && a.tx_id = b.tx_id && a.index = b.index
       | V2_mints_exactly_one a, V2_mints_exactly_one b ->
           a.context.id = b.context.id
+      | V2_output_pays_asset_at_least a, V2_output_pays_asset_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.party b.party
+          && equal_bytes_operand a.symbol b.symbol
+          && equal_bytes_operand a.token b.token
+          && equal_int_operand a.quantity b.quantity
+      | V2_asset_paid_to_at_least a, V2_asset_paid_to_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.party b.party
+          && equal_bytes_operand a.symbol b.symbol
+          && equal_bytes_operand a.token b.token
+          && equal_int_operand a.bound b.bound
+      | V2_output_pays_lovelace_at_least a, V2_output_pays_lovelace_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.party b.party
+          && equal_int_operand a.lovelace b.lovelace
+      | V2_mints_asset_at_least a, V2_mints_asset_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.symbol b.symbol
+          && equal_bytes_operand a.token b.token
+          && equal_int_operand a.bound b.bound
+      | V2_spends_asset_at_least a, V2_spends_asset_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.symbol b.symbol
+          && equal_bytes_operand a.token b.token
+          && equal_int_operand a.bound b.bound
+      | V2_own_hash_is a, V2_own_hash_is b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.expected b.expected
       | _ -> false)
   | V2_case a, V2_case b ->
       equal_expr a.scrutinee b.scrutinee

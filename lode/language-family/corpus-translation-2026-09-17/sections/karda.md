@@ -335,3 +335,175 @@ configuration). This surface has no sanctioned identity-literal spelling
 datum relocation would change the policy, record the gap (KRD-15) — don't
 embed a fabricated key hash and don't leave the parameter an unresolved
 symbol.
+
+
+---
+
+## Gap-closure W1 stage additions (2026-10-03)
+
+Applied verbatim from lane VK's REGISTER PROPOSAL (review-ACCEPTed;
+full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/VK-REPORT.md`).
+
+Verbatim, ready to paste into
+`lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
+(controller applies; numbering continues KRD-01..KRD-19):
+
+---
+
+**KRD-20 — Checked TxInfo value views (`` tx[`domain;`key(args)] ``).**
+DO: read TxInfo value quantities as checked views in the locked
+index-at-depth idiom, and consume them only in `require` comparisons
+against integer literals (composed with `&` / `|`):
+```
+purpose: spending
+paid: tx[`outputs;`lovelace_at("<56-hex payment credential>")]
+locked: tx[`outputs;`asset_at("<56-hex>";"<56-hex policy>";"<hex token name>")]
+anywhere: tx[`outputs;`asset("<56-hex policy>";"<hex token name>")]
+spent: tx[`inputs;`lovelace_at("<56-hex>")]
+minted: tx[`mint;`asset("<56-hex policy>";"<hex token name>")]
+mine: tx[`outputs;`count_at("<56-hex>")]
+require["funded"] (paid >= 2000000) & (locked >= 1)
+```
+Keys are lowercase underscore backtick symbols (`lovelace_at`, `asset_at`,
+`asset`, `count_at` over `outputs` / `inputs` / `mint`); identities are
+quoted hex (56-hex credentials and policies, even-length hex token names ≤
+32 bytes) checked at access — unknown keys and malformed identities are
+located refusals with no fallback (extends KRD-06 to value domains).
+`lovelace_at` views are Lovelace and compare only with Lovelace or integer
+literals (KRD-09); all other views are Integer. Strict `>` is sanctioned
+over views with KRD-16's helper-pinned mappings. Absent assets and absent
+parties read 0; malformed ledger structure fails the transaction (fail-
+closed); walks traverse the complete list with no numeric cap (KRD-10).
+DON'T: treat a view as a fold (`+/ tx[...]` refuses — views are reads, not
+user-code traversals), key a view at `` `script `` (own-script identity is
+unsanctioned until the I-* substrate lands — record the gap per KRD-15),
+spell keys with hyphens or uppercase (`` `lovelace-at ``, `` `Outputs ``
+refuse), or consume a view outside a require comparison (equality,
+membership, `where`, array literals refuse).
+
+**Amendment to KRD-15(5)/(6)** (rows narrowed by KRD-20): ledger traversal
+views for output/input/mint value sums and presence/count are now
+sanctioned as KRD-20 views; the remaining unsanctioned traversal shapes in
+(5) are the `where`-mask folds over pre-lock vector syntax, `credential'` /
+`lovelace'` / `int'` / `sha256'` in-policy operators, and views keyed at
+the running script (own-script identity); in (6), redeemers and
+`script_info` inspection remain pre-lock only.
+
+---
+
+## 8. MERGE-GATE FIX (2026-10-03)
+
+**Finding** (controller merge gate, fl-w2-installed-client cases 1 and 8 on
+the merged tree): this lane's `Value_view` addition to `canonical_route`
+(`src/karda/surface.mli:103-104`) left the fl-w2 api-compat client's
+exhaustive route match without an arm
+(`test/karda/clients/ox_fl_w2_api_compat_client.ml:210-212` — the only
+`canonical_route` match in the client; grep-confirmed), so the client
+compile fails with warning 8 (partial-match). Case 8 (`public API delta`)
+also failed because `test/karda/installed_api_baseline.json` lacked
+`src/karda/value_view.mli` entirely (the suite's `digest_of` hard-fails on
+a missing entry, `test/karda/test_fl_w2_installed_client.ml:530-534`, and
+the `.mli`-set equality check at lines 556-558 rejects the new file).
+
+**Fix** (commit `cdafa229d`, both files under `test/karda/`):
+
+- Added `` `Value_view `` to the client's route-match arm
+  (`ox_fl_w2_api_compat_client.ml:212`).
+- Added `value_view.mli` to `installed_filenames` and a `digests` entry
+  (`8d368de4660db4840183545c78ed49bf` — `Digest.to_hex (Digest.string …)`
+  of the `.mli` bytes, i.e. `md5 -q`, verified to reproduce existing
+  manifest entries for `array_core.mli` and `compile_stage_probe.mli`).
+- While rerunning the suite, three further stale digests surfaced — the
+  same case-8 manifest mechanism, all from this lane's own WO-VK commits
+  (`6f886c520`, `ab71835dd`) touching `array_ir.mli` / `syntax.mli` /
+  `typed.mli` without reconciliation. Updated all three in the same
+  manifest (`7efdd8b3d47a0c6c2e65c821ea4877e2`,
+  `1a101bc6ca09f2ec41afe8afbd70442a`, `a1bb300bf801d46067fb74224e667e33`).
+
+**Evidence** (lane worktree, serialized as required):
+
+- `DUNE_CACHE=enabled direnv exec . dune build -j 1` — exit 0, no
+  diagnostics (api-compat client is a dep of `test_fl_w2_installed_client`,
+  `test/karda/dune:224`, so it compiles in this build).
+- `DUNE_CACHE=enabled direnv exec . dune test -j 1 test/karda/ --force` —
+  exit 0, every suite `OK`; `fl-w2-installed-client` included: `Ran: 10
+  tests in: 9.33 seconds. OK` (the identical 10-test suite failed
+  `Failures: 1` on the pre-fix manifest). No `FAILED`/`Error:` lines in
+  the run log.
+
+
+---
+
+## Gap-closure W1 stage additions (2026-10-03)
+
+Applied verbatim from lane RK's REGISTER PROPOSAL (review-ACCEPTed;
+full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/RK-REPORT.md`).
+
+Amendment to `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`,
+amending rule **KRD-15(4)** (in-policy constructor dispatch). Paste-ready
+text; the numbering and cross-reference style follow the existing file.
+Controller applies; this lane does not edit register files.
+
+---
+
+**KRD-15(4) — amendment (RK lane, 2026-10-03): in-policy constructor
+dispatch with payload binds is sanctioned on the checked constr-case
+route.** A `plutus: v3` artifact that declares its datum record and
+`Constr` tags/arities may read a multi-field redeemer in one validator:
+each `on <Constr>:` arm's `require` may consume its own Constr's payload
+binds in equality comparisons — `<intField> = <int-literal>`,
+`<intField> = d`<datumField>` (Integer-typed both sides),
+`<bytesField> = d`<datumField>` or `= "<ascii>"` (Bytes/PubKeyHash/
+CurrencySymbol on the redeemer side) — exactly one side of each
+comparison is the redeemer bind; comparisons without a redeemer side
+keep the `KARD-E2626` refusal, cross-type comparisons refuse
+`KARD-E2627`, redeemer-vs-redeemer refuses `KARD-E2628`, and an
+out-of-host-range literal refuses `KARD-E2615`. The `other: reject "…"`
+fallback stays mandatory and fail-closed (unknown tag, non-Constr
+redeemer, short field list, wrong field type all reject). **This is an
+additional sanctioned option, not a replacement**: the family idiom of
+separate artifacts per decision path (``FC06-htlc-hashlock/karda/
+refund.karda``) remains valid and attested. Still open on this rule:
+the q-shaped locked surface itself (``spendingValidator`` passes no
+redeemer to the policy — the recorded corpus workaround remains
+redeemer-blind `0b`/`1b` bodies until the route lands that surface),
+and strict payload comparisons (`>=`/`>`) await a backend
+bound-vs-bound integer primitive.
+
+DO (one validator, two decision paths, payload-checked):
+
+```
+plutus: v3
+ctx: ScriptContext
+VaultDatum: [beneficiary: PaymentKeyHash; expected_index: Integer]
+Claim: Constr 0 [index: Integer; approver: PubKeyHash]
+Cancel: Constr 1 []
+
+s: Spending $ ctx`script
+d: VaultDatum $ s`datum
+
+on Claim:
+  signed: d`beneficiary in ctx`tx`signatories
+  index_ok: index = d`expected_index
+  approver_ok: approver = d`beneficiary
+  ok: signed & index_ok & approver_ok
+  require["claim payload mismatch"] ok
+on Cancel:
+  signed: d`beneficiary in ctx`tx`signatories
+  require["cancel unauthorized"] signed
+other: reject "unknown vault action"
+```
+
+DON'T (no redeemer side — still `KARD-E2626`; and not the pre-lock
+`on Tag:` plan-route spelling, which named undeclared tags):
+
+```
+on Claim:
+  ok: d`expected_index = d`minimum   / refused: payload equality needs a
+  require["..."] ok                  / redeemer side (KARD-E2626)
+```
+
+---
+
+*Prepared by the R-K lane worker (GLM-5.3-Flash); expect independent
+GLM-5.3 review per COMMON-LAWS.*

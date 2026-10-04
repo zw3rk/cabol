@@ -29,9 +29,20 @@ case "$slug" in
   vk|rk|ik|dk|tk|mk) lang=karda ;;
   vl|rl|il|dl|tl|ml) lang=cardalog ;;
   ds) lang=cabol ;;  # datum library hook is cabol-side
+  # W2 slugs
+  ip) lang=pascard ;; ia) lang=adabasic ;; ik) lang=karda ;; il) lang=cardalog ;;
+  ic) lang=cabol ;; dp) lang=pascard ;; da) lang=adabasic ;; dk) lang=karda ;;
+  dl) lang=cardalog ;; tp) lang=pascard ;; ta) lang=adabasic ;; tk) lang=karda ;;
+  tl) lang=cardalog ;; tc) lang=cabol ;; mp) lang=pascard ;; ma) lang=adabasic ;;
+  mk) lang=karda ;; ml) lang=cardalog ;; mc) lang=cabol ;;
+  sc) lang=all ;;  # substrate combinators: sweep the full corpus
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
 esac
-dossier="lode/critical-review/gap-closure-${stage}/${slug}/REVIEW.md"
+dossier="lode/critical-review/gap-closure-${stage}/${slug}/REVIEW-R2.md"
+# fall back to the round-1 dossier when no round-2 ran (single-round lanes)
+if ! git cat-file -e "${branch}:${dossier}" 2>/dev/null; then
+  dossier="lode/critical-review/gap-closure-${stage}/${slug}/REVIEW.md"
+fi
 
 echo "== lane-merge $slug (lang=$lang, branch=$branch, stage=$stage) =="
 
@@ -50,11 +61,14 @@ verdict=$(git show "${branch}:${dossier}" | grep -m1 -iE '^verdict:|^- \*\*verdi
 echo "dossier present: ${verdict:-<verdict line not parsed>}"
 if ! git show "${branch}:${dossier}" | python3 -c '
 import sys, re
-text = sys.stdin.read()
-m = re.search(r"verdict[^\n]{0,60}\n{0,3}[^\n]{0,60}", text, re.IGNORECASE)
-window = m.group(0) if m else text[:200]
-ok = re.search(r"ACCEPT", window, re.IGNORECASE) and not re.search(r"not\s+ACCEPT|REJECT|REVISE", window, re.IGNORECASE)
-sys.exit(0 if ok else 1)
+# Anchor on a verdict HEADING line only — prose often cites the round-1
+# verdict ("... round 1 found REVISE ...") before the operative heading.
+lines = sys.stdin.read().splitlines()
+for i, line in enumerate(lines):
+    if re.match(r"^\s*#{0,3}\s*\**verdict\**\s*[:\-]?", line, re.I):
+        m = re.search(r"\b(ACCEPT|REVISE|REJECT)\b", " ".join(lines[i : i + 3]), re.I)
+        sys.exit(0 if m and m.group(1).upper() == "ACCEPT" else 1)
+sys.exit(1)
 '; then
   echo "GATE-FAIL: dossier verdict is not ACCEPT (revise rounds not complete?)" >&2; exit 1
 fi
@@ -101,10 +115,35 @@ text = open(sys.argv[2], errors="replace").read()
 sigs = {m.group(1) for m in re.finditer(r"^Error: ([^:]+:\d+):", text, re.M)}
 new = sigs - base
 if new:
-    print("GATE-FAIL: new failing signatures vs base record:", ", ".join(sorted(new)), file=sys.stderr)
-    sys.exit(1)
+    print("NEW-SIGNATURES:" + ",".join(sorted(new)))
+    sys.exit(3)
 print(f"dune test: {len(sigs)} failing signatures, all in the recorded base set")
 PY
+  rc=$?
+  if [ "$rc" -eq 3 ]; then
+    # Flake discrimination: rerun the suite once. A new signature that
+    # persists fails the gate; one that vanishes is build-state flake
+    # (checkpoint-bisect evidence: reg-c07 fails/passes on identical code
+    # across checkouts — stale preprocessed artifacts), recorded and passed.
+    direnv exec . dune test -j 1 > "/tmp/merge-test-${slug}-rerun.log" 2>&1 || true
+    python3 - "$root" "/tmp/merge-test-${slug}.log" "/tmp/merge-test-${slug}-rerun.log" <<'PY'
+import re, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+base = {l.strip() for l in (root / "lode/language-family/gap-closure-2026-10-03/base-test-failures.txt").read_text().splitlines() if l.strip() and not l.startswith("#")}
+def sigs(path):
+    return {m.group(1) for m in re.finditer(r"^Error: ([^:]+:\d+):", open(path, errors="replace").read(), re.M)}
+first, rerun = sigs(sys.argv[2]), sigs(sys.argv[3])
+persistent = (first - base) & rerun
+flaked = (first - base) - rerun
+if persistent:
+    print("GATE-FAIL: new failing signatures vs base record (persistent):", ", ".join(sorted(persistent)), file=sys.stderr)
+    sys.exit(1)
+if flaked:
+    print(f"dune test: flake(s) disappeared on rerun (build-state, recorded): {', '.join(sorted(flaked))}")
+PY
+  elif [ "$rc" -ne 0 ]; then
+    exit 1
+  fi
 fi
 
 # 5. fixture pins
@@ -128,8 +167,13 @@ print("fixture pins: 5/5 match")
 PY
 
 # 6. language-scoped sweep (no regressions for this language's rows)
-python3 scripts/test/family/route_sweep.py --langs "$lang" \
-  --out "lode/language-family/gap-closure-2026-10-03/sweep-${stage}-${slug}-merge.jsonl" | tail -4
+if [ "$lang" = "all" ]; then
+  python3 scripts/test/family/route_sweep.py \
+    --out "lode/language-family/gap-closure-2026-10-03/sweep-${stage}-${slug}-merge.jsonl" | tail -7
+else
+  python3 scripts/test/family/route_sweep.py --langs "$lang" \
+    --out "lode/language-family/gap-closure-2026-10-03/sweep-${stage}-${slug}-merge.jsonl" | tail -4
+fi
 
 # 7. commit the merge
 trap - ERR

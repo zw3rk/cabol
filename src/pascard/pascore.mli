@@ -151,14 +151,41 @@ type pkh_constant = {
 (** [Bytes_lit (value, use_span)] pairs decoded or teaching bytes with the
     exact reference/use span (not the enclosing predicate span).
     [Bytes_datum] keeps the Datum field spelling; family residuals map that
-    name to a Constr index from the declared record's field order. *)
+    name to a Constr index from the declared record's field order.
+    [Bytes_redeemer_field] (R-P, 2026-10-03) reads that zero-based field
+    index of the redeemer Constr at run time, decoded as bytes.
+    [Bytes_own_hash] (I-P, 2026-10-03) is the running script's own
+    credential payload, derived from the transaction context at run time
+    (spending ScriptInfo TxOutRef resolved against TxInfo inputs). *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
+  | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
+  | Bytes_own_hash of Surface_ast.span
+
+(** M-P (gap-closure 2026-10-03): the multiplicative arithmetic operators.
+    [AMul] spells [*], [ADiv] spells [div], [AMod] spells [mod]. *)
+type arith_op = AMul | ADiv | AMod
 
 type int_operand =
   | Int_lit of Z.t
   | Int_datum of string
+  | Int_redeemer_field of { index : int; index_span : Surface_ast.span }
+  (** The redeemer Constr tag itself, read as an Integer (R-P, 2026-10-03). *)
+  | Int_redeemer_tag of Surface_ast.span
+  (** M-P (gap-closure 2026-10-03): dynamic integer arithmetic over the
+      atom operands above — [lhs op rhs], left-associative chains. Literal-
+      only trees fold to [Int_lit] at resolve; dynamic trees lower in CPS on
+      the value-predicate route ([Value_predicates]) with the truncating
+      pair ([div] = quotientInteger toward zero, [mod] = remainderInteger,
+      sign of the dividend) and a located runtime reject on a zero divisor;
+      a dynamic operand on a legacy predicate leg refuses, located. *)
+  | Int_arith of {
+      op : arith_op;
+      lhs : int_operand;
+      rhs : int_operand;
+      span : Surface_ast.span;
+    }
 
 type v2_predicate =
   | V2_signed_by of {
@@ -174,6 +201,22 @@ type v2_predicate =
   | V2_validity_starts_after of {
       context : binding;
       deadline : int_operand;
+      span : Surface_ast.span;
+    }
+  (** T-P lane (gap-closure 2026-10-03): validity UPPER-bound fences.
+      [V2_validity_ends_before] demands the interval's EFFECTIVE upper
+      endpoint strictly before [bound]; [V2_validity_ends_at_or_before]
+      demands it at or before [bound]. Both are FALSE — never a
+      wall-clock read, never a sentinel — when the upper bound is
+      infinite, and reject on a malformed interval shape. *)
+  | V2_validity_ends_before of {
+      context : binding;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_validity_ends_at_or_before of {
+      context : binding;
+      bound : int_operand;
       span : Surface_ast.span;
     }
   | V2_validity_datum_deadline of { context : binding; span : Surface_ast.span }
@@ -199,6 +242,54 @@ type v2_predicate =
       span : Surface_ast.span;
       runtime_bound_span : Surface_ast.span;
       threshold_span : Surface_ast.span;
+    }
+  (* VP lane (gap-closure 2026-10-03): value/token predicate family.
+     [symbol]/[token] carry decoded or teaching bytes ([Bytes_lit]) or a
+     datum field spelling ([Bytes_datum]); [quantity]/[bound]/[lovelace]
+     are integer operands. Lowering lives in [Value_predicates]. *)
+  | V2_output_pays_asset_at_least of {
+      context : binding;
+      party : bytes_operand;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      quantity : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_asset_paid_to_at_least of {
+      context : binding;
+      party : bytes_operand;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_output_pays_lovelace_at_least of {
+      context : binding;
+      party : bytes_operand;
+      lovelace : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_mints_asset_at_least of {
+      context : binding;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_spends_asset_at_least of {
+      context : binding;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality — bytewise
+     equality of the running script's own credential payload against a
+     declared credential operand. Lowering lives in [Value_predicates]. *)
+  | V2_own_hash_is of {
+      context : binding;
+      expected : bytes_operand;
+      span : Surface_ast.span;
     }
 
 val equal_bytes_operand : bytes_operand -> bytes_operand -> bool

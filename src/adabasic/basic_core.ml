@@ -177,6 +177,44 @@ and expr_node =
   | Inputs_pay_asset_at_least of { policy : expr; name : expr; bound : expr }
   | Mints_asset_at_least of { policy : expr; name : expr; bound : expr }
   | Output_paid_any_asset of { beneficiary : expr; policy : expr; name : expr }
+  (* Gap-closure 2026-10-03 lane D-A: output-datum / continuation reads.
+     Typed predicate builtins in REQUIRE position over the transaction
+     outputs' inline datums. [tag]/[arity]/[field] are compile-time checked
+     literals (non-negative, [field] < [arity]) — the inline declared datum
+     shape this surface reads (the shared datum-module library, lane D-S, had
+     not landed at dispatch, so field reads are positional Constr reads with
+     the field type declared by the builtin variant). Lowering resolves
+     [party]/[bound]/[own] to a live datum field binding or a checked
+     literal (Basic_datum_residual). *)
+  | Continuation_datum_int_at_least of {
+      party : expr;
+      tag : Z.t;
+      arity : int;
+      field : int;
+      bound : expr;
+    }
+  | Continuation_datum_bytes_equal of {
+      party : expr;
+      tag : Z.t;
+      arity : int;
+      field : int;
+      own : expr;
+    }
+  (* Gap-closure 2026-10-03 lane I-A: own-script identity + credential
+     equality in REQUIRE position. The running script's own credential is
+     read from the transaction context only (ScriptInfo's Spending TxOutRef
+     resolved against TxInfo.inputs) — never from a literal or a label hash
+     (FAM-2). Equality is bytewise on the credential payload. Operand typing
+     is enforced at check (Basic_check_intrinsic); lowering resolves the
+     credential operand to a live Credential datum field binding
+     (Basic_value_residual). *)
+  | Own_script_credential_eq of { credential : expr }
+  | Outputs_pay_asset_at_least_own_script of {
+      policy : expr;
+      name : expr;
+      bound : expr;
+    }
+  | Output_paid_any_asset_own_script of { policy : expr; name : expr }
   | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field

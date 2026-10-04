@@ -3,6 +3,7 @@
 open OUnit2
 open Cabol_cps.Cps_ast
 module Ast = Cabol_common.Ast
+module Uplc_ast = Cabol_uplc.Uplc_ast
 
 let rec count_primop target = function
   | TLocated (_, term) -> count_primop target term
@@ -636,6 +637,341 @@ MAIN.
 END CONTRACT FILLER-TXINFO-TIME.
 |}
 
+(* I-C gap-closure own-script identity (WO-I-C, gap-closure-2026-10-03):
+   the whole identity surface must survive parse → CPS → UPLC codegen,
+   and unsupported purposes must be rejected with a located
+   (file:line:col) diagnostic, not a silent mislowering. *)
+let test_ic_own_script_identity_surface_compiles _ =
+  assert_compiles {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. IC-IDENTITY-SURFACE.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+77 WS-OWN-HASH PIC X(56).
+77 WS-IS-MINE PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-CONTINUE-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-PAID PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+05 SPEND-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 ROLE-CREDENTIAL USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        IF WS-IS-MINE IS NOT EQUAL TO 1
+           REJECT BECAUSE "output not at this script"
+        END-IF.
+        CALL "script-credential-equals"
+             USING ROLE-CREDENTIAL OF SPEND-DATUM WS-OWN-CRED
+             RETURNING WS-IS-MINE.
+        CALL "count-tx-outputs-at-own-script" RETURNING WS-CONTINUE-COUNT.
+        IF WS-CONTINUE-COUNT IS LESS THAN 1
+           REJECT BECAUSE "no continuing output at own script"
+        END-IF.
+        CALL "value-paid-to-own-script"
+             USING EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-PAID.
+        ACCEPT.
+
+END CONTRACT IC-IDENTITY-SURFACE.
+|}
+
+let test_ic_own_script_identity_purpose_reject_located _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. IC-IDENTITY-WRONG-PURPOSE.
+SCRIPT-PURPOSE. CERTIFYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-CRED PIC X(200).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        ACCEPT.
+
+END CONTRACT IC-IDENTITY-WRONG-PURPOSE.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      (try
+         ignore (Cabol_cps.Transform.transform_program ast);
+         assert_failure
+           "own-script-credential under CERTIFYING must be a compile-time reject"
+       with
+       | Cabol_cps.Transform_error.Error
+           (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
+           assert_bool
+             "the purpose reject must point at the CALL statement line"
+             (loc.Ast.line_start = 16);
+           assert_bool
+             "the purpose reject must point at the CALL statement column"
+             (loc.Ast.col_start = 8);
+           assert_bool
+             "the purpose reject must name the purpose"
+             (try
+                ignore (Str.search_forward
+                          (Str.regexp_string "CERTIFYING ScriptInfo carries no own credential")
+                          msg 0);
+                true
+              with Not_found -> false)
+       | Cabol_cps.Transform_error.Error other ->
+           assert_failure
+             ("expected a Located error, got: "
+              ^ Cabol_cps.Transform_error.to_string other))
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
+(* T-C gap-closure (WO-T-C): parse-shape guards for the validity
+   upper-bound surface. The new inclusive fence spelling desugars in
+   the parser to the validate-time-at-or-before CALL primitive (the
+   shared validate_type ADT is outside the lane ACL); the pre-existing
+   strict spelling must keep its ValidateStmt shape (additive-only). *)
+let test_tc_at_or_before_desugars_to_fence_call _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TCDesugar.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-EXPIRY PIC S9(18) USAGE COMP-5 VALUE 1000.
+
+PROCEDURE DIVISION.
+MAIN.
+    VALIDATE TIME-RANGE IS AT OR BEFORE WS-EXPIRY.
+    ACCEPT.
+
+END CONTRACT TCDesugar.
+|} in
+  match Cabol_parser.Parse.parse_string
+          ~filename:"tc_desugar.cabol" source with
+  | Ok ast ->
+      let proc = ast.procedure.node in
+      let stmts =
+        let open Ast in
+        List.concat
+          (List.concat_map (fun p -> p.node.sentences) proc.paragraphs)
+      in
+      let fences =
+        List.filter_map
+          (fun s ->
+             match s.Ast.node with
+             | Ast.CallStmt { call_target = Ast.CallLiteral name;
+                              using_params; returning } ->
+                 Some (name, using_params, returning, s.Ast.loc)
+             | _ -> None)
+          stmts
+      in
+      assert_equal ~printer:string_of_int
+        ~msg:"the inclusive fence spelling desugars to one CALL primitive"
+        1 (List.length fences);
+      (match fences with
+       | [ (name, using_params, returning, loc) ] ->
+           assert_equal ~printer:(fun s -> s)
+             "validate-time-at-or-before" name;
+           assert_equal ~printer:string_of_int 1 (List.length using_params);
+           assert_bool "no RETURNING on a fence"
+             (Option.is_none returning);
+           assert_bool "fence node located at its statement line"
+             (loc.Ast.line_start > 0)
+       | _ -> assert_failure "unexpected fence list")
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
+let test_tc_strict_before_keeps_validate_stmt_shape _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TCStrictShape.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-EXPIRY PIC S9(18) USAGE COMP-5 VALUE 1000.
+
+PROCEDURE DIVISION.
+MAIN.
+    VALIDATE TIME-RANGE IS BEFORE WS-EXPIRY.
+    ACCEPT.
+
+END CONTRACT TCStrictShape.
+|} in
+  match Cabol_parser.Parse.parse_string
+          ~filename:"tc_strict_shape.cabol" source with
+  | Ok ast ->
+      let proc = ast.procedure.node in
+      let stmts =
+        let open Ast in
+        List.concat
+          (List.concat_map (fun p -> p.node.sentences) proc.paragraphs)
+      in
+      let stricts =
+        List.filter_map
+          (fun s ->
+             match s.Ast.node with
+             | Ast.ValidateStmt (Ast.ValidateTimeBefore id) -> Some id
+             | _ -> None)
+          stmts
+      in
+      assert_equal ~printer:(fun s -> s)
+        ~msg:"IS BEFORE keeps its ValidateTimeBefore AST shape (additive-only)"
+        "WS-EXPIRY"
+        (match stricts with [ id ] -> id | _ -> "<missing>")
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
+
+(* ------------------------------------------------------------------ *)
+(* M-C gap-closure codegen probes (WO-M-C): the arithmetic operators   *)
+(* reach the UPLC builtin layer.                                       *)
+(*                                                                     *)
+(* Each probe compiles a minimal contract through parse -> CPS ->      *)
+(* generate_validator_program_with_field_info (the direct codegen      *)
+(* entry) and walks the term for the expected builtin:                 *)
+(*   *  -> multiplyInteger   /  -> quotientInteger   MOD -> modInteger *)
+(* (Sign semantics and the zero-divisor fail-closed law are pinned on  *)
+(* the CEK in test_call_cps.ml; the parse-level checks are in          *)
+(* test_call_statement.ml.)                                            *)
+(* ------------------------------------------------------------------ *)
+
+let contains_builtin target term =
+  let rec walk = function
+    | Uplc_ast.TLocated (_, t) -> walk t
+    | Uplc_ast.Builtin b -> b = target
+    | Uplc_ast.Var _ | Uplc_ast.Constant _ | Uplc_ast.Error -> false
+    | Uplc_ast.Delay t | Uplc_ast.Force t -> walk t
+    | Uplc_ast.Lambda (_, t) -> walk t
+    | Uplc_ast.Apply (f, x) -> walk f || walk x
+  in
+  walk term
+
+let mc_codegen_builtin target computation =
+  let source =
+    Printf.sprintf
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MC-ARITH-CODEGEN.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 D-N PIC S9(18) USAGE COMP-5.
+   15 D-D PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    COMPUTE WS-OUT = %s.
+    ACCEPT.
+
+END CONTRACT MC-ARITH-CODEGEN.
+|}
+      computation
+  in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      let cps = Cabol_cps.Transform.transform_program ast in
+      let field_info = Cabol_cps.Field_analysis.collect_field_info ast in
+      let program =
+        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
+          field_info cps.params cps.body
+      in
+      assert_bool
+        (Printf.sprintf "COMPUTE WS-OUT = %s should emit the expected builtin"
+           computation)
+        (contains_builtin target program.term)
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+
+let test_mc_multiply_glyph_codegen _ =
+  mc_codegen_builtin Uplc_ast.MultiplyInteger "D-N * D-D"
+
+let test_mc_divide_glyph_codegen _ =
+  mc_codegen_builtin Uplc_ast.QuotientInteger "D-N / D-D"
+
+let test_mc_word_mod_codegen _ =
+  mc_codegen_builtin Uplc_ast.ModInteger "D-N MOD D-D"
+
+(* The word form must reach codegen from inside an IF condition too. *)
+let test_mc_word_mod_in_condition_codegen _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MC-MOD-COND.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 D-N PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF D-N MOD 2 IS NOT EQUAL TO 0
+       REJECT BECAUSE "odd"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT MC-MOD-COND.
+|}
+  in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      let cps = Cabol_cps.Transform.transform_program ast in
+      let field_info = Cabol_cps.Field_analysis.collect_field_info ast in
+      let program =
+        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
+          field_info cps.params cps.body
+      in
+      assert_bool "IF D-N MOD 2 condition should emit modInteger"
+        (contains_builtin Uplc_ast.ModInteger program.term)
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
@@ -665,6 +1001,19 @@ let suite =
     >:: test_cps_optimizer_preserves_select_binding;
     "FILLER TxInfo still binds VALIDATE TIME-RANGE"
     >:: test_filler_txinfo_time_range_compiles;
+    "I-C own-script identity surface compiles"
+    >:: test_ic_own_script_identity_surface_compiles;
+    "I-C own-script identity rejects unsupported purpose, located"
+    >:: test_ic_own_script_identity_purpose_reject_located;
+    "T-C inclusive fence desugars to the fence CALL primitive"
+    >:: test_tc_at_or_before_desugars_to_fence_call;
+    "T-C strict IS BEFORE keeps its ValidateStmt shape"
+    >:: test_tc_strict_before_keeps_validate_stmt_shape;
+    "M-C multiply glyph emits multiplyInteger" >:: test_mc_multiply_glyph_codegen;
+    "M-C divide glyph emits quotientInteger" >:: test_mc_divide_glyph_codegen;
+    "M-C word MOD emits modInteger" >:: test_mc_word_mod_codegen;
+    "M-C word MOD in IF condition emits modInteger"
+    >:: test_mc_word_mod_in_condition_codegen;
   ]
 
 let () = run_test_tt_main suite

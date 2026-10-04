@@ -11,8 +11,9 @@ let checked_type_matches_source typ source =
   match (typ, source.Syntax.node) with
   | Checked.Integer, Syntax.Integer_literal _
   | Checked.String, Syntax.String_literal _
-  | Checked.Named _, Syntax.Atom _
-  | Checked.Named "payment_key_hash", Syntax.String_literal _
+  | Checked.Named _, Syntax.Atom _ -> true
+  | Checked.Named type_name, Syntax.String_literal _
+    when Checked.nominal_accepts_hex_literal type_name -> true
   | Checked.Integer, Syntax.Variable _
   | Checked.String, Syntax.Variable _
   | Checked.Named _, Syntax.Variable _ -> true

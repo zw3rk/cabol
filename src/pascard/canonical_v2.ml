@@ -44,7 +44,7 @@ let type_ref_name = function
   | S.Scalar scalar -> scalar_type_name scalar
   | S.Named ident -> ident.S.spelling
 
-let expr_text = function
+let rec expr_text = function
   | S.Integer_literal { value; _ } -> Z.to_string value
   | S.Payment_key_hash_literal { value; _ } -> value
   | S.Boolean_literal { value; _ } -> if value then "true" else "false"
@@ -56,6 +56,18 @@ let expr_text = function
   | S.String_literal { value; _ } -> value
   | S.Datum_field_ref { record; field; _ } ->
       record.S.spelling ^ ".Datum." ^ field.S.spelling
+  | S.Redeemer_int_field { context; index; _ } ->
+      context.S.spelling ^ ".Redeemer.IntField(" ^ Z.to_string index ^ ")"
+  | S.Redeemer_bytes_field { context; index; _ } ->
+      context.S.spelling ^ ".Redeemer.BytesField(" ^ Z.to_string index ^ ")"
+  | S.Redeemer_tag { context; _ } ->
+      context.S.spelling ^ ".Redeemer.Tag"
+  | S.Own_hash_ref { context; _ } -> context.S.spelling ^ ".OwnHash"
+  | S.Arith { op; lhs; rhs; _ } ->
+      let op_spelling =
+        match op with S.Mul -> "*" | S.Div -> "div" | S.Mod -> "mod"
+      in
+      "(" ^ expr_text lhs ^ " " ^ op_spelling ^ " " ^ expr_text rhs ^ ")"
 
 let path3 context tx field =
   context.S.spelling ^ "." ^ tx.S.spelling ^ "." ^ field.S.spelling
@@ -70,6 +82,10 @@ let requirement_text = function
       context.S.spelling ^ "." ^ validity.S.spelling ^ ".StartsAtOrAfter(" ^ expr_text deadline ^ ")"
   | S.V2_validity_starts_after { context; validity; deadline; _ } ->
       context.S.spelling ^ "." ^ validity.S.spelling ^ ".StartsAfter(" ^ expr_text deadline ^ ")"
+  | S.V2_validity_ends_before { context; validity; bound; _ } ->
+      context.S.spelling ^ "." ^ validity.S.spelling ^ ".EndsBefore(" ^ expr_text bound ^ ")"
+  | S.V2_validity_ends_at_or_before { context; validity; bound; _ } ->
+      context.S.spelling ^ "." ^ validity.S.spelling ^ ".EndsAtOrBefore(" ^ expr_text bound ^ ")"
   | S.V2_value_paid_to_at_least { context; tx; beneficiary; amount; _ } ->
       path2 context tx "ValuePaidToAtLeast" ^ "(" ^ expr_text beneficiary
       ^ ", " ^ expr_text amount ^ ")"
@@ -88,6 +104,27 @@ let requirement_text = function
       path2 context tx "AuthoritySpent" ^ "(" ^ expr_text tx_id ^ ", " ^ Z.to_string index ^ ")"
   | S.V2_mints_exactly_one { context; tx; _ } ->
       path2 context tx "MintsExactlyOne()"
+  | S.V2_output_pays_asset_at_least
+      { context; tx; party; symbol; token; quantity; _ } ->
+      path2 context tx "OutputPaysAssetAtLeast" ^ "(" ^ expr_text party ^ ", "
+      ^ expr_text symbol ^ ", " ^ expr_text token ^ ", " ^ expr_text quantity
+      ^ ")"
+  | S.V2_asset_paid_to_at_least
+      { context; tx; party; symbol; token; bound; _ } ->
+      path2 context tx "AssetPaidToAtLeast" ^ "(" ^ expr_text party ^ ", "
+      ^ expr_text symbol ^ ", " ^ expr_text token ^ ", " ^ expr_text bound
+      ^ ")"
+  | S.V2_output_pays_lovelace_at_least { context; tx; party; lovelace; _ } ->
+      path2 context tx "OutputPaysLovelaceAtLeast" ^ "(" ^ expr_text party
+      ^ ", " ^ expr_text lovelace ^ ")"
+  | S.V2_mints_asset_at_least { context; tx; symbol; token; bound; _ } ->
+      path2 context tx "MintsAssetAtLeast" ^ "(" ^ expr_text symbol ^ ", "
+      ^ expr_text token ^ ", " ^ expr_text bound ^ ")"
+  | S.V2_spends_asset_at_least { context; tx; symbol; token; bound; _ } ->
+      path2 context tx "SpendsAssetAtLeast" ^ "(" ^ expr_text symbol ^ ", "
+      ^ expr_text token ^ ", " ^ expr_text bound ^ ")"
+  | S.V2_own_hash_is { context; expected; _ } ->
+      context.S.spelling ^ ".OwnHashIs(" ^ expr_text expected ^ ")"
 
 let pretty (program : S.v2_program) =
   let type_lines =
@@ -805,6 +842,8 @@ let v2_predicate_spans = function
   | P.V2_signed_by { context; span; _ }
   | P.V2_validity_starts_at_or_after { context; span; _ }
   | P.V2_validity_starts_after { context; span; _ }
+  | P.V2_validity_ends_before { context; span; _ }
+  | P.V2_validity_ends_at_or_before { context; span; _ }
   | P.V2_value_paid_to_at_least { context; span; _ } ->
       binding_spans context @ [ span ]
   | P.V2_unique_count_at_least
@@ -817,6 +856,31 @@ let v2_predicate_spans = function
   | P.V2_redeemer_sha256 { context; span; _ }
   | P.V2_authority_spent { context; span; _ }
   | P.V2_mints_exactly_one { context; span; _ } ->
+      binding_spans context @ [ span ]
+  (* VP lane (gap-closure 2026-10-03): value/token predicate spans. *)
+  | P.V2_output_pays_asset_at_least
+      { context; party = P.Bytes_lit (_, use_span); span; _ } ->
+      binding_spans context @ [ span; use_span ]
+  | P.V2_output_pays_asset_at_least { context; span; _ } ->
+      binding_spans context @ [ span ]
+  | P.V2_asset_paid_to_at_least
+      { context; party = P.Bytes_lit (_, use_span); span; _ } ->
+      binding_spans context @ [ span; use_span ]
+  | P.V2_asset_paid_to_at_least { context; span; _ } ->
+      binding_spans context @ [ span ]
+  | P.V2_output_pays_lovelace_at_least
+      { context; party = P.Bytes_lit (_, use_span); span; _ } ->
+      binding_spans context @ [ span; use_span ]
+  | P.V2_output_pays_lovelace_at_least { context; span; _ } ->
+      binding_spans context @ [ span ]
+  | P.V2_mints_asset_at_least { context; span; _ }
+  | P.V2_spends_asset_at_least { context; span; _ } ->
+      binding_spans context @ [ span ]
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality spans. *)
+  | P.V2_own_hash_is { context; expected = P.Bytes_lit (_, use_span); span; _ }
+    ->
+      binding_spans context @ [ span; use_span ]
+  | P.V2_own_hash_is { context; span; _ } ->
       binding_spans context @ [ span ]
 
 let rec v2_statement_spans = function
@@ -1280,6 +1344,103 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
             (F.redeemer_hash_is ~scope ~context_var ~digest:digest_bytes
                ~site:(case_site ~tag ~role:"sha256" span)
                ~reject:"pascard: redeemer sha256 mismatch" ~success))
+  (* R-P (2026-10-03): typed Constr redeemer reads as predicate operands.
+     Each read walks ScriptContext -> redeemer -> UnConstrData and fails
+     closed on a non-Constr redeemer, an out-of-range index, or a payload
+     of the wrong type (UnIData / UnBData), so every new diagnostic is a
+     runtime reject, never an accept. *)
+  | P.V2_signed_by
+      { signer = P.Bytes_redeemer_field { index; index_span };
+        span = use_span; _ } ->
+      of_frag
+        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+           ~index ~element:F.Datum_bytes
+           ~site:(case_site ~tag ~role:"signer.redeemer" index_span)
+           ~reject:"pascard: redeemer signer unreadable"
+           ~body:(fun pkh_var ->
+             E.signer_present_bound ~bounds:E.bounds
+               ~overflow_site:(case_site ~tag ~role:"signer.overflow" span)
+               ~overflow_reject:"pascard: too many signatories" ~scope
+               ~context_var ~pkh_var
+               ~site:(case_site ~tag ~role:"signer" use_span)
+               ~reject:"pascard: required signer missing" ~success))
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_redeemer_field { index; index_span };
+        span = use_span; _ } ->
+      of_frag
+        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+           ~index ~element:F.Datum_int
+           ~site:(case_site ~tag ~role:"validity.redeemer" index_span)
+           ~reject:"pascard: redeemer deadline unreadable"
+           ~body:(fun deadline_var ->
+             F.validity_starts_at_or_after_bound ~scope ~context_var
+               ~deadline_var
+               ~site:(case_site ~tag ~role:"validity" use_span)
+               ~reject:"pascard: validity lower bound not met" ~success))
+  | P.V2_validity_starts_after
+      { deadline = P.Int_redeemer_field { index; index_span };
+        span = use_span; _ } ->
+      of_frag
+        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+           ~index ~element:F.Datum_int
+           ~site:(case_site ~tag ~role:"validity.redeemer" index_span)
+           ~reject:"pascard: redeemer deadline unreadable"
+           ~body:(fun deadline_var ->
+             F.validity_starts_after_bound ~scope ~context_var ~deadline_var
+               ~site:(case_site ~tag ~role:"validity" use_span)
+               ~reject:"pascard: validity lower bound not met" ~success))
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_redeemer_tag tag_span; span = use_span; _ } ->
+      of_frag
+        (F.with_redeemer_tag ~purpose:F.Guard_spending ~scope ~context_var
+           ~site:(case_site ~tag ~role:"tag" tag_span)
+           ~reject:"pascard: redeemer tag unreadable"
+           ~body:(fun tag_var ->
+             F.validity_starts_at_or_after_bound ~scope ~context_var
+               ~deadline_var:tag_var
+               ~site:(case_site ~tag ~role:"validity" use_span)
+               ~reject:"pascard: validity lower bound not met" ~success))
+  | P.V2_validity_starts_after
+      { deadline = P.Int_redeemer_tag tag_span; span = use_span; _ } ->
+      of_frag
+        (F.with_redeemer_tag ~purpose:F.Guard_spending ~scope ~context_var
+           ~site:(case_site ~tag ~role:"tag" tag_span)
+           ~reject:"pascard: redeemer tag unreadable"
+           ~body:(fun tag_var ->
+             F.validity_starts_after_bound ~scope ~context_var
+               ~deadline_var:tag_var
+               ~site:(case_site ~tag ~role:"validity" use_span)
+               ~reject:"pascard: validity lower bound not met" ~success))
+  | P.V2_value_paid_to_at_least
+      { beneficiary = P.Bytes_redeemer_field
+          { index = beneficiary_index; index_span = beneficiary_span };
+        amount = P.Int_redeemer_field
+          { index = minimum_index; index_span = minimum_span };
+        span = paid_span; _ } ->
+      of_frag
+        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+           ~index:beneficiary_index ~element:F.Datum_bytes
+           ~site:
+             (case_site ~tag ~role:"paid.beneficiary.redeemer"
+                beneficiary_span)
+           ~reject:"pascard: paid beneficiary unreadable"
+           ~body:(fun paid_var ->
+             F.with_redeemer_field ~purpose:F.Guard_spending ~scope
+               ~context_var ~index:minimum_index ~element:F.Datum_int
+               ~site:
+                 (case_site ~tag ~role:"paid.minimum.redeemer" minimum_span)
+               ~reject:"pascard: paid minimum unreadable"
+               ~body:(fun min_var ->
+                 E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds ~scope
+                   ~context_var ~beneficiary_var:paid_var ~minimum_var:min_var
+                   ~loop_site:(case_site ~tag ~role:"paid.loop" span)
+                   ~projection_site:(case_site ~tag ~role:"paid.projection" span)
+                   ~filter_site:(case_site ~tag ~role:"paid.filter" paid_span)
+                   ~sum_site:(case_site ~tag ~role:"paid.sum" span)
+                   ~threshold_site:(case_site ~tag ~role:"paid.threshold" span)
+                   ~overflow_site:(case_site ~tag ~role:"paid.overflow" span)
+                   ~reject:"pascard: value paid below minimum"
+                   ~overflow_reject:"pascard: too many paid outputs" ~success)))
   | _ -> Error (`Shape general_unsupported_error)
 
 let compose_general_arm ~scope ~context_var ~datum_index (arm : P.v2_case_arm) =
@@ -1312,14 +1473,26 @@ let first_unsupported_span (arm : P.v2_case_arm) =
           match pred with
           | P.V2_signed_by { signer = P.Bytes_lit _; _ }
           | P.V2_signed_by { signer = P.Bytes_datum _; _ }
+          | P.V2_signed_by { signer = P.Bytes_redeemer_field _; _ }
           | P.V2_validity_starts_at_or_after { deadline = P.Int_lit _; _ }
           | P.V2_validity_starts_at_or_after { deadline = P.Int_datum _; _ }
+          | P.V2_validity_starts_at_or_after
+              { deadline = P.Int_redeemer_field _; _ }
+          | P.V2_validity_starts_at_or_after
+              { deadline = P.Int_redeemer_tag _; _ }
           | P.V2_validity_starts_after { deadline = P.Int_datum _; _ }
+          | P.V2_validity_starts_after
+              { deadline = P.Int_redeemer_field _; _ }
+          | P.V2_validity_starts_after
+              { deadline = P.Int_redeemer_tag _; _ }
           | P.V2_validity_datum_deadline _
           | P.V2_value_paid_to_at_least
               { beneficiary = P.Bytes_lit _; amount = P.Int_lit _; _ }
           | P.V2_value_paid_to_at_least
               { beneficiary = P.Bytes_datum _; amount = P.Int_datum _; _ }
+          | P.V2_value_paid_to_at_least
+              { beneficiary = P.Bytes_redeemer_field _;
+                amount = P.Int_redeemer_field _; _ }
           | P.V2_redeemer_sha256 { digest = P.Bytes_lit _; _ } ->
               None
           | _ -> Some span)
@@ -1361,6 +1534,38 @@ let general_unsupported_diagnostic span =
     ~primary:(diagnostic_loc_of_span span) ~origin:B.Diagnostic.Lowering
     ~language_id:"pascard" ()
 
+(** R-P (2026-10-03): the highest zero-based redeemer field index an arm
+    reads, if any. Only the typed field reads count — [Int_redeemer_tag]
+    reads the tag, not a field, so it does not widen the arm's declared
+    arity. *)
+let arm_max_redeemer_index (arm : P.v2_case_arm) : int option =
+  let of_bytes = function
+    | P.Bytes_redeemer_field { index; _ } -> index
+    | _ -> -1
+  in
+  let of_int = function
+    | P.Int_redeemer_field { index; _ } -> index
+    | _ -> -1
+  in
+  let step acc stmt =
+    match stmt with
+    | P.V2_require (pred, _) ->
+        let candidate =
+          match pred with
+          | P.V2_signed_by { signer; _ } -> of_bytes signer
+          | P.V2_validity_starts_at_or_after { deadline; _ }
+          | P.V2_validity_starts_after { deadline; _ } -> of_int deadline
+          | P.V2_value_paid_to_at_least { beneficiary; amount; _ } ->
+              max (of_bytes beneficiary) (of_int amount)
+          | _ -> -1
+        in
+        if candidate > acc then candidate else acc
+    | _ -> acc
+  in
+  match List.fold_left step (-1) arm.P.body with
+  | -1 -> None
+  | max_index -> Some max_index
+
 let try_general_case_fragment ~scope (program : P.v2_program) :
     family_fragment_attempt option =
   match program.P.parameters, program.P.body with
@@ -1394,9 +1599,22 @@ let try_general_case_fragment ~scope (program : P.v2_program) :
                         ~default:arm.P.span))
             | Error (`Shape err) -> Error (`Frag err)
             | Ok branch_body ->
+                (* R-P (2026-10-03): an arm that reads redeemer fields
+                   declares the exact field count of its tag's Constr — the
+                   highest index read plus one. Field-less arms keep the
+                   bare-action ABI (arity 0). The dispatch's exact-list gate
+                   then rejects shorter AND longer field lists for that tag
+                   before any read runs, so every read inside the arm is
+                   in-range by construction and the remaining runtime
+                   failure mode is the payload decode (UnIData / UnBData). *)
+                let constr_arity =
+                  match arm_max_redeemer_index arm with
+                  | None -> 0
+                  | Some max_index -> max_index + 1
+                in
                 let branch =
                   { F.constr_tag = arm.P.constructor.P.tag;
-                    constr_arity = 0;
+                    constr_arity;
                     constr_site =
                       case_site ~tag:arm.P.constructor.P.tag ~role:"label"
                         arm.P.constructor.P.span;
@@ -1704,17 +1922,138 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                     name = program.P.name;
                   }))
 
+(* M-P (gap-closure 2026-10-03): dynamic arithmetic operands ([P.Int_arith])
+   lower only on the [Value_predicates] route — the pascard-side CPS builder.
+   The legacy lowering is the closed backend fragment seam
+   ([Residual_sc_fragment] exposes no raw-term constructor and [src/backend]
+   is outside a pascard lane's ACL), so an arithmetic operand reaching a
+   legacy predicate leg refuses, located and fail-closed, instead of
+   emitting a silently-wrong or partial program. *)
+let arith_legacy_code = "PASC-P5-E027"
+
+let arith_operand_span = function
+  | P.Int_arith { span; _ } -> Some span
+  | P.Int_lit _ | P.Int_datum _ | P.Int_redeemer_field _
+  | P.Int_redeemer_tag _ -> None
+
+let predicate_arith_span = function
+  | P.V2_validity_starts_at_or_after { deadline; _ }
+  | P.V2_validity_starts_after { deadline; _ } ->
+      arith_operand_span deadline
+  | P.V2_value_paid_to_at_least { amount; _ } ->
+      arith_operand_span amount
+  | _ -> None
+
+let first_legacy_arithmetic (program : P.v2_program) : (S.span * string) option =
+  let rec statements = function
+    | [] -> None
+    | P.V2_require (pred, _) :: rest -> (
+        match predicate_arith_span pred with
+        | Some span -> Some (span, Value_predicates.pretty_predicate_name pred)
+        | None -> statements rest)
+    | P.V2_accept _ :: rest -> statements rest
+    | P.V2_case { arms; default; _ } :: rest -> (
+        let arms_hit =
+          List.find_map
+            (fun (arm : P.v2_case_arm) -> statements arm.P.body)
+            arms
+        in
+        match arms_hit with
+        | Some _ -> arms_hit
+        | None -> (
+            match statements default with
+            | Some _ as hit -> hit
+            | None -> statements rest))
+  in
+  statements program.P.body
+
+let arith_legacy_refusal ~filename span what =
+  ignore filename;
+  B.Diagnostic.error
+    ~code:arith_legacy_code
+    ~message:(Printf.sprintf
+       "arithmetic operands (* div mod) lower only on the value-predicate \
+        route (OutputPaysLovelaceAtLeast, OutputPaysAssetAtLeast, \
+        AssetPaidToAtLeast, MintsAssetAtLeast, SpendsAssetAtLeast); this \
+        use sits on %s, whose lowering is the closed backend fragment seam \
+        — refused, located, instead of a silently-wrong program" what)
+    ~primary:
+      {
+        B.Diagnostic.filename = span.S.filename;
+        line_start = span.S.start_pos.line;
+        line_end = span.S.end_pos.line;
+        col_start = span.S.start_pos.column;
+        col_end = span.S.end_pos.column;
+      }
+    ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ()
+
+let check_typed_without_fences
+    ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    ?(filename = "<input>") ?output_file ~source program =
+  (* VP lane (gap-closure 2026-10-03): programs carrying the value/token
+     predicate family route to [Value_predicates] — the pascard-side CPS
+     lowering. A misplaced or mixed use gets this lane's located PASC-P5-E025
+     refusal instead of a generic downstream failure. *)
+  match Value_predicates.scan_program program with
+  | Value_predicates.No_value_predicates -> (
+      match first_legacy_arithmetic program with
+      | Some (span, what) -> [ arith_legacy_refusal ~filename span what ]
+      | None ->
+          if use_teaching_route ?purpose program then
+            V2_teaching_core.check_typed ~bounds:E.bounds ~purpose ~filename ?output_file
+              ~source program
+          else
+            (match
+               admit_canonical_typed ~purpose ~filename ?output_file ~source program
+             with
+             | Ok _ -> []
+             | Error diagnostics -> diagnostics))
+  | Value_predicates.Route_value ->
+      Value_predicates.check_program ~purpose ~filename ?output_file ~source program
+  | Value_predicates.Refuse (span, message) ->
+      [
+        B.Diagnostic.error
+          ~code:Value_predicates.placement_code ~message
+          ~primary:
+            {
+              B.Diagnostic.filename = span.S.filename;
+              line_start = span.S.start_pos.line;
+              line_end = span.S.end_pos.line;
+              col_start = span.S.start_pos.column;
+              col_end = span.S.end_pos.column;
+            }
+          ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+      ]
+
+(* T-P lane (gap-closure 2026-10-03): programs carrying the validity
+   upper-bound fences route to [Validity_upper] — the pascard-side CPS
+   mirror of the backend validity walks. A misplaced or mixed use gets
+   this lane's located PASC-P5-E025 refusal instead of a generic
+   downstream failure. The fence scan runs before the V-P scan so a
+   fence program gets fence-route diagnostics. *)
 let check_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
-  if use_teaching_route ?purpose program then
-    V2_teaching_core.check_typed ~bounds:E.bounds ~purpose ~filename ?output_file ~source
-      program
-  else
-    match
-      admit_canonical_typed ~purpose ~filename ?output_file ~source program
-    with
-    | Ok _ -> []
-    | Error diagnostics -> diagnostics
+  match Validity_upper.scan_program program with
+  | Validity_upper.Route_ends ->
+      Validity_upper.check_program ~purpose ~filename ?output_file ~source
+        program
+  | Validity_upper.No_ends_fences ->
+      check_typed_without_fences ~purpose ~filename ?output_file ~source
+        program
+  | Validity_upper.Refuse (span, message) ->
+      [
+        B.Diagnostic.error
+          ~code:Validity_upper.placement_code ~message
+          ~primary:
+            {
+              B.Diagnostic.filename = span.S.filename;
+              line_start = span.S.start_pos.line;
+              line_end = span.S.end_pos.line;
+              col_start = span.S.start_pos.column;
+              col_end = span.S.end_pos.column;
+            }
+          ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+      ]
 
 let check_source ?purpose ?(filename = "<input>") ?output_file source =
   match parse ~filename source with
@@ -1722,18 +2061,33 @@ let check_source ?purpose ?(filename = "<input>") ?output_file source =
   | Ok parsed ->
       check_typed ?purpose ~filename ?output_file ~source parsed.typed
 
-let compile_typed ?config
+let compile_typed_without_fences ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
-  if use_teaching_route ?purpose program then
-    V2_teaching_core.compile_typed ~bounds:E.bounds ?config ~purpose ~filename ?output_file
-      ~source program
-  else
-    match
-      admit_canonical_typed ~purpose ~filename ?output_file ~source program
-    with
-    | Error diagnostics -> { artifacts = None; diagnostics }
-    | Ok admitted ->
+  (* VP lane (gap-closure 2026-10-03): value/token predicate programs lower
+     through the pascard-side [Value_predicates] residual builder; see
+     [check_typed] for the placement-refusal routing. *)
+  match Value_predicates.scan_program program with
+  | Value_predicates.Route_value ->
+      Value_predicates.compile_program ?config ~purpose ~filename ?output_file
+        ~source program
+  | Value_predicates.No_value_predicates -> (
+      match first_legacy_arithmetic program with
+      | Some (span, what) ->
+          {
+            artifacts = None;
+            diagnostics = [ arith_legacy_refusal ~filename span what ];
+          }
+      | None ->
+      if use_teaching_route ?purpose program then
+        V2_teaching_core.compile_typed ~bounds:E.bounds ?config ~purpose ~filename
+          ?output_file ~source program
+      else
+        (match
+           admit_canonical_typed ~purpose ~filename ?output_file ~source program
+         with
+         | Error diagnostics -> { artifacts = None; diagnostics }
+         | Ok admitted ->
         let cps =
           Cps_builder.program ~name:admitted.name ~params:admitted.params
             ~body:(Datum_bound_core.with_context_origins ~filename ~source (F.term admitted.fragment)) ()
@@ -1760,7 +2114,57 @@ let compile_typed ?config
             residual_mode = Some B.Backend_artifacts.Residual;
           }
         in
-        B.Compile.compile_from_cps config input
+        B.Compile.compile_from_cps config input))
+  | Value_predicates.Refuse (span, message) ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            B.Diagnostic.error
+              ~code:Value_predicates.placement_code ~message
+              ~primary:
+                {
+                  B.Diagnostic.filename = span.S.filename;
+                  line_start = span.S.start_pos.line;
+                  line_end = span.S.end_pos.line;
+                  col_start = span.S.start_pos.column;
+                  col_end = span.S.end_pos.column;
+                }
+              ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+          ];
+      }
+
+(* T-P lane (gap-closure 2026-10-03): validity upper-bound fence programs
+   lower through the pascard-side [Validity_upper] residual builder; see
+   [check_typed] for the placement-refusal routing. *)
+let compile_typed ?config
+    ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    ?(filename = "<input>") ?output_file ~source program =
+  match Validity_upper.scan_program program with
+  | Validity_upper.Route_ends ->
+      Validity_upper.compile_program ?config ~purpose ~filename ?output_file
+        ~source program
+  | Validity_upper.No_ends_fences ->
+      compile_typed_without_fences ?config ~purpose ~filename ?output_file
+        ~source program
+  | Validity_upper.Refuse (span, message) ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            B.Diagnostic.error
+              ~code:Validity_upper.placement_code ~message
+              ~primary:
+                {
+                  B.Diagnostic.filename = span.S.filename;
+                  line_start = span.S.start_pos.line;
+                  line_end = span.S.end_pos.line;
+                  col_start = span.S.start_pos.column;
+                  col_end = span.S.end_pos.column;
+                }
+              ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+          ];
+      }
 
 let compile_source ?config ?purpose ?(filename = "<input>") ?output_file source =
   match parse ~filename source with

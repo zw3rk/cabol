@@ -1997,7 +1997,8 @@ let public_fc01_guard_id = "karda-public-fc01"
 let public_fc05_output_guard_id = "karda-public-fc05-outputs"
 let public_fc05_signer_guard_id = "karda-public-fc05-signers"
 
-type canonical_route = [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Unsupported ]
+type canonical_route =
+  [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Value_view | `Unsupported ]
 
 (** Bridge private [Family_policy_impl.legs] onto the sealed public
     [Family_policy.legs] (same pattern as [narrowing_split_of_impl]). *)
@@ -2176,6 +2177,7 @@ let rec expr_mentions_minting_array (expression : Syntax.expr Syntax.located) =
   | Syntax.Boolean_or (a, b) -> go a || go b
   | Syntax.Alignment { left; right; on; missing } ->
       go left || go right || go on || go missing
+  | Syntax.Value_view _ -> false
   | Syntax.Lookup (a, b, None) -> go a || go b
   | Syntax.Lookup (a, b, Some c) -> go a || go b || go c
 
@@ -2220,9 +2222,13 @@ let canonical_route_unguarded ?(path = "") ?(source = "")
       match array_route_staged ~path ~source program with
       | `Array_live_staged staged -> `Array_live_staged staged
       | `Not_mine -> (
-          match Typed.check_program program with
-          | Ok _ -> `Unsupported
-          | Error default_error -> raise_typed default_error))
+          (* WO-VK: the checked value-view route owns the tx[...] idiom
+             (by mention, so malformed views reach the view diagnostics). *)
+          if Value_view.mentions program then `Value_view
+          else
+            match Typed.check_program program with
+            | Ok _ -> `Unsupported
+            | Error default_error -> raise_typed default_error))
 
 let canonical_route_raw (program : Syntax.program) : canonical_route =
   match Semantic_specialization.classify program with
@@ -2238,6 +2244,7 @@ let canonical_route_raw (program : Syntax.program) : canonical_route =
         program_mentions_minting_array program
         || Array_live.recognises_program program
       then `Array_live
+      else if Value_view.mentions program then `Value_view
       else
         match Typed.check_program program with
         | Ok _ -> `Unsupported
@@ -2897,6 +2904,16 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                    { artifacts = Some (Array_live_impl.artifact compiled);
                      diagnostics = [] })
            | Error error -> refuse error)
+         | `Value_view ->
+          (* WO-VK: checked TxInfo value views fuse to one residual of
+             no-cap ledger walks. Views read TxInfo only, so there is no
+             declared-purpose leg to mismatch here. *)
+          (match Value_view.compile ~path ~source:src program with
+           | Error error ->
+               if located_diagnostics then
+                 raise_typed ~origin:Diagnostic.Lowering error
+               else refuse error
+           | Ok outcome -> outcome)
          | `Unsupported ->
           let error = route_miss ~first_statement in
           if located_diagnostics then
