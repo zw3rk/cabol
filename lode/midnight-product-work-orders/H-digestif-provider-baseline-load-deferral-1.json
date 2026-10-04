@@ -1,0 +1,14 @@
+{
+  "format": "cabol-midnight-load-deferral",
+  "version": 1,
+  "task": "H-digestif-provider-baseline-measured",
+  "sourceHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "utc": "2026-10-04T05:37:16.897486+00:00",
+  "fiveMinuteLoad": 44.90478515625,
+  "requiredBelow": 40,
+  "exitCode": 75,
+  "processStarted": false,
+  "logsCreated": false,
+  "canonicalArtifactsMutated": false,
+  "scope": "Preflight admission rejection only; no benchmark result."
+}
