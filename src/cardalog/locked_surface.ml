@@ -142,8 +142,8 @@ let token_description (tok : Syntax.token) =
   | Colon -> "`:`"
   | Double_colon -> "`::`"
   | Question -> "`?`"
-  | Greater_equal -> "`>=`"
-  | Less_equal -> "`<=`"
+  | Greater_equal_token -> "`>=`"
+  | Less_equal_token -> "`<=`"
   | Eof -> "end of input"
 
 (* Local parse-shape exception for the locked reader; [parse] converts it
@@ -481,7 +481,9 @@ let parse_atom_head st =
 
 let is_comparison_operator (kind : Syntax.token_kind) =
   let open Syntax in
-  match kind with Greater_equal | Greater | Less_equal -> true | _ -> false
+  match kind with
+  | Greater_equal_token | Greater | Less_equal_token -> true
+  | _ -> false
 
 let parse_goal st =
   let open Syntax in

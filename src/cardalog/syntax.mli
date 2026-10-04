@@ -148,8 +148,8 @@ type token_kind =
   | Colon
   | Double_colon
   | Question
-  | Greater_equal
-  | Less_equal
+  | Greater_equal_token
+  | Less_equal_token
   | Eof
 
 type token = {
