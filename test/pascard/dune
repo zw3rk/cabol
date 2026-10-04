@@ -728,3 +728,20 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; QR lane (gap-closure 2026-10-03): route landing for the locked FC01
+; surface. Dedicated stanza so the focused executable runs sequentially
+; (host-load law); the CLI path is injected for the literal route
+; invocation on the byte-frozen fixture.
+(test
+ (name test_qr_locked_route)
+ (modules test_qr_locked_route)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../test/family/locked_fc01/family_vesting_claim.pascard
+  (glob_files ../../examples/family/contracts/FC0*/pascard/*.pascard))
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (run %{test}))))
