@@ -438,7 +438,7 @@ let build_body (b : Vp.builder) ~(program : P.v2_program) :
       if int_fields = [] then
         (* No datum operands: no prologue, no Spending-datum decode. *)
         (try
-           Ok (chain { Vp.bytes_vars = []; int_vars = [] } fences)
+           Ok (chain { Vp.bytes_vars = []; int_vars = []; own = None } fences)
          with Leg_error d -> Error [ d ])
       else
         (* Decode the needed datum Integer fields once — the Spending datum
@@ -496,6 +496,7 @@ let build_body (b : Vp.builder) ~(program : P.v2_program) :
                                             {
                                               Vp.bytes_vars = [];
                                               int_vars;
+                                              own = None;
                                             }
                                             fences))))))))
         in
