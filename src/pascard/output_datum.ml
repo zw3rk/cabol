@@ -117,6 +117,14 @@ let predicate_has_read = function
   | P.V2_validity_ends_before { bound; _ }
   | P.V2_validity_ends_at_or_before { bound; _ } ->
       int_has_read bound
+  (* XR family (2026-10-03): enumerated so the new family cannot silently
+     bypass the scan; its guards compose-refuse below when the program
+     carries output-datum reads. *)
+  | P.V2_reward_cred_is { expected; _ } -> bytes_has_read expected
+  | P.V2_reward_cred_is_pub_key _ -> false
+  | P.V2_withdraws_from { cred; _ } -> bytes_has_read cred
+  | P.V2_withdraws_at_least { cred; minimum; _ } ->
+      bytes_has_read cred || int_has_read minimum
 
 let compose_refusal what span =
   Refuse
@@ -139,7 +147,9 @@ let supported_leg (pred : P.v2_predicate) : (unit, S.span * string) result
           Ok ()
       | P.Bytes_redeemer_field _ ->
           Error (span, "a redeemer-field SignedBy")
-      | P.Bytes_own_hash _ -> Error (span, "an own-hash SignedBy"))
+      | P.Bytes_own_hash _ -> Error (span, "an own-hash SignedBy")
+      | P.Bytes_reward_cred _ ->
+          Error (span, "a reward-credential SignedBy"))
   | P.V2_validity_starts_at_or_after { deadline; span; _ }
   | P.V2_validity_starts_after { deadline; span; _ } -> (
       match deadline with
@@ -177,6 +187,14 @@ let supported_leg (pred : P.v2_predicate) : (unit, S.span * string) result
       Error (span, "a ValidityEndsBefore leg")
   | P.V2_validity_ends_at_or_before { span; _ } ->
       Error (span, "a ValidityEndsAtOrBefore leg")
+  | P.V2_reward_cred_is { span; _ } ->
+      Error (span, "a RewardCredIs leg")
+  | P.V2_reward_cred_is_pub_key { span; _ } ->
+      Error (span, "a RewardCredIsPubKey leg")
+  | P.V2_withdraws_from { span; _ } ->
+      Error (span, "a WithdrawsFrom leg")
+  | P.V2_withdraws_at_least { span; _ } ->
+      Error (span, "a WithdrawsAtLeast leg")
 
 let scan_program (program : P.v2_program) : scan =
   (* First read anywhere, noting whether it sits under a case dispatch. *)
@@ -648,6 +666,10 @@ let leg_of_predicate b ~context_var ~operands ~arities ~success
       | P.Bytes_own_hash _ ->
           located
             "unreachable: the scan refuses own-hash legs on the \
+             output-datum route"
+      | P.Bytes_reward_cred _ ->
+          located
+            "unreachable: the scan refuses reward-credential legs on the \
              output-datum route")
   | P.V2_validity_starts_at_or_after { deadline; _ } ->
       validity_leg ~strict:false deadline

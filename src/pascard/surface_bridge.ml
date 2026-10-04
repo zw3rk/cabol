@@ -203,6 +203,12 @@ let v2_atom ~filename cursor =
                 String.equal (String.lowercase_ascii spelling) "ownhash"
             | _ -> false
           in
+          let field_is_reward_cred =
+            match field_token.token with
+            | Parser.IDENT spelling ->
+                String.equal (String.lowercase_ascii spelling) "rewardcred"
+            | _ -> false
+          in
           if String.equal (String.lowercase_ascii ident.S.spelling) "datum" then
             datum_ref ()
           else if field_is_own_hash then
@@ -213,6 +219,21 @@ let v2_atom ~filename cursor =
                context, never a literal or label hash. *)
             Ok
               ( S.Own_hash_ref
+                  { context = ident;
+                    span =
+                      { S.filename = ident.S.span.filename;
+                        start_pos = ident.S.span.start_pos;
+                        end_pos = field_token.span.S.end_pos } },
+                rest2 )
+          else if field_is_reward_cred then
+            (* XR lane (gap-closure 2026-10-03): [Ctx.RewardCred] — the
+               rewarding ScriptInfo's stake credential payload (the
+               withdrawals view's reward recipient) as a bytes operand. The
+               context binding is validated at resolve time
+               ([expect_context]); the derivation reads the context, never
+               a literal. *)
+            Ok
+              ( S.Reward_cred_ref
                   { context = ident;
                     span =
                       { S.filename = ident.S.span.filename;
@@ -700,6 +721,27 @@ let v2_context_requirement ~filename context cursor start_token =
            { context; tx = second; symbol; token; bound;
              span = v2_span start_token close },
          cursor)
+  (* XR lane (gap-closure 2026-10-03): the withdrawals view — presence and
+     lovelace-quantity probes over TxInfo's withdrawals map, keyed by the
+     stake-credential bytes operand (a declared credential, a quoted hex
+     literal, or the context-derived [Ctx.RewardCred] read). *)
+  | "tx", "withdrawsfrom" ->
+      let* cred, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_withdraws_from
+           { context; tx = second; cred; span = v2_span start_token close },
+         cursor)
+  | "tx", "withdrawsatleast" ->
+      let* cred, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* minimum, cursor = v2_int_expr ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_withdraws_at_least
+           { context; tx = second; cred; minimum;
+             span = v2_span start_token close },
+         cursor)
   | _, _ ->
       Error (v2_error ~code:"PASC-P5-E010" third.S.span
                "unknown canonical Context requirement")
@@ -727,13 +769,17 @@ let v2_requirement ~filename cursor start_token =
      validated at resolve time). Checked before the three-component
      context-path dispatch, which [Context.OwnHashIs] would otherwise
      enter and mis-parse. *)
-  let own_hash_is_head = function
+  (* XR lane (gap-closure 2026-10-03): the same two-component family gains
+     [Ctx.RewardCredIs(expected)] and the no-operand
+     [Ctx.RewardCredIsPubKey()] — the rewarding boundary. *)
+  let dotted_head = function
     | { token = Parser.DOT; _ } ::
       { token = Parser.IDENT spelling; _ } :: _ ->
-        String.equal (String.lowercase_ascii spelling) "ownhashis"
-    | _ -> false
+        String.lowercase_ascii spelling
+    | _ -> ""
   in
-  if own_hash_is_head cursor then
+  let two_component_member = dotted_head cursor in
+  if String.equal two_component_member "ownhashis" then
     let* _, cursor =
       v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
     in
@@ -750,6 +796,43 @@ let v2_requirement ~filename cursor start_token =
     Ok
       ( S.V2_own_hash_is
           { context = first; expected; span = v2_span start_token close },
+        cursor )
+  else if String.equal two_component_member "rewardcredis" then
+    let* _, cursor =
+      v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
+    in
+    let* _member, cursor =
+      v2_take_ident ~filename ~what:"RewardCredIs" cursor
+    in
+    let* _, cursor =
+      v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+    in
+    let* expected, cursor = v2_atom ~filename cursor in
+    let* close, cursor =
+      v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+    in
+    Ok
+      ( S.V2_reward_cred_is
+          { context = first; expected; span = v2_span start_token close },
+        cursor )
+  else if String.equal two_component_member "rewardcredispubkey" then
+    let* _, cursor =
+      v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
+    in
+    let* _member, cursor =
+      v2_take_ident ~filename ~what:"RewardCredIsPubKey" cursor
+    in
+    (* The evidenced no-operand method spelling ([MintsExactlyOne()]):
+       empty parens are part of the form. *)
+    let* _, cursor =
+      v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+    in
+    let* close, cursor =
+      v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+    in
+    Ok
+      ( S.V2_reward_cred_is_pub_key
+          { context = first; span = v2_span start_token close },
         cursor )
   else
   let lower = String.lowercase_ascii first.S.spelling in

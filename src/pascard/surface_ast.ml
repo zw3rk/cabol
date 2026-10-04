@@ -128,6 +128,16 @@ type expr =
       context : ident;
       span : span;
     }
+  (** XR lane (gap-closure 2026-10-03): the rewarding boundary's stake
+      credential payload, read from the Rewarding ScriptInfo (Constr 2
+      [Credential]) — the credential the reward is paid to (the
+      withdrawals view). Dotted [Ctx.RewardCred]; usable as a bytes
+      predicate operand on the rewarding route. Identity comes from the
+      context only — never a literal. *)
+  | Reward_cred_ref of {
+      context : ident;
+      span : span;
+    }
   (** M-P (gap-closure 2026-10-03): infix integer arithmetic — see the
       [expr] documentation in the .mli. *)
   | Arith of {
@@ -405,6 +415,33 @@ type v2_requirement =
       span : span;
     }
 
+  (* XR lane (gap-closure 2026-10-03): the rewarding boundary.
+     [V2_reward_cred_is] is bytewise equality of the Rewarding ScriptInfo's
+     stake credential payload against a declared credential operand;
+     [V2_reward_cred_is_pub_key] demands the PubKey (stake-key) variant;
+     [V2_withdraws_from] demands the tx's withdrawals map carry an entry
+     keyed by the credential operand; [V2_withdraws_at_least] demands that
+     entry's withdrawn lovelace be at least the bound. *)
+  | V2_reward_cred_is of {
+      context : ident;
+      expected : expr;
+      span : span;
+    }
+  | V2_reward_cred_is_pub_key of { context : ident; span : span }
+  | V2_withdraws_from of {
+      context : ident;
+      tx : ident;
+      cred : expr;
+      span : span;
+    }
+  | V2_withdraws_at_least of {
+      context : ident;
+      tx : ident;
+      cred : expr;
+      minimum : expr;
+      span : span;
+    }
+
 type v2_case_arm = {
   label : ident;
   body : v2_statement list;
@@ -467,6 +504,7 @@ let span_of_expr = function
   | Redeemer_bytes_field { span; _ }
   | Redeemer_tag { span; _ } -> span
   | Own_hash_ref { span; _ } -> span
+  | Reward_cred_ref { span; _ } -> span
   | Arith { span; _ } -> span
   | Output_datum_tag { span; _ }
   | Output_datum_int_field { span; _ }

@@ -63,6 +63,8 @@ let rec expr_text = function
   | S.Redeemer_tag { context; _ } ->
       context.S.spelling ^ ".Redeemer.Tag"
   | S.Own_hash_ref { context; _ } -> context.S.spelling ^ ".OwnHash"
+  | S.Reward_cred_ref { context; _ } ->
+      context.S.spelling ^ ".RewardCred"
   | S.Arith { op; lhs; rhs; _ } ->
       let op_spelling =
         match op with S.Mul -> "*" | S.Div -> "div" | S.Mod -> "mod"
@@ -133,6 +135,15 @@ let requirement_text = function
       ^ expr_text token ^ ", " ^ expr_text bound ^ ")"
   | S.V2_own_hash_is { context; expected; _ } ->
       context.S.spelling ^ ".OwnHashIs(" ^ expr_text expected ^ ")"
+  | S.V2_reward_cred_is { context; expected; _ } ->
+      context.S.spelling ^ ".RewardCredIs(" ^ expr_text expected ^ ")"
+  | S.V2_reward_cred_is_pub_key { context; _ } ->
+      context.S.spelling ^ ".RewardCredIsPubKey()"
+  | S.V2_withdraws_from { context; tx; cred; _ } ->
+      path2 context tx "WithdrawsFrom" ^ "(" ^ expr_text cred ^ ")"
+  | S.V2_withdraws_at_least { context; tx; cred; minimum; _ } ->
+      path2 context tx "WithdrawsAtLeast" ^ "(" ^ expr_text cred ^ ", "
+      ^ expr_text minimum ^ ")"
 
 let pretty (program : S.v2_program) =
   let type_lines =
@@ -889,6 +900,16 @@ let v2_predicate_spans = function
     ->
       binding_spans context @ [ span; use_span ]
   | P.V2_own_hash_is { context; span; _ } ->
+      binding_spans context @ [ span ]
+  (* XR lane (gap-closure 2026-10-03): rewarding boundary spans. *)
+  | P.V2_reward_cred_is { context; expected = P.Bytes_lit (_, use_span); span; _ }
+    ->
+      binding_spans context @ [ span; use_span ]
+  | P.V2_reward_cred_is { context; span; _ } ->
+      binding_spans context @ [ span ]
+  | P.V2_reward_cred_is_pub_key { context; span; _ }
+  | P.V2_withdraws_from { context; span; _ }
+  | P.V2_withdraws_at_least { context; span; _ } ->
       binding_spans context @ [ span ]
 
 let rec v2_statement_spans = function
@@ -1999,6 +2020,28 @@ let arith_legacy_refusal ~filename span what =
 let check_typed_without_fences
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
+  (* XR lane (gap-closure 2026-10-03): programs carrying the rewarding
+     boundary guards route to [Reward_cred] — the scan runs first so a
+     rewarding program gets this lane's located refusals instead of the
+     teaching route's generic downstream failure. *)
+  match Reward_cred.scan_program program with
+  | Reward_cred.Route_reward ->
+      Reward_cred.check_program ~purpose ~filename ?output_file ~source program
+  | Reward_cred.Refuse (span, message) ->
+      [
+        B.Diagnostic.error
+          ~code:Reward_cred.placement_code ~message
+          ~primary:
+            {
+              B.Diagnostic.filename = span.S.filename;
+              line_start = span.S.start_pos.line;
+              line_end = span.S.end_pos.line;
+              col_start = span.S.start_pos.column;
+              col_end = span.S.end_pos.column;
+            }
+          ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+      ]
+  | Reward_cred.No_reward_guards ->
   (* D-P lane (gap-closure 2026-10-03): programs carrying output-datum
      reads route to [Output_datum] — the pascard-side CPS lowering — before
      the value-predicate scan, so a read-carrying program is never silently
@@ -2096,6 +2139,33 @@ let check_source ?purpose ?(filename = "<input>") ?output_file source =
 let compile_typed_without_fences ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
+  (* XR lane (gap-closure 2026-10-03): rewarding-boundary programs lower
+     through the pascard-side [Reward_cred] residual builder — the scan
+     runs first so a rewarding program gets this lane's located refusals
+     instead of the teaching route's generic downstream failure. *)
+  match Reward_cred.scan_program program with
+  | Reward_cred.Route_reward ->
+      Reward_cred.compile_program ?config ~purpose ~filename ?output_file
+        ~source program
+  | Reward_cred.Refuse (span, message) ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            B.Diagnostic.error
+              ~code:Reward_cred.placement_code ~message
+              ~primary:
+                {
+                  B.Diagnostic.filename = span.S.filename;
+                  line_start = span.S.start_pos.line;
+                  line_end = span.S.end_pos.line;
+                  col_start = span.S.start_pos.column;
+                  col_end = span.S.end_pos.column;
+                }
+              ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+          ];
+      }
+  | Reward_cred.No_reward_guards ->
   (* D-P lane (gap-closure 2026-10-03): output-datum-reading programs lower
      through the pascard-side [Output_datum] residual builder; see
      [check_typed] for the placement-refusal routing. *)

@@ -255,6 +255,12 @@ type bytes_operand =
       (spending ScriptInfo TxOutRef resolved against TxInfo inputs). The
       span locates the [Ctx.OwnHash] read for diagnostics. *)
   | Bytes_own_hash of Surface_ast.span
+  (** XR lane (gap-closure 2026-10-03): the rewarding boundary's stake
+      credential payload, read from the Rewarding ScriptInfo (Constr 2
+      [Credential]) at run time — the credential the reward is paid to.
+      Identity from the context only, never a literal. The span locates
+      the [Ctx.RewardCred] read for diagnostics. *)
+  | Bytes_reward_cred of Surface_ast.span
 
 type arith_op = AMul | ADiv | AMod
 
@@ -381,6 +387,31 @@ type v2_predicate =
       expected : bytes_operand;
       span : Surface_ast.span;
     }
+  (* XR lane (gap-closure 2026-10-03): the rewarding boundary — the stake
+     credential the REWARDING ScriptInfo carries, enforced as policy.
+     [V2_reward_cred_is] is bytewise equality of the reward credential
+     payload against a declared credential operand; [V2_reward_cred_is_pub_key]
+     demands the PubKey (stake-key) variant; [V2_withdraws_from] demands the
+     tx's withdrawals map carry an entry for the credential operand;
+     [V2_withdraws_at_least] demands its withdrawn lovelace be at least the
+     bound. Lowering lives in [Reward_cred]. *)
+  | V2_reward_cred_is of {
+      context : binding;
+      expected : bytes_operand;
+      span : Surface_ast.span;
+    }
+  | V2_reward_cred_is_pub_key of { context : binding; span : Surface_ast.span }
+  | V2_withdraws_from of {
+      context : binding;
+      cred : bytes_operand;
+      span : Surface_ast.span;
+    }
+  | V2_withdraws_at_least of {
+      context : binding;
+      cred : bytes_operand;
+      minimum : int_operand;
+      span : Surface_ast.span;
+    }
 
 let equal_bytes_operand a b =
   match a, b with
@@ -388,6 +419,7 @@ let equal_bytes_operand a b =
   | Bytes_datum a, Bytes_datum b -> String.equal a b
   | Bytes_redeemer_field a, Bytes_redeemer_field b -> a.index = b.index
   | Bytes_own_hash _, Bytes_own_hash _ -> true
+  | Bytes_reward_cred _, Bytes_reward_cred _ -> true
   | ( Bytes_output_datum_field a,
       Bytes_output_datum_field b ) ->
       a.output = b.output && a.field = b.field
@@ -587,6 +619,18 @@ let rec equal_v2_semantic a b =
              | V2_own_hash_is a, V2_own_hash_is b ->
                  a.context.id = b.context.id
                  && equal_bytes_operand a.expected b.expected
+             | V2_reward_cred_is a, V2_reward_cred_is b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.expected b.expected
+             | V2_reward_cred_is_pub_key a, V2_reward_cred_is_pub_key b ->
+                 a.context.id = b.context.id
+             | V2_withdraws_from a, V2_withdraws_from b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.cred b.cred
+             | V2_withdraws_at_least a, V2_withdraws_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.cred b.cred
+                 && equal_int_operand a.minimum b.minimum
              | _ -> false)
          | V2_case a, V2_case b ->
              equal_expr a.scrutinee b.scrutinee
@@ -666,6 +710,17 @@ and equal_v2_statement a b =
       | V2_own_hash_is a, V2_own_hash_is b ->
           a.context.id = b.context.id
           && equal_bytes_operand a.expected b.expected
+      | V2_reward_cred_is a, V2_reward_cred_is b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.expected b.expected
+      | V2_reward_cred_is_pub_key a, V2_reward_cred_is_pub_key b ->
+          a.context.id = b.context.id
+      | V2_withdraws_from a, V2_withdraws_from b ->
+          a.context.id = b.context.id && equal_bytes_operand a.cred b.cred
+      | V2_withdraws_at_least a, V2_withdraws_at_least b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.cred b.cred
+          && equal_int_operand a.minimum b.minimum
       | _ -> false)
   | V2_case a, V2_case b ->
       equal_expr a.scrutinee b.scrutinee
