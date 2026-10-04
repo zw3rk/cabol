@@ -420,6 +420,16 @@ let unsupported_redeemer ~(field : int option) : string =
       "the redeemer tag is unsupported in this position: value predicates \
        cannot consume redeemer operands (unsupported teaching lowering)"
 
+(* D-P (2026-10-03): typed output-datum reads. The value-predicate route
+   refuses them the way it refuses redeemer operands — the output-datum
+   route owns them (defense-in-depth: the scans route such programs before
+   this lowering ever runs). *)
+let unsupported_output_datum ~what : string =
+  Printf.sprintf
+    "the output-datum %s is unsupported in this position: value predicates \
+     cannot consume output-datum operands (unsupported teaching lowering)"
+    what
+
 type bytes_term = B_lit of string | B_var of string
 
 (* I-P x V-P composition (2026-10-03): the own-credential operand resolves
@@ -444,6 +454,11 @@ let bytes_operand_term ~bytes_vars ~own (op : P.bytes_operand) :
       match own with
       | Some var -> Ok (B_var var)
       | None -> Error unsupported_own_hash)
+  | P.Bytes_output_datum_field { output; field; _ } ->
+      Error
+        (unsupported_output_datum
+           ~what:
+             (Printf.sprintf "read of output %d field %d" output field))
 
 let bytes_term_of b = function
   | B_lit value -> byts b value
@@ -471,6 +486,15 @@ let int_operand_term ~int_vars (op : P.int_operand) :
            "arithmetic operand at %d:%d has no pure integer term (lowering \
             bug: the CPS path should have taken it)"
            span.S.start_pos.line span.S.start_pos.column)
+  | P.Int_output_datum_field { output; field; _ } ->
+      Error
+        (unsupported_output_datum
+           ~what:
+             (Printf.sprintf "read of output %d field %d" output field))
+  | P.Int_output_datum_tag { output; _ } ->
+      Error
+        (unsupported_output_datum
+           ~what:(Printf.sprintf "tag read of output %d" output))
 
 let int_term_of b = function
   | I_lit value -> z b value
@@ -1052,7 +1076,8 @@ let rec int_operand_value b ~span ~operands (op : P.int_operand)
     (k : int_term -> C.term) : C.term =
   match op with
   | P.Int_lit _ | P.Int_datum _ | P.Int_redeemer_field _
-  | P.Int_redeemer_tag _ -> (
+  | P.Int_redeemer_tag _ | P.Int_output_datum_field _
+  | P.Int_output_datum_tag _ -> (
       match int_operand_term ~int_vars:operands.int_vars op with
       | Ok term -> k term
       (* Pre-checked by [check_datum_operands]; fail closed rather than
@@ -1424,11 +1449,14 @@ let datum_needs (body : (P.v2_predicate * S.span) list) :
         | P.Bytes_datum field -> bytes_fields := add !bytes_fields field
         (* R-P redeemer reads decode from the redeemer, not the datum
            prologue — no datum slot. Their refusal is
-           [check_datum_operands]'s, at check time. *)
+           [check_datum_operands]'s, at check time. D-P output-datum reads
+           decode from TxInfo.outputs on their own route — no datum slot
+           either. *)
         | P.Bytes_redeemer_field _ -> ()
         (* I-P own-credential reads decode in the own-hash prologue — no
            datum slot. *)
         | P.Bytes_own_hash _ -> ()
+        | P.Bytes_output_datum_field _ -> ()
       in
       let rec int_op = function
         | P.Int_lit _ -> ()
@@ -1436,6 +1464,7 @@ let datum_needs (body : (P.v2_predicate * S.span) list) :
         | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
         (* M-P: an arithmetic tree needs every datum leaf decoded. *)
         | P.Int_arith { lhs; rhs; _ } -> int_op lhs; int_op rhs
+        | P.Int_output_datum_field _ | P.Int_output_datum_tag _ -> ()
       in
       match pred with
       | P.V2_output_pays_asset_at_least { party; symbol; token; quantity; _ }
@@ -1509,6 +1538,13 @@ let check_datum_operands ~records (body : (P.v2_predicate * S.span) list) :
         (* I-P own-credential reads: the context binding was validated at
            resolve time; the derivation itself fails closed at run time. *)
         | P.Bytes_own_hash _ -> []
+        | P.Bytes_output_datum_field { output; field; output_span; _ } ->
+            [ located_diagnostic ~code:placement_code ~span:output_span
+                ~message:
+                  (unsupported_output_datum
+                     ~what:
+                       (Printf.sprintf "read of output %d field %d" output
+                          field)) ]
       in
       let rec check_int (op : P.int_operand) =
         match op with
@@ -1526,6 +1562,18 @@ let check_datum_operands ~records (body : (P.v2_predicate * S.span) list) :
                 ~message:(unsupported_redeemer ~field:None) ]
         (* M-P: every arithmetic leaf must be a decodable Integer slot. *)
         | P.Int_arith { lhs; rhs; _ } -> check_int lhs @ check_int rhs
+        | P.Int_output_datum_field { output; field; output_span; _ } ->
+            [ located_diagnostic ~code:placement_code ~span:output_span
+                ~message:
+                  (unsupported_output_datum
+                     ~what:
+                       (Printf.sprintf "read of output %d field %d" output
+                          field)) ]
+        | P.Int_output_datum_tag { output; output_span; _ } ->
+            [ located_diagnostic ~code:placement_code ~span:output_span
+                ~message:
+                  (unsupported_output_datum
+                     ~what:(Printf.sprintf "tag read of output %d" output)) ]
       in
       match pred with
       | P.V2_output_pays_asset_at_least { party; symbol; token; quantity; _ }

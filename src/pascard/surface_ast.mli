@@ -152,6 +152,34 @@ type expr =
       rhs : expr;
       span : span;
     }
+  (** D-P (2026-10-03): typed output-datum reads usable as predicate
+      operands. [output] is the zero-based index into TxInfo.outputs; the
+      output's inline datum must exist (NoDatum and DatumHash outputs are
+      policy failures at the read, never defaults). [Tag] reads the datum
+      Constr's tag as an Integer; [IntField(n)] / [BytesField(n)] read the
+      zero-based field [n] of the datum Constr decoded as Integer / bytes. *)
+  | Output_datum_tag of {
+      context : ident;
+      output : Z.t;
+      output_span : span;
+      span : span;
+    }
+  | Output_datum_int_field of {
+      context : ident;
+      output : Z.t;
+      output_span : span;
+      field : Z.t;
+      field_span : span;
+      span : span;
+    }
+  | Output_datum_bytes_field of {
+      context : ident;
+      output : Z.t;
+      output_span : span;
+      field : Z.t;
+      field_span : span;
+      span : span;
+    }
 
 type requirement =
   | Signed_by of {

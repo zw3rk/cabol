@@ -384,6 +384,20 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; D-P (gap-closure 2026-10-03): typed output-datum / continuation reads —
+; Context.Tx.OutputDatum(<output>).Tag / .IntField(n) / .BytesField(n) as
+; predicate operands. Value-level accept/reject on concrete ScriptContext
+; Data with inline-datum outputs (the escrow-ladder vesting continuation)
+; plus located diagnostics and composition refusals.
+(test
+ (name test_output_datum_reads)
+ (modules test_output_datum_reads)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Pre-lane v2_const_decl.elements installed API (audit correction).
 (test
  (name test_v2_const_elements_api)

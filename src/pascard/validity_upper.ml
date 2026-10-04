@@ -243,6 +243,17 @@ let check_fence_operands ~records (body : (P.v2_predicate * S.span) list) :
               Vp.located_diagnostic ~code:placement_code ~span:index_span
                 ~message:(unsupported_redeemer ~field:(Some index));
             ]
+        | P.Int_output_datum_field { output_span; _ }
+        | P.Int_output_datum_tag { output_span; _ } ->
+            (* D-P output-datum reads in fence bounds refuse located too —
+               same fail-closed posture as the arith ruling (mp merge,
+               Option A); the fence surface stays atom operands. *)
+            [
+              Vp.located_diagnostic ~code:placement_code ~span:output_span
+                ~message:
+                  "output-datum reads are unsupported in validity upper \
+                   fence bounds";
+            ]
         | P.Int_redeemer_tag index_span ->
             [
               Vp.located_diagnostic ~code:placement_code ~span:index_span

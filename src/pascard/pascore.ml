@@ -234,11 +234,22 @@ type pkh_constant = {
     the declared datum record; unknown names are a located family error.
     R-P (2026-10-03) adds the typed Constr redeemer reads: field [index]
     is the zero-based position within the redeemer Constr (never the tag);
-    [index_span] locates the source index for diagnostics. *)
+    [index_span] locates the source index for diagnostics. D-P
+    (2026-10-03) adds the typed output-datum reads: [output] is the
+    zero-based TxInfo.outputs index, [field] the zero-based field within
+    that output's inline datum Constr (or the datum tag itself for
+    [Int_output_datum_tag]); a missing or hash-only datum is a policy
+    failure at the read. *)
 type bytes_operand =
   | Bytes_lit of string * Surface_ast.span
   | Bytes_datum of string
   | Bytes_redeemer_field of { index : int; index_span : Surface_ast.span }
+  | Bytes_output_datum_field of {
+      output : int;
+      output_span : Surface_ast.span;
+      field : int;
+      field_span : Surface_ast.span;
+    }
   (** I-P lane (gap-closure 2026-10-03): the running script's own
       credential payload, derived from the transaction context at run time
       (spending ScriptInfo TxOutRef resolved against TxInfo inputs). The
@@ -253,6 +264,16 @@ type int_operand =
   | Int_redeemer_field of { index : int; index_span : Surface_ast.span }
   (** The redeemer Constr tag itself, read as an Integer. *)
   | Int_redeemer_tag of Surface_ast.span
+  | Int_output_datum_field of {
+      output : int;
+      output_span : Surface_ast.span;
+      field : int;
+      field_span : Surface_ast.span;
+    }
+  | Int_output_datum_tag of {
+      output : int;
+      output_span : Surface_ast.span;
+    }
   (* M-P (gap-closure 2026-10-03): dynamic integer arithmetic — see the
      [int_operand] documentation in the .mli. *)
   | Int_arith of {
@@ -367,6 +388,9 @@ let equal_bytes_operand a b =
   | Bytes_datum a, Bytes_datum b -> String.equal a b
   | Bytes_redeemer_field a, Bytes_redeemer_field b -> a.index = b.index
   | Bytes_own_hash _, Bytes_own_hash _ -> true
+  | ( Bytes_output_datum_field a,
+      Bytes_output_datum_field b ) ->
+      a.output = b.output && a.field = b.field
   | _ -> false
 
 let rec equal_int_operand a b =
@@ -379,6 +403,9 @@ let rec equal_int_operand a b =
       a.op = b.op
       && equal_int_operand a.lhs b.lhs
       && equal_int_operand a.rhs b.rhs
+  | Int_output_datum_field a, Int_output_datum_field b ->
+      a.output = b.output && a.field = b.field
+  | Int_output_datum_tag a, Int_output_datum_tag b -> a.output = b.output
   | _ -> false
 
 type v2_action_constructor = {
