@@ -613,3 +613,43 @@ failure-set test gate, five locked-fixture pins, language-scoped sweep
 - Known deferrals (recorded, W2+): own-script identity (I-*), output-datum
   reads (D-*), strict payload compares and predicate/legacy-leg mixing
   (S-C substrate), shells-3/4 spellings (Q-R route landing).
+
+## Gap-closure W2 stage (2026-10-04) — identity, datum reads, fences, arithmetic
+
+All 21 W2 lanes merged at the boundary (17 serial merges by the wave
+agent + controller-ruled resolutions at tp/mp/ia/dk/tk/mk; every lane
+review-ACCEPTed — 11 round-1, 9 round-2 after revise, M-A round-3 after
+its LET-bind fix; full gates per merge; **boundary sweep 770/770 HOLD,
+0 REGRESS** — `gap-closure-2026-10-03/sweep-w2-boundary.jsonl`):
+
+- **Identity (I-*)**: own-script credential/hash + bytewise equality in
+  all five languages (I-A's round-1 spoofing bug — index-only own-input
+  match — caught by review, fixed, regression-proven).
+- **Datum (D-*)**: continuation-datum reads in four languages (the
+  escrow-ladder pattern end-to-end) + D-S's datum-schema library (135
+  mined modules, 122 recorded shapes, cabol resolution hook).
+- **Fences (T-*)**: validity upper bounds + strict/non-strict fences +
+  infinite-bound fail-closure in all five (T-K's NegInf code/doc
+  mismatch fixed in code; T-A/M-A's recognition-overreach additive-only
+  breaches caught by review and fixed with byte-identical base
+  artifacts restored).
+- **Arithmetic (M-*)**: mul/div/mod in all five with check-time
+  literal-zero refusals and runtime zero-divisor fail-closed rejects;
+  M-K's dropped host-domain guard restored (out-of-domain literals
+  refuse located again).
+- **S-C**: the four W1-blocked substrate combinators (leaf fragments,
+  bound compares, threshold counts).
+- **Cross-lane unifications landed at merge** (recorded in merge
+  commits): karda's Atom model carries M-K arith trees + M-P cmp +
+  T-K fences on one record — arithmetic validity-fence bounds
+  (deadline*2 >= tx[validity;to]) now lower, a capability no single
+  lane expressed; pascard's routes compose (V-P predicates x R-P
+  operands refuse located per documented posture; M-P arith x T-P
+  fences per the Option A ruling).
+- Registers: five sections amended verbatim (21 proposals); diagnostic
+  registers renumbered where same-base lanes raced (adabasic
+  E2262-E2278, cardalog E2920-E2960 sequential; PC-03 re-pinned).
+- Known deferrals (recorded in lane reports): datum-field arithmetic in
+  adabasic CONTEXT bodies (needs one substrate combinator), named
+  datum-module access in pascard (D-S landed after D-P), route landing
+  (Q-R) for the locked surface itself.
