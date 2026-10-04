@@ -1525,7 +1525,7 @@
     "currentTurnClassification": "progress",
     "consecutiveNoProgressTurns": 0,
     "observedUtc": "2026-10-04T00:03:31.859124+00:00",
-    "blocker": "Pending explicit one-field fixture approval and host five-minute load above40; all available implementation/review jobs are terminal.",
+    "blocker": "Fixture correction approval still pending; host capacity admitted source gates. Legacy CLI token success expectation under investigation; independent property gate running.",
     "evidence": {
       "fiveMinuteLoad": 67.087890625,
       "threshold": 40,
@@ -1535,7 +1535,7 @@
       "controllerHeadAtObservation": "419b515e9f824f60b8b2bca871f6dd9327eed36d",
       "fixtureApprovalReceived": false
     },
-    "nextSafeAction": "On explicit approval, apply only committed replayBatches=count patch and qualify all63. On below40 capacity, run pending productOCaml gate then serial compatibility/legacy/property. No source changes or broader audits are currently needed.",
+    "nextSafeAction": "Finish admitted property gate; review exact CLI/unlowered diagnosis and any concrete proposed test correction. Preserve strong legacy proof gate and pending replay fixture approval.",
     "goalStatus": "active",
     "scope": "Administrative hold record is not product progress, a running-job wait, gate success or completion claim.",
     "observations": [
@@ -1573,5 +1573,16 @@
     "ownedGroup": 4107,
     "ownedGroupAbsent": true,
     "scope": "Actual focused managed/replay/serializer compatibility and forced Cardano/LSP source gates at current candidate04b. The718 deselected leaves are not passes. No new installed,SDK composition,proof,chain,mainnet or diagnostic63 qualification."
+  },
+  "currentLegacyCliTokenDiagnosis": {
+    "status": "ordinary-compile-configured-pass-legacy-summary-fail-closed",
+    "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-tokens-04b-diagnostic-reproductions.json",
+    "recordSha256": "3ce303143b8d4566550198905378a82d0d2a434b63eccefa6d8fe1a6f7fa3b48",
+    "diagnosisAgent": "/root/investigate_cli_token_failure",
+    "diagnosisWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-cli-token-diagnosis-20261004",
+    "ordinaryCompile": "Exit0/22.018s with explicit public state/profile/tools/cache; both keys generated; proof not-requested. Bare scrubbed environment exits4 before profile; defaults without public SRS cache reaches tool but exits4.",
+    "legacySummary": "Exit1 with MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED and public navigation; absent verified chain. Existing success expectation remains unresolved, no test correction applied.",
+    "next": "Read-only diagnosis/proposed correction review; explicit existing-test approval before editing. Independent property gate now running; unlowered vacuity investigation pending."
   }
 }

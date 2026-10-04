@@ -1,0 +1,7 @@
+{"sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a", "fiveMinuteLoad": 20.54443359375, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "env", "XDG_STATE_HOME=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg4-04b-public-state", "CABOL_MIDNIGHT_DEFAULT_PROFILE=/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/profiles/preprod.json", "CABOL_MIDNIGHT_INSTALLED_TOOLS=/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/tools.json", "timeout", "--kill-after=30s", "180", "_build_midnight/default/src/cabol.exe", "compile", "examples/midnight/privacy_bulletin_board.cabol", "-o", "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg4-04b-public-defaults-bundle"], "startedUtc": "2026-10-04T00:30:05.615892+00:00"}
+Tool started
+Tool running: 0 stdout bytes, 183 stderr bytes
+Tool running: 0 stdout bytes, 183 stderr bytes
+Tool exited unsuccessfully
+error: [MIDNIGHT-PRODUCT-ENVIRONMENT] Runtime environment unavailable
+{"phase": "terminal", "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a", "exitCode": 4, "controllerFailure": false, "ownedPid": 12236, "ownedPgid": 12236, "ownedGroupAbsent": true, "elapsedSeconds": 5.573}
