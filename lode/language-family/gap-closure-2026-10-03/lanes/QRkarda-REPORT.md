@@ -298,23 +298,57 @@ Prediction for the post-merge census: ~65.6% of karda rows IMPROVE
    `output_file`-admission posture stands; a future widening of the gate
    should add token-awareness first. (Cross-reference: recorded per the
    round-2 INFORMATIONAL ruling; see §8 F5.)
-9. **DISCOVERED at round 2 (recorded for a controller ruling — NOT
-   fixed; outside the dossier's findings): a bound `tx`signatories` view
-   used as membership's right side double-untags.**
+9. **DISCOVERED at round 2 — FIXED at the NF1 fix round (controller
+   ruling took the repr-lattice arm): a bound `tx`signatories` view used
+   as membership's right side double-untags.**
    `s:tx`signatories; require["unauthorized";(datum`beneficiary) in s];`
-   checks green, but `emit_as_list`'s name branch applies `PUnListData`
+   checked green, but `emit_as_list`'s name branch applied `PUnListData`
    unconditionally (`locked_surface.ml`, the `LName` arm) while
-   `signatories_list` already emits the UNTAGGED list — the emitted
-   UPLC carries TWO nested `unListData` (probe
-   `/tmp/qrk2/alias_sigs.karda`, compiled at the round-2 head: lines
-   71/73 of the pretty output), so the residual would fail the CEK on
-   every context. Same disease class as the round-1 BLOCKING finding,
+   `signatories_list` already emits the UNTAGGED list — the emitted UPLC
+   carried TWO nested `unListData` (reproduced at the fix round: check
+   `ok:`, pretty lines 71/73), so the residual failed the CEK on every
+   context. Same disease class as the round-1 BLOCKING finding,
    different shape (a bound TxInfo view, not a datum field); NOT
    attested anywhere in the corpus (no artifact binds `tx`signatories`).
-   Left to a controller ruling (located refusal vs repr-lattice
-   extension) because the round-2 mandate was the dossier's findings
-   only; the shape stays fail-closed (never accepts a bad spend) until
-   ruled.
+   FIX (the ruling's first arm — "consult the bound name's repr like
+   `emit_as_int`'s RData branch does", the F1 precedent): the repr
+   lattice gains `RList` ("already the untagged list"),
+   `preferred_repr LTxSignatories = RList`, and `emit_as_list`'s `LName`
+   arm applies `PUnListData` only for `RData` bindings; aliases inherit
+   `RList` through the binding's `LName` arm. Post-fix the same probe
+   compiles with exactly ONE `unListData` (the view's own field decode)
+   and the lane suite proves the shape at the value level:
+   `eval-bound-view-member` (beneficiary in a 2-signer list → ACCEPT;
+   wrong party → REJECT; alias chain `e:s` both arms) and
+   `eval-bound-view-sum` (fused `+/` over the bound view → 2-of-3 ACCEPT
+   / 1-of-3 REJECT; a DIRECT `+/s` stays refused located `KARD-E2828`).
+   Suite 37 → 39, all green; gates re-run (§8, NF1 fix round): build
+   exit 0, `dune test -j 1 test/karda/` exit 0, sweep unchanged
+   154/53/101/0, fixture pins byte-identical. Commits: the repr fix and
+   the tests (hashes in §8's NF1 fix-round record). The shape was
+   fail-closed throughout (never accepted a bad spend).
+11. **DISCOVERED at the NF1 fix round (recorded for a controller ruling
+   — NOT fixed; outside the NF1 ruling's named branch): a bound
+   `tx`signatories` view as the NEEDLE of a list-left membership
+   double-untags through a different arm.**
+   `s:tx`signatories; m:s in (datum`signatories); count:+/m;` checks
+   green (`ok:`), but the fused `LInVec` emission sends the needle
+   through `emit_as_data` — whose `LName` arm passes the variable
+   through regardless of repr — and `vector_membership_fold` then
+   applies its unconditional needle `PUnListData`
+   (`locked_surface.ml`, the "needle list arrives as Data" untag) to the
+   view's ALREADY-UNTAGGED list: the pretty UPLC carries the
+   illegitimate third `unListData` (probe compiled at the NF1 fix
+   round: the view's own decode, the needle re-untag, and the datum
+   field's decode at pretty lines 105/102/103), so the residual fails
+   the CEK on every context. Direct `require[..., s in ...]` is refused
+   located (`KARD-E2822`, a Boolean vector is not a scalar), so the
+   shape is reachable only through a fused reduction. Same disease
+   class as NF1, fail-closed, and NOT touched by the NF1 diff
+   (`emit_as_data` is repr-independent before and after); left to a
+   controller ruling because the NF1 ruling names `emit_as_list`'s
+   `LName` branch only. Not attested in the corpus (no artifact binds
+   `tx`signatories`, per the round-2 grep).
 10. **Pre-existing flake noted (outside the ACL, unrelated to the
     fixes)**: one `dune test -j 1 --force test/karda/` run failed
     `karda-public-compile-profile:13:blueprint pluc output is contained`
@@ -387,6 +421,25 @@ sha256 pins byte-identical and the five route exits unchanged
 (`karda check` still exit 0, `ok:`). Commits: `e3d892286` (the three
 `locked_surface.ml` fixes), `1eb012bc6` (the three tests, 34 → 37), and
 this report commit.
+
+**NF1 fix round (post-ACCEPT, controller ruling).** NF1 (§7 item 9) was
+reproduced first at the round-2 head (probe recompiled: check `ok:`,
+pretty UPLC `unListData` ×2 at lines 71/73), then fixed by the ruling's
+first arm — the repr lattice gains `RList` and `emit_as_list`'s `LName`
+branch consults it like `emit_as_int`'s `RData` branch; post-fix the
+same probe compiles with exactly ONE `unListData` (the view's own field
+decode). Gates re-run at the fix head (all serialized): `dune build -j 1`
+exit 0; `dune test -j 1 test/karda/` exit 0 (39/39 in the lane suite,
+`Ran: 39 tests in: 0.75 seconds. OK`); route sweep `--langs karda` → 154
+rows, HOLD 53 / IMPROVE 101 / REGRESS 0 (unchanged); the five fixture
+sha256 pins byte-identical
+(`e04afa5e…79e3c` cabol, `3a8ae2ce…36196` pascard, `964b9604…49d9` abas,
+`ad279f33…d0b6153` karda, `a806be07…22ff5` clog). Commits: `03d591604`
+(the repr fix), `41ab25fff` (the two tests, 37 → 39), and this report
+commit. One NEW same-class defect was discovered by the fix worker and
+disclosed as §7 item 11 (the needle-position double-untag, a different
+emission arm, NOT touched by this diff) — recorded for a controller
+ruling, fail-closed and unattested.
 
 ## 9. REGISTER PROPOSAL
 
