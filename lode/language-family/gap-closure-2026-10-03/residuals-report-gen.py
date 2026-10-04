@@ -179,8 +179,8 @@ def snippet_html(r):
     lo, items = r["snippet"]
     body = ""
     for i, iserr in items:
-        ec = ' class="errline"' if iserr else ""
-        body += f'<span{ec}><span class="ln">{i:>4}</span>  {E(r["srclines"][i-1])}</span>'
+        ec = " errline" if iserr else ""
+        body += f'<span class="line{ec}"><span class="ln">{i:>4}</span>  {E(r["srclines"][i-1])}\n</span>'
     if r["errline"]:
         cap = f'lines {lo}–{items[-1][0]} — failing line {r["errline"]} highlighted'
     elif r["cls"] == "KARD-E2832" and lo > 1:
@@ -217,7 +217,11 @@ for l in LANG_ORDER:
             badge = (' <span class="trunc">ledger class was a truncated dump — resolved live</span>'
                      if r["resolved"] else "")
             span = f' · line {r["line"]}' if r["line"] else ' · no span'
-            sec += (f'<details class="row"><summary>{E(r["cu"])}{E(span)}</summary>'
+            lane_id = lane.split(" — ")[0]
+            lane_short = lane.split(" — ", 1)[1].split("; ")[0] if " — " in lane else lane
+            lead = (f'<p class="what"><strong>Problem:</strong> {E(t)}. '
+                    f'<strong>Solution:</strong> {E(lane_id)} — {E(lane_short)}.</p>')
+            sec += (f'<details class="row"><summary>{E(r["cu"])}{E(span)}</summary>{lead}'
                     f'<p class="diag"><strong>Route output at close HEAD:</strong> '
                     f'<code>{E(r["diag"][:400])}{"…" if len(r["diag"]) > 400 else ""}</code>{badge}</p>'
                     f'<p class="path">{E(r["art"])}</p>{snippet_html(r)}</details>')
@@ -259,13 +263,14 @@ details.row {{ margin:10px 0; border:1px solid var(--line); border-radius:8px; b
 details.row summary {{ cursor:pointer; padding:8px 12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13.5px }}
 details.row[open] summary {{ border-bottom:1px solid var(--line) }}
 .diag, .path {{ margin:8px 12px; font-size:13px; word-break:break-all }}
+.what {{ margin:10px 12px 2px; font-size:14px; background:#f2f7f4; border-radius:8px; padding:8px 12px }}
 .diag code {{ background:#fdecec; color:var(--err); padding:1px 5px; border-radius:4px }}
 .trunc {{ color:var(--err); font-size:12px }}
 figure {{ margin:8px 12px 12px }}
 pre {{ background:#101828; color:#dbe4f0; border-radius:8px; padding:12px 14px; overflow-x:auto; font-size:12.8px; line-height:1.5 }}
 pre code {{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre }}
 .ln {{ color:#5d6b85; user-select:none }}
-.errline {{ display:inline-block; width:100%; background:#4d1d1b; border-left:3px solid var(--err); color:#ffd9d6 }}
+.errline {{ background:#4d1d1b; color:#ffd9d6; border-left:3px solid var(--err); padding-left:6px; margin-left:-9px }}
 figcaption {{ color:var(--mut); font-size:12px; margin-top:4px }}
 .nosrc {{ margin:8px 12px; color:var(--err) }}
 section.open {{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 22px }}
