@@ -41,3 +41,11 @@
  (modules test_ma_arith_operators)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.uplc zarith
    ounit2 adabasic_test_support))
+
+; Gap-closure 2026-10-03 lane QR-A: route landing — the base parse route
+; accepts the locked FC01 surface (fixture frozen; the route flip is the lane).
+(test
+ (name test_qr_route_landing)
+ (modules test_qr_route_landing)
+ (libraries cabol.adabasic cabol.backend zarith ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe))
