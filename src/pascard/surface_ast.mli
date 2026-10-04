@@ -254,6 +254,21 @@ type v2_requirement =
       deadline : expr;
       span : span;
     }
+  (** T-P lane (gap-closure 2026-10-03): validity UPPER-bound fences — the
+      mirror image of the Starts* family. Both fail closed (FALSE) on an
+      infinite upper bound. *)
+  | V2_validity_ends_before of {
+      context : ident;
+      validity : ident;
+      bound : expr;
+      span : span;
+    }
+  | V2_validity_ends_at_or_before of {
+      context : ident;
+      validity : ident;
+      bound : expr;
+      span : span;
+    }
   | V2_value_paid_to_at_least of {
       context : ident;
       tx : ident;

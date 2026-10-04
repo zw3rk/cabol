@@ -1601,6 +1601,22 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           (S.span_of_expr deadline) deadline_value;
         P.V2_validity_starts_after
           { context = expect_context context; deadline = deadline_value; span }
+    (* T-P lane (gap-closure 2026-10-03): upper-bound fences resolve their
+       bound exactly like the Starts* deadline (integer literal/const,
+       Datum.<field> typed Integer/PosixTime/Lovelace); the negative-literal
+       law is the family's (PASC-P5-E009, "must be non-negative"). *)
+    | S.V2_validity_ends_before { context; bound; span; _ } ->
+        let bound_value = expect_int_operand bound in
+        validate_int_operand "PASC-P5-E009" "bound" (S.span_of_expr bound)
+          bound_value;
+        P.V2_validity_ends_before
+          { context = expect_context context; bound = bound_value; span }
+    | S.V2_validity_ends_at_or_before { context; bound; span; _ } ->
+        let bound_value = expect_int_operand bound in
+        validate_int_operand "PASC-P5-E009" "bound" (S.span_of_expr bound)
+          bound_value;
+        P.V2_validity_ends_at_or_before
+          { context = expect_context context; bound = bound_value; span }
     | S.V2_validity_datum_deadline { context; span; _ } ->
         ignore (find_record_field { S.spelling = "deadline"; span });
         P.V2_validity_datum_deadline { context = expect_context context; span }

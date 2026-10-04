@@ -77,6 +77,10 @@ let requirement_text = function
       context.S.spelling ^ "." ^ validity.S.spelling ^ ".StartsAtOrAfter(" ^ expr_text deadline ^ ")"
   | S.V2_validity_starts_after { context; validity; deadline; _ } ->
       context.S.spelling ^ "." ^ validity.S.spelling ^ ".StartsAfter(" ^ expr_text deadline ^ ")"
+  | S.V2_validity_ends_before { context; validity; bound; _ } ->
+      context.S.spelling ^ "." ^ validity.S.spelling ^ ".EndsBefore(" ^ expr_text bound ^ ")"
+  | S.V2_validity_ends_at_or_before { context; validity; bound; _ } ->
+      context.S.spelling ^ "." ^ validity.S.spelling ^ ".EndsAtOrBefore(" ^ expr_text bound ^ ")"
   | S.V2_value_paid_to_at_least { context; tx; beneficiary; amount; _ } ->
       path2 context tx "ValuePaidToAtLeast" ^ "(" ^ expr_text beneficiary
       ^ ", " ^ expr_text amount ^ ")"
@@ -833,6 +837,8 @@ let v2_predicate_spans = function
   | P.V2_signed_by { context; span; _ }
   | P.V2_validity_starts_at_or_after { context; span; _ }
   | P.V2_validity_starts_after { context; span; _ }
+  | P.V2_validity_ends_before { context; span; _ }
+  | P.V2_validity_ends_at_or_before { context; span; _ }
   | P.V2_value_paid_to_at_least { context; span; _ } ->
       binding_spans context @ [ span ]
   | P.V2_unique_count_at_least
@@ -1911,7 +1917,8 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                     name = program.P.name;
                   }))
 
-let check_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+let check_typed_without_fences
+    ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
   (* VP lane (gap-closure 2026-10-03): programs carrying the value/token
      predicate family route to [Value_predicates] — the pascard-side CPS
@@ -1945,13 +1952,43 @@ let check_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
           ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
       ]
 
+(* T-P lane (gap-closure 2026-10-03): programs carrying the validity
+   upper-bound fences route to [Validity_upper] — the pascard-side CPS
+   mirror of the backend validity walks. A misplaced or mixed use gets
+   this lane's located PASC-P5-E025 refusal instead of a generic
+   downstream failure. The fence scan runs before the V-P scan so a
+   fence program gets fence-route diagnostics. *)
+let check_typed ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    ?(filename = "<input>") ?output_file ~source program =
+  match Validity_upper.scan_program program with
+  | Validity_upper.Route_ends ->
+      Validity_upper.check_program ~purpose ~filename ?output_file ~source
+        program
+  | Validity_upper.No_ends_fences ->
+      check_typed_without_fences ~purpose ~filename ?output_file ~source
+        program
+  | Validity_upper.Refuse (span, message) ->
+      [
+        B.Diagnostic.error
+          ~code:Validity_upper.placement_code ~message
+          ~primary:
+            {
+              B.Diagnostic.filename = span.S.filename;
+              line_start = span.S.start_pos.line;
+              line_end = span.S.end_pos.line;
+              col_start = span.S.start_pos.column;
+              col_end = span.S.end_pos.column;
+            }
+          ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+      ]
+
 let check_source ?purpose ?(filename = "<input>") ?output_file source =
   match parse ~filename source with
   | Error error -> (failure_of_surface_error error).diagnostics
   | Ok parsed ->
       check_typed ?purpose ~filename ?output_file ~source parsed.typed
 
-let compile_typed ?config
+let compile_typed_without_fences ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
   (* VP lane (gap-closure 2026-10-03): value/token predicate programs lower
@@ -2005,6 +2042,38 @@ let compile_typed ?config
           [
             B.Diagnostic.error
               ~code:Value_predicates.placement_code ~message
+              ~primary:
+                {
+                  B.Diagnostic.filename = span.S.filename;
+                  line_start = span.S.start_pos.line;
+                  line_end = span.S.end_pos.line;
+                  col_start = span.S.start_pos.column;
+                  col_end = span.S.end_pos.column;
+                }
+              ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+          ];
+      }
+
+(* T-P lane (gap-closure 2026-10-03): validity upper-bound fence programs
+   lower through the pascard-side [Validity_upper] residual builder; see
+   [check_typed] for the placement-refusal routing. *)
+let compile_typed ?config
+    ?(purpose : Cabol_kernel.Script_context.purpose option = None)
+    ?(filename = "<input>") ?output_file ~source program =
+  match Validity_upper.scan_program program with
+  | Validity_upper.Route_ends ->
+      Validity_upper.compile_program ?config ~purpose ~filename ?output_file
+        ~source program
+  | Validity_upper.No_ends_fences ->
+      compile_typed_without_fences ?config ~purpose ~filename ?output_file
+        ~source program
+  | Validity_upper.Refuse (span, message) ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            B.Diagnostic.error
+              ~code:Validity_upper.placement_code ~message
               ~primary:
                 {
                   B.Diagnostic.filename = span.S.filename;

@@ -186,6 +186,22 @@ type v2_predicate =
       deadline : int_operand;
       span : Surface_ast.span;
     }
+  (** T-P lane (gap-closure 2026-10-03): validity UPPER-bound fences.
+      [V2_validity_ends_before] demands the interval's EFFECTIVE upper
+      endpoint strictly before [bound]; [V2_validity_ends_at_or_before]
+      demands it at or before [bound]. Both are FALSE — never a
+      wall-clock read, never a sentinel — when the upper bound is
+      infinite, and reject on a malformed interval shape. *)
+  | V2_validity_ends_before of {
+      context : binding;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_validity_ends_at_or_before of {
+      context : binding;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
   | V2_validity_datum_deadline of { context : binding; span : Surface_ast.span }
   | V2_value_paid_to_at_least of {
       context : binding;

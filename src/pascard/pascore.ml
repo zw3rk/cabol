@@ -268,6 +268,19 @@ type v2_predicate =
       deadline : int_operand;
       span : Surface_ast.span;
     }
+  (* T-P lane (gap-closure 2026-10-03): validity UPPER-bound fences — the
+     mirror image of the Starts* family; both FALSE on an infinite upper
+     bound (fail closed), reject on a malformed interval. *)
+  | V2_validity_ends_before of {
+      context : binding;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
+  | V2_validity_ends_at_or_before of {
+      context : binding;
+      bound : int_operand;
+      span : Surface_ast.span;
+    }
   | V2_validity_datum_deadline of { context : binding; span : Surface_ast.span }
   | V2_value_paid_to_at_least of {
       context : binding;
@@ -476,6 +489,12 @@ let rec equal_v2_semantic a b =
              | V2_validity_starts_after a, V2_validity_starts_after b ->
                  a.context.id = b.context.id
                  && equal_int_operand a.deadline b.deadline
+             | V2_validity_ends_before a, V2_validity_ends_before b ->
+                 a.context.id = b.context.id
+                 && equal_int_operand a.bound b.bound
+             | V2_validity_ends_at_or_before a, V2_validity_ends_at_or_before b ->
+                 a.context.id = b.context.id
+                 && equal_int_operand a.bound b.bound
              | V2_value_paid_to_at_least a, V2_value_paid_to_at_least b ->
                  a.context.id = b.context.id
                  && equal_bytes_operand a.beneficiary b.beneficiary
@@ -554,6 +573,10 @@ and equal_v2_statement a b =
           a.context.id = b.context.id && equal_int_operand a.deadline b.deadline
       | V2_validity_starts_after a, V2_validity_starts_after b ->
           a.context.id = b.context.id && equal_int_operand a.deadline b.deadline
+      | V2_validity_ends_before a, V2_validity_ends_before b ->
+          a.context.id = b.context.id && equal_int_operand a.bound b.bound
+      | V2_validity_ends_at_or_before a, V2_validity_ends_at_or_before b ->
+          a.context.id = b.context.id && equal_int_operand a.bound b.bound
       | V2_value_paid_to_at_least a, V2_value_paid_to_at_least b ->
           a.context.id = b.context.id
           && equal_bytes_operand a.beneficiary b.beneficiary

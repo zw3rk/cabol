@@ -89,6 +89,11 @@ let leg_of_predicate = function
      Value_predicates route too. *)
   | P.V2_own_hash_is _ ->
       Error "own-identity predicates use the Value_predicates route"
+  (* T-P lane (gap-closure 2026-10-03): validity upper-bound fences never
+     reach the teaching leg extraction — Canonical_v2 routes them to
+     Validity_upper first. Kept total with a located-free refusal. *)
+  | P.V2_validity_ends_before _ | P.V2_validity_ends_at_or_before _ ->
+      Error "validity upper fences use the Validity_upper route"
 
 let extract_legs (body : P.v2_statement list) : (leg list, string) result =
   let rec go acc = function

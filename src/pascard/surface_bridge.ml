@@ -350,6 +350,29 @@ let v2_context_requirement ~filename context cursor start_token =
             { context; validity = second; deadline;
               span = v2_span start_token close },
           cursor )
+  (* T-P lane (gap-closure 2026-10-03): validity UPPER-bound fences — the
+     mirror spellings of the Starts* family. Operand shapes are checked at
+     resolve time (integer literal/const, Datum.<field>); a malformed use
+     falls through to the expected-<token> diagnostics naming the exact
+     position. NOTE: unlike StartsAtOrAfter there is no Datum.deadline
+     special case — an upper fence on Datum.deadline is a genuine upper
+     fence on that field, not a legacy lower-bound alias. *)
+  | "validity", "endsbefore" ->
+      let* bound, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        ( S.V2_validity_ends_before
+            { context; validity = second; bound;
+              span = v2_span start_token close },
+          cursor )
+  | "validity", "endsatorbefore" ->
+      let* bound, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        ( S.V2_validity_ends_at_or_before
+            { context; validity = second; bound;
+              span = v2_span start_token close },
+          cursor )
   | "tx", "valuepaidtoatleast" ->
       let* beneficiary, cursor = v2_atom ~filename cursor in
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
