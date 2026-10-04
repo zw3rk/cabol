@@ -502,9 +502,12 @@ values; 18/18 wave commits inside the three campaign roots); T-27 disposition re
 - Unit docs assembled for all 27 units; coverage now **770 rows** (635 + 135, state
   authored-pending-review). License-promotion caveats disclosed in every promoted row's
   lane self-report and unit docs. Notable reconciliation items for the reviewers: the
-  unit-level posture divergence on library rows (e.g. CU-083: cabol/karda vs pascard
-  fail-open vs adabasic/cardalog fail-closed — per-ladder choices, controller reconciles
-  per KRD-18/PAS-20); purpose-token spread on multi-purpose sources (CU-062: minting vs
+  unit-level posture divergence on library rows (e.g. CU-083: cabol fail-closed
+  as-shipped, karda no-entry, vs pascard AND cardalog documented fail-open, vs
+  adabasic REJECT fail-closed — per-ladder choices, controller reconciles per
+  KRD-18/PAS-20; cardalog's cell is fail-open per its own LIMITATIONS —
+  corrected by the H-4 consistency pass 2026-10-05, which also recorded the
+  CU-083 unit-level reconciliation note); purpose-token spread on multi-purpose sources (CU-062: minting vs
   spending subjects per language); CU-114's pinned re-pinning of types.py-derived datum
   shapes.
 - Reviews r1: **104 ACCEPT / 31 REVISE / 0 REJECT** (135 dossiers, GLM-5.3 fourth
