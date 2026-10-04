@@ -60,224 +60,58 @@
   all-Green as of 2026-09-30 (R12/R13; condensed status + readiness record
   below).
 
-## Midnight product integration (2026-10-03)
+## Midnight product integration (2026-10-04)
 
-The new captured `678d6bbb2` compiler now builds successfully as
-`wq1vhb4khiwjgfbx2nlpz190a74hf6rk`. Its exact wrapper and compiler digests
-are recorded. It passes 11 installed runtime checks, 12 automatic compile/bundle steps,
-six SDK composition checks and 18 replay steps with three real proofs.
-Its fresh devnet cycle passes 42 steps, five distinct confirmed transactions,
-nine reads and three later status/resume observations. Older results keep
-their compiler identity.
+The core product workflow is implemented on `midnight/product-controller-20261003`.
+The default backend is `direct-zkir`; the previous selector and serializer flag
+are deprecated input aliases. Ordinary compilation publishes a checked immutable
+bundle with `proofVerified: not-requested`. Explicit replay keeps proof verification
+separate. Source/bundle check, deploy, contract call/read/describe and transaction
+status/resume are implemented. Local cancellation uses exit4; actual chain failure
+uses exit6. Accepted fixes retain the approved existing-test corrections.
 
+The stable qualification checkout is `midnight/product-qualified-integration-20261003`
+at `66fdb775d`. It combines captured original `b5a533d` with reviewed product work
+and both default-off timer slices. The accepted source checks include the combined
+`123a3d35b` product OCaml run (46 newly executed OUnit leaves plus four phase checks)
+and `fb14e86a` actual-CLI five-method primary/independent gates. The approved
+registration corrections passed33 independent checks. These are source scopes.
+The unchanged900-second/all21 legacy sweep remains incomplete: its latest attempt
+finished only3 source invocations. The new phase measurement is awaiting host
+admission. No measured compiler optimization has been selected.
 
+Historical compiler `wq1vhb4khiwjgfbx2nlpz190a74hf6rk` binds captured678/a83.
+It passed12 offline steps,6 mandatory SDK checks,18 replay steps with3 real proofs,
+and42 devnet steps with5 distinct confirmed transactions,9 reads and3 later
+status/resume observations. These results do not qualify the newer compiler.
+Fresh native/install, affected compiler regression and fresh-bundle composition,
+proof and devnet evidence remain required after the final compiler is frozen.
 
-The product workflow is being assembled on
-`midnight/product-controller-20261003`; the installed build and offline
-compile/check gates pass. Real local proofs also pass for the board and scalar
-contracts. The isolated devnet gate passes; preprod remains unqualified. The detailed current record is
-`lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json`. Earlier spike receipts below
-retain their original scope and names.
+Runtime `vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0`
+and its closure/test inputs are unchanged. Independent audit
+`REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json` accepts scoped carry-forward of
+its195 Node tests and installed11/singleton checks with exact closure binding.
+It does not require repeated runtime rebuilds or unchanged suites for controller
+documentation changes. Earlier compatibility/property/acceptance results retain
+their recorded source identities; changed compiler inputs need affected checks.
 
-The canonical default backend is `direct-zkir`. The old selector
-`official-direct-zkir` and serializer flag remain deprecated input aliases.
-Ordinary product compilation publishes an immutable checked bundle and reports
-`proofVerified: not-requested`; the explicit legacy audit route retains its
-strong proof-success gate. Source and bundle checks are offline. Deploy,
-contract call/read/describe, and operation status/resume are implemented.
+Preprod all-three wallet readiness and spendable funding remain unverified.
+The latest260-row four-stream observation ended incomplete with a native OOM
+signature; it establishes neither cause nor readiness. The allocation mock helper
+passed independent19 tests. Its separate PUBLIC synthetic native capability test
+has static acceptance and a bounded execution grant, but has not run. Allocation
+profiling remains an optional investigation. Full-plan preprod smoke still needs
+its separate live scope and prerequisites. Mainnet is rejected and unqualified.
+Authorized visual QA was unavailable;17 walkthrough/source checks retain their
+scoped acceptance.
 
-Fresh independent source review accepts the runtime, deployment, contract
-operations, and installed runner at `e41915b33` (138 tests, no skips, plus
-SDK network-composition probes). Final compiler validation and CLI fixes at
-`12d6006aa` pass focused paired tests and independent source review. Native
-dependency builds resume only under the recorded host-load threshold. The final
-runtime and compiler now pass their bounded Nix builds. Installed runtime tests
-pass 11/11, plus the SDK singleton and polling cleanup smoke check. The
-outside-checkout compile/check gate now passes all 12 steps and the mandatory
-six-test SDK composition gate passes without skips. The explicit local proof
-gate passes all 18 steps and verifies three proofs. The installed devnet gate
-passes all 42 steps, five confirmed transactions, nine reads and three
-later-process status/resume observations. Preprod remains unqualified. Mainnet remains unqualified
-and the product profile rejects it.
-
-The six shared schema example families passed independent review (30 tests,
-no skips). The installed acceptance driver and Make argument transport also
-passed review at `2851281b8` (21 tests). Its shared report validator now rejects
-all 12 incomplete reports found in the first review. The author's earlier
-full-suite test failure remains unexplained; the independent full suite passed
-with unchanged deadlines. These are source and mock checks, not installed,
-proof, or live-chain acceptance.
-
-A later full integration review (`REVIEW-INTEGRATION-1.json`) found two
-source gaps: native circuit eligibility was absent from source checking, and
-local transaction failures could become chain-failure claims on status/resume.
-Fresh independent reviews accept both fixes at `865ffbd99`. Source eligibility
-passes 6/6, the public CLI script, and a separate 15-command matrix that checks
-the legacy trust gate and preserved output. Transaction review passes 93 Node
-tests, 16 bridge tests, and a paired failure-identity probe without skips. The
-user approved the five existing-test corrections before they were applied.
-Real chain failures retain exit 6; unsent cancellation and transport failures
-use exit 4 without a fabricated chain receipt.
-
-The acceptance report is now version 2. Its driver covers bare deployment
-stdout, later-process status/repeated resume, relocation, failed rebuild,
-exact-byte reads, post-proof bundle checking and nonempty rejection. A mandatory
-six-test SDK gate is wired after installed bundle creation. Review passed all
-35 existing mocks, then reproduced an outer-timeout cleanup defect. Its raw
-REVISE dossier is preserved. The signal fix and six new guards pass the author's
-58-case snapshot with unchanged deadlines. The controller also adds a fifth
-Make check that rejects an ambient synthetic token while retaining public
-OCaml paths and sequential execution. The integrated 59-case source snapshot
-passes fresh review execution with no skips in 163.441 seconds under the same
-180-second deadline. The reviewer separately reproduced child survival in the
-older acceptance driver's signal path. Its raw REVISE is preserved. The separate
-fix at `291b94aeb` protects registration, cleanup, and publication and restores
-handlers; its original 59 tests and combined 67 author tests pass unchanged.
-A sixth controller Make guard brings the suite to 68 tests. The second fresh
-review accepts child cleanup and SDK paths. Its single full-suite attempt
-timed out after 185.073 seconds; 41 tests completed. The timing cause is
-unknown. Separate probes expose GATES-FINAL-02: a final-newline write error
-can leave valid passing JSON after the invocation fails. The raw REVISE is
-preserved before a bounded publication-ownership fix in a new worktree.
-
-Focused managed, replay, serializer, Cardano compilation and asserted LSP gates
-are now wired with single-job Dune and bounded sequential runs. Their 17 mock
-guards pass; actual compatibility execution remains pending. Both wallet
-references are prepared outside the checkout and pass static validation.
-Preprod funding and synchronization remain unverified. The final runtime closure is
-`vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0`; its native
-`fs-ext` import and Classic Level put/get/close install checks pass. The compiler
-closure is `abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product`.
-OCaml/CLI/toolchain/lifecycle checks, 30 schema tests, and 12 walkthrough tests
-pass. The runtime unit gate initially skipped one SDK snapshot case; the
-controller fixes its explicit installed SDK path at `a64a1fc54`. The rerun
-passes 146/146 without skips; all six Make guards pass. These unit seams do not
-qualify proof or chain acceptance. The installed outside-checkout board/scalar
-compile/check gate separately passes all 12 steps in 121.475 seconds, including
-rebuild, relocation, tamper rejection and preservation after failed compilation.
-Its normal run had no interruption or write error; GATES-FINAL-02 remains a
-source defect now has an independently accepted fix at `97be4861e`. The fresh
-72-test suite passes once in 159.476 seconds under the unchanged deadline;
-36 independent paired publication expectations also pass. The earlier failed
-72-test run remains preserved. An existing PID-file publication race is verified
-separately. The user approved its exact producer correction; the author
-passes 74/74 under the unchanged deadline. Fresh independent review accepts the
-exact producer correction and independently passes all 74 tests. Four new Make
-guards for default-off wallet measurements pass with the six existing Make
-guards; the enlarged full acceptance suite has not yet run.
-The actual SDK composition gate passes 6/6 with checked
-installed bundles and no wallet, proof or submission. The first real proof run
-stopped because the task-owned acceptance password failed the SDK character-class
-policy. The corrected environment passes encrypted authentication, and the
-second report verifies board POST/CLEAR and scalar SET-COUNTER proofs in 53.73
-seconds, with no transactions. Both reports retain their exact outcomes. A third
-exact 109-item audit at `20c27a678` records 75 scoped-evidence items, 2 late
-process deviations, 9 pending source reviews, 19 pending execution, 2 deferred
-documentation items, and 2 conditional items. It establishes no new source
-defect. Each audit retains its original pin and does not accept later results
-retroactively. Earlier mock failures remain in
-their raw handoffs; no timeout root cause is asserted.
-
-Preprod funding remains unverified. A bounded read-only observation reached
-unshielded sync, then Node hit its default heap limit before shielded and DUST
-sync completed. It submitted no transaction and produced no completed funding
-report. The owned Node process is absent. The allocation source is unknown;
-default-off instrumentation and measurement precede any performance fix.
-No heap increase, token-kind/readiness reduction, or warm spike-state repair
-qualifies this workflow.
-
-The clean combined candidate includes the captured original branch at
-`488ce2c7d`, including its type-checker, parser and Compact emitter changes.
-Its compiler source fileset differs from the qualified product compiler.
-The new Nix build at candidate `cd9c65c6e` reached its 900-second timeout
-without a qualified output. Its cause is unknown and the raw log is retained.
-The unchanged bounded retry succeeds, with an 8-minute 43-second build phase,
-producing installed compiler `09gd4m95h780nk06rncmzidxa0fz50wy`. This qualifies
-the native build only. Fresh installed prerequisite evidence must bind this
-compiler before proof or chain qualification.
-The new installed compiler passes its own outside-checkout 12-step offline
-gate in 34.595 seconds, all 11 runtime checks, singleton/polling cleanup and
-all six mandatory SDK composition checks with zero skips. New current packages
-and exact compiler identity are recorded separately. The current compiler
-then passes its own 18-step replay gate in 80.243 seconds, verifying three
-real proofs across the board and scalar packages with zero transactions.
-Its raw v2 report passes the production validator. Reviewed developer helpers
-and evidence are merged into candidate `6b6c1d25b`; compiler, runtime, Nix and
-replay inputs are byte-identical to the qualified `cd9c65c6e` scope. Devnet, source compatibility and preprod qualification remained pending at
-that cutoff. The original campaign then advanced to captured `678d6bbb2`;
-candidate `a83b9c44c` includes those changes, with 12 compiler-fileset paths
-changed and a linked parser diagnostic-location correction. It needs a new
-native compiler and prerequisite chain at that cutoff. The new exact `wq`
-compiler now passes its native build, 11 installed checks, 12 offline steps,
-six SDK composition checks, 18 replay steps with three proofs, and the fresh
-42-step devnet cycle with five distinct confirmed transactions, nine reads
-and three later status/resume observations. C07 now has 17 registered cases;
-OX-D03 remains 10. Runtime, tools and protocol inputs are unchanged. The
-existing `09gd` results retain their `cd9`/captured-`488` scope.
-
-The refresh also verified an inherited AdaBasic merge regression: the Dune
-file dropped 66 prior test registrations and support stanzas. An isolated
-writer restored all prior stanzas and retained RA. The independently accepted
-Dune restoration is integrated in `8b5066dfd`; all 175 existing source, test
-and example files remain unchanged. The quoted-name guard repair has fresh
-independent acceptance and is integrated. The root Make target passes all 24
-source checks. Root and AdaBasic test drivers invoke this guard. Full restored
-AdaBasic gates remain pending. Original work and untracked files are untouched.
-
-The four-step WALKTHROUGH now uses compile/check, deploy, POST/read and
-CLEAR/read commands after captured installed devnet acceptance. It retains
-full highlighted source, level-88 and defaults explanations, exact callback
-naming, and the privacy graph. A missing describe-profile flag found by fresh
-review is corrected in all three guides. Fresh review accepts the correction
-with 17 static tests and three independent omitted-profile controls. The
-source and historical REPORT remain byte-identical. Visual QA is unavailable.
-
-Default-off wallet phase/progress measurements are committed separately from
-runtime behavior. Fresh review accepts the cancellation and phase-accounting
-corrections: 25 pinned-Node mock tests, 20 independent probes and 10 Make guards
-pass. These tests do not measure live wallet performance or identify the
-preprod allocation cause. The first actual measurement now preserves 85 numeric records (60 samples).
-Unshielded first strict sync completes at 10.811 seconds; shielded and dust
-remain incomplete at the last sample, 181.327 seconds. Sampled JavaScript heap
-reaches 3,978,127,520 bytes. The observation ends without a completion record
-and with Make exit 2 after 220.967 seconds. No native OOM signature is recorded
-in this run. These whole-process metrics do not identify allocation ownership
-or receive/decode/apply backlog. Funding and preprod acceptance remain
-unverified. The prior native OOM remains a separate preserved result.
-The deeper pipeline probes and both requested corrections are committed.
-Fresh independent review accepts provisional stream completion with a final
-CLI authority, and exact decoder factory/getter evaluation order. All 49 Node
-source/mock tests and 13 Make guards pass, with separate fault, order, source
-and epoch probes. The original tests remain unchanged. The actual fresh
-read-only pipeline observation now preserves 176 numeric records and 70
-paired samples. Wallet sync is incomplete: Make exit 2 after 215.103 seconds,
-no native OOM signature, and owned processes cleaned up. Receive counts
-exceed decode counts in both lanes. Exact queue occupancy and allocation
-ownership remain unmeasured. Independent review accepts this interpretation.
-The default-off inner helper timers pass 62 Node source/mock checks and 13
-Make guards. Independent review found one invalid final-clock duration case;
-the additive fix has fresh acceptance with 71 Node and 13 Make checks.
-The new Make transport has independent acceptance with 3 new and 13 unchanged
-guards. The integrated central target passes 22 Node and 3 Make checks.
-The capture wrapper has independent acceptance with 254 pure checks.
-The first live helper observation has accepted interpretation; wallet sync
-remains incomplete. No performance fix is qualified. No performance fix or
-remeasurement has occurred. The fresh inner-helper observation retains 271 numeric records and 78
-paired samples. Wallet sync remains incomplete: Make exit 2 after 188.355
-seconds, no native OOM signature, and owned processes cleaned up. First-to-last
-paired delta windows place more than 99.95% of outer apply time inside the
-original replay/apply helpers in both lanes. Counts and one active epoch match
-throughout. Independent review accepts the observed-window interpretation.
-These nested elapsed
-spans do not identify CPU or allocation ownership. No performance change or
-cross-run improvement is claimed. The full 81-method acceptance suite passes in 140.321 seconds with no
-failures, errors or skips. The 195-test Node aggregate also passes with zero
-failures, cancellations or skips. The current compiled C07 source-location checks pass all 17 cases; OX
-type-error checks pass all 10 cases. All 30 frozen schema checks pass through
-the current compiled CLI. The remaining OCaml/CLI, compatibility and legacy/
-property gates are pending. The public Nix environment transport correction
-has independent acceptance. Its integrated pure Make target passes 13 checks;
-remaining heavyweight jobs await the required host-load limit.
+The detailed current schedule and immutable evidence references are in
+`lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` and
+`lode/midnight-product-work-orders/H-remaining-gates-current.json`.
+Archived raw reports, external reviews and earlier results are preserved under
+`lode/critical-review/midnight-product-implementation-2026-10-03/` and Git history.
+Final independent review and integration remain pending. Preserve later original
+frontend work and all dirty/untracked files; do not recapture unrelated work or push.
 
 ## Blaster dual-path vocabulary and registry
 

@@ -94,19 +94,20 @@
     }
   },
   "gates": {
-    "unit": "Full 81 acceptance and 195 Node aggregate PASS at captured 770, zero failures/errors/cancels/skips; later diagnostics scoped separately. Current source C07 17/OX 10/schema 30 PASS. Remaining product OCaml, compatibility, legacy/property gates pending; final aggregate refresh after final diagnostic integration.",
-    "install": "PASS at captured678/a83 exactwq:11 installed runtime checks,singleton/polling cleanup,12 automaticcompile/bundle steps and6 mandatory SDK composition checks. No skips.",
+    "unit": "Historical770:81 acceptance/195Node PASS. Runtime195 input bytes unchanged and scoped carry-forward ACCEPT3dba; changed Make/metrics/guards require only affected gates. Historical04b productOCaml/compatibility/property PASS; combined123a fresh46OUnit+4phase PASS; fb14 primary/independent5 actualCLI PASS. Final changed compiler regression checks remain pending; do not add counts into a current aggregate.",
+    "install": "Historical captured678/a83 exactwq:11 installed runtime,12 offline,6 SDK PASS. Runtimevi0/installed11 inputs carry ACCEPT3dba; new compiler install/offline and fresh-bundle SDK6 pending.",
     "replay": "PASS at captured678/a83 exactwq:18 steps,3 real local proofs,0 transactions.",
-    "devnet": "PASS at currentcaptured678/a83 exactwq:42 steps,5 distinct confirmed transactions,9reads,3laterstatus/resume observations. Public preprod/mainnet unqualified.",
-    "preprod": "Funding and acceptance unverified. New read-only inner-helper observation walletincomplete:Make2/188.355s/noOOM/cleanupabsent,271validrows/78pairs. IndependentACCEPT observeddelta helper-share hypothesis99.9606%shielded/99.9526%DUST; no optimization or public transaction.",
+    "devnet": "Historical captured678/a83 exactwq:42 steps/5 confirmedtransactions/9reads/3status-resume observations PASS. New compiler-bound devnet pending; preprod/mainnet unqualified.",
+    "preprod": "Full-plan conditional live gate incomplete. All-three readiness/spendable funding unverified. Latest260-row four-stream observation ended incomplete with nativeOOMsignature;57 adjacentintervals/lane, helper-share hypotheses inconclusive. Earlier271-row helper-only observations retain their limited archived scope; no rootcause/readiness/improvement claim.",
     "mainnet": "not-run"
   },
   "next": [
-    "Finish the allocation correction RED/GREEN checks and fresh independent review. Integrate only accepted helper/tests; exact-runtime, integration and live observation remain separate.",
-    "Complete isolated defaultoff legacy summary/fileSHAread+hash/MD5instrumentation withnewactualCLIpairedtests; boundedsourcebuild/freshreview before remeasurement. Currentfull21-sourceguard900timeoutonly3completed, nofullPASS; budgetsandassertionsstay.",
-    "Aftermeasuredhypothesis andtargetedfixonly, qualifyfull21sourceguard and fresh capturedb5+timers native/source/install/offline/SDK/replay/devnet/affectedaggregates. Preservealloldevidenceatitsactualidentity.",
-    "Preprod4streamincompleteOOM, timinghypothesesinconclusive, allthree-readiness/fundingunknown. No performancecause/improvement/livequalification frommocks.",
-    "Finalfreshrequirementaudit/safeoriginalintegration remainpending; preserveunrelatedoriginalwork,no push, mainnetandauthorizedvisualQAconditional."
+    "Measure the queued exact PUBLIC R7 legacy case with accepted summary/file timings; fresh five-minute load must be below40 before logs/process. Review actual measured split before any targeted paired fix.",
+    "Freeze any measured compiler fix, then pass the unchanged900-second/all21 source guard and the affected compiler/CLI/compatibility/property/schema/walkthrough checks once. Accepted unchanged source/test inputs retain their exact prior scope.",
+    "Build one new final installed compiler, retaining exact unchanged runtimevi0 and its scoped195/installed evidence. Generate fresh offline12 bundles, SDK6 composition, replay18/3proofs and devnet42 acceptance bound to the new compiler.",
+    "Preprod full-plan smoke remains conditional on existing separate live scope, actual all-three readiness/spendable funding and fresh matching offline/replay/devnet evidence. Latest four-stream observation is incomplete with nativeOOMsignature; no cause/readiness claim.",
+    "Optional PUBLIC native allocation capability and focused changed Make/metrics gates have prepared separate execution grants. Profiling integration/overhead/live remain separate investigation and do not silently become core CLI product requirements.",
+    "Reconcile exact final evidence/docs, obtain fresh independent final review and integrate while preserving newer original committed/dirty/untracked work. Mainnet and authorized visual QA stay conditional; no push."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -115,11 +116,11 @@
     "no pushes"
   ],
   "controller": {
-    "status": "remaining-source-gates-and-preprod-investigation-in-progress",
-    "evidence": "Current captured678/a83 exactwq compiler has installed/offline/SDK/replay/devnet qualification. SourceC0717/OX10/schema30 PASS. Publicenv transport+innerreplay diagnostics independentlyACCEPT. RemainingOCaml/compatibility/legacy/property,preprod readiness/smoke,finalintegration/evidence required. Historical source/outcome reviews remain in previousEvidence and original dossiers.",
+    "status": "core-workflow-implemented-current-compiler-qualification-and-preprod-pending",
+    "evidence": "Fresh minimal remaining-gate audit3dba: no missing core CLI feature found; oldwq/a83 installed/proof/devnet remains historical, currentb5+49timer sourceguard/install/composition pending. Unchanged runtimevi0/195 input evidence carries with exact closure binding. No completion claim.",
     "previousEvidence": "REVIEW-SOURCE-ELIGIBILITY-1 ACCEPT:6source tests,publicCLI,15independent commands; REVIEW-LOCAL-OUTCOME-1 ACCEPT:93Node,16bridge and paired receiptidentity probe,zero skips. Both at865ffbd99. New controller compatibility/Make privacy and signal helper changes require fresh combined review; no installed/proof/live qualification."
   },
-  "sourceHead": "a64a1fc54",
+  "sourceHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
   "schemaExamples": {
     "status": "review-accepted",
     "sourceCommit": "17f2e86fd",
@@ -2190,7 +2191,7 @@
     }
   },
   "walletAllocationDesign": {
-    "status": "mockcorrectionACCEPT/integrated; RED/GREEN andindependent19PASS; Make/affectedaggregate gates pending",
+    "status": "mockfixACCEPT/integrated and19independentPASS; capabilitystaticACCEPT/integrated; affectedMake/nativecapability executions pending. Optional investigation, not a new basicCLI prerequisite.",
     "designCommit": "a7a79cb3767f86d20b267e5aa681e6bd6c36ebcd",
     "reviewCommit": "d985b2822b06f788be6b282e0dd112934ed90e10",
     "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
@@ -2227,7 +2228,8 @@
     "runtimeCapabilityStatus": "static ACCEPT4af9; isolated PUBLIC test integrateda9d78c21a; actual runtime/profiler API execution pending separate serialized grant",
     "runtimeCapabilityReviewCommit": "4af9add51ad81c250b2eb352e0fdb3a6b9322a71",
     "runtimeCapabilityReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-RUNTIME-CAPABILITY-1.json",
-    "runtimeCapabilityIntegratedCommit": "a9d78c21a"
+    "runtimeCapabilityIntegratedCommit": "a9d78c21a",
+    "investigationOptionalForCoreWorkflow": true
   },
   "legacySummaryAndDigestInstrumentation": {
     "status": "sourceinstrumentationACCEPT/integrated569538a67; primary3/5 andindependent5PASS; actuallarge remeasurement queued",
@@ -2277,5 +2279,25 @@
         "outputDirectoryCreated": false
       }
     ]
+  },
+  "currentQualificationCandidate": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+    "head": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "phaseSource": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+    "sourceScope": "Stable reviewed candidate; later controller documentation does not require automatic source requalification. Original later FE work stays separate until final affected-overlap integration.",
+    "audit": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json",
+    "auditCommit": "3dba59c65"
+  },
+  "currentMinimalRequirementAudit": {
+    "verdict": "REVISE",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json",
+    "commit": "3dba59c65",
+    "openFindings": [
+      "MRG-01",
+      "MRG-02",
+      "MRG-04"
+    ],
+    "MRG03": "Controller current schedule and STATE reconciled here; archived raw facts untouched. Independent correction review pending."
   }
 }

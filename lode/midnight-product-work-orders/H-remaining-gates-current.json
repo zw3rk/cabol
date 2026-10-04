@@ -2,10 +2,10 @@
   "format": "cabol-midnight-remaining-gates-current-supplement",
   "version": 1,
   "date": "2026-10-04",
-  "sourceBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
-  "capturedCompilerFileset": "a83b9c44c56d29d066a990a78eb09779717add77",
-  "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
-  "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+  "sourceBase": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "capturedCompilerFileset": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+  "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+  "candidate": "66fdb775def74bce79610316ca3c4f20b3287e95",
   "historicalRunbook": {
     "path": "lode/midnight-product-work-orders/H-remaining-gates-runbook.json",
     "sha256": "158dff79580bea6ef676f73eaf76d9f07bbfd2f83df883b2ed15751bb6ec2b6b",
@@ -19,7 +19,7 @@
     },
     "nodeAggregate": {
       "tests": 195,
-      "scope": "Atcaptured770. New instrumentation separately83Node/13Make/3applyMakeACCEPT. Preserve prior195 result pin; final aggregate refresh only after final source changes justify it."
+      "scope": "Historical770 exact195 tests; unchanged runtime/source/loader/fixture/recipe inputs verified by audit3dba. Carry at exactvi0 closure; no fresh runtime195/native rebuild solely for docs/timer/helper changes."
     },
     "sourceC07": 17,
     "sourceOX": 10,
@@ -43,7 +43,7 @@
   "wallet": {
     "status": "preprod-all-three-sync-incomplete-funding-unverified",
     "acceptedHelperMeasurement": "271rows78pairs,Make2/188.355s,helper share99.9606%shielded99.9526%DUST; no rootcause/improvementclaim",
-    "next": "DesignindependentACCEPTd985; synthetichelperauthor15PASS/freshindependent15PASS pendingfinalmockreview. No inspector/SDK/liveentrypoint, exactruntime/integration/fifthstreamclosedvalidator/livequalification required separately; no cause/funding/readiness claim.",
+    "next": "Full preprod readiness/funding remains unverified. Mock19 independentACCEPT5cfc; native PUBLIC capabilitystaticACCEPT4af and separategrant prepared, actualexecution pending. Allocation integration/overhead/live are optional investigation, not a new coreCLI prerequisite.",
     "liveSequenceAfterReadiness": [
       "preprod offline",
       "preprod mandatory SDK",
@@ -57,8 +57,31 @@
     "Integrate safely preserving all unrelated original tracked/untrackedwork; revalidate original HEAD/index before integration.",
     "Mainnet and authorized visual preview remain separate conditional qualification, no claims inferred."
   ],
-  "currentSourceExecutionHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
-  "newlyQualifiedCurrentSource": {
+  "currentSourceExecutionHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "latestSourceIntegration": {
+    "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
+    "capture": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "phaseSource": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+    "qualification": "Reviewed fullb5 capture plus both accepted timer slices integrated. Combined123a productOCaml46/phase4 PASS, fb14 primary/independent actualCLI5 PASS. New full21/install/composition/affected compiler gates pending at stablecandidate."
+  },
+  "pendingCombinedSourceGates": [
+    "PUBLIC-summary-digest-measurement-and-independent-interpretation",
+    "unchanged900-second-all21-unlowered-sweep",
+    "final-affected-compiler-CLI-compatibility-property-schema-walkthrough",
+    "new-final-compiler-native-build",
+    "fresh-compiler-offline12-SDK6-replay18-devnet42",
+    "conditionally-authorized-ready-preprod-smoke",
+    "final-exact-evidence-doc-review-safe-original-integration"
+  ],
+  "previousScheduleIdentifiers": {
+    "sourceBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
+    "capturedCompilerFileset": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "currentSourceExecutionHead": "9f92b53b97154e348a1a6a6f877d663a9d552211"
+  },
+  "currentAudit": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json",
+  "qualifiedEarlierSourceGates": {
     "test-midnight-product-ocaml": {
       "status": "pass",
       "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-ocaml-04b-qualification.json"
@@ -76,20 +99,8 @@
       "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-cli-tokens-9f9-qualification.json"
     }
   },
-  "latestSourceIntegration": {
-    "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
-    "capture": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
-    "phaseSource": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
-    "qualification": "Reviewed components integrated; new wholecompiler qualification pending. Prior gates retain exact old pins."
-  },
-  "pendingCombinedSourceGates": [
-    "test-midnight-product-ocaml",
-    "test-midnight-product-phase-timings",
-    "bounded-public-legacy-phase-measurement",
-    "test-midnight-unlowered-guard21",
-    "test-midnight-product-compatibility",
-    "test-property-midnight",
-    "fresh-native/install/offline/mandatorySDK/replay/devnet",
-    "affectedacceptance/runtimeaggregates"
+  "optionalSeparateGates": [
+    "H-wallet-allocation-runtime-capability-execution.json",
+    "H-current-focused-make-execution.json"
   ]
 }
