@@ -74,6 +74,22 @@ and expr =
   | Alignment of alignment
   | Greater_equal of expr located * expr located
   | Greater_than of expr located * expr located
+  | Mul of expr located * expr located
+      (** `` left * right `` — integer-width multiplication (WO-M-K). `%` is
+          not a modulo spelling: the canonical lexer treats a percent sign as
+          a line comment everywhere, so re-spelling it would change existing
+          parses; multiplication spells `` * ``. *)
+  | Div of expr located * expr located
+      (** `` left / right `` — integer division truncating toward zero
+          (UPLC ``quotientInteger``). A single `` / `` was previously a
+          lex error (`` // `` keeps its comment reading), so accepting it is
+          purely additive. *)
+  | Mod of expr located * expr located
+      (** `` left mod right `` — remainder with the sign of the left operand
+          (UPLC ``remainderInteger``), the coherent partner of `` / ``:
+          ``(a / b) * b + a mod b = a`` for every sign combination. Spelled
+          as the q-kin keyword `` mod `` because the percent sign is the
+          canonical line comment. *)
   | Boolean_and of expr located * expr located
   | Boolean_or of expr located * expr located
   | Lookup of expr located * expr located * expr located option
@@ -152,7 +168,7 @@ type token_kind =
   | Lbracket | Rbracket | Lparen | Rparen | Semicolon | Colon | Dot
   | Backtick
   | In | Where | Apostrophe | Equal | Sum_op | And_reduce | Or_reduce
-  | Scan_op | Ge | Gt | Amp | Bar
+  | Scan_op | Ge | Gt | Amp | Bar | Star | Slash
 type token = { kind : token_kind; first : int; last : int }
 
 let lex ~line_no line =
@@ -179,6 +195,16 @@ let lex ~line_no line =
       | '%' -> Ok (List.rev acc)
       | '/' when i + 1 < String.length line && line.[i + 1] = '/' ->
           Ok (List.rev acc)
+      (* WO-M-K: a single `/` that already has a left operand on its line
+         (an infix position) tokenizes as division. A `/` with NO preceding
+         token on its line — the locked fixture's q-slash comment header
+         (`/ Pure business logic …`, family_vesting_claim.karda:1) — keeps
+         the pre-arithmetic lex error byte-identically (HARNESS.md pins
+         `unexpected character` at line 1, column 1; additive-only law).
+         `//` above keeps its comment reading, and `%` stays a comment —
+         it is the canonical karda line comment, so modulo spells `mod`. *)
+      | '/' when acc <> [] -> one Slash
+      | '*' -> one Star
       | '[' -> one Lbracket | ']' -> one Rbracket
       | '(' -> one Lparen | ')' -> one Rparen | ';' -> one Semicolon
       | ':' -> one Colon | '.' -> one Dot | '`' -> one Backtick
@@ -337,18 +363,46 @@ and parse_ge p =
                                   (right.span.end_pos.column - 1))))
       else Ok left
 and parse_equality p =
-  match parse_sum p with
+  match parse_mul p with
   | Error _ as e -> e
   | Ok left ->
       if at p Equal then
        (ignore (take p);
-        match parse_sum p with
+        match parse_mul p with
         | Error _ as e -> e
         | Ok right ->
             Ok (located p (Equality_each (left, right))
                   (left.span.start_pos.column - 1)
                   (right.span.end_pos.column - 1)))
       else Ok left
+(* WO-M-K: the multiplicative level sits between equality (`=`) and the
+   prefix reductions (`+/` `&/` `|/`), so `a * b >= c` reads `(a * b) >= c`
+   and `+/ amounts * 2` reads `(+/ amounts) * 2`. Programs without `*`,
+   `/`, or `mod` take exactly the old path (parse_equality → parse_sum),
+   so no existing parse changes. *)
+and parse_mul p =
+  match parse_sum p with
+  | Error _ as e -> e
+  | Ok left ->
+      let rec loop left =
+        let operator =
+          if at p Star then Some (fun l r -> Mul (l, r))
+          else if at p Slash then Some (fun l r -> Div (l, r))
+          else if at p (Ident "mod") then Some (fun l r -> Mod (l, r))
+          else None
+        in
+        match operator with
+        | None -> Ok left
+        | Some build ->
+            ignore (take p);
+            (match parse_sum p with
+             | Error _ as e -> e
+             | Ok right ->
+                 loop (located p (build left right)
+                         (left.span.start_pos.column - 1)
+                         (right.span.end_pos.column - 1)))
+      in
+      loop left
 and parse_sum p =
   match current p with
   | Some { kind = Sum_op; first; _ } ->
@@ -1102,6 +1156,7 @@ let rec validate_expr expression =
   | Equality_each (left, right) | Mask_where (left, right)
   | Membership (left, right) | Greater_equal (left, right)
   | Greater_than (left, right)
+  | Mul (left, right) | Div (left, right) | Mod (left, right)
   | Boolean_and (left, right) | Boolean_or (left, right) ->
       validate_expr left;
       validate_expr right
@@ -1130,12 +1185,13 @@ let expression_precedence = function
   | Mask_where _ -> 3
   | Greater_equal _ | Greater_than _ -> 4
   | Equality_each _ -> 5
-  | Reduction _ | Scan _ -> 6
-  | Membership _ -> 7
+  | Mul _ | Div _ | Mod _ -> 6
+  | Reduction _ | Scan _ -> 7
+  | Membership _ -> 8
   | Int_each _ | Credential_each _ | Lovelace_of _ | Sha256_of _
-  | Generic_each _ -> 8
+  | Generic_each _ -> 9
   | String_literal _ | Integer_literal _ | Array_literal _ | Name _
-  | Projection _ | Alignment _ | Lookup _ | Value_view _ -> 9
+  | Projection _ | Alignment _ | Lookup _ | Value_view _ -> 10
 
 let rec serialize_expr ?(minimum_precedence = 0)
     ?(equal_precedence_requires_parentheses = false) expression =
@@ -1157,21 +1213,21 @@ let rec serialize_expr ?(minimum_precedence = 0)
         "[" ^ String.concat "; " (List.map (fun value -> child value) values) ^ "]"
     | Name name -> name
     | Projection path -> String.concat "`" path
-    | Int_each value -> "int' " ^ child ~minimum_precedence:9 value
-    | Credential_each value -> "credential' " ^ child ~minimum_precedence:9 value
-    | Lovelace_of value -> "lovelace' " ^ child ~minimum_precedence:9 value
-    | Sha256_of value -> "sha256' " ^ child ~minimum_precedence:9 value
+    | Int_each value -> "int' " ^ child ~minimum_precedence:10 value
+    | Credential_each value -> "credential' " ^ child ~minimum_precedence:10 value
+    | Lovelace_of value -> "lovelace' " ^ child ~minimum_precedence:10 value
+    | Sha256_of value -> "sha256' " ^ child ~minimum_precedence:10 value
     | Generic_each (name, [ ({ node = Array_literal _; _ } as value) ]) ->
         name.node ^ "'(" ^ child value ^ ")"
     | Generic_each (name, [ value ]) ->
-        name.node ^ "' " ^ child ~minimum_precedence:9 value
+        name.node ^ "' " ^ child ~minimum_precedence:10 value
     | Generic_each (name, values) ->
         name.node ^ "'[" ^ String.concat "; "
           (List.map (fun value -> child value) values) ^ "]"
-    | Reduction (Sum, value) -> "+/ " ^ child ~minimum_precedence:7 value
-    | Reduction (All, value) -> "&/ " ^ child ~minimum_precedence:7 value
-    | Reduction (Any, value) -> "|/ " ^ child ~minimum_precedence:7 value
-    | Scan value -> "+\\ " ^ child ~minimum_precedence:7 value
+    | Reduction (Sum, value) -> "+/ " ^ child ~minimum_precedence:8 value
+    | Reduction (All, value) -> "&/ " ^ child ~minimum_precedence:8 value
+    | Reduction (Any, value) -> "|/ " ^ child ~minimum_precedence:8 value
+    | Scan value -> "+\\ " ^ child ~minimum_precedence:8 value
     | Alignment { left; right; on; missing } ->
         "align[" ^ child left ^ "; " ^ child right
         ^ "; on:" ^ child on ^ "; missing:" ^ child missing ^ "]"
@@ -1184,10 +1240,10 @@ let rec serialize_expr ?(minimum_precedence = 0)
         ^ " where "
         ^ child ~minimum_precedence:3 ~equal_precedence_requires_parentheses:true mask
     | Membership (left, right) ->
-        child ~minimum_precedence:8
+        child ~minimum_precedence:9
           ~equal_precedence_requires_parentheses:true left
         ^ " in "
-        ^ child ~minimum_precedence:8
+        ^ child ~minimum_precedence:9
             ~equal_precedence_requires_parentheses:true right
     | Greater_equal (left, right) ->
         child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true left
@@ -1197,6 +1253,18 @@ let rec serialize_expr ?(minimum_precedence = 0)
         child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true left
         ^ " > "
         ^ child ~minimum_precedence:4 ~equal_precedence_requires_parentheses:true right
+    | Mul (left, right) ->
+        child ~minimum_precedence:6 ~equal_precedence_requires_parentheses:true left
+        ^ " * "
+        ^ child ~minimum_precedence:6 ~equal_precedence_requires_parentheses:true right
+    | Div (left, right) ->
+        child ~minimum_precedence:6 ~equal_precedence_requires_parentheses:true left
+        ^ " / "
+        ^ child ~minimum_precedence:6 ~equal_precedence_requires_parentheses:true right
+    | Mod (left, right) ->
+        child ~minimum_precedence:6 ~equal_precedence_requires_parentheses:true left
+        ^ " mod "
+        ^ child ~minimum_precedence:6 ~equal_precedence_requires_parentheses:true right
     | Boolean_and (left, right) ->
         child ~minimum_precedence:2 left
         ^ " & "

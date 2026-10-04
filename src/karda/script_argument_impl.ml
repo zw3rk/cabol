@@ -828,6 +828,7 @@ let rec argument_projections (e : S.expr S.located) : (string list * S.span) lis
       @ argument_projections a.S.on @ argument_projections a.S.missing
   | S.Membership (l, r) | S.Equality_each (l, r) | S.Mask_where (l, r)
   | S.Greater_equal (l, r) | S.Greater_than (l, r)
+  | S.Mul (l, r) | S.Div (l, r) | S.Mod (l, r)
   | S.Boolean_and (l, r) | S.Boolean_or (l, r) ->
       argument_projections l @ argument_projections r
   | S.Value_view _ -> []

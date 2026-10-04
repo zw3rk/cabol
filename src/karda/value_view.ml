@@ -62,8 +62,10 @@
    likewise fails the read.
 
    A view is a READ, not a fold exposed to user code: the only attested
-   consumption is a require comparison against an integer literal (>=, or
-   the attested strict `>` of KRD-16, or — the D-K continuation check — `=`
+   consumption is a require comparison between (arithmetic over) views and
+   (arithmetic over) integer bounds — a literal, a name bound to one, or
+   WO-M-K `*` / `/` / `mod` arithmetic over literals and integer views
+   (>=, the attested strict `>` of KRD-16, or — for the datum views — `=`
    for the exact next state), composed with `&` / `|`. Anything else is a
    located KARD-E2704 refusal.
 
@@ -76,11 +78,14 @@
    t→t+1 ms, infinite/malformed bounds rejected on access. `to` is its
    mirror image: closed t→t ("valid through t"), open t→t−1 ("valid
    before t"). The endpoints type as Posix_time and fence against an
-   integer literal (or a name bound to one) in either operand order —
-   `view >= bound` / `view > bound` and the upper-fence spellings
-   `bound >= view` / `bound > view` (vodka `valid_before(t)` is the
-   strict `bound > view`; the inclusive fence is `bound >= view`; KRD-16
-   keeps the helper's pinned strictness).
+   integer bound (a literal, a name bound to one, or constant arithmetic
+   over those) in either operand order — `view >= bound` / `view > bound`
+   and the upper-fence spellings `bound >= view` / `bound > view` (vodka
+   `valid_before(t)` is the strict `bound > view`; the inclusive fence is
+   `bound >= view`; KRD-16 keeps the helper's pinned strictness). A fence
+   bound may be arithmetic — `deadline * 2 >= tx[`validity;`to]` — but the
+   endpoint itself always compares bare: arithmetic over a validity
+   endpoint is not a lowerable spelling.
 
    The infinite-upper-bound corner is fail-closed: a fence demanding a
    finite upper bound (strict or non-strict before-t) is FALSE when the
@@ -133,17 +138,35 @@ let txinfo_var = "v3txInfo"
 type cmp = Cmp_ge | Cmp_gt | Cmp_eq
 
 type atom = {
-  view : T.resolved_view;
+  left : arith;  (* the read side: carries the tx[...] view *)
   cmp : cmp;
   strict : bool;  (* false = >=, true = > *)
-  (* true when the source wrote the fence as `bound OP view` (the upper-fence
-     spelling, e.g. `deadline >= tx[`validity;`to]`); false for the attested
-     `view OP bound`. The comparison is emitted exactly as written — never
-     rewritten across the operator. *)
+  (* true when the source wrote the comparison bound-first — the T-K
+     upper-fence spelling `bound OP view` (e.g. `deadline >=
+     tx[`validity;`to]`) and the D-K exact-next-state `literal = view`;
+     false for the attested `view OP bound`. The comparison is emitted
+     exactly as written — never rewritten across the operator. *)
   bound_first : bool;
-  bound : Z.t;
-  view_span : S.span;
+  right : arith;  (* the computed bound *)
+  span : S.span;  (* the comparison's own span *)
 }
+
+(** WO-M-K integer-width arithmetic over view-route operands: compile-time
+    integer constants ([ALit], from literals and names bound to them —
+    folded; every [ALit] is within the host `int` domain — [arith_of]
+    refuses out-of-domain literals and [view_atom] refuses folded
+    out-of-domain constants), integer-typed tx[...] views ([AView]), and
+    `` * `` / `` / `` / `` mod `` over those. `` / `` truncates toward zero
+    and `` mod `` keeps the dividend's sign (UPLC ``quotientInteger`` /
+    ``remainderInteger``); a runtime zero divisor fails the transaction
+    through the guard below — constant zero divisors never reach here
+    (typing refuses them). *)
+and arith =
+  | ALit of Z.t
+  | AView of T.resolved_view * S.span
+  | AMul of arith * arith * S.span
+  | ADiv of arith * arith * S.span
+  | AMod of arith * arith * S.span
 
 type predicate =
   | Atom of atom
@@ -182,6 +205,9 @@ let rec expr_mentions_view (expression : S.expr S.located) =
   | S.Mask_where (l, r)
   | S.Greater_equal (l, r)
   | S.Greater_than (l, r)
+  | S.Mul (l, r)
+  | S.Div (l, r)
+  | S.Mod (l, r)
   | S.Boolean_and (l, r)
   | S.Boolean_or (l, r) -> expr_mentions_view l || expr_mentions_view r
   | S.Lookup (source, key, default) ->
@@ -222,14 +248,111 @@ let rec resolve env (op : I.operation) =
       | None -> op)
   | _ -> op
 
-let integer_literal (op : I.operation) =
-  match I.node op with
+let rec arith_of env (op : I.operation) : (arith, T.error) result =
+  match I.node (resolve env op) with
   | I.Constant checked -> (
       match checked.T.form with
-      | T.Checked_integer_literal n when Z.fits_int n ->
-          Some (n, checked.T.source.S.span)
-      | _ -> None)
-  | _ -> None
+      (* Host-domain narrowing law (typed.ml, "outside the host integer
+         domain"): constant bounds narrow to host ints at lowering, so a
+         literal beyond the host `int` range refuses located — exactly the
+         pre-arithmetic route behavior — instead of being emitted at full
+         [VInteger] precision. [view_atom] folds further constants through
+         [fold_arith] and re-checks the folded leaves, so a constant that
+         only overflows through folding (`price * qty`) refuses too. *)
+      | T.Checked_integer_literal n when Z.fits_int n -> Ok (ALit n)
+      | _ ->
+          make_error code_not_comparison (I.span op)
+            "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
+  | I.Value_view view -> Ok (AView (view, I.span op))
+  | I.Arith (T.Mul, left, right) ->
+      (match arith_of env left, arith_of env right with
+       | Ok left, Ok right -> Ok (AMul (left, right, I.span op))
+       | Error e, _ | _, Error e -> Error e)
+  | I.Arith (T.Div, left, right) ->
+      (match arith_of env left, arith_of env right with
+       | Ok left, Ok right -> Ok (ADiv (left, right, I.span op))
+       | Error e, _ | _, Error e -> Error e)
+  | I.Arith (T.Mod, left, right) ->
+      (match arith_of env left, arith_of env right with
+       | Ok left, Ok right -> Ok (AMod (left, right, I.span op))
+       | Error e, _ | _, Error e -> Error e)
+  | _ ->
+      make_error code_not_comparison (I.span op)
+        "a tx[...] view bound is an integer literal, a name bound to one, an integer tx[...] view, or `*` / `/` / `mod` arithmetic over those; this operand is none of those"
+
+(** Fold constant arithmetic at fusion time: a bound spelled from literals
+    and names bound to literals keeps the residual identical to the
+    pre-arithmetic spelling (the constant is a compile-time value, so the
+    fold is semantically transparent). Constant zero divisors cannot reach
+    here — typing refuses them with KARD-E2031 — so the fold's zero-divisor
+    guard is a structural safety net, not a semantic path. *)
+let rec fold_arith (a : arith) : arith =
+  match a with
+  | AMul (x, y, span) -> (
+      match fold_arith x, fold_arith y with
+      | ALit a, ALit b -> ALit (Z.mul a b)
+      | x, y -> AMul (x, y, span))
+  | ADiv (x, y, span) -> (
+      match fold_arith x, fold_arith y with
+      | ALit a, ALit b when Z.sign b <> 0 -> ALit (Z.div a b)
+      | x, y -> ADiv (x, y, span))
+  | AMod (x, y, span) -> (
+      match fold_arith x, fold_arith y with
+      | ALit a, ALit b when Z.sign b <> 0 -> ALit (Z.rem a b)
+      | x, y -> AMod (x, y, span))
+  | leaf -> leaf
+
+let rec arith_mentions_view = function
+  | ALit _ -> false
+  | AView _ -> true
+  | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) ->
+      arith_mentions_view x || arith_mentions_view y
+
+(** Every view an arithmetic tree carries, in evaluation order. *)
+let rec arith_views (a : arith) : T.resolved_view list =
+  match a with
+  | ALit _ -> []
+  | AView (view, _) -> [ view ]
+  | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) ->
+      arith_views x @ arith_views y
+
+(** The views whose lowering carries its own failure arms — the T-K
+    validity fences (an infinite endpoint is FALSE/[TError], never a value)
+    and the D-K datum reads (exactly-one-carrier, tag/arity/type-checked).
+    These lower BARE: they sit directly at a comparison operand, never
+    inside arithmetic (arithmetic belongs on the bound side). *)
+let view_lowers_bare (view : T.resolved_view) =
+  match view with
+  | T.View_validity_from | T.View_validity_to
+  | T.View_datum_tag _ | T.View_datum_field _ ->
+      true
+  | _ -> false
+
+(** Host-domain check on a FOLDED arithmetic tree. [arith_of] refuses
+    out-of-domain literals, but folding can leave the host `int` domain on
+    its own — `5000000000000 * 5000000000000` multiplies two in-domain
+    literals into a constant that does not fit — and an unfolded constant
+    left of a view (`… * tx[…]`) keeps such a folded [ALit] inside a
+    tree that still lowers. The same narrowing law as [arith_of] applies:
+    refuse located (same KARD-E2704 route refusal), never emit a
+    full-precision [VInteger]. *)
+let rec domain_refusal (span : S.span) (a : arith) : T.error option =
+  match a with
+  | ALit n when not (Z.fits_int n) ->
+      Some
+        { T.code = code_not_comparison;
+          span;
+          message =
+            Printf.sprintf
+              "this bound folds to the integer constant %s, which is \
+               outside the host integer domain; a view comparison's \
+               constant bounds narrow to host ints, so it is refused here"
+              (Z.to_string n) }
+  | ALit _ | AView _ -> None
+  | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) -> (
+      match domain_refusal span x with
+      | Some _ as refusal -> refusal
+      | None -> domain_refusal span y)
 
 let rec fuse env (op : I.operation) : (predicate, T.error) result =
   match I.node (resolve env op) with
@@ -250,44 +373,76 @@ let rec fuse env (op : I.operation) : (predicate, T.error) result =
 
 and view_atom env op l r cmp =
   let l = resolve env l and r = resolve env r in
-  let view_of o = match I.node o with I.Value_view v -> Some v | _ -> None in
-  match view_of l, view_of r with
-  | Some view, None -> (
-      match integer_literal r with
-      | Some (bound, _bound_span) ->
-          Ok (Atom { view; cmp; strict = (cmp = Cmp_gt);
-                     bound_first = false; bound; view_span = I.span l })
-      | None ->
-          make_error code_not_comparison (I.span r)
-            "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
-  | None, Some view -> (
-      (* Bound-first spellings: the T-K upper-fence `bound OP view` for the
-         validity endpoints, and the D-K exact-next-state `literal = view`
-         for the datum views (Cmp_eq). Every other view keeps the WO-VK
-         view-on-the-left law. *)
+  let direct_view o = match I.node o with I.Value_view v -> Some v | _ -> None in
+  let view_on_left_message =
+    make_error code_not_comparison (I.span op)
+      "a tx[...] view comparison is `tx[...] >= literal` (view on the left, integer literal on the right)"
+  in
+  let both_sides_view_message =
+    make_error code_not_comparison (I.span op)
+      "a tx[...] view comparison takes the view on one side and an integer literal on the other"
+  in
+  (* Fold both sides, then host-domain-check both: literals refuse
+     out-of-domain in [arith_of] at their own span, and folding can leave
+     the host `int` domain on its own (`5000000000000 * 5000000000000`) —
+     either side's folded constants refuse located here, at the
+     comparison's span, never a full-precision emission. *)
+  let finish ~bound_first left right =
+    let left = fold_arith left and right = fold_arith right in
+    match domain_refusal (I.span op) left with
+    | Some error -> Error error
+    | None -> (
+        match domain_refusal (I.span op) right with
+        | Some error -> Error error
+        | None ->
+            Ok (Atom { left; cmp; strict = (cmp = Cmp_gt); bound_first;
+                       right; span = I.span op }))
+  in
+  match direct_view r with
+  | Some view -> (
+      (* Bound-first spellings (the merge-order law, HEAD wins): the T-K
+         upper-fence `bound OP view` for the validity endpoints (any cmp),
+         and the D-K exact-next-state `literal = view` for the datum views
+         (Cmp_eq only). Every other view on the right keeps the WO-VK
+         view-on-the-left law, and the bound side itself must stay
+         view-free arithmetic. *)
       let admissible = match view with
         | T.View_validity_from | T.View_validity_to -> true
         | T.View_datum_tag _ | T.View_datum_field _ -> cmp = Cmp_eq
         | _ -> false
       in
-      if admissible then (
-          match integer_literal l with
-          | Some (bound, _bound_span) ->
-              Ok (Atom { view; cmp; strict = (cmp = Cmp_gt);
-                         bound_first = true; bound;
-                         view_span = I.span r })
-          | None ->
-              make_error code_not_comparison (I.span l)
-                "a validity fence compares against an integer literal (or a name bound to one); this bound is neither")
+      if not admissible then view_on_left_message
       else
-        make_error code_not_comparison (I.span op)
-          "a tx[...] view comparison is `tx[...] >= literal` (view on the left, integer literal on the right)")
-  | Some _, Some _ ->
-      make_error code_not_comparison (I.span op)
-        "a tx[...] view comparison takes the view on one side and an integer literal on the other"
-  | None, None ->
-      make_error code_not_comparison (I.span op)
-        "this comparison has no tx[...] view; the value-view route only lowers view comparisons"
+        match arith_of env l with
+        | Error e -> Error e
+        | Ok left ->
+            if arith_mentions_view left then both_sides_view_message
+            else finish ~bound_first:true left (AView (view, I.span r)))
+  | None -> (
+      match arith_of env l, arith_of env r with
+      | Error e, _ | _, Error e -> Error e
+      | Ok left, Ok right -> (
+          (* The view-on-the-left law: the LEFT side carries the view; a
+             view on the right (directly or inside arithmetic) keeps
+             refusing — [arith_mentions_view] sees through nesting. *)
+          if arith_mentions_view left then
+            if arith_mentions_view right then both_sides_view_message
+            else
+              (* Ordinary views nest in arithmetic (WO-M-K: the read side
+                 may be `paid / 2`, `paid / mine`); the fence and datum
+                 views lower bare, so arithmetic over them refuses
+                 located — the spelling never reaches a residual. *)
+              (match left with
+               | AView _ -> finish ~bound_first:false left right
+               | _ ->
+                   if List.exists view_lowers_bare (arith_views left) then
+                     make_error code_not_comparison (I.span op)
+                       "a validity endpoint or datum view compares directly against its bound; arithmetic over the view itself is not a lowerable spelling (spell the arithmetic on the bound side)"
+                   else finish ~bound_first:false left right)
+          else if arith_mentions_view right then view_on_left_message
+          else
+            make_error code_not_comparison (I.span op)
+              "this comparison has no tx[...] view; the value-view route only lowers view comparisons"))
 
 let fuse_plan (plan : I.plan) : (predicate * string * S.span, T.error) result
     =
@@ -1328,64 +1483,194 @@ let build_program ~(path : string) ~(require_message : string)
   let result_b = H.fresh_var "vv_result" in
   (* The fence comparison exactly as written: `view OP bound` normalizes to
      bound-first PLt/PLte (the attested WO-VK emission); `bound OP view`
-     emits view-first. No rewriting across the operator. *)
-  let fence_compare ~strict ~bound_first ~(bound : Z.t) (value : C.var)
+     emits view-first. No rewriting across the operator. The bound is the
+     MATERIALIZED arithmetic bound (a var, fused from the bound side's
+     arithmetic — a fence bound may itself be arithmetic:
+     `deadline * 2 >= tx[`validity;`to]`). *)
+  let fence_compare ~strict ~bound_first (bound : C.term) (value : C.var)
       ~(k : C.cont) : C.term =
-    let bound_term = C.TValue (C.VInt (Z.to_int bound)) in
     let op, operands =
       match strict, bound_first with
-      | false, false -> (C.PLte, [ bound_term; C.TVar value ]) (* view >= bound *)
-      | true, false -> (C.PLt, [ bound_term; C.TVar value ]) (* view > bound *)
-      | false, true -> (C.PLte, [ C.TVar value; bound_term ]) (* bound >= view *)
-      | true, true -> (C.PLt, [ C.TVar value; bound_term ]) (* bound > view *)
+      | false, false -> (C.PLte, [ bound; C.TVar value ]) (* view >= bound *)
+      | true, false -> (C.PLt, [ bound; C.TVar value ]) (* view > bound *)
+      | false, true -> (C.PLte, [ C.TVar value; bound ]) (* bound >= view *)
+      | true, true -> (C.PLt, [ C.TVar value; bound ]) (* bound > view *)
     in
     C.TPrimApp (op, operands, k)
+  in
+  (* WO-M-K: emit an integer-width arithmetic tree. Operands evaluate
+     left-to-right; `` / `` lowers to [PQuotient] (UPLC ``quotientInteger``,
+     truncation toward zero) and `` mod `` to [PRemainder]
+     (``remainderInteger``, the dividend's sign), each behind an explicit
+     zero-divisor guard whose failure is a located [TError] — the
+     transaction rejects, it never returns a default (midnight DIVIDE
+     house law). Constant subtrees are already folded at fusion. *)
+  let rec emit_arith ~(own : C.var option) (a : arith)
+      ~(k : C.var -> C.term) : C.term =
+    match a with
+    | ALit n ->
+        (* In the host `int` domain by construction: [arith_of] refuses
+           out-of-domain literals and [view_atom] refuses folded
+           out-of-domain constants, so this emits a narrowed constant. *)
+        let v = H.fresh_var "vv_arith_lit" in
+        C.TLet (v, C.TValue (C.VInteger n), k v)
+    | AView (view, view_span) ->
+        locate view_span (view_amount ~own view ~bind:k)
+    | AMul (x, y, span) ->
+        emit_arith x ~own ~k:(fun xv ->
+            emit_arith y ~own ~k:(fun yv ->
+                let product = H.fresh_var "vv_arith_prod" in
+                locate span
+                  (H.bind_primop C.PMul [ C.TVar xv; C.TVar yv ] product
+                     (k product))))
+    | ADiv (x, y, span) ->
+        emit_divmod ~own x ~y ~span ~prim:C.PQuotient ~what:"division" ~k
+    | AMod (x, y, span) ->
+        emit_divmod ~own x ~y ~span ~prim:C.PRemainder ~what:"modulo" ~k
+
+  and emit_divmod ~(own : C.var option) (x : arith) ~(y : arith)
+      ~(span : S.span) ~(prim : C.primop) ~(what : string)
+      ~(k : C.var -> C.term) : C.term =
+    emit_arith x ~own ~k:(fun xv ->
+        emit_arith y ~own ~k:(fun yv ->
+            let is_zero = H.fresh_var "vv_arith_zero" in
+            let k_zero = H.fresh_cont "vv_k_zero" in
+            let quotient = H.fresh_var "vv_arith_quot" in
+            locate span
+              (C.TLetCont
+                 ( k_zero,
+                   [ is_zero ],
+                   C.TIf
+                     ( C.TVar is_zero,
+                       C.TError
+                         (Printf.sprintf
+                            "karda %s by zero at runtime: the transaction \
+                             rejects (fail-closed)"
+                            what),
+                       H.bind_primop prim
+                         [ C.TVar xv; C.TVar yv ]
+                         quotient (k quotient) ),
+                     C.TPrimApp
+                       ( C.PEq,
+                         [ C.TVar yv; C.TValue (C.VInt 0) ],
+                         k_zero )))))
+  in
+  (* The bound-side arithmetic of a fence or datum atom — the side that does
+     NOT carry the view ([view_atom] admits exactly one view-carrying side,
+     and for these atoms it is a bare view). *)
+  let bound_arith_of (a : atom) =
+    if arith_mentions_view a.left then a.right else a.left
   in
   let rec emit ~(own : C.var option) (pred : predicate)
       ~(k_target : C.cont) : C.term =
     match pred with
     | Atom a -> (
-        locate a.view_span
-          (match a.view with
-           | T.View_validity_from ->
-               validity_endpoint ~upper:false
-                 ~finite:(fun endpoint ->
-                   fence_compare ~strict:a.strict ~bound_first:a.bound_first
-                     ~bound:a.bound endpoint ~k:k_target)
-                 ~infinite:
-                   (* KRD-06/KRD-09: the documented view rejects an infinite
-                      bound on access — no readable lower endpoint exists. *)
-                   (C.TError
-                      "karda validity view: the validity lower bound is \
-                       infinite")
-           | T.View_validity_to ->
-               validity_endpoint ~upper:true
-                 ~finite:(fun endpoint ->
-                   fence_compare ~strict:a.strict ~bound_first:a.bound_first
-                     ~bound:a.bound endpoint ~k:k_target)
-                 ~infinite:
-                   (* The fail-closed infinite-upper corner (gap-closure
-                      T-K): a fence demanding a finite upper bound is FALSE
-                      when the interval's upper bound is infinite — never a
-                      wall-clock read, never a sentinel integer. *)
-                   (C.TContApp (k_target, [ C.TValue (C.VBool false) ]))
-           | _ ->
-               (* M-P's cmp emission for the ordinary views: [>=]/[>] map to
-                  PLte/PLt over [bound; amt], [==] to PEq in natural order. *)
-               view_amount ~own a.view ~bind:(fun amt ->
-                 let op =
-                   match a.cmp with
-                   | Cmp_ge -> C.PLte
-                   | Cmp_gt -> C.PLt
-                   | Cmp_eq -> C.PEq
-                 in
-                 let bound = C.TValue (C.VInt (Z.to_int a.bound)) in
-                 let operands =
-                   match a.cmp with
-                   | Cmp_eq -> [ C.TVar amt; bound ]
-                   | Cmp_ge | Cmp_gt -> [ bound; C.TVar amt ]
-                 in
-                 C.TPrimApp (op, operands, k_target))))
+        locate a.span
+          (let views = arith_views a.left @ arith_views a.right in
+           let first_view kind = List.find_opt kind views in
+           match
+             first_view (function
+                 | T.View_validity_from | T.View_validity_to -> true
+                 | _ -> false)
+           with
+           | Some view ->
+               (* The T-K fence emission: the endpoint from
+                  [validity_endpoint]; the BOUND from the other arith side,
+                  materialized through the arithmetic emission (constants
+                  fold at fusion; the typing layer keeps fence bounds
+                  view-free). *)
+               let upper = (view = T.View_validity_to) in
+               emit_arith ~own (bound_arith_of a) ~k:(fun bound ->
+                   validity_endpoint ~upper
+                     ~finite:(fun endpoint ->
+                       fence_compare ~strict:a.strict
+                         ~bound_first:a.bound_first (C.TVar bound) endpoint
+                         ~k:k_target)
+                     ~infinite:
+                       (if upper then
+                          (* The fail-closed infinite-upper corner
+                             (gap-closure T-K): a fence demanding a finite
+                             upper bound is FALSE when the interval's upper
+                             bound is infinite — never a wall-clock read,
+                             never a sentinel integer. *)
+                          C.TContApp (k_target, [ C.TValue (C.VBool false) ])
+                        else
+                          (* KRD-06/KRD-09: the documented view rejects an
+                             infinite bound on access — no readable lower
+                             endpoint exists. *)
+                          C.TError
+                            "karda validity view: the validity lower bound \
+                             is infinite"))
+           | None -> (
+               match
+                 first_view (function
+                     | T.View_datum_tag _ | T.View_datum_field _ -> true
+                     | _ -> false)
+               with
+               | Some view -> (
+                   (* The D-K datum emission: [datum_read] with the party
+                      from the view; the bound side arith-materialized;
+                      Cmp_eq emits PEq over the datum value and the
+                      materialized bound (the exact next state, now with
+                      arithmetic bounds), [>=]/[>] keep HEAD's comparison
+                      order. *)
+                   let compare_value (value : C.var) : C.term =
+                     emit_arith ~own (bound_arith_of a) ~k:(fun bound ->
+                         let op =
+                           match a.cmp with
+                           | Cmp_ge -> C.PLte
+                           | Cmp_gt -> C.PLt
+                           | Cmp_eq -> C.PEq
+                         in
+                         let operands =
+                           match a.cmp with
+                           | Cmp_eq -> [ C.TVar value; C.TVar bound ]
+                           | Cmp_ge | Cmp_gt ->
+                               if a.bound_first
+                               then [ C.TVar value; C.TVar bound ]
+                               else [ C.TVar bound; C.TVar value ]
+                         in
+                         C.TPrimApp (op, operands, k_target))
+                   in
+                   match view with
+                   | T.View_datum_tag party ->
+                       datum_read ~own ~party
+                         ~use:(fun datum ->
+                             datum_tag_use ~bind:compare_value ~datum)
+                   | T.View_datum_field (party, _field_type, tag, index) ->
+                       datum_read ~own ~party
+                         ~use:(fun datum ->
+                             datum_field_use ~declared_tag:tag ~index
+                               ~bind:compare_value ~datum)
+                   | _ ->
+                       (* Unreachable: the datum dispatch selected a datum
+                          view. *)
+                       invalid_arg
+                         "karda value view: datum dispatch on a non-datum view")
+               | None ->
+                   (* The ordinary value views (WO-VK/I-K/M-P/M-K): the
+                      arithmetic CPS emission of left and right (mul/div/mod
+                      with the located zero-divisor TError), then HEAD's
+                      comparison emission by cmp — [>=]/[>] map to
+                      PLte/PLt over [bound; view] ([rv; lv]: the right side
+                      is the bound, the view on the left), [=] to PEq in
+                      natural order ([view; bound]). The ordinary views
+                      never take the bound-first spelling ([view_atom]
+                      refuses it), so operand order is fixed here. *)
+                   emit_arith ~own a.left ~k:(fun lv ->
+                       emit_arith ~own a.right ~k:(fun rv ->
+                           let op =
+                             match a.cmp with
+                             | Cmp_ge -> C.PLte
+                             | Cmp_gt -> C.PLt
+                             | Cmp_eq -> C.PEq
+                           in
+                           let operands =
+                             match a.cmp with
+                             | Cmp_eq -> [ C.TVar lv; C.TVar rv ]
+                             | Cmp_ge | Cmp_gt -> [ C.TVar rv; C.TVar lv ]
+                           in
+                           C.TPrimApp (op, operands, k_target))))))
     | And (left, right) ->
         let left_b = H.fresh_var "vv_and_l" in
         let k_left = H.fresh_cont "vv_k_and_l" in
@@ -1402,8 +1687,20 @@ let build_program ~(path : string) ~(require_message : string)
             emit ~own right ~k_target),
           emit ~own left ~k_target:k_left)
   in
+  (* WO-I-K: the own-derivation demand scans the ARITHMETIC trees — an
+     own-script view may sit anywhere on the read side (`paid / mine` at
+     the own script), so every AView maps through [view_mentions_own] and
+     every arithmetic node recurses. A predicate with no own-view never
+     derives the hash (view-free failure behavior is unchanged). *)
+  let rec arith_mentions_own (a : arith) =
+    match a with
+    | ALit _ -> false
+    | AView (view, _) -> view_mentions_own view
+    | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) ->
+        arith_mentions_own x || arith_mentions_own y
+  in
   let rec mentions_own = function
-    | Atom a -> view_mentions_own a.view
+    | Atom a -> arith_mentions_own a.left || arith_mentions_own a.right
     | And (left, right) | Or (left, right) ->
         mentions_own left || mentions_own right
   in

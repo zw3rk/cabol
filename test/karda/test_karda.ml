@@ -423,6 +423,8 @@ let rec semantic_expr (expression : KS.expr KS.located) =
       Semantic_greater_equal (semantic_expr left, semantic_expr right)
   | KS.Greater_than (left, right) ->
       Semantic_greater_than (semantic_expr left, semantic_expr right)
+  | KS.Mul (_, _) | KS.Div (_, _) | KS.Mod (_, _) ->
+      assert_failure "WO-M-K arithmetic is unsupported by the legacy semantic test"
   | KS.Boolean_and (left, right) ->
       Semantic_membership (semantic_expr left, semantic_expr right)
   | KS.Boolean_or (left, right) ->

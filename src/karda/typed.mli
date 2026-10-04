@@ -163,6 +163,13 @@ type resolved_view =
     today — integer fields — because the shared datum-module library (lane
     D-S) has not landed; the variant is the hook module shapes plug into. *)
 and datum_field_type = Datum_field_int
+
+(** WO-M-K arithmetic kind: [Mul] (`` * ``), [Div] (`` / ``, truncating
+    toward zero), [Mod] (`` mod ``, remainder with the dividend's sign).
+    The percent sign is the canonical line comment, so `%` is not a
+    spelling. *)
+type arith = Mul | Div | Mod
+
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
@@ -188,6 +195,10 @@ and checked_form =
   | Checked_greater_than of checked_expr * checked_expr
       (** Strict-after with a value view as an operand; lowered only by the
           value-view route (other routes keep KARD-E2511 for [>]). *)
+  | Checked_arith of arith * checked_expr * checked_expr
+      (** [Mul]/[Div]/[Mod] over scalar Integer widths (and Lovelace where
+          the unit table keeps the result a width); lowered in require
+          comparisons by the value-view route. *)
   | Checked_boolean_and of checked_expr * checked_expr
   | Checked_boolean_or of checked_expr * checked_expr
   | Checked_value_view of resolved_view

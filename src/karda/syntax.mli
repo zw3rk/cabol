@@ -81,6 +81,21 @@ and expr =
   | Alignment of alignment
   | Greater_equal of expr located * expr located
   | Greater_than of expr located * expr located
+  | Mul of expr located * expr located
+      (** `` left * right `` — integer-width multiplication (WO-M-K). The
+          percent sign is the canonical line comment, so modulo spells
+          [mod] and multiplication keeps `` * ``. *)
+  | Div of expr located * expr located
+      (** `` left / right `` — integer division truncating toward zero
+          (UPLC ``quotientInteger``). A `` / `` in infix position (it has a
+          left operand on its line) tokenizes as division; a `` / `` that
+          opens a line keeps the pre-arithmetic lex error, so the locked
+          fixture's q-slash comment header still rejects byte-identically.
+          `` // `` keeps its comment reading. *)
+  | Mod of expr located * expr located
+      (** `` left mod right `` — remainder with the sign of the left operand
+          (UPLC ``remainderInteger``): ``(a / b) * b + a mod b = a`` for
+          every sign combination. *)
   | Boolean_and of expr located * expr located
   | Boolean_or of expr located * expr located
   | Lookup of expr located * expr located * expr located option

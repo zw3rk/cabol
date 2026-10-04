@@ -2173,6 +2173,9 @@ let rec expr_mentions_minting_array (expression : Syntax.expr Syntax.located) =
   | Syntax.Membership (a, b)
   | Syntax.Greater_equal (a, b)
   | Syntax.Greater_than (a, b)
+  | Syntax.Mul (a, b)
+  | Syntax.Div (a, b)
+  | Syntax.Mod (a, b)
   | Syntax.Boolean_and (a, b)
   | Syntax.Boolean_or (a, b) -> go a || go b
   | Syntax.Alignment { left; right; on; missing } ->
