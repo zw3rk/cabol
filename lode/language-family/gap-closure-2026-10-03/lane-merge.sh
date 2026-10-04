@@ -36,6 +36,9 @@ case "$slug" in
   tl) lang=cardalog ;; tc) lang=cabol ;; mp) lang=pascard ;; ma) lang=adabasic ;;
   mk) lang=karda ;; ml) lang=cardalog ;; mc) lang=cabol ;;
   sc) lang=all ;;  # substrate combinators: sweep the full corpus
+  qr-cabol) lang=cabol ;; qr-pascard) lang=pascard ;; qr-adabasic) lang=adabasic ;;
+  qr-karda) lang=karda ;; qr-cardalog) lang=cardalog ;;
+  xr-*|gb-*) lang=all ;;  # future P3 lanes: full corpus
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
 esac
 dossier="lode/critical-review/gap-closure-${stage}/${slug}/REVIEW-R2.md"
