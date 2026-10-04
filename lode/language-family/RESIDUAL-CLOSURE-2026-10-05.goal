@@ -1,0 +1,151 @@
+# RESIDUAL-CLOSURE 2026-10-05 — goal brief
+
+Continuation of GAP-CLOSURE-2026-10-03 (CLOSED 2026-10-05 at c71545e16;
+close report `gap-closure-2026-10-03/CLOSE-REPORT.md`). Mission: close
+every known left-over/remaining gap to a **terminal state** — shipped, or
+recorded-postured per the register's posture ladder — using the same
+maximally parallel lane batches (Flash workers, GLM-5.3 reviews, serial
+controller merges).
+
+## 0. Success definition (the goal is done when ALL hold)
+
+1. **The 102 route residuals reach terminal states.** Per
+   `corpus-idiomatic/cardano-2026-08-29/coverage.jsonl` (QR notes carry the
+   first-error class per row): karda 53 (KARD-E2832 ×17, vector-empty ×14,
+   E2830 ×13, E2826 ×9), cabol 24 (SYNTAX-ERROR ×13, PARSE-041 ×10, raw ×1),
+   cardalog 20 (CLOG-LC2-E-PARSE ×14, CLG-11 ×4, CLOG-E3009 ×2), adabasic 3
+   (ABAS-E2101), pascard 2 (PASC-E2001, raw ×1). Terminal = `accepted` on
+   the route, or `recorded-gap` with the row's note sharpened to name the
+   exact blocking form (a class, not a diagnostic dump). No row keeps a
+   bare "honest residual" note.
+2. **The three lowering gates close**: cardalog `compile` on locked modules
+   (CLOG-LOCKED-ROUTE retired or recorded-with-design per the R10
+   lesson — never patched-around), cabol `IS [NOT] OMITTED` lowering
+   (CBL-33 boundary (a)), adabasic initialized `DIM` compile gate
+   (ABAS-E2279, datum modules).
+3. **The four remaining purposes** — MINTING (including karda's
+   declined-with-record combinator: ship the policy leg first, then the
+   combinator), CERTIFYING, VOTING, PROPOSING — sanctioned + implemented
+   per language where a policy leg is expressible on the locked surface;
+   per-language recorded posture otherwise (FAM-2 identity law unchanged).
+4. **The never-backlogged census classes** each reach a terminal state:
+   script parameterization (583 bullets), list traversal (194), mint-field
+   views in spending (177), map operations (145), reference-input access
+   (126), positional I/O (101), bytestring ops remainder (79), higher-order
+   callbacks (109 — the CC-0238 class; terminal = recorded re-derivation
+   posture, no surface change expected). Terminal = shipped in the
+   languages where a carrier exists (per the GAP-ANALYSIS §2 registers) or
+   closed by recorded posture.
+5. **CC-0125 Hydra `deposit.ak` carve**: its own corpus row, dispositioned
+   (translate the 7.7 KB subset or record the honest posture). Currently
+   absent from coverage.jsonl entirely — its absence is the gap.
+6. **Corpus closure**: H-3 conventions applied (118 padding / 76 separators
+   / 103 dates — `convention_normalize.py --apply`, now user-directed;
+   provenance note per touched file), VERIFICATION.md mechanical sections
+   re-baselined (N-1) and CU-045/CU-057 stale baselines refreshed, the
+   two register numbering collisions renumbered with a dangling-reference
+   audit (PAS-23 I-P/D-P; CLG-20 IL/I-L — renumber, then fix every
+   repo-wide citation), N-3 CU-128 karda fence flag resolved or recorded.
+7. **Protection law (amended from the last goal)**: the five locked
+   fixtures keep exact bytes (sha256 pins) and recorded rejections; the
+   516 Q-R-accepted rows keep their accepted states. The 102 residual
+   artifacts MAY be rewritten by their own lane with per-row provenance
+   (re-expression is in scope); LIMITATIONS.md/VERIFICATION.md re-writing
+   is in scope with provenance notes. Corpus ledgers
+   (coverage.jsonl/STATUS.md) update only via scripted, commit-reasoned
+   edits.
+8. **No-regression sweep green at every merge** (denominator = this
+   campaign's stage-0 record) and a full 770-row boundary sweep at close:
+   every recorded state holds or improves; any regression is a blocker.
+9. **Review law unchanged**: every lane independently GLM-5.3
+   (non-Flash) reviewed ACCEPT (fresh context, reviewer ≠ author, dossiers
+   under `lode/critical-review/residual-closure-<stage>/<slug>/`);
+   registers applied at EVERY stage exit with a numbering audit (check the
+   register tail first — the Q-R deferral must not recur); full
+   `dune build -j 1` + failure-set test gate green at each merge; close
+   report committed; the gap census re-run at close is expected to DROP
+   once re-expression lands (recorded limitations finally measure
+   capability).
+
+## 1. Hard law (unchanged from GAP-CLOSURE-2026-10-03 §1)
+
+- **Provider law**: implementation = GLM-5.3-Flash via dynamic-workflow
+  `subagent_model`; reviews = GLM-5.3 fresh context; verdicts
+  ACCEPT | REVISE | REJECT with evidence. **Every workflow script passes a
+  GLM-5.3 script-review gate BEFORE submission** (it caught a wrong-path
+  defect as recently as the last dispatch).
+- **FE worktree law**: family sources only in per-lane worktrees
+  (`../cabol-<slug>-res01`, branch `family/<slug>-res01`); controller
+  implements substrate only; one isolated worktree per writer.
+- **Commit law**: no attribution trailers; never push; path-limited
+  commits during in-flight gates.
+- **Scheduling law**: serialized heavyweight builds (`-j 1`), sequential
+  OUnit runners, flake discrimination by one rerun; never weaken
+  assertions for scheduling.
+- **Protected paths**: `migration-ledger.json`, corpus-idiomatic ledgers
+  (scripted gates only), `test/family/locked_fc01/` (frozen bytes),
+  `flake.nix` — except where §0.6/§0.7 explicitly sanctions scripted,
+  provenance-noted edits.
+
+## 2. Workstreams (lane batches; maximally parallel inside a stage, serial merges)
+
+| Stage | Lanes | Scope |
+|-------|-------|-------|
+| **0 baseline** | controller | fixture pins; 770-row sweep baseline (516 accepted now the denominator); census snapshot; **re-confirm the 13-signature base-test-failures record at campaign HEAD**; extend lane-merge.sh slug map for res stages |
+| **R1 residuals** | ~10 lanes grouped by root cause per language | the 102 (karda E2832/vector-empty/E2830/E2826; cabol SYNTAX/PARSE-041; cardalog LC2-PARSE/CLG-11/E3009; adabasic E2101; pascard E2001). Each lane: root-cause the class, ship the missing surface form(s) where sanctioned, rewrite its artifacts with provenance, flip coverage rows to `accepted` or `recorded-gap` with sharpened notes |
+| **R2 lowering** | 3 lanes | cardalog locked-module compile; cabol IS OMITTED lowering; adabasic DIM datum modules |
+| **R3 purposes** | 2 waves | MINTING wave (5 languages + karda policy-leg-first combinator), then CERTIFYING/VOTING/PROPOSING wave (per language, X-R pattern: per-purpose gating, FAM-2, fail-closed wrong-purpose) |
+| **R4 census classes** | batched by carrier | parameterization (largest — design-first WO, substrate review before FE dispatch); list traversal; mint-field views; map ops; reference inputs; positional I/O; bytestring remainder; CC-0238 recorded-posture lane |
+| **RC corpus closure** | controller + 1-2 lanes | CC-0125 hydra carve; H-3 apply; N-1/CU-045/057 re-baselines; register collision renumber + citation audit; N-3 CU-128 |
+| **final gate** | controller | 770-row boundary; census re-run (expect DROP); close report; readiness/coverage final |
+
+## 3. Per-lane definition of done (same as last campaign)
+
+ACL-scoped diff; value-level semantic tests (not structural smoke);
+located-diagnostic tests for every new refusal; sweep for the lane's
+language 154 rows hold-or-improve; five fixture pins byte-identical;
+report with honest §3 gates (quote real tails); REGISTER PROPOSAL with
+numbering that assumes same-stage siblings may race (controller owns the
+final numbers).
+
+## 4. Gates (unchanged)
+
+Serial `lane-merge.sh` per lane: ACCEPT/R2 dossier check, merge --no-ff
+--no-commit, build -j 1, failure-set test gate vs the stage-0 record with
+one-rerun flake discrimination, 5 fixture sha256 pins, per-language route
+sweep. Stage boundaries: full 770-row sweep + registers + readiness and
+coverage updates + status ledger close-out. Installed-client suites run
+with `@install` built and forced where the cache-mask class applies.
+
+## 5. Risks / gotchas (carried lessons)
+
+- Apply registers at EVERY stage exit; check the tail before numbering
+  (the Q-R deferral cost a combined recovery pass).
+- Lane worktrees do not carry late work orders — cite controller-repo
+  paths in review prompts (the script gate caught exactly this).
+- Karda E2832 and cardalog CLG-11 rows may be *correct* postures, not
+  bugs — the lane's job is to prove which, not to force flips.
+- Parameterization is the 583-bullet giant: substrate design review
+  (controller + GLM-5.3) BEFORE any FE dispatch; a wrong design there
+  poisons four languages.
+- Higher-order callbacks close by recorded posture (CC-0238) — do not
+  invent interpreter surfaces.
+- Coverage/VERIFICATION diagnostics truncate at 200 chars — keep the
+  durable scripts as the source of truth, not ad-hoc greps.
+- Corpus re-writing lanes must never touch the locked fixtures or the 516
+  accepted rows; the sweep is the tripwire.
+
+## 6. Kickoff
+
+1. Stage 0 baseline (controller), commit the refreshed base record.
+2. Generate + gate R1 work orders (group the 102 by root cause from the
+   QR notes + lane reports), create worktrees, dispatch the R1 authoring
+   workflow (Flash, maximally parallel).
+3. Reviews on landing (GLM-5.3 ×N); revise loops; serial merges.
+4. Dispatch each next stage when the previous enters merge drain (the
+   W2-style directive), through R4 then RC, then the final gate.
+
+*Authority chain: user (this directive) → this goal →
+GAP-CLOSURE-2026-10-03 close report + GAP-ANALYSIS-2026-10-02.md §1–§9 →
+style-guide registers → AGENTS.md provider/FE law. Any conflict: this
+goal governs scope, the older laws govern method.*
