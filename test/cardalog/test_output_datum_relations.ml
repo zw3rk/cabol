@@ -430,36 +430,36 @@ let test_declaration_signature_diagnostics _ =
     [ ( "tx_output_datum wrong arity",
         signatory_decl
         ^ "\npred tx_output_datum(payment_key_hash::out) is nondet.\n",
-        "CLOG-E29290" );
+        "CLOG-E2954" );
       ( "tx_output_datum wrong type",
         signatory_decl
         ^ "\npred tx_output_datum(string::out, integer::out) is nondet.\n",
-        "CLOG-E29291" );
+        "CLOG-E2955" );
       ( "tx_output_datum wrong mode",
         signatory_decl
         ^ "\npred tx_output_datum(payment_key_hash::in, integer::out) \
            is nondet.\n",
-        "CLOG-E29292" );
+        "CLOG-E2956" );
       ( "tx_output_datum wrong determinism",
         signatory_decl
         ^ "\npred tx_output_datum(payment_key_hash::out, integer::out) \
            is det.\n",
-        "CLOG-E29293" );
+        "CLOG-E2957" );
       ( "tx_output_datum bag multiplicity",
         signatory_decl
         ^ "\npred tx_output_datum(payment_key_hash::out, integer::out) \
            is nondet bag.\n",
-        "CLOG-E29294" );
+        "CLOG-E2958" );
       ( "tx_output_datum_integer wrong arity",
         signatory_decl
         ^ "\npred tx_output_datum_integer(payment_key_hash::in, \
            integer::in, integer::out) is semidet.\n",
-        "CLOG-E29295" );
+        "CLOG-E2959" );
       ( "tx_output_datum_integer wrong type",
         signatory_decl
         ^ "\npred tx_output_datum_integer(payment_key_hash::in, \
            string::in, integer::in, integer::out) is semidet.\n",
-        "CLOG-E29296" );
+        "CLOG-E2960" );
       ( "tx_output_datum_integer wrong mode",
         signatory_decl
         ^ "\npred tx_output_datum_integer(payment_key_hash::out, \

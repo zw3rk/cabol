@@ -558,9 +558,9 @@ let validation_codes = function
       ("CLOG-E2644", "CLOG-E2645", "CLOG-E2646", "CLOG-E2647", "CLOG-E2648")
   | Sum_input_asset_at_script ->
       ("CLOG-E2651", "CLOG-E2652", "CLOG-E2653", "CLOG-E2654", "CLOG-E2655")
-  | Tx_output_datum -> ("CLOG-E29290", "CLOG-E29291", "CLOG-E29292", "CLOG-E29293", "CLOG-E29294")
+  | Tx_output_datum -> ("CLOG-E2954", "CLOG-E2955", "CLOG-E2956", "CLOG-E2957", "CLOG-E2958")
   | Tx_output_datum_integer ->
-      ("CLOG-E29295", "CLOG-E29296", "CLOG-E2597", "CLOG-E2598", "CLOG-E2599")
+      ("CLOG-E2959", "CLOG-E2960", "CLOG-E2597", "CLOG-E2598", "CLOG-E2599")
   | Tx_output_datum_bytes ->
       ("CLOG-E2927", "CLOG-E2928", "CLOG-E2929", "CLOG-E2930", "CLOG-E2931")
 
