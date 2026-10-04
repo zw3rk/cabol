@@ -37,6 +37,7 @@ export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET
 .PHONY: test-midnight-product-compatibility
 .PHONY: test-midnight-product-ocaml-environment
 .PHONY: test-midnight-product-phase-timings
+.PHONY: test-midnight-product-phase-cli
 .PHONY: midnight-wallet-sync-metrics
 .PHONY: test-midnight-wallet-apply-metrics
 .PHONY: test-midnight-wallet-replay-observation
@@ -83,6 +84,9 @@ test-midnight-product-ocaml: ## Check CLI, scalar ABI, tools, lifecycle and bund
 test-midnight-product-phase-timings: ## Check default-off compiler phase timers and package byte preservation offline
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 120 dune runtest -j1 test/midnight_product/timings
 
+test-midnight-product-phase-cli: ## Check compiler output and artifact bytes across timing modes offline
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 600 dune runtest -j1 test/midnight_product/phase_cli
+
 test-midnight-product-ocaml-environment: ## Check public OCaml environment isolation with bounded offline mocks
 	@env -i PATH="$$PATH" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/toolchain -p 'test_ocaml_environment.py'
 
@@ -117,6 +121,7 @@ test-midnight-product-walkthrough: ## Check full source listing, naming, privacy
 test-midnight-product-unit: ## Run serialized compiler, CLI, runtime and documentation unit checks
 	@$(MAKE) --no-print-directory test-midnight-product-ocaml-environment
 	@$(MAKE) --no-print-directory test-midnight-product-phase-timings
+	@$(MAKE) --no-print-directory test-midnight-product-phase-cli
 	@$(MAKE) --no-print-directory test-midnight-product-ocaml
 	@$(MAKE) --no-print-directory test-midnight-product-node
 	@$(MAKE) --no-print-directory test-midnight-wallet-apply-metrics
