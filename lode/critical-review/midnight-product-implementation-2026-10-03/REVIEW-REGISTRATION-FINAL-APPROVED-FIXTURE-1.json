@@ -1,0 +1,306 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "summary": "ACCEPT of the exact user-approved two-selection registration fixture at 4801eedb8b5100cce7bd884183d15884b7ff3e6f and its fresh independent 33-test source-only gate. The regenerated patch matches the approved bytes, the full changed-file AST equals the reviewed base after restoring only the two approved expressions, and every other tracked mode/blob is preserved. This qualifies the registration fixture and source guards only.",
+  "provenance": {
+    "reviewerProvider": "gpt-6-astra",
+    "reviewerReasoning": "xhigh",
+    "reviewerAgent": "/root/review_registration_final_approved_fixture",
+    "freshContext": true,
+    "forkTurns": "none",
+    "reviewerIsAuthor": false,
+    "workOrder": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-registration-final-approved-fixture-review.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-registration-final-approved-review-20261004",
+    "branch": "midnight/registration-final-approved-review-20261004",
+    "reviewedHead": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "reviewedTree": "851e53acfa8a3ffdff36b85dc7afc9a160c4a031",
+    "reviewedBase": "73790745f25fd8332cfbd6e1931404315c43fe2d",
+    "instructionsRead": "Exact work order, CLAUDE.md, and AGENTS.md identity check (byte-identical to CLAUDE.md). No CONTEXT.md existed at the repository root or the checked test/adabasic and report-path ancestry. Broader project snapshots were outside this bounded public allowlist.",
+    "evidenceMode": "Independent in-memory AST/byte analysis, independent character-based Dune token scanner, public Git mode/blob metadata, exact allowlisted reports, and one fresh bounded execution of all 33 registration guards."
+  },
+  "findings": [],
+  "scopeVerdicts": {
+    "exactApprovedPatchAndAuthorizationScope": "ACCEPT",
+    "fullASTPreservationOutsideApprovedExpressions": "ACCEPT",
+    "historical24MethodsAssertionsControlsAnd76Pins": "ACCEPT",
+    "preserved78StanzaUnionAndNineCaptureGuards": "ACCEPT",
+    "other9804TrackedModesAndBlobs": "ACCEPT",
+    "independentFinalFixture33SourceGate": "ACCEPT, 33 PASS",
+    "currentCompilerCorrectnessAndAffectedCompilerGates": "NOT QUALIFIED",
+    "currentNativeInstallProductProofOrLiveQualification": "NOT QUALIFIED",
+    "safeOriginalWorktreeIntegration": "PENDING; NOT PERFORMED"
+  },
+  "approval": {
+    "recordedAnswer": "Approve the two selection changes",
+    "source": "Exact root author result H-registration-final-approved-fixture.json",
+    "questionItemId": "[\"request_user_input_async\",\"call_NpSWfPDfOlg5aighlHWIWz7G\",0]",
+    "patchPath": "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+    "sha256": "dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71",
+    "generatedDiffEqualsApprovedPatchBytes": true,
+    "scope": "Only the stanza-assignment values in test_exhaustive_protected_deletions_and_exact_duplicates and test_dependency_action_and_helper_mutations_remain_rejected select the original protected 76 whole-stanza hashes.",
+    "noAdditionalApprovalScopeInferred": true
+  },
+  "independentStaticEvidence": {
+    "head": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "tree": "851e53acfa8a3ffdff36b85dc7afc9a160c4a031",
+    "base": "73790745f25fd8332cfbd6e1931404315c43fe2d",
+    "trackedPaths": 9805,
+    "otherModeAndBlobMatches": 9804,
+    "changedTrackedPaths": [
+      "test/adabasic/test_dune_registration_quoted_names.py"
+    ],
+    "before": {
+      "mode": "100644",
+      "type": "blob",
+      "blob": "606ee644abbddaa4dab23b513299fca462046ca7"
+    },
+    "after": {
+      "mode": "100644",
+      "type": "blob",
+      "blob": "e73542f1f8d5e53f54d51ed164a46dd730e39f6e"
+    },
+    "approvedPatchSHA256": "dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71",
+    "generatedDiffExact": true,
+    "fullASTEqualAfterRestoringOnlyTwoSelections": true,
+    "restoredAssignments": [
+      {
+        "method": "test_exhaustive_protected_deletions_and_exact_duplicates",
+        "oldExpression": "inventory.stanzas(self.source)",
+        "newExpression": "[s for s in inventory.stanzas(self.source) if inventory.digest(s) in inventory.EXPECTED]"
+      },
+      {
+        "method": "test_dependency_action_and_helper_mutations_remain_rejected",
+        "oldExpression": "inventory.stanzas(self.source)",
+        "newExpression": "[s for s in inventory.stanzas(self.source) if inventory.digest(s) in inventory.EXPECTED]"
+      }
+    ],
+    "old24Methods": {
+      "test/adabasic/test_dune_registration_inventory.py": [
+        "test_captured_loss_is_rejected",
+        "test_current_preserves_every_stanza_once",
+        "test_missing_support_is_rejected",
+        "test_changed_action_is_rejected",
+        "test_duplicate_va_and_ra_are_rejected",
+        "test_quoted_helper_strings_remain_whole"
+      ],
+      "test/adabasic/test_dune_registration_additions.py": [
+        "test_unrelated_test_alias_and_helper_are_accepted",
+        "test_additions_do_not_hide_lost_test",
+        "test_additions_do_not_hide_lost_support",
+        "test_additions_do_not_hide_changed_action",
+        "test_additions_do_not_hide_changed_dependencies",
+        "test_additions_do_not_hide_changed_helper_action",
+        "test_additions_do_not_hide_duplicate_va_or_ra",
+        "test_changed_duplicate_protected_names_are_rejected"
+      ],
+      "test/adabasic/test_dune_registration_quoted_names.py": [
+        "test_quoted_unrelated_names_are_accepted",
+        "test_all_quoted_protected_names_collide_in_all_forms",
+        "test_mixed_plural_names_still_detect_protected_collision",
+        "test_escaped_names_preserve_positive_and_negative_values",
+        "test_dune_escape_values_are_not_json_escape_values",
+        "test_unsupported_name_forms_fail_closed",
+        "test_name_decoding_does_not_change_stanza_tokens_or_hashes",
+        "test_exhaustive_protected_deletions_and_exact_duplicates",
+        "test_exhaustive_changed_bare_duplicates",
+        "test_dependency_action_and_helper_mutations_remain_rejected"
+      ]
+    },
+    "allOldAssertionsAndDeletionDuplicateMutationControlsUnchanged": true,
+    "protectedPins": 76,
+    "protectedPinsSHA256": "0e0df12aced8ca664d1c84648fda92f2b4a23092234e63f113841848b19afecf",
+    "duneStanzas": 78,
+    "eachProtectedPinOccursOnce": true,
+    "completeUnionMatchesProtected76PlusIAAndDA": true,
+    "additionHashes": {
+      "test_ia_own_script_identity": "951fdd544b23a577b4780c9378b9e71a3c0918d775ac783dc3963e527e53f7e5",
+      "test_da_continuation_datum": "ef6c64511b59c9a20ed155c9a70e3506b0676a558a95f4dd67490bb448a7cb48"
+    },
+    "captureGuardMethods": [
+      "test_complete_union_is_accepted",
+      "test_omitted_ia_is_rejected",
+      "test_each_lost_protected_stanza_is_rejected",
+      "test_changed_ia_fields_are_rejected",
+      "test_exact_and_changed_ia_duplicates_are_rejected",
+      "test_omitted_da_is_rejected",
+      "test_changed_da_fields_are_rejected",
+      "test_exact_and_changed_da_duplicates_are_rejected",
+      "test_captured_addition_inventory_is_complete"
+    ],
+    "preservedFiles": {
+      "test/adabasic/dune": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "3e4052a7920992ecaa6aa80e1e4184934b70a314"
+      },
+      "test/adabasic/test_dune_registration_capture_merge.py": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "d02bbd7557aaf6cb9d50e65b4bb37ba75c0ea9c7"
+      },
+      "test/adabasic/test_dune_registration_inventory.py": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "890025994d836cef01814d0ceb295470686f28b4"
+      },
+      "test/adabasic/test_dune_registration_additions.py": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "203cf162cb6088ac9c7e53eae939ecdcc59b63b0"
+      },
+      "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "14b5a0e5a5a32e4247fba8ef52a29d28c35a11dc"
+      }
+    },
+    "priorReviewCommit": "3123e7f55c6f2ccf7b2f7baea5aa4a8acd6a2631",
+    "priorReviewBytesMatchCommit": true,
+    "priorReviewSHA256": "88f4b606886510cfc4eab32cf2fc673aac6766f254f63ceb00ead5cc8258bd94",
+    "priorReviewScope": "Static independent ACCEPT at737 only; no reviewer tests; not relabeled to4801",
+    "authorReportSHA256": "31eb769e101833de57b010d451b8993975c63eb4a2572a1894a21caaaa93ea09",
+    "authorGateScope": "Reported33/0failures/0errors/0skipped at4801; separate from fresh reviewer gate",
+    "testsImportedOrExecuted": false
+  },
+  "correctnessAssessment": [
+    "The filtered selections contain exactly the original 76 pinned complete stanzas. All 76 occur exactly once in the reviewed Dune file. The unchanged positive inventory check rejects any missing, changed, or duplicate protected stanza.",
+    "Restoring only the two approved assignment values makes the full changed-file AST equal to the reviewed base. The exact 76 assertion, protected deletion/exact-duplicate loops, deps/action/target/targets mutation loops, greater-than-76 mutation count, rejected-mutation assertion, bare/quoted/escaped collision cases, and all other old assertions are unchanged.",
+    "The byte-preserved nine capture guards retain independent positive 78-stanza union coverage and negative coverage for each protected deletion, IA/DA omission, IA/DA module/library/dependency mutation, and exact/changed/bare/quoted/escaped duplicates.",
+    "An independent token scan verifies the whole reviewed inventory equals the unchanged 76-pin Counter plus the exact IA and DA complete-stanza hashes, each once. The Dune file and capture guard are byte-identical to the independently accepted 73790745 source.",
+    "All 9804 other tracked paths preserve their modes and blobs from 73790745 to 4801eedb. No other frontend program, existing test, public API, source registration, or evidence artifact changed in this final fixture."
+  ],
+  "evidenceSeparation": {
+    "priorReview": {
+      "commit": "3123e7f55c6f2ccf7b2f7baea5aa4a8acd6a2631",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-REFRESH-THIRD-DA-1.json",
+      "sha256": "88f4b606886510cfc4eab32cf2fc673aac6766f254f63ceb00ead5cc8258bd94",
+      "controllerBytesEqualCommittedReview": true,
+      "reviewedHead": "73790745f25fd8332cfbd6e1931404315c43fe2d",
+      "verdict": "ACCEPT, STATIC",
+      "reviewerTestsRun": 0,
+      "interpretation": "Independent static acceptance at 73790745 only. Its source identity supports preservation checks; it is not relabeled as final-fixture execution or native qualification."
+    },
+    "authorReportedGate": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-registration-final-approved-fixture.json",
+      "sha256": "31eb769e101833de57b010d451b8993975c63eb4a2572a1894a21caaaa93ea09",
+      "sourceHEAD": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+      "tests": 33,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "unittestSeconds": 5.3,
+      "wrapperSeconds": 5.41,
+      "interpretation": "Author-reported source-only result at 4801eedb; kept separate from the fresh reviewer result below. No performance finding follows from the two timings."
+    },
+    "priorRevisionResult": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third-DA-revise.json",
+      "interpretation": "Historical nine-guard green, 24-method two-failure result, and RED wrapper count mismatch remain historical evidence. This final-fixture acceptance does not rewrite those results."
+    }
+  },
+  "independentGate": {
+    "admitted": true,
+    "loadAverage": [
+      48.7216796875,
+      31.03369140625,
+      30.8916015625
+    ],
+    "fiveMinuteThreshold": 40,
+    "priorRootOwned": {
+      "pid": 77782,
+      "pidStatus": "absent",
+      "processGroup": 77782,
+      "groupStatus": "absent"
+    },
+    "publicPATH": "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin",
+    "timeoutSeconds": 30,
+    "killGraceSeconds": 5,
+    "outerTimeoutSeconds": 40,
+    "outerForcedCleanup": false,
+    "timeoutPID": 7654,
+    "ownedProcessGroup": 7654,
+    "exitCode": 0,
+    "elapsedSeconds": 11.112064,
+    "stderr": "",
+    "result": {
+      "pid": 7656,
+      "processGroup": 7654,
+      "discovered": 33,
+      "tests": 33,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "expectedFailures": 0,
+      "unexpectedSuccesses": 0,
+      "elapsedSeconds": 10.822902,
+      "fullTestLog": "test_additions_do_not_hide_changed_action (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_changed_action) ... ok\ntest_additions_do_not_hide_changed_dependencies (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_changed_dependencies) ... ok\ntest_additions_do_not_hide_changed_helper_action (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_changed_helper_action) ... ok\ntest_additions_do_not_hide_duplicate_va_or_ra (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_duplicate_va_or_ra) ... ok\ntest_additions_do_not_hide_lost_support (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_lost_support) ... ok\ntest_additions_do_not_hide_lost_test (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_lost_test) ... ok\ntest_changed_duplicate_protected_names_are_rejected (test_dune_registration_additions.RegistrationAdditionsTest.test_changed_duplicate_protected_names_are_rejected) ... ok\ntest_unrelated_test_alias_and_helper_are_accepted (test_dune_registration_additions.RegistrationAdditionsTest.test_unrelated_test_alias_and_helper_are_accepted) ... ok\ntest_captured_addition_inventory_is_complete (test_dune_registration_capture_merge.CaptureMergeTest.test_captured_addition_inventory_is_complete) ... ok\ntest_changed_da_fields_are_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_changed_da_fields_are_rejected) ... ok\ntest_changed_ia_fields_are_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_changed_ia_fields_are_rejected) ... ok\ntest_complete_union_is_accepted (test_dune_registration_capture_merge.CaptureMergeTest.test_complete_union_is_accepted) ... ok\ntest_each_lost_protected_stanza_is_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_each_lost_protected_stanza_is_rejected) ... ok\ntest_exact_and_changed_da_duplicates_are_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_exact_and_changed_da_duplicates_are_rejected) ... ok\ntest_exact_and_changed_ia_duplicates_are_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_exact_and_changed_ia_duplicates_are_rejected) ... ok\ntest_omitted_da_is_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_omitted_da_is_rejected) ... ok\ntest_omitted_ia_is_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_omitted_ia_is_rejected) ... ok\ntest_captured_loss_is_rejected (test_dune_registration_inventory.RegistrationInventoryTest.test_captured_loss_is_rejected) ... ok\ntest_changed_action_is_rejected (test_dune_registration_inventory.RegistrationInventoryTest.test_changed_action_is_rejected) ... ok\ntest_current_preserves_every_stanza_once (test_dune_registration_inventory.RegistrationInventoryTest.test_current_preserves_every_stanza_once) ... ok\ntest_duplicate_va_and_ra_are_rejected (test_dune_registration_inventory.RegistrationInventoryTest.test_duplicate_va_and_ra_are_rejected) ... ok\ntest_missing_support_is_rejected (test_dune_registration_inventory.RegistrationInventoryTest.test_missing_support_is_rejected) ... ok\ntest_quoted_helper_strings_remain_whole (test_dune_registration_inventory.RegistrationInventoryTest.test_quoted_helper_strings_remain_whole) ... ok\ntest_all_quoted_protected_names_collide_in_all_forms (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_all_quoted_protected_names_collide_in_all_forms) ... ok\ntest_dependency_action_and_helper_mutations_remain_rejected (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_dependency_action_and_helper_mutations_remain_rejected) ... ok\ntest_dune_escape_values_are_not_json_escape_values (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_dune_escape_values_are_not_json_escape_values) ... ok\ntest_escaped_names_preserve_positive_and_negative_values (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_escaped_names_preserve_positive_and_negative_values) ... ok\ntest_exhaustive_changed_bare_duplicates (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_exhaustive_changed_bare_duplicates) ... ok\ntest_exhaustive_protected_deletions_and_exact_duplicates (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_exhaustive_protected_deletions_and_exact_duplicates) ... ok\ntest_mixed_plural_names_still_detect_protected_collision (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_mixed_plural_names_still_detect_protected_collision) ... ok\ntest_name_decoding_does_not_change_stanza_tokens_or_hashes (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_name_decoding_does_not_change_stanza_tokens_or_hashes) ... ok\ntest_quoted_unrelated_names_are_accepted (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_quoted_unrelated_names_are_accepted) ... ok\ntest_unsupported_name_forms_fail_closed (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_unsupported_name_forms_fail_closed) ... ok\n\n----------------------------------------------------------------------\nRan 33 tests in 10.749s\n\nOK\n"
+    },
+    "terminalVerification": {
+      "timeoutPIDStatus": "absent",
+      "processGroupStatus": "absent",
+      "testPIDStatus": "absent"
+    },
+    "sourceHEAD": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "sourceTree": "851e53acfa8a3ffdff36b85dc7afc9a160c4a031",
+    "scheduler": "Explicit root serial grant in initial dispatch, following root timers4 terminal PASS and prior owned group 77782 absence. Fresh five-minute load checked below 40 immediately before launch. One registration gate only; no rerun.",
+    "executableCommand": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin python3 -B -",
+    "executedCommandDetail": "Inline admission/ownership supervisor launches the childArgv with start_new_session=True and env containing only PATH. It supplies the standard unittest discovery runner on stdin, enforces an additional 40-second supervisor deadline, waits for terminal exit, and checks signal 0 on the owned timeout/test PID and process group.",
+    "childArgv": [
+      "timeout",
+      "--kill-after=5s",
+      "30",
+      "python3",
+      "-B",
+      "-"
+    ],
+    "unittestEntryPoint": "unittest.defaultTestLoader.discover(\"test/adabasic\", pattern=\"test_dune_registration_*.py\"); unittest.TextTestRunner(stream=io.StringIO(), verbosity=2).run(suite)",
+    "runnerSuccessRequirement": "33 discovered and run; successful result; zero failures, errors, skips, expected failures and unexpected successes.",
+    "equivalentReproductionCommand": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin timeout --kill-after=5s 30 python3 -B -m unittest discover -s test/adabasic -p 'test_dune_registration_*.py' -v",
+    "schedulerReleased": "Controller notified immediately after terminal result and ownership absence, before report preparation.",
+    "testsOrAssertionsModified": false,
+    "diagnosticInterpretation": "All 33 source-only registration guards passed. No Dune, compiler, installed package, native product, proof, or live execution was performed."
+  },
+  "commandsAndOutcomes": [
+    {
+      "command": "git rev-parse HEAD; git status --short --branch",
+      "outcome": "Exact assigned pin/branch; initial worktree clean and still clean after the gate."
+    },
+    {
+      "command": "git ls-tree -rz 73790745f25fd8332cfbd6e1931404315c43fe2d; git ls-tree -rz 4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+      "outcome": "In-memory metadata comparison: exactly one changed path; all 9804 other modes/blobs identical."
+    },
+    {
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin:/usr/bin:/bin python3 -B -",
+      "outcome": "Inline static verification exit 0: regenerated difflib n=1 patch bytes exact, full AST restoration equal, old 24 methods/pins intact, 78-stanza complete Counter, nine capture methods/bytes preserved, and root prior-review bytes equal the exact 3123e7f commit. No test imports during static verification."
+    },
+    {
+      "command": "git diff --check 73790745f25fd8332cfbd6e1931404315c43fe2d HEAD",
+      "outcome": "Exit 0 before and after the reviewer gate; no whitespace diagnostics."
+    },
+    {
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin python3 -B - (inline admission and owned-process supervisor; exact childArgv and unittest entry point recorded above)",
+      "outcome": "Exit 0; all 33 pass, no skips or error/failure records; timeout PID 7654, group 7654 and test PID 7656 absent after terminal exit."
+    }
+  ],
+  "pendingAcceptanceBoundary": [
+    "Controller integration of the accepted final registration fixture and this independent report remains separate work. The original worktree was not read or mutated.",
+    "Fresh current compiler and affected source gates, including IA/DA/VA/RA, remain required before compiler-correctness claims.",
+    "Fresh installed/native product gates and matching source/bundle identities remain required before native or install qualification.",
+    "Proof and live prerequisites and authorization remain separate. Old wq/proof/devnet evidence does not transfer to changed source.",
+    "This report supplies no safe-original-integration claim and no current native, install, proof, or live qualification."
+  ],
+  "boundaries": {
+    "writes": "Only this new review report and its Git commit metadata.",
+    "sourceOrExistingTestsEdited": false,
+    "testAssertionsRelaxedOrTestsSkipped": false,
+    "testGateRuns": 1,
+    "buildsOrCompilerExecutions": false,
+    "SDKOrNetworkUsed": false,
+    "privateProfilesSeedsCapturesNativeStderrOrCacheContentsRead": false,
+    "originalWorktreeReadOrMutated": false,
+    "broadDossierSearch": false,
+    "unrelatedProcessesSignalled": false,
+    "push": false
+  }
+}
