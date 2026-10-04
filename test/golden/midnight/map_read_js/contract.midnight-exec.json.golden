@@ -1,0 +1,318 @@
+{
+  "format": "cabol-midnight-exec-ir",
+  "execIrVersion": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "MAP-READ-JS",
+  "compactContract": "map_read_js",
+  "status": "ready",
+  "descriptors": [
+    { "compactType": "Bytes<32>", "kind": "bytes", "id": "d0", "length": 32 },
+    {
+      "compactType": "Uint<64>",
+      "kind": "uint",
+      "id": "d1",
+      "bits": 64,
+      "max": "18446744073709551615"
+    },
+    {
+      "compactType": "Map<Bytes<32>, Uint<64>>",
+      "kind": "map",
+      "id": "d2",
+      "key": { "descriptor": "d0", "compactType": "Bytes<32>" },
+      "value": { "descriptor": "d1", "compactType": "Uint<64>" }
+    },
+    {
+      "compactType": "Uint<8>",
+      "kind": "uint",
+      "id": "dcell",
+      "bits": 8,
+      "max": "255",
+      "note": "cell-index encoding (compactc _descriptor_9)",
+      "synthetic": true
+    }
+  ],
+  "cells": [
+    {
+      "index": 0,
+      "name": "BALANCES",
+      "compactName": "balances",
+      "descriptor": "d2",
+      "initial": { "kind": "map-initial" }
+    }
+  ],
+  "circuits": [
+    {
+      "sourceName": "INSERT-AND-READ",
+      "compactName": "insert_and_read",
+      "returnType": "Uint<64>",
+      "returnDescriptor": "d1",
+      "publicInputs": [
+        {
+          "name": "ACCOUNT-KEY",
+          "compactName": "account_key",
+          "descriptor": "d0",
+          "wire": "wire-0001",
+          "order": 0
+        },
+        {
+          "name": "NEW-BALANCE",
+          "compactName": "new_balance",
+          "descriptor": "d1",
+          "wire": "wire-0002",
+          "order": 1
+        }
+      ],
+      "wires": [
+        {
+          "id": "wire-0001",
+          "type": "Bytes<32>",
+          "role": "public-input",
+          "storage": "linkage",
+          "constant": null,
+          "name": "account_key",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0002",
+          "type": "Uint<64>",
+          "role": "public-input",
+          "storage": "linkage",
+          "constant": null,
+          "name": "new_balance",
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0003",
+          "type": "Map<Bytes<32>, Uint<64>>",
+          "role": "ledger",
+          "storage": "ledger",
+          "constant": null,
+          "name": "balances",
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0004",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0005",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0006",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0007",
+          "type": "Map<Bytes<32>, Uint<64>>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        }
+      ],
+      "body": [
+        {
+          "step": "eval",
+          "into": "wire-0004",
+          "expr": { "kind": "reference", "wire": "wire-0001" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0005",
+          "expr": { "kind": "reference", "wire": "wire-0002" }
+        },
+        {
+          "step": "query-map-insert",
+          "cell": 0,
+          "descriptor": "d2",
+          "keyWire": "wire-0004",
+          "valueWire": "wire-0005",
+          "mapWrite": {
+            "operation": "insert",
+            "sourceOperation": "assign",
+            "operationSemantics": "insert",
+            "readModifyWrite": false
+          },
+          "disclosure": true
+        },
+        {
+          "step": "eval",
+          "into": "wire-0007",
+          "expr": { "kind": "reference", "wire": "wire-0003" }
+        },
+        {
+          "step": "query-map-read",
+          "cell": 0,
+          "descriptor": "d2",
+          "keyWire": "wire-0004",
+          "into": "wire-0006"
+        },
+        {
+          "step": "return",
+          "wire": "wire-0006",
+          "returnType": "Uint<64>",
+          "returnDescriptor": "d1"
+        }
+      ],
+      "transcriptOrder": [
+        {
+          "seq": 0,
+          "kind": "input",
+          "wire": "wire-0001",
+          "descriptor": "d0"
+        },
+        {
+          "seq": 1,
+          "kind": "input",
+          "wire": "wire-0002",
+          "descriptor": "d1"
+        },
+        {
+          "seq": 2,
+          "kind": "query-map-insert",
+          "cell": 0,
+          "stepIndex": "body[2]"
+        },
+        {
+          "seq": 3,
+          "kind": "query-map-read",
+          "cell": 0,
+          "stepIndex": "body[4]"
+        },
+        { "seq": 4, "kind": "return", "stepIndex": "body[5]" }
+      ],
+      "status": "ready",
+      "unavailable": null
+    },
+    {
+      "sourceName": "READ-BALANCE",
+      "compactName": "read_balance",
+      "returnType": "Uint<64>",
+      "returnDescriptor": "d1",
+      "publicInputs": [
+        {
+          "name": "ACCOUNT-KEY",
+          "compactName": "account_key",
+          "descriptor": "d0",
+          "wire": "wire-0001",
+          "order": 0
+        }
+      ],
+      "wires": [
+        {
+          "id": "wire-0001",
+          "type": "Bytes<32>",
+          "role": "public-input",
+          "storage": "linkage",
+          "constant": null,
+          "name": "account_key",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0002",
+          "type": "Map<Bytes<32>, Uint<64>>",
+          "role": "ledger",
+          "storage": "ledger",
+          "constant": null,
+          "name": "balances",
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0003",
+          "type": "Uint<64>",
+          "role": "linkage",
+          "storage": "linkage",
+          "constant": null,
+          "name": "new_balance",
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0004",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0005",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0006",
+          "type": "Map<Bytes<32>, Uint<64>>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        }
+      ],
+      "body": [
+        {
+          "step": "eval",
+          "into": "wire-0006",
+          "expr": { "kind": "reference", "wire": "wire-0002" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0005",
+          "expr": { "kind": "reference", "wire": "wire-0001" }
+        },
+        {
+          "step": "query-map-read",
+          "cell": 0,
+          "descriptor": "d2",
+          "keyWire": "wire-0005",
+          "into": "wire-0004"
+        },
+        {
+          "step": "return",
+          "wire": "wire-0004",
+          "returnType": "Uint<64>",
+          "returnDescriptor": "d1"
+        }
+      ],
+      "transcriptOrder": [
+        {
+          "seq": 0,
+          "kind": "input",
+          "wire": "wire-0001",
+          "descriptor": "d0"
+        },
+        {
+          "seq": 1,
+          "kind": "query-map-read",
+          "cell": 0,
+          "stepIndex": "body[2]"
+        },
+        { "seq": 2, "kind": "return", "stepIndex": "body[3]" }
+      ],
+      "status": "ready",
+      "unavailable": null
+    }
+  ],
+  "costModel": {
+    "runtime": "@midnight-ntwrk/compact-runtime@0.16.0",
+    "model": "onchain-runtime-v3 CostModel.initialCostModel",
+    "accrual": "queryLedgerState-only",
+    "note": "gasCost accrues exclusively inside queryLedgerState; pure evaluation is cost-free. Lane E reproduces gasCost by interpreting body steps in order through the runtime."
+  },
+  "notes": []
+}

@@ -22,10 +22,11 @@ let executor_name = "cabol-compact-executor"
 
 let executor_version = "0.1.0"
 
-(* Byte-exact Lane E sources. Pinned digests (sha256):
-   - descriptors.mjs: d58e1d21718d24d931c00a4dbd7137a0b741448418aceeaaa1acf3ae420ec4e1
-   - runner.mjs:      7cd38de2d3ade0cbb8d8c5265b8c426f6a22f1c36e07c214952fc87a831c315a
-   - contract.mjs:    1c0ca41c65b9e4d5888dd0fa60e90c088f9b9f5230e27484b6831d7b263bd9e2
+(* Byte-exact Lane E sources. Pinned digests (sha256), updated for Lane
+   M2a (map op programs; 2026-10-04):
+   - descriptors.mjs: dcecf81beeaff18b90b3b911c44053674ad8e355f2a741abb47b7e01e26ef405
+   - runner.mjs:      3424a2037e554741a49253898df3818951691adc0d155d80ade7c9bcb3698987
+   - contract.mjs:    21cc95c989de84507b652169e2a72fe3121b8ab44f4ada8b81c8fea07fe9f6d8
 *)
 let executor_descriptors_source = {|// cabol-compact-executor: descriptor construction (SCHEMA §1).
 // uint -> CompactTypeUnsignedInteger(BigInt(max), bits/8); bytes ->
@@ -43,6 +44,21 @@ export function buildDescriptor(def) {
       return RT.CompactTypeBoolean;
     case 'field':
       return RT.CompactTypeField;
+    case 'map': {
+      // SCHEMA §1 (Lane M1/E1): a map descriptor is a schema-level
+      // composite (kind 'map' + key/value sub-descriptor refs), never a
+      // runtime CompactType. Ledger map cells are touched ONLY through the
+      // query-map-read/query-map-insert op programs (Lane M2a), whose
+      // builders resolve def.key.descriptor / def.value.descriptor through
+      // the same table; using the map descriptor itself as a value codec
+      // fails closed here (a StateMap has no scalar encoding).
+      const codecError = () => {
+        throw new RT.CompactError(
+          `cabol-compact-executor: map descriptor '${def.id}' has no scalar value codec (ledger map cells are read/written via query-map-read/query-map-insert op programs)`
+        );
+      };
+      return { alignment: codecError, toValue: codecError, fromValue: codecError };
+    }
     default:
       throw new RT.CompactError(`cabol-compact-executor: unknown descriptor kind '${def.kind}' (id ${def.id})`);
   }
@@ -130,7 +146,18 @@ const envGet = (env, wire, what) => {
   if (!(wire in env)) {
     throw new RT.CompactError(`cabol-compact-executor: ${what}: unbound wire '${wire}'`);
   }
-  return env[wire];
+  const v = env[wire];
+  // A ledger-MAP wire binds a non-readable cell reference, never a value
+  // (SCHEMA §3.1: each wire binds exactly once; the field Idx of a map
+  // cell is folded into the consuming query-map-read/query-map-insert
+  // step — Lane M2a/F2). Consuming the reference as a value is a schema
+  // gap and fails closed, exactly like an unbound ledger wire.
+  if (v != null && typeof v === 'object' && v.__ledgerMapRef != null) {
+    throw new RT.CompactError(
+      `cabol-compact-executor: ${what}: wire '${wire}' is a ledger map cell reference, not a value`
+    );
+  }
+  return v;
 };
 
 const isBytes = (v) => v != null && v.buffer instanceof ArrayBuffer && v.BYTES_PER_ELEMENT === 1;
@@ -150,6 +177,12 @@ export function evalExpr(expr, env, dx, where) {
   const w = (ref, role) => envGet(env, ref.wire, `${where}: ${role ?? 'operand'} wire`);
   switch (expr.kind) {
     case 'reference':
+      // A ledger-MAP wire never holds a value (Lane M2a/F2): the reference
+      // row binds a non-readable cell marker under its `into` wire; the
+      // consuming query-map-read/query-map-insert step carries the cell +
+      // key directly. Reading the marker as a value fails closed in
+      // envGet. Scalar ledger wires stay unbound (envGet throws below).
+      if (dx.ledgerMapWires?.has(expr.wire)) return { __ledgerMapRef: expr.wire };
       return w(expr, 'reference');
     case 'uint-literal':
       return BigInt(expr.value);
@@ -280,6 +313,97 @@ export function writeProgram(cell, value, desc, dcell) {
   ];
 }
 
+// Shared Idx path entries (Lane M2a): compactc encodes every observed path
+// entry as { tag: 'value', value: <AlignedValue> } (op-tables cross-cutting
+// invariant); the ledger field index rides the path dcell-encoded, a read
+// key rides it as the disclosed gather-time value.
+const cellPathEntry = (dcell, cell) => {
+  if (!dcell) {
+    throw new RT.CompactError('cabol-compact-executor: map ops need the dcell descriptor (absent from exec-IR)');
+  }
+  return { value: dcell.rt.toValue(BigInt(cell)), alignment: dcell.rt.alignment() };
+};
+
+const valuePathEntry = (desc, value) => ({
+  value: desc.rt.toValue(value),
+  alignment: desc.rt.alignment(),
+});
+
+// Exact compactc 0.31.1 constructor map-init program (op-tables "Map
+// field"): push key cell; push empty StateMap; ins{cached:false}. Consumed
+// by the constructor's init pass for cells whose initial carries the
+// map-initial marker (SCHEMA §2).
+export function mapInitProgram(cell, dcell) {
+  return [
+    {
+      push: {
+        storage: false,
+        value: RT.StateValue.newCell(cellPathEntry(dcell, cell)).encode(),
+      },
+    },
+    { push: { storage: true, value: RT.StateValue.newMap(new RT.StateMap()).encode() } },
+    { ins: { cached: false, n: 1 } },
+  ];
+}
+
+// Exact compactc map-read program (ANALYSIS 2.1 C1 read): dup; idx
+// {cached:false,pushPath:false,path:[value field]}; idx{cached:false,
+// pushPath:false,path:[value key]}; popeq{cached:false}. An absent key
+// fails closed inside RT.queryLedgerState itself — CompactError
+// 'expected a cell, received null' (C3 capture; probed on 0.16.x) — so no
+// default-value claim can exist, exactly like compactc's gather.
+export function mapReadProgram(cell, key, dkey, dcell) {
+  return [
+    { dup: { n: 0 } },
+    {
+      idx: {
+        cached: false,
+        pushPath: false,
+        path: [{ tag: 'value', value: cellPathEntry(dcell, cell) }],
+      },
+    },
+    {
+      idx: {
+        cached: false,
+        pushPath: false,
+        path: [{ tag: 'value', value: valuePathEntry(dkey, key) }],
+      },
+    },
+    { popeq: { cached: false, result: undefined } },
+  ];
+}
+
+// Exact compactc map-insert program (ANALYSIS 2.1 insert row):
+// idx{cached:false,pushPath:true,path:[value field]}; push{storage:false,
+// Cell(key)}; push{storage:true,Cell(value)}; ins{cached:false,n:1};
+// ins{cached:true,n:1}. queryLedgerState applies the state mutation (new
+// map with the key inserted) to the query-context state.
+export function mapInsertProgram(cell, key, value, dkey, dvalue, dcell) {
+  return [
+    {
+      idx: {
+        cached: false,
+        pushPath: true,
+        path: [{ tag: 'value', value: cellPathEntry(dcell, cell) }],
+      },
+    },
+    {
+      push: {
+        storage: false,
+        value: RT.StateValue.newCell(valuePathEntry(dkey, key)).encode(),
+      },
+    },
+    {
+      push: {
+        storage: true,
+        value: RT.StateValue.newCell(valuePathEntry(dvalue, value)).encode(),
+      },
+    },
+    { ins: { cached: false, n: 1 } },
+    { ins: { cached: true, n: 1 } },
+  ];
+}
+
 // Execute a step list. Returns { returned, value } — a `return` step stops
 // the sequence (returns may sit in `if` arms; read_status proves it).
 export function runSteps(steps, cx) {
@@ -299,6 +423,38 @@ export function runSteps(steps, cx) {
       case 'query-write': {
         const desc = lookupDescriptor(descs, s.descriptor, where);
         RT.queryLedgerState(cx.context, cx.partialProofData, writeProgram(s.cell, envGet(cx.env, s.valueWire, `${where}: query-write value`), desc, dcell));
+        break;
+      }
+      case 'query-map-read': {
+        // ANALYSIS 2.1 C1 read via mapReadProgram. The key MUST be the
+        // resolved/disclosed value bound to keyWire: unbound fails closed
+        // (envGet) and anything but a plain key value fails the key
+        // descriptor's check (a leaked map-cell reference included).
+        const desc = lookupDescriptor(descs, s.descriptor, where);
+        if (desc.def.kind !== 'map') {
+          throw new RT.CompactError(`cabol-compact-executor: ${where}: query-map-read needs a map descriptor, received kind '${desc.def.kind}'`);
+        }
+        const dkey = lookupDescriptor(descs, desc.def.key.descriptor, `${where}: query-map-read key descriptor`);
+        const dvalue = lookupDescriptor(descs, desc.def.value.descriptor, `${where}: query-map-read value descriptor`);
+        const key = checkValue(dkey, envGet(cx.env, s.keyWire, `${where}: query-map-read key`), circuitName, 'map key', where);
+        const res = RT.queryLedgerState(cx.context, cx.partialProofData, mapReadProgram(s.cell, key, dkey, dcell));
+        cx.env[s.into] = dvalue.rt.fromValue(res.value);
+        break;
+      }
+      case 'query-map-insert': {
+        // ANALYSIS 2.1 insert row via mapInsertProgram; the runtime applies
+        // the state mutation (new map with the key inserted). mapWrite
+        // metadata + disclosure are exec-neutral at the gather layer
+        // (same convention as the assign step's disclosure, SCHEMA §3.1).
+        const desc = lookupDescriptor(descs, s.descriptor, where);
+        if (desc.def.kind !== 'map') {
+          throw new RT.CompactError(`cabol-compact-executor: ${where}: query-map-insert needs a map descriptor, received kind '${desc.def.kind}'`);
+        }
+        const dkey = lookupDescriptor(descs, desc.def.key.descriptor, `${where}: query-map-insert key descriptor`);
+        const dvalue = lookupDescriptor(descs, desc.def.value.descriptor, `${where}: query-map-insert value descriptor`);
+        const key = checkValue(dkey, envGet(cx.env, s.keyWire, `${where}: query-map-insert key`), circuitName, 'map key', where);
+        const value = checkValue(dvalue, envGet(cx.env, s.valueWire, `${where}: query-map-insert value`), circuitName, 'map value', where);
+        RT.queryLedgerState(cx.context, cx.partialProofData, mapInsertProgram(s.cell, key, value, dkey, dvalue, dcell));
         break;
       }
       case 'fail':
@@ -358,8 +514,13 @@ export function runSteps(steps, cx) {
 }
 
 // Full circuit body run: env init (public inputs + non-ledger constants)
-// then steps. Ledger-role wires stay unbound by design: any direct eval
-// reference to one is a schema gap and must fail closed, never read stale.
+// then steps. Ledger-role wires stay unbound by design — EXCEPT ledger-MAP
+// wires, which bind a non-readable cell reference (Lane M2a/F2): a map
+// cell's field Idx is folded into the consuming query-map-read/
+// query-map-insert step, so the map-reference eval row must not throw, and
+// the marker it binds is rejected wherever a value is required (envGet).
+// Any direct eval reference to a scalar ledger wire is still a schema gap
+// and must fail closed, never read stale.
 export function runCircuitBody(circuit, args, cx) {
   const env = {};
   const pis = [...(circuit.publicInputs ?? [])].sort((a, b) => a.order - b.order);
@@ -376,7 +537,12 @@ export function runCircuitBody(circuit, args, cx) {
       env[wire.id] = constantValue(wire.constant, `circuit ${circuit.compactName} wire ${wire.id}`);
     }
   }
-  const stepCx = { ...cx, env, circuitName: circuit.compactName };
+  const ledgerMapWires = new Set(
+    (circuit.wires ?? [])
+      .filter((w) => w.role === 'ledger' && cx.descs.get(w.descriptor)?.def?.kind === 'map')
+      .map((w) => w.id)
+  );
+  const stepCx = { ...cx, env, circuitName: circuit.compactName, ledgerMapWires };
   const end = runSteps(circuit.body, stepCx);
   if (!end.returned) {
     throw new RT.CompactError(`cabol-compact-executor: circuit ${circuit.compactName}: body fell off the end without a return step`);
@@ -391,7 +557,7 @@ let executor_contract_source = {|// cabol-compact-executor: generic Contract mod
 // exposes — one interpreter, all contracts.
 import * as RT from '@midnight-ntwrk/compact-runtime';
 import { buildDescriptorMap, checkValue, constantValue, lookupDescriptor, zeroValue } from './descriptors.mjs';
-import { readProgram, runCircuitBody, writeProgram } from './runner.mjs';
+import { mapInitProgram, readProgram, runCircuitBody, writeProgram } from './runner.mjs';
 
 const freshProofData = () => ({
   input: { value: [], alignment: [] },
@@ -527,6 +693,14 @@ export function loadExecIr(ir) {
         wireDescs,
         ledgerFn: ledger,
       });
+      // queryLedgerState replaces currentQueryContext on the object it is
+      // handed (probed on compact-runtime 0.16.x), and the circuit runs on
+      // a per-call spread copy — propagate the (possibly replaced) query
+      // context back to the caller's context, exactly like the
+      // initialState tail writes state.data back. Without this, the NEXT
+      // circuit call would replay from the stale pre-circuit ledger state
+      // (found by the map_read_js insert-then-read fixture, Lane M2a).
+      contextOrig.currentQueryContext = context.currentQueryContext;
       return { result, context, proofData: partialProofData, gasCost: context.gasCost };
     };
   }
@@ -601,12 +775,21 @@ export function loadExecIr(ir) {
       );
       const partialProofData = freshProofData();
       // Structure phase (type zeros), then init phase (cell initials) —
-      // compactc's exact two-pass shape.
+      // compactc's exact two-pass shape. Map cells skip the zero pass (a
+      // map has no scalar zero) and init in pass 2 via the constructor
+      // map-init program (op-tables "Map field": push key cell; push
+      // newMap; ins) when their initial carries the map-initial marker
+      // (SCHEMA §2) — one block per map field, matching compactc.
       for (const cell of cells) {
+        if (cell.initial?.kind === 'map-initial') continue;
         const desc = lookupDescriptor(descs, cell.descriptor, `initialState cell ${cell.index}`);
         RT.queryLedgerState(context, partialProofData, writeProgram(cell.index, zeroValue(desc), desc, dcell));
       }
       for (const cell of cells) {
+        if (cell.initial?.kind === 'map-initial') {
+          RT.queryLedgerState(context, partialProofData, mapInitProgram(cell.index, dcell));
+          continue;
+        }
         const desc = lookupDescriptor(descs, cell.descriptor, `initialState cell ${cell.index}`);
         RT.queryLedgerState(
           context,
@@ -640,11 +823,11 @@ export function loadExecIr(ir) {
 let executor_source_digests =
   [
     ( "descriptors.mjs",
-      "d58e1d21718d24d931c00a4dbd7137a0b741448418aceeaaa1acf3ae420ec4e1" );
+      "dcecf81beeaff18b90b3b911c44053674ad8e355f2a741abb47b7e01e26ef405" );
     ( "runner.mjs",
-      "7cd38de2d3ade0cbb8d8c5265b8c426f6a22f1c36e07c214952fc87a831c315a" );
+      "3424a2037e554741a49253898df3818951691adc0d155d80ade7c9bcb3698987" );
     ( "contract.mjs",
-      "0a1c685f8c38f7e47032386ff7562f6b80ae6536f675abea2a9dd0a589a99758" );
+      "21cc95c989de84507b652169e2a72fe3121b8ab44f4ada8b81c8fea07fe9f6d8" );
   ]
 
 let executor_sources =

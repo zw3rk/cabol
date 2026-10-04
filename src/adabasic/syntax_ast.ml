@@ -81,6 +81,13 @@ type type_declaration = {
 
 type declaration_node =
   | Dim of identifier * type_name
+  | Dim_init of identifier * type_name * expr
+      (** Route landing 2026-10-03 lane QR-A: [DIM name AS Type = expr] — the
+          locked fixture's typed local with an initializer
+          ([DIM ClaimDatum AS VestingDatum = Ctx.Datum]). A separate
+          constructor keeps the pre-lock [Dim] shape (and every match on it)
+          exactly as it was; the checked routes gate the initializer with a
+          located diagnostic until datum modules land. *)
   | Let of identifier * expr
   | Const of identifier * expr
   | Typed_const of identifier * type_name * expr
@@ -207,6 +214,10 @@ type program = {
   items : item list;
   span : Syntax.span;
   target : target option;
+  uses : identifier list;
+      (** Route landing 2026-10-03 lane QR-A: [USES <module>] lines (one
+          module per line, ABA-03), in source order. Empty for every
+          pre-lock program, which had no USES form. *)
   type_declarations : type_declaration list;
   functions : function_declaration list;
   validators : validator list;

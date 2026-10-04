@@ -44994,6 +44994,9 @@ let midnight_exec_families =
     "r7_inspect_replacing";
     "r7_inspect_tally";
     "map_insert_abi";
+    (* Lane M2a (2026-10-04): insert-then-read map surface at the exec
+       layer — exercises query-map-read + the map-reference eval bind. *)
+    "map_read_js";
   ]
 
 let midnight_exec_render name =
@@ -45156,6 +45159,12 @@ let midnight_exec_crosscheck_skipped =
     (* map_insert_abi/update_balance removed 2026-10-04 (Lane M1/E1): exec
        cells are now available for the map surface, so the cross-check lock
        legitimately applies. *)
+    (* map_read_js (Lane M2a, 2026-10-04): both circuits carry a map-lookup,
+       whose IrSource lowering still blocks unconditionally (E6 semantic
+       blockers) — the exec side is ready and executor-tested (Lane M2a),
+       the ZKIR candidate is not, so the lock legitimately skips. *)
+    ("map_read_js", "insert_and_read");
+    ("map_read_js", "read_balance");
     ("field_public_return", "run");
     ("pure_hash_commitment", "commit");
     ("r7_dyn_if_defer", "run");
@@ -45269,6 +45278,180 @@ let test_midnight_exec_zkir_crosscheck _ =
   assert_equal ~msg:"exec/zkir skip set"
     (List.sort compare midnight_exec_crosscheck_skipped)
     (List.sort compare !skipped)
+
+(* Lane M2a: the map_read_js exec-IR runs end-to-end through the embedded
+   M2a executor. The executor sources are materialized from the PINNED
+   embedded strings (not the stale build/ copy the r7 driver reuses), with
+   node_modules symlinked from the Lane E harness so the compact runtime
+   resolves. Cases: insert-then-read converges to the read-back value; the
+   insert mutated the shared circuit state (second circuit observes it);
+   an absent-key read fails closed with compact-runtime's own error shape. *)
+let map_read_js_driver_source =
+  {|// M2a convergence leg: run the map_read_js exec-IR through the Lane E
+// interpreter (embedded M2a sources materialized next to this driver).
+// argv: exec.json out.json. Per-case failures are recorded, not fatal.
+import { readFileSync, writeFileSync } from 'node:fs';
+import * as RT from '@midnight-ntwrk/compact-runtime';
+
+const [execPath, outPath] = process.argv.slice(2);
+const results = [];
+const record = (name, fn) => {
+  try {
+    const value = fn();
+    results.push({
+      name,
+      ok: true,
+      result: typeof value === 'bigint' ? value.toString() : String(value),
+    });
+  } catch (e) {
+    results.push({ name, ok: false, error: `${e.name}: ${String(e.message)}` });
+  }
+};
+try {
+  const ir = JSON.parse(readFileSync(execPath, 'utf8'));
+  const { loadExecIr } = await import(
+    new URL('./cabol-compact-executor/src/contract.mjs', import.meta.url).href
+  );
+  const COIN = new Uint8Array(32).fill(7);
+  const KEY = new Uint8Array(32).fill(1);
+  const E = loadExecIr(ir);
+  const fresh = () => {
+    const inst = new E.Contract({});
+    const init = inst.initialState({
+      initialPrivateState: {},
+      initialZswapLocalState: { coinPublicKey: COIN },
+    });
+    const ctx = RT.createCircuitContext(
+      RT.dummyContractAddress(), COIN, init.currentContractState.data, {});
+    return { inst, ctx };
+  };
+  record('insert_then_read_returns_readback', () => {
+    const { inst, ctx } = fresh();
+    const r = inst.circuits.insert_and_read(ctx, KEY, 41n);
+    if (r.result !== 41n) throw new Error(`read-back ${r.result} != 41n`);
+    return r.result;
+  });
+  record('insert_mutates_shared_state', () => {
+    const { inst, ctx } = fresh();
+    inst.circuits.insert_and_read(ctx, KEY, 41n);
+    const r2 = inst.circuits.read_balance(ctx, KEY);
+    if (r2.result !== 41n) throw new Error(`second read ${r2.result} != 41n`);
+    return r2.result;
+  });
+  record('absent_read_fails_closed', () => {
+    const { inst, ctx } = fresh();
+    try {
+      inst.circuits.read_balance(ctx, KEY);
+    } catch (e) {
+      if (String(e.message).includes('expected a cell, received null'))
+        return 'CompactError: expected a cell, received null';
+      throw e;
+    }
+    throw new Error('absent read did not fail closed');
+  });
+} catch (e) {
+  results.push({ name: 'harness', ok: false, error: `${e.name}: ${String(e.message)}` });
+}
+writeFileSync(outPath, JSON.stringify(results, null, 2) + '\n');
+|}
+
+let test_midnight_map_read_js_executor _ =
+  skip_if
+    (Sys.command "command -v node >/dev/null 2>&1" <> 0)
+    "node is not available";
+  let node_modules =
+    project_file "build/midnight-direct/executor/node_modules"
+  in
+  skip_if
+    (not (Sys.file_exists node_modules))
+    "compact-runtime modules are not installed";
+  let node_modules =
+    if Filename.is_relative node_modules then
+      Filename.concat (Sys.getcwd ()) node_modules
+    else node_modules
+  in
+  let dir = make_temp_dir "map_read_js_executor" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try
+         Array.iter
+           (fun entry ->
+             if entry <> "." && entry <> ".." then
+               Sys.remove (Filename.concat dir entry))
+           (Sys.readdir dir);
+         Unix.rmdir dir
+       with _ -> ()))
+    (fun () ->
+      (* Materialize the pinned embedded executor so the test exercises
+         exactly the M2a executor bytes (the build/ executor copy is an
+         untracked stale snapshot the lane ACL does not own). *)
+      let exec_root = Filename.concat dir "cabol-compact-executor/src" in
+      Unix.mkdir (Filename.concat dir "cabol-compact-executor") 0o755;
+      Unix.mkdir exec_root 0o755;
+      List.iter
+        (fun (name, content) ->
+          write_text_file (Filename.concat exec_root name) content)
+        Cabol_midnight.Midnight_js_package.executor_sources;
+      write_text_file (Filename.concat exec_root "index.mjs")
+        {|// cabol-compact-executor entry point (materialized by the M2a test).
+export { loadExecIr } from './contract.mjs';
+export { buildDescriptorMap, zeroValue, constantValue, checkValue } from './descriptors.mjs';
+export { evalExpr, mapInitProgram, mapReadProgram, mapInsertProgram, readProgram, writeProgram, runSteps, runCircuitBody } from './runner.mjs';
+|};
+      Unix.symlink node_modules (Filename.concat dir "node_modules");
+      let _ir, exec = midnight_exec_render "map_read_js" in
+      let exec_path = Filename.concat dir "map_read_js.exec.json" in
+      write_text_file exec_path exec;
+      let driver_path = Filename.concat dir "driver.mjs" in
+      write_text_file driver_path map_read_js_driver_source;
+      let out_path = Filename.concat dir "results.json" in
+      let command =
+        Printf.sprintf "%s %s %s %s" "node" (Filename.quote driver_path)
+          (Filename.quote exec_path)
+          (Filename.quote out_path)
+      in
+      let code, stdout_path, stderr_path =
+        Cabol_midnight.Backend.run_shell_command_bounded ~timeout_seconds:300
+          command
+      in
+      Fun.protect
+        ~finally:(fun () ->
+          List.iter
+            (fun p -> try Sys.remove p with _ -> ())
+            [ stdout_path; stderr_path ])
+        (fun () ->
+          skip_if (code = 3) "compact-runtime modules are not installed";
+          assert_equal ~msg:"map-read-js executor driver exits 0" 0 code;
+          let results =
+            match Yojson.Safe.from_string (read_file out_path) with
+            | `List results -> results
+            | _ ->
+                assert_failure "map-read-js executor driver returned no list"
+          in
+          assert_equal ~msg:"map-read-js executor driver returns all cases" 3
+            (List.length results);
+          let case name =
+            List.find
+              (fun result -> exec_json_string "name" result = Some name)
+              results
+          in
+          let check_ok name result =
+            assert_bool (name ^ " converges")
+              (exec_json_field "ok" result = Some (`Bool true))
+          in
+          let present = case "insert_then_read_returns_readback" in
+          check_ok "insert_then_read_returns_readback" present;
+          assert_equal ~msg:"insert_then_read returns 41" (Some "41")
+            (exec_json_string "result" present);
+          let persisted = case "insert_mutates_shared_state" in
+          check_ok "insert_mutates_shared_state" persisted;
+          assert_equal ~msg:"shared-state read returns 41" (Some "41")
+            (exec_json_string "result" persisted);
+          let absent = case "absent_read_fails_closed" in
+          check_ok "absent_read_fails_closed" absent;
+          assert_contains "absent read fails closed like compact-runtime"
+            "expected a cell, received null"
+            (Option.value (exec_json_string "result" absent) ~default:"<no result>")))
 
 (* Phase-1 ABI freeze packet: one malformed replay-input fixture per boundary
    family, frozen under test/golden/midnight/<family>/replay.malformed.json.
@@ -73322,12 +73505,13 @@ let midnight_bzkir_row_ready row =
 
 let midnight_package_executor_pins =
   [
+    (* Lane M2a (2026-10-04): map op programs in the embedded executor. *)
     ( "descriptors.mjs",
-      "d58e1d21718d24d931c00a4dbd7137a0b741448418aceeaaa1acf3ae420ec4e1" );
+      "dcecf81beeaff18b90b3b911c44053674ad8e355f2a741abb47b7e01e26ef405" );
     ( "runner.mjs",
-      "7cd38de2d3ade0cbb8d8c5265b8c426f6a22f1c36e07c214952fc87a831c315a" );
+      "3424a2037e554741a49253898df3818951691adc0d155d80ade7c9bcb3698987" );
     ( "contract.mjs",
-      "0a1c685f8c38f7e47032386ff7562f6b80ae6536f675abea2a9dd0a589a99758" );
+      "21cc95c989de84507b652169e2a72fe3121b8ab44f4ada8b81c8fea07fe9f6d8" );
   ]
 
 let test_midnight_lane_x_digest_probe _ =
@@ -73389,6 +73573,20 @@ let test_midnight_js_package_emitted _ =
       let info =
         read_file (Filename.concat output_dir "compiler/contract-info.json")
       in
+      (* Opt-in regeneration (same convention as the ABI/EXEC golden writes):
+         CABOL_MIDNIGHT_PACKAGE_GOLDEN_WRITE=1 refreshes before comparing.
+         Review any diff before committing. *)
+      if Sys.getenv_opt "CABOL_MIDNIGHT_PACKAGE_GOLDEN_WRITE" = Some "1" then (
+        write_text_file
+          (project_file
+             (Filename.concat (midnight_golden_dir family)
+                "package.index.js.golden"))
+          index_js;
+        write_text_file
+          (project_file
+             (Filename.concat (midnight_golden_dir family)
+                ("package.contract-info" ^ info_suffix)))
+          info);
       assert_equal ~msg:(family ^ ": contract/index.js bytes")
         (read_file
            (project_file
@@ -74339,6 +74537,8 @@ let suite =
          >:: test_midnight_exec_schema_invariants;
          "exec-IR/ZKIR cross-check"
          >:: test_midnight_exec_zkir_crosscheck;
+         "map-read-js executor (Lane M2a)"
+         >:: test_midnight_map_read_js_executor;
          "ledger read ABI matches golden"
          >:: test_midnight_ledger_read_abi_matches_golden;
          "map insert ABI matches golden"

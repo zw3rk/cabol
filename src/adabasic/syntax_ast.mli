@@ -81,6 +81,11 @@ type type_declaration = {
 
 type declaration_node =
   | Dim of identifier * type_name
+  | Dim_init of identifier * type_name * expr
+      (** Route landing 2026-10-03 lane QR-A: [DIM name AS Type = expr] — the
+          locked fixture's typed local with an initializer. The checked
+          routes gate the initializer with a located diagnostic (ABAS-E2279)
+          until datum modules land. *)
   | Let of identifier * expr
   | Const of identifier * expr
   | Typed_const of identifier * type_name * expr
@@ -205,6 +210,10 @@ type program = {
   items : item list;
   span : Syntax.span;
   target : target option;
+  uses : identifier list;
+      (** Route landing 2026-10-03 lane QR-A: [USES <module>] lines (one
+          module per line, ABA-03), in source order. Empty for pre-lock
+          programs. *)
   type_declarations : type_declaration list;
   functions : function_declaration list;
   validators : validator list;

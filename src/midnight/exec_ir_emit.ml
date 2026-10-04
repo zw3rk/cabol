@@ -662,6 +662,25 @@ let map_cell_for_wire ctx wire_id =
           | Some _ -> error ("exec-ir-map-read-not-map", name)
           | None -> error ("exec-ir-ledger-wire-no-cell", name)))
 
+(* M2a (found rendering the first map-read fixture): the draft's
+   mapInputWireId is the map OPERAND's expression wire — the child
+   expression's wire (direct_zkir_draft.ml:517-523,559: mapInputWireId =
+   first_child_wire of child_expression_input_wires), not the ledger wire —
+   so the cell cannot be resolved from it by name (the operand wire is
+   nameless). The operand is a reference row whose input wire IS the ledger
+   map wire (same shape the scalar read arm consumes via
+   row.input_wires); resolve the cell there. *)
+let map_cell_for_lookup ctx row =
+  match row.children with
+  | map_child :: _ -> (
+      match Hashtbl.find_opt ctx.expr_by_id map_child with
+      | Some child when child.kind = Some "reference" -> (
+          match child.input_wires with
+          | [ source ] -> map_cell_for_wire ctx source
+          | _ -> error ("exec-ir-bad-map-lookup", row.instr_id))
+      | _ -> error ("exec-ir-bad-map-lookup", row.instr_id))
+  | [] -> error ("exec-ir-bad-map-lookup", row.instr_id)
+
 (* Emit one expression row as an eval (or query-read) step.
    Dynamically resolved child wires (conditional arms) are rewritten
    through [stale_subst] only: staleness dups propagate, ledger dups keep
@@ -691,9 +710,20 @@ let emit_eval_row ctx ~stale_subst row =
                       | Some cell when Option.is_some cell.cell_desc.desc_key ->
                           (* E1: a map cell has no scalar read op — the
                              field Idx is folded into the consuming
-                             query-map-read step (ANALYSIS 2.1 C1 read).
-                             Bind the wire without a transcript query so
-                             the map cell's only touch is that step. *)
+                             query-map-read/query-map-insert step
+                             (ANALYSIS 2.1 C1 read). Bind the wire without
+                             a transcript query so the map cell's only
+                             touch is that step.
+                             F2 (M1 review) — executor-side meaning of this
+                             bind: the JS runner stores a NON-READABLE
+                             ledger-map cell reference in the env under
+                             [into] (SCHEMA §3.1 binds each wire exactly
+                             once); envGet rejects the reference wherever a
+                             value is required, so consuming a ledger-map
+                             wire anywhere but as the map operand of a
+                             query-map-read (its cell is carried by the
+                             step itself) fails closed instead of reading
+                             stale or leaking a transcript touch. *)
                           Ok
                             (`Assoc
                               [
@@ -975,11 +1005,17 @@ let emit_eval_row ctx ~stale_subst row =
           (* E1 item 5 (ANALYSIS 2.1 C1 read): dup; idx{path:[field]};
              idx{path:[key]}; popeq — one query-map-read step carrying the
              map cell and the key wire; the key rides the Idx path as the
-             disclosed gather-time value (M2 builds the op program). *)
-          match (row.map_wire, row.key_wire) with
-          | Some map_wire, Some key_wire -> (
-              let key_wire = subst_wire stale_subst key_wire in
-              match map_cell_for_wire ctx map_wire with
+             disclosed gather-time value (M2 builds the op program).
+             F1 (M1 review): the key MUST be the closure-prewritten input
+             wire — inputWireIds is [mapWire; keyWire] and emit_eval_closure
+             rewrites input_wires through the full closure subst (ledger dups
+             included), the same pre-rewritten convention every other
+             consuming arm reads; the raw payload key_wire with stale_subst
+             alone would miss a ledger-dup fresh wire recorded only in subst
+             and diverge from compactc's per-use-site re-query semantics. *)
+          match (row.map_wire, row.input_wires) with
+          | Some _map_wire, [ _map_input; key_wire ] -> (
+              match map_cell_for_lookup ctx row with
               | Result.Error problem -> Result.Error problem
               | Ok cell ->
                   Ok

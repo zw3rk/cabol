@@ -75,7 +75,8 @@ index; groups are pre-flattened to leaves by the backend):
  "initial": {"kind": "bytes", "hex": "00…00"}}
  "initial": {"kind": "map-initial"}}   (* map cell: empty-map constructor
   op marker — Lane M1/E1; the JS constructor replays push-key/push-newMap/ins
-  when it consumes it (Lane M2); until then map cells fail closed *)
+  (Lane M2a, landed 2026-10-04: map cells initialize like compactc's
+  constructor init op program) *)
 
 ```
 
@@ -130,12 +131,16 @@ evaluation is a single linear pass — no tree walking.
 `query-read` — ledger read (one `dup`/`idx`/`popeq` program + `fromValue`):
 ```json
 {"step": "query-read", "cell": 0, "descriptor": "d0", "into": "wire-0017"}
-`query-map-read` — map read (Lane M1/E1): one step carrying the map cell,
-its descriptor, and the KEY WIRE (the key rides the transcript `Idx` path
-as the disclosed gather-time value; op program built in Lane M2):
+`query-map-read` — map read (Lane M1/E1; op program built and
+executor-consumed since Lane M2a, 2026-10-04): one step carrying the map
+cell, its descriptor, and the KEY WIRE (the key rides the transcript `Idx`
+path as the disclosed gather-time value; the executor's op program is
+dup/idx-field/idx-key/popeq with compactc-exact parameters; absent keys
+fail closed exactly like compact-runtime: 'expected a cell, received null'):
 {"step": "query-map-read", "cell": 0, "descriptor": "d4", "keyWire": "wire-0009", "into": "wire-0017"}
-`query-map-insert` — map insert (Lane M1/E1): key/value wires + the wire
-row's mapWrite metadata; op program (idx pushPath/push/push/ins/ins) in M2:
+`query-map-insert` — map insert (Lane M1/E1; op program since Lane M2a):
+key/value wires + the wire row's mapWrite metadata; op program
+idx-pushPath/push/push/ins/ins-cached, then the local state mutation:
 {"step": "query-map-insert", "cell": 0, "descriptor": "d4", "keyWire": "wire-0009",
  "valueWire": "wire-0021", "mapWrite": {…}, "disclosure": true}
 ```
@@ -289,3 +294,11 @@ Body (abridged to step kinds with wires):
 Transcript order: input(wire-0001) → query-read(0) → witness →
 query-write(0,1,2) → return. This is exactly compactc's
 `_post_message_0` (index.js:274-327) as data.
+
+## §3.1 note (Lane M2a, F2 semantics)
+
+An `eval` step whose expr is a `reference` to a LEDGER-MAP wire binds a
+non-readable cell reference, not a value: the wire exists for wiring
+purposes (the field `Idx` folds into the consuming query-map-read /
+query-map-insert step), and the executor's envGet rejects it as a value —
+mirroring compactc, where map fields are never read as scalars.
