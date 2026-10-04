@@ -16406,13 +16406,21 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
     ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
     ?official_serializer_pin
     ~output_dir (base_ir : Midnight_ir.t) =
+  let timings = Phase_timings.from_env () in
+  let time phase body = Phase_timings.with_phase timings phase body in
+  time Compile_ir (fun () ->
   ensure_dir output_dir;
   let mode_diagnostics = backend_mode_diagnostics backend_mode in
   let ir =
     { base_ir with diagnostics = base_ir.diagnostics @ mode_diagnostics }
   in
-  let compact_source = Compact_gen.render ir in
-  let midnight_abi = midnight_abi ~backend_mode ir in
+  let compact_source =
+    time Compact (fun () -> Compact_gen.render ir)
+  in
+  let midnight_abi =
+    time Abi (fun () ->
+      midnight_abi ~backend_mode ir)
+  in
   let ir_file = Filename.concat output_dir "contract.midnight-ir.json" in
   let midnight_exec_file =
     Filename.concat output_dir "contract.midnight-exec.json"
@@ -16468,57 +16476,90 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
   let manifest_file =
     Filename.concat output_dir "contract.midnight-artifacts.json"
   in
-  let direct_zkir_plan = Direct_zkir_plan.render ir in
-  let direct_zkir_boundary = Direct_zkir_boundary.render ir in
-  let direct_zkir_draft = Direct_zkir_draft.render ir in
-  let direct_zkir_wire_program = Direct_zkir_wire_program.render ir in
-  let direct_zkir_encoder_input = Direct_zkir_encoder_input.render ir in
-  let direct_zkir_official_emitter = Direct_zkir_emit.render ir in
-  let direct_zkir_official_emitter_map = Direct_zkir_emit.render_map ir in
-  let direct_zkir_official_text =
-    Direct_zkir_emit.render_official_text ?official_serializer_pin ir
+  let direct_zkir_plan =
+    time Plan (fun () -> Direct_zkir_plan.render ir)
   in
-  let direct_zkir_raw_preview = Direct_zkir_raw_preview.render ir in
-  let direct_zkir_raw_encoder = Direct_zkir_raw_encoder.render ir in
-  let direct_zkir_raw_text = Direct_zkir_raw_text.render ir in
-  let direct_zkir_raw_artifact = Direct_zkir_raw_artifact.render ir in
-  let direct_zkir_plan_json = parse_artifact_json direct_zkir_plan in
-  let direct_zkir_boundary_json = parse_artifact_json direct_zkir_boundary in
-  let direct_zkir_draft_json = parse_artifact_json direct_zkir_draft in
+  let direct_zkir_boundary =
+    time Boundary (fun () -> Direct_zkir_boundary.render ir)
+  in
+  let direct_zkir_draft =
+    time Draft (fun () -> Direct_zkir_draft.render ir)
+  in
+  let direct_zkir_wire_program =
+    time Wire_program (fun () -> Direct_zkir_wire_program.render ir)
+  in
+  let direct_zkir_encoder_input =
+    time Encoder_input (fun () -> Direct_zkir_encoder_input.render ir)
+  in
+  let direct_zkir_official_emitter =
+    time Emitter (fun () -> Direct_zkir_emit.render ir)
+  in
+  let direct_zkir_official_emitter_map =
+    time Emitter_map (fun () -> Direct_zkir_emit.render_map ir)
+  in
+  let direct_zkir_official_text =
+    time Official_text (fun () ->
+      Direct_zkir_emit.render_official_text ?official_serializer_pin ir)
+  in
+  let direct_zkir_raw_preview =
+    time Raw_preview (fun () -> Direct_zkir_raw_preview.render ir)
+  in
+  let direct_zkir_raw_encoder =
+    time Raw_encoder (fun () -> Direct_zkir_raw_encoder.render ir)
+  in
+  let direct_zkir_raw_text =
+    time Raw_text (fun () -> Direct_zkir_raw_text.render ir)
+  in
+  let direct_zkir_raw_artifact =
+    time Raw_artifact (fun () -> Direct_zkir_raw_artifact.render ir)
+  in
+  let direct_zkir_plan_json =
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_plan)
+  in
+  let direct_zkir_boundary_json =
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_boundary)
+  in
+  let direct_zkir_draft_json =
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_draft)
+  in
   let direct_zkir_wire_program_json =
-    parse_artifact_json direct_zkir_wire_program
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_wire_program)
   in
   let direct_zkir_encoder_input_json =
-    parse_artifact_json direct_zkir_encoder_input
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_encoder_input)
   in
   let _direct_zkir_official_emitter_json =
-    parse_artifact_json direct_zkir_official_emitter
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_official_emitter)
   in
   let _direct_zkir_official_emitter_map_json =
-    parse_artifact_json direct_zkir_official_emitter_map
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_official_emitter_map)
   in
   let direct_zkir_official_text_json =
-    parse_artifact_json direct_zkir_official_text
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_official_text)
   in
   let direct_zkir_raw_preview_json =
-    parse_artifact_json direct_zkir_raw_preview
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_raw_preview)
   in
   let direct_zkir_raw_encoder_json =
-    parse_artifact_json direct_zkir_raw_encoder
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_raw_encoder)
   in
-  let direct_zkir_raw_text_json = parse_artifact_json direct_zkir_raw_text in
+  let direct_zkir_raw_text_json =
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_raw_text)
+  in
   let direct_zkir_raw_artifact_json =
-    parse_artifact_json direct_zkir_raw_artifact
+    time Artifact_parse (fun () -> parse_artifact_json direct_zkir_raw_artifact)
   in
   let direct_zkir_sidecar_files =
-    direct_zkir_sidecar_files_from_json
+    time Sidecars (fun () ->
+      direct_zkir_sidecar_files_from_json
       ~encoder_input_json:direct_zkir_encoder_input_json
       ~official_text_json:direct_zkir_official_text_json
       ~raw_preview_json:direct_zkir_raw_preview_json
       ~raw_encoder_json:direct_zkir_raw_encoder_json
       ~raw_text_json:direct_zkir_raw_text_json
-      ~raw_artifact_json:direct_zkir_raw_artifact_json
+      ~raw_artifact_json:direct_zkir_raw_artifact_json)
   in
+  time Initial_writes (fun () ->
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson ir));
   write_file midnight_exec_file (Exec_ir_emit.render ir);
   write_file midnight_abi_file midnight_abi;
@@ -16571,18 +16612,19 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
          write_file (Filename.concat output_dir path) content);
   direct_zkir_sidecar_files.raw_artifact_map_files
   |> List.iter (fun (_circuit, path, content) ->
-         write_file (Filename.concat output_dir path) content);
+         write_file (Filename.concat output_dir path) content));
   let proof_circuits = proof_circuits ir in
   let contract_info_names = contract_info_expected_names ir in
   let toolchain =
-    match backend_mode with
+    time Toolchain (fun () ->
+      match backend_mode with
     | Official_direct_zkir -> official_direct_toolchain_report
     | Experimental_direct_handoff -> experimental_handoff_toolchain_report
     | Compact_managed_zkir ->
         if not invoke_toolchain then not_requested_report
         else if diagnostics_have_errors ir.diagnostics then skipped_for_ir_errors_report
         else run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
-            ~proof_circuits ~contract_info_names
+            ~proof_circuits ~contract_info_names)
   in
   let initial_diagnostics =
     ir.diagnostics
@@ -16595,6 +16637,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
     (diagnostics_json ~contract_name:ir.Midnight_ir.contract_name
        ~backend_mode initial_diagnostics);
   let render_direct_zkir_comparison toolchain =
+    time Comparison (fun () ->
     Direct_zkir_comparison.to_yojson_from_artifacts
       ~source_plan:"contract.direct-zkir-plan.json"
       ~source_boundary:"contract.direct-zkir-boundary.json"
@@ -16623,7 +16666,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
       ~raw_artifact_files:direct_zkir_sidecar_files.raw_artifact_files
       ~raw_artifact_map_files:direct_zkir_sidecar_files.raw_artifact_map_files
       ()
-    |> Midnight_ir.pp_json
+    |> Midnight_ir.pp_json)
   in
   let direct_zkir_rendered_artifacts_with_comparison comparison =
     {
@@ -16677,21 +16720,24 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
       ~midnight_abi:midnight_abi_sidecar_json official_text_for_validation
   in
   let official_serializer_external_validation =
-    official_serializer_external_validation_json
+    time Serializer_validation (fun () ->
+      official_serializer_external_validation_json
       ~requested_official:(backend_mode = Official_direct_zkir)
       ~output_dir ~official_serializer_tool_config
       ~candidate_input_report:serializer_candidate_input_report
-      official_text_for_validation
+      official_text_for_validation)
   in
   let official_serializer_promotion =
-    official_serializer_promote_validated_ir_source
+    time Serializer_promotion (fun () ->
+      official_serializer_promote_validated_ir_source
       ~requested_official:(backend_mode = Official_direct_zkir)
       ~output_dir
       ~external_validation:official_serializer_external_validation
-      official_text_for_validation
+      official_text_for_validation)
   in
   let official_proof_tool_lifecycle =
-    if
+    time Proof_lifecycle (fun () ->
+      if
       Option.is_some official_proof_tool_config.fake_lifecycle
       || not official_serializer_promotion.promotion_succeeded
     then None
@@ -16701,25 +16747,27 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
            ~requested_official:(backend_mode = Official_direct_zkir)
            ~output_dir ~official_proof_tool_config
            ~official_serializer_promotion
-           ~proof_circuits official_text_for_validation)
+           ~proof_circuits official_text_for_validation))
   in
   let official_proof_runner_preflight_config =
     { official_proof_runner_config with runner_replay_input_path = None }
   in
   let official_proof_runner_preflight_contract =
-    official_proof_runner_contract_result
+    time Proof_preflight (fun () ->
+      official_proof_runner_contract_result
       ~requested_official:(backend_mode = Official_direct_zkir)
       ~output_dir
       ~official_proof_runner_config:official_proof_runner_preflight_config
       ~official_proof_tool_lifecycle
       ~midnight_abi:midnight_abi_sidecar_json
-      ()
+      ())
   in
   let replay_input_requested =
     Option.is_some official_proof_runner_config.runner_replay_input_path
   in
   (if replay_input_requested then
      let provisional_proof_artifact_index_text =
+       time Proof_index_provisional (fun () ->
        proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
          ~official_proof_tool_config ~official_serializer_tool_config
          ~official_serializer_pin ~official_serializer_external_validation
@@ -16730,12 +16778,13 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
          ~direct_zkir_rendered_artifacts:
            (direct_zkir_rendered_artifacts_with_comparison
               (render_direct_zkir_comparison toolchain))
-         ~direct_zkir_sidecar_files
+         ~direct_zkir_sidecar_files)
      in
      write_file proof_artifacts_file provisional_proof_artifact_index_text
    else ());
   let official_proof_runner_contract =
-    if replay_input_requested then
+    time Proof_replay (fun () ->
+      if replay_input_requested then
       official_proof_runner_contract_result
         ~proof_artifacts_file
         ?preflight_version_probe_result:
@@ -16747,11 +16796,12 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
         ~official_proof_tool_lifecycle
         ~midnight_abi:midnight_abi_sidecar_json
         ()
-    else official_proof_runner_preflight_contract
+    else official_proof_runner_preflight_contract)
   in
   let official_proof_runner_digest_binding_status =
-    official_proof_runner_digest_binding ~output_dir
-      official_proof_runner_contract.proof_runner_json
+    time Digest_binding (fun () ->
+      official_proof_runner_digest_binding ~output_dir
+      official_proof_runner_contract.proof_runner_json)
   in
   let official_direct_success =
     let proof_tool_succeeded =
@@ -16788,6 +16838,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
     | None -> []
     | Some d -> [ d ]
   in
+  time Final_writes (fun () ->
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson final_ir));
   write_file diagnostics_file
     (diagnostics_json ~contract_name:final_ir.Midnight_ir.contract_name
@@ -16808,40 +16859,45 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
      in
      write_file proof_runner_replay_artifact_file
        official_proof_runner_replay_artifact_text
-   else remove_file_if_exists proof_runner_replay_artifact_file);
+   else remove_file_if_exists proof_runner_replay_artifact_file));
   let direct_zkir_comparison =
     render_direct_zkir_comparison final_toolchain
   in
-  write_file direct_zkir_comparison_file direct_zkir_comparison;
+  time Comparison_write (fun () ->
+    write_file direct_zkir_comparison_file direct_zkir_comparison);
   let direct_zkir_rendered_artifacts =
     direct_zkir_rendered_artifacts_with_comparison direct_zkir_comparison
   in
   let artifact_manifest =
-    artifact_manifest ~ir:final_ir ~output_dir ~toolchain:final_toolchain
+    time Manifest (fun () ->
+      artifact_manifest ~ir:final_ir ~output_dir ~toolchain:final_toolchain
       ~backend_mode
       ~official_proof_tool_config ~official_serializer_tool_config
       ~official_serializer_external_validation ~official_serializer_promotion
       ~official_proof_tool_lifecycle ~official_proof_runner_contract
       ~official_direct_success
-      ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
+      ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics)
   in
   let proof_artifact_index_text =
-    proof_artifact_index ~ir:final_ir ~output_dir ~toolchain:final_toolchain
+    time Proof_index (fun () ->
+      proof_artifact_index ~ir:final_ir ~output_dir ~toolchain:final_toolchain
       ~backend_mode
       ~official_proof_tool_config ~official_serializer_tool_config
       ~official_serializer_pin ~official_serializer_external_validation
       ~official_serializer_promotion ~official_proof_tool_lifecycle
       ~official_proof_runner_contract
       ~official_direct_success
-      ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files
+      ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files)
   in
+  time Manifest_writes (fun () ->
   write_file proof_artifacts_file proof_artifact_index_text;
-  write_file manifest_file artifact_manifest;
+  write_file manifest_file artifact_manifest);
   (* Lane X item 3: midnight-js consumable package (contract/index.js +
      zkir/ + keys/ + compiler/contract-info.json). Availability reflects
      what this compile actually produced; missing sources yield
      available:false rows, never a crash. *)
-  (let promoted_set = official_serializer_promotion.promotion_promoted_paths in
+  time Package_prepare (fun () ->
+   let promoted_set = official_serializer_promotion.promotion_promoted_paths in
    let generated_set, trusted_set =
      match official_proof_tool_lifecycle with
      | None -> ([], [])
@@ -16913,8 +16969,8 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
      ~contract_name:final_ir.Midnight_ir.contract_name
      ~backend_mode:(backend_mode_name backend_mode)
      ~ir_minor:(Direct_zkir_emit.ir_minor_version_from_env ())
-     ~exec_ir_text:(Exec_ir_emit.render ir) ~circuits:package_circuits);
-  { ir = final_ir; compact_source; diagnostics; artifact_manifest; output_dir }
+     ~exec_ir_text:(time Exec_ir (fun () -> Exec_ir_emit.render ir)) ~circuits:package_circuits);
+  { ir = final_ir; compact_source; diagnostics; artifact_manifest; output_dir })
 
 let compile_to_directory ?(invoke_toolchain = true)
     ?(backend_mode = default_backend_mode) ?compact_tool ?compactc_tool
@@ -16924,8 +16980,13 @@ let compile_to_directory ?(invoke_toolchain = true)
     ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
     ?official_serializer_pin
     ~output_dir program =
-  let frontend_diagnostics = frontend_validation_diagnostics program in
-  let lowered_ir = Midnight_ir.lower_program program in
+  let timings = Phase_timings.from_env () in
+  let time phase body = Phase_timings.with_phase timings phase body in
+  time Compile (fun () ->
+  let frontend_diagnostics =
+    time Frontend_validation (fun () -> frontend_validation_diagnostics program)
+  in
+  let lowered_ir = time Lower (fun () -> Midnight_ir.lower_program program) in
   let base_ir =
     { lowered_ir with
       diagnostics = frontend_diagnostics @ lowered_ir.diagnostics
@@ -16934,7 +16995,7 @@ let compile_to_directory ?(invoke_toolchain = true)
   compile_ir_to_directory ~invoke_toolchain ~backend_mode ?compact_tool
     ?compactc_tool ?managed_reference_root ~official_proof_tool_config
     ~official_proof_runner_config ~official_serializer_tool_config
-    ?official_serializer_pin ~output_dir base_ir
+    ?official_serializer_pin ~output_dir base_ir)
 
 let has_errors result =
   diagnostics_have_errors result.diagnostics

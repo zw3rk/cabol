@@ -3,6 +3,7 @@
  (public_name cabol.midnight)
  (libraries cabol.common cabol.parser cabol.validation yojson unix zarith digestif)
  (modules
+  phase_timings
   midnight_ir
   compact_gen
   official_external_contract
