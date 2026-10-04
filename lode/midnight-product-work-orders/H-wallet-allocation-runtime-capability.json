@@ -1,0 +1,45 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-runtime-capability",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "freshContext": true
+  },
+  "base": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-runtime-capability-20261004",
+  "branch": "midnight/wallet-allocation-runtime-capability-20261004",
+  "acl": [
+    "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs",
+    "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-result.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "scripts/test/midnight_wallet_allocation_metrics.mjs",
+    "test/midnight_product/metrics/allocation-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock-result.json"
+  ],
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "additionalControllerReadAllowlist": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-mock-red-green-qualification.json"
+  ],
+  "scope": "Author bounded offline PUBLIC SYNTHETIC exact-Node native inspector capability checks only. No production helper/live adapter or SDK/location registry integration. Prior mock independent gate still pending; NO execution until mockACCEPT and separate controller grant.",
+  "runtimeNode": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+  "publicPrimaryReferenceAllowance": "Immutable official Node/V8 source/docs for inspector API only if needed; no wallet/indexer/prover requests. Installed Node executable symlink metadata allowed, not SDK/source/wrapper content or execution before grant.",
+  "requirements": [
+    "NEW test directory must stay outside metrics/*.test.mjs wildcard so default puremock aggregates do not silently start a native profiler. Do not edit Make, existing tests, helper or publicschemas.",
+    "Use native node:inspector Session only in explicit capability test. Check real enable/startSampling/stopSampling/disable callback shape and existing reducer compatibility with returned live profile; fixed512KiBmean and includeCollectedMajor/minor flagsfalse. No explicit forcedGC/exposegc flags, retries, profiler dumps or timing fabrication. Explain possible implicit collectionGC and unknownproviderloss; API response alone does not prove flag semantics or allocationcoverage.",
+    "Use only bounded known PUBLIC synthetic allocations, <=32MiB intentionally retained fixture data, noSDK/modules/wallet/profiles/seed/state/cache/credentials/nativewalletstderr/rawcaptures. Hold fixture references through collection; release rawprofile/fixture/reducer references immediately. Do not export/read/hash rawprofile, metadata or errors. Only fixed numeric/boolean/null aggregate/error fields; no assert involving rawobject that can dump metadata.",
+    "Meaningful successful session/reduction/control plus invalid-method or closed-session negative callback test; proper bounded finally disable/disconnect, no late publication. Establish API support and compatible numeric schema only; statistical zero samples is an explicit inconclusive observation rather than fabricated success or a reason to retry. No claims about weightsite coverage, flag recognition, implicitGC count, hardV8memorycap, lifecycle20s qualification, SDK/sourcepins, integration/live/privacy/overhead/rootcause/readiness.",
+    "Keep initial testsmall and readable, no duplicate helper/runtime production implementation. Record expected exact Node/publicversion identity separately from design24.0.0 reference; actual version still pending executor, do not infer from reference. One new testtarget command proposal with externallybounded60+10and serialNode runner; test-only heapcap128MiB maybound child if appropriate, never change product/walletheap.",
+    "Commit before tests. NO Node/import/profiler/code execution/build before controller grant AFTER mock independentACCEPT. Request exactpin/command. Fresh independent nonauthor review required before integration/execution as specified by controller. Preserve priorpartials, no push."
+  ],
+  "restrictions": [
+    "Only two NEW files. No production/SDK/Make/Nix/defaultentrypoint/fixture/golden/existingassertion changes. No private/SDK source reads or live operations. No model fallback/nested agents/unrelatedsignals/push."
+  ]
+}
