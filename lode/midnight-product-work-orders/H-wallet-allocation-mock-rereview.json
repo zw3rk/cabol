@@ -26,7 +26,9 @@
   "additionalControllerReadAllowlist": [
     "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-1.json",
     "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
-    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json"
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json",
+    "scripts/test/midnight_product_acceptance.py",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-mock-red-green-qualification.json"
   ],
   "requirements": [
     "Fresh independent AM-1 correction review relative original b078da3e0410cf724746938428943802f67125ff + result8a54. Read first independent review exact116afa3c. Sticky observer error must survive successful reducer and final projection; failed cancellation retains ownership and uncertainty, bounded/idempotent cleanup and harmless late callbacks.",
@@ -38,5 +40,6 @@
   "restrictions": [
     "No tests/builds before explicit serial grant. Fresh5min<40 immediately before granted process; exactpin/cleantracked preflight, isolated public env, bounded owned group and terminal absence evidence.",
     "No source/test/Make/Nix/fixture edits, existing assertion correction, threshold/deadline changes, private reads, unrelated process signals, nested agents, model fallback, push."
-  ]
+  ],
+  "gateGrant": "After controller RED/GREEN terminal, one independent60+5 Node new-file gate now granted. ExactreviewHEAD88e882934, source/tests match7d9. Fresh5min<40 before process/log, scrubbed public env, controller wait<=80s, accepted owned-group cleanup guard and terminal absence. If capacityfails, no process and finish pending."
 }

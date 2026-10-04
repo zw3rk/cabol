@@ -1,0 +1,29 @@
+{"sourceHead": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff", "fiveMinuteLoad": 37.81884765625, "argv": ["/usr/bin/env", "-i", "PATH=/Users/angerman/.codex/tmp/arg0/codex-arg0Pi4YjW:/nix/store/lw5h7x6kxqdx6m8wnsqjjzj6fd1i9x2j-ripgrep-15.2.0/bin:/nix/store/cvhbqa01i5yy7xmmpqp1hbnvq7kpvgsx-clang-wrapper-19.1.7/bin:/nix/store/5hgabdyqh22l57cb3qgx10lcc40d5n9p-clang-19.1.7/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/k8q0n8py04l07glgsfmvqqyqazxf04mb-cctools-binutils-darwin-wrapper-1010.6/bin:/nix/store/idmz24ps83r9mz2hkxdqwv6y4v2v7x28-cctools-binutils-darwin-1010.6/bin:/nix/store/9y6b0s0z24zvc9mh4khzvk2f83n1ywjw-xcbuild-0.1.1-unstable-2019-11-20-xcrun/bin:/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin:/nix/store/gw6k0vr41mf7razqqirg4npyh0hndsp8-opam-2.3.0/bin:/nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/bin:/nix/store/gccaaagqw6kxns6jphxmp3arngl6vbcr-ocaml5.3.0-findlib-1.9.8/bin:/nix/store/i8nhxnw0z1ddgq9371hawyyd1qb6swha-ocaml5.3.0-merlin-5.4.1-503/bin:/nix/store/cniw9p59r35asr1ndd9f28mfjwghglzx-ocaml5.3.0-ocp-indent-1.8.2/bin:/nix/store/70w55ay09y10a0202mcbynfammzhjma6-ocaml5.3.0-utop-2.15.0/bin:/nix/store/8apz7m6m70i51js4pwrb06i9hdcjc9ms-ocaml5.3.0-lambda-term-3.3.2/bin:/nix/store/jmp4hf5fb9ycs2r8qcakp8z2bmdgck7g-ocaml5.3.0-uutf-1.0.4/bin:/nix/store/jymlzzdvqfb9klz4gw8ysd985h25wrpz-ocaml5.3.0-uuseg-16.0.0/bin:/nix/store/0ihrnx5gn7fvih636ynmc0ybnwrafgis-ocaml5.3.0-menhir-20240715/bin:/nix/store/pqxd2iwxc514nxbgal6pmbl4fx6845ly-ocaml5.3.0-yojson-2.2.2/bin:/nix/store/wlilyyz86yaff9n211w7caw1swxvbf6r-ocaml5.3.0-octavius-1.2.2/bin:/nix/store/2wj6ag35y9zwl0ci9kw7lnadlhmpg09b-pluc-0.1.0/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/nix/store/csjjw37irpwbs3am2nz75kxbz3kdjd28-elan-4.1.1/bin:/nix/store/myf5sd7gmg2gysml71dgqva32nqrijik-cvc5-1.2.1/bin:/nix/store/0zi7hwqgyplqa2acwrwpy3hlbrz1jgly-z3-4.16.0/bin:/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin:/nix/store/ix6pcww9rrdy8k0cxi8fqafk646rv21n-rlwrap-0.46.1/bin:/nix/store/d1gmg1f62rw55g30w75p84hcx0pf9j7y-entr-5.7/bin:/nix/store/5v1yqacl2lhgbrzgvbmnxbxah9pdyp2s-jq-1.7.1-bin/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/fhza62gkyw0mp1h2zls6pl1832zjjf26-libiconv-109/bin:/nix/store/9gfvy5dd2kp4xf7m3k5gm79dx1mja2lj-findutils-4.10.0/bin:/nix/store/wkgmvs8kl4a0xkr1a1cs9m3hkn07zh5f-diffutils-3.12/bin:/nix/store/3p81h24g11jfcdd7ifql71lr5mjag102-gnused-4.9/bin:/nix/store/6rdq4hg48bmqy7d8da38niai5ngg1x1s-gnugrep-3.11/bin:/nix/store/ip1m0zq8r95z6wbhk6l0k32anw8h4kc7-gawk-5.3.2/bin:/nix/store/0pfs35y6gzcd3bxiybl7vih5yfyv8bcl-gnutar-1.35/bin:/nix/store/29p1y63i1dxqspyrfima6s5ay6525zlf-gzip-1.14/bin:/nix/store/7dvq6aba13kqkvj7ay850s4q806p33vw-bzip2-1.0.8-bin/bin:/nix/store/8ivrpmp3arvxbr6imdwm2d28q9cjsqvi-bash-5.2p37/bin:/nix/store/n1i5qvy1jcblq3s1ilnmc83yqcl0l8vk-patch-2.7.6/bin:/nix/store/rmn4csq2fk0scys2d0v6hgkd3yv5fkxj-xz-5.8.1-bin/bin:/nix/store/bpibjj5f5z5p73afivj0ljzbpdgnjbi0-file-5.46/bin:/Users/angerman/Projects/zw3rk/cabol/.direnv/bin:/Users/angerman/.nix-profile/bin:/etc/profiles/per-user/angerman/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/Ghostty.app/Contents/MacOS", "timeout", "--kill-after=5s", "60", "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node", "--test", "--test-concurrency=1", "test/midnight_product/metrics/allocation-metrics.test.mjs"], "startedUtc": "2026-10-04T03:33:50.294931+00:00"}
+✔ default off has zero injected effects, including clocks, sink and session (0.957208ms)
+✔ exact leaf classification counts all eight categories once; raw metadata never leaves (1.460166ms)
+✔ unverified pins, root/native locations and exact URL lookalikes remain unknown (1.89175ms)
+✔ malformed profile pairs reject without forged zero totals or diagnostics (3.345584ms)
+✔ admission limits invalidate, never truncate or claim a provider memory cap (23.5575ms)
+✔ registered coverage qualifies only the sampled live-JS question; GC ordinal gaps are valid (1.743458ms)
+✔ strict threshold, unknown upper bound and full denominator (3.843417ms)
+✔ missing, short, skewed, unknown, malformed and dropped profile coverage fails closed (7.988666ms)
+✔ four-stream scalar seam requires clock join, endpoints, gaps, stable epochs and lane progress (6.4175ms)
+✔ late whole-run OOM and every disturbance invalidate a surviving early aggregate (1.045084ms)
+✔ owned lifecycle has two fixed window timers, one profile, fixed rows and idempotent cleanup (3.034709ms)
+✔ observer faults are bounded, numeric, isolated from application return/error identity (8.5035ms)
+✔ early settlement and late raw callbacks cannot restart or republish the observer (0.371ms)
+✔ clock failures/backward jumps and late scheduling never shift or retry the window (1.3565ms)
+✔ setup latency consumes the fixed origin window instead of shifting it (0.530667ms)
+✔ successful watchdog cancellation remains a qualified, bounded control (0.94825ms)
+✔ enable cancellation fault survives successful reduction and later cleanup (1.188792ms)
+✔ startSampling cancellation fault survives successful reduction and later cleanup (1.119917ms)
+✔ stopSampling cancellation fault survives successful reduction and later cleanup (0.739208ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 182.408084
+{"phase": "terminal", "mode": "green", "fixedHelperRestored": true, "sourceHead": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff", "exitCode": 0, "controllerFailure": false, "ownedPid": 28402, "ownedPgid": 28402, "ownedGroupAbsent": true, "elapsedSeconds": 0.273}
