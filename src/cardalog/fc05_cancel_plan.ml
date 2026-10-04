@@ -235,14 +235,16 @@ let proof_shape ~rule_span ~fact_span (signer_goal : Planner.scheduled_goal)
       goal_span = signer_goal.goal.span; predicate = "tx_signatory";
       row_id = signer_id; proof = Reference_types.External_signatory
         { row_id = signer_id; fixture_index = Z.one };
-      count_observation = None; comparison_observation = None }
+      count_observation = None; comparison_observation = None;
+      arithmetic_observation = None }
   in
   let expected_fact =
     { Reference_types.scheduled_index = 1; source_index = 0;
       goal_span = custodian_goal.goal.span; predicate = "custodian";
       row_id = fact_id; proof = Reference_types.Source_fact
         { predicate = "custodian"; row_id = fact_id; span = fact_span };
-      count_observation = None; comparison_observation = None }
+      count_observation = None; comparison_observation = None;
+      arithmetic_observation = None }
   in
   match row.proof with
   | Reference_types.Rule_application { predicate; rule_span = actual; goals } ->

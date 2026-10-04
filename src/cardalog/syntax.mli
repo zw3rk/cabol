@@ -77,11 +77,27 @@ type comparison = {
   right : term located;
 }
 
+(** M-L (gap-closure 2026-10-03): the reserved integer arithmetic evaluation
+    builtins. [Mul] is [mul(Left, Right, Result)]; [Div] truncates toward
+    zero (UPLC [divideInteger] semantics); [Mod] is the remainder of that
+    truncating division — the sign follows the dividend (UPLC
+    [remainderInteger] semantics), so [(A div B)*B + (A mod B) = A] always
+    holds. *)
+type arithmetic_operator = Mul | Div | Mod
+
+type arithmetic = {
+  left : term located;
+  operator : arithmetic_operator located;
+  right : term located;
+  result : term located;
+}
+
 type goal = {
   negated : bool;
   atom : atom located;
   aggregate : aggregate located option;
   comparison : comparison located option;
+  arithmetic : arithmetic located option;
 }
 
 type predicate_decl = {
@@ -116,6 +132,7 @@ val parse_string : ?filename:string -> string -> (program, parse_error) result
 val pretty : program -> string
 val string_of_term : term located -> string
 val string_of_comparison_operator : comparison_operator -> string
+val string_of_arithmetic_operator : arithmetic_operator -> string
 val string_of_position : position -> string
 val string_of_span : span -> string
 val format_error : parse_error -> string

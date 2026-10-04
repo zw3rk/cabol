@@ -500,6 +500,57 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
              Ok ()
          | Ok (), Ok (), Ok () ->
              bad expression.span "OUTPUT_PAID_ANY_ASSET type is inconsistent")
+    | Basic_core.Continuation_datum_int_at_least { party; bound; _ }
+    | Basic_core.Continuation_datum_bytes_equal { party; own = bound; _ } ->
+        (match check party, check bound with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (), Ok ()
+           when typ_equal party.typ Basic_core.PaymentKeyHash
+                && (typ_equal bound.typ Basic_core.Integer
+                   || typ_equal bound.typ Basic_core.PosixTime
+                   || typ_equal bound.typ Basic_core.PaymentKeyHash
+                   || typ_equal bound.typ Basic_core.TxId
+                   || typ_equal bound.typ Basic_core.ByteString)
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok () ->
+             bad expression.span
+               "CONTINUATION_DATUM operand type is inconsistent")
+| Basic_core.Own_script_credential_eq { credential } ->
+        (match check credential with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal credential.typ Basic_core.Credential
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok () ->
+             bad expression.span
+               "OWN_SCRIPT_CREDENTIAL_EQ type is inconsistent")
+    | Basic_core.Outputs_pay_asset_at_least_own_script { policy; name; bound }
+      ->
+        (match check policy, check name, check bound with
+         | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+             Error error
+         | Ok (), Ok (), Ok ()
+           when typ_equal policy.typ Basic_core.ByteString
+                && typ_equal name.typ Basic_core.ByteString
+                && typ_equal bound.typ Basic_core.Integer
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok (), Ok () ->
+             bad expression.span
+               "OUTPUTS_PAY_ASSET_AT_LEAST_TO_OWN_SCRIPT type is inconsistent")
+    | Basic_core.Output_paid_any_asset_own_script { policy; name } ->
+        (match check policy, check name with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (), Ok ()
+           when typ_equal policy.typ Basic_core.ByteString
+                && typ_equal name.typ Basic_core.ByteString
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok () ->
+             bad expression.span
+               "OUTPUT_PAID_ANY_ASSET_TO_OWN_SCRIPT type is inconsistent")
     | Basic_core.Field_projection (receiver, field) ->
         (match check receiver, receiver.typ with
         | Error error, _ -> Error error

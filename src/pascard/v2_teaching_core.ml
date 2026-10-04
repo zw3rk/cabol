@@ -180,12 +180,30 @@ let leg_of_predicate = function
   | P.V2_signed_by { signer = P.Bytes_lit (s, _); _ } -> Ok (Signer s)
   | P.V2_signed_by { signer = P.Bytes_datum field; _ } ->
       Ok (Signer_datum field)
+  (* R-P (2026-10-03): typed Constr redeemer reads lower on the canonical
+     case route only; the teaching route refuses them, located at the read. *)
+  | P.V2_signed_by { signer = P.Bytes_redeemer_field { index_span; _ }; _ } ->
+      Error (Unsupported index_span)
+  (* I-P (2026-10-03): own-credential reads are Value_predicates-route
+     operands; the teaching route refuses them, located at the read. *)
+  | P.V2_signed_by { signer = P.Bytes_own_hash read_span; _ } ->
+      Error (Unsupported read_span)
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_redeemer_field { index_span; _ }; _ }
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_redeemer_tag index_span; _ } ->
+      Error (Unsupported index_span)
   | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
       if not (Z.fits_int deadline) then
         Error (Message "deadline is outside the finite backend integer range")
       else Ok (Validity (Z.to_int deadline))
   | P.V2_validity_starts_at_or_after { deadline = P.Int_datum field; _ } ->
       Ok (Validity_datum field)
+  (* M-P (gap-closure 2026-10-03): dynamic arithmetic lowers only on the
+     Value_predicates route; Canonical_v2's pre-pass refuses it before the
+     teaching route sees it — this arm is located totality. *)
+  | P.V2_validity_starts_at_or_after { deadline = P.Int_arith { span; _ }; _ } ->
+      Error (Unsupported span)
   | P.V2_validity_datum_deadline _ -> Ok (Validity_datum "deadline")
   | P.V2_validity_starts_after { span; _ } -> Error (Unsupported span)
   | P.V2_value_paid_to_at_least
@@ -206,9 +224,35 @@ let leg_of_predicate = function
       | Some _ -> Ok (Redeemer_sha256 digest))
   | P.V2_redeemer_sha256 { digest = P.Bytes_datum _; span; _ } ->
       Error (Unsupported span)
+  | P.V2_redeemer_sha256
+      { digest = P.Bytes_redeemer_field { index_span; _ }; _ } ->
+      Error (Unsupported index_span)
+  (* I-P (2026-10-03): the own credential is not a digest — the teaching
+     route refuses the read, located at the read. *)
+  | P.V2_redeemer_sha256 { digest = P.Bytes_own_hash read_span; _ } ->
+      Error (Unsupported read_span)
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least { span; _ } -> Error (Unsupported span)
+  (* VP lane (gap-closure 2026-10-03): value/token predicates never reach
+     the teaching route — [Canonical_v2] routes them to [Value_predicates]
+     first. This arm keeps the match total with a located refusal. *)
+  | ( P.V2_output_pays_asset_at_least { span; _ }
+    | P.V2_asset_paid_to_at_least { span; _ }
+    | P.V2_output_pays_lovelace_at_least { span; _ }
+    | P.V2_mints_asset_at_least { span; _ }
+    | P.V2_spends_asset_at_least { span; _ } ) ->
+      Error (Unsupported span)
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality rides the
+     Value_predicates route too; kept total with the same refusal shape. *)
+  | P.V2_own_hash_is { span; _ } -> Error (Unsupported span)
+  (* T-P lane (gap-closure 2026-10-03): validity upper-bound fences never
+     reach the teaching route — [Canonical_v2] routes them to
+     [Validity_upper] first. This arm keeps the match total with a located
+     refusal. *)
+  | ( P.V2_validity_ends_before { span; _ }
+    | P.V2_validity_ends_at_or_before { span; _ } ) ->
+      Error (Unsupported span)
 
 let extract_legs (body : P.v2_statement list) :
     (located_leg list, extract_error) result =

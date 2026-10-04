@@ -533,3 +533,221 @@ unit told two policy stories (pilot-t17 §4b, thread (b)).
    header stating it is an instantiation placeholder, not a source value.
    DON'T: invent a key hash, or leave the parameter an undeclared free
    identifier (PAS-08 DON'T).
+
+
+---
+
+## Gap-closure W1 stage additions (2026-10-03)
+
+Applied verbatim from lane VP's REGISTER PROPOSAL (review-ACCEPTed;
+full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/VP-REPORT.md`).
+
+Verbatim-ready amendment for
+`lode/language-family/corpus-translation-2026-09-17/sections/pascard.md`.
+PAS-15(12) is amended; a new positive rule is inserted after PAS-14.
+
+---
+
+### PAS-15(12) (amended — was "Value operations (`covers`, `Value.Zero`, `Value.Singleton`) — does not exist")
+
+12. `Value` *constructor/comparison expressions* (`covers`, `Value.Zero`,
+    `Value.Singleton`, `Context.Tx.Mint = Expected` value arithmetic)
+    (dossier §9.1, §11.1) — still never written; the sanctioned value
+    surface is the predicate family of PAS-22, not value expressions.
+
+### PAS-22 — Value/token predicates (sanctioned forms, exact spellings)
+
+**DO** — state asset quantities as `require` guards in the evidenced
+`Context.Tx.<Name>(…)` family, one per line (PAS-07), operands a datum
+field (`Datum.x`) or a literal (hex in quotes for byte operands, `Integer`
+for quantities — PAS-14); `>=` bounds only (PAS-15(11)):
+
+```pascard
+  require Context.Tx.OutputPaysAssetAtLeast(Datum.buyer, "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00", "544f4b454e", Datum.one_token);
+  require Context.Tx.AssetPaidToAtLeast(Datum.buyer, policy_id, token_name, Datum.price);
+  require Context.Tx.OutputPaysLovelaceAtLeast(Datum.buyer, 2000000);
+  require Context.Tx.MintsAssetAtLeast(policy_id, token_name, 1);
+  require Context.Tx.SpendsAssetAtLeast(policy_id, token_name, Datum.reserve);
+```
+
+Semantics (fixed; do not re-negotiate per artifact): `OutputPaysAssetAtLeast`
+= some single output paid to the party carries ≥ n; `AssetPaidToAtLeast` =
+sum over DISTINCT outputs paid to the party (serialized-identical outputs
+count once); `OutputPaysLovelaceAtLeast` = lovelace-only existence twin
+(Ada is ("", "")); `MintsAssetAtLeast` = the TxInfo mint field;
+`SpendsAssetAtLeast` = across spent inputs. Party matches a PubKey or
+Script credential by raw bytes. Absent asset = 0; malformed ledger shapes
+fail closed; duplicate matching map entries reject (either map level).
+The guards are Spending-only: a program declaring another purpose refuses
+(PASC-P5-E013).
+
+**DON'T** — no value expressions or arithmetic (`Value.Singleton(…) + …`,
+`mint = expected`, PAS-15(12)); no other comparison direction (`<`, `=`,
+`<=` — split or restate the datum instead); no invented names
+(`ValuePaidToAsset`, `TokenPresent`, `HasToken(…)`); no unquoted
+hex-shaped identifiers as cs/tn (`MintsAssetAtLeast(c0ffee…, 544f…, 1)`
+refuses — quote them); no loops or manual output scans to reimplement the
+walks (PAS-15(6)); and do not place the guards inside `case` arms — value
+predicates are flat-body guards (PAS-07); a program that also needs a
+legacy predicate leg records the composition as a capability gap
+(PAS-15) until the routes compose.
+
+---
+
+## 8. integration (V-P x R-P)
+
+Merge of the sibling redeemer-fields lane into this branch, and the
+type-level fallout it has in the V-P lowering.
+
+**Merge.** `git merge --no-ff family/rp-gap01` →
+`33af458dda9eedf286c2baa9728e7ca2d566e03a` ("Merge branch
+'family/rp-gap01' into family/vp-gap01"). Clean text merge (ort strategy),
+no conflicts — R-P's diff touches pascard files additively
+(`pascore.{ml,mli}`, `surface_*`, `canonical_v2.ml`, `v2_teaching*.ml`,
+`src/backend/residual_sc_fragment.{ml,mli}`, its lane test and reviews).
+
+**What R-P added.** `Bytes_redeemer_field {index; index_span}` on
+`P.bytes_operand`; `Int_redeemer_field {index; index_span}` and
+`Int_redeemer_tag span` on `P.int_operand` (`src/pascard/pascore.ml`,
+`src/pascard/pascore.mli`). The V-P operand matches in
+`src/pascard/value_predicates.ml` did not cover the new variants.
+
+**Sites fixed (6; the controller-merge count was 3 — this worktree
+surfaced 6 via warning 8, all in `src/pascard/value_predicates.ml`):**
+
+1. `value_predicates.ml:433` — `bytes_operand_term`: `Bytes_redeemer_field`
+   arm → `Error (unsupported_redeemer ~field:(Some index))`.
+2. `value_predicates.ml:450-452` — `int_operand_term`:
+   `Int_redeemer_field` and `Int_redeemer_tag` arms, same channel.
+3. `value_predicates.ml:1147` — `datum_needs.bytes_op`:
+   `Bytes_redeemer_field _ -> ()`. This collector is unit-returning (it
+   only accumulates datum-decode slots); a redeemer read consumes no datum
+   slot, so `()` is the only type-correct arm — the refusal itself is
+   `check_datum_operands`'s (site 5/6), which runs at check time.
+4. `value_predicates.ml:1152` — `datum_needs.int_op`: same for
+   `Int_redeemer_field _ | Int_redeemer_tag _`.
+5. `value_predicates.ml:1195-1197` — `check_datum_operands.check_bytes`:
+   located refusal, span = the operand's `index_span`.
+6. `value_predicates.ml:1207-1212` — `check_datum_operands.check_int`:
+   located refusals for field and tag, span = `index_span`.
+
+Sites 1–4 share a new message helper `unsupported_redeemer`
+(`value_predicates.ml:412`) so the refusal wording lives in one place.
+
+**Refusal semantics.** A value predicate consuming a redeemer operand is
+not yet supported — the lanes' recorded composition posture. No mixed
+lowering is attempted (substrate composition is W2's S-C lane). The
+refusal reuses each site's existing diagnostic channel:
+
+- The operand builders' `Error` string, which `operand_bytes` /
+  `operand_int` (`value_predicates.ml:799-811`) already wrap into a
+  located diagnostic with the route's placement channel
+  (`PASC-P5-E025`, `B.Diagnostic.Lowering`) — so a redeemer operand that
+  somehow reaches lowering refuses located rather than failing
+  pattern-match.
+- `check_datum_operands`' `B.Diagnostic.t list`, surfaced at check before
+  any CPS assembly (`compile_program` lowers only when purpose/placement/
+  datum checks are all empty), located at the operand's `index_span` —
+  R-P's located-at-the-read posture (the field exists to locate the read;
+  R-P's own teaching-route arms refuse `Unsupported index_span`,
+  `v2_teaching_core.ml:186-191`).
+
+Message (both channels): `redeemer field <n> is unsupported in this
+position: value predicates cannot consume redeemer operands (unsupported
+teaching lowering)` / the `the redeemer tag …` twin — the documented
+PASC-P5-E022 posture wording. Provenance note: through V-P's placement
+channel the emitted *code* is `PASC-P5-E025` (the ask directed reusing the
+builders' existing Error path); the literal `PASC-P5-E022` code is emitted
+by R-P's canonical/teaching routes (`v2_teaching_core.ml:23`).
+
+**Gate evidence** (all run in this worktree, serialized, `-j 1`,
+`DUNE_CACHE=enabled`):
+
+- `dune build -j 1` — green (was failing with 6 × warning 8
+  [partial-match] before the fix).
+- `dune test -j 1 test/pascard/ --force` — 56 runners; 53 OK. Exactly the
+  three recorded pre-existing failures: `flagship-envelope:5`,
+  `threshold-v2:15`, and `pascard-pc03-installed-api:0`, the last one
+  failing as the expected `Cabol_pascard__Lower CMI digest must match
+  PC-03` digest mismatch after R-P's `.mli` changes. The PC-03 pin was
+  NOT touched here — re-pinning is the controller's job at merge.
+- `dune exec -j 1 test/pascard/test_vp_value_predicates.exe` — 12 tests, OK.
+- `dune exec -j 1 test/pascard/test_rp_redeemer_fields.exe` — 18 tests, OK.
+
+---
+
+
+---
+
+## Gap-closure W1 stage additions (2026-10-03)
+
+Applied verbatim from lane RP's REGISTER PROPOSAL (review-ACCEPTed;
+full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/RP-REPORT.md`).
+
+(controller applies; pascard register currently ends at PAS-21)
+
+---
+
+### PAS-22 — Typed redeemer payload reads: `Context.Redeemer.Tag`, `IntField(n)`, `BytesField(n)`
+
+**DO** — read a Constr redeemer's typed payload as **operands of existing
+predicates** through the dotted accessor family (amends PAS-13's
+"operands only through these predicate checks" — the checks now accept
+typed redeemer reads alongside literals and `Datum.<field>`). Zero-based
+**field** index within the redeemer Constr; the tag needs no index
+(PAS-18's wire-position law is untouched: declared constructor order
+still binds tags).
+
+DO (canonical v2 route, PAS-17 shell 2) — redeemer-carried pay leg:
+
+```pascard
+program RedeemerVault;
+params Context
+purpose spending;
+type Act = (Pay, Close);
+begin
+  case Context.Redeemer of
+  Pay: begin
+    require Context.Tx.SignedBy(Context.Redeemer.BytesField(0));
+    require Context.Tx.ValuePaidToAtLeast(Context.Redeemer.BytesField(1), Context.Redeemer.IntField(2));
+    accept
+  end;
+  Close: begin
+    require Context.Validity.StartsAtOrAfter(Context.Redeemer.IntField(0));
+    accept
+  end
+  end
+end.
+```
+
+Sanctioned accessor list and slots (types must fit the slot):
+`Context.Redeemer.BytesField(n)` → signer slots (`SignedBy`) and paid
+beneficiary; `Context.Redeemer.IntField(n)` and `Context.Redeemer.Tag` →
+validity deadlines (`StartsAtOrAfter`/`StartsAfter`) and the paid
+minimum. Reading fields pins the tag's exact Constr arity to the highest
+index read + 1; reading **only `Tag`** (no fields) pins the arity to
+exactly 0 — a fielded Constr for such a tag rejects. Extra and missing
+fields reject (fail-closed), as do a non-Constr redeemer and a payload
+of the wrong type.
+
+**DON'T** — a bare read as a policy (`require Context.Redeemer.Tag;` — no
+Boolean-typed read exists; wrap it in a predicate), a read in a
+wrong-typed slot (`SignedBy(Context.Redeemer.IntField(0))` — located
+type error), a read as a `Sha256` digest (the preimage hashed IS the
+redeemer), reading field `n` while shipping a Constr with a different
+field count for that tag, or shipping a fielded Constr for a tag an arm
+reads only through `Tag` (that arm declares arity 0). CountUnique `>=`
+thresholds and comparisons between two reads remain inexpressible
+(PAS-15(11)) — record them as capability gaps, never spell them.
+
+---
+
+### PAS-13 amendment text (for the register row)
+
+Replace the DON'T sentence "constructor payload binding
+(`Claim: begin … Redeemer.preimage … end`): the redeemer carries operands
+only through these predicate checks" with: "…the redeemer carries operands
+through these predicate checks and, since PAS-22, through typed
+`Context.Redeemer.Tag` / `IntField(n)` / `BytesField(n)` operand reads;
+free `Redeemer.<field>` bindings remain unattested." The hash-family
+DON'T is unchanged.

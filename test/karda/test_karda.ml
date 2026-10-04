@@ -404,6 +404,8 @@ let rec semantic_expr (expression : KS.expr KS.located) =
       Semantic_lookup
         (semantic_expr source, semantic_expr key,
          Option.map semantic_expr default)
+  | KS.Value_view _ ->
+      assert_failure "value views are unsupported by the legacy semantic test"
   | KS.Array_literal values ->
       Semantic_lookup
         (Semantic_integer (Z.of_int (List.length values)),

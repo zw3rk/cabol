@@ -432,6 +432,11 @@ rule raw_token = parse
       | "END-ADD" -> END_ADD
       | "END-SUBTRACT" -> END_SUBTRACT
       | "END-COMPUTE" -> END_COMPUTE
+      (* M-C: COBOL word-form integer modulo (`COMPUTE X = A MOD B`,
+         the arithmetic_expression rule of the same name). ocamllex
+         longest-match keeps `MOD-INTEGER` — the FUNCTION spelling — a
+         single IDENTIFIER; only the bare word MOD becomes the keyword. *)
+      | "MOD" -> MOD
       | "SEARCH" -> SEARCH
       | "END-SEARCH" -> END_SEARCH
       | "AT" -> AT
@@ -803,6 +808,7 @@ let string_of_token = function
   | Parser.MINUS -> "-"
   | Parser.MULTIPLY -> "*"
   | Parser.DIVIDE -> "/"
+  | Parser.MOD -> "MOD"
   | Parser.EQUAL -> "="
   | Parser.LESS_THAN -> "<"
   | Parser.GREATER_THAN -> ">"

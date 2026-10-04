@@ -166,11 +166,13 @@ let value_for_term expected source (term : Checked.term) =
     | Checked.Named type_name, Checked.Named actual, Syntax.Atom atom
       when String.equal type_name actual ->
         Ok (Named { type_name; atom })
-    | ( Checked.Named "payment_key_hash",
-        Checked.Named "payment_key_hash",
-        Syntax.String_literal hex ) -> (
-        match Checked.decode_payment_key_hash_literal hex with
-        | Ok atom -> Ok (Named { type_name = "payment_key_hash"; atom })
+    | ( Checked.Named type_name,
+        Checked.Named actual,
+        Syntax.String_literal hex )
+      when String.equal type_name actual
+           && Checked.nominal_accepts_hex_literal type_name -> (
+        match Checked.decode_hex_nominal_literal type_name hex with
+        | Ok atom -> Ok (Named { type_name; atom })
         | Error msg -> invalid_term term.span msg)
     | _ ->
         invalid_term term.span

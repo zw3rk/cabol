@@ -195,8 +195,20 @@ let baseline_interfaces =
     ("bounded_auth_plan.mli", "d9863f224156881010c892b8f16c81ee");
     ("cardalog.mli", "a1a9dd061712de8815e15596cc03f2b1");
     ("cardalog_tooling.mli", "68017ace7d92c2ecbb31223b3dc8b602");
-    ("cardano_relations.mli", "35c5b91ecbd84373e85780a610bc69f5");
-    ("checked.mli", "f1cd809dc174f38f7b40fca6ad84aa33");
+    (* Gap-closure 2026-10-03 lanes V-L + R-L merged: digests re-pinned
+       for the merged interfaces (V-L's relations, R-L's constr_redeemer_head). *)
+    (* I-L (gap-closure 2026-10-03) merged: cardano_relations.mli re-pinned
+       for the own-script identity + credential-equality relations (the
+       analyze_source fixture parameters, the reserved_registry/t fields,
+       and the limitations record). *)
+    ("cardano_relations.mli", "1934deea8db46d1dc714bbb40f3077eb");
+    (* Gap-closure 2026-10-03 lane M-L: digests re-pinned for the integer
+       mul/div/mod evaluation builtins — the arithmetic marker on the syntax
+       and checked goal records, the planner arithmetic evidence + scheduler
+       transition, and the executor arithmetic checks. syntax/checked/
+       planner/reference_executor .mli re-pinned above. *)
+    ("checked.mli", "d2ed2fe556486c33fa0ee973a20af137");
+    ("constr_redeemer_head.mli", "3c9cc851bb3881200b69e1d345ea9d96");
     ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
     ("fc01_live_cps.mli", "143a78aaf4b94f830860472962930dea");
     ("fc01_live_plan.mli", "724adfc0aeedf0cf0380a7b7c9a71c73");
@@ -214,9 +226,9 @@ let baseline_interfaces =
     ("fc06_dispatch_family.mli", "8d1ddf7adcde1e665b34e0efab0615ad");
     ("fc_live_common.mli", "642ca34aa8d1e47514c93f530ec45fab");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
-    ("planner.mli", "ca06e9a6180c11819e63187f17e427ef");
-    ("reference_executor.mli", "722c0ad7e9239f550cb55b37a40d8bb1");
-    ("syntax.mli", "7419dfa2c929057cea9f161b49af5226") ]
+    ("planner.mli", "0157edc5d87411bfde522944ce7e37cc");
+    ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");
+    ("syntax.mli", "9048a43c043fe8ac49ec36df4c86f98e") ]
 
 let approved_tooling_addition =
   "(** Exact public compile route.  [output_file] is the generated-file identity\n\
@@ -233,6 +245,9 @@ let baseline_public_cmis =
     "cabol_cardalog__Cardalog_tooling.cmi";
     "cabol_cardalog__Cardano_relations.cmi";
     "cabol_cardalog__Checked.cmi";
+    (* R-L approved public addition (gap-closure 2026-10-03): the
+       constr_redeemer payload clause schema ships as a public module. *)
+    "cabol_cardalog__Constr_redeemer_head.cmi";
     "cabol_cardalog__Fact_catalog.cmi";
     "cabol_cardalog__Facts.cmi";
     "cabol_cardalog__Family_ports.cmi";
@@ -277,11 +292,11 @@ let baseline_inferred_interfaces =
     ("facts.ml", "a57173b91e6ca205e72b7b39204b4b54");
     ("family_ports.ml", "604975de21bc300fe7c6d1d32a294a87");
     ("planner_aggregate.ml", "46b2840d93e56ce67cde933eb70437d8");
-    ("planner_schedule.ml", "2e45338948a2cd0cb117622c6342b107");
-    ("planner_types.ml", "499777f7697077d827534032d6146d06");
-    ("reference_aggregate.ml", "8e1f99c508d652d2137c235d19eafaba");
-    ("reference_runtime.ml", "34ce55c80fe9f92c482ceba67a56242d");
-    ("reference_types.ml", "144e87834321ac3681ebc56ef4420e8e");
+    ("planner_schedule.ml", "32f53e775f3d2a215d55777fa9659572");
+    ("planner_types.ml", "8d3aa8dcb0700fcc6c15edc44084e80f");
+    ("reference_aggregate.ml", "a19a43d5ca387a022edab747b364b205");
+    ("reference_runtime.ml", "f570132145f475ba70a76212e6b0d2ce");
+    ("reference_types.ml", "fec9c436bc4cd5457334705f08c18968");
     ("relcore.ml", "63f391e4fbf5490cec91aaf0e018a581");
     ("residual_sc.ml", "647050cf74d7fb4e3a33575977965bbe");
     ("residual_sc_narrowing.ml", "53b626daa1c6be3d44e27841c830a2d2");
@@ -289,13 +304,33 @@ let baseline_inferred_interfaces =
     ("smoke.ml", "2b745cfef82600f5058e43ae03cd7b6f");
     ("surface.ml", "eac066ee214c0af817f2b765c47d0f82") ]
 
+(* R-L approved facade addition (gap-closure 2026-10-03): the new public
+   [constr_redeemer_head] module adds exactly one alias line to the
+   generated facade wrapper, so [ocamlc -i] on [cabol_cardalog.ml] gains
+   that line. Strip the exact approved alias before comparing the pre-R-L
+   baseline digest; do not replace the whole digest. *)
+let approved_facade_constr_redeemer_alias =
+  "module Constr_redeemer_head = Cabol_cardalog__Constr_redeemer_head\n"
+
 let remove_private_wrapper_alias text =
-  text |> String.split_on_char '\n'
-  |> List.filter (fun line ->
-         not (contains_text ~needle:"Cardalog_public_private" line)
-         && not (contains_text ~needle:"Canonical_value_cps" line)
-         && not (contains_text ~needle:"Residual_sc_outputs_sum_cps" line))
-  |> String.concat "\n"
+  let stripped_private =
+    text |> String.split_on_char '\n'
+    |> List.filter (fun line ->
+           not (contains_text ~needle:"Cardalog_public_private" line)
+           && not (contains_text ~needle:"Canonical_value_cps" line)
+           && not (contains_text ~needle:"Residual_sc_outputs_sum_cps" line))
+    |> String.concat "\n"
+  in
+  let stripped =
+    remove_once
+      ~lost_message:
+        "generated facade lost the approved R-L Constr_redeemer_head alias"
+      ~needle:approved_facade_constr_redeemer_alias stripped_private
+  in
+  assert_bool
+    "facade gained Constr_redeemer_head lines beyond the approved R-L alias"
+    (not (contains_text ~needle:"Constr_redeemer_head" stripped));
+  stripped
 
 let inferred_interface source_filename =
   let stem = Filename.remove_extension source_filename in

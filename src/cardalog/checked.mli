@@ -75,6 +75,19 @@ type comparison = {
   right : term;
 }
 
+(** M-L (gap-closure 2026-10-03): the checked [mul]/[div]/[mod] evaluation
+    goal. Operands are ground-before Integer terms; [result] is the fresh
+    Integer variable the goal binds. [Div] truncates toward zero; [Mod] is
+    the remainder of that truncating division (sign follows the dividend). *)
+type arithmetic = {
+  source : Syntax.arithmetic;
+  span : Syntax.span;
+  left : term;
+  operator : Syntax.arithmetic_operator;
+  right : term;
+  result : term;
+}
+
 type binding_state = string list
 
 type goal = {
@@ -84,6 +97,7 @@ type goal = {
   atom : atom;
   aggregate : aggregate option;
   comparison : comparison option;
+  arithmetic : arithmetic option;
   binding_before : binding_state;
   binding_after : binding_state;
 }
@@ -141,3 +155,16 @@ val check_declarative_program : Syntax.program -> (program, error) result
 (** Decode a quoted [payment_key_hash] literal: exact 56 hex characters → 28
     bytes as a string. Any other shape is [Error] with a diagnostic message. *)
 val decode_payment_key_hash_literal : string -> (string, string) result
+
+(** The nominal types whose quoted literals are hex-decoded exactly like
+    [payment_key_hash]: [payment_key_hash], [currency_symbol] (56 hex), and
+    [token_name] (0-64 even-length hex). V-L, gap-closure 2026-10-03. *)
+val nominal_accepts_hex_literal : string -> bool
+
+(** [decode_hex_nominal_literal type_name literal] decodes a quoted literal
+    for one of the [nominal_accepts_hex_literal] types under that type's
+    exact length law, returning the decoded bytes. Any other shape is
+    [Error] with the type's located-diagnostic message. *)
+val decode_hex_nominal_literal : string -> string -> (string, string) result
+
+val is_hex_digit : char -> bool

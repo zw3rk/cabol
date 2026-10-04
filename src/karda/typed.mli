@@ -101,6 +101,43 @@ val fc05_schema :
   unit ->
   (schema, schema_error) result
 
+(** {1 Checked TxInfo value views} *)
+
+(** Which TxInfo list a view walks. *)
+type view_side =
+  | View_outputs
+  | View_inputs
+
+(** Where a view identity argument comes from.  A quoted hex argument is
+    width-decoded to bytes at typing; the symbolic [`` `script ``] argument is
+    the running script's own identity — derived from the ScriptContext's
+    script info at lowering (WO-I-K), never a literal and never a label hash. *)
+type identity_source =
+  | Fixed of Bytes.t
+      (** A quoted hex identity, width-decoded at typing. *)
+  | Own_script
+      (** The running script's own credential payload (its script hash): the
+          payment credential of the spending ScriptInfo's own reference
+          resolved against the transaction inputs, or the minting
+          ScriptInfo's currency symbol.  Malformed shapes fail closed. *)
+
+(** A party resolved from a view argument with its argument span. *)
+type view_party = {
+  party : identity_source;
+  party_span : Syntax.span;
+}
+
+(** A fully resolved view: spellings checked, identity arguments resolved.
+    Party and policy-id (currency symbol) slots accept [Own_script]; a token
+    name never does — a token name is data, never the running script's
+    identity. *)
+type resolved_view =
+  | View_lovelace_at of view_side * view_party
+  | View_asset_at of view_side * view_party * identity_source * Bytes.t
+  | View_asset_anywhere of identity_source * Bytes.t
+  | View_mint_asset of identity_source * Bytes.t
+  | View_count_at of view_side * view_party
+
 type checked_expr = {
   source : Syntax.expr Syntax.located;
   typ : typ;
@@ -123,8 +160,12 @@ and checked_form =
   | Checked_reduction of Syntax.reduction * checked_expr
   | Checked_membership of checked_expr * checked_expr
   | Checked_greater_equal of checked_expr * checked_expr
+  | Checked_greater_than of checked_expr * checked_expr
+      (** Strict-after with a value view as an operand; lowered only by the
+          value-view route (other routes keep KARD-E2511 for [>]). *)
   | Checked_boolean_and of checked_expr * checked_expr
   | Checked_boolean_or of checked_expr * checked_expr
+  | Checked_value_view of resolved_view
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
 
 type checked_binding = {

@@ -1861,6 +1861,9 @@ let rec check_expr env bindings (e : S.expr S.located) : unit =
   | S.Boolean_and (l, r) | S.Boolean_or (l, r) ->
       check_expr env bindings l;
       check_expr env bindings r
+  | S.Value_view _ -> ()
+      (* A checked value view names no datum./redeemer. projection and binds
+         nothing; its identity arguments are literals checked at typing. *)
   | S.Lookup (source, key, default) ->
       check_expr env bindings source;
       check_expr env bindings key;

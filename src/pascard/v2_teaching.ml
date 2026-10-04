@@ -27,6 +27,24 @@ let leg_of_predicate = function
   | P.V2_signed_by { signer = P.Bytes_lit (s, _); _ } -> Ok (Signer s)
   | P.V2_signed_by { signer = P.Bytes_datum field; _ } ->
       Ok (Signer_datum field)
+  (* R-P (2026-10-03): typed Constr redeemer reads lower on the canonical
+     case route only — the teaching route refuses them. *)
+  | P.V2_signed_by { signer = P.Bytes_redeemer_field _; _ } ->
+      Error "redeemer-field SignedBy uses the canonical case route"
+  (* I-P (2026-10-03): own-credential reads are Value_predicates-route
+     operands — the teaching route refuses them. *)
+  | P.V2_signed_by { signer = P.Bytes_own_hash _; _ } ->
+      Error "own-credential SignedBy uses the Value_predicates route"
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_redeemer_field _; _ }
+  | P.V2_validity_starts_at_or_after
+      { deadline = P.Int_redeemer_tag _; _ } ->
+      Error "redeemer-field validity bounds use the canonical case route"
+  (* M-P (gap-closure 2026-10-03): dynamic arithmetic lowers only on the
+     Value_predicates route; Canonical_v2's pre-pass refuses it before the
+     teaching route sees it — this arm is totality. *)
+  | P.V2_validity_starts_at_or_after { deadline = P.Int_arith _; _ } ->
+      Error "arithmetic validity bounds use the Value_predicates route"
   | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
       if not (Z.fits_int deadline) then
         Error "deadline is outside the finite backend integer range"
@@ -38,6 +56,12 @@ let leg_of_predicate = function
         "strict StartsAfter(Datum.*) requires the family FC06 case shape"
   | P.V2_validity_starts_after { deadline = P.Int_lit _; _ } ->
       Error "strict StartsAfter with a literal uses the family FC06 route"
+  | P.V2_validity_starts_after
+      { deadline = P.Int_redeemer_field _ | P.Int_redeemer_tag _; _ } ->
+      Error "redeemer-field strict StartsAfter uses the canonical case route"
+  (* M-P: totality — refused by Canonical_v2's pre-pass first. *)
+  | P.V2_validity_starts_after { deadline = P.Int_arith _; _ } ->
+      Error "arithmetic strict StartsAfter uses the Value_predicates route"
   | P.V2_value_paid_to_at_least
       {
         beneficiary = P.Bytes_lit (beneficiary, _);
@@ -54,10 +78,30 @@ let leg_of_predicate = function
       Ok (Redeemer_sha256 digest)
   | P.V2_redeemer_sha256 { digest = P.Bytes_datum _; _ } ->
       Error "datum-bound Sha256 uses the family FC06 route"
+  | P.V2_redeemer_sha256 { digest = P.Bytes_redeemer_field _; _ } ->
+      Error "redeemer-field Sha256 digests have no canonical route"
+  | P.V2_redeemer_sha256 { digest = P.Bytes_own_hash _; _ } ->
+      Error "own-credential Sha256 digests have no canonical route"
   | P.V2_authority_spent { tx_id; index; _ } -> Ok (Authority (tx_id, index))
   | P.V2_mints_exactly_one _ -> Ok Mint_one
   | P.V2_unique_count_at_least _ ->
       Error "v2 threshold programs use the flagship FC03 route"
+  (* VP lane (gap-closure 2026-10-03): value/token predicates never reach
+     the teaching leg extraction — Canonical_v2 routes them to
+     Value_predicates first. Kept total with a located-free refusal. *)
+  | P.V2_output_pays_asset_at_least _ | P.V2_asset_paid_to_at_least _
+  | P.V2_output_pays_lovelace_at_least _ | P.V2_mints_asset_at_least _
+  | P.V2_spends_asset_at_least _ ->
+      Error "value predicates use the Value_predicates route"
+  (* I-P lane (gap-closure 2026-10-03): own-credential equality rides the
+     Value_predicates route too. *)
+  | P.V2_own_hash_is _ ->
+      Error "own-identity predicates use the Value_predicates route"
+  (* T-P lane (gap-closure 2026-10-03): validity upper-bound fences never
+     reach the teaching leg extraction — Canonical_v2 routes them to
+     Validity_upper first. Kept total with a located-free refusal. *)
+  | P.V2_validity_ends_before _ | P.V2_validity_ends_at_or_before _ ->
+      Error "validity upper fences use the Validity_upper route"
 
 let extract_legs (body : P.v2_statement list) : (leg list, string) result =
   let rec go acc = function

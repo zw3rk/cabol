@@ -155,26 +155,182 @@ let v2_atom ~filename cursor =
       let* ident = v2_ident token in
       match rest with
       | { token = Parser.DOT; _ } :: field_token :: rest2 ->
-          let* field = v2_ident field_token in
-          if String.equal (String.lowercase_ascii ident.S.spelling) "datum" then
+          (* "Redeemer" is a keyword, so the middle component arrives as
+             the REDEEMER token; [v2_ident] refuses it and the accessor
+             branch below recovers on the raw token. *)
+          let field_is_redeemer =
+            match field_token.token with
+            | Parser.REDEEMER -> true
+            | Parser.IDENT spelling ->
+                String.equal (String.lowercase_ascii spelling) "redeemer"
+            | _ -> false
+          in
+          let datum_ref () =
+            let* field = v2_ident field_token in
             Ok
               ( S.Datum_field_ref
-                  { record = ident; field;
+                  { record = ident;
+                    field;
                     span =
                       { S.filename = ident.S.span.filename;
                         start_pos = ident.S.span.start_pos;
                         end_pos = field.S.span.end_pos } },
                 rest2 )
+          in
+          let field_is_own_hash =
+            match field_token.token with
+            | Parser.IDENT spelling ->
+                String.equal (String.lowercase_ascii spelling) "ownhash"
+            | _ -> false
+          in
+          if String.equal (String.lowercase_ascii ident.S.spelling) "datum" then
+            datum_ref ()
+          else if field_is_own_hash then
+            (* I-P lane (gap-closure 2026-10-03): [Ctx.OwnHash] — the
+               running script's own credential payload as a bytes operand.
+               The context binding itself is validated at resolve time
+               ([expect_context]); the derivation walks the transaction
+               context, never a literal or label hash. *)
+            Ok
+              ( S.Own_hash_ref
+                  { context = ident;
+                    span =
+                      { S.filename = ident.S.span.filename;
+                        start_pos = ident.S.span.start_pos;
+                        end_pos = field_token.span.S.end_pos } },
+                rest2 )
+          else if field_is_redeemer then
+            (* R-P (2026-10-03): typed Constr redeemer reads usable as
+               predicate operands — [Ctx.Redeemer.IntField(n)],
+               [Ctx.Redeemer.BytesField(n)], [Ctx.Redeemer.Tag]. Any other
+               [Redeemer.…] shape keeps a located error; the message names
+               the accessor grammar rather than the Datum-only one. *)
+            let span_to (end_ident : S.ident) =
+              { S.filename = ident.S.span.filename;
+                start_pos = ident.S.span.start_pos;
+                end_pos = end_ident.S.span.end_pos }
+            in
+            let accessor_error span message =
+              Error (v2_error ~code:"PASC-P5-E010" span message)
+            in
+            match rest2 with
+            | { token = Parser.DOT; _ } :: method_token :: rest3 -> (
+                let* method_name = v2_ident method_token in
+                let field_expr index index_span close_span =
+                  let full =
+                    { S.filename = ident.S.span.filename;
+                      start_pos = ident.S.span.start_pos;
+                      end_pos = close_span.S.end_pos }
+                  in
+                  if String.equal
+                       (String.lowercase_ascii method_name.S.spelling)
+                       "intfield" then
+                    S.Redeemer_int_field
+                      { context = ident; index; index_span; span = full }
+                  else
+                    S.Redeemer_bytes_field
+                      { context = ident; index; index_span; span = full }
+                in
+                match
+                  String.lowercase_ascii method_name.S.spelling,
+                  rest3
+                with
+                | ("intfield" | "bytesfield"),
+                  { token = Parser.LPAREN; _ } :: rest4 -> (
+                    match rest4 with
+                    | { token = Parser.INT value; span = index_span } ::
+                      { token = Parser.RPAREN; span = close_span } :: rest5 ->
+                        Ok
+                          (field_expr (Z.of_int value) index_span close_span,
+                           rest5)
+                    | { token = Parser.V2_INT lexeme; span = index_span } ::
+                      { token = Parser.RPAREN; span = close_span } :: rest5 -> (
+                        match
+                          (try Some (Z.of_string lexeme)
+                           with Failure _ | Invalid_argument _ -> None)
+                        with
+                        | Some index ->
+                            Ok (field_expr index index_span close_span, rest5)
+                        | None ->
+                            accessor_error index_span
+                              "invalid integer literal in redeemer field \
+                               index")
+                    | _ ->
+                        accessor_error method_name.S.span
+                          (Printf.sprintf
+                             "%s expects a non-negative integer field index: \
+                              %s.Redeemer.%s(<index>)"
+                             method_name.S.spelling ident.S.spelling
+                             method_name.S.spelling))
+                | "tag", _ ->
+                    Ok
+                      ( S.Redeemer_tag
+                          { context = ident; span = span_to method_name },
+                        rest3 )
+                | _ ->
+                    accessor_error method_name.S.span
+                      (Printf.sprintf
+                         "unknown redeemer accessor %s.Redeemer.%s (forms: \
+                          %s.Redeemer.Tag | %s.Redeemer.IntField(<index>) | \
+                          %s.Redeemer.BytesField(<index>))"
+                         ident.S.spelling method_name.S.spelling
+                         ident.S.spelling ident.S.spelling ident.S.spelling))
+            | _ ->
+                accessor_error field_token.span
+                  (Printf.sprintf
+                     "%s.Redeemer needs an accessor: Tag, IntField(<index>), \
+                      or BytesField(<index>)"
+                     ident.S.spelling)
           else
-            Error
-              (v2_error ~code:"PASC-P5-E010" field.S.span
-                 "only Datum.<field> references are supported here")
+            (match v2_ident field_token with
+             | Ok _ ->
+                 Error
+                   (v2_error ~code:"PASC-P5-E010" field_token.span
+                      "only Datum.<field> references are supported here")
+             | Error err -> Error err)
       | _ ->
           Ok
             ( S.Payment_key_hash_literal
                 { value = ident.S.spelling; span = ident.S.span },
               rest ))
   | [] -> Error (v2_error ~code:"PASC-P5-E010" (v2_eof_span ~filename) "expected an expression")
+
+(* M-P (gap-closure 2026-10-03): the multiplicative expression level —
+   infix [*/div/mod], one precedence level, left-associative, recognized
+   only at the Integer operand slots of the >=-comparison family (the
+   AtLeast bounds, the validity deadlines). [div]/[mod] are recognized in
+   operator position only and stay ordinary identifiers elsewhere, so no
+   existing spelling changes and no new reserved words enter the lexer.
+   Bytes slots (signers, parties, symbols, tokens, digests, tx ids) and
+   the literal-only slots (CountUnique threshold, AuthoritySpent index)
+   keep parsing a single atom — additive-only. *)
+let v2_arith_op_of (token : located_token) : S.arith_op option =
+  match token.token with
+  | Parser.STAR -> Some S.Mul
+  | Parser.IDENT spelling -> (
+      match String.lowercase_ascii spelling with
+      | "div" -> Some S.Div
+      | "mod" -> Some S.Mod
+      | _ -> None)
+  | _ -> None
+
+let rec v2_int_expr ~filename cursor =
+  let* first, cursor = v2_atom ~filename cursor in
+  v2_int_expr_more ~filename first cursor
+
+and v2_int_expr_more ~filename lhs cursor =
+  match cursor with
+  | op_token :: rest when Option.is_some (v2_arith_op_of op_token) -> (
+      let op = Option.get (v2_arith_op_of op_token) in
+      let* rhs, cursor = v2_atom ~filename rest in
+      let lhs_span = S.span_of_expr lhs in
+      let span =
+        { S.filename = lhs_span.S.filename;
+          start_pos = lhs_span.S.start_pos;
+          end_pos = (S.span_of_expr rhs).S.end_pos }
+      in
+      v2_int_expr_more ~filename (S.Arith { op; lhs; rhs; span }) cursor)
+  | _ -> Ok (lhs, cursor)
 
 let deadline_requirement context validity start_token close cursor deadline =
   match deadline with
@@ -195,6 +351,23 @@ let v2_context_requirement ~filename context cursor start_token =
   let* second, cursor = v2_take_ident ~filename ~what:"a context path component" cursor in
   let* _, cursor = v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor in
   let* third, cursor = v2_take_ident ~filename ~what:"a context operation" cursor in
+  let* () =
+    if
+      String.equal (String.lowercase_ascii second.S.spelling) "redeemer"
+      && List.mem
+           (String.lowercase_ascii third.S.spelling)
+           [ "tag"; "intfield"; "bytesfield" ]
+    then
+      Error
+        (v2_error ~code:"PASC-P5-E010" third.S.span
+           (Printf.sprintf
+              "%s.%s.%s is a typed read, not a policy by itself — use it as \
+               a predicate operand (SignedBy, Validity bounds, \
+               ValuePaidToAtLeast); no Boolean-typed redeemer read exists, \
+               so a require needs a predicate form around it"
+              context.S.spelling second.S.spelling third.S.spelling))
+    else Ok ()
+  in
   let* _, cursor = v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor in
   match String.lowercase_ascii second.S.spelling, String.lowercase_ascii third.S.spelling with
   | "tx", "signedby" ->
@@ -203,21 +376,48 @@ let v2_context_requirement ~filename context cursor start_token =
       Ok (S.V2_signed_by { context; tx = second; signer;
                            span = v2_span start_token close }, cursor)
   | "validity", "startsatorafter" ->
-      let* deadline, cursor = v2_atom ~filename cursor in
+      (* M-P: the deadline is an Integer slot — the multiplicative level
+         parses here. *)
+      let* deadline, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       deadline_requirement context second start_token close cursor deadline
   | "validity", "startsafter" ->
-      let* deadline, cursor = v2_atom ~filename cursor in
+      let* deadline, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok
         ( S.V2_validity_starts_after
             { context; validity = second; deadline;
               span = v2_span start_token close },
           cursor )
+  (* T-P lane (gap-closure 2026-10-03): validity UPPER-bound fences — the
+     mirror spellings of the Starts* family. Operand shapes are checked at
+     resolve time (integer literal/const, Datum.<field>); a malformed use
+     falls through to the expected-<token> diagnostics naming the exact
+     position. NOTE: unlike StartsAtOrAfter there is no Datum.deadline
+     special case — an upper fence on Datum.deadline is a genuine upper
+     fence on that field, not a legacy lower-bound alias. *)
+  | "validity", "endsbefore" ->
+      let* bound, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        ( S.V2_validity_ends_before
+            { context; validity = second; bound;
+              span = v2_span start_token close },
+          cursor )
+  | "validity", "endsatorbefore" ->
+      let* bound, cursor = v2_atom ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        ( S.V2_validity_ends_at_or_before
+            { context; validity = second; bound;
+              span = v2_span start_token close },
+          cursor )
   | "tx", "valuepaidtoatleast" ->
       let* beneficiary, cursor = v2_atom ~filename cursor in
       let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
-      let* amount, cursor = v2_atom ~filename cursor in
+      (* M-P: the amount is an Integer slot — the multiplicative level
+         parses here (the beneficiary stays a bytes atom). *)
+      let* amount, cursor = v2_int_expr ~filename cursor in
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok (S.V2_value_paid_to_at_least
             { context; tx = second; beneficiary; amount;
@@ -245,6 +445,85 @@ let v2_context_requirement ~filename context cursor start_token =
   | "tx", "mintsexactlyone" ->
       let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
       Ok (S.V2_mints_exactly_one { context; tx = second; span = v2_span start_token close }, cursor)
+  (* VP lane (gap-closure 2026-10-03): value/token predicate family.
+     Operand order is fixed: OutputPaysAssetAtLeast(party, symbol, token,
+     quantity); AssetPaidToAtLeast(party, symbol, token, bound);
+     OutputPaysLovelaceAtLeast(party, lovelace); MintsAssetAtLeast(symbol,
+     token, bound); SpendsAssetAtLeast(symbol, token, bound). Wrong arity
+     falls through to the expected-<token> diagnostics below, which name
+     the exact position. *)
+  | "tx", "outputpaysassetatleast" ->
+      let* party, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* symbol, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* token, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      (* M-P: the quantity is an Integer slot — the multiplicative level
+         parses here. *)
+      let* quantity, cursor = v2_int_expr ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_output_pays_asset_at_least
+           { context; tx = second; party; symbol; token; quantity;
+             span = v2_span start_token close },
+         cursor)
+  | "tx", "assetpaidtoatleast" ->
+      let* party, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* symbol, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* token, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      (* M-P: the bound is an Integer slot — the multiplicative level
+         parses here. *)
+      let* bound, cursor = v2_int_expr ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_asset_paid_to_at_least
+           { context; tx = second; party; symbol; token; bound;
+             span = v2_span start_token close },
+         cursor)
+  | "tx", "outputpayslovelaceatleast" ->
+      let* party, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      (* M-P: the lovelace bound is an Integer slot — the multiplicative
+         level parses here. *)
+      let* lovelace, cursor = v2_int_expr ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_output_pays_lovelace_at_least
+           { context; tx = second; party; lovelace;
+             span = v2_span start_token close },
+         cursor)
+  | "tx", "mintsassetatleast" ->
+      let* symbol, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* token, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      (* M-P: the bound is an Integer slot — the multiplicative level
+         parses here. *)
+      let* bound, cursor = v2_int_expr ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_mints_asset_at_least
+           { context; tx = second; symbol; token; bound;
+             span = v2_span start_token close },
+         cursor)
+  | "tx", "spendsassetatleast" ->
+      let* symbol, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* token, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      (* M-P: the bound is an Integer slot — the multiplicative level
+         parses here. *)
+      let* bound, cursor = v2_int_expr ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_spends_asset_at_least
+           { context; tx = second; symbol; token; bound;
+             span = v2_span start_token close },
+         cursor)
   | _, _ ->
       Error (v2_error ~code:"PASC-P5-E010" third.S.span
                "unknown canonical Context requirement")
@@ -266,6 +545,37 @@ let v2_path3 ~filename cursor ~a ~b ~c =
 
 let v2_requirement ~filename cursor start_token =
   let* first, cursor = v2_take_ident ~filename ~what:"a requirement name" cursor in
+  (* I-P lane (gap-closure 2026-10-03): [Ctx.OwnHashIs(expected)] —
+     own-credential equality, parsed as a two-component dotted form so any
+     context binding spelling works (the context binding itself is
+     validated at resolve time). Checked before the three-component
+     context-path dispatch, which [Context.OwnHashIs] would otherwise
+     enter and mis-parse. *)
+  let own_hash_is_head = function
+    | { token = Parser.DOT; _ } ::
+      { token = Parser.IDENT spelling; _ } :: _ ->
+        String.equal (String.lowercase_ascii spelling) "ownhashis"
+    | _ -> false
+  in
+  if own_hash_is_head cursor then
+    let* _, cursor =
+      v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
+    in
+    let* _member, cursor =
+      v2_take_ident ~filename ~what:"OwnHashIs" cursor
+    in
+    let* _, cursor =
+      v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+    in
+    let* expected, cursor = v2_atom ~filename cursor in
+    let* close, cursor =
+      v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+    in
+    Ok
+      ( S.V2_own_hash_is
+          { context = first; expected; span = v2_span start_token close },
+        cursor )
+  else
   let lower = String.lowercase_ascii first.S.spelling in
   match lower with
   | "countunique" ->

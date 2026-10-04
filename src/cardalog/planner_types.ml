@@ -59,6 +59,27 @@ type comparison_evidence = {
   right_type : Checked.typ;
 }
 
+(* M-L (gap-closure 2026-10-03): planner certification for a scheduled
+   arithmetic evaluation goal. Mirrors [comparison_evidence]: located spans
+   for the whole goal and each sub-term, the operator, the checked operand
+   terms with their certified Integer types, and the fresh result variable
+   the goal binds (by name, so the scheduler can extend the binding state). *)
+type arithmetic_evidence = {
+  arithmetic_span : Syntax.span;
+  left_span : Syntax.span;
+  operator_span : Syntax.span;
+  right_span : Syntax.span;
+  result_span : Syntax.span;
+  operator : Syntax.arithmetic_operator;
+  left : Checked.term;
+  right : Checked.term;
+  result : Checked.term;
+  left_type : Checked.typ;
+  right_type : Checked.typ;
+  result_type : Checked.typ;
+  result_name : string;
+}
+
 type scheduled_goal = {
   source_index : int;
   goal : Checked.goal;
@@ -66,6 +87,7 @@ type scheduled_goal = {
   binding_after : Checked.binding_state;
   aggregate_evidence : aggregate_evidence option;
   comparison_evidence : comparison_evidence option;
+  arithmetic_evidence : arithmetic_evidence option;
 }
 
 type rule_plan = {

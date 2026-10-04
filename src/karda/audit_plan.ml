@@ -77,6 +77,9 @@ type t = {
 let fail code message = Error { code; message }
 let plan_error message = fail "K5-E-PLAN" message
 let string_of_z = Z.to_string
+let string_of_side = function
+  | T.View_outputs -> "outputs"
+  | T.View_inputs -> "inputs"
 
 let rec checked_expr_text (checked : T.checked_expr) =
   match checked.T.form with
@@ -108,6 +111,20 @@ let rec checked_expr_text (checked : T.checked_expr) =
       "(" ^ checked_expr_text left ^ " in " ^ checked_expr_text right ^ ")"
   | T.Checked_greater_equal (left, right) ->
       "(" ^ checked_expr_text left ^ " >= " ^ checked_expr_text right ^ ")"
+  | T.Checked_greater_than (left, right) ->
+      "(" ^ checked_expr_text left ^ " > " ^ checked_expr_text right ^ ")"
+  | T.Checked_value_view _ ->
+      (* The source spelling, so audit rows stay paste-back-able. *)
+      (match checked.T.source.Syntax.node with
+       | Syntax.Value_view v ->
+           let arg (a : Syntax.view_arg Syntax.located) =
+             match a.node with
+             | Syntax.View_script_symbol -> "`script"
+             | Syntax.View_hex_arg (value, _) -> Printf.sprintf "%S" value
+           in
+           Printf.sprintf "tx[`%s;`%s(%s)]" v.view_domain.node v.view_key.node
+             (String.concat ";" (List.map arg v.view_args))
+       | _ -> "tx[...])")
   | T.Checked_boolean_and (left, right) ->
       "(" ^ checked_expr_text left ^ " & " ^ checked_expr_text right ^ ")"
   | T.Checked_boolean_or (left, right) ->
@@ -136,6 +153,8 @@ let constructor = function
   | I.Bool_to_int_each _ -> "bool-to-int-each"
   | I.Sum _ -> "sum"
   | I.Greater_equal _ -> "greater-equal"
+  | I.Greater_than _ -> "greater-than"
+  | I.Value_view _ -> "value-view"
   | I.Boolean_and _ -> "boolean-and"
   | I.Boolean_or _ -> "boolean-or"
   | I.Require _ -> "require"
@@ -160,6 +179,31 @@ let rec operation_text operation =
   | I.Sum value -> "+/(" ^ operation_text value ^ ")"
   | I.Greater_equal (left, right) ->
       "(" ^ operation_text left ^ " >= " ^ operation_text right ^ ")"
+  | I.Greater_than (left, right) ->
+      "(" ^ operation_text left ^ " > " ^ operation_text right ^ ")"
+  | I.Value_view resolved ->
+      let identity_text = function
+        | T.Fixed bytes -> Bytes.to_string bytes
+        | T.Own_script -> "own-script"
+      in
+      let party_text (party : T.view_party) = identity_text party.T.party in
+      (match resolved with
+       | T.View_lovelace_at (side, party) ->
+           Printf.sprintf "view:lovelace_at:%s:%s"
+             (string_of_side side) (party_text party)
+       | T.View_asset_at (side, party, cs, tn) ->
+           Printf.sprintf "view:asset_at:%s:%s:%s:%s"
+             (string_of_side side) (party_text party)
+             (identity_text cs) (Bytes.to_string tn)
+       | T.View_asset_anywhere (cs, tn) ->
+           Printf.sprintf "view:asset:%s:%s" (identity_text cs)
+             (Bytes.to_string tn)
+       | T.View_mint_asset (cs, tn) ->
+           Printf.sprintf "view:mint_asset:%s:%s" (identity_text cs)
+             (Bytes.to_string tn)
+       | T.View_count_at (side, party) ->
+           Printf.sprintf "view:count_at:%s:%s"
+             (string_of_side side) (party_text party))
   | I.Boolean_and (left, right) ->
       "(" ^ operation_text left ^ " & " ^ operation_text right ^ ")"
   | I.Boolean_or (left, right) ->
@@ -338,8 +382,10 @@ let operation_children operation =
   | I.Bool_to_int_each body | I.Sum body -> [ body ]
   | I.Membership_each (left, right) | I.Equality_each (left, right)
   | I.Equality (left, right) | I.Mask_where (left, right)
-  | I.Greater_equal (left, right) | I.Boolean_and (left, right)
+  | I.Greater_equal (left, right) | I.Greater_than (left, right)
+  | I.Boolean_and (left, right)
   | I.Boolean_or (left, right) -> [ left; right ]
+  | I.Value_view _ -> []
   | I.Require (_, predicate) -> [ predicate ]
   | I.Constant _ | I.Projection _ | I.Reference _ -> []
 

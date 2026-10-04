@@ -392,7 +392,7 @@ let fact_reference (reference : Reference_executor.t)
       (fun (relation : Reference_executor.relation) ->
         relation.declaration.name = beneficiary_decl.name)
       reference.relations with
-  | Some { declaration; rows = [ row ] } when declaration = beneficiary_decl ->
+  | Some { declaration; rows = [ row ]; _ } when declaration = beneficiary_decl ->
       (match row.proof with
        | Reference_types.Source_fact { predicate; row_id; span = source_span }
          when predicate = "beneficiary" && row_id <> ""
@@ -570,7 +570,7 @@ let validate_reference (analysis : Cardano_relations.t)
         actual = predicate && actual_span = rule_span
     | Reference_types.Source_fact _ | Reference_types.External_signatory _
     | Reference_types.External_typed _ | Reference_types.Negative_absence _
-    | Reference_types.Rule_application _ -> false
+    | Reference_types.Rule_application _ | Reference_types.Computed_sum _ -> false
   in
   let* () =
     if not (Z.equal minimum (Z.add fixture_amount_one fixture_amount_two)) then
@@ -620,7 +620,8 @@ let validate_reference (analysis : Cardano_relations.t)
          | _ -> error "CLOG-E2755" rule.span
              "final proof does not contain six witnesses")
     | Reference_types.Source_fact _ | Reference_types.External_signatory _
-    | Reference_types.External_typed _ | Reference_types.Negative_absence _ ->
+    | Reference_types.External_typed _ | Reference_types.Negative_absence _
+    | Reference_types.Computed_sum _ ->
         error "CLOG-E2755" rule.span "final row is not a Rule_application"
   in
   let* () =

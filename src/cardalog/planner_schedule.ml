@@ -16,6 +16,14 @@ type comparison_decision =
   | Comparison_runnable of Planner_types.comparison_evidence
   | Comparison_blocked of block
 
+(* M-L (gap-closure 2026-10-03): scheduling decision for an arithmetic
+   evaluation goal. Runnable when both operands are bound and the result is
+   a fresh unbound variable (the goal then binds it); blocked otherwise so
+   the scheduler can retry after other goals bind the operands. *)
+type arithmetic_decision =
+  | Arithmetic_runnable of Planner_types.arithmetic_evidence
+  | Arithmetic_blocked of block
+
 let make_error code span message = { Planner_types.code; span; message }
 
 let ( let* ) result f = match result with Ok value -> f value | Error _ as e -> e
@@ -160,32 +168,41 @@ let blocked_error (rule : Checked.rule) (goal : Checked.goal) block =
        "rule `%s` has no mode-safe schedule: goal `%s` is blocked (%s; variables: %s)"
        rule.Checked.head.predicate goal.atom.predicate block.description variables)
 
-let schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule =
+let schedule_rule ~declaration_for ~aggregate_for ~comparison_for ~arithmetic_for
+    rule =
   let indexed = List.mapi (fun source_index goal -> (source_index, goal)) rule.Checked.body in
   let rec find_runnable bound = function
     | [] -> Ok None
     | ((_source_index, goal) as item) :: remaining ->
-        (match goal.Checked.aggregate, goal.Checked.comparison with
-        | Some _, Some _ ->
+        (match
+           goal.Checked.aggregate, goal.Checked.comparison, goal.Checked.arithmetic
+         with
+        | Some _, Some _, _ | Some _, _, Some _ | _, Some _, Some _ ->
             Error
-              (make_error "CLOG-E2403" goal.span
-                 "a scheduled goal cannot carry both aggregate and comparison markers")
-        | Some _, None ->
+              (make_error "CLOG-E2917" goal.span
+                 "a scheduled goal cannot carry more than one of aggregate, comparison, or arithmetic markers")
+        | Some _, None, None ->
             (let* declaration = declaration_for goal in
              match aggregate_for bound rule goal declaration with
-             | Ok (Runnable evidence) -> Ok (Some (item, Some declaration, Some evidence, None))
+             | Ok (Runnable evidence) -> Ok (Some (item, Some declaration, Some evidence, None, None))
              | Ok (Blocked _) -> find_runnable bound remaining
              | Error _ as error -> error)
-        | None, Some _ -> (
+        | None, Some _, None -> (
             match comparison_for bound rule goal with
             | Ok (Comparison_runnable evidence) ->
-                Ok (Some (item, None, None, Some evidence))
+                Ok (Some (item, None, None, Some evidence, None))
             | Ok (Comparison_blocked _) -> find_runnable bound remaining
             | Error _ as error -> error)
-        | None, None ->
+        | None, None, Some _ -> (
+            match arithmetic_for bound rule goal with
+            | Ok (Arithmetic_runnable evidence) ->
+                Ok (Some (item, None, None, None, Some evidence))
+            | Ok (Arithmetic_blocked _) -> find_runnable bound remaining
+            | Error _ as error -> error)
+        | None, None, None ->
             let* declaration = declaration_for goal in
             match block_for_goal declaration bound goal with
-            | None -> Ok (Some (item, Some declaration, None, None))
+            | None -> Ok (Some (item, Some declaration, None, None, None))
             | Some _ -> find_runnable bound remaining)
   in
   let rec loop bound remaining scheduled =
@@ -207,17 +224,21 @@ let schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule =
                     rule.head.predicate name)))
     | _ -> (
         match find_runnable bound remaining with
-        | Ok (Some ((source_index, goal), declaration, aggregate_evidence, comparison_evidence)) ->
+        | Ok (Some ((source_index, goal), declaration, aggregate_evidence, comparison_evidence, arithmetic_evidence)) ->
             let binding_before = StringSet.elements bound in
             let bound_after =
               match aggregate_evidence with
               | Some (evidence : Planner_types.aggregate_evidence) ->
                   StringSet.add evidence.result_name bound
               | None -> (
-                  match comparison_evidence, declaration with
-                  | Some _, _ -> bound
-                  | None, Some declaration -> output_bindings declaration goal bound
-                  | None, None -> bound)
+                  match arithmetic_evidence with
+                  | Some (evidence : Planner_types.arithmetic_evidence) ->
+                      StringSet.add evidence.result_name bound
+                  | None -> (
+                      match comparison_evidence, declaration with
+                      | Some _, _ -> bound
+                      | None, Some declaration -> output_bindings declaration goal bound
+                      | None, None -> bound))
             in
             let scheduled_goal =
               {
@@ -227,6 +248,7 @@ let schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule =
                 binding_after = StringSet.elements bound_after;
                 aggregate_evidence;
                 comparison_evidence;
+                arithmetic_evidence;
               }
             in
             let remaining =
@@ -242,12 +264,15 @@ let schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule =
                   (make_error "CLOG-E2301" rule.span
                      "rule has no remaining goals but could not be scheduled")
             | (_source_index, goal) :: _ ->
-                (match goal.Checked.aggregate, goal.Checked.comparison with
-                | Some _, Some _ ->
+                (match
+                   goal.Checked.aggregate, goal.Checked.comparison,
+                   goal.Checked.arithmetic
+                 with
+                | Some _, Some _, _ | Some _, _, Some _ | _, Some _, Some _ ->
                     Error
-                      (make_error "CLOG-E2403" goal.span
-                         "a scheduled goal cannot carry both aggregate and comparison markers")
-                | Some _, None ->
+                      (make_error "CLOG-E2917" goal.span
+                         "a scheduled goal cannot carry more than one of aggregate, comparison, or arithmetic markers")
+                | Some _, None, None ->
                     (let* declaration = declaration_for goal in
                      match aggregate_for bound rule goal declaration with
                      | Ok (Blocked block) -> Error (blocked_error rule goal block)
@@ -256,7 +281,7 @@ let schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule =
                            (make_error "CLOG-E2301" goal.span
                               "aggregate was reported runnable but was not selected")
                      | Error _ as error -> error)
-                | None, Some _ ->
+                | None, Some _, None ->
                     (match comparison_for bound rule goal with
                     | Ok (Comparison_blocked block) -> Error (blocked_error rule goal block)
                     | Ok (Comparison_runnable _) ->
@@ -264,7 +289,15 @@ let schedule_rule ~declaration_for ~aggregate_for ~comparison_for rule =
                           (make_error "CLOG-E2301" goal.span
                              "comparison was reported runnable but was not selected")
                     | Error _ as error -> error)
-                | None, None ->
+                | None, None, Some _ ->
+                    (match arithmetic_for bound rule goal with
+                    | Ok (Arithmetic_blocked block) -> Error (blocked_error rule goal block)
+                    | Ok (Arithmetic_runnable _) ->
+                        Error
+                          (make_error "CLOG-E2301" goal.span
+                             "arithmetic was reported runnable but was not selected")
+                    | Error _ as error -> error)
+                | None, None, None ->
                     let* declaration = declaration_for goal in
                     let block =
                       match block_for_goal declaration bound goal with

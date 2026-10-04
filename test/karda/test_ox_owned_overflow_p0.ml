@@ -569,6 +569,7 @@ let test_fc05_near_miss_ownership _ =
          | `Fc01 -> assert_failure "near-miss owned as Fc01"
          | `Fc03 -> assert_failure "near-miss owned as Fc03"
          | `Array_live -> assert_failure "near-miss owned as Array_live"
+         | `Value_view -> assert_failure "near-miss owned as Value_view"
          | `Unsupported -> assert_failure "near-miss owned as Unsupported"
        with Typed.Refuse error ->
          assert_failure

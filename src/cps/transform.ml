@@ -2755,6 +2755,27 @@ and tx_valid_to ctx call =
         "tx-valid-to takes no USING params and requires a \
          RETURNING variable")
 
+(** [validate-time-at-or-before bound] — the inclusive upper-bound
+    fence (T-C gap-closure 2026-10-03, WO-T-C). Accepts iff the tx
+    validity range's effective inclusive upper endpoint is <= the
+    bound; a non-finite (NegInf / PosInf) upper bound fails closed
+    (TError at the statement location). Lowered by
+    [Transform_validate.validate_time_at_or_before_fence]; the parser
+    desugars [VALIDATE TIME-RANGE IS AT OR BEFORE <operand>] into this
+    registry entry because the shared [validate_type] ADT is outside
+    the lane ACL. Exactly one USING param, no RETURNING. *)
+and validate_time_at_or_before ctx call =
+  match call.using_params, call.returning with
+  | [ bound_op ], None ->
+      Transform_validate.validate_time_at_or_before_fence ctx bound_op
+  | _ ->
+      (* V-C convention for post-2026-10 registry probes: malformed use
+         refuses with a typed Located diagnostic carrying the CALL
+         statement's exact file:line:col. *)
+      Error.raise_located !Utils.current_stmt_loc
+        "validate-time-at-or-before takes exactly one USING bound \
+         (POSIX ms) and no RETURNING variable"
+
 (** [value-spent-of-asset policy name] — folds over
     [txInfo.inputs], summing [(policy, name)] amount across every
     spent input's resolved value. Returns the total. Used to gate
@@ -3096,6 +3117,133 @@ and count_tx_outputs_at_script ctx call =
       Error.raise (InvalidCallUsage
         "count-tx-outputs-at-script requires (script-hash) and a \
          RETURNING variable")
+
+(** {2 I-C gap-closure own-script identity (WO-I-C, gap-closure-2026-10-03)}
+
+    The running validator's own Plutus credential, always derived
+    from the transaction context — never a literal, never a label
+    hash (FAM-2 family law).  ScriptInfo carries the own credential
+    only for Spending (via the spent input's payment credential),
+    Minting (the currency symbol) and Rewarding (the ScriptInfo
+    credential itself); the other purposes are compile-time rejects
+    with located diagnostics. *)
+
+and ic_purpose_spelling = function
+  | Spending -> "SPENDING"
+  | Minting -> "MINTING"
+  | Certifying -> "CERTIFYING"
+  | Rewarding -> "REWARDING"
+  | Voting -> "VOTING"
+  | Proposing -> "PROPOSING"
+
+and ic_require_own_identity_purpose form_name ctx =
+  match ctx.script_purpose with
+  | Spending | Minting | Rewarding -> ()
+  | Certifying | Voting | Proposing ->
+      Error.raise_located !Utils.current_stmt_loc
+        (Printf.sprintf
+           "%s requires a purpose whose ScriptInfo carries the running \
+            script's own credential (SPENDING, MINTING or REWARDING); \
+            %s ScriptInfo carries no own credential"
+           form_name (ic_purpose_spelling ctx.script_purpose))
+
+(** [own-script-credential] — RETURNING var binds the running
+    validator's own Credential Data (Constr 0 [B pkh] pubkey /
+    Constr 1 [B script-hash] script credential).  The result is
+    Data-typed: subsequent uses as CALL arguments are not re-wrapped. *)
+and own_script_credential ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      ic_require_own_identity_purpose "own-script-credential" ctx;
+      Utils.mark_data_bound result;
+      Transform_v3_helpers.own_script_credential_lookup ctx result
+        (mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "own-script-credential takes no USING params and requires a \
+         RETURNING variable"
+
+(** [own-script-hash] — RETURNING var binds the running validator's
+    own script hash as a raw bytestring, so it compares against
+    PIC X(n) datum fields with plain bytestring equality (same
+    typed-value contract as read-*-datum-field-bytes).  Minting
+    yields the currency symbol. *)
+and own_script_hash ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      ic_require_own_identity_purpose "own-script-hash" ctx;
+      Transform_v3_helpers.own_script_hash_bytes_lookup ctx result
+        (mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "own-script-hash takes no USING params and requires a \
+         RETURNING variable"
+
+(** [script-credential-equals declared context] — 1 when the two
+    Credential Data values are equal, 0 otherwise.  Equality is
+    tag-sensitive and bytewise on the credential payload
+    (UnBData + EqualsByteString); a malformed credential shape
+    faults the UPLC machine — fail-closed.  This is the role-token
+    shape: declared side from the datum, context side typically
+    [own-script-credential]. *)
+and script_credential_equals ctx call =
+  match call.using_params, call.returning with
+  | [declared_op; context_op], Some result ->
+      let declared_term =
+        Transform_expr.lift_operand_to_data ctx declared_op in
+      let context_term =
+        Transform_expr.lift_operand_to_data ctx context_op in
+      TLet (result,
+        Transform_v3_helpers.script_credentials_equal_lookup
+          ~cred_a_term:declared_term ~cred_b_term:context_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "script-credential-equals requires (declared-credential, \
+         context-credential) and a RETURNING variable"
+
+(** [count-tx-outputs-at-own-script] — the own-identity party-keyed
+    form of [count-tx-outputs-at-script]: counts outputs whose
+    payment credential equals the running validator's own
+    ScriptCredential.  No SELECT SCRIPT-HASH literal is involved. *)
+and count_tx_outputs_at_own_script ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      ic_require_own_identity_purpose
+        "count-tx-outputs-at-own-script" ctx;
+      TLet (result,
+        Transform_v3_helpers.own_script_hash_data_lookup ctx ~prefix:"ic_cto_"
+          (fun hash_data_term ->
+             Transform_v3_helpers.count_outputs_at_script_lookup ctx
+               ~hash_data_term),
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-outputs-at-own-script takes no USING params and \
+         requires a RETURNING variable"
+
+(** [value-paid-to-own-script policy name] — the own-identity
+    party-keyed form of [value-paid-to-pubkey]: aggregates the
+    [(policy, name)] asset amount across every output paid to the
+    running validator's own script credential. *)
+and value_paid_to_own_script ctx call =
+  match call.using_params, call.returning with
+  | [policy_op; name_op], Some result ->
+      ic_require_own_identity_purpose "value-paid-to-own-script" ctx;
+      let policy_data_term =
+        Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term =
+        Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.own_script_hash_data_lookup ctx ~prefix:"ic_vpo_"
+          (fun hash_data_term ->
+             Transform_v3_helpers.sum_output_value_at_script_lookup ctx
+               ~hash_data_term ~policy_data_term ~name_data_term),
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "value-paid-to-own-script requires (policy, name) and a \
+         RETURNING variable"
 
 (** [count-tx-outputs-at-address-with-lovelace-at-least address min] —
     folds over [txInfo.outputs] counting entries whose full Address
@@ -3543,6 +3691,253 @@ and mk_nil_pair_data_call _ctx call =
       Error.raise (InvalidCallUsage
         "mk-nil-pair-data takes no parameters and requires a RETURNING variable")
 
+(* V-C gap-closure value probes (WO-VC, gap-closure-2026-10-03).
+   Malformed use of a new probe refuses at transform time with a
+   typed Located diagnostic carrying the CALL statement's exact
+   file:line:col (the pre-existing catalogue keeps its bare
+   [InvalidCallUsage] channel — additive-only). *)
+
+(** A runtime integer operand for the [value-of-nth-*] probes:
+    transform, then unwrap once when the operand is a LINKAGE field
+    (same LINKAGE auto-unwrap contract as the other CALL sites). *)
+and vc_runtime_int_operand ctx op label =
+  let raw = Transform_expr.transform_operand ctx op in
+  let op_expr =
+    Cabol_common.Ast.{
+      loc = { filename = ""; line_start = 0; col_start = 0;
+              line_end = 0; col_end = 0 };
+      node = AEOperand op;
+    }
+  in
+  let needs_unwrap = Transform_expr.is_linkage_field_expr ctx op_expr in
+  let raw_var = fresh_var (label ^ "_raw") in
+  TLet (raw_var, raw,
+    Transform_expr.maybe_unwrap_int needs_unwrap raw_var
+      (fun ref -> TVar ref))
+
+(** [sum-output-value-of-asset policy name] — folds over ALL outputs,
+    summing the [(policy, name)] amount in each value. Empty
+    policy/name literals read the whole side's lovelace, matching the
+    established empty-key convention of the at-script/at-address
+    sums. *)
+and sum_output_value_of_asset ctx call =
+  match call.using_params, call.returning with
+  | [policy_op; name_op], Some result ->
+      let lookup =
+        if is_empty_literal_operand policy_op
+           && is_empty_literal_operand name_op then
+          Transform_v3_helpers.sum_output_lovelace_lookup ctx
+        else
+          let policy_data_term =
+            Transform_expr.lift_operand_to_data ctx policy_op
+          in
+          let name_data_term =
+            Transform_expr.lift_operand_to_data ctx name_op
+          in
+          Transform_v3_helpers.sum_output_value_of_asset_lookup ctx
+            ~policy_data_term ~name_data_term
+      in
+      TLet (result, lookup, mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "sum-output-value-of-asset requires (policy, name) and a \
+         RETURNING variable"
+
+(** [sum-reference-input-value-of-asset policy name] — folds over
+    [txInfo.referenceInputs], summing the [(policy, name)] amount in
+    each resolved value (reference inputs are read, not spent).
+    Empty policy/name literals read the reference side's lovelace. *)
+and sum_reference_input_value_of_asset ctx call =
+  match call.using_params, call.returning with
+  | [policy_op; name_op], Some result ->
+      let lookup =
+        if is_empty_literal_operand policy_op
+           && is_empty_literal_operand name_op then
+          Transform_v3_helpers.sum_reference_input_lovelace_lookup ctx
+        else
+          let policy_data_term =
+            Transform_expr.lift_operand_to_data ctx policy_op
+          in
+          let name_data_term =
+            Transform_expr.lift_operand_to_data ctx name_op
+          in
+          Transform_v3_helpers.sum_reference_input_value_of_asset_lookup
+            ctx ~policy_data_term ~name_data_term
+      in
+      TLet (result, lookup, mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "sum-reference-input-value-of-asset requires (policy, name) \
+         and a RETURNING variable"
+
+(** [sum-input-lovelace] — folds over ALL inputs summing each
+    resolved value's lovelace quantity. *)
+and sum_input_lovelace ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      TLet (result, Transform_v3_helpers.sum_input_lovelace_lookup ctx,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "sum-input-lovelace takes no USING params and requires a \
+         RETURNING variable"
+
+(** [sum-output-lovelace] — folds over ALL outputs summing each
+    value's lovelace quantity. *)
+and sum_output_lovelace ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      TLet (result, Transform_v3_helpers.sum_output_lovelace_lookup ctx,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "sum-output-lovelace takes no USING params and requires a \
+         RETURNING variable"
+
+(** [count-tx-outputs-at-script-with-asset hash policy name] — counts
+    the outputs whose payment credential is a ScriptCredential
+    matching [hash] AND whose value carries [(policy, name)] with a
+    quantity > 0. *)
+and count_tx_outputs_at_script_with_asset ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; policy_op; name_op], Some result ->
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      let policy_data_term =
+        Transform_expr.lift_operand_to_data ctx policy_op
+      in
+      let name_data_term =
+        Transform_expr.lift_operand_to_data ctx name_op
+      in
+      TLet (result,
+        Transform_v3_helpers.count_outputs_at_script_with_asset_lookup ctx
+          ~hash_data_term ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-outputs-at-script-with-asset requires (script-hash, \
+         policy, name) and a RETURNING variable"
+
+(** [count-tx-inputs-at-script-with-asset hash policy name] — the
+    inputs-side mirror: counts resolved inputs at [hash] whose value
+    carries [(policy, name)] with a quantity > 0. *)
+and count_tx_inputs_at_script_with_asset ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; policy_op; name_op], Some result ->
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      let policy_data_term =
+        Transform_expr.lift_operand_to_data ctx policy_op
+      in
+      let name_data_term =
+        Transform_expr.lift_operand_to_data ctx name_op
+      in
+      TLet (result,
+        Transform_v3_helpers.count_inputs_at_script_with_asset_lookup ctx
+          ~hash_data_term ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-inputs-at-script-with-asset requires (script-hash, \
+         policy, name) and a RETURNING variable"
+
+(** [count-output-assets N] — number of distinct [(policy, name)]
+    assets carried by [txInfo.outputs[N].value]. N is a compile-time
+    integer literal (as in [value-of-output-asset]); the census is
+    bounded by the declared OUTPUT-VALUE-{POLICIES,TOKENS} OCCURS
+    bounds when present. *)
+and count_output_assets ctx call =
+  match call.using_params, call.returning with
+  | [n_op], Some result ->
+      let n = match n_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise_located !Utils.current_stmt_loc
+              "count-output-assets N must be an integer literal"
+      in
+      TLet (result, Transform_v3_helpers.count_output_assets_lookup ctx n,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-output-assets requires (N : Integer) and a RETURNING \
+         variable"
+
+(** [count-input-assets N] — number of distinct assets carried by
+    [txInfo.inputs[N].resolved.value]. *)
+and count_input_assets ctx call =
+  match call.using_params, call.returning with
+  | [n_op], Some result ->
+      let n = match n_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise_located !Utils.current_stmt_loc
+              "count-input-assets N must be an integer literal"
+      in
+      TLet (result, Transform_v3_helpers.count_input_assets_lookup ctx n,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-input-assets requires (N : Integer) and a RETURNING \
+         variable"
+
+(** [count-mint-assets] — number of distinct assets carried by
+    [txInfo.mint]. *)
+and count_mint_assets ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      TLet (result, Transform_v3_helpers.count_mint_assets_lookup ctx,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-mint-assets takes no USING params and requires a \
+         RETURNING variable"
+
+(** [value-of-nth-input-asset i policy name] — per-asset quantity of
+    the i-th input, with [i] an arbitrary runtime integer operand
+    (unlike the compile-time-literal N of [value-of-input-asset]).
+    An out-of-range or negative index fails closed with a runtime
+    error, matching the literal-index HeadList-past-the-end shape.
+    Empty policy/name literals walk the (empty, empty) ledger ADA
+    key, i.e. the element's lovelace. *)
+and value_of_nth_input_asset ctx call =
+  match call.using_params, call.returning with
+  | [index_op; policy_op; name_op], Some result ->
+      let index_term = vc_runtime_int_operand ctx index_op "vni_idx" in
+      let policy_data_term =
+        Transform_expr.lift_operand_to_data ctx policy_op
+      in
+      let name_data_term =
+        Transform_expr.lift_operand_to_data ctx name_op
+      in
+      TLet (result,
+        Transform_v3_helpers.nth_input_asset_lookup ctx
+          ~index_term ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "value-of-nth-input-asset requires (index, policy, name) and \
+         a RETURNING variable"
+
+(** [value-of-nth-output-asset i policy name] — the outputs-side
+    runtime-indexed mirror. *)
+and value_of_nth_output_asset ctx call =
+  match call.using_params, call.returning with
+  | [index_op; policy_op; name_op], Some result ->
+      let index_term = vc_runtime_int_operand ctx index_op "vno_idx" in
+      let policy_data_term =
+        Transform_expr.lift_operand_to_data ctx policy_op
+      in
+      let name_data_term =
+        Transform_expr.lift_operand_to_data ctx name_op
+      in
+      TLet (result,
+        Transform_v3_helpers.nth_output_asset_lookup ctx
+          ~index_term ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "value-of-nth-output-asset requires (index, policy, name) and \
+         a RETURNING variable"
+
+
 (** Transform CALL statement — map CALL targets to UPLC operations.
 
     CALL dispatch table — name → body-builder. Each entry describes
@@ -3611,11 +4006,41 @@ and transform_call_stmt ctx call =
     ("value-of-mint-asset",         value_of_mint_asset);
     ("value-spent-of-asset",        value_spent_of_asset);
     ("value-paid-to-pubkey",        value_paid_to_pubkey);
+    (* V-C gap-closure value probes (WO-VC): per-side value sums,
+       whole-side lovelace, per-asset presence censuses at script,
+       distinct-asset enumeration of a single Value, and
+       runtime-indexed positional asset reads. *)
+    ("sum-output-value-of-asset",   sum_output_value_of_asset);
+    ("sum-reference-input-value-of-asset",
+     sum_reference_input_value_of_asset);
+    ("sum-input-lovelace",          sum_input_lovelace);
+    ("sum-output-lovelace",         sum_output_lovelace);
+    ("count-tx-outputs-at-script-with-asset",
+     count_tx_outputs_at_script_with_asset);
+    ("count-tx-inputs-at-script-with-asset",
+     count_tx_inputs_at_script_with_asset);
+    ("count-output-assets",         count_output_assets);
+    ("count-input-assets",          count_input_assets);
+    ("count-mint-assets",           count_mint_assets);
+    ("value-of-nth-input-asset",    value_of_nth_input_asset);
+    ("value-of-nth-output-asset",   value_of_nth_output_asset);
     ("tx-valid-from",               tx_valid_from);
     ("tx-valid-to",                 tx_valid_to);
+    (* T-C gap-closure: inclusive upper-bound validity fence; the
+       parser desugars VALIDATE TIME-RANGE IS AT OR BEFORE into it. *)
+    ("validate-time-at-or-before",  validate_time_at_or_before);
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);
     ("count-tx-outputs-at-script",  count_tx_outputs_at_script);
+    (* I-C gap-closure own-script identity (WO-I-C): the running
+       validator's own credential/hash from the transaction context,
+       credential equality, and own-script-keyed output probes. *)
+    ("own-script-credential",       own_script_credential);
+    ("own-script-hash",             own_script_hash);
+    ("script-credential-equals",    script_credential_equals);
+    ("count-tx-outputs-at-own-script",
+     count_tx_outputs_at_own_script);
+    ("value-paid-to-own-script",    value_paid_to_own_script);
     ("count-tx-outputs-at-address-with-lovelace-at-least",
      count_tx_outputs_at_address_lovelace_at_least);
     ("count-tx-inputs-at-address-with-lovelace-at-least",

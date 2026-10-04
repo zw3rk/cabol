@@ -468,6 +468,11 @@ let rec first_signer_present_expression (expression : Core.expr) =
   | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
   | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
   | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _
+  | Core.Continuation_datum_int_at_least _
+  | Core.Continuation_datum_bytes_equal _
+  | Core.Own_script_credential_eq _
+  | Core.Outputs_pay_asset_at_least_own_script _
+  | Core.Output_paid_any_asset_own_script _
   | Core.Transaction_outputs _ -> None
   | Core.Bool _ | Core.Int _ | Core.Bytes_literal _ | Core.Name _
   | Core.Enum_constructor _

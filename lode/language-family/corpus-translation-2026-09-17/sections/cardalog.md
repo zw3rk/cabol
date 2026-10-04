@@ -442,3 +442,111 @@ leg — individually disclosed, but the unit told two policy stories (pilot-t17
    deployment and no hex literal is fabricated. DON'T: invent a `pkh/1`
    literal for an unknown parameter, or leave the parameter an unbound free
    atom.
+
+
+---
+
+## Gap-closure W1 stage additions (2026-10-03)
+
+Applied verbatim from lane VL's REGISTER PROPOSAL (review-ACCEPTed;
+full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/VL-REPORT.md`).
+
+Amendment to the **CLG-15** row in
+`lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
+(replacing the "aggregates beyond `count/2`, `sum/3`" gap row's value
+half; controller applies — this lane does not edit register files):
+
+> **CLG-15 amendment (V-L, 2026-10-03) — bounded value relations
+> (pending-route, checked in the reference model).** The imported
+> `cardano_plutus_v3` set carries six checked value relations with fixed
+> modes and determinism: `tx_output_value(Party, Cs, Tn, Qty)` (nondet,
+> per-output token-asset enumeration; lovelace excluded),
+> `tx_output_lovelace(Party, Amount)` (nondet), `tx_input_value/4`
+> (nondet, input mirror), `tx_mint(Cs, Tn, Qty)` (nondet; negative Qty is
+> a burn), `sum_output_asset(Party, Cs, Tn, Total)` and
+> `sum_input_asset/4` (det, summed per-asset totals; **absent assets
+> total zero**). Party is `payment_key_hash` (a `script` party awaits
+> own-identity substrate). `currency_symbol` literals are exactly 56 hex;
+> `token_name` literals 0–64 even-length hex. Every enumeration needs the
+> relation's finite bound entry (CLG-13); arithmetic only after the Total
+> is bound (CLG-07). Status: checked and reference-executed; **not yet
+> lowered by a public CLI route** — artifacts using them are
+> `accepted-pending-route` (A6).
+
+Minimal DO example (`.clog`, pre-lock checkable module shape):
+
+```prolog
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_output_value(payment_key_hash::out, currency_symbol::out, token_name::out, integer::out) is nondet.
+pred sum_output_asset(payment_key_hash::in, currency_symbol::in, token_name::in, integer::out) is det.
+pred paid_min(integer::out) is semidet.
+paid_min(Total) :- sum_output_asset(beneficiary, 'abab…(56 hex)', 'beef', Total), Total >= 2000000.
+```
+
+DON'T counter-example:
+
+```prolog
+% DON'T: unground key (sums need a ground Party/Cs/Tn), and DON'T:
+% min/max or value_sum{} aggregates (still CLG-15 dossier drafts), and
+% DON'T: sum over an already-summed relation.
+over_paid(M) :- sum_output_asset(P, Cs, Tn, M).            % unbound key — CLOG-E2301
+biggest(M) :- value_sum{tx_output_value(_, _, _, Q) => M}. % dossier draft — foreign
+twice(X) :- sum(sum_output_asset(ben, Cs, Tn, T), T, X).   % double aggregation — CLOG-E2617
+```
+
+
+---
+
+## Gap-closure W1 stage additions (2026-10-03)
+
+Applied verbatim from lane RL's REGISTER PROPOSAL (review-ACCEPTed;
+full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/RL-REPORT.md`).
+
+Amendment to `sections/cardalog.md` — CLG-15 row (controller applies;
+verbatim ready to paste). Replace the row
+
+> | redeemer-pattern clause heads (policy-bearing redeemer) | locked fixture ignores the redeemer (`_Redeemer`, fixture:13); only tag-dispatch over pre-lock relations is attested (FC05/FC06 dispatch) |
+
+with:
+
+> | redeemer-pattern clause heads (policy-bearing redeemer) | typed pre-lock route: `constr_redeemer(Tag, Field…)` (RL-1 below); locked-surface in-head form still pending route (CLG-04 head spelling) |
+
+and append a new rule after CLG-08 (numbering as CLG-08a until the
+controller renumbers; proposed id **CLG-20**). The paste block below is
+fenced with four backticks so the inner ```prolog block stays verbatim
+(round-1 review F7):
+
+````markdown
+### CLG-20 — Redeemer payload binding: `constr_redeemer(Tag, Field…)` (typed route; pending locked-surface route)
+
+**DO** declare the payload schema as the relation's own declaration and open
+each entry clause with the schema goal; the tag is a `integer::in` pattern
+position (a non-negative literal), the payload fields are positional
+`integer::out` / `payment_key_hash::out` variables, and `_`-prefixed fields
+are the CLG-05 ignores (still schema-checked, LD-D1):
+
+```prolog
+pred constr_redeemer(integer::in, payment_key_hash::out, integer::out) is semidet.
+pred claim(payment_key_hash::out) is semidet.
+
+claim(Who) :- constr_redeemer(1, Who, Deadline), tx_signatory(Who),
+              tx_validity_lower(L), L >= Deadline.
+```
+
+One clause per action (CLG-03); a tag mismatch fails the clause and lets the
+next try; a redeemer with the wrong field count or a field that does not
+decode at its declared schema type rejects fail-closed. Consume a bound
+field only after it binds (CLG-07): the deadline of the validity comparison
+and the key of `tx_signatory/1` are the sanctioned consumers.
+
+**DON'T** put a variable in the tag position expecting it to bind (the tag
+is a pattern; CLOG-E2902), enumerate a field whose schema term is not
+`integer::out` or `payment_key_hash::out` (CLOG-E2900), mix pattern clauses
+with plain heads on one entry predicate (CLOG-E2906), or keep the CLG-09
+"separate programs for payload-bearing redeemers" rule of thumb as
+mandatory — it is superseded AS AN OPTION by this form; the tag-fact ladder
+(CLG-08/CLG-09) stays sanctioned for tag-only redeemers. On the locked
+surface (module skeleton + `script_context(…)` heads) the in-head spelling
+of this pattern is still CLG-15-pending-route; do not hand-write the locked
+head form into typed-route artifacts.
+````

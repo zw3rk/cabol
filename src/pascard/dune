@@ -35,6 +35,8 @@
   bound_coll
   residual_sc
   datum_bound
+  value_predicates
+  validity_upper
   script_record
   family_fc_residual
   measurement_tools
@@ -52,6 +54,8 @@
   parse_checked
   product_compile
   route_capability
+  value_predicates
+  validity_upper
   lexer
   parser)
  ; Seal teaching/datum cores into public facades (backend pluc_process pattern).

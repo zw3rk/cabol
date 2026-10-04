@@ -1,0 +1,652 @@
+(* WO-VK — karda checked TxInfo value views: value-level tests.
+
+   Three kinds per the work order's definition of done:
+   (a) check-positive — minimal module files using each view form check
+       through [Surface.compile_auto] with artifacts;
+   (b) semantic — compiled residuals evaluated (BE-009 CEK) on concrete
+       teaching ScriptContexts: sums at a party, anywhere sums, mint
+       quantities, counts, strict-after boundaries, composition, and the
+       fail-closed rejection of malformed value structure;
+   (c) located diagnostics — exact KARD-E code and source position for a
+       malformed use of each new form.
+
+   Fixtures assemble the real Plutus V3 Data shapes (ScriptContext /
+   TxInfo / TxOut / TxInInfo / Map Value) the walks traverse, following
+   src/kernel/sc_fixture.ml; lovelace is the ("", "") asset entry
+   (DEF-002). The `script` party was the one refusal (own-script identity
+   was the I-* lane's dependency); WO-I-K landed it — the party checks
+   with a context-derived own credential, and its semantics live in
+   test_ik_own_script.ml. *)
+
+open OUnit2
+open Cabol_backend
+open Cabol_karda
+
+module Eval = Eval_reference
+module Fixture = Cabol_kernel.Sc_fixture
+module U = Cabol_uplc.Uplc_ast
+module P = Cabol_common.Plutus_v3
+
+let pkh_a = String.concat "" (List.init 28 (fun _ -> "aa"))
+let pkh_b = String.concat "" (List.init 28 (fun _ -> "bb"))
+let cs = String.concat "" (List.init 28 (fun _ -> "cc"))
+let tn = "cafe"
+
+
+(* ------------------------------------------------------------------ *)
+(* V3 Data fixture builders (shapes per src/kernel/sc_fixture.ml)      *)
+(* ------------------------------------------------------------------ *)
+
+let constr tag fields = U.Constr (Z.of_int tag, fields)
+let b s = U.B (Bytes.of_string s)
+
+module Dsl = Cabol_backend.Residual_line_dsl
+
+(** Fixture bytes for hex-spelled identities: a view decodes its quoted
+    56-hex / even-length-hex arguments to bytes, so the fixture must embed
+    the decoded bytes, not the spelling's ASCII. The ADA map keys are the
+    empty bytestring. *)
+let fb (s : string) : U.data =
+  if s = "" then b ""
+  else U.B (Option.get (Dsl.decode_hex s))
+let i n = U.I (Z.of_int n)
+let dlist xs = U.DataList xs
+let nothing = constr P.Maybe.nothing_tag []
+let no_output_datum = constr P.OutputDatum.no_datum_tag []
+
+let ledger_address pkh = constr 0 [ constr 0 [ fb pkh ]; nothing ]
+
+(** Plutus Map Value: ADA ("", "") plus optional (cs, tn) token entries. *)
+let value_map ?(tokens = []) lovelace =
+  let ada = (fb "", U.Map [ (fb "", i lovelace) ]) in
+  let token_entries =
+    List.map (fun (policy, name, qty) -> (fb policy, U.Map [ (fb name, i qty) ]))
+      tokens
+  in
+  U.Map (ada :: token_entries)
+
+(** TxOut = Constr [Address, Value, NoDatum, Nothing]. *)
+let txout address value =
+  constr P.TxOut.constr_tag
+    [ ledger_address address; value; no_output_datum; nothing ]
+
+(** TxInInfo = Constr 0 [TxOutRef = Constr 0 [B txid; I ix], TxOut]. *)
+let teaching_txin ?(tx_id = "in_tx") ~(index : int) ~(address : string)
+    ~(value : U.data) () =
+  constr 0 [ constr 0 [ b tx_id; i index ]; txout address value ]
+
+(** The 16-field TxInfo stub (field layout per Sc_fixture.data_txinfo_stub)
+    with caller-built inputs/outputs/mint. *)
+let txinfo ~(inputs : U.data) ~(outputs : U.data) ?(mint : U.data option) ()
+    =
+  let empty_list = dlist [] in
+  let empty_map = U.Map [] in
+  constr P.TxInfo.constr_tag
+    [ inputs; (* 0 inputs *)
+      empty_list; (* 1 ref inputs *)
+      outputs; (* 2 outputs *)
+      i 0; (* 3 fee *)
+      (match mint with Some m -> m | None -> empty_map); (* 4 mint *)
+      empty_list; (* 5 certs *)
+      empty_map; (* 6 wdrl *)
+      constr 2 [ i 0; i 0 ]; (* 7 valid range (untraversed placeholder) *)
+      dlist []; (* 8 signatories *)
+      empty_map; (* 9 redeemers *)
+      empty_map; (* 10 datums *)
+      b "synthetic-current-tx"; (* 11 tx id *)
+      empty_map; (* 12 votes *)
+      empty_list; (* 13 proposals *)
+      nothing; (* 14 treasury *)
+      nothing (* 15 donation *) ]
+
+let script_context txinfo_data =
+  let spending_info =
+    constr P.ScriptInfo.spending_tag
+      [ constr 0 [ b "in_tx"; i 0 ]; nothing ]
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; spending_info ]
+
+(** A spending context: one default input, caller-built outputs, optional
+    mint Value map (raw, so a malformed mint field can be injected). *)
+let spending_ctx ?(mint = None) ?(inputs = []) ~(outputs : U.data list) () =
+  let input_rows =
+    match inputs with
+    | [] -> [ teaching_txin ~index:0 ~address:pkh_a ~value:(value_map 10) () ]
+    | rows -> rows
+  in
+  script_context
+    (txinfo ~inputs:(dlist input_rows) ~outputs:(dlist outputs) ?mint ())
+
+(** data_mint_value spells map keys as raw bytes; hex spellings decode. *)
+let decoded_entries entries =
+  let decoded (policy, names) =
+    (Bytes.to_string (Option.get (Dsl.decode_hex policy)),
+     List.map
+       (fun (name, qty) ->
+          (Bytes.to_string (Option.get (Dsl.decode_hex name)), qty))
+       names)
+  in
+  List.map decoded entries
+
+let mint_ctx entries =
+  Fixture.to_script_context_data
+    ~mint:(Fixture.data_mint_value (decoded_entries entries))
+    (Fixture.Minting
+       { currency_symbol = cs; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
+
+(* ------------------------------------------------------------------ *)
+(* Compile / eval helpers                                              *)
+(* ------------------------------------------------------------------ *)
+
+let compile_auto ~path src =
+  try Ok (Surface.compile_auto ~path src) with
+  | Invalid_argument message -> Error message
+
+let artifacts_of ~label = function
+  | Error message ->
+      assert_failure (label ^ ": compile_auto refused: " ^ message)
+  | Ok (outcome : Compile.compile_outcome) -> (
+      match outcome.artifacts with
+      | Some arts ->
+          assert_bool (label ^ ": no Error diagnostics")
+            (not (Diagnostic.has_error outcome.diagnostics));
+          arts
+      | None ->
+          assert_failure
+            (label ^ ": no artifacts: "
+            ^ String.concat "; "
+                (List.map Diagnostic.to_string outcome.diagnostics)))
+
+let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
+
+let assert_accept ~label arts ctx =
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected accept, got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.is_unit_success outcome)
+
+let assert_reject ~label arts ctx =
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected reject, got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.is_failure outcome)
+
+(** (a) check-positive: the minimal module file checks with artifacts. *)
+let assert_check_positive ~label src =
+  match compile_auto ~path:(label ^ ".karda") src with
+  | Error message ->
+      assert_failure (label ^ ": expected check-positive, refused: " ^ message)
+  | Ok outcome ->
+      assert_bool (label ^ ": artifacts present")
+        (Option.is_some outcome.Compile.artifacts)
+
+let contains_sub ~sub text =
+  let rec find idx =
+    idx + String.length sub <= String.length text
+    && (String.sub text idx (String.length sub) = sub || find (idx + 1))
+  in
+  find 0
+
+(** (c) located diagnostics: the legacy boundary string carries
+      "KARD-EXXXX line L, column C-…: message". *)
+let assert_refusal ~label ~code ~contains src =
+  match compile_auto ~path:(label ^ ".karda") src with
+  | Ok _ -> assert_failure (label ^ ": expected refusal, compiled cleanly")
+  | Error message ->
+      assert_bool
+        (label ^ ": expected code " ^ code ^ " in: " ^ message)
+        (contains_sub ~sub:code message);
+      assert_bool
+        (label ^ ": expected " ^ contains ^ " in: " ^ message)
+        (contains_sub ~sub:contains message)
+
+(* ------------------------------------------------------------------ *)
+(* Sources                                                             *)
+(* ------------------------------------------------------------------ *)
+
+let paid_source bound =
+  Printf.sprintf
+    "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"%s\")]\nrequire[\"too little\"] paid >= %d\n"
+    pkh_a bound
+
+let paid_strict_source bound =
+  Printf.sprintf
+    "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"%s\")]\nrequire[\"too little\"] paid > %d\n"
+    pkh_a bound
+
+let asset_at_source bound =
+  Printf.sprintf
+    "purpose: spending\nlocked: tx[`outputs;`asset_at(\"%s\";\"%s\";\"%s\")]\nrequire[\"token missing\"] locked >= %d\n"
+    pkh_a cs tn bound
+
+let asset_anywhere_source bound =
+  Printf.sprintf
+    "purpose: spending\nanywhere: tx[`outputs;`asset(\"%s\";\"%s\")]\nrequire[\"token missing\"] anywhere >= %d\n"
+    cs tn bound
+
+let input_lovelace_source bound =
+  Printf.sprintf
+    "purpose: spending\nspent: tx[`inputs;`lovelace_at(\"%s\")]\nrequire[\"not enough spent\"] spent >= %d\n"
+    pkh_a bound
+
+let input_asset_source bound =
+  Printf.sprintf
+    "purpose: spending\nconsumed: tx[`inputs;`asset_at(\"%s\";\"%s\";\"%s\")]\nrequire[\"token not consumed\"] consumed >= %d\n"
+    pkh_a cs tn bound
+
+let mint_source bound =
+  Printf.sprintf
+    "purpose: minting\nminted: tx[`mint;`asset(\"%s\";\"%s\")]\nrequire[\"wrong mint\"] minted >= %d\n"
+    cs tn bound
+
+let count_source bound =
+  Printf.sprintf
+    "purpose: spending\nmine: tx[`outputs;`count_at(\"%s\")]\nrequire[\"no outputs\"] mine >= %d\n"
+    pkh_a bound
+
+let composed_source bound_lov bound_mint =
+  Printf.sprintf
+    "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"%s\")]\nminted: tx[`mint;`asset(\"%s\";\"%s\")]\nrequire[\"both legs\"] (paid >= %d) & (minted >= %d)\n"
+    pkh_a cs tn bound_lov bound_mint
+
+let disjunction_source bound_lov bound_mint =
+  Printf.sprintf
+    "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"%s\")]\nminted: tx[`mint;`asset(\"%s\";\"%s\")]\nrequire[\"either leg\"] (paid >= %d) | (minted >= %d)\n"
+    pkh_a cs tn bound_lov bound_mint
+
+(* ------------------------------------------------------------------ *)
+(* (b) Semantic tests — concrete cases                                 *)
+(* ------------------------------------------------------------------ *)
+
+let test_outputs_lovelace_sum _ctx =
+  let label = "outputs-lovelace" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:"vk.karda" (paid_source 1000))
+  in
+  (* one output at the party carries 1000 *)
+  assert_accept ~label:(label ^ "-exact") arts
+    (spending_ctx ~outputs:[ txout pkh_a (value_map 1000); txout pkh_b (value_map 5) ] ());
+  (* split across two outputs at the party sums to 1000 *)
+  assert_accept ~label:(label ^ "-split") arts
+    (spending_ctx ~outputs:[
+       txout pkh_a (value_map 400);
+       txout pkh_b (value_map 6000);
+       txout pkh_a (value_map 600);
+     ] ());
+  (* one lovelace short rejects *)
+  assert_reject ~label:(label ^ "-short") arts
+    (spending_ctx ~outputs:[
+       txout pkh_a (value_map 400);
+       txout pkh_a (value_map 599);
+     ] ());
+  (* other parties never count *)
+  assert_reject ~label:(label ^ "-foreign") arts
+    (spending_ctx ~outputs:[ txout pkh_b (value_map 100000) ] ());
+  (* absent party = 0 *)
+  let arts_zero =
+    artifacts_of ~label:"-absent-src"
+      (compile_auto ~path:"vk0.karda" (paid_source 0))
+  in
+  assert_accept ~label:(label ^ "-absent-zero") arts_zero
+    (spending_ctx ~outputs:[ txout pkh_b (value_map 5) ] ())
+
+let test_outputs_asset_at _ctx =
+  let label = "outputs-asset-at" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:"vk.karda" (asset_at_source 7))
+  in
+  assert_accept ~label:(label ^ "-exact") arts
+    (spending_ctx ~outputs:[
+       txout pkh_a (value_map ~tokens:[ (cs, tn, 7) ] 100);
+     ] ());
+  assert_reject ~label:(label ^ "-short") arts
+    (spending_ctx ~outputs:[
+       txout pkh_a (value_map ~tokens:[ (cs, tn, 6) ] 100);
+     ] ());
+  (* wrong token name = absent asset = 0 *)
+  assert_reject ~label:(label ^ "-wrong-tn") arts
+    (spending_ctx ~outputs:[
+       txout pkh_a (value_map ~tokens:[ (cs, "beef", 70) ] 100);
+     ] ());
+  (* the token at another party does not count *)
+  assert_reject ~label:(label ^ "-foreign") arts
+    (spending_ctx ~outputs:[
+       txout pkh_b (value_map ~tokens:[ (cs, tn, 70) ] 100);
+     ] ())
+
+let test_outputs_asset_anywhere _ctx =
+  let label = "outputs-asset-anywhere" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:"vk.karda" (asset_anywhere_source 6))
+  in
+  assert_accept ~label:(label ^ "-split") arts
+    (spending_ctx ~outputs:[
+       txout pkh_a (value_map ~tokens:[ (cs, tn, 3) ] 1);
+       txout pkh_b (value_map ~tokens:[ (cs, tn, 3) ] 1);
+     ] ());
+  assert_reject ~label:(label ^ "-short") arts
+    (spending_ctx ~outputs:[
+       txout pkh_a (value_map ~tokens:[ (cs, tn, 3) ] 1);
+       txout pkh_b (value_map ~tokens:[ (cs, tn, 2) ] 1);
+     ] ())
+
+let test_inputs_lovelace_and_asset _ctx =
+  let label = "inputs" in
+  let lov_arts =
+    artifacts_of ~label
+      (compile_auto ~path:"vk.karda" (input_lovelace_source 500))
+  in
+  assert_accept ~label:(label ^ "-lov-exact") lov_arts
+    (spending_ctx
+       ~inputs:[ teaching_txin ~index:0 ~address:pkh_a ~value:(value_map 500) () ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  assert_reject ~label:(label ^ "-lov-short") lov_arts
+    (spending_ctx
+       ~inputs:[ teaching_txin ~index:0 ~address:pkh_a ~value:(value_map 499) () ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  assert_reject ~label:(label ^ "-lov-foreign") lov_arts
+    (spending_ctx
+       ~inputs:[ teaching_txin ~index:0 ~address:pkh_b ~value:(value_map 9000) () ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  let asset_arts =
+    artifacts_of ~label:"-asset-src"
+      (compile_auto ~path:"vk2.karda" (input_asset_source 4))
+  in
+  assert_accept ~label:(label ^ "-asset-exact") asset_arts
+    (spending_ctx
+       ~inputs:[
+         teaching_txin ~index:0 ~address:pkh_a
+           ~value:(value_map ~tokens:[ (cs, tn, 4) ] 10)
+           ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  assert_reject ~label:(label ^ "-asset-short") asset_arts
+    (spending_ctx
+       ~inputs:[
+         teaching_txin ~index:0 ~address:pkh_a
+           ~value:(value_map ~tokens:[ (cs, tn, 3) ] 10)
+           ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ())
+
+let test_mint_quantity _ctx =
+  let label = "mint" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:"vk.karda" (mint_source 5))
+  in
+  assert_accept ~label:(label ^ "-exact") arts (mint_ctx [ (cs, [ (tn, 5) ]) ]);
+  assert_reject ~label:(label ^ "-short") arts (mint_ctx [ (cs, [ (tn, 4) ]) ]);
+  assert_reject ~label:(label ^ "-absent") arts
+    (mint_ctx [ (cs, [ ("beef", 50) ]) ]);
+  assert_reject ~label:(label ^ "-other-policy") arts
+    (mint_ctx [ (pkh_b, [ (tn, 50) ]) ])
+
+let test_count_at _ctx =
+  let label = "count-at" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:"vk.karda" (count_source 2))
+  in
+  assert_accept ~label:(label ^ "-two") arts
+    (spending_ctx ~outputs:[
+       txout pkh_a (value_map 1);
+       txout pkh_b (value_map 2);
+       txout pkh_a (value_map 3);
+     ] ());
+  assert_reject ~label:(label ^ "-one") arts
+    (spending_ctx ~outputs:[ txout pkh_a (value_map 1); txout pkh_b (value_map 2) ] ())
+
+let test_strict_after _ctx =
+  let label = "strict-gt" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:"vk.karda" (paid_strict_source 999))
+  in
+  assert_accept ~label:(label ^ "-999") arts
+    (spending_ctx ~outputs:[ txout pkh_a (value_map 1000) ] ());
+  let arts_1000 =
+    artifacts_of ~label:"-1000-src"
+      (compile_auto ~path:"vk2.karda" (paid_strict_source 1000))
+  in
+  assert_reject ~label:(label ^ "-1000") arts_1000
+    (spending_ctx ~outputs:[ txout pkh_a (value_map 1000) ] ())
+
+let test_composition _ctx =
+  let label = "composition" in
+  let both =
+    artifacts_of ~label
+      (compile_auto ~path:"vk.karda" (composed_source 1000 5))
+  in
+  let mint_value entries = Fixture.data_mint_value (decoded_entries entries) in
+  let ctx_both =
+    spending_ctx ~outputs:[ txout pkh_a (value_map 1000) ]
+      ~mint:(Some (mint_value [ (cs, [ (tn, 5) ]) ]))
+      ()
+  in
+  assert_accept ~label:(label ^ "-both") both ctx_both;
+  let ctx_mint_short =
+    spending_ctx ~outputs:[ txout pkh_a (value_map 1000) ]
+      ~mint:(Some (Fixture.data_mint_value [ (cs, [ (tn, 4) ]) ]))
+      ()
+  in
+  assert_reject ~label:(label ^ "-conj-short") both ctx_mint_short;
+  let either =
+    artifacts_of ~label:"-or-src"
+      (compile_auto ~path:"vk2.karda" (disjunction_source 1000 5))
+  in
+  assert_accept ~label:(label ^ "-disj-lov-only") either
+    (spending_ctx ~outputs:[ txout pkh_a (value_map 1000) ]
+       ~mint:(Some (mint_value [ (cs, [ (tn, 4) ]) ]))
+       ());
+  assert_reject ~label:(label ^ "-disj-both-short") either
+    (spending_ctx ~outputs:[ txout pkh_a (value_map 999) ]
+       ~mint:(Some (mint_value [ (cs, [ (tn, 4) ]) ]))
+       ())
+
+(** Fail-closed: a malformed Value where the ledger puts a Map (the mint
+    field holds an integer) rejects at access — including when the
+    boolean combination would have short-circuited to true. *)
+let test_malformed_structure_fails_closed _ctx =
+  let label = "malformed-structure" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:"vk.karda"
+         (Printf.sprintf
+            "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"%s\")]\nminted: tx[`mint;`asset(\"%s\";\"%s\")]\nrequire[\"either\"] (paid >= 1) | (minted >= 1)\n"
+            pkh_a cs tn))
+  in
+  (* Comparisons short-circuit, so the broken mint arm is made reachable:
+     the left arm is false (nothing at the party), forcing the mint walk.
+     The mint field is an integer, not a Map — the walk must fail the
+     transaction (unMapData of a non-Map) rather than read a quantity. *)
+  let broken_ctx =
+    spending_ctx ~mint:(Some (i 5))
+      ~outputs:[ txout pkh_b (value_map 1) ]
+      ()
+  in
+  assert_reject ~label arts broken_ctx;
+  (* short-circuit: with the left arm true (an output at the party), the
+     broken mint arm is never walked and the transaction accepts *)
+  assert_accept ~label:(label ^ "-unreached") arts
+    (spending_ctx ~mint:(Some (i 5))
+       ~outputs:[ txout pkh_a (value_map 1) ]
+       ())
+
+(** Lowered structure: the residual walks the outputs list, unmaps Value
+    entries, and compares with the literal bound. *)
+let test_lowered_structure _ctx =
+  let label = "lowered-structure" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:"vk.karda" (paid_source 1000))
+  in
+  assert_bool (label ^ ": residual stamp")
+    (arts.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
+  assert_bool (label ^ ": walks the outputs list (headList)")
+    (contains_sub ~sub:"headList" arts.Backend_artifacts.uplc_text);
+  assert_bool (label ^ ": compares with the literal bound")
+    (contains_sub ~sub:"lessThanEqualsInteger"
+       arts.Backend_artifacts.uplc_text);
+  assert_bool (label ^ ": unmaps Value entries")
+    (contains_sub ~sub:"unMapData" arts.Backend_artifacts.uplc_text)
+
+(* ------------------------------------------------------------------ *)
+(* (a) Check-positive per view form                                    *)
+(* ------------------------------------------------------------------ *)
+
+let test_check_positive_matrix _ctx =
+  assert_check_positive ~label:"vk-positive-outputs-lovelace" (paid_source 1000);
+  assert_check_positive ~label:"vk-positive-outputs-lovelace-strict"
+    (paid_strict_source 999);
+  assert_check_positive ~label:"vk-positive-outputs-asset-at"
+    (asset_at_source 7);
+  assert_check_positive ~label:"vk-positive-outputs-asset"
+    (asset_anywhere_source 6);
+  assert_check_positive ~label:"vk-positive-inputs-lovelace"
+    (input_lovelace_source 500);
+  assert_check_positive ~label:"vk-positive-inputs-asset"
+    (input_asset_source 4);
+  assert_check_positive ~label:"vk-positive-mint" (mint_source 5);
+  assert_check_positive ~label:"vk-positive-count" (count_source 2);
+  assert_check_positive ~label:"vk-positive-composed" (composed_source 1000 5)
+
+(* ------------------------------------------------------------------ *)
+(* (c) Located diagnostics                                             *)
+(* ------------------------------------------------------------------ *)
+
+let test_located_diagnostics _ctx =
+  (* unknown key fails checking with no fallback (KRD-06) *)
+  assert_refusal ~label:"vk-unknown-key" ~code:"KARD-E2700"
+    ~contains:"line 2, column"
+    (Printf.sprintf
+       "purpose: spending\npaid: tx[`outputs;`lovelace(\"%s\")]\nrequire[\"x\"] paid >= 1\n"
+       pkh_a);
+  (* unknown domain *)
+  assert_refusal ~label:"vk-unknown-domain" ~code:"KARD-E2700"
+    ~contains:"line 2, column"
+    (Printf.sprintf
+       "purpose: spending\npaid: tx[`fees;`lovelace_at(\"%s\")]\nrequire[\"x\"] paid >= 1\n"
+       pkh_a);
+  (* the mint domain has its own unknown-key branch (typed.ml), distinct
+     from the outputs/inputs message; exact span pinned *)
+  assert_refusal ~label:"vk-mint-unknown-key" ~code:"KARD-E2700"
+    ~contains:
+      "line 2, column 18-line 2, column 26: unknown checked-view key \
+       `count_at` for `mint`"
+    (Printf.sprintf
+       "purpose: minting\ncount: tx[`mint;`count_at(\"%s\")]\nrequire[\"x\"] count >= 1\n"
+       pkh_a);
+  (* uppercase (non-lowercase) domain is a parse refusal at its own span *)
+  assert_refusal ~label:"vk-uppercase-domain" ~code:"karda syntax"
+    ~contains:"must be a lowercase backtick symbol"
+    (Printf.sprintf
+       "purpose: spending\npaid: tx[`Outputs;`lovelace_at(\"%s\")]\nrequire[\"x\"] paid >= 1\n"
+       pkh_a);
+  (* wrong arity *)
+  assert_refusal ~label:"vk-arity" ~code:"KARD-E2701"
+    ~contains:"takes 3 arguments"
+    (Printf.sprintf
+       "purpose: spending\nlocked: tx[`outputs;`asset_at(\"%s\";\"%s\")]\nrequire[\"x\"] locked >= 1\n"
+       pkh_a cs);
+  (* wrong arity on the no-party `asset` key: the outputs arm and the mint
+     arm are distinct match branches in Typed.infer, so both are pinned;
+     exact spans pinned against regressions *)
+  assert_refusal ~label:"vk-asset-arity-outputs" ~code:"KARD-E2701"
+    ~contains:
+      "line 2, column 22-line 2, column 27: checked view `outputs;asset \
+       takes 2 arguments, got 1"
+    (Printf.sprintf
+       "purpose: spending\nlocked: tx[`outputs;`asset(\"%s\")]\nrequire[\"x\"] locked >= 1\n"
+       cs);
+  assert_refusal ~label:"vk-asset-arity-mint" ~code:"KARD-E2701"
+    ~contains:
+      "line 2, column 19-line 2, column 24: checked view `mint;asset takes \
+       2 arguments, got 1"
+    (Printf.sprintf
+       "purpose: minting\nminted: tx[`mint;`asset(\"%s\")]\nrequire[\"x\"] minted >= 1\n"
+       cs);
+  (* an inputs-side spelling through the shared side-parameterized arm:
+     the width check fires with its exact span on `inputs` too *)
+  assert_refusal ~label:"vk-inputs-width" ~code:"KARD-E2702"
+    ~contains:
+      "line 2, column 32-line 2, column 38: checked-view party credential \
+       must be exactly 56 hexadecimal characters (28 bytes), got 4 characters"
+    "purpose: spending\nspent: tx[`inputs;`lovelace_at(\"1234\")]\nrequire[\"x\"] spent >= 1\n";
+  (* malformed identity width on the outputs domain *)
+  assert_refusal ~label:"vk-hex-width" ~code:"KARD-E2702"
+    ~contains:"must be exactly 56 hexadecimal characters"
+    "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"1234\")]\nrequire[\"x\"] paid >= 1\n";
+  (* The `script` party was refused here under WO-VK (KARD-E2705, the
+     provisional own-script dependency); WO-I-K sanctioned it — the party
+     checks and lowers with a context-derived own credential. Its positive
+     semantics, fail-closed derivation, and the retired-refusal flip are
+     pinned in test_ik_own_script.ml (ik-script-party-checks). *)
+  assert_check_positive ~label:"vk-script-party-now-checks"
+    "purpose: spending\nmine: tx[`outputs;`count_at(`script)]\nrequire[\"x\"] mine >= 1\n";
+  (* tx bound as a name *)
+  assert_refusal ~label:"vk-tx-bound" ~code:"KARD-E2703"
+    ~contains:"`tx` is a bound name"
+    (Printf.sprintf
+       "purpose: spending\ntx: 1\npaid: tx[`outputs;`lovelace_at(\"%s\")]\nrequire[\"x\"] paid >= 1\n"
+       pkh_a);
+  (* a view alone is not a Boolean predicate *)
+  assert_refusal ~label:"vk-view-not-boolean" ~code:"KARD-E2206"
+    ~contains:"scalar Boolean"
+    (Printf.sprintf "purpose: spending\nrequire[\"x\"] tx[`outputs;`lovelace_at(\"%s\")]\n"
+       pkh_a);
+  (* views are reads, not folds *)
+  assert_refusal ~label:"vk-view-not-fold" ~code:"KARD-E2002"
+    ~contains:"sum reduction requires"
+    (Printf.sprintf
+       "purpose: spending\ntotal: +/ tx[`outputs;`lovelace_at(\"%s\")]\nrequire[\"x\"] total >= 1\n"
+       pkh_a);
+  (* non-literal bound: an Integer view may type against an integer array
+     sum, but the route only lowers literal bounds — KARD-E2704 *)
+  assert_refusal ~label:"vk-non-literal-bound" ~code:"KARD-E2704"
+    ~contains:"integer literal"
+    (Printf.sprintf
+       "purpose: spending\nmine: tx[`outputs;`count_at(\"%s\")]\nbound: +/ tx`mint`quantity\nrequire[\"x\"] mine >= bound\n"
+       pkh_a);
+  (* a Lovelace view against a non-literal integer stays a typing refusal
+     (units: KRD-09) *)
+  assert_refusal ~label:"vk-lovelace-unit" ~code:"KARD-E2013"
+    ~contains:"greater-equal requires matching scalar"
+    (Printf.sprintf
+       "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"%s\")]\nbound: +/ tx`mint`quantity\nrequire[\"x\"] paid >= bound\n"
+       pkh_a);
+  (* strict > without a view operand keeps its existing typing refusal *)
+  (match Syntax.parse "bound: 1 > 2" with
+   | Error e -> assert_failure ("vk-gt-non-view: parse failed: "
+                               ^ Syntax.string_of_parse_error e)
+   | Ok [ statement ] -> (
+       match statement.Syntax.node with
+       | Syntax.Binding binding -> (
+           match Typed.check_binding { statement with node = binding } with
+           | Ok _ ->
+               assert_failure "vk-gt-non-view: strict > typed without a view"
+           | Error error ->
+               assert_bool "vk-gt-non-view: KARD-E2511"
+                 (String.equal error.Typed.code "KARD-E2511"))
+       | _ -> assert_failure "vk-gt-non-view: not a binding")
+   | Ok _ -> assert_failure "vk-gt-non-view: unexpected statement count")
+
+let suite =
+  "karda checked value views (WO-VK)" >::: [
+    "outputs lovelace sum at a party" >:: test_outputs_lovelace_sum;
+    "outputs asset-at-party sum" >:: test_outputs_asset_at;
+    "outputs asset-anywhere sum" >:: test_outputs_asset_anywhere;
+    "inputs lovelace and asset sums" >:: test_inputs_lovelace_and_asset;
+    "mint quantity view" >:: test_mint_quantity;
+    "count-at view" >:: test_count_at;
+    "strict-after comparison (KRD-16)" >:: test_strict_after;
+    "conjunction and disjunction composition" >:: test_composition;
+    "malformed value structure fails closed" >::
+    test_malformed_structure_fails_closed;
+    "lowered residual structure" >:: test_lowered_structure;
+    "check-positive matrix (all view forms)" >:: test_check_positive_matrix;
+    "located diagnostics for malformed uses" >:: test_located_diagnostics;
+  ]
+
+let () = run_test_tt_main suite

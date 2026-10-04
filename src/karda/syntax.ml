@@ -4,6 +4,31 @@ type 'a located = { node : 'a; span : span }
 
 type reduction = Sum | All | Any
 
+(** One argument of a checked TxInfo value view.  Arguments are the sanctioned
+    symbolic party [`` `script ``] (refused at typing until the own-script
+    credential substrate lands) or a quoted hex string (payment credential,
+    currency symbol, or token name — width-checked at typing). *)
+type view_arg =
+  | View_script_symbol
+  | View_hex_arg of string * span
+
+(** A checked TxInfo value view, `` tx[`domain;`key(args)] `` — the locked
+    index-at-depth idiom of `` tx[`validity;`from] `` applied to value
+    domains.  Keys are lowercase backtick symbols; the parenthesized argument
+    list is omitted when the key takes none.  Keys are underscore-spelled
+    (`` `lovelace_at ``): the lexer reads `-` outside identifiers as a signed
+    integer start, so hyphenated keys would change existing parses.  The
+    domain/key spellings are checked at access in {!Typed}: unknown keys and
+    malformed identities are located refusals, never literals. *)
+type value_view = {
+  view_domain : string located;
+      (** `` `outputs ``, `` `inputs ``, or `` `mint ``. *)
+  view_key : string located;
+      (** `` `lovelace_at ``, `` `asset_at ``, `` `asset ``, or
+          `` `count_at ``. *)
+  view_args : view_arg located list;
+}
+
 type alignment = {
   left : expr located;
   right : expr located;
@@ -35,6 +60,11 @@ and expr =
   | Membership of expr located * expr located
   | Reduction of reduction * expr located
   | Scan of expr located
+  | Value_view of value_view
+      (** `` tx[`domain;`key(args)] `` — a checked TxInfo value view.  A read:
+          the typing layer resolves the domain/key to a scalar Integer or
+          Lovelace quantity and refuses unknown keys and malformed identity
+          arguments at the view's own span. *)
   | Alignment of alignment
   | Greater_equal of expr located * expr located
   | Greater_than of expr located * expr located
@@ -510,6 +540,116 @@ and parse_alignment p first =
   let* missing = parse_expr p in
   let* close = expect p Rbracket "expected `]` after align" in
   Ok (located p (Alignment { left; right; on; missing }) first.first close.last)
+
+(* A lowercase backtick symbol: the view domain/key spelling.  Uppercase or
+   non-identifier symbols are a parse error at the symbol's own span — the
+   locked idiom's keys are lowercase (`` tx[`validity;`from] ``, KRD-06). *)
+and parse_view_symbol p what =
+  match expect p Backtick (Printf.sprintf "expected a `` ` ``-symbol for the %s" what) with
+  | Error _ as e -> e
+  | Ok _ -> (
+      match current p with
+      | Some { kind = Ident value; first; last; _ } ->
+          let lowercase_symbol =
+            value <> ""
+            && (let c = value.[0] in c >= 'a' && c <= 'z')
+            && String.for_all
+                 (function
+                   | 'a' .. 'z' | '0' .. '9' | '_' -> true
+                   | _ -> false)
+                 value
+          in
+          if lowercase_symbol then begin
+            ignore (take p);
+            Ok (located p value first last)
+          end
+          else
+            parse_fail p
+              (Printf.sprintf
+                 "checked-view %s must be a lowercase backtick symbol, got `%s`"
+                 what value)
+      | Some _ ->
+          parse_fail p
+            (Printf.sprintf
+               "checked-view %s must be a lowercase backtick symbol"
+               what)
+      | None -> parse_fail p (Printf.sprintf "expected the checked-view %s" what))
+
+(* One view argument: `` `script `` or a quoted string (hex-checked at
+    typing).  Any other backtick symbol is refused here — there is no other
+    sanctioned symbolic party. *)
+and parse_view_arg p =
+  match current p with
+  | Some { kind = Backtick; _ } -> (
+      ignore (take p);
+      match current p with
+      | Some { kind = Ident "script"; first; last; _ } ->
+          ignore (take p);
+          Ok (located p View_script_symbol first last)
+      | Some { kind = Ident value; _ } ->
+          parse_fail p
+            (Printf.sprintf
+               "`%s is not a sanctioned view argument; a party is `script or a quoted hex string"
+               value)
+      | _ ->
+          parse_fail p
+            "expected `script after `` ` `` in a view argument")
+  | Some { kind = String value; first; last; _ } ->
+      ignore (take p);
+      Ok (located p (View_hex_arg (value, tok_span p first last)) first last)
+  | _ -> parse_fail p "a view argument is `script or a quoted hex string"
+
+(* The parenthesized view argument list: ``( arg ; arg )``.  Optional — every
+    current key takes at least one argument, but the empty list is allowed
+    here so the typing layer owns the arity refusal at the key's own span. *)
+and parse_view_args p =
+  if at p Lparen then
+    (ignore (take p);
+     let rec loop acc =
+       match parse_view_arg p with
+       | Error _ as e -> e
+       | Ok arg ->
+           if at p Semicolon then (ignore (take p); loop (arg :: acc))
+           else if at p Rparen then
+             (match take p with
+              | None -> parse_fail p "expected `)`"
+              | Some close -> Ok (List.rev (arg :: acc), close.last))
+           else parse_fail p "expected `;` or `)` in view arguments"
+     in
+     loop [])
+  else Ok ([], 0)
+
+(* `` tx[`domain;`key(args)] `` — the checked value view.  Parses only the
+    shape; the domain/key spellings, argument arities, and identity widths are
+    checked at access in {!Typed}. *)
+and parse_value_view p =
+  match expect p Lbracket "expected `[` after `tx` in a checked value view" with
+  | Error _ as e -> e
+  | Ok open_bracket -> (
+      match parse_view_symbol p "domain" with
+      | Error _ as e -> e
+      | Ok domain -> (
+          match expect p Semicolon "expected `;` after the view domain" with
+          | Error _ as e -> e
+          | Ok _ -> (
+              match parse_view_symbol p "key" with
+              | Error _ as e -> e
+              | Ok key -> (
+                  match parse_view_args p with
+                  | Error _ as e -> e
+                  | Ok (args, _args_end) -> (
+                      match expect p Rbracket
+                              "expected `]` after the checked value view" with
+                      | Error _ as e -> e
+                      | Ok close ->
+                          Ok
+                            (located p
+                               (Value_view
+                                  { view_domain = domain; view_key = key;
+                                    view_args = args })
+                               open_bracket.first
+                               close.last))))))
+
 and parse_primary p =
   match take p with
   | None -> parse_fail p "expected an expression"
@@ -517,6 +657,12 @@ and parse_primary p =
       Ok (located p (String_literal value) first last)
   | Some { kind = Integer value; first; last } ->
       Ok (located p (Integer_literal value) first last)
+  | Some { kind = Ident "tx"; _ } when at p Lbracket ->
+      (* `` tx[`domain;`key(args)] `` — the checked value view.  Before this
+         form existed, `tx` followed by `[` reached the binding/require
+         parsers as a trailing `[` and was refused ("unexpected text after
+         expression"), so accepting it here is purely additive. *)
+      parse_value_view p
   | Some ({ kind = Ident "lookup"; first; _ } as lookup) when at p Lbracket ->
       ignore lookup;
       ignore (take p);
@@ -871,6 +1017,28 @@ let validate_projection path =
     invalid_shape "projection paths must contain at least two identifiers";
   List.iter (validate_identifier "projection path components") path
 
+let validate_view_symbol what value =
+  if value = "" then invalid_shape (what ^ " must be a nonempty lowercase symbol")
+  else if not
+            (let c = value.[0] in c >= 'a' && c <= 'z')
+            || not
+                 (String.for_all
+                    (function
+                      | 'a' .. 'z' | '0' .. '9' | '_' -> true
+                      | _ -> false)
+                    value)
+  then invalid_shape (what ^ " must be a lowercase backtick symbol")
+
+let validate_view (view : value_view) =
+  validate_view_symbol "view domains" view.view_domain.node;
+  validate_view_symbol "view keys" view.view_key.node;
+  List.iter
+    (fun (arg : view_arg located) ->
+      match arg.node with
+      | View_script_symbol -> ()
+      | View_hex_arg (value, _) -> validate_string "view arguments" value)
+    view.view_args
+
 let rec validate_expr expression =
   match expression.node with
   | String_literal value -> validate_string "string literals" value
@@ -889,6 +1057,7 @@ let rec validate_expr expression =
       invalid_shape
         "bare leading `credential` is not representable in ordinary expression context"
   | Projection path -> validate_projection path
+  | Value_view view -> validate_view view
   | Int_each value | Credential_each value | Lovelace_of value | Sha256_of value
     -> validate_primary_operand value
   | Scan value | Reduction (_, value) -> validate_expr value
@@ -946,7 +1115,7 @@ let expression_precedence = function
   | Int_each _ | Credential_each _ | Lovelace_of _ | Sha256_of _
   | Generic_each _ -> 8
   | String_literal _ | Integer_literal _ | Array_literal _ | Name _
-  | Projection _ | Alignment _ | Lookup _ -> 9
+  | Projection _ | Alignment _ | Lookup _ | Value_view _ -> 9
 
 let rec serialize_expr ?(minimum_precedence = 0)
     ?(equal_precedence_requires_parentheses = false) expression =
@@ -1023,6 +1192,21 @@ let rec serialize_expr ?(minimum_precedence = 0)
           | None -> "]"
           | Some value -> "; default:" ^ child value ^ "]"
         in "lookup[" ^ child source ^ "; " ^ child key ^ suffix
+    | Value_view view ->
+        let arg (a : view_arg located) =
+          match a.node with
+          | View_script_symbol -> "`script"
+          | View_hex_arg (value, _) ->
+              Printf.sprintf "\"%s\"" (escape_string value)
+        in
+        let args =
+          match view.view_args with
+          | [] -> ""
+          | args ->
+              "(" ^ String.concat ";" (List.map arg args) ^ ")"
+        in
+        Printf.sprintf "tx[`%s;`%s%s]" view.view_domain.node view.view_key.node
+          args
   in
   if needs_parentheses then "(" ^ rendered ^ ")" else rendered
 

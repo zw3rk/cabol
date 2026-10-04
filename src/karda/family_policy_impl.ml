@@ -346,6 +346,7 @@ let rec collect_expr_datum_fields acc (expression : S.expr S.located) =
   | S.Alignment { left; right; on; missing } ->
       List.fold_left collect_expr_datum_fields acc
         [ left; right; on; missing ]
+  | S.Value_view _ -> acc
   | S.Lookup (source, key, default) ->
       let acc =
         collect_expr_datum_fields (collect_expr_datum_fields acc source) key

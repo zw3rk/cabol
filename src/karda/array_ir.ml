@@ -18,6 +18,12 @@ and node =
   | Bool_to_int_each of operation
   | Sum of operation
   | Greater_equal of operation * operation
+  | Greater_than of operation * operation
+      (** Strict-after; produced only from [Checked_greater_than] (a value
+          view operand) and consumed only by the value-view route. *)
+  | Value_view of Typed.resolved_view
+      (** A checked TxInfo value view. Lowered only by the value-view route;
+          the host IR evaluator refuses it. *)
   | Boolean_and of operation * operation
   | Boolean_or of operation * operation
   | Require of string * operation
@@ -98,6 +104,15 @@ let rec lower_expr (checked : Typed.checked_expr) =
        | Ok left, Ok right ->
            Ok (make (Greater_equal (left, right)) checked.typ span)
        | Error error, _ | _, Error error -> Error error)
+  | Typed.Checked_greater_than (left, right) ->
+      (match lower_expr left, lower_expr right with
+       | Ok left, Ok right ->
+           Ok (make (Greater_than (left, right)) checked.typ span)
+       | Error error, _ | _, Error error -> Error error)
+  | Typed.Checked_value_view resolved ->
+      (* Carried into the IR for the value-view route; every other route
+         refuses it in {!audit_lowerable} before reaching here. *)
+      Ok (make (Value_view resolved) checked.typ span)
   | Typed.Checked_boolean_and (left, right) ->
       (match lower_expr left, lower_expr right with
        | Ok left, Ok right ->
@@ -137,6 +152,12 @@ let rec audit_expr (checked : Typed.checked_expr) : (unit, Typed.error) result =
   | Typed.Checked_lookup _ ->
       not_lowerable checked "lookup[...]"
         "use membership `in` or a `where` mask to select rows"
+  | Typed.Checked_greater_than _ ->
+      not_lowerable checked "strict `>` over a checked view"
+        "the value-view route lowers it; this route has no strict-after view idiom"
+  | Typed.Checked_value_view _ ->
+      not_lowerable checked "tx[...] value views"
+        "compile through the value-view route (a require whose predicate compares a view with a literal)"
   | Typed.Checked_int_each value
   | Typed.Checked_credential_each value
   | Typed.Checked_lovelace_of value
@@ -383,6 +404,8 @@ let operation_sequence plan =
              | Bool_to_int_each _ -> "bool-to-int-each"
              | Sum _ -> "sum"
              | Greater_equal _ -> "greater-equal"
+             | Greater_than _ -> "greater-than"
+             | Value_view _ -> "value-view"
              | Boolean_and _ -> "boolean-and"
              | Boolean_or _ -> "boolean-or"
              | Require _ -> "require")
@@ -398,6 +421,8 @@ let operation_sequence plan =
       | Bool_to_int_each _ -> "bool-to-int-each"
       | Sum _ -> "sum"
       | Greater_equal _ -> "greater-equal"
+      | Greater_than _ -> "greater-than"
+      | Value_view _ -> "value-view"
       | Boolean_and _ -> "boolean-and"
       | Boolean_or _ -> "boolean-or"
       | Require _ -> "require")
@@ -434,6 +459,10 @@ let rec string_of_operation operation =
   | Greater_equal (left, right) ->
       "greater-equal(" ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
+  | Greater_than (left, right) ->
+      "greater-than(" ^ string_of_operation left ^ ","
+      ^ string_of_operation right ^ ")" ^ suffix
+  | Value_view _ -> "value-view" ^ suffix
   | Boolean_and (left, right) ->
       "boolean-and(" ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
@@ -622,6 +651,30 @@ let evaluate environment plan =
                (Printf.sprintf "comparison got %s and %s"
                   (Reference.string_of_runtime left)
                   (Reference.string_of_runtime right)))
+    | Greater_than (left, right) ->
+        (match eval_value local left, eval_value local right with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (Reference.Scalar (Reference.Integer left), _),
+           Ok (Reference.Scalar (Reference.Integer right), extended) ->
+             Ok (Reference.Scalar (Reference.Boolean (Z.gt left right)), extended)
+         | Ok (Reference.Scalar (Reference.Lovelace left), _),
+           Ok (Reference.Scalar (Reference.Lovelace right), extended) ->
+             Ok (Reference.Scalar
+                   (Reference.Boolean
+                      (Cabol_kernel.Types.Lovelace.compare left right > 0)), extended)
+         | Ok (Reference.Scalar (Reference.Posix_time left), _),
+           Ok (Reference.Scalar (Reference.Posix_time right), extended) ->
+             Ok (Reference.Scalar
+                   (Reference.Boolean
+                      (Cabol_kernel.Types.Posix_time.compare left right > 0)), extended)
+         | Ok (left, _), Ok (right, _) ->
+             ir_error operation "KARD-E2013"
+               (Printf.sprintf "comparison got %s and %s"
+                  (Reference.string_of_runtime left)
+                  (Reference.string_of_runtime right)))
+    | Value_view _ ->
+        ir_error operation "KARD-E2213"
+          "value views are lowered by the value-view route, not evaluated on the host IR"
     | Equality (left, right) ->
         (match eval_value local left, eval_value local right with
          | Error error, _ | _, Error error -> Error error

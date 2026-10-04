@@ -245,6 +245,7 @@ let test_public_ast_negated_arity_is_located _ =
           atom = { node = atom; span = atom_span };
           aggregate = None;
           comparison = None;
+          arithmetic = None;
         };
       span = atom_span;
     }

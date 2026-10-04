@@ -410,3 +410,95 @@ sanctioned constant-literal spelling (ABA-16, FAM-2 open decision), so NO
 placeholder-const alternative exists: where datum relocation would change the
 policy, record the gap (ABA-20) — don't invent a `CONST` spelling and don't
 fabricate a key hash.
+
+
+---
+
+## Gap-closure W1 stage additions (2026-10-03)
+
+Applied verbatim from lane VA's REGISTER PROPOSAL (review-ACCEPTed;
+full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/VA-REPORT.md`).
+
+Verbatim, ready to paste. Amendment to the ABA-20 table row:
+
+> | Value/payment predicates (`OUTPUT_PAID_TO`, `VALUE_PAID_TO_AT_LEAST`, `Covers`) | Pre-lock only (`FC05 claim.abas:9`, `FC05 port.abas:19`) | **Sanctioned in the lane-V-A family spelling (ABA-25) as of gap-closure 2026-10-03: `OUTPUTS_PAY_ASSET_AT_LEAST`, `INPUTS_PAY_ASSET_AT_LEAST`, `MINTS_ASSET_AT_LEAST`, `OUTPUT_PAID_ANY_ASSET`; `VALUE_PAID_TO_AT_LEAST` remains the lovelace twin. Do not write the pre-lock spellings.** |
+
+New rule (next number after ABA-24):
+
+**ABA-25 — Typed value predicates in REQUIRE position; operands are datum
+reads, never literals or invented context fields.** Multi-asset value
+demands are stated one per `REQUIRE` (ABA-10) with the four sanctioned
+builtins: `OUTPUTS_PAY_ASSET_AT_LEAST(Beneficiary, Policy, TokenName, Bound)`
+(total asset quantity across outputs paid to the pubkey beneficiary
+`>= Bound`), `INPUTS_PAY_ASSET_AT_LEAST(Policy, TokenName, Bound)` (total
+across inputs), `MINTS_ASSET_AT_LEAST(Policy, TokenName, Bound)` (quantity
+minted, spending-context view), and `OUTPUT_PAID_ANY_ASSET(Beneficiary,
+Policy, TokenName)` (at least one output to the beneficiary carrying any
+nonzero quantity). Beneficiary is a `PaymentKeyHash` datum field (or the
+56-hex string literal spelling); Policy/TokenName are `ByteString` datum
+fields; Bound is an `Integer` datum field or a non-negative integer literal
+(negative bounds are rejected — a negative `>=` bound is trivially true).
+Absent asset counts as quantity 0; malformed value structures fail closed.
+DO (`WITH DATUM AS D` opening a record with fields `Beneficiary :
+PaymentKeyHash`, `Policy : ByteString`, `TokenName : ByteString`, `Min :
+Integer`):
+
+```basic
+    ' The beneficiary must receive at least Min of (Policy, TokenName).
+    REQUIRE OUTPUTS_PAY_ASSET_AT_LEAST(Beneficiary, Policy, TokenName, Min)
+```
+
+DON'T: the pre-lock spellings `VALUE_PAID_TO_AT_LEAST(beneficiary, minimum)`
+as an *asset* predicate (it is the lovelace twin), `Covers`, or
+`OUTPUT_PAID_TO` with new semantics; literal policy/token spellings
+(`MINTS_ASSET_AT_LEAST("policy-id", TokenName, 1)` — policy IDs are bytes
+and no constant-literal spelling is sanctioned, ABA-16/FAM-2); invented
+context projections (`Ctx.Outputs`, `Ctx.Mint` — ABA-08); or folding the
+condition into an `IF` to smuggle it out of REQUIRE position.
+
+
+---
+
+## Gap-closure W1 stage additions (2026-10-03)
+
+Applied verbatim from lane RA's REGISTER PROPOSAL (review-ACCEPTed;
+full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/RA-REPORT.md`).
+
+Amend **ABA-12** (Redeemer choice) — add after the existing DO example:
+
+> **Payload binds (2026-10-03, gap-closure R-A).** A CASE arm may bind the
+> redeemer payload positionally: `CASE Label (Name AS Type, …)` — the label
+> resolves to a declared `TYPE Label AS CONSTR <tag> (<f AS T>…)`, and each
+> bind reads the field at its zero-based position, typed as declared, scoped
+> to the arm body. Fewer binds than fields is allowed; the remaining fields
+> stay unread. More binds than fields (ABAS-E2254) or a type that disagrees
+> with the declared field (ABAS-E2206) reject with a located diagnostic. Arms
+> without binds stay pure tag matches; CASE ELSE stays mandatory-when-total
+> and catches every undeclared label. Legs are REQUIRE…ACCEPT per arm and
+> the fallback is one REJECT.
+>
+> DO:
+>
+> ```basic
+> TYPE Claim AS CONSTR 0 (who AS PaymentKeyHash, until AS PosixTime)
+> SELECT CASE REDEEMER
+>   CASE Claim (Who AS PaymentKeyHash, Until AS PosixTime)
+>     REQUIRE TRANSACTION_SIGNED_BY(Who)
+>     REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Until)
+>     ACCEPT
+>   CASE Ping
+>     ACCEPT
+>   CASE ELSE
+>     REJECT "unsupported redeemer"
+> END SELECT
+> ```
+>
+> DON'T: bind a field that the CONSTR does not declare
+> (`CASE Claim (Who AS PaymentKeyHash, Extra AS Integer)` on a 1-field
+> Claim — ABAS-E2254), bind the wrong type (`Who AS Integer` against a
+> PaymentKeyHash field — ABAS-E2206), or end an arm with REJECT (the arm
+> fails; the fallback REJECT belongs in CASE ELSE).
+
+Amend **ABA-20** table row:
+
+> | Redeemer binding beyond LD-A4's bare `REDEEMER` in `SELECT CASE` | **Payload binds sanctioned (gap-closure R-A, 2026-10-03): `CASE Label (Name AS Type, …)` binds declared CONSTR fields positionally, typed and arm-scoped; see ABA-12.** Redeemer access outside `SELECT CASE` dispatch remains unattested | Use the ABA-12 bind form; otherwise gap |

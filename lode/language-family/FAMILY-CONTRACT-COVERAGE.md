@@ -42,3 +42,16 @@ Machine facts recorded for 53 sources: 53 reach their policy through a route tha
 - FC06/CardaLog/port: compiled and measured, but is not selected as qualifying implementation evidence.
 - FC06/CardaLog/refund: compiled and measured, but is not selected as qualifying implementation evidence.
 - FC06/Karda/refund: compiled and measured, but is not selected as qualifying implementation evidence.
+
+## Gap-closure note (2026-10-03, W1 stage)
+
+The gap-closure campaign superseded this file's I-3-style updates for its
+own scope (goal §0): capability coverage now derives from the gap census
+(`scripts/test/family/gap_census.py`, baseline
+`gap-closure-2026-10-03/census-stage0.json`) versus the shipped stage
+lanes. After W1: value/multi-asset reads and redeemer payload binding are
+sanctioned+implemented in all five languages (register amendments in
+`corpus-translation-2026-09-17/sections/*.md`); identity, output-datum,
+fences, arithmetic follow in W2. The 770 corpus artifacts' parse states
+are unchanged (770/770 HOLD at the boundary — the new forms are
+additive-only; corpus re-expression is follow-on work).

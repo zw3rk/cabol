@@ -446,7 +446,8 @@ let validate_reference (outputs : Cardano_relations.typed_external_relation)
                  | None -> false)
             | Reference_types.External_typed _ | Reference_types.Source_fact _
             | Reference_types.External_signatory _ | Reference_types.Negative_absence _
-            | Reference_types.Rule_application _ -> false)
+            | Reference_types.Rule_application _
+            | Reference_types.Computed_sum _ -> false)
           sum.matched expected
       in
       if valid then Ok ()
@@ -542,7 +543,7 @@ let validate_reference (outputs : Cardano_relations.typed_external_relation)
         actual = predicate && actual_span = rule_span
     | Reference_types.Source_fact _ | Reference_types.External_signatory _
     | Reference_types.External_typed _ | Reference_types.Negative_absence _
-    | Reference_types.Rule_application _ -> false
+    | Reference_types.Rule_application _ | Reference_types.Computed_sum _ -> false
   in
   let* () =
     match final_row.proof with
@@ -586,7 +587,8 @@ let validate_reference (outputs : Cardano_relations.typed_external_relation)
                    | Reference_types.External_signatory _
                    | Reference_types.External_typed _
                    | Reference_types.Negative_absence _
-                   | Reference_types.Rule_application _ -> false)
+                   | Reference_types.Rule_application _
+                   | Reference_types.Computed_sum _ -> false)
              in
              let valid_validity_comparison_witness =
                witness_shape 3 validity_comparison_goal validity_comparison_witness
@@ -606,7 +608,8 @@ let validate_reference (outputs : Cardano_relations.typed_external_relation)
          | _ -> error "CLOG-E2735" rule.span
                   "Reference fc01_vested proof goal witnesses are not exact")
     | Reference_types.Source_fact _ | Reference_types.External_signatory _
-    | Reference_types.External_typed _ | Reference_types.Negative_absence _ ->
+    | Reference_types.External_typed _ | Reference_types.Negative_absence _
+    | Reference_types.Computed_sum _ ->
         error "CLOG-E2735" rule.span
           "Reference fc01_vested result lacks its canonical Rule_application proof"
   in
