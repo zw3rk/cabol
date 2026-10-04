@@ -961,7 +961,12 @@ let walk_entry_context (st : check_state) (env : var_env)
           match purpose.node with
           | Variable "_" -> Ok ()
           | Variable value -> bind_position value (named "script_purpose") purpose.span
-          | Atom _ -> Ok ()
+          | Atom other ->
+              Error
+                (err "CLOG-E3007" purpose.span
+                   (Printf.sprintf
+                      "bare atom `%s` is not an attested script purpose: the locked purpose is `spending_script(_TxOutRef, just(datum))` or a named ignore (CLG-15: never invent syntax)"
+                      other))
           | Compound { name; arguments; _ } when name.node = "spending_script" ->
               if List.length arguments <> 2 then
                 Error

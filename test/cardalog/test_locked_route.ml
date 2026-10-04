@@ -388,6 +388,19 @@ mint(script_context(TxInfo, _Redeemer, minting_script(_PolicyId))) :-
   in
   expect_refusal "CLOG-E3007" 8 40 source |> ignore
 
+let test_bare_atom_purpose _ =
+  (* Round-2 review fix (F2/MINOR-1): a bare atom is not an attested
+     purpose spelling either — `claim(script_context(T, R, minting))` and
+     every other non-spending purpose stays rejected, located. *)
+  let source =
+    skeleton_source "claim/1"
+    ^ {|
+claim(script_context(TxInfo, _Redeemer, minting)) :-
+    tx_signer(TxInfo, Who).
+|}
+  in
+  expect_refusal "CLOG-E3007" 8 41 source |> ignore
+
 let test_just_arity_violation _ =
   let source =
     skeleton_source "claim/1"
@@ -763,6 +776,7 @@ let suite =
       "own-script identity relations" >:: test_own_script_identity_relation;
       "script_context arity" >:: test_wrong_script_context_arity;
       "unattested purpose constructor" >:: test_unattested_purpose_constructor;
+      "bare atom purpose" >:: test_bare_atom_purpose;
       "just arity" >:: test_just_arity_violation;
       "unknown relation" >:: test_unknown_relation_in_body;
       "comparison before grounding" >:: test_comparison_before_grounding;
