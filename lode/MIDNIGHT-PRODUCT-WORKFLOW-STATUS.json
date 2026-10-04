@@ -796,12 +796,12 @@
   "capacityScheduling": {
     "fiveMinuteThreshold": 40,
     "latestFiveMinuteLoad": 28.7421875,
-    "heavyRunning": true,
-    "nextHeavy": "None until unchanged900s full21-sourceguard terminal; review/design may continue read-only.",
+    "heavyRunning": false,
+    "nextHeavy": "Wait onlyfor reviewednextinstrument sourcebuild orfresh mockreview grant; noheavyownedjob running.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals.",
     "latestObservationUtc": "2026-10-04T00:16:51.501455+00:00",
-    "ownedSession": 60507,
-    "ownedGroup": 5538
+    "ownedSession": null,
+    "ownedGroup": null
   },
   "newCapturedIntegration": {
     "status": "native-installed-offline-sdk-replay-devnet-qualified",
@@ -1933,16 +1933,29 @@
   },
   "currentUnloweredGuard": {
     "status": "inconclusive-timeout",
-    "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
-    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-unlowered-9f9-timeout-qualification.json",
-    "sha256": "9b0f24ec85c8a5f47e240beae7966a432848b423bf883957be6381623a1646b8",
-    "completedSourceInvocations": 14,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-unlowered-timeout-qualification.json",
+    "sha256": "c082563142c14904296bfe64f269c745a38ea48a4088e0d04e342979bed9f418",
+    "sourceHead": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+    "completedSourceInvocations": 3,
     "expectedSourceInvocations": 21,
     "controllerExitCode": 70,
     "childExitCode": 124,
-    "seconds": 900.139,
+    "seconds": 900.066,
     "independentOwnedGroupAbsentAfterTerminal": true,
-    "next": "Default-off phase instrumentation then measured actualsingle-source split; no deadline/test weakenings."
+    "priorAttempt": {
+      "status": "inconclusive-timeout",
+      "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-unlowered-9f9-timeout-qualification.json",
+      "sha256": "9b0f24ec85c8a5f47e240beae7966a432848b423bf883957be6381623a1646b8",
+      "completedSourceInvocations": 14,
+      "expectedSourceInvocations": 21,
+      "controllerExitCode": 70,
+      "childExitCode": 124,
+      "seconds": 900.139,
+      "independentOwnedGroupAbsentAfterTerminal": true,
+      "next": "Default-off phase instrumentation then measured actualsingle-source split; no deadline/test weakenings."
+    },
+    "next": "Acceptedmeasurement exposes unmeasured45.8scommandremainder and48.2sproofindex. Instrument summary and file-read/digests before targetedhypothesis/fix; preserve900s andall21inputs/assertions."
   },
   "legacyEmissionPhaseInstrumentation": {
     "status": "independent-instrumentation-ACCEPT-integrated-fullbackend-typecheck-PASS; actualphase-characterization-next",
@@ -2168,6 +2181,22 @@
     "commandRemainderSeconds": 45.84146500000003,
     "ownedGroupAbsent": true,
     "reviewWorkOrder": "lode/midnight-product-work-orders/H-legacy-phase-measurement-review.json",
-    "scope": "Singleelapsedmeasurement only; no CPU/cause/improvement/new21guard qualification."
+    "scope": "Singleelapsedmeasurement only; no CPU/cause/improvement/new21guard qualification.",
+    "review": {
+      "verdict": "ACCEPT",
+      "commit": "0e51dd86f600e67cd8600d8850e6690f6c5724fb",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json",
+      "scope": "Characterization andelapsedfacts only; no cause/fix/readiness."
+    }
+  },
+  "walletAllocationDesign": {
+    "status": "independent-design-ACCEPT; syntheticmock15PASS awaitingauthorresult/freshreview",
+    "designCommit": "a7a79cb3767f86d20b267e5aa681e6bd6c36ebcd",
+    "reviewCommit": "d985b2822b06f788be6b282e0dd112934ed90e10",
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
+    "mockImplementation": "b078da3e0",
+    "mockTests": 15,
+    "mockOwnedGroupAbsent": true,
+    "scope": "No inspector/liveentrypoint, exactruntime/integration/livequalification pending."
   }
 }
