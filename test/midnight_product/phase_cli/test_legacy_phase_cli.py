@@ -1,5 +1,6 @@
 """Offline CLI characterization; only test-owned public inputs and outputs."""
 
+import io
 import json
 import math
 import os
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 COMPILER = Path(sys.argv.pop(1)).resolve()
@@ -38,28 +40,41 @@ def kill_owned_group(proc):
         pass
 
 
-def run_cli(source, output, env):
-    previous_sigterm = signal.getsignal(signal.SIGTERM)
-    proc = None
-    terminated = False
+class CliInterrupted(KeyboardInterrupt):
+    """Escape unittest's exception collection after reaping the owned child."""
 
-    def terminate_owned_child(_signum, _frame):
-        nonlocal terminated
-        terminated = True
+    def __init__(self, signum):
+        super().__init__(signum)
+        self.signum = signum
+
+
+def run_cli(source, output, env):
+    previous_handlers = {
+        signum: signal.getsignal(signum)
+        for signum in (signal.SIGINT, signal.SIGTERM)
+    }
+    proc = None
+    terminated_by = None
+
+    def terminate_owned_child(signum, _frame):
+        nonlocal terminated_by
+        if terminated_by is None:
+            terminated_by = signum
         # Do not raise during Popen: its child may exist before proc is assigned.
         # Defer that window to the check below; otherwise unblock communicate.
         if proc is not None:
             kill_owned_group(proc)
 
     try:
-        signal.signal(signal.SIGTERM, terminate_owned_child)
+        for signum in previous_handlers:
+            signal.signal(signum, terminate_owned_child)
         proc = subprocess.Popen(
             [str(COMPILER), "compile", "--midnight-summary-json", "-o",
              str(output), str(source)],
             env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, start_new_session=True,
         )
-        if terminated:
+        if terminated_by is not None:
             kill_owned_group(proc)
         stdout, stderr = proc.communicate(timeout=45)
         try:
@@ -73,11 +88,12 @@ def run_cli(source, output, env):
             proc.communicate(timeout=5)
         raise
     finally:
-        signal.signal(signal.SIGTERM, previous_sigterm)
-        if terminated:
-            # Exit only after communicate has reaped the child. Do not let
-            # unittest catch an ordinary exception and start the next case.
-            raise SystemExit(128 + signal.SIGTERM)
+        for signum, handler in previous_handlers.items():
+            signal.signal(signum, handler)
+        if terminated_by is not None:
+            # unittest collects SystemExit as a test error and continues.
+            # KeyboardInterrupt escapes it; main maps this to the signal exit.
+            raise CliInterrupted(terminated_by)
 
 
 class LegacyPhaseCli(unittest.TestCase):
@@ -185,5 +201,108 @@ class LegacyPhaseCli(unittest.TestCase):
                     self.assertEqual(result, baseline)
 
 
+class LegacyPhaseCliLifecycle(unittest.TestCase):
+    def check_creation_window(self, signum):
+        created = []
+        observed = {}
+        previous_handlers = {
+            sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)
+        }
+        real_popen = subprocess.Popen
+        child_code = (
+            "import sys; sys.stdout.write('public stdout\\n'); "
+            "sys.stderr.write('public stderr\\n'); sys.exit(7)"
+            if signum is None else "import time; time.sleep(10)"
+        )
+
+        def create_before_assignment(_argv, **kwargs):
+            child = real_popen([sys.executable, "-I", "-c", child_code], **kwargs)
+            created.append(child)
+            if signum is not None:
+                # A real separate-session child exists, but run_cli's proc
+                # assignment cannot happen until this wrapper returns.
+                observed["injected"] = signum
+                os.kill(os.getpid(), signum)
+            return child
+
+        with tempfile.TemporaryDirectory(prefix="midnight-phase-lifecycle-") as directory:
+            root = Path(directory)
+            env = {"PATH": str(root), "HOME": str(root), "TMPDIR": str(root),
+                   "LC_ALL": "C", "LANG": "C"}
+
+            class Sequence(unittest.TestCase):
+                def test_cli(self):
+                    observed["result"] = run_cli(root / "public.cabol", root / "output", env)
+
+                def test_continuation(self):
+                    observed["continued"] = True
+
+            suite = unittest.TestSuite([Sequence("test_cli"), Sequence("test_continuation")])
+
+            def run_suite():
+                observed["suite"] = unittest.TextTestRunner(stream=io.StringIO()).run(suite)
+
+            interruption = None
+            try:
+                with mock.patch.object(subprocess, "Popen", side_effect=create_before_assignment), \
+                        mock.patch.object(unittest, "main", side_effect=run_suite):
+                    try:
+                        main()
+                    except BaseException as exc:
+                        # Capture the synthetic interruption only. An external
+                        # stop in the control path must still escape unittest.
+                        if "injected" not in observed:
+                            if isinstance(exc, KeyboardInterrupt):
+                                raise
+                            if isinstance(exc, SystemExit) and exc.code in (130, 143):
+                                raise CliInterrupted(exc.code - 128)
+                        interruption = exc
+                self.assertEqual(len(created), 1)
+                child = created[0]
+                if signum is None:
+                    self.assertIsNone(interruption)
+                    self.assertTrue(observed["suite"].wasSuccessful())
+                    self.assertEqual(observed["result"], (7, b"public stdout\n", b"public stderr\n"))
+                    self.assertIs(observed["continued"], True)
+                    self.assertEqual(child.returncode, 7)
+                else:
+                    self.assertIsInstance(interruption, SystemExit)
+                    self.assertEqual(interruption.code, 128 + signum)
+                    self.assertNotIn("result", observed)
+                    self.assertNotIn("continued", observed)
+                    self.assertEqual(child.returncode, -signal.SIGKILL)
+                # Check before fallback cleanup, so the test cannot repair the
+                # very leak it must detect and then report success.
+                with self.assertRaises(ChildProcessError):
+                    os.waitpid(child.pid, os.WNOHANG)
+                with self.assertRaises(ProcessLookupError):
+                    os.killpg(child.pid, 0)
+                for sig, handler in previous_handlers.items():
+                    self.assertEqual(signal.getsignal(sig), handler)
+            finally:
+                for sig, handler in previous_handlers.items():
+                    signal.signal(sig, handler)
+                for child in created:
+                    if child.returncode is None:
+                        kill_owned_group(child)
+                        child.communicate(timeout=5)
+
+    def test_creation_window_normal_completion(self):
+        self.check_creation_window(None)
+
+    def test_creation_window_sigint_reaps_and_stops(self):
+        self.check_creation_window(signal.SIGINT)
+
+    def test_creation_window_sigterm_reaps_and_stops(self):
+        self.check_creation_window(signal.SIGTERM)
+
+
+def main():
+    try:
+        unittest.main()
+    except CliInterrupted as interrupted:
+        raise SystemExit(128 + interrupted.signum)
+
+
 if __name__ == "__main__":
-    unittest.main()
+    main()
