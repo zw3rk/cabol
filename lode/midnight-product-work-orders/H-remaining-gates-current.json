@@ -27,47 +27,23 @@
   },
   "pendingSerial": [
     {
-      "target": "test-midnight-product-ocaml",
-      "prerequisite": "Independent ACCEPT public environment helper plus integration into current candidate",
-      "expected": "All registered CLI/ABI/toolchain/lifecycle cases, exact execution output authoritative; Python CLI public commands also pass."
-    },
-    {
-      "target": "test-midnight-product-compatibility",
-      "expected": {
-        "midnightSelected": 41,
-        "midnightDeselected": 718,
-        "cardano": 27,
-        "lsp": 46
-      },
-      "limit": "759 registered Midnight leaves are not759passes; require exact41selected identities and0selected skips."
-    },
-    {
       "target": "test-midnight-cli-tokens",
       "expectedShellLegs": 6,
-      "latestAttempt": "Exit75 preflight atfive-minute42.94091796875; no Dune/log/tests started."
+      "latestAttempt": "Actual six-leg gate FAIL at04b:leg4exit4 bare environment, leg6exit1 legacy trust gate. Configured narrow leg4 PASS after explicit public state/profile/tools/cache. Test correction proposal review and explicit approval pending; no existing test edited."
     },
     {
       "target": "test-midnight-unlowered-guard",
       "expectedSourceInvocations": 21,
-      "limit": "Source sweeps include intended negative exits, not21positivecompiles or9tests."
-    },
-    {
-      "target": "test-property-midnight",
-      "propertyReplayDir": "_build/property-replays/midnight-current-a83-first",
-      "expectedGenerationWindows": [
-        59,
-        9,
-        56
-      ],
-      "phases": 9,
-      "limit": "124 generation windows are not124tests/replayfiles. Reject existing output directory; preserve exact emitted readiness/replay/invalid checks."
+      "limit": "Source sweeps include intended negative exits, not21positivecompiles or9tests.",
+      "latestAttempt": "Not executed: unconfigured product compile could leave no emitted artifacts and make current sweep vacuous. Proposed explicit legacy artifact route plus fresh IR for every unique source directory is under review; explicit existing-test approval required."
     }
   ],
   "rules": [
     "Only one heavyweight invocation, Make/Dune-j1, OUNIT_RUNNERsequential; fresh below40 five-minute preflight before log/process. Never stop unrelated processes.",
     "Bound each heavy gate900+30 while retaining existing tighter inner180/900 bounds; timeout is inconclusive, nonzero stops dependent gates. Preserve new raw log each attempt and exact current source.",
     "Use reviewed public environment wrapper for Dune, not inherited ambient private variables or the old env-i pattern that loses Nix link flags/roles. No existing assertion/fixture correction.",
-    "Candidate update only after owned job terminal and cleantrackedstate; preserve old compiler symlink/proofs/live records, no push."
+    "Candidate update only after owned job terminal and cleantrackedstate; preserve old compiler symlink/proofs/live records, no push.",
+    "Independent property/replay phase ran after verified CLI diagnostic reproduction; its pure schema/file consumers have no dependency on a successful legacy board proof path. CLI/unlowered corrections remain unqualified until reviewed, explicitly approved and executed."
   ],
   "wallet": {
     "status": "preprod-all-three-sync-incomplete-funding-unverified",
@@ -84,5 +60,20 @@
     "Reconcile current documentation and final exact evidence with fresh independentreview; old two timingdeviations stay recorded.",
     "Integrate safely preserving all unrelated original tracked/untrackedwork; revalidate original HEAD/index before integration.",
     "Mainnet and authorized visual preview remain separate conditional qualification, no claims inferred."
-  ]
+  ],
+  "currentSourceExecutionHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+  "newlyQualifiedCurrentSource": {
+    "test-midnight-product-ocaml": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-ocaml-04b-qualification.json"
+    },
+    "test-midnight-product-compatibility": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-compatibility-04b-qualification.json"
+    },
+    "test-property-midnight": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-property-midnight-04b-qualification.json"
+    }
+  }
 }

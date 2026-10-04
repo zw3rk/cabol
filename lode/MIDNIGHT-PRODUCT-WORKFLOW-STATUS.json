@@ -102,10 +102,10 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Current productOCaml and compatibility PASS at04b. CLI tokens actualgateFAIL:leg4compileexit4/leg6summarycompileexit1. Archive exactfailure and investigate without changing existingtests; defer dependent legacy/property gates.",
+    "Current productOCaml and compatibility PASS at04b. CLI token gate remains FAIL: missing public test environment for leg4 (configured source compile now PASS), and leg6 correctly fails unconfigured frozen legacy proof gate. Diagnosis/proposed test corrections under independent review; no existing test changes.",
     "Final quote guard independently ACCEPTED and rootMake24/24PASS. Full restored AdaBasic/family gates remain owner qualification, separate from product checks.",
     "Currentcaptured678 native/installed/offline/SDK/replay/devnet PASS. Fresh exact requirement evidence/compatibility/aggregate gates remain pending; keep historical scopes unchanged.",
-    "CurrentOCaml/compatibility,CLI tokens/unlowered/property remainpending, serialbelow40 withreviewedpublicenv. Accepted newinstrumentation changes affectmetrics only; final aggregate refresh after finalsource changes require actualnewpin, preserve prior195/81 evidence.",
+    "Current-sourceOCaml/compatibility/property PASS at04b. Legacy CLI/unlowered corrections remain under fresh review and need explicit existing-test approval. After final instrumentation/source integration qualify affected combined guards/aggregate at exact final pin; preserve prior195/81 evidence.",
     "Resolve preprod wallet sync from measured evidence. Verify all-three strict sync and funding before public preprod proof/deployment smoke. Mainnet remains unqualified.",
     "Finish current requirement audit and safe integration preserving unrelated original work. No push. Visual QA and mainnet remain conditional.",
     "All5 diagnostic findings resolved at6c00cd6b2 with independent SOURCE-ONLY ACCEPT archived. Source/new29 guards remain isolated; actualcombined63=61PASS/2oldfixtureFAIL. Wait explicit one-field fixture approval, apply exact patch, run all63 green, qualify final reviewed fixture/source then integrate/measure. No liveinnerreplay measurement yet."
@@ -1525,7 +1525,7 @@
     "currentTurnClassification": "progress",
     "consecutiveNoProgressTurns": 0,
     "observedUtc": "2026-10-04T00:03:31.859124+00:00",
-    "blocker": "Fixture correction approval still pending; host capacity admitted source gates. Legacy CLI token success expectation under investigation; independent property gate running.",
+    "blocker": "Pending existing-test correction approvals: replay fixture and precise legacy proposals under fresh review. Source OCaml/compatibility/property gates passed; no heavyweight process running.",
     "evidence": {
       "fiveMinuteLoad": 67.087890625,
       "threshold": 40,
@@ -1535,7 +1535,7 @@
       "controllerHeadAtObservation": "419b515e9f824f60b8b2bca871f6dd9327eed36d",
       "fixtureApprovalReceived": false
     },
-    "nextSafeAction": "Finish admitted property gate; review exact CLI/unlowered diagnosis and any concrete proposed test correction. Preserve strong legacy proof gate and pending replay fixture approval.",
+    "nextSafeAction": "Finish fresh report/proposal review; present concrete legacy corrections for approval. On explicit replay fixture approval, apply exact one-field patch, qualify63 and complete final source/fixture review before integration and measurement.",
     "goalStatus": "active",
     "scope": "Administrative hold record is not product progress, a running-job wait, gate success or completion claim.",
     "observations": [
@@ -1583,6 +1583,35 @@
     "diagnosisWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-cli-token-diagnosis-20261004",
     "ordinaryCompile": "Exit0/22.018s with explicit public state/profile/tools/cache; both keys generated; proof not-requested. Bare scrubbed environment exits4 before profile; defaults without public SRS cache reaches tool but exits4.",
     "legacySummary": "Exit1 with MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED and public navigation; absent verified chain. Existing success expectation remains unresolved, no test correction applied.",
-    "next": "Read-only diagnosis/proposed correction review; explicit existing-test approval before editing. Independent property gate now running; unlowered vacuity investigation pending."
+    "next": "Fresh independent diagnosis/proposal review; explicit test correction approval before applying. Property9-phase gate PASS. Unlowered remains unqualified pending nonvacuous correction.",
+    "workOrder": "lode/midnight-product-work-orders/H-cli-token-diagnosis.json",
+    "approvalScope": "Earlier outcome/PID fixture approvals do not authorize new CLI/unlowered contract corrections or the pending replay fixture patch."
+  },
+  "currentProductPropertyGate": {
+    "status": "pass",
+    "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-property-midnight-04b-qualification.json",
+    "recordSha256": "3a39a5319414ef976c0716b097a1c317a332acb44498697b31142e5150addbda",
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-property-midnight-04b-first.log",
+    "logSha256": "830fc9d4f1ee434f1575bf51bd66fbef09aa20c293dc6082c251c8beed90f7f9",
+    "exitCode": 0,
+    "elapsedSeconds": 282.848,
+    "generationWindows": [
+      59,
+      9,
+      56
+    ],
+    "phases": 9,
+    "exactReplayCounts": [
+      120,
+      18,
+      122
+    ],
+    "invalidReplayFileCount": 0,
+    "skippedReplayFileCount": 0,
+    "unsupportedReplayFileCount": 0,
+    "ownedGroup": 30081,
+    "ownedGroupAbsent": true,
+    "scope": "Actual current-source Make generated schema, replay-file validation and CLI replay consumers in a previously absent output directory. 59/9/56 generation windows are not test/file counts; first profile also emits static-readiness control. Replays encode success and intended failure outcomes; valid replay records do not claim invalid inputs accepted. No real proof/server/SDK/chain or wallet qualification. Existing tests/assertions unchanged."
   }
 }

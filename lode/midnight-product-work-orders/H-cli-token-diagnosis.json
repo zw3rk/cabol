@@ -11,7 +11,8 @@
   "branch": "midnight/cli-token-diagnosis-20261004",
   "writeAcl": [
     "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-diagnosis.json",
-    "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch"
+    "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
+    "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch"
   ],
   "rules": [
     "Read-only source investigation; new report and unapplied proposal only. No source, Makefile or existing-test edits.",
@@ -20,5 +21,5 @@
     "Do not weaken proof/trust/readiness gates, change backend via hidden wrapper, or count vacuous artifact sweeps as qualified.",
     "Explicit human approval is required before any existing-test correction. Review proposal independently first."
   ],
-  "trace": "Dispatched bounded report-only lane before this durable record; initial instruction contained same boundaries. Additional unlowered/proposal scope delivered by root message; implementation still prohibited."
+  "trace": "Dispatched bounded report-only lane before this durable record; initial instruction contained same boundaries. Additional unlowered/proposal scope delivered by root message; implementation still prohibited. Canonical proposal copy/report correction later authorized; misplaced original diagnosis proposal preserved as historical partial, not an applied test change."
 }
