@@ -1049,16 +1049,21 @@ let ty_of_ftype (ftype : FD.plutus_type) : ty =
 (** The value representation a lexpr naturally materializes as. *)
 type repr = RBool | RInt | RData
 
+(** A datum field ALWAYS materializes as the raw Data cell (access_field_at
+    reads the datum's field list): the integer decode is a use-site concern
+    (emit_as_int applies UnIData to every RData name).  Typing an
+    integer-family field RInt here would record a raw-Data binding under an
+    integer repr and skip the decode at the name's uses — feeding Data into
+    lessThanEqualsInteger, a residual that fails on every context while
+    check reports ok. *)
 let preferred_repr (e : lexpr) : repr =
   match e with
   | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
       RBool
   | LInt _ | LAdd _ | LSumVec _ | LValidityFrom | LValidityTo -> RInt
-  | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LTxSignatories -> RData
-  | LDatumField (_, ftype, _) -> (
-      match ty_of_ftype ftype with
-      | TInt | TPosix -> RInt
-      | _ -> RData)
+  | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LTxSignatories
+  | LDatumField _ ->
+      RData
   | LCmpInt _ -> RBool
   | LInVec _ -> RBool (* a vector: consumed only through a fused reduction *)
   | LName _ -> RData (* a name's repr resolves through the lowering env *)
@@ -1201,6 +1206,13 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             | TBoolVec, _ | _, TBoolVec ->
                 refuse code_cmp_types span
                   "a Boolean vector is not a scalar: reduce it first (KRD-08)"
+            | (TBool, TUnknown) | (TUnknown, TBool) ->
+                refuse code_cmp_types span
+                  "this comparison joins a Boolean with an unchecked datum \
+                   field; no Boolean wire encoding is pinned for unchecked \
+                   fields (T_bool/T_data/T_value), so the locked surface \
+                   refuses the equality instead of guessing a shape at \
+                   runtime (KRD-09: like units only)"
             | (TBytes | TUnknown), (TBytes | TUnknown) ->
                 ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
                  TBool)
@@ -1257,16 +1269,23 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
            widths"
   | EReduce (rop, operand, span) ->
       let (oe, oty) = check_expr ~ctor_name ~ctor_fields ~env operand in
-      (* Fuse through a bound vector (see check_expr's env law above). *)
-      let oe =
-        match oe with
+      (* Fuse through bound vectors transitively (see check_expr's env law
+         above): an alias chain (`b:a; +/b`) follows every LName link to the
+         underlying LInVec.  Every chain link materializes nothing (CBind
+         skips TBoolVec bindings), so an unfused link would leave the
+         reduction reading a name that was never bound — an unlocated
+         emission crash.  The check env is built sequentially (a binding
+         only sees earlier names), so the walk terminates. *)
+      let rec vector_of (e : lexpr) : lexpr option =
+        match e with
         | LName n -> (
             match List.find_opt (fun (m, _, _) -> m = n) env with
-            | Some (_, _, LInVec (needles, list_side)) ->
-                LInVec (needles, list_side)
-            | _ -> oe)
-        | other -> other
+            | Some (_, _, stored) -> vector_of stored
+            | None -> None)
+        | LInVec _ -> Some e
+        | _ -> None
       in
+      let oe = match vector_of oe with Some v -> v | None -> oe in
       let oty =
         match oe with
         | LInVec _ -> TBoolVec
