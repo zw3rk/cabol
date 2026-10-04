@@ -1,0 +1,104 @@
+{
+  "format": "cabol-midnight-final-walkthrough-closeout-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "verdictScope": "Accept the revised current documentation/status reconciliation and preserved actual 17-method walkthrough guard evidence at its exact scope. FINAL-WALKTHROUGH-CLOSEOUT-01 is resolved. This does not establish recipe execution, final original-checkout integration, visual QA, preprod, mainnet, or global plan completion.",
+  "reviewer": {
+    "agent": "/root/audit_final_walkthrough_closeout",
+    "requestedProvider": "gpt-6-astra",
+    "requestedReasoning": "xhigh",
+    "independentOfAuthor": true,
+    "freshContext": false,
+    "context": "Follow-up by the same independent reviewer that authored REVIEW-FINAL-WALKTHROUGH-CLOSEOUT-1.json. Prior audit context was retained. This is not a fresh or cleared-context review.",
+    "providerProvenance": "Records the controller-selected provider and reasoning level from the original dispatch. No new provider dispatch or fallback occurred; independent backend attestation is unavailable.",
+    "nestedAgents": 0
+  },
+  "identity": {
+    "root": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "reviewedHead": "4c17118a7f65990a83d5874cf2c54b04d2c1815d",
+    "reviewedWorkingDelta": "One additional H-remaining-gates-current.json closeout sentence removes the obsolete instruction to finish the already passed walkthrough guard. Exact working bytes are hashed below.",
+    "documentationCommit": "66c64844c844226289fc7c84ecda3d477c659a52",
+    "laneSnapshotClarificationCommit": "3238ebe63b9e07fac5d2db6be99c87e7d79931b1",
+    "qualifiedExecutionSource": "0658ea07d09765223710ef8566ba1141732f1408",
+    "sourceTree": "dddb6be00e45ccb201c99f15bad6c17c835eb429",
+    "nativeCompiler": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "productionPreservation": "Read-only Git comparison from qualified065 to reviewed HEAD lists no changes under src, runtime, test, scripts, Makefile, flake.nix, flake.lock, nix, cabol.opam or dune-project. HEAD:src equals qualified065:src. This reviewer did not inspect original-worktree contents or independently reconstruct its complete 10436-entry preservation union."
+  },
+  "reviewedFileSha256": {
+    "USAGE.md": "5e34ef81580ec45152033059b47ac02f7599a0946e342e12abe8370c56ed02e1",
+    "docs/DEPLOYMENT.md": "bf3080afbeaa53b5887c346e09834cfb44c7b1cb5725e4044bc5e7a0cd0ba205",
+    "lode/STATE.md": "71e7822d43c6d8c69f6b9bebe901ce77bd9037acc4edf596a34c73cc3eb44e01",
+    "lode/CURRENT-LIMITATIONS.md": "b57248e73a607aa365e4ee23c30e101937760177fd004d04b103cc8fef0a6e83",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json": "82f6c905470e840168046a519692c713226a7737a689ea7f5c275e961c403271",
+    "lode/midnight-product-work-orders/H-remaining-gates-current.json": "19886739363befb88e371e31f0113df9649eaa9b1e8d6058652452340c73f005",
+    "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html": "253252b26d21617340ca63a39248d0ac51ea2397539f088672025051462819da",
+    "scripts/test/midnight_product_walkthrough.py": "8c0d242926a034e1c3f54a0d10f327098c5869236fedd8e44d5b88851db49934"
+  },
+  "findings": [],
+  "resolvedFindings": [
+    {
+      "id": "FINAL-WALKTHROUGH-CLOSEOUT-01",
+      "status": "resolved",
+      "evidence": [
+        "STATE.md:73-125 and CURRENT-LIMITATIONS.md:9-61 identify source065, source tree dddb6be and compiler1bg, describe the completed source, affected, installed-common, native/offline/SDK/replay/devnet scopes, preserve the expected legacy compile exits1, and keep final review/integration open.",
+        "MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json gates, next, controller, sourceHead, currentQualificationCandidate and finalSourceComposition now agree with the final execution records. Historical records are governed by historicalRecordPolicy rather than silently relabeled.",
+        "The remaining-gates supplement now records the refreshed document guard as passed and leaves final documentation/integration review and safe original-checkout update. Earlier candidate66 and first configured-batch failures are explicitly historical. Conditional preprod, mainnet and visual qualification are separate.",
+        "The initially retained lane pending labels were raised during this review. Commit3238ebe63 adds laneSnapshotPolicy immediately before lanes, explicitly identifying those rows as historical delivery-review snapshots and directing current qualification to gates/currentQualificationCandidate/final execution records. Historical lane evidence remains intact."
+      ]
+    }
+  ],
+  "acceptedObservations": [
+    {
+      "scope": "Current versus historical end-user qualification",
+      "evidence": "USAGE.md, docs/DEPLOYMENT.md and WALKTHROUGH.html add source065/compiler1bg qualification and exact final offline/proof/devnet links. The old captured paragraphs remain historical, including their original compiler/package boundaries. The current board/scalar split is three board transactions and two scalar transactions; five transactions is not represented as five board transactions. No old receipt is promoted."
+    },
+    {
+      "scope": "Independent actual evidence",
+      "evidence": "REVIEW-FINAL-NATIVE-OFFLINE-PROOF-ACTUAL-1.json at9d785d643 accepts the native/installed11/offline12/SDK6/replay18 scope with three verified local proofs and zero transactions. REVIEW-FINAL-DEVNET-ACTUAL-1.json at16b62dc7d independently accepts the terminal current1bg local-devnet42 result with five distinct confirmed transactions, nine reads and three later observations. Current status points to those reviews. This reviewer checked the records, not the live services or raw external runtime state."
+    },
+    {
+      "scope": "Counts and test preservation",
+      "evidence": "The summaries retain individual execution scopes and do not add overlapping counts. The walkthrough test file is byte-identical to its qualification pin and still defines all17 existing test methods, including full listing equality, semantic preservation, positive/negative profile and witness cases, command parity, and compiler parsing. Historical test-required phrases remain present under the historical qualification paragraph. No test assertion, fixture, source listing, embedded recipe, Makefile or runtime change was introduced."
+    },
+    {
+      "scope": "Actual walkthrough guard and remaining integration",
+      "evidence": "The preserved record at327a9d7e6 records the existing guard passing all17 methods with exit0 in0.397421 seconds at source66 after the paragraph edits. The stderr contains17 success dots, Ran17 tests and OK, with no skip annotation. This reviewer checked the three public file sizes/hashes, all eight repository pins and current absence of owned group29476 using signal0, without rerunning the guard. Root attests absence before its earlier parse. The qualified compiled CLI hash remains controller-recorded; no mutable binary was read. Original-checkout integration remains pending."
+    },
+    {
+      "scope": "Preservation and performance claims",
+      "evidence": "The controller preservation record states its exact merge3ffb48abb/original720 scope and does not claim original checkout update. REVIEW-FINAL-ORIGINAL-CONTROLLER-UNION-1.json at4c17118a7 independently accepts that complete controller union and conditional static fast-forward plan; it does not attest original checkout mutation. Source065-to-reviewed production paths are unchanged in this review's narrower Git comparison. Published SHA46.946529-to4.891237 and summary49.228467-to7.697591 measurements match REVIEW-DIGESTIF-SETTLED-MEASUREMENT-1.json, whose ACCEPT is limited to the matched local pair. The documentation leaves the separate compile reduction unattributed and makes no general platform speed claim."
+    },
+    {
+      "scope": "Conditional qualification and disclosure limits",
+      "evidence": "Preprod requires verified all-three wallet readiness, spendable funding, matching prerequisites and separate live scope. Mainnet remains rejected/unqualified. Desktop/mobile visual QA remains unavailable and is not inferred from17 static checks. The current SDK paragraph correctly says its summary is retained but underlying TAP is not preserved. No new core feature gap or additional release gate is introduced."
+    }
+  ],
+  "actualWalkthroughEvidence": {
+    "commit": "327a9d7e62f9f90f004c1d3de3380f5a064df1b1",
+    "sourceHead": "66c64844c844226289fc7c84ecda3d477c659a52",
+    "command": "timeout --kill-after=30s 300 make --no-print-directory -j1 test-midnight-product-walkthrough",
+    "exitCode": 0,
+    "observedMethods": 17,
+    "observedSkipped": 0,
+    "outerSeconds": 0.397421,
+    "innerUnittestSeconds": 0.237,
+    "allEightPublicPinsIndependentlyMatch": true,
+    "ownedGroup": 29476,
+    "ownedGroupSignalZeroObservation": "ABSENT",
+    "cleanupProvenance": "Controller independently confirmed absence before original parse; this reviewer separately confirmed current absence after receiving that attestation and reading the preserved public records.",
+    "publicFiles": {
+      "H-final-walkthrough-doc-first-walkthrough.stdout": { "bytes": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+      "H-final-walkthrough-doc-first-walkthrough.stderr": { "bytes": 116, "sha256": "14075c2cbaea5efba45bc928f7d82eeae12eb156d3e599270dbd539c17227cd9" },
+      "H-final-walkthrough-doc-first-qualification.json": { "bytes": 2401, "sha256": "40ab568fa343285ba8fcf50d7893109a8c3f08abda9e33393b21ceaccc945a32" }
+    },
+    "scope": "Existing static/source/compiler-backed parser guard only. No recipe execution, new compiler build, new proof, chain action or rendered visual qualification."
+  },
+  "remainingAfterThisReview": [
+    "Record the completed documentation/guard and actual-union reviews in current closeout metadata. No repeat walkthrough or unchanged compiler/runtime gate is required for that metadata update.",
+    "Complete controller preflight and safe original-checkout integration under the already reviewed conditional plan. Preserve all unrelated and unknown files; no push.",
+    "Update current closeout metadata only from actual results. Keep preprod, mainnet and visual qualification explicitly conditional and unqualified until their own conditions are met."
+  ],
+  "methodAndLimits": "Read-only file and Git metadata/diff inspection plus hashing of named public repository files; creation of this report only. No tests, builds, Nix, Docker, compiler, browser, network, proof, wallet or chain execution. No private profiles/seeds/witnesses/scenarios/cache, live logs, mutable binaries or unknown untracked contents accessed. No Git mutations. The prior audit remains unchanged."
+}
