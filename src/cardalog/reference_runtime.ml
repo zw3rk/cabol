@@ -344,6 +344,17 @@ let build_relations cardano =
       && declaration_is_reserved name
     then
       Some (Cardano_relations.Typed_table cardano.input_assets_at_script)
+    (* D-L (gap-closure 2026-10-03): the output-datum read tables — the tag
+       view and the two typed field reads over the raw Constr datum an
+       output carries. *)
+    else if String.equal name "tx_output_datum" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.output_datums)
+    else if String.equal name "tx_output_datum_integer"
+            && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.output_datum_integers)
+    else if String.equal name "tx_output_datum_bytes"
+            && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.output_datum_bytes)
     else None
   in
   let rec loop acc = function

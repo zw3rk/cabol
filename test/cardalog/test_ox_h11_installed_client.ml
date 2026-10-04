@@ -196,12 +196,14 @@ let baseline_interfaces =
     ("cardalog.mli", "a1a9dd061712de8815e15596cc03f2b1");
     ("cardalog_tooling.mli", "68017ace7d92c2ecbb31223b3dc8b602");
     (* Gap-closure 2026-10-03 lanes V-L + R-L merged: digests re-pinned
-       for the merged interfaces (V-L's relations, R-L's constr_redeemer_head). *)
-    (* I-L (gap-closure 2026-10-03) merged: cardano_relations.mli re-pinned
-       for the own-script identity + credential-equality relations (the
-       analyze_source fixture parameters, the reserved_registry/t fields,
-       and the limitations record). *)
-    ("cardano_relations.mli", "1934deea8db46d1dc714bbb40f3077eb");
+       for the merged interfaces (V-L's relations, R-L's constr_redeemer_head).
+       I-L merged: cardano_relations.mli re-pinned for the own-script identity
+       + credential-equality relations; D-L merged: re-pinned again for the
+       output-datum read relations (both lanes' interfaces now coexist). *)
+    (* I-L (gap-closure 2026-10-03) merged: the analyze_source fixture
+       parameters, the reserved_registry/t fields, and the limitations
+       record. *)
+    ("cardano_relations.mli", "0c554b422460a922cff5432236b0f02b");
     (* Gap-closure 2026-10-03 lane M-L: digests re-pinned for the integer
        mul/div/mod evaluation builtins — the arithmetic marker on the syntax
        and checked goal records, the planner arithmetic evidence + scheduler
