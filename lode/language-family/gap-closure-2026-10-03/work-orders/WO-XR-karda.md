@@ -2,8 +2,8 @@
 
 Stage W3 (P3, the goal §9 backlog's non-spending item; goal §2 X-R:
 "rewarding first (withdrawals view + rewarding boundary)"). Worktree
-`/Users/angerman/Projects/zw3rk/cabol-xr-karda`, branch
-`family/xr-karda`; branch point = the post-Q-R HEAD (controller record).
+`/Users/angerman/Projects/zw3rk/cabol-xr-karda-gap01`, branch
+`family/xr-karda-gap01`; branch point = the post-Q-R HEAD (controller record).
 Common laws: `work-orders/COMMON-LAWS.md` (binding — read it first).
 
 ## Mission
@@ -67,7 +67,7 @@ rewarding half.
 ## ACL (write only)
 
 - `src/karda/`, `test/karda/`, and your report
-  `lode/language-family/gap-closure-2026-10-03/lanes/XR{Lang}-REPORT.md`
+  `lode/language-family/gap-closure-2026-10-03/lanes/XRkarda-REPORT.md`
 
 ## Definition of done
 

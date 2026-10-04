@@ -2,8 +2,8 @@
 
 Stage W3 (P3, the goal §9 backlog's bitwise item; goal §2 G-B: "Bitwise
 builtins exposure (CC-0100 unlock; cabol FUNCTION carrier first)").
-Worktree `/Users/angerman/Projects/zw3rk/cabol-gb-cabol`, branch
-`family/gb-cabol`; branch point = the post-Q-R HEAD.
+Worktree `/Users/angerman/Projects/zw3rk/cabol-gb-cabol-gap01`, branch
+`family/gb-cabol-gap01`; branch point = the post-Q-R HEAD.
 Common laws: `work-orders/COMMON-LAWS.md` (binding).
 
 ## Mission
