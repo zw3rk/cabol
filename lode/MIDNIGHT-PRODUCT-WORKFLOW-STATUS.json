@@ -103,9 +103,7 @@
     "mainnet": "rejected-by-supported-profiles-and-unqualified"
   },
   "next": [
-    "Current compiler/source/installed/offline/SDK/replay/devnet evidence has independent acceptance. Finish documentation reconciliation and review. Do not rerun unchanged inputs for documentation changes.",
-    "Existing walkthrough guard passed17 methods after current qualification edits; obtain independent documentation and actual integration-union review.",
-    "Controller3ffb48abb preserves captured original720 with14 additional updates and exact production inputs. Recheck original HEAD/branch/index/unknown-name collisions, then safely fast-forward only to the reviewed descendant. Preserve all unknown files; no push.",
+    "Safely fast-forward the original720 branch to the reviewed current controller descendant after exact HEAD/index/collision checks. Preserve all unrelated and unknown files; no push.",
     "Preprod smoke remains conditional on separate live scope, verified all-three readiness/spendable funding and fresh matching prerequisites. Mainnet and desktop/mobile visual QA remain unqualified. Wallet allocation profiling is optional."
   ],
   "invariants": [
@@ -115,8 +113,8 @@
     "no pushes"
   ],
   "controller": {
-    "status": "core-workflow-qualified-final-doc-review-and-original-integration-pending",
-    "evidence": "Final source and affected gates/all21/installed-common/native/currentinstalled11/offline12/SDK6/replay18(3proofs)/devnet42 allPASS at exact source065/current1bg/runtimevi0 scopes. Independent source/all21/installed/native-offline-proof reviews ACCEPT, including actualdevnet16b62dc7d. Doc/union review and safeoriginal update remain. No preprod/mainnet/visual qualification.",
+    "status": "core-workflow-qualified-reviewed-ready-for-original-integration",
+    "evidence": "Final source/affected/all21/installed-common/native/currentinstalled/offline/SDK/localproof/devnet gates passed at exact source065/current1bg/runtimevi0 scopes. Independent source, installed, native/proof/devnet, documentation/guard and actual union reviews accepted. Original-checkout safe fast-forward remains; conditional preprod/mainnet/visual unqualified.",
     "previousEvidence": "REVIEW-SOURCE-ELIGIBILITY-1 ACCEPT:6source tests,publicCLI,15independent commands; REVIEW-LOCAL-OUTCOME-1 ACCEPT:93Node,16bridge and paired receiptidentity probe,zero skips. Both at865ffbd99. New controller compatibility/Make privacy and signal helper changes require fresh combined review; no installed/proof/live qualification."
   },
   "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
@@ -2431,7 +2429,7 @@
     "controllerChangedPathsPreservedOutsideOverlap": 514,
     "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
-    "pending": "Independent documentation and actual union review, then safe original integration. Conditional preprod readiness/funding unverified.",
+    "pending": "Safe original-checkout fast-forward after final clean-head/index/unknown-name checks. No source, proof, devnet or documentation gate pending. Conditional preprod readiness/funding unverified.",
     "controllerIntegration": "fe0320086",
     "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
     "pendingTestConfigurationApproval": {
@@ -2614,11 +2612,11 @@
   "originalPreservation": {
     "capturedOriginal": "72038faa75f93dec2097ceb8f50521ab790bc123",
     "controllerMerge": "3ffb48abbacccfbea7971b4ba0a7125098249a0a",
-    "status": "controller-full-union-verified-original-checkout-unchanged",
+    "status": "controller-full-union-independently-accepted-original-checkout-unchanged",
     "additionalPaths": 14,
     "productionInputsUnchanged": true,
     "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-original-controller-union-qualification.json",
-    "independentActualUnionReview": "pending"
+    "independentActualUnionReview": "4c17118a7f65990a83d5874cf2c54b04d2c1815d"
   },
   "finalWalkthroughDocExecution": {
     "status": "pass",
@@ -2643,6 +2641,13 @@
         "sha256": "40ab568fa343285ba8fcf50d7893109a8c3f08abda9e33393b21ceaccc945a32"
       }
     },
-    "scope": "Existing walkthrough/static/compiler-backed listing guard only; no recipe execution, compiler rebuild, chain, proof, private inputs, or rendered visual claim."
+    "scope": "Existing walkthrough/static/compiler-backed listing guard only; no recipe execution, compiler rebuild, chain, proof, private inputs, or rendered visual claim.",
+    "actualReview": "e0b36c60f882665a70c6e820cb3d3f6d35335216"
+  },
+  "finalDocumentationReview": {
+    "status": "ACCEPT",
+    "commit": "e0b36c60f882665a70c6e820cb3d3f6d35335216",
+    "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINAL-WALKTHROUGH-CLOSEOUT-2.json",
+    "scope": "Current documentation plus preserved17-method guard evidence only; no new recipe/visual/preprod/mainnet claim."
   }
 }

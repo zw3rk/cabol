@@ -120,8 +120,8 @@ The detailed current schedule and immutable evidence references are in
 `lode/midnight-product-work-orders/H-remaining-gates-current.json`.
 Archived raw reports, external reviews and earlier results are preserved under
 `lode/critical-review/midnight-product-implementation-2026-10-03/` and Git history.
-Final documentation/evidence review and original-checkout integration remain
-pending. Controller merge `3ffb48abb` preserves original `72038faa` and all 14
+Final source/evidence/documentation reviews are accepted. Original-checkout
+integration remains pending. Controller merge `3ffb48abb` preserves original `72038faa` and all 14
 outstanding path updates with exact compiler/runtime/test/Make/Nix inputs.
 Preserve all unknown untracked files; do not push.
 
