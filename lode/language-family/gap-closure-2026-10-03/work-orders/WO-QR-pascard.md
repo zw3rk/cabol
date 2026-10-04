@@ -50,7 +50,7 @@ them; only the ROUTE must accept the spellings).
 ## Method constraints
 
 1. Work in your ACL only: `src/pascard/`, `test/pascard/`, and your
-   report `lode/language-family/gap-closure-2026-10-03/lanes/QRPascard-REPORT.md`.
+   report `lode/language-family/gap-closure-2026-10-03/lanes/QRpascard-REPORT.md`.
    If acceptance genuinely needs another package's change, STOP and
    report (controller ruling), never edit outside.
 2. The route's acceptance must be PER-FORM ADDITIVE: gated on the

@@ -50,7 +50,7 @@ them; only the ROUTE must accept the spellings).
 ## Method constraints
 
 1. Work in your ACL only: `src/karda/`, `test/karda/`, and your
-   report `lode/language-family/gap-closure-2026-10-03/lanes/QRKarda-REPORT.md`.
+   report `lode/language-family/gap-closure-2026-10-03/lanes/QRkarda-REPORT.md`.
    If acceptance genuinely needs another package's change, STOP and
    report (controller ruling), never edit outside.
 2. The route's acceptance must be PER-FORM ADDITIVE: gated on the

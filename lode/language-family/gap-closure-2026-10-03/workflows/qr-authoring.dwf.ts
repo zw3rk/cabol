@@ -36,11 +36,11 @@ const CTRL = "/Users/angerman/Projects/zw3rk/cabol";
 const CAMP = "lode/language-family/gap-closure-2026-10-03";
 
 const LANES: LaneSpec[] = [
-  { id: "Q-R/cabol", slug: "qr-cabol", lang: "cabol.md", mission: "cabol route landing (accept the locked FC01 surface)", wo: "WO-QR-cabol.md" },
-  { id: "Q-R/pascard", slug: "qr-pascard", lang: "pascard.md", mission: "pascard route landing (accept the locked FC01 surface)", wo: "WO-QR-pascard.md" },
-  { id: "Q-R/adabasic", slug: "qr-adabasic", lang: "adabasic.md", mission: "adabasic route landing (accept the locked FC01 surface)", wo: "WO-QR-adabasic.md" },
-  { id: "Q-R/karda", slug: "qr-karda", lang: "karda.md", mission: "karda route landing (accept the locked FC01 surface)", wo: "WO-QR-karda.md" },
-  { id: "Q-R/cardalog", slug: "qr-cardalog", lang: "cardalog.md", mission: "cardalog route landing (accept the locked FC01 surface)", wo: "WO-QR-cardalog.md" },
+  { id: "QR-cabol", slug: "qr-cabol", lang: "cabol.md", mission: "cabol route landing (accept the locked FC01 surface)", wo: "WO-QR-cabol.md" },
+  { id: "QR-pascard", slug: "qr-pascard", lang: "pascard.md", mission: "pascard route landing (accept the locked FC01 surface)", wo: "WO-QR-pascard.md" },
+  { id: "QR-adabasic", slug: "qr-adabasic", lang: "adabasic.md", mission: "adabasic route landing (accept the locked FC01 surface)", wo: "WO-QR-adabasic.md" },
+  { id: "QR-karda", slug: "qr-karda", lang: "karda.md", mission: "karda route landing (accept the locked FC01 surface)", wo: "WO-QR-karda.md" },
+  { id: "QR-cardalog", slug: "qr-cardalog", lang: "cardalog.md", mission: "cardalog route landing (accept the locked FC01 surface)", wo: "WO-QR-cardalog.md" },
 ];
 
 function worktreeOf(lane: LaneSpec): string {
