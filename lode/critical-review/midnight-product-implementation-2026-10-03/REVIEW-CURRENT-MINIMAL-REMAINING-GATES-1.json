@@ -1,0 +1,596 @@
+{
+  "format": "cabol-midnight-independent-requirement-evidence-audit",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "REVISE",
+  "status": "STATIC_AUDIT_COMPLETE_PRODUCT_QUALIFICATION_INCOMPLETE",
+  "summary": "The frozen board/scalar CLI workflow is implemented and has real qualification at the older a83/wq compiler identity. No missing core command or justified new functional patch is demonstrated by this static audit. Closure still needs the unchanged 900-second, all-21-source guard, affected current-compiler checks, a fresh installed/offline/SDK/replay/devnet evidence chain for the final changed compiler, and safe final integration. Unchanged runtime-only evidence can carry forward with exact input and closure identity. Preprod is a separately authorized plan gate; mainnet and visual claims are conditional. Allocation profiling is an optional investigation path, not a newly invented prerequisite for the CLI workflow.",
+  "reviewer": {
+    "agent": "/root/audit_current_minimal_remaining_gates",
+    "independent": true,
+    "authorOfImplementation": false,
+    "freshContext": true,
+    "controllerSelectedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "fork_turns": "none"
+    },
+    "provenance": "Controller confirmed its selected dispatch in a message; this is not independent backend attestation. No fallback or nested agents."
+  },
+  "scope": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "sourcePin": "a9d78c21a2066f405529a1117b771b433c087eb6",
+    "evidenceSnapshot": "85d98c40c450a0c34892110d3d24629f42487070",
+    "aclExpansionSnapshot": "e8295a57ec0ef4da5760e50cd16fa99849e585ed",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json"
+    ],
+    "readAuthority": "H-current-minimal-remaining-gates-audit.json, including controller-authorized expansion to nix/midnight-runtime.nix, tracked test/midnight_product/** and scripts/test/midnight_product_installed.sh. Root CLAUDE/AGENTS read; no tracked CONTEXT.md or deeper AGENTS/CLAUDE was listed. Prior reviews also record no applicable CONTEXT.md.",
+    "originalRequestLimit": "Fresh reviewer received the assignment and repository instructions, not the original workflow conversation. Requirements below come from the preserved MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md Required user workflow, lane checklists and Precise release checklist, checked against USAGE.md. No original-worktree or untracked original files were read.",
+    "movingFiles": "Root advanced from 85d98c40c to e8295a57e while auditing. The intervening diff contains only the amended audit work order and a new capability-execution work order. Source and STATUS evidence used here remain pinned. Later execution results are outside this verdict. Controller later reports clean candidate66fdb775d with the same campaign source; original HEAD advancement is addressed separately in integrationScopeClarification. No later actual capability result is claimed."
+  },
+  "requirementIdConvention": "R-WORKFLOW through R-INTEGRATION are audit-local identifiers for the cited frozen plan requirements; they are not pre-existing plan IDs.",
+  "requirements": [
+    {
+      "id": "R-WORKFLOW",
+      "plan": "Required user workflow; lanes B/E/F/H; precise release checks for fresh installation, generic board and scalar calls",
+      "source": [
+        "src/cabol.ml:222-249 and 869-876 dispatch product compile/commands",
+        "src/midnight/direct_lifecycle.ml:51-150 stages, keygens, checks and atomically publishes",
+        "runtime/midnight/runner.mjs:10-13 and 92-101 dispatch operations",
+        "runtime/midnight/deploy.mjs:107-159",
+        "runtime/midnight/call.mjs:77-151",
+        "runtime/midnight/read.mjs:32-43",
+        "runtime/midnight/reconcile.mjs:19-61"
+      ],
+      "evidence": "H-captured678-offline-first-pass.json:12 steps; replay:18 steps/3 proofs; devnet:42 steps/5 distinct successful transactions/9 reads/3 later observations. All raw JSON steps declare passed=true, expected exit match and stopped owned group. Source a83, installed wq, not source a9. Native product-command module details outside the initial read ACL are supported by the earlier independent integration and G-qualified reviews, not represented as a new full source review.",
+      "remaining": "Fresh exact final compiler evidence, not another deploy/call implementation."
+    },
+    {
+      "id": "R-INTEGRITY",
+      "plan": "Lane B; authoritative non-executing package validation; immutable identity; failed rebuild preservation",
+      "source": [
+        "src/midnight/direct_package_check.ml:82-143 verifies schemas, exact paths/digests and regenerates JS bytes without import",
+        "src/midnight/direct_lifecycle.ml:74-140 preserves destination until checked publication",
+        "runtime/midnight/loader.mjs:89-118 rechecks and loads verified bytes"
+      ],
+      "evidence": "Older installed offline reports include compile/recompile, tamper rejection, failed-rebuild preservation and relocation; earlier compiler/source review ACCEPT. These are required controls within the new offline gate.",
+      "remaining": "No new integrity feature identified. Recheck changed compiler output with the existing gate."
+    },
+    {
+      "id": "R-READINESS-PROOF",
+      "plan": "Readiness facts; lane F explicit replay and separate encrypted evidence",
+      "source": [
+        "src/midnight/direct_lifecycle.ml:141 returns proof_verified=not-requested",
+        "runtime/midnight/prove.mjs:113-164 requires scenarios, verifies each prepared call and stores separate encrypted recovery/public attestation"
+      ],
+      "evidence": "Older replay reports contain three verified local proofs, empty/vacant replay rejections and post-proof bundle checks; no chain submission in replay.",
+      "remaining": "New compiler/package-bound replay. Do not infer proof from keygen, source review, mock results or profiler API success."
+    },
+    {
+      "id": "R-ABI-PRIVACY",
+      "plan": "Lane C scalar type/name matrix; D witness validation; F public read/describe and pre-provider refusal",
+      "source": [
+        "runtime/midnight/abi.mjs",
+        "runtime/midnight/values.mjs",
+        "runtime/midnight/witnesses.mjs",
+        "runtime/midnight/read.mjs:12-43",
+        "runtime/midnight/describe.mjs:6-30",
+        "runtime/midnight/call.mjs:17-27 and 77-93"
+      ],
+      "evidence": "Runtime195 at 770, earlier D/E/F/H independent reviews, and old live negative calls/read-only profiles. Scalar-only v1 remains the intended contract. GAPS.md DATA-map/wire-dedup work is not a mandate to expand this scalar product plan.",
+      "remaining": "Carry runtime source evidence only at unchanged inputs/closure. Fresh current bundles still need composition and live controls."
+    },
+    {
+      "id": "R-RECOVERY",
+      "plan": "D/E durable reservations, recovery material before send, idempotent resume and local-vs-chain outcome",
+      "source": [
+        "runtime/midnight/transactions.mjs:28-239",
+        "runtime/midnight/journal.mjs:182-375",
+        "runtime/midnight/reconcile.mjs:30-61",
+        "runtime/midnight/deploy.mjs:82-104"
+      ],
+      "evidence": "Runtime unit/crash controls and REVIEW-LOCAL-OUTCOME-1; old devnet later-process status/resume observations. A completed-chain resume does not independently prove every live crash boundary.",
+      "remaining": "Preserve exact earlier unit scope; fresh devnet verifies the current installed composition. No blanket claim that all crash scenarios ran against the chain."
+    },
+    {
+      "id": "R-REGRESSION",
+      "plan": "Precise release check retaining managed route, CLI machine tokens, unlowered, property/replay and focused Midnight gates",
+      "source": [
+        "Makefile:166-178",
+        "src/midnight/phase_timings.ml:54-127"
+      ],
+      "evidence": "04b product OCaml60 leaves+2 Python, focused compatibility41+27+46 and property9 phases/120+18+122 replay records; 9f9 CLI6; 123a combined source46 newly executed OUnit leaves+4 phase checks; fb14 independent actual-CLI5. These retain their pins and cannot be added together as a current aggregate. Full sourceguard has only3/21 completed at123a after900 seconds.",
+      "remaining": "Measure the outstanding legacy cost first, then a justified paired fix only if needed, and pass all21 under the same900-second guard. Recheck final affected compiler gates once."
+    },
+    {
+      "id": "R-INSTALLED-RUNTIME",
+      "plan": "Lane H pinned Nix closure, singleton runtime, outside-checkout operation and cleanup",
+      "source": [
+        "nix/midnight-runtime.nix",
+        "runtime/midnight/package.json",
+        "runtime/midnight/package-lock.json",
+        "scripts/test/midnight_product_installed.sh",
+        "test/midnight_product/installed/"
+      ],
+      "evidence": "Native runtime vi0 from a918 passes native install checks; old installed11 plus singleton/polling cleanup; node195 at770. Exact closure inputs, selected tests, fixtures and relevant Make recipe bytes are unchanged through a9.",
+      "remaining": "No independent requirement to rebuild or repeat these unchanged runtime-only suites. Retain closure vi0 and verify its binding in the final wrapper; a changed runtime/Node/dependency/system/loader invalidates that carry-forward."
+    },
+    {
+      "id": "R-PREPROD",
+      "plan": "Lane H: Run preprod smoke after offline/devnet gates, within separately granted live-execution scope. Stage4 includes installed/devnet/preprod; workflow example assumes active preprod with funded wallet.",
+      "source": [
+        "runtime/midnight/config.mjs:106-120",
+        "Makefile:157-160",
+        "scripts/test/midnight_product_acceptance.py:150-153 and 457-474"
+      ],
+      "evidence": "Only devnet product acceptance passes. H-preprod-funding-first-inconclusive.json and later numeric observations do not establish all-three wallet readiness or funding. Historical spike preprod results are a different product/toolchain.",
+      "remaining": "For completion of this full plan, preprod smoke remains conditional on separate live scope and real synced/funded prerequisites. Devnet suffices for a qualified devnet-only claim, not for marking the full preprod-inclusive plan complete. No profiler work is mandated by this plan sentence."
+    },
+    {
+      "id": "R-MAINNET-VISUAL",
+      "plan": "Lane G authorized visual preview when available; precise checklist mainnet separately checked/authenticated/funded/authorized before claims",
+      "source": [
+        "runtime/midnight/config.mjs:120 currently rejects mainnet",
+        "USAGE.md:50-105 retains captured devnet and no mainnet claim"
+      ],
+      "evidence": "REVIEW-G-QUALIFIED-2 accepts17 static checks and documents unavailable visual QA; no mainnet evidence.",
+      "remaining": "Record visual QA unavailable unless authorized preview becomes available; do not bypass. Mainnet support and smoke are separate conditional work only if mainnet compatibility is to be claimed. Do not silently remove current refusal or add mainnet to this gate run."
+    },
+    {
+      "id": "R-INTEGRATION",
+      "plan": "Controller merges reviewed lanes preserving other work; H fresh independent final correctness review",
+      "evidence": "REVIEW-SOURCE-MERGE-AND-PHASE-GLUE-1 accepts exact source union764d; freshOriginalCapture describes b5,83 changed src paths, tracked/untracked original work preserved. Later runtime/diagnostic reviews do not close final original integration.",
+      "remaining": "Final source/candidate/original HEAD/index revalidation, reviewed conflict-free integration preserving unrelated work, exact evidence reconciliation and fresh nonauthor final review. No push."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MRG-01",
+      "severity": "HIGH",
+      "requirements": [
+        "R-WORKFLOW",
+        "R-READINESS-PROOF",
+        "R-REGRESSION"
+      ],
+      "kind": "OPEN_QUALIFICATION_GATE_NOT_NEW_SOURCE_DEFECT",
+      "evidence": "a83-to-a9 allowed source diff changes src/cabol.ml, src/midnight/backend.ml, dune, midnight_js_package.ml and adds phase_timings.{ml,mli}. The reviewed b5 capture adds other compiler-fileset changes. Old wq/a83 native reports cannot qualify this new compiler.",
+      "correction": "Freeze the final compiler revision after any measured fix; build once and qualify the affected source and fresh installed/offline/SDK/replay/devnet chain. Keep historical evidence immutable."
+    },
+    {
+      "id": "MRG-02",
+      "severity": "HIGH",
+      "requirements": [
+        "R-REGRESSION"
+      ],
+      "kind": "OPEN_REQUIRED_GATE",
+      "evidence": "H-combined-b5-timers-unlowered-timeout-qualification.json reports3 completed source invocations of21, child124 after900.066 seconds. Prior9f9 has14/21 after900.139. Neither is PASS.",
+      "correction": "Run the already reviewed public summary/digest remeasurement, review actual phase split, then choose a bounded targeted change only if measurements support it. Add negative/positive guards with that fix. Rerun the whole unchanged21-source sweep at900 seconds; preserve fuel, source set, artifacts, assertions and cleanup. Do not merely lengthen the timeout or call partial success completion."
+    },
+    {
+      "id": "MRG-03",
+      "severity": "MEDIUM",
+      "requirements": [
+        "R-REGRESSION",
+        "R-INTEGRATION"
+      ],
+      "kind": "CURRENT_SCHEDULING_AND_STATUS_RECONCILIATION",
+      "evidence": "STATUS.sourceHead is a64a1fc54; its next[0] still asks to finish mock correction/review although walletAllocationDesign records independent19 PASS/ACCEPT and a9 capability integration. gates.unit and STATE.md still say product OCaml/compatibility/property pending without their later04b/123a qualified scopes. H-remaining-gates-current retains historical pending entries alongside later passed records.",
+      "correction": "Controller should make one coherent current schedule keyed by exact final source and input scopes. Mark historical passes as historical, distinguish already accepted source tests from genuinely pending final changed-source evidence, and keep capability actual execution pending. Do not edit archived raw results."
+    },
+    {
+      "id": "MRG-04",
+      "severity": "HIGH",
+      "requirements": [
+        "R-PREPROD"
+      ],
+      "kind": "CONDITIONAL_FULL_PLAN_GATE",
+      "evidence": "Preprod wallet readiness/funding and installed-product smoke remain unverified. Local devnet42 does not imply public preprod success.",
+      "correction": "Retain preprod as incomplete under the full plan until prerequisites and separately authorized smoke pass, or obtain an explicit scope decision to deliver only the devnet-qualified product. Do not make allocation tooling itself a mandatory product feature."
+    }
+  ],
+  "smallestRemainingFunctionalChanges": {
+    "coreCommands": "None demonstrated missing. Do not reimplement the existing generic workflow, introduce composite types, browser wallets, source-taking deploy, remote ABI discovery or custom crypto to close this task.",
+    "legacyGuard": "Root cause and necessary functional correction remain unknown. Accepted default-off summary/read/hash/MD5 instrumentation is already integrated. Measure first; a targeted fix is conditional on the measured result, with paired guardrails and before/after verification.",
+    "preprod": "No justified wallet/SDK algorithm change yet. Establish real prerequisites or a measured failure mechanism before changing behavior. A functioning preprod profile/funded wallet may be an environment prerequisite rather than a source feature.",
+    "allocation": "The pure helper correction is independently accepted19/19. Public native capability is static ACCEPT only. If the investigation continues, remaining optional implementation includes reviewed runtime integration, its closed fifth-stream admission/validation and paired privacy/lifecycle checks; then controlled overhead/live observations. Those are prerequisites to claiming allocation findings, not automatically to deploy/call release."
+  },
+  "runtimeCarryForward": {
+    "decision": "ACCEPT_SCOPED_UNCHANGED_INPUT_EVIDENCE_NOT_NEW_EXECUTION",
+    "runtimeOutput": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "dependencies": "/nix/store/hrixkm201w4ykz24lc939fj1rxxmk8ky-cabol-midnight-runtime-dependencies-1.0.0",
+    "closureSourceBaseline": "a918992b5",
+    "equalClosureTreeOrBlobIds": {
+      "runtime/midnight": "8a4497529d08d3898f0fa3d2dae774880d17b7c3",
+      "nix/midnight-runtime.nix": "ce45af9fe9ae3a1dfd33cd9e69a696a72a13afa8",
+      "flake.nix": "60d5a37cfdbe19ecb3e251ed74a8128251614576",
+      "flake.lock": "1cb5920f39c97062d434fb363871461c2282ab46"
+    },
+    "comparisons": [
+      {
+        "baseline": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+        "scope": [
+          "runtime/midnight",
+          "nix/midnight-runtime.nix",
+          "flake.nix",
+          "flake.lock"
+        ],
+        "gitDiffExit": 0
+      },
+      {
+        "baseline": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+        "scope": [
+          "runtime/midnight",
+          "test/midnight_product/abi",
+          "test/midnight_product/runtime",
+          "test/midnight_product/deploy",
+          "test/midnight_product/contract-ops",
+          "test/midnight_product/fixtures"
+        ],
+        "gitDiffExit": 0,
+        "interpretation": "All selected195 source/helper/loader/fixture inputs unchanged; Make selection variable and relevant recipe unchanged."
+      },
+      {
+        "baseline": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+        "scope": [
+          "runtime/midnight",
+          "test/midnight_product/installed",
+          "test/midnight_product/fixtures",
+          "scripts/test/midnight_product_installed.sh"
+        ],
+        "gitDiffExit": 0,
+        "interpretation": "Installed11 and separate singleton/polling smoke inputs unchanged."
+      }
+    ],
+    "makeRecipeSha256": {
+      "test-midnight-product-node": "2d260018d1ba3ac62cc5149c3d0b6f486ec7da07b7be7b2f405134472af0f427",
+      "test-midnight-product-installed": "713cd58cf2304b7e384fa6e5d89b67a43141f17bf095a4877346ba71c3f0b463"
+    },
+    "limits": "No installed path or SDK was read or executed here. Immutable closure identity is inherited from recorded evidence, not re-attested. Runtime-only carry-forward requires the final compiler wrapper to select this exact output and platform/closure. This audit does not promote compiler-generated ABI/JS/IR/keys, new profiler checks or new diagnostic helpers.",
+    "mandatorySdk": "SDK6 takes checked bundles and installed CLI identity, so unchanged SDK runtime alone cannot carry its result to fresh compiler outputs. Repeat the six-test composition gate on fresh offline bundles.",
+    "acceptance81": "Old81 remains historical; all old acceptance source files and driver are unchanged, but Make transport, new guard coverage and other helper changes need affected-input analysis. Use focused changed-path tests/accepted newer dossiers; do not blindly rerun81 or node195 after every doc/helper commit. This audit does not carry the whole81 suite as a current aggregate."
+  },
+  "executionRules": "Commands below are proposals only, not executed or authorized by this review. Controller owns one serialized slot, fresh five-minute-load below40, public environment wrapper, -j1 and sequential OUnit, fresh logs, exact pins, terminal exit and owned-group absence. Preserve all tighter existing inner bounds. A failed/inconclusive prerequisite stops dependent promotion. Never signal unrelated processes or reuse previous private evidence/output locations.",
+  "minimalGateSequence": [
+    {
+      "id": "G1",
+      "purpose": "Measure the unresolved public legacy case before any optimization",
+      "command": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s 900 env CABOL_MIDNIGHT_PHASE_TIMINGS=1 /Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004/_build/default/src/cabol.exe compile --midnight-summary-json -o \"$MIDNIGHT_PUBLIC_MEASUREMENT_OUTPUT\" examples/midnight/r7_dyn_if_defer.cabol",
+      "prerequisites": "Exact H-legacy-summary-digest-measurement.json fb14 compiler SHA256844170dc... and R7 source e52d28f2...; accepted reviewd66 and NEW owned public output directory. Resolve full hashes from the pinned WO, verify before and after.900+30 child and940 controller cap; no SDK/profile/prover/wallet.",
+      "acceptance": "Publish complete terminal metadata before parsing; measure total monotonic command time and inclusive/repeated phase scopes. Obtain independent measurement review. Phase .ok is not proof or compile-success evidence."
+    },
+    {
+      "id": "G2",
+      "purpose": "Close exact final affected compiler checks, once per actual source change",
+      "commands": [
+        "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-product-ocaml",
+        "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-unlowered-guard",
+        "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-product-compatibility",
+        "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-cli-tokens",
+        "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s 900 make --no-print-directory -j1 test-property-midnight PROPERTY_REPLAY_DIR=\"$MIDNIGHT_NEW_PUBLIC_REPLAY_DIR\""
+      ],
+      "selection": "Guard21 is mandatory unresolved. Backend/packager/final captured compiler changes justify the focused compatibility, property, source and CLI checks; do not use whole-repository make test. Add test-midnight-product-schema and test-midnight-product-walkthrough against the newly built CLI for native/profile/recipe consumers. Exact accepted fb14 phase-CLI5 and timing source tests may carry after integration byte comparison; rerun their small Make targets only if their compiler/test/glue inputs change. C07/OX needs affected final source assessment, not repeated unchanged execution solely because docs advanced.",
+      "acceptance": "All21 source emissions/sweep invariants, no new skips, exact selected compatibility counts with deselections separate, all9 property phases. No new source/test/budget changes authorized."
+    },
+    {
+      "id": "G3",
+      "purpose": "Build final installed compiler without replacing old qualified evidence",
+      "command": "timeout --kill-after=30s 900 make --no-print-directory -j1 build-midnight-product MIDNIGHT_COMPILER_OUTPUT=\"$MIDNIGHT_NEW_COMPILER_OUTPUT\"",
+      "prerequisites": "Frozen clean candidate; unused output link keyed to final commit; preserve wq. Verify installed wrapper/real compiler digests, source fileset and exact runtimevi0 binding. Nix may legitimately reuse unchanged runtime closure.",
+      "acceptance": "Native build only; no tests/proof/live inferred."
+    },
+    {
+      "id": "G4",
+      "purpose": "Fresh final compiler devnet qualification in serial order",
+      "commands": [
+        "timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-product-install",
+        "timeout --kill-after=10s 180 make --no-print-directory -j1 test-midnight-product-sdk",
+        "timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-product-replay",
+        "timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-product-devnet"
+      ],
+      "prerequisites": "Set MIDNIGHT_ACCEPTANCE_INSTALLED_CLI to NEW compiler, MIDNIGHT_RUNTIME_OUTPUT to exactvi0, matching devnet profile, sources/tool pins, dedicated state/scenario/witness references and NEW evidence paths. Real prover and live devnet scope/readiness must be valid. Do not print or inspect private contents for this audit. Every prerequisite must match installedCli path+SHA256, sources and pins and satisfy existing86400-second age rule.",
+      "minimality": "Canonical install includes the already qualified runtime11 precheck; run it once with new offline12, not an additional separate runtime rebuild/node195/installed11 cycle. SDK6 uses fresh checked bundles. Replay18 and devnet42 retain unchanged validators/negative cases and actual proof/receipt requirements.",
+      "acceptance": "12 offline,6 mandatory SDK,18 replay/3 real proofs/no transactions,42 live/5 distinct confirmed transactions/9 reads/3 later observations with exact package/executable/profile/source identities."
+    },
+    {
+      "id": "G5",
+      "purpose": "Close conditional preprod requirement if completing the full plan",
+      "commands": [
+        "timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-product-install MIDNIGHT_ACCEPTANCE_NETWORK=preprod",
+        "timeout --kill-after=10s 180 make --no-print-directory -j1 test-midnight-product-sdk",
+        "timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-product-replay MIDNIGHT_ACCEPTANCE_NETWORK=preprod",
+        "timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-product-preprod"
+      ],
+      "prerequisites": "Separately granted preprod live scope; matching checked profile/versions/endpoints; all shielded/unshielded/DUST wallet readiness and spendable funding actually established. Select separate preprod state/evidence/profile references and current same-compiler devnet evidence. No relaxed readiness, heap, retry or timeout rule. Runtime-only singleton suite can remain carried as above.",
+      "smallestSupportedLiveGate": "Existing preprod target is42 board/scalar steps. It requires preprod offline12/replay18 plus same-installed-compiler devnet evidence. A one-contract or deploy-only smoke is not equivalent to that accepted gate; changing it needs an explicit scoped decision. If prerequisites or authority are absent, report incomplete preprod and the qualified devnet scope; do not silently mark full plan complete."
+    },
+    {
+      "id": "G6",
+      "purpose": "Final evidence/doc reconciliation and safe integration",
+      "command": "No automatic mutation command is proposed: controller must first re-read original HEAD/index/overlap metadata and exact candidate identity.",
+      "acceptance": "Fresh nonauthor final review maps requirements to exact valid evidence and records conditional visual/mainnet scope. Preserve the stable b5+reviewed-timers qualification candidate; compare later original changes for actual overlaps and dependency effects, then recheck affected gates only. Preserve original tracked/untracked work and historical evidence identities. Do not claim the entire merged HEAD qualified unless its relevant compiler/runtime inputs are established. No stash/reset/force/push shortcut."
+    }
+  ],
+  "optionalAllocationQualification": {
+    "current": "REVIEW-WALLET-ALLOCATION-RUNTIME-CAPABILITY-1 is STATIC_ACCEPT_RUNTIME_EXECUTION_PENDING at60de825a, integrateda9. Mock19 is a separate synthetic PASS. Root has since authored an execution WO; no result is present in this audited evidence snapshot.",
+    "smallestNativeCapabilityCommand": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60s /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --max-old-space-size=128 --test --test-concurrency=1 --test-reporter=tap test/midnight_product/allocation_runtime/test_allocation_runtime.mjs",
+    "conditions": "Separate controller grant and serial slot; exact reviewed test/helper and public executable; public fixture only; sanitized environment; public runtime identity, complete terminal and owned-group absence evidence. The test-only128 old-space setting does not alter product heap/budgets or establish a hard total-memory cap.",
+    "scopeAfterPass": "A successful two-test run establishes only observed native API callbacks/schema compatibility under that command. Zero samples may remain inconclusive. It does not establish flag semantics,20-second lifecycle, statistical coverage, source ownership, provider loss, GC behavior, overhead, SDK integration, privacy with actual wallet inputs or wallet readiness.",
+    "focusedMockMakeCommand": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0 timeout --kill-after=10s 70 make --no-print-directory -j1 test-midnight-wallet-allocation-metrics",
+    "requiredFor": "Qualification of the allocation investigation only. It becomes necessary to the product fix path only if a separately stated requirement or measured blocker establishes that dependency. No repeated untouched core suites are required just to advance the optional probe."
+  },
+  "verification": {
+    "testsRun": 0,
+    "buildsRun": 0,
+    "runtimeExecutions": 0,
+    "networkCalls": 0,
+    "signals": 0,
+    "method": "Read-only Git status/log/blob/diff inspection; standard-library JSON decoding, SHA256 and byte comparison of allowed public tracked files. No application/test imports or validator execution. Raw acceptance JSON was inspected directly; production validator was read, not run.",
+    "staticResults": [
+      "Allowed source diff confirms changed compiler sources and unchanged runtime/flake/acceptance driver.",
+      "Exact older12/18/42 report hashes, pins, prerequisite hashes and declared per-step outcomes inspected.",
+      "Exact unchanged runtime closure/test/recipe comparisons exited0.",
+      "No original-worktree files, installed SDK/private profiles/seeds/state/native stderr/raw captures/cache were read."
+    ]
+  },
+  "promotion": {
+    "goalComplete": false,
+    "currentCompilerQualified": false,
+    "fullSourceGuardPassed": false,
+    "profilerApiQualified": false,
+    "preprodQualified": false,
+    "mainnetQualified": false,
+    "visualQaPassed": false,
+    "liveExecutionAuthorizedByThisReview": false,
+    "pushAuthorized": false
+  },
+  "publicEvidencePins": [
+    {
+      "path": "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "9bc95ad9e4721342945d34b852ee2e5d43167f01",
+      "sha256": "ea3e6cb2982d7ff650a1c8b3be240b1c531ef7758a67eb403a4c35e8d63d7355",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "3b424fb6f3368f8f1758b7d634d1d835ff0eb204",
+      "sha256": "7436615fca3cd916b4bd89ac5b81c42032faa44670ecf9fde6f49d7d4a934725",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/STATE.md",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "37369367c1ee2fbcf33d6fbe12c25c0d4177035b",
+      "sha256": "ed3fcf7b28d766fd3be21a5711019dfc32050047a1de03cf7b154198f6167f54",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/GAPS.md",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "b79531e0910d7e58b71769b4ab91e6bb5ffa4371",
+      "sha256": "95ea037484fe97d0ff7682014501b79a2a63abbc82428c5321e3232374d9b357",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/ROADMAP.md",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "a157107a2d9d35d94e3464268053a6e50ca3b137",
+      "sha256": "363131572479e24da602c750e614ab4c141c117ecd06f0eb18ec6d20afe627f5",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "USAGE.md",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "7bee8d4f13ef2d2f72831df87a5405ef2d246a69",
+      "sha256": "3f9cf8ccdfa9bdf5735bf41498eaa8d2a104586dfdf3a8bb0e16e23ce14ee62f",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "Makefile",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "57ef853bab848e951998c599da326ecc34318bb2",
+      "sha256": "d9e70ca348535199d27eacec6d508f37f4d1c424cb1986d99bef58a37d75c792",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "flake.nix",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "60d5a37cfdbe19ecb3e251ed74a8128251614576",
+      "sha256": "ee5769caf5d45d41c9baa5491f85dfb3dcd7445a492fe3a75caa3de5d5ec5545",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "flake.lock",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "1cb5920f39c97062d434fb363871461c2282ab46",
+      "sha256": "3c3474aa2edb187a0af6d462287c66efa4392ae8730716a6c037e86a3cc7e926",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "nix/midnight-runtime.nix",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "ce45af9fe9ae3a1dfd33cd9e69a696a72a13afa8",
+      "sha256": "626db32d8e725b9543ade456f9ab17a5c0c19191b6f6be20aaaea635453cf55b",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "scripts/test/midnight_product_acceptance.py",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "942eb82d85a7ff278616dcdc47db95fcafdac0ad",
+      "sha256": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "scripts/test/midnight_product_installed.sh",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "ee115cd7daeca5d1aca8483d802056c204baf0f7",
+      "sha256": "9d608a5968357c98ba1e1080a1192f70c0207bb6c0527e52313835496f90fa5b",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "src/cabol.ml",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "8987ecc4dcdcbe976eadc4181f118a92e2c133f2",
+      "sha256": "ee09086a7bc306b43b4dbcc056cbc499685b6da669f1c6d7efb8c3488a97041e",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "src/midnight/backend.ml",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "06731686ac364b01151d06b043a38b0ab164cb4d",
+      "sha256": "d19adef60ce303005d191d51d3cc25f0cc2390e0cb9f46d42cc2ed813581720f",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "src/midnight/midnight_js_package.ml",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "415cb97c658f5a93f9f1a9134fd7c27589186d3f",
+      "sha256": "6297b6ad322ab8adb94512cae32eae3f3a66bf72be367a1cfa1143ea4dc20b10",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "src/midnight/direct_lifecycle.ml",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "63cd5eff7f32f7a34c7232b18a684d5de6b831e7",
+      "sha256": "cf1736640acd910a598a66c09a55f410e9d949e9a0f26b3f60d3c3b666f654aa",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "src/midnight/direct_package_check.ml",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "6e9a0c81c8b3d778b7744570fa3af500ead80026",
+      "sha256": "cedd6ca7f3ea3d98ce32103d1ead156cc12a57d9896018cce09343bea1414b52",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "src/midnight/phase_timings.ml",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "9fd60c7a510ad157ffadf804c8a486e3d42a6b16",
+      "sha256": "7b80d220b21f46c26a549c66328a4491ebc5e7df4175290829b63940b66af7b8",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-offline-first-pass.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "d63db2afd8c850380ef2692d40018ce97ec81e80",
+      "sha256": "ddebb1c237c7ec6f0a587a35f690678b6f89457f51a5f97f7b1614d4e486d8f3",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-replay-first-pass.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "2a7601a3a01d7235bf6b782b0be1ac2cca159aec",
+      "sha256": "6899c85fec57e3047dcd1ba68faca25526307145a4c3108da4072c0acedb5605",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-devnet-first-pass.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "d44149eb9b240544475f12b268658ed83f401ba1",
+      "sha256": "56931027583d5eebf7f54acc8688f1f3519d4166aa141a43868d5791d617ea8b",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-unlowered-timeout-qualification.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "9d51595339a7fbb2662b6fbdbb267a367e90c3d9",
+      "sha256": "c082563142c14904296bfe64f269c745a38ea48a4088e0d04e342979bed9f418",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-summary-digest-fb14-source-qualification.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "10867af490d44d07e1c5c365fe5e869f42ac24fc",
+      "sha256": "ebfaad195a8bcf781ea1c73483269204baeaa9a4cff2d392d0b1b3f8b9fd8640",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-SUMMARY-DIGEST-TIMERS-2.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "c55d4fd87f44332a6e7c68c049b1b059e7666961",
+      "sha256": "93531bfd88dfb1d5a7ab7ce4d36032cffd8cfc4ccabc7fd38a74746db828f3eb",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SOURCE-MERGE-AND-PHASE-GLUE-1.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "69ce314201ee28e41d4bef421748072a113e6d9e",
+      "sha256": "5120f99d0dbaf02be2cc0bf531306c97762a7cc13b1a2dedb19e6ce229c6b165",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-2.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "bce6b96ed5896c6f2af69d6481687e88399b3aca",
+      "sha256": "2e2c52b684b8914f9cd717211f0f0eb928d8f92721597708bfb618a8cc1172a4",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-RUNTIME-CAPABILITY-1.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "b0de0ba3d6da89034ea714954a76b9484d68c578",
+      "sha256": "c09b7ba3610beb9f7952e25c929feda8c883b2ef09a76f68d1e7b6b3d7c53c82",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-current-minimal-remaining-gates-audit.json",
+      "commit": "e8295a57ec0ef4da5760e50cd16fa99849e585ed",
+      "gitBlob": "db901f497be13b5de0eeb3600e262a4207d12347",
+      "sha256": "30da31cc0bdb248abe24eb6755692efcae5b79a0d8b4ee910174ab0a17c61a6e",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-remaining-gates-current.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "cdfb7f3e03d90661a8f8c19c9ff6158c9718fffe",
+      "sha256": "dd4909460d59d57a063b350237c117e293310d0df0bf279c785c0467f7d07e10",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-remaining-gates-runbook.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "45b7d726239f1bc7519423a383f28fa7f2aacf0a",
+      "sha256": "158dff79580bea6ef676f73eaf76d9f07bbfd2f83df883b2ed15751bb6ec2b6b",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-legacy-summary-digest-measurement.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "739de202998978219590d3de023740f636a3df8e",
+      "sha256": "a54da5bdca8a83e37932b797fb82251d5f7f9c6a38a74905d46af548af87442c",
+      "workingBytesMatchedAtFinalRead": true
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-result.json",
+      "commit": "85d98c40c450a0c34892110d3d24629f42487070",
+      "gitBlob": "af85b33302c46b6344ded87230fb88f9835ed952",
+      "sha256": "021bbd28d8bda2b653a38d0fb4634d840f453eb5e936c107d185e5ae1fe072f1",
+      "workingBytesMatchedAtFinalRead": true
+    }
+  ],
+  "sourceTreePins": {
+    "runtime/midnight": "8a4497529d08d3898f0fa3d2dae774880d17b7c3",
+    "test/midnight_product/abi": "435e7dab58c88607e25da8d3c5ac1cb159607ee9",
+    "test/midnight_product/runtime": "49dd99eba66beffa8393f2ff5e2930d20214221b",
+    "test/midnight_product/deploy": "25a245fdf6f375119f2f95ef1fd205871257a75a",
+    "test/midnight_product/contract-ops": "2a82e80165a9ed392685d318f8982d48ce4b6d08",
+    "test/midnight_product/installed": "55a0deb7de4c3939440d17dad85d5ab977c97bf3",
+    "test/midnight_product/fixtures": "c542c9f011a0bdb2a2ce8e00cb4be37a7e049d9c"
+  },
+  "integrationScopeClarification": {
+    "stableQualificationCandidate": "Preserve the reviewed b5+49-label-instrumentation campaign candidate. Later unrelated original commits do not require perpetual recapture or repeated campaign gates.",
+    "controllerReportedMetadata": {
+      "observedUtc": "2026-10-04T04:40:10Z",
+      "originalHead": "c1a17c04b95dd14a743232437dae4a9aec0b1311",
+      "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+      "trackedStatusEntries": 25,
+      "untrackedEntries": 3,
+      "qualifiedCandidateHead": "66fdb775d",
+      "sourceIdentity": "same a9 campaign source; clean fast-forward candidate per controller"
+    },
+    "provenance": "Controller message only; this reviewer did not access the original worktree or re-attest these metadata. Controller reports the filtered committed diff b5..c1 changes only the four frontend src families, while b5..a9 has no FE src changes; root/test/Dune/docs still require a separate final three-way check.",
+    "decision": "Integrate the stable reviewed campaign while preserving newer original committed/dirty/untracked work. Compare actual overlapping modes/blobs and dependency impact before mutation; recheck only affected gates if a conflict or behavior change occurs. If final compiler inputs differ, keep old installed receipts explicitly at their qualified candidate identity instead of promoting them to the whole merged HEAD."
+  }
+}
