@@ -1,0 +1,124 @@
+TAP version 13
+# Subtest: default off has zero injected effects, including clocks, sink and session
+ok 1 - default off has zero injected effects, including clocks, sink and session
+  ---
+  duration_ms: 3.472416
+  type: 'test'
+  ...
+# Subtest: exact leaf classification counts all eight categories once; raw metadata never leaves
+ok 2 - exact leaf classification counts all eight categories once; raw metadata never leaves
+  ---
+  duration_ms: 3.264875
+  type: 'test'
+  ...
+# Subtest: unverified pins, root/native locations and exact URL lookalikes remain unknown
+ok 3 - unverified pins, root/native locations and exact URL lookalikes remain unknown
+  ---
+  duration_ms: 4.832333
+  type: 'test'
+  ...
+# Subtest: malformed profile pairs reject without forged zero totals or diagnostics
+ok 4 - malformed profile pairs reject without forged zero totals or diagnostics
+  ---
+  duration_ms: 14.822084
+  type: 'test'
+  ...
+# Subtest: admission limits invalidate, never truncate or claim a provider memory cap
+ok 5 - admission limits invalidate, never truncate or claim a provider memory cap
+  ---
+  duration_ms: 68.122083
+  type: 'test'
+  ...
+# Subtest: registered coverage qualifies only the sampled live-JS question; GC ordinal gaps are valid
+ok 6 - registered coverage qualifies only the sampled live-JS question; GC ordinal gaps are valid
+  ---
+  duration_ms: 2.618959
+  type: 'test'
+  ...
+# Subtest: strict threshold, unknown upper bound and full denominator
+ok 7 - strict threshold, unknown upper bound and full denominator
+  ---
+  duration_ms: 4.06075
+  type: 'test'
+  ...
+# Subtest: missing, short, skewed, unknown, malformed and dropped profile coverage fails closed
+ok 8 - missing, short, skewed, unknown, malformed and dropped profile coverage fails closed
+  ---
+  duration_ms: 12.97225
+  type: 'test'
+  ...
+# Subtest: four-stream scalar seam requires clock join, endpoints, gaps, stable epochs and lane progress
+ok 9 - four-stream scalar seam requires clock join, endpoints, gaps, stable epochs and lane progress
+  ---
+  duration_ms: 9.975
+  type: 'test'
+  ...
+# Subtest: late whole-run OOM and every disturbance invalidate a surviving early aggregate
+ok 10 - late whole-run OOM and every disturbance invalidate a surviving early aggregate
+  ---
+  duration_ms: 1.577333
+  type: 'test'
+  ...
+# Subtest: owned lifecycle has two fixed window timers, one profile, fixed rows and idempotent cleanup
+ok 11 - owned lifecycle has two fixed window timers, one profile, fixed rows and idempotent cleanup
+  ---
+  duration_ms: 11.958125
+  type: 'test'
+  ...
+# Subtest: observer faults are bounded, numeric, isolated from application return/error identity
+ok 12 - observer faults are bounded, numeric, isolated from application return/error identity
+  ---
+  duration_ms: 14.809833
+  type: 'test'
+  ...
+# Subtest: early settlement and late raw callbacks cannot restart or republish the observer
+ok 13 - early settlement and late raw callbacks cannot restart or republish the observer
+  ---
+  duration_ms: 0.666875
+  type: 'test'
+  ...
+# Subtest: clock failures/backward jumps and late scheduling never shift or retry the window
+ok 14 - clock failures/backward jumps and late scheduling never shift or retry the window
+  ---
+  duration_ms: 1.198833
+  type: 'test'
+  ...
+# Subtest: setup latency consumes the fixed origin window instead of shifting it
+ok 15 - setup latency consumes the fixed origin window instead of shifting it
+  ---
+  duration_ms: 0.730875
+  type: 'test'
+  ...
+# Subtest: successful watchdog cancellation remains a qualified, bounded control
+ok 16 - successful watchdog cancellation remains a qualified, bounded control
+  ---
+  duration_ms: 0.961834
+  type: 'test'
+  ...
+# Subtest: enable cancellation fault survives successful reduction and later cleanup
+ok 17 - enable cancellation fault survives successful reduction and later cleanup
+  ---
+  duration_ms: 0.989
+  type: 'test'
+  ...
+# Subtest: startSampling cancellation fault survives successful reduction and later cleanup
+ok 18 - startSampling cancellation fault survives successful reduction and later cleanup
+  ---
+  duration_ms: 0.897333
+  type: 'test'
+  ...
+# Subtest: stopSampling cancellation fault survives successful reduction and later cleanup
+ok 19 - stopSampling cancellation fault survives successful reduction and later cleanup
+  ---
+  duration_ms: 0.78625
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 408.204291
