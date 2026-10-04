@@ -49,7 +49,15 @@ them; only the ROUTE must accept the spellings).
 
 ## Method constraints
 
-1. Work in your ACL only: `src/cabol/`, `test/cabol/`, and your
+1. Work in your ACL only — **controller amendment dwfq-2d399863-1
+   (2026-10-04): this WO's original `src/cabol/` + `test/cabol/` ACL was an
+   FE-template error (no such directories exist; the generator's own
+   CABOL_SUBSTRATE_ACL documents the correct shape, lane V-C precedent)**:
+   `src/parser/` (the locked spellings' grammar/lexer), `src/cps/` and
+   `src/validation/` only if accepted forms need checking/lowering beyond
+   parse (minimal, report-disclosed), root-level cabol test files
+   (additive extension, or a NEW `test/test_qr_route_landing.ml`
+   preferred; `test/dune` additively for a new executable), and your
    report `lode/language-family/gap-closure-2026-10-03/lanes/QRcabol-REPORT.md`.
    If acceptance genuinely needs another package's change, STOP and
    report (controller ruling), never edit outside.
