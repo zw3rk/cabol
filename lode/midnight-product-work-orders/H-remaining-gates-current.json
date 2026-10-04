@@ -30,7 +30,7 @@
       "target": "test-midnight-unlowered-guard",
       "expectedSourceInvocations": 21,
       "limit": "Source sweeps include intended negative exits, not21positivecompiles or9tests.",
-      "latestAttempt": "Actual21-source correctedgate timedout900sat9f9 after14completedinvocations; nofullPASS. ControllercleanupPermissionError preserved; laterownedgroupabsentverified. Phaseinstrumentation then measuredfix, no deadline/testrelaxation."
+      "latestAttempt": "Combinedb5+timers123a actual900s900.066timeout124 after3completedsourceinvocations; controller70PermissionErrorfooterfalse preserved, independentgroup5538absent. Exacttwoexecutablebyteidentityverified; nofull21PASS."
     }
   ],
   "rules": [
@@ -43,7 +43,7 @@
   "wallet": {
     "status": "preprod-all-three-sync-incomplete-funding-unverified",
     "acceptedHelperMeasurement": "271rows78pairs,Make2/188.355s,helper share99.9606%shielded99.9526%DUST; no rootcause/improvementclaim",
-    "next": "Actual4streamMake2/nativeOOM/incomplete; numeric interpretation ACCEPT, bothhypotheses null/inconclusive; safe allocationinstrument design first, no tuning/funding/readiness claim.",
+    "next": "DesignindependentACCEPTd985; synthetichelperauthor15PASS/freshindependent15PASS pendingfinalmockreview. No inspector/SDK/liveentrypoint, exactruntime/integration/fifthstreamclosedvalidator/livequalification required separately; no cause/funding/readiness claim.",
     "liveSequenceAfterReadiness": [
       "preprod offline",
       "preprod mandatory SDK",

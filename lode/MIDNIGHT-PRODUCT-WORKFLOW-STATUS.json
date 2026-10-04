@@ -102,11 +102,11 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Build exactcombinedsource and bounded productOCaml/phase Make gate; independent sourceunion/Makeglue static review in parallel.",
-    "Measure public legacy dyn-if elapsed phase split at unchanged900s before hypothesis/fix; complete21-source sweep without deadline/assertion weakening.",
-    "Qualify new capturedb5+timers compiler through native/install/offline/SDK/replay/devnet and affectedsource/acceptance aggregates; old evidence retains exact pins.",
-    "Preprod4stream incomplete/OOM and timinghypotheses inconclusive. Separate allocationdesign checks privacy/profiler boundaries; no cause/improvement/allthree-readiness/funding claim.",
-    "Complete requirementaudit and safeoriginalintegration preserving unrelatedwork; mainnet andauthorizedvisualQA conditional."
+    "Finish fresh allocationmockreview; integrate exactreviewednewhelper/tests, addcontrollerMakeglue, qualifyfocusedmockaggregate. Exactruntime/publiccapability, integrationandclosedfifthstream/liveobservation remainseparate.",
+    "Complete isolated defaultoff legacy summary/fileSHAread+hash/MD5instrumentation withnewactualCLIpairedtests; boundedsourcebuild/freshreview before remeasurement. Currentfull21-sourceguard900timeoutonly3completed, nofullPASS; budgetsandassertionsstay.",
+    "Aftermeasuredhypothesis andtargetedfixonly, qualifyfull21sourceguard and fresh capturedb5+timers native/source/install/offline/SDK/replay/devnet/affectedaggregates. Preservealloldevidenceatitsactualidentity.",
+    "Preprod4streamincompleteOOM, timinghypothesesinconclusive, allthree-readiness/fundingunknown. No performancecause/improvement/livequalification frommocks.",
+    "Finalfreshrequirementaudit/safeoriginalintegration remainpending; preserveunrelatedoriginalwork,no push, mainnetandauthorizedvisualQAconditional."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -797,7 +797,7 @@
     "fiveMinuteThreshold": 40,
     "latestFiveMinuteLoad": 28.7421875,
     "heavyRunning": false,
-    "nextHeavy": "Wait onlyfor reviewednextinstrument sourcebuild orfresh mockreview grant; noheavyownedjob running.",
+    "nextHeavy": "TimerauthorrequestsboundedsourceCLI+NEWtestgateafterwriting; allocationreviewerindependent15terminalPASS/group15228absent at03:06:56.",
     "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals.",
     "latestObservationUtc": "2026-10-04T00:16:51.501455+00:00",
     "ownedSession": null,
@@ -2197,6 +2197,28 @@
     "mockImplementation": "b078da3e0",
     "mockTests": 15,
     "mockOwnedGroupAbsent": true,
-    "scope": "No inspector/liveentrypoint, exactruntime/integration/livequalification pending."
+    "scope": "No inspector/liveentrypoint, exactruntime/integration/livequalification pending.",
+    "mockSourcePin": "8a54cda869f977677f797f1f1e3d1bde3857738a",
+    "mockReviewWorkOrder": "lode/midnight-product-work-orders/H-wallet-allocation-mock-review.json",
+    "independentGate": {
+      "tests": 15,
+      "passes": 15,
+      "failures": 0,
+      "skips": 0,
+      "cancelled": 0,
+      "exitCode": 0,
+      "durationMs": 512.105041,
+      "fiveMinuteLoad": 22.28125,
+      "ownedGroup": 15228,
+      "ownedGroupAbsent": true,
+      "scope": "Synthetic singleNEWfile only; no actualinspector/SDK/profile/livequalification."
+    }
+  },
+  "legacySummaryAndDigestInstrumentation": {
+    "status": "isolated-authoring-no-test-build-yet",
+    "agent": "/root/instrument_legacy_summary_and_file_digests",
+    "workOrder": "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
+    "scope": "Onlyremainingfixednumericdefaultofftimings/NEWCLItests; nooptimizer/crypto/source/test/budgetsemanticchanges."
   }
 }
