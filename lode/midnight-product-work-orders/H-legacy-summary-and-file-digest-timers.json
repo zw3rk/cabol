@@ -1,0 +1,56 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-summary-and-file-digest-timers",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "freshContext": true
+  },
+  "base": "0380545af105f9461979e4b9b70182ca80ff94b0",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
+  "branch": "midnight/legacy-summary-digest-timers-20261004",
+  "scope": "Instrumentation only after accepted actualelapsedmeasurement and second900s sourceguardtimeout. No optimization. Extend default-offfixednumeric phase labels for legacyCLI summary construction/printing/flushing and existing backend fileSHA256 read/hash and MD5digest boundaries.",
+  "acl": [
+    "src/cabol.ml",
+    "src/midnight/backend.ml",
+    "src/midnight/phase_timings.ml",
+    "src/midnight/phase_timings.mli",
+    "test/midnight_product/phase_cli/dune",
+    "test/midnight_product/phase_cli/test_legacy_phase_cli.py",
+    "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers-result.json"
+  ],
+  "controllerTransfer": "Explicit bounded transfer of controller-ownedsrc/cabol.ml for wrapping its existinglegacy summarybranchonly; noother CLI/parser/naming/dispatch changes. SharedMake remainscontrollerowned.",
+  "readAllowlist": [
+    "CLAUDE.md",
+    "src/cabol.ml",
+    "src/midnight/backend.ml",
+    "src/midnight/backend.mli",
+    "src/midnight/cli_summary.ml",
+    "src/midnight/phase_timings.ml",
+    "src/midnight/phase_timings.mli",
+    "src/common/sha256.ml",
+    "test/midnight_product/timings/dune",
+    "test/midnight_product/timings/test_phase_timings.ml",
+    "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-legacy-phase-measurement.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-unlowered-timeout-qualification.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-TIMERS-1.json"
+  ],
+  "requirements": [
+    "Keep existinghelperdisabled behavior: exactenvvalue1enables, fixedenumlabels numericelapsedstderr only, no paths/digests/source/error text. Disabledbody returnsdirectly; enabledretainsvalues/exception/backtrace andsuppressesloggingfaults. Contextlocalimmutable, no globalstate.",
+    "Wrap src/cabol.ml existingCli_summary.to_string andPrintf.printf with oneLegacy_summaryscope includingflush. Match existingbranch/defaultarguments/diagnosticorder/exitcodes; no restructuring for performance.",
+    "Instrument existing file_sha256_digest separatefile-read+existingsha256_hex calls and artifact_digest existingDigest.file (MD5) call with fixedlabels. No streaming/memoization/digest replacement or algorithm/library change, hashbody/stat/regularfile/catchNone/resourceclose unchanged. Accountnested scopes; do notemitpathname or countcallsitearithmetic asprofile.",
+    "Add meaningfulNEWactualCLI tinypublic offline tests: timerunset/explicit0silent vs enabled fixed labels; allfreshartifactbytes/stdout/nontimingstderr/expectedexit1 samecanonicaloutputpath, rootcompile andsummarylabels; priorguard/bundlechecks unchanged. Malformedinput/sourcefailure retains diagnostics/exit and doesnotclaimcompletedsummary. Existinggeneric phasehelpertests cover bodyexception; donotmirrorhashimplementation or add newpublichashAPI to testprivatehelper.",
+    "Separate new phase_cli Dunerule from existing standalone4target so it keeps120s budget and neverbuildsbackend. NewCLItest maydependonactualsrc/cabol.exe and mapfixture; use scrubbed env and bounded subprocessownedgroups, noSDKtool/privateprofile/proof config orwalletstartup.",
+    "Preserve all existingtests/assertions/goldens/sourcebranches/512fuel/auditartifactsets/schema/readiness/deadlines. No APIbreakingchange. New defaultoff instrument committed andreviewed beforelarge remeasurement, comparesamepublicsource/samebinary/timingmode/loadconditions.",
+    "Report actualcommands/counts orpending honestly; no rootcause orperformancefix/improvement claim. Commit onlyACL, preservepartials; no push."
+  ],
+  "scheduling": "No builds/tests beforecontrollergrant. Writeinstrument/newpairedtests, then request smallestboundedsourceCLI+newtests gate. Rootwill serialize afterallocationmockreview test terminal. No unbounded jobs.",
+  "restrictions": [
+    "No optimization/cryptoimplementation/memoization/streaming/loopbound/artifactomission/gate/budget changes; no existingtest correction.",
+    "No FEpackages, SDK/runtime/Nix/Make/docs source edits, installedSDKsourcecontents, privateprofiles/seeds/nativewalletstderr/rawcaptures/cachecontent, network/wallet/services/prover, unrelatedprocesssignals,nestedagents,push."
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-mock-review",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "sourcePin": "8a54cda869f977677f797f1f1e3d1bde3857738a",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-review-20261004",
+  "branch": "midnight/wallet-allocation-mock-review-20261004",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-1.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "scripts/test/midnight_wallet_allocation_metrics.mjs",
+    "test/midnight_product/metrics/allocation-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock-result.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json"
+  ],
+  "scope": "Independentnewmockhelper/tests only, notrealinspector/profile/SDKintegration/livecoverage. DesignACCEPTd985. Verify exacttwoimplementationfiles+resultACL andallpreviousfilespreserved.",
+  "requirements": [
+    "Verifyfixedregistry/window/interval/closednumericprojection, boundediterativereducer andno rawprofile/model/artifact/log/API escape; functionURLs unknownmetadata/transientreferencesclearedbeforenumericwrite. No live entrypoint/inspector/SDK import.",
+    "Verifydefaultoffnosession/timer/clock/sinkwork, exactleafclassification/unverifiedambiguousURLsunknown, duplicate/cycle/weight/unsafe/keylimits,unknownincludeddenominator/upperbound/.5criterion, strictnumericmockfacts+samplealignment, no wholewalletreadinessclaim.",
+    "Verifyboundedownedcallback/cleanup andfailurecodes/latereentrantcallbacks cannotalterSDKresult/exception atfutureintegration; no SDKwrapper/payload observed. Timewindowfixednotsetupdrift/no retries. Classifiercoveragefacts do notassert independentlyvalidatedSDKsource.",
+    "Verifymeaningfulpaired15testmethods andpreserveddesigndeferrals(transport/Make/fourstreambyteequality/exactruntime/live). Actualindependentgate onlyNEWfile, env-i publicNode60+5, concurrency1, fresh5min<40, ownedgroupabsence. Sendterminalcounts/release immediately.",
+    "RecordlimitsforceGC/providerloss/unboundedV8response/nativeownership/livesamplingnotpopulation; no sourcepinorrealstreamqualification/overheadimprovement claimed."
+  ],
+  "independentGate": {
+    "authorization": "Controller grants one serial singleNEWfilepuremock gate atdispatch; fresh load<40beforejob/log. No otherheavyjobcurrentlyrunning; timerwritercannottestbeforeseparategrant.",
+    "command": [
+      "env",
+      "-i",
+      "PATH=<publicPATH>",
+      "timeout",
+      "--kill-after=5s",
+      "60",
+      "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+      "--test",
+      "--test-concurrency=1",
+      "test/midnight_product/metrics/allocation-metrics.test.mjs"
+    ]
+  },
+  "restrictions": [
+    "OnlynewreviewJSONpersistentwrite; no existing/newsource/testedits or nestedagents. ReadexactWOatcontrollerrootbecauseitpostdatessourcepin; designreviewrecordrootallowlisted exact.",
+    "PublicNodebinary execution forassignedpuremockonly; no actualinspector/runtime/SDK/profile/wallet/network/services/privateprofiles/seeds/nativewalletstderr/rawcaptures/cachecontent/installedSDKcontent, broadsearch, unrelatedsignals or push."
+  ]
+}
