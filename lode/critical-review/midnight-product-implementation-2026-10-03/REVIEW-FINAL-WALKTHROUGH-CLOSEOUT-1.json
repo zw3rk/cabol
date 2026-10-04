@@ -1,0 +1,110 @@
+{
+  "format": "cabol-midnight-final-walkthrough-closeout-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "reviewer": {
+    "agent": "/root/audit_final_walkthrough_closeout",
+    "provider": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "independence": "Fresh bounded reviewer; not author of the inspected implementation, documentation, or acceptance gates."
+  },
+  "verdict": "REVISE",
+  "staticProductAndWalkthroughVerdict": "ACCEPT",
+  "summary": "No additional mandatory core CLI or walkthrough feature gap was found in the inspected scope. Final closeout remains open for the active current-compiler devnet result, final exact evidence review, consistent current documentation, and safe original-worktree integration. Existing historical receipts remain historical.",
+  "reviewIdentity": {
+    "root": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "controllerHeadReportedAtDispatch": "7041d68ba",
+    "frozenExecutionRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+    "frozenExecutionHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "identityLimit": "Git and original-worktree metadata were not re-read in this audit. HEAD identities were supplied by the controller and are corroborated by the named committed qualification records. This review does not attest final integration."
+  },
+  "method": {
+    "kind": "Static read-only review, followed by creation of this report only",
+    "instructions": "Read repository CLAUDE.md and the supplied AGENTS instructions. No CONTEXT.md or AGENTS.md was found in the reviewed repository file inventory; no CONTEXT.md was present at the inspected ancestor paths.",
+    "readScopes": [
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+      "lode/midnight-product-work-orders/H-remaining-gates-current.json",
+      "Relevant current portions of lode/STATE.md, lode/GAPS.md, lode/ROADMAP.md and lode/CURRENT-LIMITATIONS.md",
+      "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html",
+      "Midnight portions of USAGE.md and docs/DEPLOYMENT.md",
+      "src/midnight_product_commands.ml, src/midnight_product_cli.ml and focused CLI/backend/lifecycle/package name references",
+      "runtime/midnight/abi.mjs, config.mjs, read.mjs, describe.mjs and witnesses.mjs",
+      "scripts/test/midnight_product_walkthrough.py and product Make targets",
+      "Named public final native and installed/offline/replay qualification records"
+    ],
+    "execution": "No builds, tests, Nix, Docker, browser, network, or product commands run. No live devnet files, mutable binaries, private profiles, seeds, witnesses, scenarios, caches, or unknown untracked contents read. No Git mutation. No nested agents.",
+    "visual": "No visual qualification. The controller records CUA returning No browser is available; this review neither repeats nor bypasses that attempt."
+  },
+  "findings": [
+    {
+      "id": "FINAL-WALKTHROUGH-CLOSEOUT-01",
+      "priority": "P2",
+      "kind": "Required closeout documentation reconciliation",
+      "title": "Current summaries still schedule already completed qualification work",
+      "locations": [
+        { "path": "lode/STATE.md", "line": 73 },
+        { "path": "lode/STATE.md", "line": 79 },
+        { "path": "lode/STATE.md", "line": 90 },
+        { "path": "lode/CURRENT-LIMITATIONS.md", "line": 9 },
+        { "path": "lode/CURRENT-LIMITATIONS.md", "line": 68 },
+        { "path": "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json", "line": 96 },
+        { "path": "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json", "line": 104 },
+        { "path": "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json", "line": 119 },
+        { "path": "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json", "line": 123 },
+        { "path": "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json", "line": 2431 },
+        { "path": "lode/midnight-product-work-orders/H-remaining-gates-current.json", "line": 58 }
+      ],
+      "evidence": "STATE still says the all21 sweep completed only three invocations and paired Digestif/native/installed/affected checks remain pending. CURRENT-LIMITATIONS still calls OCaml/CLI, compatibility and property gates pending. Status gates/next/controller/sourceHead retain candidate66-era scheduling, and finalSourceComposition.status still ends installed-common-failed. The same current records append passing final source/affected, all21, corrected installed-common, native and fresh installed/offline/SDK/replay evidence. The latest pendingCombinedSourceGates list is narrower and agrees with the controller's dispatch.",
+      "impact": "A reader cannot determine the remaining work from the authoritative summaries without reconstructing the appended history. This is a closeout consistency defect, not evidence that the completed gates failed or must be rerun.",
+      "minimalFix": "Reconcile only current summary/status fields and STATE/CURRENT-LIMITATIONS against exact final records. Label retained earlier snapshots as historical. Bind current compiler qualification to source0658ea07d and installed1bg/runtimevi0; retain source130 scopes where that is the actual execution identity. Leave the current devnet outcome pending until terminal evidence is reviewed. Do not rewrite historical raw records, sum overlapping test counts, or rerun unchanged gates solely for documentation edits.",
+      "acceptance": "A reader can identify the exact current source/compiler/runtime, passed scopes, and remaining mandatory versus conditional work consistently from STATE, CURRENT-LIMITATIONS, status and the remaining-gate schedule."
+    }
+  ],
+  "acceptedStaticObservations": [
+    {
+      "scope": "Requested source presentation",
+      "evidence": "WALKTHROUGH.html:163-275 contains the complete highlighted listing, aligned declarations, proper *> comments, level-88 parent-value explanation and explicit current zero-byte defaults. scripts/test/midnight_product_walkthrough.py:68-74 checks full source equality and unchanged semantic tokens. The controller records 17 passing checks at source130; this reviewer did not execute them."
+    },
+    {
+      "scope": "ABI naming and witness explanation",
+      "evidence": "WALKTHROUGH.html:276-298 explains GET-LOCAL-WITNESS -> get_local_witness, POST-MESSAGE -> post_message, exact ABI lookup, JavaScript property behavior and the complete name rule. runtime/midnight/abi.mjs:58-63 matches emitted aliases rather than recreating a sanitizer; witnesses.mjs:69-83 validates exact callback names."
+    },
+    {
+      "scope": "Privacy graph and claims",
+      "evidence": "WALKTHROUGH.html:299-362 contains a local accessible SVG with password, encrypted/decrypted state, secret, witness, fixed-domain hash, local prover, separate wallet seed, signed transaction/proof, chain and indexer. Text states public outputs, cross-board linkability, persistent history, plaintext-backup limits and no network-anonymity promise. Static structure is accepted; rendered layout is unqualified."
+    },
+    {
+      "scope": "Installed workflow and artifacts",
+      "evidence": "WALKTHROUGH.html:364-450 uses check/compile/check/deploy/describe/read/POST/CLEAR/status/resume with a consistent explicit profile and persistent state directory. It requires no serializer script, manual keys, board-specific client or public backend flag. src/midnight_product_commands.ml:150-193 implements these dispatches; read.mjs:23-42 uses public provider/ledger decoding; describe.mjs:21-30 exposes ABI metadata."
+    },
+    {
+      "scope": "Backend naming and proof honesty",
+      "evidence": "src/cli_args.ml:156,161,228 accepts direct-zkir and its deprecated input alias; direct_lifecycle.ml:122 and direct_package_check.ml:71 emit direct-zkir for the product. Frozen audit/provenance spellings remain intentionally separate. src/midnight_product_commands.ml:83-101 reports offline readiness separately from proofVerified:not-requested. WALKTHROUGH.html:371-374 makes no proof or chain claim from compile/check alone."
+    },
+    {
+      "scope": "End-user qualification wording",
+      "evidence": "WALKTHROUGH.html:452-473, USAGE.md:52-65 and docs/DEPLOYMENT.md:64-71 explicitly bind existing receipts to their captured executable and decline later-build, preprod and mainnet promotion. This wording is conservative, not an unsupported current-build claim. After the final devnet result is reviewed, add a clearly dated current-build qualification with exact links and keep the earlier captured paragraph historical. Existing static assertions can remain unchanged if historical wording is retained."
+    }
+  ],
+  "recordedQualification": {
+    "source": "Controller records final source61 OUnit plus two digest modes, affected source/compatibility/CLI/property/schema/walkthrough scopes and their independent reviews. These are distinct recorded scopes, not a new aggregate or independently rerun result.",
+    "legacyUnlowered": "Status finalUnloweredExecution records all21 source invocations/fuel512 within unchanged900-second budget,498.811813s, expected fail-closed compile exits1 and independent acceptance7b00e6437. It is legacy producer/token evidence, not proof verification.",
+    "installedCommon": "Status finalInstalledCommonExecution records source0658ea07d,290.777049s, external bytecode/native consumers plus missing-provider negative and independent acceptance46817c6a6.",
+    "native": "H-final-native-130-first-qualification.json records source0658ea07d,192.262795s, derivation912pk20l1g2bm6f1pl5jzjii1f4w6fk8 and output1bgvirg8x4k4hzcndj6j7rb54k9lq8bk, with exact wrapper/native identities and runtimevi0.",
+    "installedOfflineReplay": "H-final-installed-offline-replay-first-qualification.json records source0658ea07d/current1bg/runtimevi0,11 runtime tests,12 offline steps,6 SDK checks,18 replay steps with3 real verified proofs and0 transactions. Board package7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf and scalar packaged12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067 are bound by the record. Underlying SDK TAP is not preserved by the existing helper; do not invent a raw TAP record.",
+    "limits": "These statements describe inspected records, not execution by this reviewer. Final actual-evidence review may independently verify their raw public evidence under its own scope. No receipt is promoted to an untested compiler or merged original HEAD."
+  },
+  "remainingMandatory": [
+    "Let the already active source065/current1bg devnet gate reach a terminal outcome under its existing controller grant. Review exact public evidence only after owned-process termination and required independent cleanup verification; do not infer success from historical42-step receipts.",
+    "Complete the final exact evidence review, including current native/installed/offline/replay and terminal current devnet identities, without adding overlapping counts or inventing further release gates.",
+    "Resolve FINAL-WALKTHROUGH-CLOSEOUT-01 and add exact current qualification to user-facing documents once supported. Preserve old REPORT.html and all historical receipt identities.",
+    "Safely integrate the reviewed campaign after the controller rechecks original HEAD/index and actual overlaps, preserving unrelated committed, dirty and unknown untracked work. Only a behavior/input change from integration justifies affected requalification. No push."
+  ],
+  "conditionalOrSeparate": [
+    "Preprod full-plan smoke remains conditional on the separately authorized live scope, verified all-three wallet synchronization and spendable funding, and matching preprod offline/SDK/replay prerequisites plus current devnet evidence. Existing incomplete/OOM observations establish neither readiness nor cause. This is not a missing core CLI implementation feature.",
+    "Mainnet requires its separately checked compatible profile, authenticated endpoints, funding and separately authorized smoke before any claim. Current code rejects mainnet; no mainnet claim is made.",
+    "Desktop/mobile visual QA is conditional on an available authorized preview. Record unavailability; static checks do not substitute for a visual claim.",
+    "Wallet allocation profiling, new language/composite support, source-taking deploy, browser wallets, doctor and remote ABI discovery are not newly imposed closeout requirements."
+  ]
+}
