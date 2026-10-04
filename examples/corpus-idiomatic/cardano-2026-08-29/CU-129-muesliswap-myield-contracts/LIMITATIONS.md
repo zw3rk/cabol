@@ -64,3 +64,29 @@ Lane uncertainties for the reviewer: 1) The after reading (validity range strict
 - Route: accepted-pending-route per A6 - this lane ran no builds, parsers, or compilers (work-order prohibition); the controller verifies the check route; sha256 of the source verified this session (0a376b47...f616, match)
 
 Lane uncertainties for the reviewer: License recorded exactly as the ask gives it (unknown) - this W7 row is a user-ruling promotion with an empty corpus license record; nothing invented or upgraded (disclosed per the ask). The pinned MuesliSwap repo's own 2022 plutus-ledger pin is not vendored in the corpus, so the `after` boundary reading is grounded on the corpus-vendored Plutus (IntersectMBO/plutus c3077e3665ff Interval.hs) plus era-matched plutus-apps usage (SimpleEscrow notLapsed; Escrow escrowDeadline-after/(deadline-1) before), not on the repo's own dependency source. The date field carries the wave-pinned 2026-09-30 from the ask; this session ran 2026-10-02. Reviewer stays queued - a senior review is pending; never self-accepted. Sibling .abas/.karda/.pascard files in the unit directory belong to parallel lanes; untouched.
+
+## Controller unit-level reconciliation (H-4 consistency pass, 2026-10-05)
+
+A single fresh-eyes cross-language pass (the T-31 pattern; read-only)
+scored this unit's five cells together post-Q-R and recorded the
+controller reconciliation the W7 reviews deferred:
+
+- Subject consistent (the MYIELD owner-mint policy, purpose minting x5; the
+decisive upper-bound fence independently derived and agreed in all five).
+Rung split traces to census-recorded capability gaps for the owner-signer
+leg (cabol decision-exact; pascard/cardalog expressible-subset with
+fail-open residual; adabasic REJECT/karda no-entry), EXCEPT two
+discretionary edges: adabasic set aside its ABA-24(3) datum-relocation
+default and karda its KRD-19(3), citing the CU-128 posture, while
+pascard/cardalog carried the leg by literal/typed fact. Both declines
+are disclosed per cell with their CU-128 grounding; endorsed as
+conservative (the declining cells are strictly stronger, never weaker).
+- Ledger reality (sweep-qr-final-reverification.jsonl): 5/5 match the ledger (4 IMPROVE incl. cabol exact; karda HOLD
+'empty-vector' — the comment-only artifact, an intentional recorded
+posture, N-2 of the H-4 report).
+- Disposition: SPLIT ENDORSED (capability-traced + two disclosed conservative edges);
+harmonization declined — relaxing the two strict cells would weaken
+reviewed accept sets; the capability gaps that forced the rest are
+retired by the gap-closure stages and re-expression remains follow-on
+work as recorded.
+

@@ -85,3 +85,34 @@ Lane uncertainties for the reviewer: W7 makeup promotion: license recorded exact
 - Header records license MIT exactly as the ask gives it (W7 user-ruling promotion row); no license verification, upgrade, or omission performed.
 
 Lane uncertainties for the reviewer: W7 license caveat: CC-0083 is a user-ruling promotion row (post-acceptance follow-up under the 2026-09-30 rulings); the header records license MIT exactly as the ask gave it — I did not independently inspect the upstream LICENSE, and the promotion record is controller-owned. purpose token 'spending+withdrawal' follows CU-085 (same repo/commit, same utils dependency, W4-accepted); a bare-'spending' reading is arguable since the withdrawal validator's own logic lives in the caller's callback, not this file — reviewer may flag. _Datum as a bare named ignore at the option position follows CU-084/CU-085; no direct fixture precedent. Whether a future cardano_plutus_v3 product exposes a withdrawals relation or a withdraw_script/1 constructor is unverified; I used and invented neither. The cardalog check route was NOT run (lane law forbids parsers/compilers): accepted-pending-route per A6 — controller verifies.
+
+## Controller unit-level reconciliation (H-4 consistency pass, 2026-10-05)
+
+A single fresh-eyes cross-language pass (the T-31 pattern; read-only)
+scored this unit's five cells together post-Q-R and recorded the
+controller reconciliation the W7 reviews deferred:
+
+- Subject split (the recorded class): the source is a library of three helpers
+with no validator, and the five cells render five different subjects —
+cabol the fixed legs on the lead consumer's spending boundary (fail-closed
+as-shipped via the disclosed VALUE SPACES placeholder), karda the shared
+withdrawal-side credential decision (no registered entry), pascard the
+module as one bare-accept shell (documented fail-open, PAS-19(c)),
+cardalog a validate_withdraw/1 entry carrying the spending half
+(documented fail-open, strictly weaker), adabasic the spending-side
+witness as one REJECT (fail-closed). Purpose tokens diverge (spending
+x3, none, spending+withdrawal), each disclosed. The cardalog/adabasic
+rung difference is DISCRETIONARY (both languages could take the
+fail-closed rung — cardalog uses reject-all in its own CU-133 cell);
+endorsed as-is because each cell's net relation is accurate against its
+named comparator and every divergence is disclosed in-artifact. The
+STATUS.md registry sentence that misfiled cardalog as fail-closed was
+corrected (commit 8e1f7dd9a).
+- Ledger reality (sweep-qr-final-reverification.jsonl): cabol IMPROVE (exit 0), adabasic IMPROVE, cardalog IMPROVE, pascard HOLD
+(was already clean), karda HOLD KARD-E2832 (no-export posture — a
+recorded honest residual, not a divergence defect).
+- Disposition: SPLIT ENDORSED — library row; the five subjects are the five strongest
+readings each ladder found, each fail-direction accurate; harmonization
+declined (the fail-closed majority would erase cardalog's and pascard's
+recorded accept-set facts, changing reviewed cells).
+

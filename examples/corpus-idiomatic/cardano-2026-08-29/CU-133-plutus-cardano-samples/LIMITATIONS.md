@@ -65,3 +65,25 @@ Lane uncertainties for the reviewer: License: the pinned checkout contains no LI
 - Accepted-pending-route (A6): locked forms not runnable on today's check route (CLOG-LC2-E-PARSE baseline; style guide Read-first 1); the route was not run by this lane (forbidden by the ask) and remains controller-owned.
 
 Lane uncertainties for the reviewer: License Apache-2.0 recorded exactly as pinned by the work order per the W7 caveat; CU-133 is a W7 makeup row admitted under the 2026-09-30 user license rulings — I did not independently inspect the upstream repo's LICENSE file. Reviewer field stays 'queued'; a senior review is pending (never self-accepted). The cardalog check route was NOT run — the ask forbids builds/parsers and the controller owns route verification; artifact is accepted-pending-route per A6 (the locked fixture itself fails today's route; HARNESS.md baseline 2026-09-22). Sibling .abas/.karda/.pascard files in the unit directory belong to parallel lanes; untouched.
+
+## Controller unit-level reconciliation (H-4 consistency pass, 2026-10-05)
+
+A single fresh-eyes cross-language pass (the T-31 pattern; read-only)
+scored this unit's five cells together post-Q-R and recorded the
+controller reconciliation the W7 reviews deferred:
+
+- Subject consistent (validateSolution math-bounty, spending x5, deadline
+leg dead text in all five). Rung split: cabol exact (width corner
+disclosed), adabasic/karda/cardalog fail-closed (each with its own
+sanctioned form), versus pascard bare-accept documented fail-open —
+and cardalog's own disclosure proves the datum-shell WAS expressible
+(it refused precisely the shell pascard ships). PasCard's no-reject-
+channel capability argument (PAS-15(4)) is weaker here than in CU-214;
+scored consistent-with-capability for pascard, discretionary at unit
+level. Both cells' net relations are accurate and disclosed.
+- Ledger reality (sweep-qr-final-reverification.jsonl): 5/5 match the ledger (all IMPROVE, exit 0).
+- Disposition: SPLIT ENDORSED for the record (every cell accurate and disclosed);
+harmonization declined for this campaign — the fail-closed majority is
+noted for any re-expression pass, and re-ordering the pascard cell
+would change a reviewed accept set post-acceptance.
+
