@@ -327,28 +327,45 @@ Prediction for the post-merge census: ~65.6% of karda rows IMPROVE
    154/53/101/0, fixture pins byte-identical. Commits: the repr fix and
    the tests (hashes in §8's NF1 fix-round record). The shape was
    fail-closed throughout (never accepted a bad spend).
-11. **DISCOVERED at the NF1 fix round (recorded for a controller ruling
-   — NOT fixed; outside the NF1 ruling's named branch): a bound
-   `tx`signatories` view as the NEEDLE of a list-left membership
-   double-untags through a different arm.**
-   `s:tx`signatories; m:s in (datum`signatories); count:+/m;` checks
-   green (`ok:`), but the fused `LInVec` emission sends the needle
-   through `emit_as_data` — whose `LName` arm passes the variable
+11. **DISCOVERED at the NF1 fix round — FIXED at the ITEM11 fix round
+   (controller ruling took the repr-consult-on-the-needle-path arm): a
+   bound `tx`signatories` view as the NEEDLE of a list-left membership
+   double-untagged through a different arm.**
+   `s:tx`signatories; m:s in (datum`signatories); count:+/m;` checked
+   green (`ok:`), but the fused `LInVec` emission sent the needle
+   through `emit_as_data` — whose `LName` arm passed the variable
    through regardless of repr — and `vector_membership_fold` then
-   applies its unconditional needle `PUnListData`
-   (`locked_surface.ml`, the "needle list arrives as Data" untag) to the
-   view's ALREADY-UNTAGGED list: the pretty UPLC carries the
-   illegitimate third `unListData` (probe compiled at the NF1 fix
-   round: the view's own decode, the needle re-untag, and the datum
-   field's decode at pretty lines 105/102/103), so the residual fails
-   the CEK on every context. Direct `require[..., s in ...]` is refused
+   applied its unconditional needle `PUnListData` to the view's
+   ALREADY-UNTAGGED list: the pretty UPLC carried the illegitimate
+   third `unListData` (reproduced at the fix round BEFORE the fix: the
+   view's own decode, the needle re-untag, and the datum field's decode
+   — `grep -c unListData` = **3**), so the residual failed the CEK on
+   every context (`Failure("unListData: expected Data (DataList _)")`
+   on the accept context). Direct `require[..., s in ...]` is refused
    located (`KARD-E2822`, a Boolean vector is not a scalar), so the
-   shape is reachable only through a fused reduction. Same disease
-   class as NF1, fail-closed, and NOT touched by the NF1 diff
-   (`emit_as_data` is repr-independent before and after); left to a
-   controller ruling because the NF1 ruling names `emit_as_list`'s
-   `LName` branch only. Not attested in the corpus (no artifact binds
-   `tx`signatories`, per the round-2 grep).
+   shape was reachable only through a fused reduction. Same disease
+   class as NF1, fail-closed throughout (never accepted a bad spend),
+   and NOT touched by the NF1 diff. FIX (the ruling's repr-consult arm,
+   the smallest change consistent with F1/NF1 — the needle path consults
+   the SAME law the list side already did, through NF1's proven
+   `emit_as_list` helper; the fold's unconditional needle untag is gone
+   and its contract is now "the needle ARRIVES as the untagged list"):
+   the `LInVec` arm normalizes the needle through `emit_as_list` (an
+   `RData` datum-list field untags once there; an `RList` bound view
+   passes through), so the walk consumes the untagged list exactly once
+   — a non-list needle still fails the CEK at the first head/tail,
+   fail-closed. Post-fix the same probe compiles with exactly TWO
+   `unListData` (`grep -c unListData` = 2) and the lane suite proves
+   the shape at the value level: `eval-bound-view-needle-sum` (needle
+   present, 2-of-3 with minimum 2 → ACCEPT via `Eval.is_unit_success`;
+   needle absent, 1-of-3 → REJECT on the require's value; a DIRECT
+   `require[..., s in ...]` stays refused located `KARD-E2822` — only
+   the fused-reduction path is affected). Suite 39 → 40, all green;
+   gates re-run (§8, ITEM11 fix round): build exit 0,
+   `dune test -j 1 test/karda/` exit 0, sweep unchanged 154/53/101/0,
+   fixture pins byte-identical. Commits: the fix and the test (hashes
+   in §8's ITEM11 fix-round record). Not attested in the corpus (no
+   artifact binds `tx`signatories`, per the round-2 grep).
 10. **Pre-existing flake noted (outside the ACL, unrelated to the
     fixes)**: one `dune test -j 1 --force test/karda/` run failed
     `karda-public-compile-profile:13:blueprint pluc output is contained`
@@ -438,8 +455,28 @@ sha256 pins byte-identical
 (the repr fix), `41ab25fff` (the two tests, 37 → 39), and this report
 commit. One NEW same-class defect was discovered by the fix worker and
 disclosed as §7 item 11 (the needle-position double-untag, a different
-emission arm, NOT touched by this diff) — recorded for a controller
-ruling, fail-closed and unattested.
+emission arm, NOT touched by this diff) — subsequently fixed at the
+ITEM11 fix round (below), fail-closed and unattested.
+
+**ITEM11 fix round (post-NF1, controller ruling).** ITEM11 (§7 item 11)
+was reproduced first at the NF1 fix head (probe recompiled: check
+`ok:`, pretty UPLC `unListData` ×3 — the view's field decode, the
+needle re-untag, the datum field's decode; the accept context
+CEK-failed `unListData: expected Data (DataList _)`), then fixed by the
+ruling's repr-consult arm — the `LInVec` arm routes the needle through
+`emit_as_list` (the same repr consult the list side already made,
+NF1's proven helper) and `vector_membership_fold`'s unconditional
+needle `PUnListData` is gone (the needle ARRIVES as the untagged list;
+a non-list still fails the CEK at the first head/tail, fail-closed).
+Post-fix the same probe compiles with exactly TWO `unListData` and the
+accept context succeeds as Unit. Gates re-run at the fix head (all
+serialized): `dune build -j 1` exit 0; `dune test -j 1 test/karda/`
+exit 0 (40/40 in the lane suite, `Ran: 40 tests in: 0.56 seconds. OK`);
+route sweep `--langs karda` → 154 rows, HOLD 53 / IMPROVE 101 /
+REGRESS 0 (unchanged); the five fixture sha256 pins byte-identical
+(`e04afa5e…79e3c` cabol, `3a8ae2ce…36196` pascard, `964b9604…49d9`
+abas, `ad279f33…d0b6153` karda, `a806be07…22ff5` clog). Commits: the
+fix, the value-level test (39 → 40), and this report commit.
 
 ## 9. REGISTER PROPOSAL
 
