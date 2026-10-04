@@ -344,6 +344,40 @@ let test_qualified_validate_time_after _ =
       | _ -> None)
     (procedure_stmts prog)
 
+(* CBL-31 strict upper fence with a qualified bound (corpus spelling,
+   CU-005) and the locked qualified subject; keeps its lowering. *)
+let test_qualified_validate_time_before _ =
+  let prog =
+    parse_ok
+      {|
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. QR-TIMEB.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+          02 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
+             03 EXPIRATION USAGE POSIX-TIME.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       CLAIM.
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE EXPIRATION OF VESTING-DATUM
+           ACCEPT.
+       END CONTRACT QR-TIMEB.
+|}
+  in
+  find_stmt "ValidateTimeBefore"
+    (fun (st : Ast.statement Ast.node) ->
+      match st.node with
+      | Ast.ValidateStmt (Ast.ValidateTimeBefore id) ->
+          assert_equal "EXPIRATION" id;
+          Some ()
+      | _ -> None)
+    (procedure_stmts prog)
+
 (* CBL-27/18: the inclusive lower fence desugars to the
    validate-time-at-or-after CALL registry primitive and COMPILES —
    the fence's real lowering runs the pipeline end to end. *)
@@ -723,6 +757,8 @@ let () =
         "qualified VALIDATE SIGNATURE" >:: test_qualified_validate_signature;
         "qualified VALIDATE TIME-RANGE strict" >::
         test_qualified_validate_time_after;
+        "qualified VALIDATE TIME-RANGE strict upper" >::
+        test_qualified_validate_time_before;
         "inclusive fence desugars and compiles" >::
         test_inclusive_fence_compiles;
         "EVALUATE MATCHING still accepted" >::

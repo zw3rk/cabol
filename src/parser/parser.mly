@@ -220,6 +220,22 @@ let qr_expect_subject (t, c) startpos endpos =
   expect_keyword ~startpos ~endpos "TX-INFO" t;
   expect_keyword ~startpos ~endpos "SCRIPT-CONTEXT" c
 
+(* QR route landing: the strict upper fence `IS BEFORE <operand>`
+   lowers as [ValidateTimeBefore <name>] — same base-name resolution
+   as the strict lower fence (the effective inclusive upper endpoint
+   must be < the bound; ValidateTimeBefore's existing lowering). *)
+let qr_validate_time_before_desugar (bound : operand) startpos endpos =
+  let name =
+    match bound with
+    | OpIdentifier id -> id
+    | OpQualified (field, _) -> field
+    | OpQualifiedMulti (field, _) -> field
+    | _ ->
+        raise_semantic "PARSE-001" startpos endpos
+          "VALIDATE TIME-RANGE ... IS BEFORE requires a datum field,            record field path, or variable name as its bound operand"
+  in
+  ValidateStmt (ValidateTimeBefore name)
+
 (* QR route landing: the strict lower fence `IS AFTER <operand>`
    lowers as [ValidateTimeAfter <name>] — the operand's base name,
    resolved hierarchically by the existing lowering (the locked
@@ -2285,6 +2301,18 @@ validate_statement:
   | VALIDATE TIME_RANGE IS AFTER field = IDENTIFIER
       nonempty_list(of_identifier)
     { mk_node (ValidateStmt (ValidateTimeAfter field)) $startpos $endpos }
+  (* the strict upper fence mirrors the strict lower one (CBL-31:
+     `IS BEFORE` reads the effective inclusive upper endpoint < bound,
+     the vodka valid_before strictness) — same operand/qualifier
+     extensions as IS AFTER *)
+  | VALIDATE TIME_RANGE subject = time_range_subject_clause
+      IS BEFORE bound = operand
+    { qr_expect_subject subject $startpos(subject) $endpos(subject);
+      mk_node (qr_validate_time_before_desugar bound $startpos $endpos)
+        $startpos $endpos }
+  | VALIDATE TIME_RANGE IS BEFORE field = IDENTIFIER
+      nonempty_list(of_identifier)
+    { mk_node (ValidateStmt (ValidateTimeBefore field)) $startpos $endpos }
   | VALIDATE TIME_RANGE subject = time_range_subject_clause
       IS AT OR AFTER bound = operand
     { qr_expect_subject subject $startpos(subject) $endpos(subject);

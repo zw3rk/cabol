@@ -515,4 +515,9 @@
 (test
  (name test_qr_route_landing)
  (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2 str)
- (modules test_qr_route_landing))
+ (modules test_qr_route_landing)
+ ;; chdir: the locked-fixture test invokes the read-only fixture at its
+ ;; pinned repo path (COMMON-LAWS: test by invoking the route on it)
+ (action
+  (chdir %{workspace_root}
+   (run %{test}))))
