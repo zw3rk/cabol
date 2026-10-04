@@ -1,0 +1,145 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "task": "H-digestif-installed-consumer-expectation",
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "verdictScope": "Accept the exact three-line correction proposal for the installed-consumer test, conditional on selecting digestif.c. This is not approval to modify an existing test or a claim that the installed-consumer gate passed.",
+  "reviewer": {
+    "agent": "/root/review_digestif_installed_consumer_expectation",
+    "requestedModel": "gpt-6-astra",
+    "freshContext": true,
+    "independentOfSourceAuthor": true,
+    "backendAttestation": "unavailable"
+  },
+  "pins": {
+    "controller": "4cb82825ba04d5ddc8a6f68232a6aca55aa0014a",
+    "candidate": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "candidateWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+    "test": "scripts/test/family/test_common_findlib_link.sh",
+    "lineNumbers": "Controller pin; the exact positive assertion is line 281, not line 276.",
+    "dependency": "/nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif"
+  },
+  "instructionsRead": {
+    "root": "Tracked AGENTS.md points to CLAUDE.md; CLAUDE.md read in full. Supplied global instructions require explicit user approval before changing an existing test to accommodate changed behavior.",
+    "nested": "No tracked nested AGENTS.md, CLAUDE.md or CONTEXT.md appears in the candidate tree inventory; no tracked CONTEXT.md appears in the controller inventory.",
+    "scope": "Read-only review of tracked source and exact public installed dependency metadata. Only this NEW report and its NEW patch proposal may be written and committed. No source/test edit or execution grant."
+  },
+  "finding": {
+    "expectedStringIsIntentionallyInvalidated": true,
+    "reason": "Controller src/common/dune:17 explicitly depends on digestif.ocaml unix. Candidate src/common/dune:18 explicitly depends on digestif.c unix. The test asserts the exact installed cabol.common direct dependency list; changing that implementation selection intentionally changes the correct expectation to digestif.c unix.",
+    "testOrigin": "Tracked lode/critical-review/receipt-findlib-prereq-2026-08-13/sol-xhigh-final-review.md records the original gate's purpose: explicit implementation dependency, plain bytecode/native consumers, and a controlled mutation to provider-less digestif that must fail linking. It is historical evidence, not a current execution result.",
+    "notAWeakenedAssertion": "The proposed positive check still requires an exact implementation package and unix. It does not accept both providers, a wildcard provider, or the virtual digestif package alone. The negative control still removes the selected implementation and requires a missing-Digestif implementation link failure.",
+    "allProviderSpecificExpectations": [
+      {
+        "line": 281,
+        "current": "test \"$requires\" = 'digestif.ocaml unix'",
+        "proposed": "test \"$requires\" = 'digestif.c unix'",
+        "purpose": "Positive exact installed META dependency assertion."
+      },
+      {
+        "line": 362,
+        "current": "Mutation awk matcher contains the exact escaped literal digestif\\.ocaml unix.",
+        "proposed": "Replace only digestif\\.ocaml with digestif\\.c in that matcher.",
+        "purpose": "Select exactly the correct common requires line for the negative mutation."
+      },
+      {
+        "line": 363,
+        "current": "sub(/digestif\\.ocaml/, \"digestif\")",
+        "proposed": "sub(/digestif\\.c/, \"digestif\")",
+        "purpose": "Remove the C implementation provider while preserving the virtual Digestif dependency."
+      }
+    ],
+    "whyAllThree": "Changing line 281 alone leaves the mutation matcher stale; it performs zero replacements and exits through the replacements != 1 guard before the negative link check. Changing the matcher without the substitution leaves the installed dependency unchanged and fails the exact mutated_requires check. All three substitutions are necessary.",
+    "otherProviderSpecificAssertions": "None found in the complete 391-line driver. The remaining Digestif mentions assert the provider-less mutated META value and the missing-implementation diagnostic; those remain correct and must not change."
+  },
+  "dependencyEvidence": [
+    {
+      "source": "Exact installed Digestif 1.3.0 META, read as text",
+      "facts": [
+        "Top-level digestif requires eqaf and has empty byte/native archives and plugins.",
+        "digestif.c requires digestif eqaf and supplies digestif_c.cma and digestif_c.cmxa.",
+        "digestif.ocaml requires digestif eqaf and supplies digestif_ocaml.cma and digestif_ocaml.cmxa."
+      ],
+      "implication": "The findlib negative mutation must still use plain digestif. Its META has no implementation archive; Dune's virtual-library default does not turn that empty findlib META archive into an implementation."
+    },
+    {
+      "source": "Exact installed Digestif 1.3.0 dune-package, read as text",
+      "facts": [
+        "digestif is virtual, declares default_implementation digestif.c, and supports byte/native modes.",
+        "Both digestif.c and digestif.ocaml implement digestif in byte/native modes.",
+        "digestif.c declares c/libdigestif_c_stubs.a and ../stublibs/dlldigestif_c_stubs.so."
+      ],
+      "implication": "C-provider selection introduces a real external C archive and bytecode DLL requirement. Metadata alone does not prove these are usable by the final installed consumer."
+    },
+    {
+      "source": "Pinned common source and dependency manifests",
+      "facts": [
+        "The provider change leaves src/common/sha256.ml and src/common/sha256.mli unchanged.",
+        "Cabol_common.Sha256 exposes string/bytes input and output types; its public signature contains no provider-specific type.",
+        "The common library already requires unix and secure_os C stubs.",
+        "cabol.opam:17 and dune-project:28 depend on digestif; flake.nix:263 includes ocamlPackages.digestif. No new dependency package is required by the proposed selection."
+      ],
+      "implication": "No common public signature change or provider-specific consumer source edit is required. Final binary/link/load compatibility remains an execution obligation."
+    }
+  ],
+  "preservedAssertions": [
+    {
+      "lines": "4-38, 40-105, 190-200",
+      "assertions": "Per-command timeout; fresh temporary source and install prefix; exit cleanup and META restore; pinned fixture size/SHA; required public interfaces; explicit build/install and CABOL stubs existence."
+    },
+    {
+      "lines": "107-188, 295-310",
+      "assertions": "Full public consumer source across common/CPS/UPLC/backend/Midnight, located CPS behavior, diagnostic serialization, independent ocamlfind bytecode/native link-and-run steps, exhaustiveness warning-as-error, and exact unchanged SHA-256 output d2dae1730d87c16b7d093d01813cb1ac9b5682411e2017fa1fbaadbcbc0d4f73."
+    },
+    {
+      "lines": "202-247, 312-342",
+      "assertions": "No purpose_gate_names file/install-manifest leak; installed object string and native symbol scans reject test factories; five external private-API probes must fail with the expected unbound module/value diagnostics and may not pass via timeout."
+    },
+    {
+      "lines": "248-279, 283-293",
+      "assertions": "CABOL installed stublib path plus existing dependency loader path; Nix-store-only dependency OCAMLPATH entries; cabol.common must resolve below the fresh prefix; fake earlier ambient package must be a distinct real lookup candidate; positive consumer links use the controlled path."
+    },
+    {
+      "lines": "344-356",
+      "assertions": "No restored family-driver OS translation unit, legacy OS symbol or private external; exactly one required O_NONBLOCK/O_NOCTTY openat guard."
+    },
+    {
+      "lines": "358-389",
+      "assertions": "Exactly one common requires replacement; exact mutated requires = digestif unix; same bytecode consumer link must exit nonzero and not 124; diagnostics must say no implementation and identify Digestif; original META is restored. Only the matcher/substitution literals at 362-363 change."
+    }
+  ],
+  "installedAbiConstraints": {
+    "sourceApi": "The preserved external consumer compiles against the newly installed interfaces. Common SHA wrappers retain the same public signature. This review does not certify binary compatibility for prebuilt external consumers.",
+    "native": "The final native consumer must resolve digestif_c.cmxa and its C archive through the installed dependency metadata. Preserve the native compile and execution checks.",
+    "bytecode": "The final bytecode consumer must resolve digestif_c.cma and load dlldigestif_c_stubs.so, in addition to CABOL's existing dllcabol_common_stubs.so. The driver retains its existing CAML_LD_LIBRARY_PATH construction. No ambient environment value was read or printed in this review, so actual runtime availability remains unverified.",
+    "providerUniqueness": "The driver itself never selects another Digestif implementation. It inherits the installed common dependency. It must not be changed to link a second provider or to compensate for a missing implementation after META mutation.",
+    "limits": "No changes to consumer loader setup, private-API checks, fixture, expected digest or timeouts are justified by this static review. Any subsequent runtime failure requires evidence and a separate correction review."
+  },
+  "proposal": {
+    "path": "lode/midnight-product-work-orders/H-digestif-installed-consumer-correction-proposal.patch",
+    "changeCount": "Three line substitutions in two hunks; no other test changes.",
+    "applicationStatus": "not applied",
+    "approvalRequired": "Explicit user approval before editing this existing test; controller confirmed qualification remains conditional on accepted measured result and user approval."
+  },
+  "verification": {
+    "performed": [
+      "Read tracked root instructions, complete installed-consumer script, common source/signature, dependency manifests, relevant Make target, and historical findlib review.",
+      "Read candidate common Dune declaration at exact source pin and compare relevant tracked paths between controller/candidate pins.",
+      "Read exact public installed Digestif META and dune-package as text; no archive was imported or executed."
+    ],
+    "builds": "not run: review assignment forbids execution",
+    "tests": "not run: review assignment forbids execution",
+    "testChanges": "none",
+    "privateReads": "none",
+    "ambientEnvironmentReads": "none",
+    "nextUsefulCheck": "After explicit test-change approval and controller integration/execution grant, run the existing make test-common-findlib-link gate under the controller's bounded, serialized environment. Keep both successful consumers and the provider-removal link failure. Makefile:489-490 currently wraps the driver in timeout 600; the driver defaults to 300 seconds per command."
+  },
+  "claimsExcluded": [
+    "No timing, speed or performance finding.",
+    "No final installed-consumer success, final installation qualification or binary ABI claim.",
+    "No approval to change tests, expand scope or push.",
+    "No compiler, proof, readiness or completion claim."
+  ]
+}
