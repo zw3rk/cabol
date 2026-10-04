@@ -44,7 +44,7 @@ let type_ref_name = function
   | S.Scalar scalar -> scalar_type_name scalar
   | S.Named ident -> ident.S.spelling
 
-let expr_text = function
+let rec expr_text = function
   | S.Integer_literal { value; _ } -> Z.to_string value
   | S.Payment_key_hash_literal { value; _ } -> value
   | S.Boolean_literal { value; _ } -> if value then "true" else "false"
@@ -63,6 +63,11 @@ let expr_text = function
   | S.Redeemer_tag { context; _ } ->
       context.S.spelling ^ ".Redeemer.Tag"
   | S.Own_hash_ref { context; _ } -> context.S.spelling ^ ".OwnHash"
+  | S.Arith { op; lhs; rhs; _ } ->
+      let op_spelling =
+        match op with S.Mul -> "*" | S.Div -> "div" | S.Mod -> "mod"
+      in
+      "(" ^ expr_text lhs ^ " " ^ op_spelling ^ " " ^ expr_text rhs ^ ")"
 
 let path3 context tx field =
   context.S.spelling ^ "." ^ tx.S.spelling ^ "." ^ field.S.spelling
@@ -1917,6 +1922,71 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                     name = program.P.name;
                   }))
 
+(* M-P (gap-closure 2026-10-03): dynamic arithmetic operands ([P.Int_arith])
+   lower only on the [Value_predicates] route — the pascard-side CPS builder.
+   The legacy lowering is the closed backend fragment seam
+   ([Residual_sc_fragment] exposes no raw-term constructor and [src/backend]
+   is outside a pascard lane's ACL), so an arithmetic operand reaching a
+   legacy predicate leg refuses, located and fail-closed, instead of
+   emitting a silently-wrong or partial program. *)
+let arith_legacy_code = "PASC-P5-E027"
+
+let arith_operand_span = function
+  | P.Int_arith { span; _ } -> Some span
+  | P.Int_lit _ | P.Int_datum _ | P.Int_redeemer_field _
+  | P.Int_redeemer_tag _ -> None
+
+let predicate_arith_span = function
+  | P.V2_validity_starts_at_or_after { deadline; _ }
+  | P.V2_validity_starts_after { deadline; _ } ->
+      arith_operand_span deadline
+  | P.V2_value_paid_to_at_least { amount; _ } ->
+      arith_operand_span amount
+  | _ -> None
+
+let first_legacy_arithmetic (program : P.v2_program) : (S.span * string) option =
+  let rec statements = function
+    | [] -> None
+    | P.V2_require (pred, _) :: rest -> (
+        match predicate_arith_span pred with
+        | Some span -> Some (span, Value_predicates.pretty_predicate_name pred)
+        | None -> statements rest)
+    | P.V2_accept _ :: rest -> statements rest
+    | P.V2_case { arms; default; _ } :: rest -> (
+        let arms_hit =
+          List.find_map
+            (fun (arm : P.v2_case_arm) -> statements arm.P.body)
+            arms
+        in
+        match arms_hit with
+        | Some _ -> arms_hit
+        | None -> (
+            match statements default with
+            | Some _ as hit -> hit
+            | None -> statements rest))
+  in
+  statements program.P.body
+
+let arith_legacy_refusal ~filename span what =
+  ignore filename;
+  B.Diagnostic.error
+    ~code:arith_legacy_code
+    ~message:(Printf.sprintf
+       "arithmetic operands (* div mod) lower only on the value-predicate \
+        route (OutputPaysLovelaceAtLeast, OutputPaysAssetAtLeast, \
+        AssetPaidToAtLeast, MintsAssetAtLeast, SpendsAssetAtLeast); this \
+        use sits on %s, whose lowering is the closed backend fragment seam \
+        — refused, located, instead of a silently-wrong program" what)
+    ~primary:
+      {
+        B.Diagnostic.filename = span.S.filename;
+        line_start = span.S.start_pos.line;
+        line_end = span.S.end_pos.line;
+        col_start = span.S.start_pos.column;
+        col_end = span.S.end_pos.column;
+      }
+    ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ()
+
 let check_typed_without_fences
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
@@ -1925,16 +1995,19 @@ let check_typed_without_fences
      lowering. A misplaced or mixed use gets this lane's located PASC-P5-E025
      refusal instead of a generic downstream failure. *)
   match Value_predicates.scan_program program with
-  | Value_predicates.No_value_predicates ->
-      if use_teaching_route ?purpose program then
-        V2_teaching_core.check_typed ~bounds:E.bounds ~purpose ~filename ?output_file
-          ~source program
-      else
-        (match
-           admit_canonical_typed ~purpose ~filename ?output_file ~source program
-         with
-         | Ok _ -> []
-         | Error diagnostics -> diagnostics)
+  | Value_predicates.No_value_predicates -> (
+      match first_legacy_arithmetic program with
+      | Some (span, what) -> [ arith_legacy_refusal ~filename span what ]
+      | None ->
+          if use_teaching_route ?purpose program then
+            V2_teaching_core.check_typed ~bounds:E.bounds ~purpose ~filename ?output_file
+              ~source program
+          else
+            (match
+               admit_canonical_typed ~purpose ~filename ?output_file ~source program
+             with
+             | Ok _ -> []
+             | Error diagnostics -> diagnostics))
   | Value_predicates.Route_value ->
       Value_predicates.check_program ~purpose ~filename ?output_file ~source program
   | Value_predicates.Refuse (span, message) ->
@@ -1998,7 +2071,14 @@ let compile_typed_without_fences ?config
   | Value_predicates.Route_value ->
       Value_predicates.compile_program ?config ~purpose ~filename ?output_file
         ~source program
-  | Value_predicates.No_value_predicates ->
+  | Value_predicates.No_value_predicates -> (
+      match first_legacy_arithmetic program with
+      | Some (span, what) ->
+          {
+            artifacts = None;
+            diagnostics = [ arith_legacy_refusal ~filename span what ];
+          }
+      | None ->
       if use_teaching_route ?purpose program then
         V2_teaching_core.compile_typed ~bounds:E.bounds ?config ~purpose ~filename
           ?output_file ~source program
@@ -2034,7 +2114,7 @@ let compile_typed_without_fences ?config
             residual_mode = Some B.Backend_artifacts.Residual;
           }
         in
-        B.Compile.compile_from_cps config input)
+        B.Compile.compile_from_cps config input))
   | Value_predicates.Refuse (span, message) ->
       {
         artifacts = None;

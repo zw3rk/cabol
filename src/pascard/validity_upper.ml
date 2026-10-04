@@ -228,6 +228,16 @@ let check_fence_operands ~records (body : (P.v2_predicate * S.span) list) :
             | Error message ->
                 [ Vp.located_diagnostic ~code:placement_code ~span ~message ])
         | P.Int_lit _ -> []
+        | P.Int_arith { span = arith_span; _ } ->
+            (* Controller ruling (mp merge, Option A): arithmetic operands in
+               validity upper fence bounds refuse located, fail-closed; the
+               fence surface stays atom operands (dynamic arith deadlines
+               are a recorded follow-up, not restructured at merge). *)
+            [
+              Vp.located_diagnostic ~code:placement_code ~span:arith_span
+                ~message:
+                  "arithmetic operands are unsupported in validity upper                    fence bounds";
+            ]
         | P.Int_redeemer_field { index; index_span; _ } ->
             [
               Vp.located_diagnostic ~code:placement_code ~span:index_span
@@ -354,13 +364,20 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
           in
           range_body range_data))
 
-let ends_leg b ~context_var ~operands ~span ~strict ~(bound : P.int_operand)
+let ends_leg b ~context_var ~(operands : Vp.operands) ~span ~strict
+    ~(bound : P.int_operand)
     ~reject_message ~success : (C.term, B.Diagnostic.t) result =
-  let* bound_term = Vp.operand_int ~span ~operands bound in
+  let* bound_int =
+    match Vp.int_operand_term ~int_vars:operands.int_vars bound with
+    | Ok term -> Ok term
+    | Error message ->
+        Error
+          (Vp.located_diagnostic ~code:Vp.placement_code ~span ~message)
+  in
   let reject = Vp.reject_t b reject_message in
   let term =
     ends_upper_core b ~strict ~context_var
-      ~bound_term:(Vp.int_term_of b bound_term)
+      ~bound_term:(Vp.int_term_of b bound_int)
       ~reject ~success
   in
   Ok (C.TLocated (Vp.loc_of_span span, term))

@@ -703,3 +703,14 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; M-P lane (gap-closure 2026-10-03): infix */div/mod tests. Dedicated
+; stanza so the focused executable runs sequentially (host-load law).
+(test
+ (name test_mp_arith)
+ (modules test_mp_arith)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
