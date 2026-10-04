@@ -1,0 +1,38 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-design-review",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "base": "1bfd752b2",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-design-review-20261004",
+  "branch": "midnight/wallet-allocation-design-review-20261004",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json"
+  ],
+  "scope": "Fresh architecture review of exact designonlya7a79c result; no live or profilerqualification. Independentmockauthor may work concurrently but awaits verdictbeforeintegration.",
+  "readAllowlist": [
+    "CLAUDE.md",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-MEASUREMENT-1.json",
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "scripts/test/midnight_wallet_apply_metrics.mjs",
+    "scripts/test/midnight_wallet_replay_metrics.mjs"
+  ],
+  "requirements": [
+    "Verifyliteralpublication/no-payload/no-rawdumps boundary and transientin-processmetadata distinction; never inventapproval requirement solely for nonexportedframe metadata. VerifyGC/resource/providerlosslimits via primaryofficialNodeV8 sources ifneeded; exactinstalledbehaviorpending.",
+    "Reviewpre-registrationfalsifiability, weightcoveragevsstatisticalconfidence, livevs lifetime distinction, exactURLleafregistry, unknownincludeddenominator/upperbound/threshold.5, closedaggregateprivacy, reducerlimits, workloadalignment and whole-runOOMinvalidatesearlyprofile.",
+    "Assessboundedmockhelper feasibility/simpleimplementation and lifecyclecleanup; fixed20swindow cannotassert hardV8memorybound or zerooverhead. No profiler/nativecauseclaim.",
+    "ProvideACCEPT|REVISE|REJECT with preciseevidence. Any required corrections must be explicit and bounded; owner will updateauthornotundercutexistingtests. Preserveseparateexactruntime/mock/integration/live gates."
+  ],
+  "restrictions": [
+    "Read-only other thannewJSONreviewcommit; no source/test/Make edits, jobs/tests/builds/profiler/runtime/SDK/wallet/network/serviceoperation, installedSDKsourcecontent, privateprofiles/seeds/native stderr/rawcaptures/cachecontent, broaddossiersearch/nestedagents/signals/push.",
+    "Web onlyprimaryofficialdocs/source supportingprofilerfacts; no actualcapabilityprobe in thisreview."
+  ]
+}
