@@ -1,0 +1,7 @@
+Warning: 5 states have shift/reduce conflicts.
+Warning: 6 states have reduce/reduce conflicts.
+Warning: 7 shift/reduce conflicts were arbitrarily resolved.
+Warning: 180 reduce/reduce conflicts were arbitrarily resolved.
+GUARD-FAIL: leg4 baseline midnight compile failed (exit 4)
+GUARD RESULT: FAIL (1 failures)
+make: *** [Makefile:426: test-midnight-cli-tokens] Error 1
