@@ -5,8 +5,8 @@
   "task": "H-legacy-phase-cli-signal-ownership",
   "provider": {
     "model": "gpt-6-astra",
-    "reasoning": "high",
-    "freshContext": true
+    "reasoning": "xhigh",
+    "freshContext": false
   },
   "base": "c85025702cfdbaa0193da88e575f113167059c04",
   "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
@@ -31,5 +31,6 @@
   ],
   "restrictions": [
     "No existing tests/goldens/fixtures changes, no weakening assertions or bounds, no installedSDK/private profiles/seed/state/nativewalletstderr/rawcaptures/cache, no network/wallet/proof/services, unrelatedprocesssignals, nestedagents, providerfallback orpush."
-  ]
+  ],
+  "authorReuse": "Thread capacity rejected original-author resume and fresh spawn. Reuse existing completed Astra xhigh measurement reviewer as a bounded harness author. This author must not review their correction; fresh independent final review remains required."
 }
