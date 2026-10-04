@@ -1,0 +1,45 @@
+(* Q-R route landing (gap-closure 2026-10-03): the locked FC01 surface for
+   the base `cardalog check` route. Dispatch is per-form additive — only
+   sources whose first statement is the locked `:- module(` directive take
+   this reader; every other program keeps its pre-existing route. *)
+
+type error_kind = [ `Parse | `Checked ]
+
+type locked_error = {
+  code : string;
+  span : Syntax.span;
+  message : string;
+  kind : error_kind;
+}
+
+val format_error : locked_error -> string
+val string_of_error : locked_error -> string
+
+(** True only when the first statement of the source is the locked
+    `:- module(` directive — a spelling no pre-lock program could lex, so
+    the gate cannot change any existing route outcome. *)
+val has_module_skeleton : string -> bool
+
+(** A checked locked module. [entry] is the exported validator indicator
+    (`name/1`); [declared_relations] are the LD-D3 declared helpers;
+    [traversal_bounds] pairs each bound relation with its bound term. *)
+type summary = {
+  module_name : string;
+  exports : string list;
+  imports : string list;
+  entry : string;
+  traversal_bounds : (string * string) list;
+  declared_relations : string list;
+  clauses : int;
+  entry_clauses : int;
+  source_fingerprint : string;
+}
+
+(** Parse and check a locked module source. [Error] carries either a
+    parse-shape refusal ([`Parse], envelope CLOG-LC2-E-PARSE) or a located
+    register violation ([`Checked], CLOG-E30xx codes). *)
+val check_program : filename:string -> string -> (summary, locked_error) result
+
+(** Deterministic check manifest for the accepted module (schema
+    [cardalog.locked.manifest.v1]). *)
+val manifest_json : input_file:string -> source:string -> summary -> string

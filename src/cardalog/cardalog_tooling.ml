@@ -1282,6 +1282,53 @@ let narrowing_route_failure ~input_file source =
          route, or the typed/family port for this contract"
         line }
 
+(* Q-R route landing (gap-closure 2026-10-04): the locked FC01 module
+   surface. The base `check` route owns its acceptance (the locked fixture
+   and the accepted-pending-route corpus rows flip from route-rejected to
+   parsed-clean); every other command refuses with a final, located
+   boundary naming the owning route — lowering stays closed (A6). *)
+let locked_skeleton_line source =
+  let rec go n = function
+    | [] -> 1
+    | line :: rest ->
+        let trimmed = String.trim line in
+        if trimmed <> "" && trimmed.[0] <> '%' && String.length trimmed >= 2
+           && trimmed.[0] = ':' && trimmed.[1] = '-'
+        then n
+        else go (n + 1) rest
+  in
+  go 1 (String.split_on_char '\n' source)
+
+let locked_route_failure ~input_file source =
+  let line = locked_skeleton_line source in
+  { phase = Phase_parse;
+    code = "CLOG-LOCKED-ROUTE";
+    span =
+      { Syntax.start_pos = { filename = input_file; line; column = 1 };
+        end_pos = { filename = input_file; line; column = 1 } };
+    message =
+      Printf.sprintf
+        "locked-surface module program (its `:- module(...)` skeleton starts at \
+         line %d); the base `cardalog check` route owns locked-surface acceptance \
+         (route landing, gap-closure Q-R 2026-10-04) and this command is not on \
+         the locked route — `cardalog compile` does not lower locked modules yet \
+         (accepted-pending-route, A6)"
+        line }
+
+let failure_of_locked_error (error : Locked_surface.locked_error) =
+  { phase =
+      (match error.Locked_surface.kind with
+       | `Parse -> Phase_parse
+       | `Checked -> Phase_checked);
+    code = error.Locked_surface.code;
+    span = error.Locked_surface.span;
+    message = error.Locked_surface.message }
+
+let locked_check_ok ~input_file ~source = function
+  | Error error -> Error (failure_of_locked_error error)
+  | Ok summary ->
+      Ok (Locked_surface.manifest_json ~input_file ~source summary)
+
 let prepare_bounded_auth_structured ~input_file =
   match read_file input_file with
   | Error message ->
@@ -1294,6 +1341,8 @@ let prepare_bounded_auth_structured ~input_file =
         }
   | Ok source when Surface.has_narrowing_header source ->
       Error (narrowing_route_failure ~input_file source)
+  | Ok source when Locked_surface.has_module_skeleton source ->
+      Error (locked_route_failure ~input_file source)
   | Ok source -> (
       match Syntax.parse ~filename:input_file source with
       | Error parse_error ->
@@ -1368,6 +1417,30 @@ let format_bounded_auth prepared = prepared.formatted_source
 let plan_bounded_auth prepared = prepared.plan_evidence
 let explain_bounded_auth prepared = prepared.explanation
 let map_bounded_auth prepared = prepared.artifact.source_map
+
+(* Q-R route landing: the base check route. Locked modules run the locked
+   checker (well-formedness against the locked register); every other
+   source runs the bounded-auth preparation exactly as before, so no
+   existing check outcome can change. *)
+let check_route_structured ~input_file =
+  match read_file input_file with
+  | Error message ->
+      Error
+        {
+          phase = Phase_io;
+          code = "CLOG-E-IO";
+          span = default_failure_span input_file;
+          message = Printf.sprintf "cannot read %S: %s" input_file message;
+        }
+  | Ok source when Surface.has_narrowing_header source ->
+      Error (narrowing_route_failure ~input_file source)
+  | Ok source when Locked_surface.has_module_skeleton source ->
+      locked_check_ok ~input_file ~source
+        (Locked_surface.check_program ~filename:input_file source)
+  | Ok _source -> (
+      match prepare_bounded_auth_structured ~input_file with
+      | Ok prepared -> Ok (check_bounded_auth prepared)
+      | Error failure -> Error failure)
 
 type bounded_runtime = Accept | Reject of string | Unsupported of string
 

@@ -94,6 +94,14 @@ val prepare_bounded_auth : input_file:string -> (prepared_bounded_auth, string) 
 val prepare_bounded_auth_structured :
   input_file:string -> (prepared_bounded_auth, compile_failure) result
 val check_bounded_auth : prepared_bounded_auth -> string
+
+(** Q-R route landing (gap-closure 2026-10-04): the base `check` route.
+    Locked-surface module programs (first statement `:- module(`) run the
+    locked checker and render [cardalog.locked.manifest.v1]; every other
+    source runs the bounded-auth preparation and renders its manifest
+    exactly as before. *)
+val check_route_structured :
+  input_file:string -> (string, compile_failure) result
 val format_bounded_auth : prepared_bounded_auth -> string
 val plan_bounded_auth : prepared_bounded_auth -> string
 val explain_bounded_auth : prepared_bounded_auth -> string
