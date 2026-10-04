@@ -190,7 +190,7 @@ printf '%s\n' \
 echo 'Building a private copy of the live tree for installation...'
 (
   cd -- "$private_root"
-  run_bounded env -u OCAMLFIND_DESTDIR dune build @install
+  run_bounded env -u OCAMLFIND_DESTDIR dune build -j1 @install
   run_bounded env -u OCAMLFIND_DESTDIR dune install --prefix "$prefix"
 )
 
