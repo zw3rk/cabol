@@ -228,6 +228,14 @@ and expr_node =
       bound : expr;
     }
   | Output_paid_any_asset_own_script of { policy : expr; name : expr }
+  (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary in REQUIRE
+     position (see basic_core.ml for the lowering contract). The policy view
+     is the credential being rewarded (ScriptInfo Constr 2 [Credential]),
+     read from the transaction context only — FAM-2. *)
+  | Reward_credential_eq of { credential : expr }
+  | Reward_pays_to_key of { key : expr }
+  | Reward_withdrawn_present
+  | Reward_withdrawn_at_least of { bound : expr }
   | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field

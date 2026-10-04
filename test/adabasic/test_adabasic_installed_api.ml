@@ -102,8 +102,12 @@ let baseline_interfaces =
     ("basic_context_residual.mli", "2c47de9818607c3e1f7a3fde16595c6d");
     (* Gap-closure 2026-10-03 lanes V-A + R-A merged: V-A's four value-predicate
        constructors and R-A's match_arm positional binds both extend
-       Basic_core.expr; digest re-pinned for the merged interface. *)
-    ("basic_core.mli", "f679750cb054a16a9dfe82301899dc80");
+       Basic_core.expr; digest re-pinned for the merged interface.
+       Gap-closure 2026-10-03 lane X-R: the four rewarding-boundary
+       constructors (Reward_credential_eq, Reward_pays_to_key,
+       Reward_withdrawn_present, Reward_withdrawn_at_least) extend
+       Basic_core.expr; digest re-pinned. Additive only. *)
+    ("basic_core.mli", "3093feb063ba828cb71a795d574eeec8");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     (* DEF-I-04 regression: configured_parameters and the policy type are

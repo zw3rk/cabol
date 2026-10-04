@@ -1216,6 +1216,8 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Own_script_credential_eq _
     | Core.Outputs_pay_asset_at_least_own_script _
     | Core.Output_paid_any_asset_own_script _
+    | Core.Reward_credential_eq _ | Core.Reward_pays_to_key _
+    | Core.Reward_withdrawn_present | Core.Reward_withdrawn_at_least _
     | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
     | Core.Unary _ | Core.Binary _ -> false
   in
@@ -1322,6 +1324,15 @@ let normalize_compile_constants (contract : Core.contract) =
           Core.Output_paid_any_asset_own_script
             { policy = expression constants policy;
               name = expression constants name }
+      | Core.Reward_credential_eq { credential } ->
+          Core.Reward_credential_eq
+            { credential = expression constants credential }
+      | Core.Reward_pays_to_key { key } ->
+          Core.Reward_pays_to_key { key = expression constants key }
+      | Core.Reward_withdrawn_present -> Core.Reward_withdrawn_present
+      | Core.Reward_withdrawn_at_least { bound } ->
+          Core.Reward_withdrawn_at_least
+            { bound = expression constants bound }
       | Core.Call (signature, arguments) ->
           Core.Call (signature, List.map (expression constants) arguments)
       | Core.Field_projection (receiver, field) ->
@@ -1494,6 +1505,21 @@ let compile_checked_contract ~output_file ~filename source
       | Basic_validity_end_residual.Lowering_error error ->
           context_lowering_outcome error
       | Basic_validity_end_residual.Not_applicable ->
+      (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary owns every
+         REWARDING CONTEXT validator (the purpose line is the carrier): a
+         WITH PAYLOAD AS <record> body over REWARD_* legs lowers through
+         Basic_rewarding_residual; any other REWARDING CONTEXT shape is
+         refused with that route's located diagnostic (fail closed). Bodies
+         without the purpose line keep their exact previous routes (GEN-7
+         purpose-gated empty ACCEPT; ABAS-E2402). *)
+      match
+        Basic_rewarding_residual.try_compile ~output_file ~filename ~source
+          contract validator
+      with
+      | Basic_rewarding_residual.Compiled outcome -> outcome
+      | Basic_rewarding_residual.Lowering_error error ->
+          context_lowering_outcome error
+      | Basic_rewarding_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
          structural SHA2_256_EQ, GEN-11 FUNCTION+SHA2 after

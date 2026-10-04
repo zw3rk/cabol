@@ -234,6 +234,27 @@ and expr_node =
       bound : expr;
     }
   | Output_paid_any_asset_own_script of { policy : expr; name : expr }
+  (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary
+     (WO-XR-adabasic). The policy view is the credential being rewarded —
+     ScriptInfo's Rewarding payload (Constr 2 [Credential]), read from the
+     transaction context only, never a literal and never a label hash
+     (FAM-2). The operands are typed datum field reads enforced at check
+     (Basic_check_intrinsic); lowering resolves them against the live datum
+     bindings (Basic_rewarding_residual) and fails closed on a malformed
+     credential or withdrawals shape. *)
+  | Reward_credential_eq of { credential : expr }
+      (** The reward credential equals the Credential-typed datum field —
+          bytewise payload equality, tag-sensitive. *)
+  | Reward_pays_to_key of { key : expr }
+      (** The reward credential is a PubKey credential whose payload equals
+          the PaymentKeyHash operand; a Script credential makes the predicate
+          false (reject), a malformed shape fails closed. *)
+  | Reward_withdrawn_present
+      (** The withdrawals view (TxInfo.wdrl, field 6) lists an entry keyed by
+          the reward credential — the claim is visible in the transaction. *)
+  | Reward_withdrawn_at_least of { bound : expr }
+      (** The lovelace withdrawn for the reward credential is >= the bound
+          (an absent entry counts as 0 — the value predicates' bound law). *)
   | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field

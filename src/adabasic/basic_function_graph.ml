@@ -60,6 +60,11 @@ let rec function_calls (expression : Basic_core.expr) =
       function_calls policy @ function_calls name @ function_calls bound
   | Basic_core.Output_paid_any_asset_own_script { policy; name } ->
       function_calls policy @ function_calls name
+  | Basic_core.Reward_credential_eq { credential } ->
+      function_calls credential
+  | Basic_core.Reward_pays_to_key { key } -> function_calls key
+  | Basic_core.Reward_withdrawn_present -> []
+  | Basic_core.Reward_withdrawn_at_least { bound } -> function_calls bound
   | Basic_core.Transaction_outputs _ -> []
   | Basic_core.Field_projection (receiver, _) ->
       function_calls receiver

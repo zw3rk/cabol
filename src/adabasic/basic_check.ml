@@ -650,6 +650,17 @@ let path_is_datum expression =
   | [ "datum" ] -> true
   | _ -> false
 
+(* Gap-closure 2026-10-03 lane X-R: [WITH PAYLOAD AS <record>] — the rewarding
+   boundary's payload-record decode. RewardingScript (Constr 2 [Credential])
+   carries no datum, so the purpose payload rides the position every purpose
+   shares: the redeemer (the CABOL family model binds REWARD-REDEEMER the
+   same way). Rewarding-only: under any other purpose the pre-lane refusal
+   stands, unchanged. *)
+let path_is_payload expression =
+  match path_spelling expression with
+  | [ "payload" ] -> true
+  | _ -> false
+
 let path_ends_with expression suffix =
   match List.rev (path_spelling expression) with
   | head :: _ -> String.equal head suffix
@@ -914,7 +925,55 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
     (type_name : Syntax_ast.type_name) (items : Syntax_ast.item list) =
   let statement_id = next_id in
   let body_next_id = next_id + 1 in
-  if path_is_datum path then
+  if path_is_payload path then
+    (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary opens the
+       purpose payload record. The purpose line already fixed the purpose, so
+       the payload decode is a REWARDING-only form; under any other purpose
+       the pre-lane refusal stands (same code, same message). *)
+    if validator_purpose <> Basic_core.Rewarding then
+      error_at path.span narrow_error
+        "WITH path must narrow DATUM or … SCRIPT for CONTEXT validators"
+    else
+      match Basic_type_check.find_record_declaration resolver type_name with
+      | Error error -> Error error
+      | Ok record ->
+          let checked_path =
+            expr path.span Basic_core.ScriptContext
+              (Basic_core.Name
+                 { Basic_core.declared_name = "PAYLOAD";
+                   typ = Basic_core.ScriptContext; kind = Basic_core.Parameter;
+                   span = path.span })
+          in
+          (match open_record_bindings record environment scope_keys assigned with
+           | Error error -> Error error
+           | Ok (environment, scope_keys, assigned) ->
+               let maybe_assigned = String_set.union maybe_assigned assigned in
+               (match
+                  check_items resolver ~functions ~validator_purpose environment
+                    scope_keys assigned maybe_assigned body_next_id items
+                with
+                | Error error -> Error error
+                | Ok flow ->
+                    if flow.falls_through then
+                      error_at stmt.span missing_terminal
+                        "WITH block must terminate on every path"
+                    else
+                      let checked =
+                        statement statement_id stmt.span
+                          (Basic_core.With_as
+                             (checked_path,
+                              Basic_core.Record
+                                { name = record.record_name;
+                                  span = record.span },
+                              flow.statements))
+                      in
+                      Ok
+                        { statements = [ checked ]; environment; scope_keys;
+                          assigned = flow.assigned;
+                          maybe_assigned = flow.maybe_assigned;
+                          falls_through = false;
+                          next_id = flow.next_id }))
+  else if path_is_datum path then
     (match Basic_type_check.find_record_declaration resolver type_name with
      | Error error -> Error error
      | Ok record ->
