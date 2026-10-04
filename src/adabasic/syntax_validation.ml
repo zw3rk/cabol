@@ -11,7 +11,7 @@ let undefined_identifier = "ABAS-E2103"
 let error_at span code message = Error { code; message; span }
 
 let declaration_name = function
-  | Dim (name, _) | Let (name, _) | Const (name, _)
+  | Dim (name, _) | Dim_init (name, _, _) | Let (name, _) | Const (name, _)
   | Typed_const (name, _, _) -> name
 
 let rec collect_items declared = function
@@ -83,6 +83,14 @@ let rec validate_items declared = function
        | Dim _ -> validate_items declared rest
        | Let (_, expression) | Const (_, expression)
        | Typed_const (_, _, expression) ->
+           (match validate_expr declared expression with
+            | Error error -> Error error
+            | Ok () -> validate_items declared rest)
+       (* Route landing 2026-10-03 lane QR-A: the initialized DIM's
+          initializer is validated like any expression here (the PROGRAM
+          envelope's static pass); the checked contract routes gate the
+          whole form with ABAS-E2279. *)
+       | Dim_init (_, _, expression) ->
            (match validate_expr declared expression with
             | Error error -> Error error
             | Ok () -> validate_items declared rest))

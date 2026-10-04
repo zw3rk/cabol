@@ -27,6 +27,14 @@ let invalid_txid_literal = "ABAS-E2241"
    run — the runtime contract is a located fail-closed rejection, and a
    literal-zero divisor is detectable now, so it is rejected at check time. *)
 let divide_by_zero_literal = "ABAS-E2278"
+(* Route landing 2026-10-03 lane QR-A: [DIM name AS Type = expr] is the
+   locked fixture's typed local with an initializer. The parse route accepts
+   it (route landing); the checked routes have no lowering for an
+   initialized typed local yet — its sanctioned use decodes a datum through
+   a USES module, and datum modules do not resolve here. Rejected with the
+   declared type resolved first, so an unresolved module type reports the
+   real problem. *)
+let dim_initializer_lowering = "ABAS-E2279"
 let immutable_assignment = "ABAS-E2209"
 let second_assignment = "ABAS-E2248"
 let invalid_for_each_iterable = "ABAS-E2235"
@@ -760,6 +768,19 @@ and check_item resolver
                          scope_keys =
                            String_set.add (key name.spelling) scope_keys;
                          assigned; maybe_assigned; falls_through = true; next_id }))
+       | Dim_init (_, type_name, _) ->
+           (* Route landing 2026-10-03 lane QR-A: resolve the declared type
+              first so an unresolved USES-module type reports the real
+              problem, then gate the initializer itself: no checked lowering
+              exists for an initialized typed local until datum modules
+              land. *)
+           (match parse_type resolver type_name with
+            | Error error -> Error error
+            | Ok _typ ->
+                error_at declaration.span dim_initializer_lowering
+                  "DIM with an initializer has no checked lowering yet; the \
+                   locked typed-local spelling parses but does not check or \
+                   compile (datum modules pending)")
        | Let (name, source) ->
            check_binding_declaration resolver ~functions environment scope_keys
             assigned maybe_assigned next_id declaration name source Basic_core.Let
@@ -1861,7 +1882,11 @@ let check program =
         match program.target with
         | None -> Ok Basic_core.PlutusV3
         | Some target when
-            String.lowercase_ascii target.spelling = "cardano.plutusv3" ->
+            String.lowercase_ascii target.spelling = "cardano.plutusv3"
+            || String.lowercase_ascii target.spelling = "plutusv3" ->
+            (* Route landing 2026-10-03 lane QR-A: the locked fixture spells
+               the target undotted (`TARGET PlutusV3`); the pre-lock dotted
+               spelling keeps meaning the same target. *)
             Ok Basic_core.PlutusV3
         | Some target ->
             error_at target.span unsupported_surface

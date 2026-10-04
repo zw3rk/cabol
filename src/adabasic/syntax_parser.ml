@@ -118,6 +118,24 @@ let parse_declaration (tokens : Syntax.token list) =
              (Declaration
                 { node = Dim (name, type_name);
                   span = span_of_tokens dim type_token }))
+  (* Route landing 2026-10-03 lane QR-A: [DIM name AS Type = expr] — the
+     locked fixture's typed local with an initializer. The initializer keeps
+     the DIM head exactly; a DIM line without `=` keeps the pre-lock
+     4-token shape above, and any other trailing junk still falls through to
+     the caller's malformed-declaration error. *)
+  | dim :: name :: as_token :: type_token :: equal :: rhs when
+      is_keyword Syntax.Dim dim && is_keyword Syntax.As as_token
+      && token_is_operator Syntax.Equal equal ->
+      (match identifier_of_token name, type_name_of_token type_token,
+             Expression_parser.parse_full_expression
+               ~fallback:(point_at_stop equal.span) rhs with
+       | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+           Error error
+       | Ok name, Ok type_name, Ok value ->
+           Ok
+             (Declaration
+                { node = Dim_init (name, type_name, value);
+                  span = span_of_expr dim value }))
   | let_token :: name :: equal :: rhs when
       is_keyword Syntax.Let let_token
       && token_is_operator Syntax.Equal equal ->
@@ -1153,12 +1171,27 @@ let parse_target_line (line : Syntax.logical_line) =
                 span = span_of_tokens target_token version }
         | _ ->
             error_at target_token.span malformed
-              "TARGET requires a dotted target name")
+              "TARGET requires a target name (PlutusV3 or Cardano.PlutusV3)")
      else error_at target_token.span malformed "expected TARGET"
- | token :: _ -> error_at token.span malformed "TARGET requires a dotted target name"
+ (* Route landing 2026-10-03 lane QR-A: the locked fixture spells the target
+     undotted — `TARGET PlutusV3`. The pre-lock dotted spelling
+     (`TARGET Cardano.PlutusV3`) keeps parsing unchanged; both spellings are
+     gated to the same PlutusV3 target by the checker. *)
+ | target_token :: version :: [] when is_keyword Syntax.Target target_token ->
+     (match version.kind with
+      | Syntax.Identifier version_name ->
+          Ok
+            { Syntax_ast.spelling = version_name;
+              span = span_of_tokens target_token version }
+      | _ ->
+          error_at version.span malformed
+            "TARGET requires a target name (PlutusV3 or Cardano.PlutusV3)")
+ | token :: _ ->
+     error_at token.span malformed
+       "TARGET requires a target name (PlutusV3 or Cardano.PlutusV3)"
  | [] ->
      error_at (eof_span (filename_of_lines [ line ]) [ line ]) malformed
-       "TARGET requires a dotted target name"
+       "TARGET requires a target name (PlutusV3 or Cardano.PlutusV3)"
 
 let purpose_of_token (token : Syntax.token) : (Syntax_ast.purpose, error) result =
  match token.kind with
@@ -1245,94 +1278,210 @@ let reject_parameter_with_context _filename body_lines start context =
     in
     scan start
 
+(* Route landing 2026-10-03 lane QR-A: the locked fixture puts the validator
+   purpose on its own indented line — [SPENDING CONTEXT Ctx]. Only the
+   SPENDING purpose line is sanctioned (ABA-20: non-spending purposes are a
+   recorded gap and are never accepted by analogy); the line fixes both the
+   purpose and the context name. [None] means "not a purpose line" so the
+   caller can point at the real problem. *)
+let validator_purpose_word (token : Syntax.token) : string option =
+  match token.kind with
+  | Syntax.Identifier spelling ->
+      let upper = String.uppercase_ascii spelling in
+      if
+        List.mem upper
+          [ "SPENDING"; "MINTING"; "CERTIFYING"; "REWARDING"; "VOTING";
+            "PROPOSING" ]
+      then Some upper
+      else None
+  | _ -> None
+
+let parse_purpose_context_line (line : Syntax.logical_line) :
+    (Syntax_ast.purpose * identifier, error) result option =
+  match line_tokens line with
+  | purpose_token :: context_token :: name_token :: []
+    when is_keyword Syntax.Context context_token -> (
+    match validator_purpose_word purpose_token with
+    | None -> None
+    | Some word ->
+        let purpose =
+          match word with
+          | "SPENDING" -> Syntax_ast.Spending
+          | "MINTING" -> Syntax_ast.Minting
+          | "CERTIFYING" -> Syntax_ast.Certifying
+          | "REWARDING" -> Syntax_ast.Rewarding
+          | "VOTING" -> Syntax_ast.Voting
+          | _ -> Syntax_ast.Proposing
+        in
+        let context_name =
+          match name_token.kind with
+          | Syntax.Identifier spelling ->
+              Some
+                ({ Syntax_ast.spelling = spelling; span = name_token.span }
+                 : identifier)
+          | _ -> None
+        in
+        (match context_name with
+         | None ->
+             Some
+               (error_at name_token.span malformed
+                  "the validator purpose line requires a context name \
+                   (SPENDING CONTEXT <name>)")
+         | Some name when String.equal word "SPENDING" ->
+             Some (Ok (purpose, name))
+         | Some _ ->
+             Some
+               (error_at purpose_token.span "ABAS-E2280"
+                  (Printf.sprintf
+                     "the validator purpose line must be SPENDING CONTEXT \
+                      <name>; %s CONTEXT is not sanctioned on this surface \
+                      (record a purpose gap)"
+                     word))))
+  | purpose_token :: _ when
+      (match validator_purpose_word purpose_token with
+       | Some _ -> true
+       | None -> false) ->
+      Some
+        (error_at purpose_token.span malformed
+           "the validator purpose line requires exactly SPENDING CONTEXT <name>")
+  | _ -> None
+
+(* Shared tail of both validator header forms: find END VALIDATOR, split the
+   optional pre-lock CONTEXT prefix from the body, and check the context
+   versus parameter laws. [context] is the already-fixed context (the
+   SPENDING CONTEXT line) or None for the pre-lock header form. *)
+let finish_canonical_validator lines validator_token name purpose context
+    parameters body_start =
+  let filename = filename_of_lines (Array.to_list lines) in
+  let rec find_end cursor =
+    if cursor >= Array.length lines then None
+    else if is_end_validator (line_tokens lines.(cursor)) then Some cursor
+    else find_end (cursor + 1)
+  in
+  match find_end body_start with
+  | None ->
+      error_at (eof_span filename (Array.to_list lines)) malformed
+        "VALIDATOR requires END VALIDATOR"
+  | Some end_index ->
+      let body_lines = Array.sub lines body_start (end_index - body_start) in
+      (match parse_context_prefix body_lines 0 with
+       | Error error -> Error error
+       | Ok (items_start, prefix_context) ->
+           (match (prefix_context, context) with
+            | Some duplicate, Some _ ->
+                error_at duplicate.span malformed
+                  "duplicate CONTEXT declaration; the validator already names \
+                   its context"
+            | _ ->
+                let context =
+                  match prefix_context with
+                  | Some name -> Some name
+                  | None -> context
+                in
+                (match context with
+                 | Some name when parameters <> [] ->
+                     error_at name.span malformed
+                       "CONTEXT and PARAMETER are mutually exclusive in a validator"
+                 | _ ->
+                     (match
+                        reject_parameter_with_context filename body_lines
+                          items_start context
+                      with
+                      | Error error -> Error error
+                      | Ok () ->
+                          let items_lines =
+                            Array.sub body_lines items_start
+                              (Array.length body_lines - items_start)
+                          in
+                          (match parse_block items_lines 0 Stop_none with
+                           | Error error -> Error error
+                           | Ok (items, body_index) ->
+                               if body_index <> Array.length items_lines then
+                                 error_at
+                                   (first_token_span
+                                      (line_tokens items_lines.(body_index)))
+                                   malformed
+                                   "unexpected validator body source"
+                               else
+                                 let end_tokens =
+                                   line_tokens lines.(end_index)
+                                 in
+                                 let end_token =
+                                   match last_token end_tokens with
+                                   | Some token -> token
+                                   | None -> validator_token
+                                 in
+                                 Ok
+                                   ( { Syntax_ast.name;
+                                       purpose;
+                                       parameters;
+                                       context;
+                                       items;
+                                       span =
+                                         span_of_tokens validator_token end_token;
+                                     },
+                                     end_index + 1 ))))))
+
 let parse_canonical_validator lines index =
   let filename = filename_of_lines (Array.to_list lines) in
  let header = lines.(index) in
+ let rec parameters cursor reversed =
+   if cursor >= Array.length lines then
+     error_at (eof_span filename (Array.to_list lines)) malformed
+       "VALIDATOR requires END VALIDATOR"
+   else
+     let candidate = lines.(cursor) in
+     match line_tokens candidate with
+     | parameter_token :: _ when
+         is_keyword Syntax.Parameter parameter_token ->
+         (match parse_parameter_line candidate with
+          | Error error -> Error error
+          | Ok parameter ->
+              parameters (cursor + 1) (parameter :: reversed))
+     | _ -> Ok (cursor, List.rev reversed)
+ in
  match line_tokens header with
  | validator_token :: name_token :: purpose_token :: []
    when is_keyword Syntax.Validator validator_token ->
-     (match identifier_of_token name_token with
-      | Error error -> Error error
-      | Ok name ->
-          (match purpose_of_token purpose_token with
-           | Error error -> Error error
-           | Ok purpose ->
-             let rec parameters cursor reversed =
-               if cursor >= Array.length lines then
-                 error_at (eof_span filename (Array.to_list lines)) malformed
-                   "VALIDATOR requires END VALIDATOR"
-               else
-                 let candidate = lines.(cursor) in
-                 match line_tokens candidate with
-                 | parameter_token :: _ when
-                     is_keyword Syntax.Parameter parameter_token ->
-                     (match parse_parameter_line candidate with
-                      | Error error -> Error error
-                      | Ok parameter ->
-                          parameters (cursor + 1) (parameter :: reversed))
-                 | _ -> Ok (cursor, List.rev reversed)
-             in
-             (match parameters (index + 1) [] with
+     (match identifier_of_token name_token, purpose_of_token purpose_token with
+      | Error error, _ | _, Error error -> Error error
+      | Ok name, Ok purpose ->
+          (match parameters (index + 1) [] with
            | Error error -> Error error
            | Ok (body_start, parameters) ->
-               let rec find_end cursor =
-                 if cursor >= Array.length lines then None
-                 else if is_end_validator (line_tokens lines.(cursor)) then
-                   Some cursor
-                 else find_end (cursor + 1)
-               in
-               (match find_end body_start with
-                | None ->
-                    error_at
-                      (eof_span filename (Array.to_list lines)) malformed
-                      "VALIDATOR requires END VALIDATOR"
-                | Some end_index ->
-                    let body_lines =
-                      Array.sub lines body_start (end_index - body_start)
-                    in
-                    (match parse_context_prefix body_lines 0 with
-                     | Error error -> Error error
-                     | Ok (items_start, context) ->
-                         (match context with
-                          | Some name when parameters <> [] ->
-                              error_at name.span malformed
-                                "CONTEXT and PARAMETER are mutually exclusive in a validator"
-                          | _ ->
-                              (match
-                                 reject_parameter_with_context filename body_lines
-                                   items_start context with
-                               | Error error -> Error error
-                               | Ok () ->
-                                   let items_lines =
-                                  Array.sub body_lines items_start
-                                    (Array.length body_lines - items_start)
-                                in
-                                (match parse_block items_lines 0 Stop_none with
-                                 | Error error -> Error error
-                                 | Ok (items, body_index) ->
-                                     if body_index <> Array.length items_lines then
-                                       error_at
-                                         (first_token_span
-                                            (line_tokens items_lines.(body_index)))
-                                         malformed "unexpected validator body source"
-                                     else
-                                       let end_tokens = line_tokens lines.(end_index) in
-                                       let end_token =
-                                         match last_token end_tokens with
-                                         | Some token -> token
-                                         | None -> validator_token
-                                       in
-                                       Ok
-                                         ( {
-                                             Syntax_ast.name;
-                                             purpose;
-                                             parameters;
-                                             context;
-                                             items;
-                                             span =
-                                               span_of_tokens validator_token end_token;
-                                           },
-                                           end_index + 1 )))))))))
+               finish_canonical_validator lines validator_token name purpose
+                 None parameters body_start))
+ (* Route landing 2026-10-03 lane QR-A: the locked fixture's two-token header
+     — `VALIDATOR Claim` — takes its purpose from the following
+     `SPENDING CONTEXT Ctx` line. Parameters may still follow the purpose
+     line (they then hit the CONTEXT/PARAMETER mutual-exclusion law in the
+     shared tail, exactly like the pre-lock form). *)
+ | validator_token :: name_token :: []
+   when is_keyword Syntax.Validator validator_token -> (
+     match identifier_of_token name_token with
+     | Error error -> Error error
+     | Ok name ->
+         if index + 1 >= Array.length lines then
+           error_at (eof_span filename (Array.to_list lines)) malformed
+             "VALIDATOR requires a purpose (VALIDATOR <name> <PURPOSE>, or a \
+              following SPENDING CONTEXT <name> line)"
+         else
+           let purpose_line = lines.(index + 1) in
+           (match parse_purpose_context_line purpose_line with
+            | None ->
+                error_at
+                  (first_token_span_with filename (Array.to_list lines)
+                     (line_tokens purpose_line))
+                  malformed
+                  "VALIDATOR requires a purpose (VALIDATOR <name> <PURPOSE>, \
+                   or a following SPENDING CONTEXT <name> line)"
+            | Some (Error error) -> Error error
+            | Some (Ok (purpose, context_name)) ->
+                (match parameters (index + 2) [] with
+                 | Error error -> Error error
+                 | Ok (body_start, parameters) ->
+                     finish_canonical_validator lines validator_token name
+                       purpose (Some context_name) parameters body_start)))
  | token :: _ ->
      error_at token.span malformed
        "VALIDATOR requires a name and purpose"
@@ -1340,11 +1489,42 @@ let parse_canonical_validator lines index =
      error_at (eof_span filename [ header ]) malformed
        "VALIDATOR requires a name and purpose"
 
+(* Route landing 2026-10-03 lane QR-A: `USES <module>` — one module per line
+   (ABA-03), collected between TARGET and the validators. USES is a soft
+   keyword: any other USES-prefixed line keeps its pre-lock rejection, and a
+   line of exactly `USES <identifier>` is the only accepted shape. *)
+let is_uses_head (token : Syntax.token) =
+  match token.kind with
+  | Syntax.Identifier spelling ->
+      String.equal (String.uppercase_ascii spelling) "USES"
+  | _ -> false
+
+let parse_uses_line (line : Syntax.logical_line) :
+    (Syntax_ast.identifier, error) result =
+  match line_tokens line with
+  | uses_token :: [ module_token ] when is_uses_head uses_token ->
+      (match module_token.kind with
+       | Syntax.Identifier module_name ->
+           Ok
+             ({ Syntax_ast.spelling = module_name; span = module_token.span }
+              : identifier)
+       | _ ->
+           error_at module_token.span malformed "USES requires a module name")
+  | uses_token :: _ when is_uses_head uses_token ->
+      error_at uses_token.span malformed
+        "USES takes exactly one module name"
+  | token :: _ ->
+      error_at token.span malformed "expected USES, TYPE, VALIDATOR, or END CONTRACT"
+  | [] ->
+      error_at
+        (eof_span (filename_of_lines [ line ]) [ line ])
+        malformed "expected USES, TYPE, VALIDATOR, or END CONTRACT"
+
 let parse_canonical_contract lines header_token name =
   let filename = filename_of_lines (Array.to_list lines) in
  let array = lines in
  let parse_after_target target =
-   let rec declarations cursor reversed =
+   let rec declarations cursor reversed_uses reversed_types =
      if cursor >= Array.length array then
        error_at (eof_span filename (Array.to_list array)) malformed
          "CONTRACT requires VALIDATOR and END CONTRACT"
@@ -1355,9 +1535,16 @@ let parse_canonical_contract lines header_token name =
            (match Syntax_type_parser.parse array cursor with
             | Error error -> Error error
             | Ok (declaration, next) ->
-                declarations next (declaration :: reversed))
-       | _ -> functions cursor [] (List.rev reversed)
-   and functions cursor reversed type_declarations =
+                declarations next reversed_uses (declaration :: reversed_types))
+       | Some token when is_uses_head token ->
+           (match parse_uses_line array.(cursor) with
+            | Error error -> Error error
+            | Ok module_name ->
+                declarations (cursor + 1) (module_name :: reversed_uses)
+                  reversed_types)
+       | _ -> functions cursor [] (List.rev reversed_types)
+                (List.rev reversed_uses)
+   and functions cursor reversed type_declarations uses =
      if cursor >= Array.length array then
        error_at (eof_span filename (Array.to_list array)) malformed
          "CONTRACT requires VALIDATOR and END CONTRACT"
@@ -1372,9 +1559,9 @@ let parse_canonical_contract lines header_token name =
             | Error error -> Error error
             | Ok (function_declaration, next) ->
                 functions next (function_declaration :: reversed)
-                  type_declarations)
-       | _ -> validators cursor [] type_declarations (List.rev reversed)
-   and validators cursor reversed type_declarations functions =
+                  type_declarations uses)
+       | _ -> validators cursor [] type_declarations (List.rev reversed) uses
+   and validators cursor reversed type_declarations functions uses =
      if cursor >= Array.length array then
        error_at (eof_span filename (Array.to_list array)) malformed
          "CONTRACT requires END CONTRACT"
@@ -1390,7 +1577,9 @@ let parse_canonical_contract lines header_token name =
              | Some token -> token
              | None -> header_token
            in
-           Ok (List.rev reversed, type_declarations, functions, cursor, end_token)
+           Ok
+             ( List.rev reversed, type_declarations, functions, uses, cursor,
+               end_token )
        else
          match first_token current with
          | Some token when is_keyword Syntax.Validator token ->
@@ -1398,7 +1587,7 @@ let parse_canonical_contract lines header_token name =
               | Error error -> Error error
               | Ok (validator, next) ->
                   validators next (validator :: reversed) type_declarations
-                    functions)
+                    functions uses)
          | Some token ->
              error_at token.span malformed
                "expected VALIDATOR or END CONTRACT"
@@ -1406,9 +1595,10 @@ let parse_canonical_contract lines header_token name =
              error_at (eof_span filename [ array.(cursor) ]) malformed
                "expected VALIDATOR or END CONTRACT"
    in
-   match declarations 2 [] with
+   match declarations 2 [] [] with
    | Error error -> Error error
-   | Ok (validators, type_declarations, functions, end_index, end_token) ->
+   | Ok (validators, type_declarations, functions, uses, end_index, end_token)
+     ->
        if end_index <> Array.length array - 1 then
          error_at
            (first_token_span_with filename (Array.to_list array)
@@ -1422,7 +1612,8 @@ let parse_canonical_contract lines header_token name =
          Ok
            { envelope; items = [];
              span = { start = header_token.span.start; stop = end_token.span.stop };
-             target = Some target; type_declarations; functions; validators }
+             target = Some target; uses; type_declarations; functions;
+             validators }
  in
  if Array.length array < 2 then
    error_at (eof_span filename (Array.to_list array)) malformed
@@ -1489,8 +1680,8 @@ let parse_lines ~filename lines =
                       { envelope; items;
                         span =
                           { start = envelope_token.span.start; stop = last.stop };
-                        target = None; type_declarations = []; functions = [];
-                        validators = [] }
+                        target = None; uses = []; type_declarations = [];
+                        functions = []; validators = [] }
                     in
                     (match Syntax_validation.validate program with
                      | Error error -> Error error

@@ -163,6 +163,11 @@ let rec item_lines level (item : item) =
           (match declaration.node with
            | Dim (name, type_name) ->
                "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
+           | Dim_init (name, type_name, value) ->
+               (* Route landing 2026-10-03 lane QR-A: the locked typed-local
+                   spelling renders round-trippable. *)
+               "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
+               ^ " = " ^ expression value
            | Let (name, value) ->
                "LET " ^ name.spelling ^ " = " ^ expression value
            | Const (name, value) ->
@@ -300,6 +305,9 @@ let format program =
       in
       String.concat "\n"
         (([ "CONTRACT " ^ program.envelope.name.spelling; "TARGET " ^ target ]
+          @ List.map
+              (fun (module_name : identifier) -> "USES " ^ module_name.spelling)
+              program.uses
           @ List.concat_map (type_declaration_lines 0)
               program.type_declarations
           @ List.concat_map (function_lines 0) program.functions
