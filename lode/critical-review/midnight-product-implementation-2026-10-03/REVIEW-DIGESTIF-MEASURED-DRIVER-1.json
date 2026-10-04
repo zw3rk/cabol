@@ -1,0 +1,419 @@
+{
+  "format": "cabol-midnight-independent-measured-driver-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "writtenAtUtc": "2026-10-04T07:49:08.497726+00:00",
+  "task": "H-digestif-provider-candidate-measured-driver-static",
+  "verdict": "ACCEPT",
+  "verdictScope": "Accept the exact source-free measured driver for bounded PUBLIC observation capture after the separately qualified candidate warmup and separate controller release. This is static acceptance only. No measured execution, output equality, settled comparison, speed claim, final-source gate or product readiness is established.",
+  "reviewer": {
+    "agent": "/root/review_digestif_measured_driver",
+    "freshContext": true,
+    "independentOfSourceAndDriverAuthors": true,
+    "requestedModel": "gpt-6-astra",
+    "requestedReasoning": "xhigh",
+    "backendAttestation": "unavailable; requested dispatch is recorded without asserting independently verified provider identity",
+    "nestedAgents": 0,
+    "fallbacks": 0
+  },
+  "scope": {
+    "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "reviewedControllerHead": "d968262a5bbec144190db4df5cf1a66c1fdd030e",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-MEASURED-DRIVER-1.json"
+    ],
+    "instructions": "Read tracked AGENTS.md symlink target CLAUDE.md and relevant committed workflow/review material. The tracked repository inventory contains no CONTEXT.md or deeper AGENTS.md along the report path. User-supplied global instructions also apply.",
+    "method": "Static text and in-memory AST inspection of the two explicitly named PUBLIC drivers; committed review and baseline JSON/log evidence. No driver, imported helper or project code was executed.",
+    "exclusions": [
+      "No build, test, benchmark, baseline rerun or other gate",
+      "No active-process logs, candidate warmup output, private content, cache, core, ambient configuration or unrelated untracked files read",
+      "No source/test/Make edits, original-checkout operations, process signal, nested agent, fallback or push"
+    ],
+    "warmupStateAtDispatch": "Not executed; sole author may monitor host load and run only under its separate existing warmup authorization. This reviewer did not inspect any subsequent warmup process or evidence.",
+    "measuredReleaseState": "NOT_RELEASED; this report is not an execution grant"
+  },
+  "pins": {
+    "canonicalFixtureHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "candidateSourceHead": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "candidateBinaryBuildHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+    "candidateEvidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+    "actualProviderAndWarmupReview": "72038faa7",
+    "candidateCompiler": {
+      "bytes": 17207272,
+      "sha256": "9993a6af8199ca850f37d8fbdd0da6316694effdb35b3d2bc9870e54b10f03d8"
+    },
+    "fixtureSha256": "e52d28f26e13fe78f37bf2132bcf0a1bba4c68adac9148879e68568fece6471a",
+    "measuredDriver": {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/measured-driver.py",
+      "bytes": 10266,
+      "sha256": "c20d5ce1ac59939290170a207e0b63bb4ddc46069046a7544ea0dd549aeeabb6"
+    },
+    "acceptedWarmupDriver": {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/warmup-driver.py",
+      "bytes": 8779,
+      "sha256": "b3f09d63acb60158b4e3c6b952d80e8a5fa11f8491690974d9429eb8fe0049ef"
+    },
+    "committedBaselineMeasured": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-baseline-measured.json",
+      "bytes": 30203,
+      "sha256": "e8b8ee7566fe4494ecf17336b24fa41299f2acc948e1af5c80c1ecdaee960c6c"
+    }
+  },
+  "blockingFindings": [],
+  "staticFindings": [
+    {
+      "area": "Accepted runner preservation",
+      "finding": "Both drivers parse as Python source without execution. Their sha and run function ASTs are identical. The measured delta adds the parked-warmup prerequisites and changes the admission/run/record role from warmup to measured; no timeout, environment, process ownership, cleanup or timing parser change is present."
+    },
+    {
+      "area": "Canonical input and provider",
+      "finding": "Pins canonical cwd/fixture HEAD66, the fixture SHA256, candidate source603a, build241bbc, evidence0128 and the exact 17207272-byte compiler. Tracked cleanliness and candidate source/test/scripts/build-input preservation are checked. The compiler hash is checked before launch and after parsing. Prior actual guard/link acceptance is carried only from review72038; this review does not requalify it."
+    },
+    {
+      "area": "Preserved baseline and warmup",
+      "finding": "Requires the exact eleven-entry pre-run directory inventory, leaving the full original baseline evidence and baseline-artifacts in place. Verifies 33 baseline artifacts by relative path, byte count and SHA256. Requires candidate-warmup role, ineligible comparison flag, expected exit1, source/evidence/compiler pins, 220 timing rows and 33 artifacts. Independently probes prior baseline and candidate warmup groups without signaling, rejects symlinks in both parked trees, and requires all parked warmup artifacts to equal both recorded inventories. Recorded stdout and stripped-stderr hashes must equal baseline. The driver performs no rename; parking candidate warmup output remains separately authorized controller/author work."
+    },
+    {
+      "area": "Admission and public environment",
+      "finding": "Uses only the named public compiler environment variables, sequential OUnit setting and constrained Nix role markers. Rechecks five-minute load below40 after verifying and hashing both parked artifact sets, immediately before the run creates exclusive mode0600 stdout/stderr and launches its child. Controller serialization remains required; the driver is not a host-wide scheduler lock."
+    },
+    {
+      "area": "Bounds and cleanup",
+      "finding": "Launches /bin/bash -p with the pinned public wrapper, timeout900, kill-after30, phase timing enabled and a940-second monotonic controller watchdog. The new session supplies the owned PID/PGID. The accepted termination guard and stop_owned_process helper run before terminal reporting. A second killpg-zero check must report the child group absent. Any controller exception, missing process, unexpected child exit or failed absence stops before output parsing and records incomplete-terminal.json. No unrelated process is signaled by the explicit prior-group probes."
+    },
+    {
+      "area": "Observation semantics",
+      "finding": "After terminal metadata, accepts only known timing labels with exact six-decimal syntax and finite nonnegative values, retains repeated rows in order, rejects malformed timing-prefix records and output symlinks, and records artifact sizes/hashes plus stdout and non-timing stderr hashes. Expected legacy child exit1 is recorded as completed-failclosed; .ok means a timed body returned. Neither denotes trust, proof, deployment or all21 success."
+    },
+    {
+      "area": "Qualification boundary",
+      "finding": "The driver is an observation recorder. It unconditionally writes comparisonEligible=true after its normal expected-exit path; it does not require the newly measured220 rows/33 artifacts or compare measured hashes with baseline before doing so. That flag identifies the intended measured role only. The mandatory independent checks below must pass before treating any result as a qualified settled comparison. The warmup prerequisite likewise compares recorded output hashes; it does not reparse the parked warmup raw logs. Controller qualification of those stopped raw records remains required."
+    }
+  ],
+  "baselineEvidenceVerified": {
+    "basis": "Committed PUBLIC original settled evidence at reviewed controller HEAD; no physical artifacts or original compiler were read or rerun.",
+    "format": "cabol-midnight-legacy-phase-measurement",
+    "version": 1,
+    "benchmarkRole": "baseline-measured",
+    "comparisonEligible": true,
+    "status": "completed-failclosed",
+    "compilerSha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+    "exitCode": 1,
+    "timingRows": 220,
+    "artifactCount": 33,
+    "artifactBytes": 783017571,
+    "stdoutSha256": "03e20b6112f215c6c469eb423b86c619216f4965fc32bf68c97f3019d699e1e3",
+    "stderrWithoutTimingsSha256": "ba15b1771e4d98150d555ba909f7f442423582f15795ae825631cb48929879b1",
+    "artifactInventoryCanonicalJsonSha256": "59fd706127db14c4b94dbbc2a7a22a24910a0bd90b60818c5bbfe58a42509862",
+    "orderedTimingLabelStatusJsonSha256": "b8b5ee180e03de44bc3110aae2c63fd6d9b701692b6827cd80b1ecac74e272ec",
+    "canonicalHashEncoding": "UTF-8 json.dumps(value,separators=(comma,colon)); inventory also uses sort_keys=True; ordered timing value is [[label,status],...] with original row order.",
+    "timingLabelStatusCounts": [
+      {
+        "label": "abi",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "count": 119
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "count": 12
+      },
+      {
+        "label": "boundary",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "compact",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "comparison",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "comparison-write",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "compile",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "compile-ir",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "digest-binding",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "draft",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "emitter",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "emitter-map",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "encoder-input",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "exec-ir",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "count": 22
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "count": 22
+      },
+      {
+        "label": "final-writes",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "frontend-validation",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "initial-writes",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "legacy-summary",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "lower",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "manifest",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "manifest-writes",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "official-text",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "package",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "package-assemble",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "package-assets",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "package-exec-sha256",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "package-executor-sha256",
+        "status": "ok",
+        "count": 2
+      },
+      {
+        "label": "package-index-sha256",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "package-index-write",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "package-metadata-write",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "package-prepare",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "plan",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "proof-index",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "proof-lifecycle",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "proof-preflight",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "proof-replay",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "raw-artifact",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "raw-encoder",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "raw-preview",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "raw-text",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "serializer-promotion",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "serializer-validation",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "sidecars",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "toolchain",
+        "status": "ok",
+        "count": 1
+      },
+      {
+        "label": "wire-program",
+        "status": "ok",
+        "count": 1
+      }
+    ],
+    "rawCommittedStdoutHashMatchesRecord": true,
+    "rawCommittedStderrStrippedHashMatchesRecord": true,
+    "rawCommittedTimingRowsExactlyMatchRecord": true,
+    "malformedTimingPrefixRows": 0
+  },
+  "mandatoryReleaseChecks": [
+    "Controller records this static-review commit and a separate explicit release for the exact measured-driver hash. An ACCEPT does not release the measurement.",
+    "First qualify the separately authorized candidate warmup from terminal metadata and stopped raw evidence: exact source/build/evidence/canonical pins, enabled=true, candidate-warmup role, comparisonEligible=false, expected exit1, no controller failure, both absence fields true, an independent fresh check that its exact recorded group is absent, valid220 timing rows, exact ordered baseline label/status sequence, and exact33-artifact/stdout/stripped-stderr equality with committed baseline.",
+    "Bind the local baseline-measured JSON to the committed baseline identity in this report. Preserve the baseline evidence and all33 baseline artifacts. Park the qualified candidate warmup canonical-output at candidate-warmup-artifacts only under the separate rename authorization; retain its raw logs and JSON.",
+    "Reverify the exact measured driver pin, candidate compiler pin and frozen source/build/evidence identities. Serialize the new run against other heavyweight gates and use fresh five-minute load below40; no new measurement is authorized by this report."
+  ],
+  "mandatoryPostTerminalChecks": [
+    {
+      "step": 1,
+      "check": "Before parsing or hashing the newly measured outputs, obtain its recorded terminal-before-parse metadata. Require run=candidate-measured, sourceHead603a, controllerFailure=null, child exitCode=1, a positive ownedPid, matching recorded ownedGroup from the started event, ownedGroupAbsent=true and independentGroupAbsent=true. Independently verify that exact group absent with killpg(pid,0) raising ProcessLookupError; send no signal. Require driver exit0, a final measurement event and an intact candidate-measured.json. Missing or incomplete evidence is not qualified."
+    },
+    {
+      "step": 2,
+      "check": "Require format=cabol-midnight-legacy-phase-measurement, version=1, benchmarkRole=candidate-measured, comparisonEligible=true, status=completed-failclosed, sourceHead603a, binaryBuildHead241bbc, candidateEvidenceHead0128, canonicalFixtureHead66, exact candidate compiler SHA256 and exact fixture SHA256 listed in pins. Require run.name=candidate-measured, enabled=true, exitCode=1, matching ownedPid/absence fields and valid UTC metadata. Recheck immutable source and compiler identities after terminal; preserve all role distinctions."
+    },
+    {
+      "step": 3,
+      "check": "Require argv exactly equal to the committed baseline argv except element8, which must be the pinned candidate compiler path. This retains /bin/bash -p, the same public wrapper, timeout900/kill-after30, timing enablement, compile --midnight-summary-json, identical canonical absolute output and fixture paths. Confirm the actual cwd was the pinned qualified-integration tree. Require the final fresh admission load below40 and no overlapping heavyweight campaign gate."
+    },
+    {
+      "step": 4,
+      "check": "Reparse stopped candidate stderr with the exact reviewed timing grammar. Require no malformed timing-prefix rows; exactly220 finite nonnegative rows; every ordered [label,status] equal to the committed baseline ordered sequence, all48 distinct labels carrying ok status with the exact counts in baselineEvidenceVerified. Require parsed rows, including seconds, exactly equal to candidate JSON timingRows. Preserve repeated labels; timing values themselves are expected to vary."
+    },
+    {
+      "step": 5,
+      "check": "Inventory the measured canonical-output only after group absence. Reject symlinks and unexpected entries. Require exactly33 regular files and exact relative-path/byte-count/SHA256 map equality across actual measured files, measured JSON, qualified candidate warmup and committed baseline. The baseline inventory totals783017571 bytes and has the canonical JSON hash recorded above. Retain all evidence on any mismatch; do not rewrite fixtures or tests to manufacture equality."
+    },
+    {
+      "step": 6,
+      "check": "Hash stopped measured stdout and recompute stopped stderr with only valid timing rows removed. Require equality with the candidate record and the exact baseline hashes in this report: stdout03e20b6112f215c6c469eb423b86c619216f4965fc32bf68c97f3019d699e1e3; non-timing stderrba15b1771e4d98150d555ba909f7f442423582f15795ae825631cb48929879b1. Require the qualified warmup hashes also equal. Do not discard or normalize any other output."
+    },
+    {
+      "step": 7,
+      "check": "Require finite positive wallSeconds, terminal.seconds == run.wallSeconds, successful completion within the admitted command/controller budgets without timeout/controller failure, and consistent admission/end load metadata. startedUtc is the preflight timestamp; fiveMinuteLoadAtStart is the final pre-run sample. Do not substitute timestamp subtraction, artifact hashing time or warmup time for the recorded monotonic command wallSeconds."
+    },
+    {
+      "step": 8,
+      "check": "Only after all identity, cleanup, count and equality checks pass may an independent evidence review compare this settled candidate with the existing settled original baseline. Compare identical per-label scopes, preserve repeated events and inclusive/nested semantics, and do not sum all phase labels as disjoint work. Keep warmups outside the comparison. One matched local observation does not establish general CPU, allocation, root cause, proof, deployment, final composition, all21/900 or product-completion claims."
+    }
+  ],
+  "checksPerformed": [
+    {
+      "command": "git status --short; git rev-parse HEAD; git ls-files for AGENTS.md/CONTEXT.md and explicitly relevant dossier paths",
+      "outcome": "Controller started clean at d968262a; tracked AGENTS.md resolves to CLAUDE.md; no tracked CONTEXT.md or deeper applicable agent file."
+    },
+    {
+      "command": "Static hashlib.sha256, difflib.unified_diff and ast.parse over the two explicitly named PUBLIC drivers; no imports/execution of either driver",
+      "outcome": "Both supplied byte counts and SHA256 pins match; Python syntax parses; sha/run function ASTs identical."
+    },
+    {
+      "command": "git show pinned review72038 and committed baseline measured JSON/stdout/stderr; in-memory exact timing and hash verification",
+      "outcome": "Committed baseline has220 timing rows,33 artifact metadata entries, exact raw-output hash agreement and raw timing-row equality; no malformed timing prefix."
+    }
+  ],
+  "smallestNextAction": "Controller qualifies the stopped authorized warmup, preserves and parks its artifacts, then decides a separate release for this exact measured driver. No new physical measurement or baseline rerun was performed by this reviewer.",
+  "notQualified": [
+    "Candidate warmup or measured actual results",
+    "Measured artifact/output equivalence or settled speed comparison",
+    "Final source/native/offline/SDK/replay gates or all21/900",
+    "Private state, proof, live transaction, deployment, readiness or full workflow completion",
+    "Permission to execute, change source, push or update the original checkout"
+  ]
+}
