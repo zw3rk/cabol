@@ -511,3 +511,8 @@
   contracts/ctf_08_lending_missing_borrower_payment_defect.cabol
   contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol
   contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol))
+
+(test
+ (name test_qr_route_landing)
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2 str)
+ (modules test_qr_route_landing))

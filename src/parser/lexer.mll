@@ -140,8 +140,21 @@ rule raw_token = parse
      is gone: [line_has_token] is false here exactly when the ['*'] is
      the first non-whitespace character on the line, and only then is
      it a comment. A ['*'] after any token on the same line is ALWAYS
-     [MULTIPLY], at any column — including a would-be trailing
-     comment, which CABOL does not have (use a full-line comment). *)
+     [MULTIPLY], at any column — EXCEPT the locked two-character
+     inline-comment digraph ['*>'], which the route-landing lane
+     (2026-10-03) added below per CBL-23/LOCK: a bare ['*'] followed
+     by anything other than ['>'] is still MULTIPLY. *)
+
+  (* QR route landing 2026-10-03: the locked-surface inline comment
+     tail `*>` (CBL-23; LOCK:12-13 `03 FILLER USAGE DATA. *> inputs`;
+     used by every corpus artifact). COBOL's standard indicator: `*>`
+     comments out the rest of the line. Matched BEFORE the bare ['*']
+     rule so only the two-character digraph is a comment — a bare
+     ['*'] after tokens stays MULTIPLY (DEF-C-10, M-C's CBL-31 row),
+     and existing programs never lexed `*>` as anything (a ['*']
+     followed immediately by ['>'] was MULTIPLY then an invalid ['>']
+     token, i.e. a rejection — so this only adds accepted surface). *)
+  | "*>"     { comment lexbuf }
   | '*' {
       if !line_has_token then MULTIPLY else comment lexbuf
     }

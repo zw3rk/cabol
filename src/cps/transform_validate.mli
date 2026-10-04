@@ -57,6 +57,18 @@ val transform_validate :
 val validate_time_at_or_before_fence :
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term
+
+(** [validate_time_at_or_after_fence ctx bound_op] — lowering of the
+    inclusive lower-bound fence [VALIDATE TIME-RANGE ... IS AT OR
+    AFTER <operand>] (desugared by the parser to the
+    [validate-time-at-or-after] CALL-registry primitive, QR route
+    landing 2026-10-03). Accepts iff the tx validity range's effective
+    inclusive lower endpoint is >= [bound_op]; a non-finite
+    (NegInf / PosInf) lower bound fails closed via [TError] at the
+    statement location. *)
+val validate_time_at_or_after_fence :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cps_ast.term
 val lift_identifier_to_data :
   Transform_context.context ->
   Cabol_common.Ast.identifier ->

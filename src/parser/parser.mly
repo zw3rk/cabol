@@ -49,6 +49,16 @@ let opt_value = function
       [x MOD 0] fails the script at runtime (modInteger divisor 0),
       so the program is refused at parse time — the word-form sibling
       of the validator's STMT002 literal-zero lint for [/]
+    - PARSE-041  QR route landing 2026-10-03: integer-spelled data
+      levels (02..06) desugar to the nearest deeper token level; where
+      that desugar would change the COBOL nesting the source integers
+      express (e.g. a level-04 group with a level-05 child — mapped
+      15 can no longer parent the token Level05=5), the entry is
+      refused rather than accepted with a silently mis-nested tree
+    - PARSE-042  QR route landing 2026-10-03: a data-entry level
+      number outside the locked-surface supported set {02..06}; the
+      [level_number] ADT has no faithful carrier for deeper integer
+      spellings, so they stay rejected, now with a located code
     Diagnostics that already carried an established CABOL-* code keep it:
     CABOL-TARGET-MISSING, CABOL-TARGET-UNSUPPORTED, CABOL-TARGET-UNKNOWN,
     CABOL-DISCLOSURE-DIRECTION.
@@ -120,13 +130,204 @@ let reject_zk_occurs name storage_kind count startpos endpos =
         ledger-storage tables have no backend lowering. Remove the OCCURS \
         clause or expand the table into scalar items."
        name count storage_kind)
+
+(* QR gap-closure 2026-10-03 (route landing, WO-QR-cabol): the locked
+   surface spells data-entry levels as bare integers (02/03/04 in the
+   locked fixture, up to 06 in deeper corpus artifacts). The shared
+   [level_number] ADT (src/common, outside this lane's ACL) has no
+   Level02..Level06 constructors, so integer-spelled levels desugar to
+   the nearest token level that preserves their parent relation where
+   possible (2→Level05, 3→Level10, 4→Level15; 5→Level05 and 6→Level10
+   for the few artifacts that indent them past col 19), and the
+   desugar is GUARDED: within each record/section the COBOL nesting
+   computed from the source integers must equal the nesting the
+   hierarchy builder will compute from the mapped ADT levels. Where
+   the two disagree (e.g. a level-04 group with a level-05 child:
+   mapped 15 can no longer parent the token Level05=5), the entry is
+   refused with a located PARSE-041 instead of being accepted with a
+   silently mis-nested parse tree.
+
+   The source integers ride a parse-global table keyed by the physical
+   [data_description] record. Grammar actions run under
+   [Parse.parse_mutex] (the same M7 discipline as the lexer globals),
+   so no extra locking is needed; entries never outlive one parse, so
+   stale keys are unreachable garbage, not state leaks. *)
+let qr_source_levels : (data_description, int) Hashtbl.t = Hashtbl.create 64
+
+(* Record an entry's source integer level (the entry productions call
+   this right after building the description; token-spelled levels
+   pass None and stay absent — their ADT value is the source value). *)
+let qr_note_source_level src desc =
+  match src with Some n -> Hashtbl.replace qr_source_levels desc n | None -> ()
+
+(* Integer-spelled entry levels (QR route landing): 02..06 only — the
+   locked fixture spells 01..04 and corpus artifacts reach 06; deeper
+   integers have no faithful carrier and stay rejected with PARSE-042.
+   Mapping: 2→Level05, 3→Level10, 4→Level15 (the locked 01-04 family);
+   5→Level05 and 6→Level10 (identity for the two integers that appear
+   past col 19, where the lexer emits them as INTEGER_LITERAL rather
+   than the level tokens). *)
+let qr_int_level_non_01 n startpos endpos =
+  match n with
+  | 2 -> (Level05, Some 2)
+  | 3 -> (Level10, Some 3)
+  | 4 -> (Level15, Some 4)
+  | 5 -> (Level05, Some 5)
+  | 6 -> (Level10, Some 6)
+  | _ ->
+      raise_semantic "PARSE-042" startpos endpos
+        (Printf.sprintf
+           "Data entry level %02d is outside the supported set 02..06: \
+            the level ADT has no faithful carrier for deeper integer \
+            spellings. Use the locked-surface family 01/02/03/04 or the \
+            canonical family 01/05/10/15." n)
+
+let qr_level_to_int = function
+  | Level01 -> 1
+  | Level05 -> 5
+  | Level10 -> 10
+  | Level15 -> 15
+  | Level20 -> 20
+  | Level25 -> 25
+  | Level77 -> 77
+  | Level88 -> 88
+
+(* Synthesize a Lexing position from an AST location so a grammar-rule
+   failure can point at the exact offending entry (Semantic_error
+   carries raw Lexing positions; the reporter derives line from
+   pos_lnum and column from pos_cnum - pos_bol). *)
+let qr_pos_of_loc loc ~at_start =
+  let lnum = if at_start then loc.line_start else loc.line_end in
+  let col = if at_start then loc.col_start else loc.col_end in
+  Lexing.{ pos_fname = loc.filename; pos_lnum = lnum; pos_bol = 0;
+           pos_cnum = col }
+
+(* The locked omission condition binds a record or field name; reject
+   anything richer (arithmetic, calls, subscripts) at its own span. *)
+let qr_operand_name (left : arithmetic_expr node) startpos endpos =
+  match left.node with
+  | AEOperand (OpIdentifier id) -> id
+  | _ ->
+      raise_semantic "PARSE-001" startpos endpos
+        "IS [NOT] OMITTED requires a record or field name on its left \
+         (the datum whose omission is being tested)"
+
+(* QR route landing: the locked qualified time-range subject names
+   the one implicit script context; both spellings are checked —
+   `OF TX-INFO OF SCRIPT-CONTEXT` verbatim, and the shorter corpus
+   spelling `OF TX-INFO` (the context record is implied). *)
+let qr_expect_subject (t, c) startpos endpos =
+  expect_keyword ~startpos ~endpos "TX-INFO" t;
+  expect_keyword ~startpos ~endpos "SCRIPT-CONTEXT" c
+
+(* QR route landing: the strict upper fence `IS BEFORE <operand>`
+   lowers as [ValidateTimeBefore <name>] — same base-name resolution
+   as the strict lower fence (the effective inclusive upper endpoint
+   must be < the bound; ValidateTimeBefore's existing lowering). *)
+let qr_validate_time_before_desugar (bound : operand) startpos endpos =
+  let name =
+    match bound with
+    | OpIdentifier id -> id
+    | OpQualified (field, _) -> field
+    | OpQualifiedMulti (field, _) -> field
+    | _ ->
+        raise_semantic "PARSE-001" startpos endpos
+          "VALIDATE TIME-RANGE ... IS BEFORE requires a datum field,            record field path, or variable name as its bound operand"
+  in
+  ValidateStmt (ValidateTimeBefore name)
+
+(* QR route landing: the strict lower fence `IS AFTER <operand>`
+   lowers as [ValidateTimeAfter <name>] — the operand's base name,
+   resolved hierarchically by the existing lowering (the locked
+   qualified bound `DEADLINE OF VESTING-DATUM` and the canonical bare
+   `DEADLINE` are the same field). Non-name bounds have no carrier in
+   [ValidateTimeAfter of identifier] and are refused located, matching
+   the pre-landing rejection of `IS AFTER <literal>` with a clearer
+   message. *)
+let qr_validate_time_after_desugar (bound : operand) startpos endpos =
+  let name =
+    match bound with
+    | OpIdentifier id -> id
+    | OpQualified (field, _) -> field
+    | OpQualifiedMulti (field, _) -> field
+    | _ ->
+        raise_semantic "PARSE-001" startpos endpos
+          "VALIDATE TIME-RANGE ... IS AFTER requires a datum field, \
+           record field path, or variable name as its deadline operand"
+  in
+  ValidateStmt (ValidateTimeAfter name)
+
+(* PARSE-041: the mapped ADT levels must reproduce the nesting the
+   source integers express. For every flat data description, its
+   COBOL parent is the nearest preceding entry with a strictly
+   smaller level; require the source-parent and the mapped-parent to
+   be the same entry (or both record-root). *)
+let qr_check_level_shape what (entries : data_entry node list) =
+  let flat =
+    List.filter_map
+      (fun (e : data_entry node) ->
+        match e.node with
+        | DataDescription d -> Some (e, d)
+        | ConditionName _ -> None)
+      entries
+  in
+  let level_of which d =
+    match which with
+    | `Source ->
+        (match Hashtbl.find_opt qr_source_levels d with
+         | Some n -> n
+         | None -> qr_level_to_int d.level (* token-spelled level: identity *))
+    | `Mapped -> qr_level_to_int d.level
+  in
+  let parent_of which i =
+    let level_here = level_of which (snd (List.nth flat i)) in
+    let rec go j =
+      if j < 0 then None
+      else if level_of which (snd (List.nth flat j)) < level_here then Some j
+      else go (j - 1)
+    in
+    go (i - 1)
+  in
+  List.iteri
+    (fun i (e, _) ->
+      if parent_of `Source i <> parent_of `Mapped i then
+        let loc = e.loc in
+        raise_semantic "PARSE-041" (qr_pos_of_loc loc ~at_start:true)
+          (qr_pos_of_loc loc ~at_start:false)
+          (Printf.sprintf
+             "Item nesting not representable: the integer level numbers \
+              in %s desugar to the nearest token level, which would \
+              re-nest this entry differently than its source levels \
+              express (e.g. a 04 group's 05 child maps past its \
+              parent). Re-number the record with one consistent level \
+              family (01/02/03/04 or 01/05/10/15) so the nesting is \
+              representable." what))
+    flat
 %}
 
-(* Parser conflicts documentation (audited 2026-06-18):
-   Menhir currently reports 5 shift/reduce conflict states and
-   6 reduce/reduce conflict states (7 shift/reduce conflicts and
-   180 reduce/reduce conflicts total). --explain emits representative
-   conflict blocks for these known ambiguity classes.
+(* Parser conflicts documentation (audited 2026-06-18; re-audited for
+   the QR route-landing lane 2026-10-03, twice — after the locked
+   forms and again after the corpus forms):
+   Menhir currently reports 10 shift/reduce conflict states and
+   8 reduce/reduce conflict states (12 shift/reduce and 220
+   reduce/reduce conflicts total). The 2026-06-18 audit's counts were
+   5 s/r states / 7 s/r conflicts and 6 r/r states / 180 r/r
+   conflicts. The lane's deltas, all exercised by the regression
+   battery (FC00-FC07 x8 unchanged, locked fixture exit 0, 24-case
+   route test suite, 154-row corpus sample with zero base-clean rows
+   regressing):
+   - +5 s/r: OMITTED conditions forking from the comparison branch
+     after IS / IS NOT, and the qualified VALIDATE SIGNATURE /
+     TIME-RANGE tails forking from the bare forms — default shift is
+     the intended reading (the longer locked spelling wins its fork;
+     bare forms keep their reductions on DOT / statement endings).
+   - +2 r/r states / +40 r/r: the IS-prefixed strict comparisons now
+     carry their OR-tail (`IS GREATER THAN OR EQUAL TO`) as an option
+     production; the option's epsilon forks the automaton against the
+     bare-IDENTIFIER condition readings the 2026-06-18 audit already
+     documents (~150 benign r/r there), resolved by the same
+     first-production preference. The bare-condition surface the
+     audit pins still parses (condbool-style tests green).
 
    - Shift/reduce states on NOT inside nested ON SIZE ERROR clauses.
      Shift is correct: NOT binds to the innermost open NOT ON SIZE
@@ -417,17 +618,17 @@ data_division:
 working_storage_section:
   | WORKING_STORAGE SECTION DOT
     entries = list(data_entry)
-    { entries }
+    { qr_check_level_shape "WORKING-STORAGE" entries; entries }
 
 ledger_storage_section:
   | LEDGER_STORAGE SECTION DOT
     entries = list(data_entry)
-    { entries }
+    { qr_check_level_shape "LEDGER-STORAGE" entries; entries }
 
 witness_storage_section:
   | WITNESS_STORAGE SECTION DOT
     entries = list(data_entry)
-    { entries }
+    { qr_check_level_shape "WITNESS-STORAGE" entries; entries }
 
 linkage_section:
   | LINKAGE SECTION DOT
@@ -436,7 +637,7 @@ linkage_section:
 
 
 linkage_record:
-  | LEVEL01 name = record_name DOT
+  | LEVEL01 name = record_name option(record_tag_clause) DOT
     entries = list(data_entry_non_01)
     { let np = $startpos(name) in
       let loc = {
@@ -446,8 +647,9 @@ linkage_record:
         col_start = np.Lexing.pos_cnum - np.Lexing.pos_bol;
         col_end = $endpos.Lexing.pos_cnum - $endpos.Lexing.pos_bol;
       } in
+      qr_check_level_shape name entries;
       (name, loc, entries) }
-  | n = INTEGER_LITERAL name = record_name DOT
+  | n = INTEGER_LITERAL name = record_name option(record_tag_clause) DOT
     entries = list(data_entry_non_01)
     { if n = 1 then
         let np = $startpos(name) in
@@ -458,8 +660,20 @@ linkage_record:
           col_start = np.Lexing.pos_cnum - np.Lexing.pos_bol;
           col_end = $endpos.Lexing.pos_cnum - $endpos.Lexing.pos_bol;
         } in
+        qr_check_level_shape name entries;
         (name, loc, entries)
       else raise_semantic "PARSE-003" $startpos $endpos "Expected 01 level" }
+
+(* QR route landing 2026-10-03: the locked fixture declares its
+   level-01 record with the locked tagged-Data spelling:
+   `01 SCRIPT-CONTEXT USAGE DATA TAG 0.` The tag documents the Script
+   Context Constr position (CBL-09); the record-level clause carries no
+   additional lowering beyond the entry-level clauses below (the V3
+   preamble destructures the fixed purpose shapes), so it is checked
+   for its exact spelling and dropped. *)
+record_tag_clause:
+  | USAGE DATA t = IDENTIFIER _n = INTEGER_LITERAL
+    { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TAG" t }
 
 record_name:
   | id = IDENTIFIER { id }
@@ -469,75 +683,108 @@ data_entry_non_01:
   | desc = data_description_entry_non_01 { desc }
   | cond = condition_name_entry { cond }
 
+(* QR route landing 2026-10-03: the locked surface names the typed
+   validity-range field TIME-RANGE (LOCK:19, CBL-18 — "the verb binds
+   it by name"), but TIME-RANGE is a statement keyword token. Accept
+   the token in data-entry NAME position only, spelled back to the
+   identifier its lowering binds by. *)
+data_entry_name:
+  | id = IDENTIFIER { id }
+  | TIME_RANGE      { "TIME-RANGE" }
+  | TX_INPUT        { "TX-INPUT" }
+
 data_description_entry_non_01:
-  | level = level_number_non_01
-    name = IDENTIFIER
+  | lv = level_number_non_01
+    name = data_entry_name
     zk = zk_storage_clause
     occurs = option(occurs_clause)
     value = option(value_clause)
     DOT
     { let (pic, usage, storage_kind) = zk in
+      let (level, level_src) = lv in
       (match occurs with
-       | Some (n, _) ->
+       | Some (_, Some (n, _)) ->
            reject_zk_occurs name storage_kind n $startpos(occurs) $endpos(occurs)
-       | None -> ());
-      mk_node (DataDescription { level; name; picture = Some pic; usage = Some usage;
-                                 occurs = None; value; redefines = None;
-                                 field_index = None; map_of = None; subordinates = [] })
-              $startpos(name) $endpos }
-  | level = level_number_non_01
-    name = IDENTIFIER
+       | _ -> ());
+      let desc =
+        { level; name; picture = Some pic; usage = Some usage;
+          occurs = None; value; redefines = None;
+          field_index = None; map_of = None; subordinates = [] } in
+      qr_note_source_level level_src desc;
+      mk_node (DataDescription desc) $startpos(name) $endpos }
+  | lv = level_number_non_01
+    name = data_entry_name
     redefines = option(redefines_clause)
     field_index = option(field_index_clause)
     pic = option(pic_clause)
     usage = option(usage_clause)
+    option(tag_and_optional_clause)
     occurs = option(occurs_clause)
     map_of = option(map_of_clause)
     value = option(value_clause)
     DOT
-    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; field_index; map_of; subordinates = [] })
-              $startpos(name) $endpos }
+    { let (level, level_src) = lv in
+      let occurs = (match occurs with
+        | Some (_is_dynamic, occ) -> occ
+        | None -> None) in
+      let desc =
+        { level; name; picture = pic; usage; occurs; value; redefines;
+          field_index; map_of; subordinates = [] } in
+      qr_note_source_level level_src desc;
+      mk_node (DataDescription desc) $startpos(name) $endpos }
 
 level_number_non_01:
-  | LEVEL77 { Level77 }
-  | LEVEL05 { Level05 }  
-  | LEVEL10 { Level10 }
-  | LEVEL15 { Level15 }
-  | LEVEL20 { Level20 }
-  | LEVEL25 { Level25 }
+  | LEVEL77 { (Level77, None) }
+  | LEVEL05 { (Level05, None) }
+  | LEVEL10 { (Level10, None) }
+  | LEVEL15 { (Level15, None) }
+  | LEVEL20 { (Level20, None) }
+  | LEVEL25 { (Level25, None) }
+  | n = INTEGER_LITERAL { qr_int_level_non_01 n $startpos $endpos }
 
 data_entry:
   | desc = data_description_entry { desc }
   | cond = condition_name_entry { cond }
 
 data_description_entry:
-  | level = level_number
-    name = IDENTIFIER
+  | lv = level_number
+    name = data_entry_name
     zk = zk_storage_clause
     occurs = option(occurs_clause)
     value = option(value_clause)
     DOT
     { let (pic, usage, storage_kind) = zk in
+      let (level, level_src) = lv in
       (match occurs with
-       | Some (n, _) ->
+       | Some (_, Some (n, _)) ->
            reject_zk_occurs name storage_kind n $startpos(occurs) $endpos(occurs)
-       | None -> ());
-      mk_node (DataDescription { level; name; picture = Some pic; usage = Some usage;
-                                 occurs = None; value; redefines = None;
-                                 field_index = None; map_of = None; subordinates = [] })
-              $startpos(name) $endpos }
-  | level = level_number
-    name = IDENTIFIER
+       | _ -> ());
+      let desc =
+        { level; name; picture = Some pic; usage = Some usage;
+          occurs = None; value; redefines = None;
+          field_index = None; map_of = None; subordinates = [] } in
+      qr_note_source_level level_src desc;
+      mk_node (DataDescription desc) $startpos(name) $endpos }
+  | lv = level_number
+    name = data_entry_name
     redefines = option(redefines_clause)
     field_index = option(field_index_clause)
     pic = option(pic_clause)
     usage = option(usage_clause)
+    option(tag_and_optional_clause)
     occurs = option(occurs_clause)
     map_of = option(map_of_clause)
     value = option(value_clause)
     DOT
-    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; field_index; map_of; subordinates = [] })
-              $startpos(name) $endpos }
+    { let (level, level_src) = lv in
+      let occurs = (match occurs with
+        | Some (_is_dynamic, occ) -> occ
+        | None -> None) in
+      let desc =
+        { level; name; picture = pic; usage; occurs; value; redefines;
+          field_index; map_of; subordinates = [] } in
+      qr_note_source_level level_src desc;
+      mk_node (DataDescription desc) $startpos(name) $endpos }
 
 map_of_clause:
   | MAP_OF k = map_type TO v = map_type
@@ -594,13 +841,14 @@ condition_name:
   | CONTINUE { "CONTINUE" }
 
 level_number:
-  | LEVEL77 { Level77 }
-  | LEVEL01 { Level01 }
-  | LEVEL05 { Level05 }
-  | LEVEL10 { Level10 }
-  | LEVEL15 { Level15 }
-  | LEVEL20 { Level20 }
-  | LEVEL25 { Level25 }
+  | LEVEL77 { (Level77, None) }
+  | LEVEL01 { (Level01, None) }
+  | LEVEL05 { (Level05, None) }
+  | LEVEL10 { (Level10, None) }
+  | LEVEL15 { (Level15, None) }
+  | LEVEL20 { (Level20, None) }
+  | LEVEL25 { (Level25, None) }
+  | n = INTEGER_LITERAL { qr_int_level_non_01 n $startpos $endpos }
 
 redefines_clause:
   | REDEFINES id = IDENTIFIER { id }
@@ -630,6 +878,7 @@ usage_type:
   | COMP_5 { Comp5 }
   | BINARY { Binary }
   | DATA { Data }
+  | INTEGER { Comp5 }
   | OCTET_VECTOR { OctetVector }
   | COMPUTATIONAL_X { ComputationalX }
   | ZK_FIELD_ELEMENT { ComputationalX }
@@ -653,12 +902,56 @@ usage_type:
       | "BPS" -> Blockchain Bps
       | "STAKE-CREDENTIAL" -> Blockchain StakeCredential
       | "REWARD-ADDRESS" -> Blockchain RewardAddress
+      (* QR route landing 2026-10-03: locked-surface typed USAGEs
+         (CBL-09, LOCK:19-21,36-37,42-43). Each maps to the nearest
+         honest carrier the shared [usage] ADT already has — the ADT
+         itself is outside this lane's ACL:
+           PAYMENT-KEY-HASH -> Blockchain PKH   (same 28-byte key hash)
+           POSIX-TIME       -> Blockchain Timestamp (POSIX ms time)
+           POSIX-TIME-RANGE -> Data (the validity interval is a Data
+                               structure, not a scalar; the VALIDATE
+                               TIME-RANGE verb binds the field by
+                               name, not by this usage)
+           BYTE-STRING      -> OctetVector (raw bytes)
+         INTEGER is the INTEGER token (MAP-OF); it maps to Comp5. *)
+      | "PAYMENT-KEY-HASH" -> Blockchain PKH
+      | "POSIX-TIME-RANGE" -> Data
+      | "POSIX-TIME" -> Blockchain Timestamp
+      | "BYTE-STRING" -> OctetVector
       | _ -> raise_semantic "PARSE-005" $startpos $endpos (Printf.sprintf "Unknown usage type: %s" id)
     }
 
 occurs_clause:
   | OCCURS n = INTEGER_LITERAL TIMES idx = option(indexed_clause)
-    { (n, idx) }
+    { (false, Some (n, idx)) }
+  (* QR route landing 2026-10-03: the locked dynamic occurrence form
+     (LOCK:22, CBL-09) shares this single clause slot with the fixed
+     form — two adjacent option slots would both begin with OCCURS and
+     Menhir's default shift would commit the fixed reading before
+     seeing DYNAMIC. The [occurs] ADT carries a fixed integer bound
+     only, so the dynamic form is checked for its exact spelling and
+     carried as "no fixed bound" — today's unbounded list walks. *)
+  | OCCURS id = IDENTIFIER
+    { expect_keyword ~startpos:$startpos(id) ~endpos:$endpos(id) "DYNAMIC" id;
+      (true, None) }
+
+(* QR route landing 2026-10-03: the locked tagged-Data entry spelling
+   `USAGE DATA TAG 0 OPTIONAL.` (LOCK:40, CBL-09). The Constr tag and
+   the Maybe wrapper document the boundary encoding; the [data_description]
+   ADT has no carrier for either (src/common is outside this lane's
+   ACL), so the clauses are checked for their exact spelling and
+   dropped. A program reading an OPTIONAL datum through the locked
+   omission condition (`IS [NOT] OMITTED`) parses but fails closed at
+   compile time until the locked-surface lowering lane lands. *)
+tag_and_optional_clause:
+  | t = IDENTIFIER _n = INTEGER_LITERAL
+    { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TAG" t }
+  | t = IDENTIFIER _n = INTEGER_LITERAL o = IDENTIFIER
+    { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TAG" t;
+      expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OPTIONAL" o }
+  (* corpus spelling without a tag: `USAGE DATA OPTIONAL.` (31 rows) *)
+  | o = IDENTIFIER
+    { expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OPTIONAL" o }
 
 indexed_clause:
   | INDEXED BY id = IDENTIFIER { id }
@@ -1532,18 +1825,39 @@ blaster_int_atom:
   | LPAREN e = blaster_int_expr RPAREN { e }
 
 blaster_integer_comparison:
-  | IS LESS_THAN { LessThan }
   | IS LESS THAN { LessThan }
+  | IS LESS_THAN { LessThan }
+  | IS LESS_THAN { LessThan }
   | LESS_THAN { LessThan }
-  | IS GREATER_THAN { GreaterThan }
   | IS GREATER THAN { GreaterThan }
+  | IS GREATER_THAN { GreaterThan }
+  | IS GREATER_THAN { GreaterThan }
   | GREATER_THAN { GreaterThan }
   | IS NOT LESS_THAN { NotLessThan }
   | IS NOT LESS THAN { NotLessThan }
   | GREATER_EQUAL { NotLessThan }
+
+(* QR route landing: the COBOL word form of the glyph >= / <=
+   operators (`IS GREATER THAN OR EQUAL TO`, 13+13 corpus rows). One
+   production carrying the OR-tail as an option — as two sibling
+   productions the short form's LALR item acquires OR in its merged
+   lookahead (from condition-join contexts) and reduces before the
+   long operator can shift, killing the word form. Same ADT readings
+   as GREATER_EQUAL / LESS_EQUAL. *)
   | IS NOT GREATER_THAN { NotGreaterThan }
   | IS NOT GREATER THAN { NotGreaterThan }
   | LESS_EQUAL { NotGreaterThan }
+
+(* QR route landing: the COBOL word form of the glyph >= / <=
+   operators (`IS GREATER THAN OR EQUAL TO`, 13+13 corpus rows). One
+   production carrying the OR-tail as an option — as two sibling
+   productions the short form's LALR item acquires OR in its merged
+   lookahead (from condition-join contexts) and reduces before the
+   long operator can shift, killing the word form. Same ADT readings
+   as GREATER_EQUAL / LESS_EQUAL. *)
+or_equal_to:
+  | OR EQUAL TO { true }
+  | /* empty */ { false }
 
 blaster_count_expr:
   | COUNT expected = blaster_int_expr
@@ -1605,6 +1919,23 @@ contain_kw:
 
 /* PROCEDURE DIVISION */
 procedure_division:
+  (* QR route landing 2026-10-03: the locked USING form
+     `PROCEDURE DIVISION USING SCRIPT-CONTEXT.` (LOCK:45, CBL-06)
+     names the single context record the preamble binds. Additive:
+     the bare form keeps its production; the USING tail accepts only
+     a record name and carries no extra lowering (the V3 preamble
+     binds the context by purpose, not by the declared name). *)
+  | PROCEDURE DIVISION USING _record = IDENTIFIER DOT
+    items = list(procedure_item)
+    { let paragraphs, entry_points =
+        List.fold_right
+          (fun item (ps, es) ->
+             match item with
+             | `Paragraph p -> (p :: ps, es)
+             | `EntryPoint e -> (ps, e :: es))
+          items ([], [])
+      in
+      mk_node { paragraphs; entry_points } $startpos $endpos }
   | PROCEDURE DIVISION DOT
     items = list(procedure_item)
     { let paragraphs, entry_points =
@@ -1702,6 +2033,18 @@ evaluate_statement:
                               when_clauses = clauses;
                               when_other = other }) $startpos $endpos }
   | EVALUATE MATCHING scrutinee = IDENTIFIER
+    arms_pair = when_constr_arm_list
+    END_EVALUATE
+    { let (arms, other) = arms_pair in
+      mk_node (EvaluateMatchingStmt { scrutinee; arms;
+                                      when_other = other })
+              $startpos $endpos }
+  (* QR route landing: the corpus spells a qualified scrutinee
+     (`EVALUATE MATCHING HIGHEST-BIDDER OF AUCTION-DATUM`, 6 rows);
+     flattens to the base name — the same hierarchical-by-name
+     resolution as the qualified VALIDATE forms. *)
+  | EVALUATE MATCHING scrutinee = IDENTIFIER
+      nonempty_list(of_identifier)
     arms_pair = when_constr_arm_list
     END_EVALUATE
     { let (arms, other) = arms_pair in
@@ -1971,6 +2314,84 @@ validate_statement:
       expect_keyword ~startpos:$startpos ~endpos:$endpos "VALIDITY-RANGE" validity_range;
       mk_node (ValidateStmt (ValidateRangeEndAfter id)) $startpos $endpos
     }
+  (* QR route landing 2026-10-03 — the locked qualified forms
+     (LOCK:48-51, CBL-12/17/18; 63+7 corpus spellings):
+       VALIDATE SIGNATURE OF <signer> [OF <record>]*
+           [USING TX-INFO OF SCRIPT-CONTEXT]
+       VALIDATE TIME-RANGE [OF TX-INFO [OF SCRIPT-CONTEXT]]
+           IS [AT OR] AFTER <operand>
+     The USING/OF-subject tails name the one implicit script context —
+     the same txinfo the V3 preamble binds — so the locked spellings
+     lower exactly as their canonical pre-lock counterparts (the flat
+     [ValidateSignature]/[ValidateTimeAfter] whose field lookup is
+     hierarchical by name; FC01 is the precedent). The inclusive
+     fence `IS AT OR AFTER` (CBL-27's opshin-contains reading,
+     endpoint >= bound) has no [validate_type] constructor — the ADT
+     is outside this lane's ACL — so it desugars into the
+     [validate-time-at-or-after] CALL registry primitive, the exact
+     pattern the T-C lane used for its inclusive upper-bound mirror.
+     The qualified lower fence `IS AT OR AFTER` never loses its
+     inclusivity: the strict desugar target [ValidateTimeAfter] is
+     reserved for the `IS AFTER` spellings. *)
+  | VALIDATE SIGNATURE OF base = IDENTIFIER
+      nonempty_list(signature_qualifier)
+      option(signature_using_context_clause)
+    { mk_node (ValidateStmt (ValidateSignature base)) $startpos $endpos }
+  | VALIDATE SIGNATURE OF base = IDENTIFIER
+      signature_using_context_clause
+    { mk_node (ValidateStmt (ValidateSignature base)) $startpos $endpos }
+  | VALIDATE TIME_RANGE subject = time_range_subject_clause
+      IS AFTER bound = operand
+    { qr_expect_subject subject $startpos(subject) $endpos(subject);
+      mk_node (qr_validate_time_after_desugar bound $startpos $endpos)
+        $startpos $endpos }
+  | VALIDATE TIME_RANGE IS AFTER field = IDENTIFIER
+      nonempty_list(of_identifier)
+    { mk_node (ValidateStmt (ValidateTimeAfter field)) $startpos $endpos }
+  (* the strict upper fence mirrors the strict lower one (CBL-31:
+     `IS BEFORE` reads the effective inclusive upper endpoint < bound,
+     the vodka valid_before strictness) — same operand/qualifier
+     extensions as IS AFTER *)
+  | VALIDATE TIME_RANGE subject = time_range_subject_clause
+      IS BEFORE bound = operand
+    { qr_expect_subject subject $startpos(subject) $endpos(subject);
+      mk_node (qr_validate_time_before_desugar bound $startpos $endpos)
+        $startpos $endpos }
+  | VALIDATE TIME_RANGE IS BEFORE field = IDENTIFIER
+      nonempty_list(of_identifier)
+    { mk_node (ValidateStmt (ValidateTimeBefore field)) $startpos $endpos }
+  | VALIDATE TIME_RANGE subject = time_range_subject_clause
+      IS AT OR AFTER bound = operand
+    { qr_expect_subject subject $startpos(subject) $endpos(subject);
+      mk_node
+        (CallStmt { call_target = CallLiteral "validate-time-at-or-after";
+                    using_params = [ bound ];
+                    returning = None })
+        $startpos $endpos }
+  | VALIDATE TIME_RANGE IS AT OR AFTER bound = operand
+    { mk_node
+        (CallStmt { call_target = CallLiteral "validate-time-at-or-after";
+                    using_params = [ bound ];
+                    returning = None })
+        $startpos $endpos }
+
+signature_using_context_clause:
+  | USING t = IDENTIFIER OF c = IDENTIFIER
+    { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TX-INFO" t;
+      expect_keyword ~startpos:$startpos(c) ~endpos:$endpos(c) "SCRIPT-CONTEXT" c }
+
+signature_qualifier:
+  | OF qual = IDENTIFIER { qual }
+
+of_identifier:
+  | OF qual = IDENTIFIER { qual }
+
+time_range_subject_clause:
+  | OF t = IDENTIFIER OF c = IDENTIFIER
+    { (t, c) }
+  | OF t = IDENTIFIER
+    { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TX-INFO" t;
+      (t, "SCRIPT-CONTEXT") }
 
 signature_where_clause:
   | WHERE flags = identifier_csv { flags }
@@ -2216,6 +2637,34 @@ condition_term:
       let fn_ae = mk_node (AEOperand fn_op) $startpos $endpos in
       let true_ae = mk_node (AEOperand (OpBool true)) $startpos $endpos in
       mk_node (CondCompare (fn_ae, Equal, true_ae)) $startpos $endpos }
+  (* QR route landing 2026-10-03: the locked omission condition
+     `IF VESTING-DATUM IS NOT OMITTED` / `IS OMITTED` (LOCK:47,
+     CBL-09's OPTIONAL pairing; ~140 corpus spellings). The left side
+     deliberately parses as [arithmetic_expression] — the same prefix
+     the comparison branch shifts — so this branch only forks the
+     automaton at the OMITTED identifier (shift/shift with the
+     comparison productions, never the shift-vs-reduce-on-IS conflict
+     a bare-IDENTIFIER left side would create and default resolution
+     would settle the wrong way, breaking `X IS EQUAL TO Y`).
+     The condition ADT has no omission constructor (src/common is
+     outside this lane's ACL), so the spelling desugars into the
+     88-level condition-name shape CondIdentifier ("OMITTED",
+     <record>) — the exact shape that fails closed at compile time
+     with UndefinedCondition when the condition-name is not declared.
+     That is the honest posture while the locked-surface lowering
+     lane is pending: the program parses (this lane's route landing),
+     and compiling it refuses at the IF rather than silently
+     evaluating the omission test. *)
+  | left = arithmetic_expression IS o = IDENTIFIER
+    { expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OMITTED" o;
+      let id = qr_operand_name left $startpos(left) $endpos(left) in
+      mk_node (CondIdentifier ("OMITTED", id)) $startpos $endpos }
+  | left = arithmetic_expression IS NOT o = IDENTIFIER
+    { expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OMITTED" o;
+      let id = qr_operand_name left $startpos(left) $endpos(left) in
+      let inner =
+        mk_node (CondIdentifier ("OMITTED", id)) $startpos $endpos in
+      mk_node (CondNot inner) $startpos $endpos }
 
 comparison_op:
   | IS EQUAL TO { Equal }
@@ -2224,14 +2673,23 @@ comparison_op:
   | NOT EQUAL TO { NotEqual }
   | NOT EQUAL { NotEqual }
   | EQUAL { Equal }
+  (* QR route landing: the IS-prefixed strict comparisons carry the
+     word form of the glyph operator as an OR-tail option
+     (`IS GREATER THAN OR EQUAL TO`, 13+13 corpus rows). ONE production
+     with the tail as an option — as sibling productions the short
+     form's LALR item acquires OR in its merged lookahead (from
+     condition-join contexts) and reduces before the long operator can
+     shift. Same ADT readings as GREATER_EQUAL / LESS_EQUAL. *)
+  | IS LESS THAN oet = or_equal_to
+    { if oet then NotGreaterThan else LessThan }
   | IS LESS_THAN { LessThan }
-  | IS LESS THAN { LessThan }
   | IS NOT LESS_THAN { NotLessThan }
   | IS NOT LESS THAN { NotLessThan }
   | LESS_THAN { LessThan }
   | LESS_EQUAL { NotGreaterThan }  /* <= is equivalent to NOT GREATER THAN */
+  | IS GREATER THAN oet = or_equal_to
+    { if oet then NotLessThan else GreaterThan }
   | IS GREATER_THAN { GreaterThan }
-  | IS GREATER THAN { GreaterThan }
   | IS NOT GREATER_THAN { NotGreaterThan }
   | IS NOT GREATER THAN { NotGreaterThan }
   | GREATER_THAN { GreaterThan }

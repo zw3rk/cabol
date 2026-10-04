@@ -2776,6 +2776,27 @@ and validate_time_at_or_before ctx call =
         "validate-time-at-or-before takes exactly one USING bound \
          (POSIX ms) and no RETURNING variable"
 
+(** [validate-time-at-or-after bound] — the inclusive lower-bound
+    fence (QR gap-closure 2026-10-03, WO-QR-cabol route landing).
+    Accepts iff the tx validity range's effective inclusive lower
+    endpoint is >= the bound; a non-finite (NegInf / PosInf) lower
+    bound fails closed (TError at the statement location). Lowered by
+    [Transform_validate.validate_time_at_or_after_fence]; the parser
+    desugars the locked qualified spelling `VALIDATE TIME-RANGE [OF
+    TX-INFO [OF SCRIPT-CONTEXT]] IS AT OR AFTER <operand>` into this
+    registry entry because the shared [validate_type] ADT is outside
+    the lane ACL — the exact pattern lane T-C used for the inclusive
+    upper-bound mirror. The direct CALL spelling stays available as a
+    documented builtin. Exactly one USING param, no RETURNING. *)
+and validate_time_at_or_after ctx call =
+  match call.using_params, call.returning with
+  | [ bound_op ], None ->
+      Transform_validate.validate_time_at_or_after_fence ctx bound_op
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "validate-time-at-or-after takes exactly one USING bound \
+         (POSIX ms) and no RETURNING variable"
+
 (** [value-spent-of-asset policy name] — folds over
     [txInfo.inputs], summing [(policy, name)] amount across every
     spent input's resolved value. Returns the total. Used to gate
@@ -4029,6 +4050,10 @@ and transform_call_stmt ctx call =
     (* T-C gap-closure: inclusive upper-bound validity fence; the
        parser desugars VALIDATE TIME-RANGE IS AT OR BEFORE into it. *)
     ("validate-time-at-or-before",  validate_time_at_or_before);
+    (* QR gap-closure route landing: inclusive lower-bound validity
+       fence; the parser desugars the locked VALIDATE TIME-RANGE ...
+       IS AT OR AFTER spelling into it. *)
+    ("validate-time-at-or-after",   validate_time_at_or_after);
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);
     ("count-tx-outputs-at-script",  count_tx_outputs_at_script);
