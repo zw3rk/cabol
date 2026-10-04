@@ -43,7 +43,7 @@
   "wallet": {
     "status": "preprod-all-three-sync-incomplete-funding-unverified",
     "acceptedHelperMeasurement": "271rows78pairs,Make2/188.355s,helper share99.9606%shielded99.9526%DUST; no rootcause/improvementclaim",
-    "next": "Full preprod readiness/funding remains unverified. Mock19 independentACCEPT5cfc; native PUBLIC capabilitystaticACCEPT4af and separategrant prepared, actualexecution pending. Allocation integration/overhead/live are optional investigation, not a new coreCLI prerequisite.",
+    "next": "PUBLICnativecapability2 PASS/ACCEPT206c8 APIschemaonly; optionalproductionprofiling/overhead/live unqualified. Allthree-readiness/fundingstillunverified. Changedmock/Make qualifiedatcandidate66.",
     "liveSequenceAfterReadiness": [
       "preprod offline",
       "preprod mandatory SDK",
@@ -66,7 +66,6 @@
   },
   "pendingCombinedSourceGates": [
     "PUBLIC-summary-digest-measurement-and-independent-interpretation",
-    "required-focused-phaseCLI-Make-helper-affected-metrics-validation",
     "unchanged900-second-all21-unlowered-sweep",
     "final-affected-compiler-CLI-compatibility-property-schema-walkthrough",
     "new-final-compiler-native-build",
@@ -105,5 +104,7 @@
   ],
   "requiredFocusedExecutionGrants": [
     "H-current-focused-make-execution.json"
-  ]
+  ],
+  "requiredFocusedExecutionQualification": "candidate66 actualphaseCLI5/allocation19/affectedNode53/MakePython6 PASS, groupsabsent, H-current-focused-make-first-qualification.json",
+  "currentPerformanceInvestigation": "Acceptedsummary45.186731sSHAhash20calls; commonalreadyDigestifOCaml, nativeCcandidate2215 authored/staticreviewpending. Originalproviderwarmup81997 currentlyrunning; notsettledcomparison. No fix/speed/all21 claim."
 }

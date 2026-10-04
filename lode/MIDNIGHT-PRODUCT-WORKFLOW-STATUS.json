@@ -102,11 +102,11 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Measure the queued exact PUBLIC R7 legacy case with accepted summary/file timings; fresh five-minute load must be below40 before logs/process. Review actual measured split before any targeted paired fix.",
+    "Evaluate smallest Digestifnative-provider candidate2215 underfreshstaticreview and separateboundedsource/testgrant. Existingacceptedmeasurement supports hashingopportunity; matchedsettledtimings/outputidentity and unchangedall21/900 remainrequired. Original-provider warmupcurrentlyrunning, nevercountas settledcomparison.",
     "Freeze any measured compiler fix, then pass the unchanged900-second/all21 source guard and the affected compiler/CLI/compatibility/property/schema/walkthrough checks once. Accepted unchanged source/test inputs retain their exact prior scope.",
     "Build one new final installed compiler, retaining exact unchanged runtimevi0 and its scoped195/installed evidence. Generate fresh offline12 bundles, SDK6 composition, replay18/3proofs and devnet42 acceptance bound to the new compiler.",
     "Preprod full-plan smoke remains conditional on existing separate live scope, actual all-three readiness/spendable funding and fresh matching offline/replay/devnet evidence. Latest four-stream observation is incomplete with nativeOOMsignature; no cause/readiness claim.",
-    "Required validation of integrated phase CLI/Make/helper/affected metrics changes has a prepared serialized focused execution grant. PUBLIC native allocation capability and profiler integration/overhead/live are optional separate investigation; they are not coreCLI product prerequisites.",
+    "ChangedphaseCLI/Make/helper/affectedmetrics validation passedatcandidate66 (5/19/53/6). PUBLICnativeallocationcapability2 passed andfactsreviewACCEPT206; productionprofiler/overhead/live remainoptional investigation, notcoreCLI prerequisites.",
     "Reconcile exact final evidence/docs, obtain fresh independent final review and integrate while preserving newer original committed/dirty/untracked work. Mainnet and authorized visual QA stay conditional; no push."
   ],
   "invariants": [
@@ -2191,7 +2191,7 @@
     }
   },
   "walletAllocationDesign": {
-    "status": "mockfixACCEPT/integrated and19independentPASS; capabilitystaticACCEPT/integrated; affectedMake/nativecapability executions pending. Optional investigation, not a new basicCLI prerequisite.",
+    "status": "mockandchangedMakequalified; PUBLICnativecapability2PASS andfactsACCEPT206c8; optionalinvestigationonly, production/live integration unqualified",
     "designCommit": "a7a79cb3767f86d20b267e5aa681e6bd6c36ebcd",
     "reviewCommit": "d985b2822b06f788be6b282e0dd112934ed90e10",
     "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
@@ -2225,14 +2225,24 @@
     "mockIntegratedCommit": "fdfc2284c",
     "makeGlueCommit": "c4476539e",
     "runtimeCapabilityAuthorCommit": "60de825a9093c6fd8c0abd32d288f3f622f9f35b",
-    "runtimeCapabilityStatus": "static ACCEPT4af9; isolated PUBLIC test integrateda9d78c21a; actual runtime/profiler API execution pending separate serialized grant",
+    "runtimeCapabilityStatus": "actualPUBLIC2/2 PASS-api-schema-only, freshfactsreviewACCEPT206c8",
     "runtimeCapabilityReviewCommit": "4af9add51ad81c250b2eb352e0fdb3a6b9322a71",
     "runtimeCapabilityReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-RUNTIME-CAPABILITY-1.json",
     "runtimeCapabilityIntegratedCommit": "a9d78c21a",
-    "investigationOptionalForCoreWorkflow": true
+    "investigationOptionalForCoreWorkflow": true,
+    "runtimeCapabilityQualification": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-runtime-capability-first-qualification.json",
+      "reviewCommit": "206c8fa096ae6473a2f8f2e1a8cb5f29a2ab3e40",
+      "node": "v24.1.0",
+      "v8": "13.6.233.10-node.16",
+      "tests": 2,
+      "publicSyntheticSamples": 21,
+      "ownedGroupsAbsent": true,
+      "scope": "NativecallbackAPI/numeric schema only. No200samplecoverage/20s/GCflags/hiddenloss/hardmemory/SDK/overhead/liveprivacy/readiness/rootcause qualification."
+    }
   },
   "legacySummaryAndDigestInstrumentation": {
-    "status": "sourceinstrumentationACCEPT/integrated569538a67; primary3/5 andindependent5PASS; actuallarge remeasurement queued",
+    "status": "instrumentationACCEPT/integrated; exactlargePUBLICmeasurementcompletedfailclosed288.603641s andindependentinterpretationACCEPT95d067; native-provider hypothesisunderinvestigation, nofixqualified",
     "agent": "/root/instrument_legacy_summary_and_file_digests",
     "workOrder": "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
@@ -2278,7 +2288,26 @@
         "processStarted": false,
         "outputDirectoryCreated": false
       }
-    ]
+    ],
+    "largeMeasurement": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-summary-digest-fb14-large-public-measurement.json",
+      "sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+      "compilerSha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+      "seconds": 288.603641,
+      "compileSeconds": 240.586335,
+      "summarySeconds": 47.448268,
+      "summaryFileShaReadSeconds": 2.224065,
+      "summaryFileShaHashSeconds": 45.186731,
+      "compileFileShaHashSeconds": 0.138346,
+      "artifactMd5Seconds": 12.936485,
+      "rows": 220,
+      "artifacts": 33,
+      "bytes": 782989842,
+      "exitCode": 1,
+      "ownedGroupAbsent": true,
+      "reviewCommit": "95d067debb747de41b9212a8f332f946e3704d9b",
+      "scope": "Inclusive elapsed facts only; no CPU/rootcause/improvement/proof/all21 success."
+    }
   },
   "currentQualificationCandidate": {
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
@@ -2298,6 +2327,31 @@
       "MRG-02",
       "MRG-04"
     ],
-    "MRG03": "Independent status reviewf4b5c6069 found one medium scheduling ambiguity; required focusedMake separated from optional native/profiler here. Original REVISE preserved; correction review pending."
+    "MRG03": "Schedulingcorrectionac4 independentlyACCEPT95d067; rawREVISEf4b5 preserved."
+  },
+  "requiredFocusedMakeQualification": {
+    "status": "pass",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-focused-make-first-qualification.json",
+    "sourceHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "observedMethods": {
+      "phaseCli": 5,
+      "allocationMocks": 19,
+      "affectedNodeMetrics": 53,
+      "makeTransport": 6
+    },
+    "allOwnedGroupsAbsent": true,
+    "scope": "ActualchangedMake/source/helper metrics gates; notnativeinstalledcompiler/proof/live/readiness."
+  },
+  "digestifProviderHypothesis": {
+    "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
+    "status": "author2215committed-staticreviewpending-noexecution-noperformanceclaim",
+    "workOrder": "lode/midnight-product-work-orders/H-digestif-native-provider.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+    "authorPin": "2215b8144cbfed9a8600eb9616875092edacfc29",
+    "facts": "CommonhelperalreadyDigestif; initialidenticallibrarysubstitutionproposalretracted. ExistingcommonDune selectsOCaml provider; nativeC providerexists in sameinstalledDigestif1.3.0, noactualJSconsumerfound. Candidatechanges commonDuneproviderplusNEW7API/fileguards only. Globalcommon scope; outputsemantics/speed stillunvalidated.",
+    "baselineWarmupGrant": "lode/midnight-product-work-orders/H-digestif-provider-baseline-warmup.json",
+    "baselineWarmupSession": 81997,
+    "baselineWarmupPid": 76164,
+    "baselineWarmupComparisonEligible": false
   }
 }
