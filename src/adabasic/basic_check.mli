@@ -44,6 +44,8 @@ val validity_starts_at_or_after_arity : string
 val validity_starts_at_or_after_lower_type : string
 val validity_starts_at_or_after_deadline_type : string
 val validity_starts_at_or_after_function_collision : string
+val validity_end_fence_operator : string
+val validity_end_bound_type : string
 val max_static_collection_bound : Z.t
 
 val error_to_string : error -> string

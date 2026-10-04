@@ -61,6 +61,9 @@ let validity_starts_at_or_after_deadline_type =
   Basic_check_intrinsic.validity_starts_at_or_after_deadline_type
 let validity_starts_at_or_after_function_collision =
   Basic_check_intrinsic.validity_starts_at_or_after_function_collision
+let validity_end_fence_operator =
+  Basic_check_intrinsic.validity_end_fence_operator
+let validity_end_bound_type = Basic_check_intrinsic.validity_end_bound_type
 let max_static_collection_bound =
   Basic_type_check.max_static_collection_bound
 let error_to_string = Syntax.error_to_string
@@ -294,6 +297,19 @@ let rec check_expr resolver
                              field_name = field.spelling;
                              typ = Basic_core.ScriptContext;
                              span = field.span })))
+                else if
+                  String.equal (key field.spelling)
+                    Basic_check_intrinsic.validity_end_field_name
+                then
+                  (* Gap-closure 2026-10-03 lane T-A: the readable
+                     validity-interval UPPER bound (finite case), typed
+                     PosixTime. Only the fence shapes can decide the
+                     infinite-upper corner fail-closed; a bare read that
+                     reaches a route which cannot decode it is refused there
+                     with its own located diagnostic. *)
+                  Ok
+                    (expr source.span Basic_core.PosixTime
+                       Basic_core.Context_validity_end)
                 else
                   error_at field.span unknown_field
                     (Printf.sprintf "unknown ScriptContext field %S"
@@ -446,7 +462,26 @@ let rec check_expr resolver
                           (core_binary_operator operator, left, right)))
                 else invalid "logical operands must both be Boolean"
             | Less | Less_equal | Greater | Greater_equal ->
-                if Basic_check_type.same_type left.typ right.typ
+                (* Gap-closure 2026-10-03 lane T-A: the validity-end fences.
+                   The sanctioned spellings are `REQUIRE Ctx.ValidityEnd <
+                   bound` (strict) and `REQUIRE Ctx.ValidityEnd <= bound`
+                   (valid through); the projection takes the left operand,
+                   always. A mirrored spelling (`bound > Ctx.ValidityEnd`)
+                   is a located rejection that names the sanctioned shape,
+                   keeping the helper-pinned strictness (ABA-21) visible at
+                   the error site. Operands were checked first, so a record
+                   field that merely shares the spelling keeps the ordinary
+                   ordering comparison; only a checked Context_validity_end
+                   routes here. *)
+                if left.Basic_core.node = Basic_core.Context_validity_end then
+                  if operator = Less || operator = Less_equal then
+                    Basic_check_intrinsic.validity_end_fence source
+                      ~checked_right:right ~strict:(operator = Less)
+                  else Basic_check_intrinsic.validity_end_mirrored source
+                else if
+                  right.Basic_core.node = Basic_core.Context_validity_end
+                then Basic_check_intrinsic.validity_end_mirrored source
+                else if Basic_check_type.same_type left.typ right.typ
                    && (left.typ = Basic_core.Integer
                       || left.typ = Basic_core.PosixTime
                       || left.typ = Basic_core.Lovelace) then

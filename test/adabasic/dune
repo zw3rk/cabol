@@ -1,5 +1,6 @@
 ; Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates.
 ; Gap-closure 2026-10-03 lane R-A: SELECT CASE redeemer payload binds.
+; Gap-closure 2026-10-03 lane T-A: validity-interval upper bound fences.
 (test
  (name test_va_value_predicates)
  (modules test_va_value_predicates)
@@ -13,6 +14,12 @@
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.cps cabol.uplc
    cabol.common ounit2 adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe))
+
+(test
+ (name test_ta_validity_end)
+ (modules test_ta_validity_end)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2))
 
 (test
  (name test_ra_select_case_binds)

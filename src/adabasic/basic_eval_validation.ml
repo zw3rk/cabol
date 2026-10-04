@@ -440,6 +440,21 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
          | Ok () ->
              bad expression.span
                "TRANSACTION_VALIDITY_STARTS_AFTER type is inconsistent")
+    (* Gap-closure 2026-10-03 lane T-A: the validity-end projection reads
+       PosixTime; the fences read PosixTime bounds and yield Boolean. *)
+    | Basic_core.Context_validity_end ->
+        if typ_equal expression.typ Basic_core.PosixTime then Ok ()
+        else
+          bad expression.span "Ctx.ValidityEnd type is inconsistent"
+    | Basic_core.Validity_ends_at_or_before { bound }
+    | Basic_core.Validity_ends_before { bound } -> (
+        match check bound with
+        | Error error -> Error error
+        | Ok ()
+          when typ_equal bound.typ Basic_core.PosixTime
+               && typ_equal expression.typ Basic_core.Boolean -> Ok ()
+        | Ok () ->
+            bad expression.span "validity-end fence type is inconsistent")
     | Basic_core.Value_paid_to_at_least { beneficiary; minimum } ->
         (match check beneficiary, check minimum with
          | Error error, _ | _, Error error -> Error error

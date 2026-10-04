@@ -907,6 +907,8 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Transaction_mints_exactly_one
     | Core.Transaction_validity_starts_at_or_after _
     | Core.Transaction_validity_starts_after _
+    | Core.Context_validity_end | Core.Validity_ends_at_or_before _
+    | Core.Validity_ends_before _
     | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
     | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
     | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _
@@ -962,6 +964,14 @@ let normalize_compile_constants (contract : Core.contract) =
       | Core.Transaction_validity_starts_after { deadline } ->
           Core.Transaction_validity_starts_after
             { deadline = expression constants deadline }
+      (* Gap-closure 2026-10-03 lane T-A: a fence bound may name a checked
+         CONST; the projection is a leaf. *)
+      | Core.Validity_ends_at_or_before { bound } ->
+          Core.Validity_ends_at_or_before
+            { bound = expression constants bound }
+      | Core.Validity_ends_before { bound } ->
+          Core.Validity_ends_before { bound = expression constants bound }
+      | Core.Context_validity_end -> Core.Context_validity_end
       | Core.Value_paid_to_at_least { beneficiary; minimum } ->
           Core.Value_paid_to_at_least
             { beneficiary = expression constants beneficiary;
@@ -1171,6 +1181,20 @@ let compile_checked_contract ~output_file ~filename source
       | Basic_datum_residual.Lowering_error error ->
           context_lowering_outcome error
       | Basic_datum_residual.Not_applicable ->
+      (* Gap-closure 2026-10-03 lane T-A: the validity-interval UPPER bound
+         (Ctx.ValidityEnd fences) plus rider signer legs own SPENDING
+         datum-WITH bodies carrying at least one fence leg (additive-only:
+         a signer-only body uses no new form and keeps its owning route);
+         anything else falls through to the CONTEXT residual / structural
+         routes below. *)
+      match
+        Basic_validity_end_residual.try_compile ~output_file ~filename ~source
+          contract validator
+      with
+      | Basic_validity_end_residual.Compiled outcome -> outcome
+      | Basic_validity_end_residual.Lowering_error error ->
+          context_lowering_outcome error
+      | Basic_validity_end_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
          structural SHA2_256_EQ, GEN-11 FUNCTION+SHA2 after
