@@ -3,7 +3,12 @@
 **Phase 4 (M3) determination for the map-membership reverse-engineering
 spike. Author:** controller (GLM-5.3). **Evidence base:** EVIDENCE-M1.md,
 EVIDENCE-M2.md (controller [C] + verified workflow [W] sections),
-ANALYSIS.md. **Status:** DRAFT until the final dossier review run signs off.
+ANALYSIS.md. **Status:** FINAL — signed off by the final dossier review run
+(`SCRATCH/midnight-membership-re-2026-10-04/reviews/final-review.md`,
+verdict ACCEPT, 2026-10-04); its four minor findings are resolved in this
+version (findings 1/3/4 reworded here and in EVIDENCE-M2.md; finding 2
+disclosed as citation drift in EVIDENCE-M2 §4 item 0). Controller
+verification: `CONTROLLER-VERIFY.md`.
 
 ## 0. Verdict
 
@@ -45,8 +50,9 @@ every ingredient is public API + data tables we now possess byte-exactly.
 5. **Soundness is chain-side and holds** — fully-consistent lying preimages
    prove fine off-chain (as designed; the server has no state) and die on
    verify-mode replay (`mismatch ... read`, §0.3/§0.5); internally
-   inconsistent ones are rejected by /check itself. No M2 step produced a
-   soundness alarm.
+   inconsistent ones are rejected by /check itself; and an asserted
+   member-claim lie is rejected by BOTH endpoints (400) via the IR's
+   in-circuit assert (Run A s3). No M2 step produced a soundness alarm.
 
 ## 2. Emission-change spec (A′)
 
@@ -69,6 +75,13 @@ insert = `Idx{pushPath};Push;Push;Ins;Ins(cached)`. Key-as-VALUE path
 encoding requires the disclosed key's AlignedValue; stack keys (`tag:'stack'`)
 were NOT observed for these minimal contracts (if a future surface emits
 one, capture it before shipping — open point in EVIDENCE-M2 §4).
+**Mandatory lowering rule (from the C3 capture): absent-key lookup ABORTS
+the gather in the official stack (`expected a cell, received null`; no
+default-value path; `StateMap` cannot hold null values) — our emitter must
+member-guard possibly-absent reads exactly like election/private-bid do,
+or replicate the same fail-closed abort semantics.** Note also the gas
+convention: full guarded-insert transcript replay needs a multiple of the
+gather's own gasCost (Run A s3: >1x, OK at 10x).
 
 **E3 — IR public-input wiring** — under the existing Lane S
 transcript-binding model (`direct_zkir_emit.ml:4135-4141`), wire the
@@ -149,8 +162,11 @@ workflow) is the regression tool: re-run on any pin bump and diff.
   bulletin-board-style confirmation of one map surface is the final
   official stamp — that is CABOL roadmap work under this verdict, not part
   of the spike.
-- The absent-read claimed shape (Null vs default-cell) is recorded from the
-  capture [W EVIDENCE-M2 §1 s5]; the E1 cell design must match it exactly.
+- The capture records that absent-key reads ABORT client-side with NO
+  claimed shape (no popeq result exists; EVIDENCE-M2 §1 s5/s6) — E1/E2 must
+  member-guard possibly-absent reads or replicate the same fail-closed abort
+  (see the mandatory lowering rule in E2; corrected per
+  reviews/final-review.md finding 3).
 - Provenance: workflow cells ran on GLM-5.3-Flash (mechanical capture) with
   controller-authored briefs and a GLM-5.3 verification pass before any [W]
   claim entered evidence; controller sections are [C]-marked with

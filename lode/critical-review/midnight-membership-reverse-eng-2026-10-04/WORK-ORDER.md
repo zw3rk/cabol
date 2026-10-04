@@ -104,3 +104,7 @@ claiming official status).
 The M3 determination (A/B/C) with evidence strong enough that the
 user can decide ship/no-shop of a stop-gap, or authorize an upstream
 patch, from the dossier alone.
+
+<!-- CORRECTION 2026-10-04 (final dossier review, finding 2): the
+     MIDNIGHT_ZKIR_TARGET_DESIGN.md rule cited above at lines 1472-1479 has
+     moved to lines 1636-1637; the quoted substance is unchanged. -->

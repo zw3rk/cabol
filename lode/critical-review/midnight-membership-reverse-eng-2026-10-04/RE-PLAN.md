@@ -299,3 +299,7 @@ Write `DETERMINATION.md` — exactly one of:
 that the user can decide ship / upstream-patch / abandon from the
 dossier alone — and every load-bearing claim in it re-verifiable
 from the recorded commands and hashes.
+
+<!-- CORRECTION 2026-10-04 (final dossier review, finding 2): the
+     MIDNIGHT_ZKIR_TARGET_DESIGN.md rule cited above at lines 1472-1479 has
+     moved to lines 1636-1637; the quoted substance is unchanged. -->

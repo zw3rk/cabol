@@ -140,3 +140,7 @@ done.** The RE-PLAN's M2 phase proceeds with sharpened objectives
 reveals a compactc convention our emitter genuinely cannot express
 (e.g. a ZKIR instruction we don't emit, or an ordering tied to
 compact-runtime internals).
+
+<!-- CORRECTION 2026-10-04 (final dossier review, finding 2): the
+     MIDNIGHT_ZKIR_TARGET_DESIGN.md rule cited above at lines 1472-1479 has
+     moved to lines 1636-1637; the quoted substance is unchanged. -->

@@ -58,7 +58,7 @@ map root, no Merkle path anywhere in the compactc pipeline (EVIDENCE-M2
 |---|---|
 | scalar ledger read (C0) | `Dup{0}; Idx{cached:false,pushPath:false,path:[Value(fieldIdx)]}; Popeq{cached:false,result:claimed}` |
 | map read, present key (C1 read) | `Dup{0}; Idx{cached:false,pushPath:false,path:[Value(fieldIdx)]}; Idx{cached:false,pushPath:false,path:[Value(key)]}; Popeq{cached:false,result:claimed}` |
-| map read, absent key (C3) | same shape; `Idx` returns `Null` at VM level; compactc's wrapper surfaces the value type's default (Run A s5 transcript carries the exact claimed shape) [W] |
+| map read, absent key (C3) | **gather ABORTS client-side** — `CompactError: expected a cell, received null` (onchain-runtime 0.16.0); there is no default-value claim, no transcript, no proof. `StateMap` cannot even represent a null-valued entry (insert of Null rejects). This is why the official examples member-guard before lookup. An emitter must lower possibly-absent reads as member-guarded reads (Run A s5/s6 + probes [W]) |
 | `.member(k)` guard (C2) | `Dup{0}; Idx{cached:false,pushPath:false,path:[Value(fieldIdx)]}; Push{storage:false,Cell(key)}; Member; Popeq{cached:true,result:claimedBool}` |
 | map insert (C1 insert / C2 tail) | `Idx{cached:false,pushPath:true,path:[Value(fieldIdx)]}; Push{storage:false,Cell(key)}; Push{storage:true,Cell(value)}; Ins{cached:false,n:1}; Ins{cached:true,n:1}` |
 | constructor map init | `Push{storage:false,Cell(fieldIdx)}; Push{storage:true,newMap(empty)}; Ins{cached:false,n:1}` (per map field; state array built like scalars) |
@@ -135,10 +135,12 @@ the true state with `mismatch between expected (<[2a]: b8>) and actual
 (`result_mode.rs:47-59` → `TransactionInvalid::Transcript`,
 `ledger/src/error.rs:335-338`). Internally-inconsistent preimages are
 additionally rejected by /check//prove themselves (400 bad input, §0.5).
-A member-guard LIE (claimed member=true on an absent key) is expected to
-die in-circuit on the `assert` (Run A s3 lie [W]) — asserted reads get an
-extra in-circuit guard; unasserted returned reads rely solely on chain
-replay, exactly as scalar reads already do officially.
+**A member-guard LIE (claimed member=true on an absent key) is CONFIRMED
+rejected by both /check and /prove (400, Run A s3, EVIDENCE-M2 §1)** — the
+IR's `cond_select`+`assert` re-checks the member boolean in-circuit, so
+asserted member claims get an extra off-chain guard; unasserted returned
+reads rely solely on chain replay, exactly as scalar reads already do
+officially.
 
 **No soundness alarm was triggered at any point of M2.** The stop-gap
 question is moot in the best way: replicating these conventions IS the
