@@ -110,8 +110,8 @@
       "CABOL_MIDNIGHT_STATE_DIR=<fresh-public-state>",
       "CABOL_MIDNIGHT_DEFAULT_PROFILE=<pinned-public-profile>",
       "CABOL_MIDNIGHT_INSTALLED_TOOLS=<pinned-public-tools>",
-      "timeout",
       "XDG_CACHE_HOME=<existing-public-tool-cache>",
+      "timeout",
       "--kill-after=30s",
       "<controller-approved-bound>",
       "_build_midnight/default/src/cabol.exe",
@@ -136,7 +136,7 @@
     "Do not reuse private wallet profiles, seeds, captures, or private runtime state."
   ],
   "patchProposed": {
-    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-proposed.patch",
+    "path": "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
     "applied": false,
     "approvalRequired": true,
     "purpose": "Replace the stale unconditional success expectation of leg6 with an explicitly unconfigured legacy fail-closed case. Require exit1 and the strong gate failure token, while retaining every original navigation assertion. This does not establish successful legacy proof replay.",
@@ -144,7 +144,12 @@
       "bash -n on proposed complete script: passed",
       "git apply --check on unapplied proposal: passed"
     ],
-    "runtimeTest": "Not run; requires explicit human approval before existing test changes."
+    "runtimeTest": "Not run; requires explicit human approval before existing test changes.",
+    "preservedHistoricalPartial": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-proposed.patch",
+      "commit": "dae622c68",
+      "reason": "The original proposal was saved outside its specified proposal ACL. Preserve that file and commit as historical evidence; the canonical work-order proposal copies its exact bytes."
+    }
   },
   "verification": {
     "reportJson": "python3 JSON parse and required diagnosis assertions; passed",
@@ -152,7 +157,9 @@
     "existingTestChanges": false,
     "heavyweightChecks": "Not run by this worker; controller owns serialized execution.",
     "nextUsefulCheck": "After explicit human approval, apply the preserved test-contract corrections and run the unchanged-strength source gates serially with the verified public environment.",
-    "unappliedPatch": "Both proposals pass git apply --check and bash -n; no runtime qualification"
+    "unappliedPatch": "Both proposals pass git apply --check and bash -n; no runtime qualification",
+    "reportTransportCorrection": "Canonical proposal path exists and has identical bytes to the preserved original; all four environment assignments precede timeout. Checked by a pure Python validation; no gate executed.",
+    "cacheInferenceLimit": "The configured no-cache native keygen error internals remain unknown. Adding the public cache reference changed the observed outcome to success; it does not establish the internal cause of the earlier native error."
   },
   "controllerFollowup": {
     "configuredLeg4WithoutCache": "Explicit public state/profile/tools advanced to key generation, then exited4 at5.573 seconds. Tool --version exited0. Tool stderr was redacted; the precise internal tool failure has not been inspected.",
