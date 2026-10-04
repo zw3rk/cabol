@@ -125,6 +125,42 @@ type parse_error = {
   message : string;
 }
 
+(** Q-R route landing (gap-closure 2026-10-04): the token stream, shared by
+    the pre-lock reader above and the locked-surface reader in
+    [Locked_surface]. The lexer is additive — tokens that did not lex
+    before ([`[`], [`]`], [`/`], [`>`], single-quoted atoms) were lexical
+    refusals; nothing that lexed before changed. *)
+type token_kind =
+  | Ident of string
+  | Integer_token of string
+  | String_token of string
+  | Left_bracket
+  | Right_bracket
+  | Slash
+  | Greater
+  | Quoted_atom of string
+  | Left_paren
+  | Right_paren
+  | Comma
+  | Dot
+  | Neck
+  | Query_mark
+  | Colon
+  | Double_colon
+  | Question
+  | Greater_equal_token
+  | Less_equal_token
+  | Eof
+
+type token = {
+  kind : token_kind;
+  span : span;
+}
+
+(** Lex a source into tokens ending with [Eof]. [Error] carries the located
+    lexical refusal. *)
+val lex_tokens : ?filename:string -> string -> (token list, parse_error) result
+
 val looks_like_typed_declaration : string -> bool
 
 val parse : ?filename:string -> string -> (program, parse_error) result
@@ -135,5 +171,9 @@ val string_of_comparison_operator : comparison_operator -> string
 val string_of_arithmetic_operator : arithmetic_operator -> string
 val string_of_position : position -> string
 val string_of_span : span -> string
+
+(* Q-R route landing: a 1x1 span at a source point, shared with the
+   locked-surface reader's located refusals. *)
+val point_span : string -> int -> int -> span
 val format_error : parse_error -> string
 val string_of_parse_error : parse_error -> string

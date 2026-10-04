@@ -120,6 +120,20 @@ type token_kind =
   | Ident of string
   | Integer_token of string
   | String_token of string
+  (* Q-R route landing (gap-closure 2026-10-04): the locked module surface
+     spells export lists `[claim/1]`, predicate indicators `claim/1`, the
+     strict comparison `From > Deadline` (CLG-16), and single-quoted atom
+     constants inside `pkh('...')` (CLG-10 / LD-D4). These tokens are
+     additive: every program that lexed before keeps its tokens; the tokens
+     below were previously lexical refusals ("invalid character"). The
+     pre-lock readers ([parse_term], [parse_comparison_goal], ...) do not
+     consume them, so a pre-lock-route program carrying one still rejects,
+     now with a located parser error instead of a lexer error. *)
+  | Left_bracket
+  | Right_bracket
+  | Slash
+  | Greater
+  | Quoted_atom of string
   | Left_paren
   | Right_paren
   | Comma
@@ -129,8 +143,8 @@ type token_kind =
   | Colon
   | Double_colon
   | Question
-  | Greater_equal
-  | Less_equal
+  | Greater_equal_token
+  | Less_equal_token
   | Eof
 type token = {
   kind : token_kind;
@@ -230,6 +244,40 @@ let lex ?(filename = "<string>") source =
     in
     loop i line column
   in
+  let lex_quoted_atom i line column start_line start_column =
+    (* Q-R route landing: a Prolog single-quoted atom (`pkh('a3f4…')`).
+       `''` is the escaped quote; a newline or end of input is an
+       unterminated literal. The locked-surface reader consumes these as
+       atom terms; [parse_term] refuses them so the typed AST never
+       carries one. *)
+    let buffer = Buffer.create 16 in
+    let rec loop j current_line current_column =
+      if j >= length then
+        lex_fail
+          (make_span ~filename ~start_line ~start_column ~end_line:current_line
+             ~end_column:current_column)
+          "unterminated quoted atom"
+      else
+        match source.[j] with
+        | '\'' when j + 1 < length && source.[j + 1] = '\'' ->
+            Buffer.add_char buffer '\'';
+            loop (j + 2) current_line (current_column + 2)
+        | '\'' ->
+            ( Quoted_atom (Buffer.contents buffer),
+              j + 1,
+              current_line,
+              current_column + 1 )
+        | '\n' ->
+            lex_fail
+              (make_span ~filename ~start_line ~start_column
+                 ~end_line:current_line ~end_column:current_column)
+              "unterminated quoted atom"
+        | c ->
+            Buffer.add_char buffer c;
+            loop (j + 1) current_line (current_column + 1)
+    in
+    loop i line column
+  in
   let rec scan i line column acc =
     if i >= length then
       List.rev
@@ -256,6 +304,33 @@ let lex ?(filename = "<string>") source =
               ~end_line:next_line ~end_column:next_column kind
           in
           scan next_i next_line next_column (tok :: acc)
+      | '\'' ->
+          let kind, next_i, next_line, next_column =
+            lex_quoted_atom (i + 1) line (column + 1) line column
+          in
+          let tok =
+            token ~filename ~start_line:line ~start_column:column
+              ~end_line:next_line ~end_column:next_column kind
+          in
+          scan next_i next_line next_column (tok :: acc)
+      | '[' ->
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 1) Left_bracket
+          in
+          scan (i + 1) line (column + 1) (tok :: acc)
+      | ']' ->
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 1) Right_bracket
+          in
+          scan (i + 1) line (column + 1) (tok :: acc)
+      | '/' ->
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 1) Slash
+          in
+          scan (i + 1) line (column + 1) (tok :: acc)
       | '(' ->
           let tok =
             token ~filename ~start_line:line ~start_column:column ~end_line:line
@@ -304,13 +379,23 @@ let lex ?(filename = "<string>") source =
       | '>' when i + 1 < length && source.[i + 1] = '=' ->
           let tok =
             token ~filename ~start_line:line ~start_column:column ~end_line:line
-              ~end_column:(column + 2) Greater_equal
+              ~end_column:(column + 2) Greater_equal_token
           in
           scan (i + 2) line (column + 2) (tok :: acc)
+      | '>' ->
+          (* Q-R route landing: the strict comparison `From > Deadline`
+             (CLG-16, locked surface). The pre-lock comparison parser only
+             knows `>=`/`<=`, so a typed-route source with a lone `>` still
+             rejects — now as a located parse error, not a lexer error. *)
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 1) Greater
+          in
+          scan (i + 1) line (column + 1) (tok :: acc)
       | '<' when i + 1 < length && source.[i + 1] = '=' ->
           let tok =
             token ~filename ~start_line:line ~start_column:column ~end_line:line
-              ~end_column:(column + 2) Less_equal
+              ~end_column:(column + 2) Less_equal_token
           in
           scan (i + 2) line (column + 2) (tok :: acc)
       | '<' ->
@@ -390,6 +475,11 @@ let token_name = function
   | Ident s -> Printf.sprintf "identifier `%s`" s
   | Integer_token s -> Printf.sprintf "integer `%s`" s
   | String_token _ -> "string"
+  | Quoted_atom s -> Printf.sprintf "quoted atom `%s`" s
+  | Left_bracket -> "`[`"
+  | Right_bracket -> "`]`"
+  | Slash -> "`/`"
+  | Greater -> "`>`"
   | Left_paren -> "`(`"
   | Right_paren -> "`)`"
   | Comma -> "`,`"
@@ -399,8 +489,8 @@ let token_name = function
   | Colon -> "colon `:`"
   | Double_colon -> "`::`"
   | Question -> "question mark `?`"
-  | Greater_equal -> "`>=`"
-  | Less_equal -> "`<=`"
+  | Greater_equal_token -> "`>=`"
+  | Less_equal_token -> "`<=`"
   | Eof -> "end of input"
 let expect parser predicate description =
   let tok = current parser in
@@ -452,8 +542,8 @@ let is_token kind wanted =
   | Colon, Colon
   | Double_colon, Double_colon
   | Question, Question
-  | Greater_equal, Greater_equal
-  | Less_equal, Less_equal
+  | Greater_equal_token, Greater_equal_token
+  | Less_equal_token, Less_equal_token
   | Eof, Eof -> true
   | _ -> false
 let parse_integer span text =
@@ -639,7 +729,7 @@ let looks_like_compound_comparison parser =
     | Some Left_paren -> scan (offset + 1) (depth + 1)
     | Some Right_paren when depth = 1 ->
         (match Option.value (token_at parser (offset + 1)) ~default:Eof with
-         | Greater_equal | Less_equal -> true
+         | Greater_equal_token | Less_equal_token -> true
          | _ -> false)
     | Some Right_paren when depth > 1 -> scan (offset + 1) (depth - 1)
     | Some _ when depth > 0 -> scan (offset + 1) depth
@@ -725,13 +815,13 @@ let parse_comparison_goal parser ~negated ~start_span =
   let left = parse_term parser in
   let operator_tok =
     expect parser
-      (function Greater_equal | Less_equal -> true | _ -> false)
+      (function Greater_equal_token | Less_equal_token -> true | _ -> false)
       "`>=` or `<=` comparison operator"
   in
   let operator : comparison_operator =
     match operator_tok.kind with
-    | Greater_equal -> Greater_equal
-    | Less_equal -> Less_equal
+    | Greater_equal_token -> Greater_equal
+    | Less_equal_token -> Less_equal
     | _ -> fail operator_tok.span "expected a comparison operator"
   in
   let right = parse_term parser in
@@ -1135,6 +1225,12 @@ let parse ?(filename = "<string>") source =
   with
   | Lex_failure error -> Error error
   | Syntax_failure error -> Error error
+
+(* Q-R route landing (gap-closure 2026-10-04): result-wrapped lexing for the
+   locked-surface reader, which drives its own parser over the shared token
+   stream. *)
+let lex_tokens ?(filename = "<string>") source =
+  try Ok (lex ~filename source) with Lex_failure error -> Error error
 
 let parse_string = parse
 

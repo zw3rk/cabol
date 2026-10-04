@@ -767,6 +767,21 @@ let cmd_bounded_auth command ~allow_signers ~family_diagnostic args =
       prerr_string message;
       1
   | Ok { input_file = path; signers } ->
+      (* Q-R route landing (gap-closure 2026-10-04): `check` runs the base
+         check route — locked-surface module programs through the locked
+         checker, everything else through the bounded-auth preparation
+         exactly as before. The other commands keep their bounded-auth
+         preparation (locked modules get a final, located CLOG-LOCKED-ROUTE
+         refusal there). *)
+      if String.equal command "check" then
+        (match Cardalog_tooling.check_route_structured ~input_file:path with
+         | Ok manifest ->
+             print_cli_text manifest;
+             0
+         | Error failure ->
+             emit_structured_failure ~command failure ~family_diagnostic;
+             1)
+      else
       (match Cardalog_tooling.prepare_bounded_auth_structured ~input_file:path with
        | Error failure ->
            emit_structured_failure ~command failure ~family_diagnostic;
