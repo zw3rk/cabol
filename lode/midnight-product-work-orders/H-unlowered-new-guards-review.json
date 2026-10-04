@@ -1,0 +1,23 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Fresh independent review of NEW unlowered emission coverage regression guards",
+  "agent": "/root/review_unlowered_new_guards",
+  "provider": "gpt-6-astra",
+  "reasoning": "xhigh",
+  "freshContext": true,
+  "base": "b5f5961cf25304d52f2524715ca46852229fe750",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004",
+  "branch": "midnight/unlowered-new-guards-review-20261004",
+  "writeAcl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-UNLOWERED-NEW-GUARDS-1.json"
+  ],
+  "rules": [
+    "Review NEW tests only; existing scripts/fixtures/proposal bytes preserved.",
+    "May run NEW six tests against byte-identical current script only using owned public mocks,60s whole/10s perchild. Expect exactly3red/3controls, no errors; expectedred is not correctedgate pass.",
+    "No patched existing script execution before explicit approval; no actual compiler/build/SDK/wallet/network/private file access.",
+    "Verdict ACCEPT|REVISE|REJECT with evidence, exact newguard scope, no application or integration approval."
+  ],
+  "trace": "Exact bounded report-only source/model/ACL instructions supplied at dispatch; durable record written while reviewer running, no implementation dispatch."
+}
