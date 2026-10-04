@@ -2220,7 +2220,7 @@
     "mockRevisionGate": "RED/GREEN and fresh independent19-test gate pending serial capacity grant; original15 preserved."
   },
   "legacySummaryAndDigestInstrumentation": {
-    "status": "isolated source/tests committed; fresh static review underway; controller source gate not admitted due capacity",
+    "status": "staticreview requires creation-window SIGINT correction; isolated two-file author underway, sourceCLI600 gate pending capacity",
     "agent": "/root/instrument_legacy_summary_and_file_digests",
     "workOrder": "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
@@ -2236,6 +2236,8 @@
       "logCreated": false
     },
     "reviewWorkOrder": "lode/midnight-product-work-orders/H-legacy-summary-digest-review.json",
-    "makeGlueCommit": "73bd91da3"
+    "makeGlueCommit": "73bd91da3",
+    "signalCorrectionWorkOrder": "lode/midnight-product-work-orders/H-legacy-phase-cli-signal-ownership.json",
+    "signalCorrectionAgent": "/root/review_legacy_actual_phase_measurement (new author role, cannot review own correction)"
   }
 }
