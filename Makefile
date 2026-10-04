@@ -36,6 +36,7 @@ export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET
 .PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
 .PHONY: test-midnight-product-compatibility
 .PHONY: test-midnight-product-ocaml-environment
+.PHONY: test-midnight-product-phase-timings
 .PHONY: midnight-wallet-sync-metrics
 .PHONY: test-midnight-wallet-apply-metrics
 .PHONY: test-midnight-wallet-replay-observation
@@ -79,6 +80,9 @@ test-midnight-product-ocaml: ## Check CLI, scalar ABI, tools, lifecycle and bund
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j1 test/midnight_product/cli test/midnight_product/abi test/midnight_product/toolchain test/midnight_product/lifecycle
 	@env -i PATH="$$PATH" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) python3 scripts/test/midnight_product_cli.py _build/default/src/cabol.exe examples/midnight/privacy_bulletin_board.cabol test/midnight_product/fixtures/protocol-v1.json
 
+test-midnight-product-phase-timings: ## Check default-off compiler phase timers and package byte preservation offline
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 120 dune runtest -j1 test/midnight_product/timings
+
 test-midnight-product-ocaml-environment: ## Check public OCaml environment isolation with bounded offline mocks
 	@env -i PATH="$$PATH" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/toolchain -p 'test_ocaml_environment.py'
 
@@ -112,6 +116,7 @@ test-midnight-product-walkthrough: ## Check full source listing, naming, privacy
 
 test-midnight-product-unit: ## Run serialized compiler, CLI, runtime and documentation unit checks
 	@$(MAKE) --no-print-directory test-midnight-product-ocaml-environment
+	@$(MAKE) --no-print-directory test-midnight-product-phase-timings
 	@$(MAKE) --no-print-directory test-midnight-product-ocaml
 	@$(MAKE) --no-print-directory test-midnight-product-node
 	@$(MAKE) --no-print-directory test-midnight-wallet-apply-metrics
