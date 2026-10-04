@@ -2219,7 +2219,8 @@
     "mockRevisionPin": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
     "mockRevisionGate": "controller RED16PASS/3expectedFAIL, GREEN19PASS; both groups independently absent; independent19test gate pending",
     "mockRevisionEvidence": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-mock-red-green-qualification.json",
-    "mockStaticReview": "88e88293469b0cc8b01fe077b57c7d984f386834 pending-required-gates, zero source findings; no acceptance yet"
+    "mockStaticReview": "88e88293469b0cc8b01fe077b57c7d984f386834 pending-required-gates, zero source findings; no acceptance yet",
+    "mockIndependentAttempt": "4ea86fa11 inconclusive wrapper summaryparsing; childlaunch/exit/counts/PGID/absence unknown. Primaryexacttaskargv census04:00:48Z zeromatchingPID; no signals. RenewedTAP19testgate granted, metadata must precede parsing."
   },
   "legacySummaryAndDigestInstrumentation": {
     "status": "freshstaticACCEPT, controller lifecycle3PASS/sourcebuild5PASS; independentexecution and sourceintegration pending",
