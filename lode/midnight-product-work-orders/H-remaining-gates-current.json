@@ -105,7 +105,7 @@
     "H-current-focused-make-execution.json"
   ],
   "requiredFocusedExecutionQualification": "candidate66 actualphaseCLI5/allocation19/affectedNode53/MakePython6 PASS, groupsabsent, H-current-focused-make-first-qualification.json",
-  "currentPerformanceInvestigation": "Original warmed508s baseline33artifacts preserved; summary SHA46.946529s. Native7API/file originalproviderPASS, actualoldnative/byte links; standalonebyte loader -6 beforeassertions. CorrectedNEWMake/third7-stepdriver staticACCEPTf3, explicitgrant58e, awaitfreshloadbelow40. Cglobalprovider/performance/all21 stillunqualified.",
+  "currentPerformanceInvestigation": "Original warmed507.908231s baseline33 preserved. Both providers passed native/byte API/file and unchanged SHA guards; C production link accepted72038. C warmup full33/783017571byte artifacts and outputs equal; timing ineligible. Settled C measurement released4cb after static ACCEPT0cfe; exact identity and fresh interpretation pending.",
   "finalComposition": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae staticACCEPTd000 and integratedfe032; preserves b7bf original newCPS/familydatum plus FE work, commentonly overlap. Finalcompilerfreeze aftervalidated Cprovider; no sourcegatesororiginalupdate yet.",
   "currentProviderQualification": {
     "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
@@ -119,16 +119,18 @@
     "warmupDriver": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/warmup-driver.py",
     "warmupDriverBytes": 8779,
     "warmupDriverSha256": "b3f09d63acb60158b4e3c6b952d80e8a5fa11f8491690974d9429eb8fe0049ef",
-    "warmupExecutor": "/root/implement_digestif_native_provider: sole load watcher/executor; exact authorHEAD0128 must remain frozen. No new repo writes. Load5 below40 before logs/process; waits30s or less. Root initial preflight64.29199 exited75 without mutations. Latest reported load59.32813 at07:37:02Z; warmup still unstarted.",
+    "warmupExecutor": "Completed by sole executor: 276.970999s, child1 legacy fail-closed, 220 rows, full33 byte identity plus stdout/non-timingstderr equal. Owned44226 independently absent before parsing. Exact raw preserved5add91e48. No performance or compiler success claim.",
     "warmupRequiredChecks": "After terminal and independent group absence, require220 valid timing rows,33 artifacts, full byte equality with preserved original33, exact stdout and non-timing stderr. Warmup is ineligible for settled timing comparison.",
     "preparedMeasuredDriver": {
       "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/measured-driver.py",
       "bytes": 10266,
       "sha256": "c20d5ce1ac59939290170a207e0b63bb4ddc46069046a7544ea0dd549aeeabb6",
-      "status": "Prepared only; static review and separate measured execution grant remain required.",
+      "status": "Independent static ACCEPT0cfe; released exact execution grant4cb. AuthorHEAD0128 frozen; fresh load5 below40 before approved warmup rename and new measured logs/process.",
       "precondition": "Preserve successful verified C warmup full33 by authorized rename canonical-output to candidate-warmup-artifacts. Never alter baseline-artifacts. Driver expects preserved warmup33/220 and raw records, both prior groups absent, same canonical output absent before measured run."
     },
-    "next": "After matched warmed measurement and fresh interpretation review, validate or retract the C-provider hypothesis, then integrate accepted common provider/tests into the composed controller source. Do not promote C optimization from characterization alone."
+    "next": "After matched warmed measurement and fresh interpretation review, validate or retract the C-provider hypothesis, then integrate accepted common provider/tests into the composed controller source. Do not promote C optimization from characterization alone.",
+    "warmupComparisonEligible": false,
+    "measuredGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-measured.json"
   },
   "approvedDatumTestConfiguration": {
     "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",

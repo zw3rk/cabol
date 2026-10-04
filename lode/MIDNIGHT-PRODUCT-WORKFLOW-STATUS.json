@@ -2344,7 +2344,7 @@
   },
   "digestifProviderHypothesis": {
     "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
-    "status": "Paired original/C native and bytecode guards, both unchanged SHA suites and the C production link independently accepted. Performance and artifact equivalence remain pending.",
+    "status": "Paired original/C native and bytecode guards, both unchanged SHA suites and C production link accepted. C warmup full artifact/output identity passed. Released settled measurement still pending; no speed claim.",
     "workOrder": "lode/midnight-product-work-orders/H-digestif-native-provider.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
     "authorPin": "2215b8144cbfed9a8600eb9616875092edacfc29",
@@ -2393,8 +2393,15 @@
       "scope": "Isolated native compiler with actual C-provider link; no final composed/installed qualification."
     },
     "candidateWarmupGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-warmup.json",
-    "candidateWarmupStatus": "Released; initial preflight load64.2919921875 exit75 created no new raw logs or compiler process. Author is the sole load watcher/executor; no measured run released.",
-    "candidateWarmupComparisonEligible": false
+    "candidateWarmupStatus": "Completed and verified: 220 ordered timing labels/statuses, 33 artifacts/783017571 bytes with full byte equality, stdout and non-timing stderr equal; child exit1 is legacy fail-closed, not compiler/proof success. Owned44226 independently absent before parse/hash. Warmup is ineligible for timing comparison.",
+    "candidateWarmupComparisonEligible": false,
+    "candidateWarmupSeconds": 276.970999,
+    "candidateWarmupRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-candidate-warmup.json",
+    "candidateWarmupRecordSha256": "b877ea9226226996ea69d709a7b2b4f537e780706bc74070f4403bca447baaa9",
+    "candidateMeasuredGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-measured.json",
+    "candidateMeasuredGrantCommit": "4cb82825ba04d5ddc8a6f68232a6aca55aa0014a",
+    "candidateMeasuredDriverReview": "0cfe462a1081df4401036f586414ad8ea5224d26",
+    "candidateMeasuredStatus": "Released to sole executor; fresh load5 below40 before approved full-byte-preserving warmup rename and new measured logs/process. Exact authorHEAD0128 and compiler frozen. Terminal identity and fresh interpretation remain required."
   },
   "finalSourceComposition": {
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
