@@ -57,7 +57,7 @@ function promptFor(lane: LaneSpec): string {
     ``,
     `Read first, in order, inside your worktree:`,
     `1. ${CAMP}/work-orders/COMMON-LAWS.md — binding lane laws (ACL, additive-only, build discipline, fixture pins, commits, report contract).`,
-    `2. ${CAMP}/work-orders/${lane.wo} — your work order (mission, design constraints, ACL, exemplars, definition of done).`,
+    `2. ${CTRL}/${CAMP}/work-orders/${lane.wo} — your work order (mission, design constraints, ACL, exemplars, definition of done). Committed in the controller repo — read it read-only from there.`,
     `3. The style-guide register for your language: lode/language-family/corpus-translation-2026-09-17/sections/${lane.lang}.`,
     ``,
     `Then implement the lane to its definition of done: expert-grade OCaml work in your ACL paths, value-level tests (never structural smoke), located error diagnostics, additive-only grammar changes, serialized builds (direnv exec . dune build -j 1; dune test -j 1), the fixture pin check before and after, frequent well-described commits on your branch, and the lane report committed at ${CAMP}/lanes/${lane.id.replace("-", "")}-REPORT.md.`,
