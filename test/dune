@@ -516,3 +516,11 @@
  (name test_qr_route_landing)
  (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2 str)
  (modules test_qr_route_landing))
+
+; G-B gap-closure lane (WO-GB-cabol): CC-0100 bitwise FUNCTION carrier
+; — fail-closed BYTESTRING-AND/OR/XOR + INTEGER-TO-BYTESTRING literal
+; width/value checks, value-level through the full pipeline.
+(test
+ (name test_gb_bitwise)
+ (libraries cabol_parser cabol_common cabol_cps cabol_backend ounit2 str)
+ (modules test_gb_bitwise))
