@@ -1,0 +1,7 @@
+{"sourceHead": "8e2dfa3d70bdf4b2fc101a0e243cf73ab21a6d66", "fiveMinuteLoad": 34.212890625, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=10s", "120", "dune", "runtest", "-j1", "test/midnight_product/timings"], "startedUtc": "2026-10-04T01:57:30.950625+00:00"}
+File "test/midnight_product/timings/test_phase_timings.ml", line 123, characters 44-49:
+123 |            = Cabol_common.Sha256.hex_string index) "package index digest changed")
+                                                  ^^^^^
+Error: The value "index" has type "int -> Yojson.Safe.t -> Yojson.Safe.t"
+       but an expression was expected of type "string"
+{"phase": "terminal", "sourceHead": "8e2dfa3d70bdf4b2fc101a0e243cf73ab21a6d66", "exitCode": 1, "controllerFailure": false, "ownedPid": 21293, "ownedPgid": 21293, "ownedGroupAbsent": true, "elapsedSeconds": 11.926}

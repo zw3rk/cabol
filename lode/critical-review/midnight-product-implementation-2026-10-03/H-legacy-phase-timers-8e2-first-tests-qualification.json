@@ -1,0 +1,38 @@
+{
+  "format": "cabol-midnight-phase-instrumentation-test-attempt",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "failed-before-test-execution",
+  "sourceHead": "8e2dfa3d70bdf4b2fc101a0e243cf73ab21a6d66",
+  "fiveMinuteLoad": 34.212890625,
+  "argv": [
+    "/bin/bash",
+    "-p",
+    "scripts/test/midnight_ocaml_env.sh",
+    "timeout",
+    "--kill-after=10s",
+    "120",
+    "dune",
+    "runtest",
+    "-j1",
+    "test/midnight_product/timings"
+  ],
+  "startedUtc": "2026-10-04T01:57:30.950625+00:00",
+  "terminalExecSession": 10217,
+  "terminal": {
+    "phase": "terminal",
+    "sourceHead": "8e2dfa3d70bdf4b2fc101a0e243cf73ab21a6d66",
+    "exitCode": 1,
+    "controllerFailure": false,
+    "ownedPid": 21293,
+    "ownedPgid": 21293,
+    "ownedGroupAbsent": true,
+    "elapsedSeconds": 11.926
+  },
+  "independentOwnedGroupAbsent": true,
+  "testsExecuted": 0,
+  "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-phase-timers-8e2-first-tests.log",
+  "rawLogSha256": "ef6109037a5e5024909fcac6136f3b773fb6596cea8456c06fdb51374a46a5ac",
+  "failure": "NEWtestlocalindexidentifier shadowed byYojson.Safe.Util.index; typecheckfailure",
+  "scope": "Boundedsource-onlyinstrumentation testattempt; no tests/measurementpass, no native/package/wallet qualification. Existingtests unchanged."
+}

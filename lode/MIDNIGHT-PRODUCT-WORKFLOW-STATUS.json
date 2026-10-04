@@ -102,10 +102,10 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Approved three exact corrections applied; six CLI legs PASS at9f9. Finish actual21-source unlowered sweep and affected integrated metrics/acceptance/Node gates serially.",
-    "Run reviewed bounded four-stream read-only measurement, independently assess matched-window hypothesis, and determine preprod all-three strict synchronization/funding from actual outcomes.",
-    "Preserve current native/offline/SDK/replay/devnet qualifications at exact prior identities; no new preprod or mainnet readiness inferred.",
-    "Complete safe original integration and final requirement/evidence audit without push; preserve unrelated work. Mainnet and authorized visual QA remain conditional."
+    "Freshfinalfixture/source review of approved2selections at4801 and all33registrationguards; integrate captured83sourcechanges safely afterreview and qualify new exactnative/source/install/proof/live identities.",
+    "Freshphaseinstrumentationreview at8a and4seamchecks; typecheckactualsourceCLI then boundedphase measurementbeforeanylegacycompileperformancefix. Complete21-source sweep withno deadline/assertion weakening.",
+    "Fourstreamread-onlypreprodmeasurement incompleteMake2/OOMsignaturetrue; independentlyACCEPT260closednumericrows58matchedsamples, bothhypothesisnull/inconclusive. Funding/all-three readiness unknown; useaccepted nextprofileproposal beforeanyperformancefix.",
+    "Complete affectedfinalaggregates/requirementevidenceaudit/safeoriginalintegration withoutpush. Mainnet andauthorizedvisualQA remainconditional."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -1911,7 +1911,20 @@
     "trackedDirtyCount": 18,
     "untrackedEntryCount": 26,
     "originalUntouched": true,
-    "scope": "Read-only snapshot. Isolated exact committed-source merge preparation underway. New compiler identity requires fresh native/source/install/proof gates before current-target qualification."
+    "scope": "Read-only snapshot. Isolated exact committed-source merge preparation underway. New compiler identity requires fresh native/source/install/proof gates before current-target qualification.",
+    "registrationRevision": {
+      "status": "source/NEWguardstaticACCEPT; approvedold2selectionfixall33authorPASS; freshfinalfixture pending",
+      "sourcePin": "73790745f25fd8332cfbd6e1931404315c43fe2d",
+      "completeUnion": 78,
+      "protected": 76,
+      "capturedAdditional": [
+        "test_ia_own_script_identity",
+        "test_da_continuation_datum"
+      ],
+      "old24Passed": 22,
+      "old24Failures": 2,
+      "existingTestCorrectionApproved": false
+    }
   },
   "currentUnloweredGuard": {
     "status": "inconclusive-timeout",
@@ -1927,11 +1940,36 @@
     "next": "Default-off phase instrumentation then measured actualsingle-source split; no deadline/test weakenings."
   },
   "legacyEmissionPhaseInstrumentation": {
-    "status": "isolated-author-preparing-no-optimization",
+    "status": "corrected-isolated-standalone4-pass-freshreview-in-progress",
     "workOrder": "lode/midnight-product-work-orders/H-legacy-emission-phase-timers.json",
     "agent": "/root/instrument_legacy_phase_timers",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-20261004",
-    "scope": "Defaultoffnumericelapsedstderrphases only, existingcrypto/lowering/output/readiness/tests/deadlines preserved. Freshreview+sourcebuild beforemeasurement."
+    "scope": "Defaultoffnumericelapsedstderrphases only, existingcrypto/lowering/output/readiness/tests/deadlines preserved. Freshreview+sourcebuild beforemeasurement.",
+    "testAttempts": [
+      {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-phase-timers-662-first-tests-qualification.json",
+        "sha256": "956dc1bca45618829d1de2fbf0ed31cf312d3542ec96293cf8954e6cc2f08470",
+        "sourceHead": "662e41d2bdfd71f279cfae756303946b1f08c531",
+        "status": "failed-before-test-execution",
+        "testsExecuted": 0
+      },
+      {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-phase-timers-8e2-first-tests-qualification.json",
+        "sha256": "5ff0295befd96dfd4d08f30802e7951052de8faeebb97e9dfd21fe725391aa34",
+        "sourceHead": "8e2dfa3d70bdf4b2fc101a0e243cf73ab21a6d66",
+        "status": "failed-before-test-execution",
+        "testsExecuted": 0
+      }
+    ],
+    "sourcePin": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
+    "authorGate": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-phase-timers-8a4-tests-qualification.json",
+      "sha256": "bd65a6d6c0a47d64a4026e9fadf8c7a959cfc1c65d9213635a62dc2d08c8a927",
+      "checks": 4,
+      "seconds": 3.872,
+      "exitCode": 0,
+      "ownedGroupAbsent": true
+    }
   },
   "integratedReplayMetricsQualification": {
     "status": "pass",
@@ -1971,6 +2009,35 @@
         }
       ]
     },
-    "freshIndependentReviewRequired": true
+    "freshIndependentReviewRequired": false,
+    "review": {
+      "verdict": "ACCEPT",
+      "scope": "Numericinterpretationonly, notwalletreadiness/nativecause/performance",
+      "commit": "2b93fac1ef24ade40df4877254552c7722212482",
+      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-MEASUREMENT-1.json",
+      "sha256": "4243396147ae0234172a5d32528d60a2019839ea76b7a59f3df16e584b32e272",
+      "rows": 260,
+      "matchedSamplesPerStream": 58,
+      "adjacentIntervalsPerLane": 57
+    }
+  },
+  "registrationSelectionApproval": {
+    "answer": "Approve the two selection changes",
+    "questionItemId": "[\"request_user_input_async\",\"call_NpSWfPDfOlg5aighlHWIWz7G\",0]",
+    "proposal": "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+    "sha256": "dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71",
+    "scope": "Exacttwo selections only; unchangedall oldassertions/controlcases/76pins and newIA/DAcoverage.",
+    "status": "approved-exactly-applied-isolated-all33green-freshreviewpending",
+    "sourcePin": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "authorQualification": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-registration-final-approved-fixture.json",
+      "sha256": "31eb769e101833de57b010d451b8993975c63eb4a2572a1894a21caaaa93ea09",
+      "tests": 33,
+      "errors": 0,
+      "failures": 0,
+      "skips": 0,
+      "seconds": 5.3,
+      "ownedGroupAbsent": true
+    }
   }
 }

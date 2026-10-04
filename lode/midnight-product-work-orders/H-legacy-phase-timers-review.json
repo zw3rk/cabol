@@ -1,0 +1,40 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Fresh independent default-off compiler phase instrumentation review",
+  "sourcePin": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-review-20261004",
+  "branch": "midnight/legacy-phase-timers-review-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "xhigh",
+  "freshContext": true,
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-TIMERS-1.json"
+  ],
+  "publicReadAllowlist": [
+    "src/midnight/phase_timings.ml",
+    "src/midnight/phase_timings.mli",
+    "src/midnight/backend.ml",
+    "src/midnight/midnight_js_package.ml",
+    "src/midnight/dune",
+    "test/midnight_product/timings/dune",
+    "test/midnight_product/timings/test_phase_timings.ml",
+    "lode/midnight-product-work-orders/H-legacy-emission-phase-timers-result.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-dynamic-if-stall-investigation.json",
+    "src/common/sha256.ml",
+    "scripts/test/midnight_ocaml_env.sh"
+  ],
+  "required": [
+    "Verify defaultoff byte-identicaloutputs/controlflow, fixednumericelapsedstderrlabels only, enabledsuccess/failure/exceptionpreservation and packagecharactseam. No readiness/proof/crypto/lowering/schema/deadline/manifest change.",
+    "Assess phaseboundaries/nesting/coverage enough toactualsplit and clearlimitations; nooptimization/speed/rootcauseclaim fromcurrentcode/samples.",
+    "Independentlyrun boundednewstandalone testonly afterroot grantsserialschedule freshbelow40/publicenv/-j1/120+10, recordactualcounts/pins. No existingtests changed."
+  ],
+  "rules": [
+    "Only NEWreportwrites; no source/testcorrection orNix/FEchanges/push.",
+    "No profiles/seeds/private/native stderr/captures/cachecontent/broaddossiersearch/network/SDK/wallet operations. Rootownssourcebuild/measurement.",
+    "Staticfirst while rootauthorstandalonegateactive; awaitrootgrant before any builds/tests. ReportACCEPT|REVISE|REJECT with exactscope."
+  ],
+  "preservedInitialInstrumentationPin": "662e41d2bdfd71f279cfae756303946b1f08c531",
+  "driverCorrection": "NEWtestdriver explicitexe dependency at8e; NEWtest index_bytesbinding at8a, all4intents/assertions unchanged. Root662/8e failedbeforetestexecution preserved. Root8a standalonegateinprogress."
+}

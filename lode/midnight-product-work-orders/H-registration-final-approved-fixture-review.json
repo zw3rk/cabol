@@ -1,0 +1,37 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Fresh final approvedfixture/source and33sourcegate qualification",
+  "sourcePin": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-registration-final-approved-review-20261004",
+  "branch": "midnight/registration-final-approved-review-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "xhigh",
+  "freshContext": true,
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-REGISTRATION-FINAL-APPROVED-FIXTURE-1.json"
+  ],
+  "publicReadAllowlist": [
+    "test/adabasic/dune",
+    "test/adabasic/test_dune_registration_inventory.py",
+    "test/adabasic/test_dune_registration_additions.py",
+    "test/adabasic/test_dune_registration_quoted_names.py",
+    "test/adabasic/test_dune_registration_capture_merge.py",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-registration-final-approved-fixture.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-REFRESH-THIRD-DA-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third-DA-revise.json",
+    "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch"
+  ],
+  "required": [
+    "Verify exact approved patchSHA dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71; regenerate diff exact; allold24methods/assertions/deletion/duplicate/mutationcontrols/76pins unchanged, onlytwo assignmentselections. ComparefullASTwiththoseexpressionsrestoredto737.",
+    "Other9804trackedmode/blobsunchanged, Dune78 andnew9guardbytepreserved; prior737staticindependentACCEPT3123source-bound; no otherFEprogram/test/APIchange.",
+    "Independently run all33registrationguards freshbelow40/env-i/PATH/python-B/30+5 afterrootserialgrant only, no testchanges/skips/assertionsrelaxation.",
+    "Report ACCEPT|REVISE|REJECT finalfixture/source-onlyqualification; freshnativecompiler/install/proof/live and safeoriginalintegration stillpending."
+  ],
+  "rules": [
+    "READ-ONLY exceptNEWreport. No builds/SDK/network/wallet/privateprofiles/seeds/captures/native stderr/cache/broaddossiersearch/push. PublicGitblobmetadata allowed forpreservation.",
+    "Rootindependenttimersstandalonegate reserved/running; staticfirst, requestrootserialgrant beforeall33. No approvalre-ask, explicituserapprovalalreadyreceivedfortwo selections.",
+    "Rootauthorrecord/priorstaticreviewfiles canread byexactrootcontrollerpath ifnotin4801. No otherdossierreads."
+  ]
+}
