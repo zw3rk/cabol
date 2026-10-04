@@ -40,10 +40,32 @@
    TYPED (script-credential tag) and bytewise on the payload (Data
    equality); literal hex parties keep their PubKey-credential reading.
 
+   WO D-K adds the datum-at-script views — the continuation reads of the
+   output-datum gap class (GAP-ANALYSIS §1 class 4):
+
+     tx[`outputs;`datum_tag_at("pkh56")]       Scalar Integer (Constr tag)
+     tx[`outputs;`datum_field_at("pkh56";      Scalar Integer (declared-
+        tag; index; `int)]                                     typed field)
+
+   A datum read consumes the UNIQUE datum-carrying output at the party
+   credential — the escrow-ladder continuation.  Script credentials (tag 1)
+   and pubkey credentials (tag 0) both carry the hash in the credential's
+   first field, so the validator's own continuation output (spelled by its
+   script credential — own script's outputs first) and a datum-carrying
+   pubkey output (where conventions allow) read identically.  Inline data
+   (OutputDatum tag 2) reads directly; a DatumHash (tag 1) resolves through
+   TxInfo.datums; NoDatum (tag 0) is not a carrier.  Zero carriers is a
+   missing datum, two or more an ambiguous continuation: both reject
+   fail-closed at the read — never a silent default.  A resolved datum
+   whose Constr tag differs from the declared tag, whose arity is below the
+   declared field index, or whose declared-typed field is not an integer,
+   likewise fails the read.
+
    A view is a READ, not a fold exposed to user code: the only attested
    consumption is a require comparison against an integer literal (>=, or
-   the attested strict `>` of KRD-16), composed with `&` / `|`. Anything
-   else is a located KARD-E2704 refusal.
+   the attested strict `>` of KRD-16, or — the D-K continuation check — `=`
+   for the exact next state), composed with `&` / `|`. Anything else is a
+   located KARD-E2704 refusal.
 
    Lowering: the predicate tree fuses into one residual program of ledger
    walks over the ScriptContext (Plutus V3 Data shapes, the same teaching
@@ -79,9 +101,15 @@ let code_backend = "KARD-E2706"
     ({!H.find_txinfo_var} on the empty context), bound by {!bind_context}. *)
 let txinfo_var = "v3txInfo"
 
+(** The comparison a fused atom lowers to.  [Cmp_ge]/[Cmp_gt] are the
+    attested require comparisons (KRD-16's strict-after included);
+    [Cmp_eq] is the WO D-K continuation check — the exact next state a
+    datum-tag or datum-field view must declare. *)
+type cmp = Cmp_ge | Cmp_gt | Cmp_eq
+
 type atom = {
   view : T.resolved_view;
-  strict : bool;  (* false = >=, true = > *)
+  cmp : cmp;
   bound : Z.t;
   view_span : S.span;
 }
@@ -182,26 +210,35 @@ let rec fuse env (op : I.operation) : (predicate, T.error) result =
       (match fuse env left, fuse env right with
        | Ok a, Ok b -> Ok (Or (a, b))
        | Error e, _ | _, Error e -> Error e)
-  | I.Greater_equal (l, r) -> view_atom env op l r false
-  | I.Greater_than (l, r) -> view_atom env op l r true
+  | I.Greater_equal (l, r) -> view_atom env op l r Cmp_ge
+  | I.Greater_than (l, r) -> view_atom env op l r Cmp_gt
+  | I.Equality (l, r) -> view_atom env op l r Cmp_eq
   | _ ->
       make_error code_not_comparison (I.span op)
-        "a tx[...] view is a read: consume it in require as `tx[...] >= literal` (or the attested strict `>`, composed with `&` / `|`); this predicate is not a view comparison"
+        "a tx[...] view is a read: consume it in require as `tx[...] >= literal` (or the attested strict `>`, or — for the datum views — `= literal` for the exact next state, composed with `&` / `|`); this predicate is not a view comparison"
 
-and view_atom env op l r strict =
+and view_atom env op l r cmp =
   let l = resolve env l and r = resolve env r in
-  match I.node l, I.node r with
-  | I.Value_view view, I.Constant _ -> (
+  let view_of o = match I.node o with I.Value_view v -> Some v | _ -> None in
+  match view_of l, view_of r with
+  | Some view, None -> (
       match integer_literal r with
       | Some (bound, _bound_span) ->
-          Ok (Atom { view; strict; bound; view_span = I.span l })
+          Ok (Atom { view; cmp; bound; view_span = I.span l })
       | None ->
           make_error code_not_comparison (I.span r)
             "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
-  | I.Value_view _, _ | _, I.Value_view _ ->
+  | None, Some view -> (
+      match integer_literal l with
+      | Some (bound, _bound_span) ->
+          Ok (Atom { view; cmp; bound; view_span = I.span r })
+      | None ->
+          make_error code_not_comparison (I.span l)
+            "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
+  | Some _, Some _ ->
       make_error code_not_comparison (I.span op)
-        "a tx[...] view comparison is `tx[...] >= literal` (view on the left, integer literal on the right)"
-  | _ ->
+        "a tx[...] view comparison takes the view on one side and an integer literal on the other"
+  | None, None ->
       make_error code_not_comparison (I.span op)
         "this comparison has no tx[...] view; the value-view route only lowers view comparisons"
 
@@ -418,6 +455,298 @@ let side_field_idx = function
   | T.View_inputs -> P.TxInfo.inputs
 
 (* ------------------------------------------------------------------ *)
+(* CPS: continuation datum reads (WO D-K)                              *)
+(* ------------------------------------------------------------------ *)
+
+(** Hex spelling of a party credential, for eval-failure messages. *)
+let party_hex (party : T.view_party) : string =
+  match party.T.party with
+  | T.Fixed bytes -> String.uppercase_ascii (Bytes.to_string bytes)
+  | T.Own_script -> "*SCRIPT*"
+  (* Own-script datum reads are refused at typing; this arm exists only for
+     totality. [party_hex] feeds eval-failure messages only (dk semantics). *)
+
+(** [if_match] when the TxOut whose fields are [out_flds] carries a payment
+    credential whose hash equals [party_ref] (Data).  Address = Constr
+    [cred; stake]; the credential is Constr tag 0 (pubkey) or 1 (script)
+    with the hash in its FIRST field — both ledger shapes, so a continuation
+    read at the validator's own script credential and a datum-carrying pubkey
+    output at the same spelling both match.  Any other credential tag is not
+    a match at this party (a future ledger shape simply never matches, and
+    the read then fails closed on the missing datum, never accepts). *)
+let when_credential_is_party ~(out_flds : C.var) ~(party_ref : C.term)
+    ~(if_match : C.term) ~(if_no : C.term) : C.term =
+  let addr_d = H.fresh_var "dk_addr_d" in
+  let addr_flds = H.fresh_var "dk_addr_flds" in
+  let cred_d = H.fresh_var "dk_cred_d" in
+  let cred_pair = H.fresh_var "dk_cred_pair" in
+  let cred_tag = H.fresh_var "dk_cred_tag" in
+  let known_tag = H.fresh_var "dk_cred_known" in
+  let k_known = H.fresh_cont "dk_k_known" in
+  let cred_flds = H.fresh_var "dk_cred_flds" in
+  let cred_hash = H.fresh_var "dk_cred_hash" in
+  let matched = H.fresh_var "dk_cred_eq" in
+  let k_eq = H.fresh_cont "dk_k_eq" in
+  let hash_equal =
+    C.TLetCont (k_eq, [ matched ],
+      C.TIf (C.TVar matched, if_match, if_no),
+      C.TPrimApp (C.PEqualsData, [ C.TVar cred_hash; party_ref ], k_eq))
+  in
+  let take_cred_hash =
+    H.bind_primop C.PHeadList [ C.TVar cred_flds ] cred_hash hash_equal
+  in
+  let unpack_cred_fields =
+    H.bind_primop C.PSndPair [ C.TVar cred_pair ] cred_flds take_cred_hash
+  in
+  let tag_dispatch =
+    C.TLetCont (k_known, [ known_tag ],
+      C.TIf (C.TVar known_tag, unpack_cred_fields, if_no),
+      C.TPrimApp (C.PLt, [ C.TVar cred_tag; C.TValue (C.VInt 2) ], k_known))
+  in
+  let cred_tag_bind =
+    H.bind_primop C.PFstPair [ C.TVar cred_pair ] cred_tag tag_dispatch
+  in
+  let unpack_cred =
+    H.bind_primop C.PUnConstrData [ C.TVar cred_d ] cred_pair cred_tag_bind
+  in
+  let cred_of_addr = H.access_field_at addr_flds 0 cred_d unpack_cred in
+  let addr_fields = H.unpack_constr_fields addr_d addr_flds cred_of_addr in
+  H.access_field_at out_flds P.TxOut.address addr_d addr_fields
+
+(** Dispatch the TxOut datum wrapper (TxOut field 2, OutputDatum: tag 0
+    NoDatum, tag 1 DatumHash [B hash], tag 2 Datum [d]) for PRESENCE: the
+    branches only learn that the output carries a datum, so the count walk
+    binds no unused values.  Any other wrapper tag is treated as not
+    carrying a datum — a future ledger shape never matches, so the read
+    then fails closed through the exactly-one carrier law (the ignored
+    shape can only drive the count toward zero); it can never make the
+    read accept a datum this shape does not carry. *)
+let when_output_datum_present ~(out_flds : C.var)
+    ~(if_carrying : C.term) ~(if_no : C.term) : C.term =
+  let od_d = H.fresh_var "dk_od_d" in
+  let od_pair = H.fresh_var "dk_od_pair" in
+  let od_tag = H.fresh_var "dk_od_tag" in
+  let is_inline = H.fresh_var "dk_od_inline" in
+  let is_hash = H.fresh_var "dk_od_hash" in
+  let k_inline = H.fresh_cont "dk_k_inline" in
+  let k_hash = H.fresh_cont "dk_k_hash" in
+  let dispatch =
+    C.TLetCont (k_inline, [ is_inline ],
+      C.TIf (C.TVar is_inline, if_carrying,
+        C.TLetCont (k_hash, [ is_hash ],
+          C.TIf (C.TVar is_hash, if_carrying, if_no),
+          C.TPrimApp (C.PEq, [ C.TVar od_tag; C.TValue (C.VInt P.OutputDatum.datum_hash_tag) ], k_hash))),
+      C.TPrimApp (C.PEq, [ C.TVar od_tag; C.TValue (C.VInt P.OutputDatum.inline_datum_tag) ], k_inline))
+  in
+  let tag_bind =
+    H.bind_primop C.PFstPair [ C.TVar od_pair ] od_tag dispatch
+  in
+  let unpack_od =
+    H.bind_primop C.PUnConstrData [ C.TVar od_d ] od_pair tag_bind
+  in
+  H.access_field_at out_flds P.TxOut.datum od_d unpack_od
+
+(** The VALUE dispatch: [if_carrying] runs on the business datum — an inline
+    datum takes the wrapper field list's head directly; a datum hash defers
+    to [resolve_hash]. *)
+let when_output_datum ~(out_flds : C.var)
+    ~(resolve_hash : C.var -> C.term)
+    ~(if_carrying : C.var -> C.term)
+    ~(if_no : C.term) : C.term =
+  let od_d = H.fresh_var "dk_od_d" in
+  let od_pair = H.fresh_var "dk_od_pair" in
+  let od_tag = H.fresh_var "dk_od_tag" in
+  let is_inline = H.fresh_var "dk_od_inline" in
+  let is_hash = H.fresh_var "dk_od_hash" in
+  let k_inline = H.fresh_cont "dk_k_inline" in
+  let k_hash = H.fresh_cont "dk_k_hash" in
+  let od_flds = H.fresh_var "dk_od_flds" in
+  let inline_datum = H.fresh_var "dk_od_datum" in
+  let datum_hash = H.fresh_var "dk_od_dh" in
+  let take_inline =
+    H.bind_primop C.PHeadList [ C.TVar od_flds ] inline_datum
+      (if_carrying inline_datum)
+  in
+  let inline_branch =
+    H.bind_primop C.PSndPair [ C.TVar od_pair ] od_flds take_inline
+  in
+  let take_hash =
+    H.bind_primop C.PHeadList [ C.TVar od_flds ] datum_hash
+      (resolve_hash datum_hash)
+  in
+  let hash_branch =
+    H.bind_primop C.PSndPair [ C.TVar od_pair ] od_flds take_hash
+  in
+  let dispatch =
+    C.TLetCont (k_inline, [ is_inline ],
+      C.TIf (C.TVar is_inline, inline_branch,
+        C.TLetCont (k_hash, [ is_hash ],
+          C.TIf (C.TVar is_hash, hash_branch, if_no),
+          C.TPrimApp (C.PEq, [ C.TVar od_tag; C.TValue (C.VInt P.OutputDatum.datum_hash_tag) ], k_hash))),
+      C.TPrimApp (C.PEq, [ C.TVar od_tag; C.TValue (C.VInt P.OutputDatum.inline_datum_tag) ], k_inline))
+  in
+  let tag_bind =
+    H.bind_primop C.PFstPair [ C.TVar od_pair ] od_tag dispatch
+  in
+  let unpack_od =
+    H.bind_primop C.PUnConstrData [ C.TVar od_d ] od_pair tag_bind
+  in
+  H.access_field_at out_flds P.TxOut.datum od_d unpack_od
+
+(** The per-output delta for the datum-carrying count: 1 when the output is
+    at the party AND carries a datum (inline, or a hash pointer — the hash's
+    resolvability is checked by the read itself, after the count proves
+    uniqueness), else 0. *)
+let datum_count_step ~(party_ref : C.term)
+    ~(head : C.var) ~(acc : C.var) ~(self : C.var) ~(lst : C.var) : C.term =
+  let delta = H.fresh_var "dk_cnt_delta" in
+  let new_acc = H.fresh_var "dk_cnt_acc1" in
+  let k_add = H.fresh_cont "dk_cnt_k_add" in
+  let recurse = walk_tail ~self ~lst ~new_acc in
+  let delta_term =
+    let out_flds = H.fresh_var "dk_cnt_oflds" in
+    let carrying_one =
+      when_output_datum_present ~out_flds
+        ~if_carrying:(C.TValue (C.VInt 1))
+        ~if_no:(C.TValue (C.VInt 0))
+    in
+    H.unpack_constr_fields head out_flds
+      (when_credential_is_party ~out_flds ~party_ref
+         ~if_match:carrying_one ~if_no:(C.TValue (C.VInt 0)))
+  in
+  C.TLet (delta, delta_term,
+    C.TLetCont (k_add, [ new_acc ], recurse,
+      C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar delta ], k_add)))
+
+(** Resolve a datum hash against TxInfo.datums (field 10, the
+    Map DatumHash→Datum): found hands the datum Data to [k_found]; absent is
+    a missing datum at the read — fail-closed (TError), never a default. *)
+let resolve_datum_hash ~(hash : C.var) ~(k_found : C.cont) : C.term =
+  let datums_d = H.fresh_var "dk_res_datums" in
+  let pairs = H.fresh_var "dk_res_pairs" in
+  let found_datum = H.fresh_var "dk_res_found" in
+  H.extract_txinfo_field txinfo_var P.TxInfo.datums datums_d
+    (H.bind_primop C.PUnMapData [ C.TVar datums_d ] pairs
+       (H.bind_pair_lookup pairs (C.TVar hash) found_datum
+          (C.TContApp (k_found, [ C.TVar found_datum ]))
+          (C.TError
+             "karda datum view: the continuation output carries a datum hash \
+              that is not resolvable in this transaction's datums — the read \
+              fails closed")))
+
+(** Walk the outputs list to the FIRST datum-carrying output at the party
+    and hand its business datum to [k_found].  Reached only after the count
+    proved exactly one carrier, so exhaustion here is a defensive fail-closed
+    error, never an accept. *)
+let first_datum_walk ~(party_ref : C.term) ~(k_found : C.cont) : C.term =
+  let self = H.fresh_var "dk_fd_self" in
+  let lst = H.fresh_var "dk_fd_lst" in
+  let walker = H.fresh_var "dk_fd_walker" in
+  let head = H.fresh_var "dk_fd_head" in
+  let is_empty = H.fresh_var "dk_fd_empty" in
+  let k_empty = H.fresh_cont "dk_fd_k_empty" in
+  let k_tail = H.fresh_cont "dk_fd_k_tail" in
+  let tail = H.fresh_var "dk_fd_tail" in
+  let out_flds = H.fresh_var "dk_fd_oflds" in
+  let field_d = H.fresh_var "dk_fd_fld" in
+  let skip_to_tail =
+    C.TLetCont (k_tail, [ tail ],
+      C.TApp (C.TVar self, [ C.TVar tail ]),
+      C.TPrimApp (C.PTailList, [ C.TVar lst ], k_tail))
+  in
+  let inspect_head =
+    H.unpack_constr_fields head out_flds
+      (when_credential_is_party ~out_flds ~party_ref
+         ~if_match:
+           (when_output_datum ~out_flds
+              ~resolve_hash:(fun hash -> resolve_datum_hash ~hash ~k_found)
+              ~if_carrying:(fun datum -> C.TContApp (k_found, [ C.TVar datum ]))
+              ~if_no:skip_to_tail)
+         ~if_no:skip_to_tail)
+  in
+  let body =
+    C.TLetCont (k_empty, [ is_empty ],
+      C.TIf (C.TVar is_empty,
+        C.TError
+          "karda datum view: the unique datum-carrying output vanished \
+           between the count and the read — the read fails closed",
+        H.bind_primop C.PHeadList [ C.TVar lst ] head inspect_head),
+      C.TPrimApp (C.PNullList, [ C.TVar lst ], k_empty))
+  in
+  let fix_term =
+    C.TApp (C.TValue (C.VBuiltin "fix"),
+      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+          [ C.TVar self;
+            C.TApp (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar lst; body ]) ]) ])
+  in
+  C.TLet (walker, fix_term,
+    H.extract_txinfo_field txinfo_var P.TxInfo.outputs field_d
+      (H.bind_primop C.PUnListData [ C.TVar field_d ] lst
+         (C.TApp (C.TVar walker, [ C.TVar lst ]))))
+
+let datum_tag_use ~(bind : C.var -> C.term) ~(datum : C.var) : C.term =
+  let pair = H.fresh_var "dk_tag_pair" in
+  let tag = H.fresh_var "dk_tag" in
+  H.bind_primop C.PUnConstrData [ C.TVar datum ] pair
+    (H.bind_primop C.PFstPair [ C.TVar pair ] tag (bind tag))
+
+(** Static unrolled field read: field [index] of the Constr field list as an
+    integer.  Exhausting the list is an arity failure — fail-closed; a field
+    that is not an integer fails the read at unIData.  [index] is a
+    compile-time bounded constant (typing refuses indices the static chain
+    could not spell). *)
+let rec datum_field_read ~(index : int) ~(flds : C.var)
+    ~(bind : C.var -> C.term) : C.term =
+  let arity_message =
+    "karda datum view: the field index exceeds the datum's Constr arity — \
+     the read fails closed"
+  in
+  let is_null = H.fresh_var "dk_f_null" in
+  if index = 0 then
+    H.bind_primop C.PNullList [ C.TVar flds ] is_null
+      (C.TIf (C.TVar is_null, C.TError arity_message,
+         let field_d = H.fresh_var "dk_f_d" in
+         let as_int = H.fresh_var "dk_f_int" in
+         H.bind_primop C.PHeadList [ C.TVar flds ] field_d
+           (H.bind_primop C.PUnIData [ C.TVar field_d ] as_int (bind as_int))))
+  else
+    H.bind_primop C.PNullList [ C.TVar flds ] is_null
+      (C.TIf (C.TVar is_null, C.TError arity_message,
+         let tail = H.fresh_var "dk_f_tail" in
+         H.bind_primop C.PTailList [ C.TVar flds ] tail
+           (datum_field_read ~index:(index - 1) ~flds:tail ~bind)))
+
+(** [use] for a datum-field read: declare the expected Constr tag, reject on
+    mismatch (a wrong tag is a policy failure at the read, fail-closed),
+    then read the declared-typed integer field. *)
+let datum_field_use ~(declared_tag : Z.t) ~(index : Z.t)
+    ~(bind : C.var -> C.term) ~(datum : C.var) : C.term =
+  let pair = H.fresh_var "dk_fld_pair" in
+  let actual_tag = H.fresh_var "dk_fld_tag" in
+  let flds = H.fresh_var "dk_fld_flds" in
+  let ok_tag = H.fresh_var "dk_fld_ok" in
+  let k_tag = H.fresh_cont "dk_fld_k_tag" in
+  let tag_message =
+    Printf.sprintf
+      "karda datum view: the datum at the continuation output does not have \
+       the declared Constr tag %s — the field read fails closed"
+      (Z.to_string declared_tag)
+  in
+  H.bind_primop C.PUnConstrData [ C.TVar datum ] pair
+    (H.bind_primop C.PFstPair [ C.TVar pair ] actual_tag
+       (H.bind_primop C.PSndPair [ C.TVar pair ] flds
+          (C.TLetCont (k_tag, [ ok_tag ],
+             C.TIf (C.TVar ok_tag,
+               datum_field_read ~index:(Z.to_int index) ~flds ~bind,
+               C.TError tag_message),
+             C.TPrimApp
+               (C.PEq,
+                [ C.TVar actual_tag;
+                  C.TValue (C.VInt (Z.to_int declared_tag)) ],
+                k_tag)))))
+
+(* ------------------------------------------------------------------ *)
 (* CPS: the running script's own identity (WO-I-K)                     *)
 (* ------------------------------------------------------------------ *)
 
@@ -587,6 +916,8 @@ let view_mentions_own (view : T.resolved_view) =
       party_is_own party || cs = T.Own_script
   | T.View_asset_anywhere (cs, _) | T.View_mint_asset (cs, _) ->
       cs = T.Own_script
+  | T.View_datum_tag party | T.View_datum_field (party, _, _, _) ->
+      party_is_own party
 
 (** Bind an identity argument as a Data term and continue: quoted hex
     lifts its decoded bytes; [Own_script] reuses the derived own-hash
@@ -617,6 +948,47 @@ let with_party_data ~(own : C.var option) (party : T.view_party)
       | Some own_var -> k { cred_tag = 1; payload_ref = C.TVar own_var }
       | None ->
           failwith "value_view: Own_script party without the derived own hash")
+
+
+(** The continuation datum read: count the datum-carrying outputs at the
+    party credential, require EXACTLY ONE (the escrow-ladder continuation —
+    zero is a missing datum, two or more an ambiguous continuation; both
+    fail closed at the read), then walk to it and run [use] on the business
+    datum. *)
+let datum_read ~(own : C.var option) ~(party : T.view_party)
+    ~(use : C.var -> C.term) : C.term =
+  with_party_data ~own party (fun matched ->
+    let party_ref = matched.payload_ref in
+    let count = H.fresh_var "dk_count" in
+    let is_one = H.fresh_var "dk_is_one" in
+    let is_zero = H.fresh_var "dk_is_zero" in
+    let k_one = H.fresh_cont "dk_k_one" in
+    let k_zero = H.fresh_cont "dk_k_zero" in
+    let k_found = H.fresh_cont "dk_k_found" in
+    let datum = H.fresh_var "dk_datum" in
+    let no_carrier =
+      Printf.sprintf
+        "karda datum view: no datum-carrying output at credential %s — the \
+         continuation read fails closed" (party_hex party)
+    in
+    let ambiguous =
+      Printf.sprintf
+        "karda datum view: multiple datum-carrying outputs at credential %s \
+         — the continuation is ambiguous and the read fails closed"
+        (party_hex party)
+    in
+    let unique_read =
+      C.TLetCont (k_found, [ datum ], use datum,
+        first_datum_walk ~party_ref ~k_found)
+    in
+    C.TLet (count, fold_list ~prefix:"dk_cnt" ~field_idx:P.TxInfo.outputs
+                       ~step:(datum_count_step ~party_ref),
+      C.TLetCont (k_one, [ is_one ],
+        C.TIf (C.TVar is_one, unique_read,
+          C.TLetCont (k_zero, [ is_zero ],
+            C.TIf (C.TVar is_zero, C.TError no_carrier, C.TError ambiguous),
+            C.TPrimApp (C.PEq, [ C.TVar count; C.TValue (C.VInt 0) ], k_zero))),
+        C.TPrimApp (C.PEq, [ C.TVar count; C.TValue (C.VInt 1) ], k_one))))
 
 (** The CPS term binding the view's integer quantity and continuing.
     [own] is the derived own-hash variable when the predicate mentions an
@@ -686,6 +1058,15 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
             (fold_list ~prefix:"vv_cnt" ~field_idx:(side_field_idx side)
                ~step:(count_at_party_step ~is_input:(side = T.View_inputs)
                         ~party:match_party)))
+  | T.View_datum_tag party ->
+      (* WO D-K: the continuation datum's Constr tag. *)
+      datum_read ~own ~party ~use:(fun datum -> datum_tag_use ~bind ~datum)
+  | T.View_datum_field (party, _field_type, tag, index) ->
+      (* WO D-K: the declared-tag Constr's declared-typed field — the raw
+         Constr field read (the datum-module hook is the D-S lane). *)
+      datum_read ~own ~party
+        ~use:(fun datum ->
+            datum_field_use ~declared_tag:tag ~index ~bind ~datum)
 
 (* ------------------------------------------------------------------ *)
 (* CPS: predicate tree + program assembly                              *)
@@ -731,10 +1112,22 @@ let build_program ~(path : string) ~(require_message : string)
     | Atom a ->
         locate a.view_span
           (view_amount ~own a.view ~bind:(fun amt ->
-               C.TPrimApp
-                 ( (if a.strict then C.PLt else C.PLte),
-                   [ C.TValue (C.VInt (Z.to_int a.bound)); C.TVar amt ],
-                   k_target )))
+               let op =
+                 match a.cmp with
+                 | Cmp_ge -> C.PLte
+                 | Cmp_gt -> C.PLt
+                 | Cmp_eq -> C.PEq
+               in
+               let bound = C.TValue (C.VInt (Z.to_int a.bound)) in
+               let operands =
+                 (* [bound <= amt] / [bound < amt] spell >= / >; [PEq]
+                    spells the exact-match continuation check in natural
+                    order. *)
+                 match a.cmp with
+                 | Cmp_eq -> [ C.TVar amt; bound ]
+                 | Cmp_ge | Cmp_gt -> [ bound; C.TVar amt ]
+               in
+               C.TPrimApp (op, operands, k_target)))
     | And (left, right) ->
         let left_b = H.fresh_var "vv_and_l" in
         let k_left = H.fresh_cont "vv_k_and_l" in

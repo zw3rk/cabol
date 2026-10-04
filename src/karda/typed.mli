@@ -137,6 +137,19 @@ type resolved_view =
   | View_asset_anywhere of identity_source * Bytes.t
   | View_mint_asset of identity_source * Bytes.t
   | View_count_at of view_side * view_party
+  | View_datum_tag of view_party
+      (** WO D-K: the Constr tag of the unique datum-carrying output's datum
+          at a party credential. *)
+  | View_datum_field of
+    view_party * datum_field_type * Z.t * Z.t
+      (** WO D-K: field [index] of the declared-tag Constr, read with the
+          inline declared field type (raw Constr field read until the shared
+          datum-module library lands). *)
+
+(** The inline declared field type of a [View_datum_field] read.  One value
+    today — integer fields — because the shared datum-module library (lane
+    D-S) has not landed; the variant is the hook module shapes plug into. *)
+and datum_field_type = Datum_field_int
 
 type checked_expr = {
   source : Syntax.expr Syntax.located;

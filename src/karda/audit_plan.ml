@@ -81,6 +81,9 @@ let string_of_side = function
   | T.View_outputs -> "outputs"
   | T.View_inputs -> "inputs"
 
+let string_of_datum_field_type = function
+  | T.Datum_field_int -> "int"
+
 let rec checked_expr_text (checked : T.checked_expr) =
   match checked.T.form with
   | T.Checked_string_literal value -> Printf.sprintf "%S" value
@@ -121,6 +124,8 @@ let rec checked_expr_text (checked : T.checked_expr) =
              match a.node with
              | Syntax.View_script_symbol -> "`script"
              | Syntax.View_hex_arg (value, _) -> Printf.sprintf "%S" value
+             | Syntax.View_int_arg (value, _) -> Z.to_string value
+             | Syntax.View_type_arg (value, _) -> "`" ^ value
            in
            Printf.sprintf "tx[`%s;`%s(%s)]" v.view_domain.node v.view_key.node
              (String.concat ";" (List.map arg v.view_args))
@@ -203,7 +208,15 @@ let rec operation_text operation =
              (Bytes.to_string tn)
        | T.View_count_at (side, party) ->
            Printf.sprintf "view:count_at:%s:%s"
-             (string_of_side side) (party_text party))
+             (string_of_side side) (party_text party)
+       | T.View_datum_tag party ->
+           Printf.sprintf "view:datum_tag_at:%s"
+             (party_text party)
+       | T.View_datum_field (party, field_type, tag, index) ->
+           Printf.sprintf "view:datum_field_at:%s:%s:%s:%s"
+             (party_text party)
+             (string_of_datum_field_type field_type)
+             (Z.to_string tag) (Z.to_string index))
   | I.Boolean_and (left, right) ->
       "(" ^ operation_text left ^ " & " ^ operation_text right ^ ")"
   | I.Boolean_or (left, right) ->

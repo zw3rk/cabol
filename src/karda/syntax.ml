@@ -7,10 +7,15 @@ type reduction = Sum | All | Any
 (** One argument of a checked TxInfo value view.  Arguments are the sanctioned
     symbolic party [`` `script ``] (refused at typing until the own-script
     credential substrate lands) or a quoted hex string (payment credential,
-    currency symbol, or token name — width-checked at typing). *)
+    currency symbol, or token name — width-checked at typing).  The datum
+    views (gap-closure WO D-K) add integer arguments — the declared Constr
+    tag and field index — and the inline declared field-type symbol
+    (`` `int ``); both are checked at typing, never here. *)
 type view_arg =
   | View_script_symbol
   | View_hex_arg of string * span
+  | View_int_arg of Z.t * span
+  | View_type_arg of string * span
 
 (** A checked TxInfo value view, `` tx[`domain;`key(args)] `` — the locked
     index-at-depth idiom of `` tx[`validity;`from] `` applied to value
@@ -24,8 +29,9 @@ type value_view = {
   view_domain : string located;
       (** `` `outputs ``, `` `inputs ``, or `` `mint ``. *)
   view_key : string located;
-      (** `` `lovelace_at ``, `` `asset_at ``, `` `asset ``, or
-          `` `count_at ``. *)
+      (** `` `lovelace_at ``, `` `asset_at ``, `` `asset ``:
+          `` `count_at ``, and — datum reads — `` `datum_tag_at `` /
+          `` `datum_field_at ``. *)
   view_args : view_arg located list;
 }
 
@@ -575,9 +581,13 @@ and parse_view_symbol p what =
                what)
       | None -> parse_fail p (Printf.sprintf "expected the checked-view %s" what))
 
-(* One view argument: `` `script `` or a quoted string (hex-checked at
-    typing).  Any other backtick symbol is refused here — there is no other
-    sanctioned symbolic party. *)
+(* One view argument: `` `script ``, a quoted string (hex-checked at
+    typing), an integer literal (the datum views' tag/index — checked at
+    typing), or a backtick symbol (the datum views' declared field type —
+    checked at typing).  Parsing the wider argument shape for EVERY key
+    keeps unknown-key refusals at the key's own span in {!Typed} (KARD-E2700)
+    instead of a parse refusal at the first odd argument; arities are owned
+    by typing exactly as before. *)
 and parse_view_arg p =
   match current p with
   | Some { kind = Backtick; _ } -> (
@@ -586,18 +596,23 @@ and parse_view_arg p =
       | Some { kind = Ident "script"; first; last; _ } ->
           ignore (take p);
           Ok (located p View_script_symbol first last)
-      | Some { kind = Ident value; _ } ->
-          parse_fail p
-            (Printf.sprintf
-               "`%s is not a sanctioned view argument; a party is `script or a quoted hex string"
-               value)
+      | Some { kind = Ident value; first; last; _ } ->
+          ignore (take p);
+          Ok
+            (located p (View_type_arg (value, tok_span p first last)) first
+               last)
       | _ ->
           parse_fail p
-            "expected `script after `` ` `` in a view argument")
+            "expected a symbol after `` ` `` in a view argument (`script, or the datum views' declared field type)")
   | Some { kind = String value; first; last; _ } ->
       ignore (take p);
       Ok (located p (View_hex_arg (value, tok_span p first last)) first last)
-  | _ -> parse_fail p "a view argument is `script or a quoted hex string"
+  | Some { kind = Integer value; first; last; _ } ->
+      ignore (take p);
+      Ok (located p (View_int_arg (value, tok_span p first last)) first last)
+  | _ ->
+      parse_fail p
+        "a view argument is `script, a quoted hex string, an integer literal, or a backtick field-type symbol"
 
 (* The parenthesized view argument list: ``( arg ; arg )``.  Optional — every
     current key takes at least one argument, but the empty list is allowed
@@ -621,7 +636,9 @@ and parse_view_args p =
 
 (* `` tx[`domain;`key(args)] `` — the checked value view.  Parses only the
     shape; the domain/key spellings, argument arities, and identity widths are
-    checked at access in {!Typed}. *)
+    checked at access in {!Typed}.  The datum keys parse their own argument
+    shapes (party; integers; field type); every other key keeps the shared
+    list, so existing spellings parse exactly as before. *)
 and parse_value_view p =
   match expect p Lbracket "expected `[` after `tx` in a checked value view" with
   | Error _ as e -> e
@@ -1036,7 +1053,10 @@ let validate_view (view : value_view) =
     (fun (arg : view_arg located) ->
       match arg.node with
       | View_script_symbol -> ()
-      | View_hex_arg (value, _) -> validate_string "view arguments" value)
+      | View_hex_arg (value, _) -> validate_string "view arguments" value
+      | View_int_arg _ -> ()
+      | View_type_arg (value, _) ->
+          validate_view_symbol "datum view field types" value)
     view.view_args
 
 let rec validate_expr expression =
@@ -1198,6 +1218,8 @@ let rec serialize_expr ?(minimum_precedence = 0)
           | View_script_symbol -> "`script"
           | View_hex_arg (value, _) ->
               Printf.sprintf "\"%s\"" (escape_string value)
+          | View_int_arg (value, _) -> Z.to_string value
+          | View_type_arg (value, _) -> "`" ^ value
         in
         let args =
           match view.view_args with

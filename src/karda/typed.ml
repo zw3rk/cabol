@@ -32,6 +32,21 @@ type resolved_view =
   | View_mint_asset of identity_source * Bytes.t
       (** (cs, tn) minted quantity (negative when burned). *)
   | View_count_at of view_side * view_party
+  | View_datum_tag of view_party
+      (** WO D-K: the Constr tag of the unique datum-carrying output's datum
+          at a party credential (script credentials first by spelling; pubkey
+          outputs carrying inline datums read the same way). *)
+  | View_datum_field of
+      view_party * datum_field_type * Z.t * Z.t
+      (** WO D-K: the declared-tag Constr's field [index], read with the
+          inline declared field type (the raw Constr field read until the
+          shared datum-module library resolves module shapes). *)
+
+(** The inline declared field type of a [View_datum_field] read.  Exactly one
+    value today — integer fields, the only policy-bound comparable — because
+    the shared datum-module library (lane D-S) has not landed; the variant is
+    the hook the module shapes plug into. *)
+and datum_field_type = Datum_field_int
 
 type checked_expr = {
   source : Syntax.expr Syntax.located;
@@ -196,6 +211,13 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
             (fun bytes -> { party = Fixed bytes; party_span = arg.Syntax.span })
             (decode_bytes ~what:"party credential" ~width:28
                ~arg_span:arg.Syntax.span value)
+      | Syntax.View_int_arg _ ->
+          refuse "KARD-E2701" arg.Syntax.span
+            "this view argument is a party credential (quoted 56-hex), not an integer"
+      | Syntax.View_type_arg (value, _) ->
+          refuse "KARD-E2701" arg.Syntax.span
+            (Printf.sprintf
+               "this view argument is a party credential (quoted 56-hex), not the symbol `%s" value)
     in
     let expect_cs (arg : Syntax.view_arg Syntax.located) =
       match arg.node with
@@ -208,6 +230,13 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
           Result.map (fun bytes -> Fixed bytes)
             (decode_bytes ~what:"currency symbol" ~width:28
                ~arg_span:arg.Syntax.span value)
+      | Syntax.View_int_arg _ ->
+          refuse "KARD-E2701" arg.Syntax.span
+            "this view argument is a currency symbol (quoted 56-hex), not an integer"
+      | Syntax.View_type_arg (value, _) ->
+          refuse "KARD-E2701" arg.Syntax.span
+            (Printf.sprintf
+               "this view argument is a currency symbol (quoted 56-hex), not the symbol `%s" value)
     in
     let expect_tn (arg : Syntax.view_arg Syntax.located) =
       match arg.node with
@@ -228,11 +257,57 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
               (Printf.sprintf
                  "checked-view token name must be even-length hex of 1..32 bytes (2..64 characters), got %d characters"
                  len)
+      | Syntax.View_int_arg _ ->
+          refuse "KARD-E2701" arg.Syntax.span
+            "this view argument is a token name (quoted even-length hex, 1..32 bytes), not an integer"
+      | Syntax.View_type_arg (value, _) ->
+          refuse "KARD-E2701" arg.Syntax.span
+            (Printf.sprintf
+               "this view argument is a token name (quoted even-length hex, 1..32 bytes), not the symbol `%s" value)
     in
     let side_of = function
       | "outputs" -> Some View_outputs
       | "inputs" -> Some View_inputs
       | _ -> None
+    in
+    (* WO D-K datum-view argument checks: the declared Constr tag and field
+       index are integer-literal arguments, non-negative, and the declared
+       field type is exactly `` `int `` — the only field type readable as a
+       policy bound until the shared datum-module library (lane D-S) resolves
+       module shapes.  Located at each argument's own span. *)
+    let datum_int_arg (a : Syntax.view_arg Syntax.located) ~what :
+        (Z.t, error) result =
+      match a.node with
+      | Syntax.View_int_arg (value, _) ->
+          if Z.sign value < 0 then
+            refuse "KARD-E2707" a.Syntax.span
+              (Printf.sprintf
+                 "checked-view datum %s must be a non-negative integer literal, got %s"
+                 what (Z.to_string value))
+          else Ok value
+      | Syntax.View_script_symbol | Syntax.View_hex_arg _ ->
+          refuse "KARD-E2707" a.Syntax.span
+            (Printf.sprintf
+               "checked-view datum %s must be an integer literal, not a party or hex string" what)
+      | Syntax.View_type_arg (value, _) ->
+          refuse "KARD-E2707" a.Syntax.span
+            (Printf.sprintf
+               "checked-view datum %s must be an integer literal, got the symbol `%s" what value)
+    in
+    let datum_field_type_arg (a : Syntax.view_arg Syntax.located) :
+        (datum_field_type, error) result =
+      match a.node with
+      | Syntax.View_type_arg ("int", _) -> Ok Datum_field_int
+      | Syntax.View_type_arg (value, _) ->
+          refuse "KARD-E2708" a.Syntax.span
+            (Printf.sprintf
+               "checked-view datum field type must be `int (the only field type the checked datum views read as a policy bound; datum-module shapes are the D-S lane), got `%s" value)
+      | Syntax.View_script_symbol ->
+          refuse "KARD-E2708" a.Syntax.span
+            "checked-view datum field type must be `int, got `script"
+      | Syntax.View_int_arg _ | Syntax.View_hex_arg _ ->
+          refuse "KARD-E2708" a.Syntax.span
+            "checked-view datum field type must be the backtick symbol `int, not a literal"
     in
     let arity_error expected =
       refuse "KARD-E2701" view.view_key.Syntax.span
@@ -248,6 +323,34 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
            form = Checked_value_view resolved }
     in
     match side_of domain, key with
+    | Some View_outputs, "datum_tag_at" ->
+        if List.length args = 1 then
+          (match expect_party (arg 0) with
+           | Error _ as e -> e
+           | Ok party -> scalar Integer (View_datum_tag party))
+        else arity_error 1
+    | Some View_outputs, "datum_field_at" ->
+        if List.length args = 4 then
+          (match expect_party (arg 0), datum_int_arg (arg 1) ~what:"tag",
+                 datum_int_arg (arg 2) ~what:"field index",
+                 datum_field_type_arg (arg 3) with
+           | Error e, _, _, _ | _, Error e, _, _ | _, _, Error e, _
+           | _, _, _, Error e -> Error e
+           | Ok party, Ok tag, Ok index, Ok field_type ->
+               (* The lowering spells the field read as a static Head/Tail
+                  chain indexed by [index] and the tag as a host-int VInt, so
+                  both are compile-time bounded: a tag outside the host
+                  integer domain, or an index beyond the readable Constr
+                  domain, is a located refusal, never a generated blow-up. *)
+               if not (Z.fits_int tag) then
+                 refuse "KARD-E2707" (arg 1).Syntax.span
+                   "checked-view datum tag is outside the host integer domain"
+               else if Z.sign index < 0 || Z.compare index (Z.of_int 1024) > 0 then
+                 refuse "KARD-E2707" (arg 2).Syntax.span
+                   "checked-view datum field index must be between 0 and 1024 (the static read chain's bound)"
+               else
+                 scalar Integer (View_datum_field (party, field_type, tag, index)))
+        else arity_error 4
     | Some side, "lovelace_at" ->
         if List.length args = 1 then
           (match expect_party (arg 0) with
@@ -287,9 +390,12 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
     | Some _, _ ->
         refuse "KARD-E2700" view.view_key.Syntax.span
           (Printf.sprintf
-             "unknown checked-view key `%s` for `%s`; sanctioned keys are `lovelace_at`, `asset_at`, `count_at`%s — unknown keys fail checking, there is no fallback (KRD-06)"
+             "unknown checked-view key `%s` for `%s`; sanctioned keys are `lovelace_at`, `asset_at`, `count_at`%s%s — unknown keys fail checking, there is no fallback (KRD-06)"
              key domain
-             (if domain = "outputs" then ", `asset`" else ""))
+             (if domain = "outputs" then ", `asset`" else "")
+             (if domain = "outputs" then
+                ", `datum_tag_at`, `datum_field_at`"
+              else ""))
     | None, _ ->
         refuse "KARD-E2700" view.view_domain.Syntax.span
           (Printf.sprintf
@@ -449,6 +555,31 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                 error ~code:"KARD-E2015" expression
                   (Printf.sprintf "sha256' requires scalar String, got %s"
                      (string_of_type typ))))
+  | Syntax.Equality_each (left_source, right_source)
+    when is_view_operand ~names left_source || is_view_operand ~names right_source -> (
+      (* WO D-K: the continuation check verifies the EXACT next state, so a
+         checked-view datum read also compares with [=] — but only against an
+         integer literal (or a name bound to one, GEN-3), the same bound
+         vocabulary the value-view route lowers for [>=]/[>].  Before this
+         lane, every view equality was refused (the generic equality rule
+         below), so admitting this shape is purely additive.  A view on both
+         sides, or a non-literal bound, is a located refusal — never a
+         silently-weaker predicate. *)
+      let view_equality_ok =
+        (is_view_operand ~names left_source && is_unit_literal ~names right_source)
+        || (is_unit_literal ~names left_source
+            && is_view_operand ~names right_source)
+      in
+      if view_equality_ok then
+        (match infer ~names ?resolve_name schema left_source,
+               infer ~names ?resolve_name schema right_source with
+         | Error error, _ | _, Error error -> Error error
+         | Ok left, Ok right ->
+             Ok { source; typ = Scalar Boolean;
+                  form = Checked_equality (left, right) })
+      else
+        error ~code:"KARD-E2704" expression
+          "an `=` over a tx[...] datum view verifies the exact next state: the bound must be an integer literal (or a name bound to one), never a second view or a computed value")
   | Syntax.Equality_each (left, right) ->
       (match infer ~names ?resolve_name schema left,
              infer ~names ?resolve_name schema right with
