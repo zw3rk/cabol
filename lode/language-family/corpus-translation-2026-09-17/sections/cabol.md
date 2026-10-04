@@ -764,3 +764,224 @@ CBL side-effects noted (no register text change proposed):
   mli when amending their registers).
 
 ---
+
+## Gap-closure Q-R stage additions (2026-10-04)
+
+Applied verbatim from lane QR-cabol's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/QRcabol-REPORT.md`).
+
+
+Verbatim-ready amendment for
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`
+(controller-owned file). Numbering continues after CBL-30; cite as
+**CBL-33** (CBL-31 is taken by the W2 lanes' time-fence/identity/arithmetic
+rows).
+
+---
+
+**CBL-33 — The locked surface parses; spell it as LOCK spells it.**
+The base `parse` route accepts the locked FC01 surface (QR lane,
+2026-10-04): tagged positional LINKAGE (`USAGE DATA TAG n [OPTIONAL]`,
+`FILLER USAGE DATA.` with `*>` tails), typed USAGEs
+(`PAYMENT-KEY-HASH`, `POSIX-TIME`, `POSIX-TIME-RANGE`, `BYTE-STRING`,
+`INTEGER`), `OCCURS DYNAMIC`, integer entry levels `02`–`06`,
+`PROCEDURE DIVISION USING SCRIPT-CONTEXT.`, `IF x IS [NOT] OMITTED`,
+`VALIDATE SIGNATURE OF s [OF rec]* [USING TX-INFO OF SCRIPT-CONTEXT]`,
+`VALIDATE TIME-RANGE [OF TX-INFO [OF SCRIPT-CONTEXT]] IS [AT OR]
+AFTER/BEFORE <operand>`, `IS GREATER/LESS THAN OR EQUAL TO`, and
+qualified `EVALUATE MATCHING` scrutinees. The A6 caveat is retired for
+these spellings: a new artifact that spells them parses; never record
+`accepted-pending-route` for one again. Two boundaries stay pinned:
+(a) **the route is not the compiler** — `IS [NOT] OMITTED` parses but
+fails closed at compile until the locked-surface lowering lane lands
+(CBL-28(b) posture; never work around it with a condition-name or a
+sentinel), and the level-number family must stay internally consistent
+(01/02/03/04 or 01/05/10/15 — a mixed record like a 04 group with a 05
+child is refused with PARSE-041 rather than accepted with a re-nested
+tree); (b) the bare `*` after tokens is still MULTIPLY — only the `*>`
+digraph comments (DEF-C-10 stands as amended).
+
+DO (LOCK:10-22 shape, parses exit 0 at HEAD):
+
+```cobol
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       CLAIM.
+           IF VESTING-DATUM IS NOT OMITTED
+               VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM
+                   USING TX-INFO OF SCRIPT-CONTEXT
+               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                   IS AT OR AFTER DEADLINE OF VESTING-DATUM
+               ACCEPT
+           END-IF.
+```
+
+DON'T: mix level families inside one record (04 parent, 05 child —
+PARSE-041, located); spell the omission test as a declared 88-level or
+sentinel compare to dodge the compile fail-closed; write a bare `*`
+where the `*>` digraph is meant (`COMPUTE X = A * B` is multiply at any
+column); or record `accepted-pending-route` for any spelling CBL-33
+lists.
+
+---
+
+## Gap-closure W3 stage additions (2026-10-05)
+
+Applied verbatim from lanes GB-cabol and XR-cabol's REGISTER PROPOSALs
+(review-ACCEPTed; evidence in `lode/language-family/gap-closure-2026-10-03/lanes/GBcabol-REPORT.md` and
+`lode/language-family/gap-closure-2026-10-03/lanes/XRcabol-REPORT.md`). Controller renumber: the Q-R row above takes
+CBL-33 (stage order), so GB-cabol's drafted CBL-33 lands as **CBL-34**
+and XR-cabol's drafted CBL-34 lands as **CBL-35** — each rule's
+internal self-references were renumbered with it (nothing else changed).
+
+### GB-cabol proposal (renumbered CBL-33 → CBL-34)
+
+
+Verbatim-ready amendment for
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+Numbering: continues after CBL-30 as **CBL-34** (queued CBL-31/CBL-32
+rows from other lanes are controller-owned; renumber as needed). Also
+apply the two-line CBL-25 annotation below.
+
+---
+
+**CBL-34 — Bitwise word policies: `BYTESTRING-XOR/AND/OR` are
+fail-closed and equal-length; `INTEGER-TO-BYTESTRING` is
+`bytes_big_from_unsigned_int`.** Bitwise policy over fixed-width words
+(256-bit masks, digests-as-words) is spelled with the FUNCTION carrier:
+`FUNCTION INTEGER-TO-BYTESTRING(TRUE, <width>, <n>)` is
+`bytes_big_from_unsigned_int` (TRUE = big-endian; width in bytes, 32 for
+a 256-bit word), `FUNCTION BYTESTRING-TO-INTEGER(TRUE, <bytes>)` decodes
+back (unsigned; total), and `FUNCTION BYTESTRING-XOR/AND/OR(flag, a, b)`
+combine two words (the flag is UPLC's extend-to-left switch — irrelevant
+once lengths are equal, and policy code must keep them equal). The
+`BYTESTRING-*` spellings **fail closed on length mismatch**: two literal
+operands of different lengths are a located compile-time reject; any
+runtime mismatch errors the script — CABOL never zero-pads a policy
+computation. The legacy `AND/OR/XOR-BYTESTRING` (and `*-BYTES`)
+spellings keep UPLC's raw zero-extension semantics (theorem-corpus
+compatibility) and MUST NOT be used for policy legs. Width honesty:
+`INTEGER-TO-BYTESTRING` rejects literal negative width/value and literal
+width overflow at compile time (UPLC itself errors the script on those —
+it never returns a padded or empty stand-in; width 0 + value 0 is the
+one legal empty result).
+
+DO (the CC-0100 shape — two 32-byte words, XOR/AND/OR pipeline):
+
+```cobol
+       MOVE x"aaaaaaaa…32 bytes…" TO WS-WORD-A.
+       MOVE x"bbbbbbbb…32 bytes…" TO WS-WORD-B.
+       MOVE FUNCTION INTEGER-TO-BYTESTRING(TRUE, 32, WS-AMOUNT)
+            TO WS-MASK.
+       MOVE FUNCTION BYTESTRING-XOR(FALSE, WS-WORD-A, WS-WORD-B)
+            TO WS-XOR-W.
+       MOVE FUNCTION BYTESTRING-AND(FALSE, WS-XOR-W, WS-MASK)
+            TO WS-AND-W.
+       MOVE FUNCTION BYTESTRING-OR(FALSE, WS-AND-W, WS-WORD-A)
+            TO WS-OR-W.
+       COMPUTE WS-N = FUNCTION BYTESTRING-TO-INTEGER(TRUE, WS-OR-W).
+```
+
+DON'T: `FUNCTION XOR-BYTESTRING(FALSE, WS-PKH, "bb")` as a policy leg
+(legacy spelling — silently zero-pads the 2-byte operand to 56 bytes);
+mixing 32-byte and 28-byte operands under `BYTESTRING-XOR` and
+expecting padding (located reject / script error — that mismatch IS the
+bug the spelling exists to catch); `FUNCTION INTEGER-TO-BYTESTRING(TRUE,
+1, 300)` (located compile-time reject — raise the width); a signed
+reinterpretation of `BYTESTRING-TO-INTEGER` (it is unsigned; there is no
+signedness flag in UPLC).
+
+**CBL-25 annotation** (the CALL/FUNCTION catalogue bullet gains): the
+bitwise catalogue is sanctioned per CBL-34 — `BYTESTRING-XOR/AND/OR` for
+policy legs (fail-closed, equal-length), `INTEGER-TO-BYTESTRING` /
+`BYTESTRING-TO-INTEGER` for word↔integer conversion; the legacy
+`AND/OR/XOR-BYTESTRING` spellings remain theorem-corpus surface only.
+The "whole-record structural equality" gap bullet is unchanged.
+
+---
+
+### XR-cabol proposal (renumbered CBL-34 → CBL-35)
+
+
+Verbatim, ready to paste into
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`
+(controller-owned file; numbering continues after the QR lane's CBL-33 —
+CBL-31/32/33 are taken by the W1/W2/QR rows). Amends the CBL-04 purpose
+rows by adding the rewarding row.
+
+---
+
+**CBL-35 — The rewarding purpose boundary: `reward-credential` from the
+context, the withdrawals view through the CALL probes.** A rewarding
+policy declares `SCRIPT-PURPOSE. REWARDING.` (CBL-04) and states its
+legs with five CALL spellings: `CALL "reward-credential" RETURNING
+WS-STAKE-CRED.` binds the stake credential the reward is paid to
+(RewardingScript = `Constr 2 [Credential]`, preamble-validated — the
+same fail-closed S-02A gate the spending boundary uses), and the
+withdrawals view of the transaction is read with
+`count-tx-withdrawals` (entry count / presence),
+`count-tx-withdrawals-at-credential USING cred` (claim at one
+credential), `sum-withdrawal-lovelace` (total withdrawn), and
+`withdrawal-lovelace-at-credential USING cred` (quantity at one
+credential; 0 when absent — pair it with the count probe to separate
+absent from zero, CBL-32's presence-before-amount law). Identity is
+context-derived only (FAM-2): `reward-credential` is a compile-time
+located reject under every other declared purpose — never approximate
+it with `own-script-credential` under SPENDING (the spent input's
+payment credential is a different credential) or with a SELECT-deployed
+literal. Declared-credential equality composes with the I-C forms: the
+expected recipient rides a `USAGE DATA` field (datum under SPENDING,
+redeemer under REWARDING) into `script-credential-equals`, and the
+pubkey-vs-script stake-key predicate is `data-constr-tag` over the
+reward credential (0 = stake key, 1 = script) — no dedicated predicate
+spelling exists.
+
+DO (oracle-reward claim policy, CU-oracle shape):
+
+```cobol
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ORACLE-REWARD-CLAIM.
+       SCRIPT-PURPOSE. REWARDING.
+      * (DATA/LINKAGE: WS-STAKE-CRED PIC X(200); counters COMP-5;
+      *  05 REWARD-REDEEMER. 10 EXPECTED-CRED USAGE DATA.)
+       PROCEDURE DIVISION.
+           MAIN.
+               CALL "reward-credential" RETURNING WS-STAKE-CRED.
+               CALL "script-credential-equals"
+                    USING EXPECTED-CRED OF REWARD-REDEEMER WS-STAKE-CRED
+                    RETURNING WS-IS-EXPECTED.
+               IF WS-IS-EXPECTED IS NOT EQUAL TO 1
+                  REJECT BECAUSE "reward paid to unexpected stake credential"
+               END-IF.
+               CALL "count-tx-withdrawals-at-credential"
+                    USING WS-STAKE-CRED
+                    RETURNING WS-CLAIM-COUNT.
+               IF WS-CLAIM-COUNT IS LESS THAN 1
+                  REJECT BECAUSE "reward not claimed in this transaction"
+               END-IF.
+               CALL "withdrawal-lovelace-at-credential"
+                    USING WS-STAKE-CRED
+                    RETURNING WS-CLAIM-AMOUNT.
+               IF WS-CLAIM-AMOUNT IS LESS THAN 1000000
+                  REJECT BECAUSE "reward amount below policy floor"
+               END-IF.
+               ACCEPT.
+```
+
+DON'T: spell `reward-credential` in a SPENDING/MINTING/CERTIFYING/
+VOTING/PROPOSING artifact (compile-time located reject — the stake
+credential exists only in Rewarding ScriptInfo); treat a 0 from
+`withdrawal-lovelace-at-credential` as "withdraws zero" without the
+count probe (absent and zero read the same — the ledger never pays a
+zero reward, but the policy should test presence explicitly); or read
+the withdrawals view by hand-rolled `DATA-FIELD` walks over `TX-INFO
+FIELD-INDEX WITHDRAWALS` (a Map, not a list — the probes own the
+UnMapData fold; the positional walk faults).
+
+---

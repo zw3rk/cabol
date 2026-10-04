@@ -741,3 +741,157 @@ existed here — a translation needing them still records the gap).
 ---
 
 ---
+
+## Gap-closure Q-R stage additions (2026-10-04)
+
+Applied verbatim from lane QR-karda's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/QRkarda-REPORT.md`).
+
+
+Verbatim, ready to paste into
+`lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
+(controller applies; numbering continues KRD-01..KRD-21):
+
+---
+
+**KRD-22 — Route landing (2026-10-03, lane QR-karda): the base route
+accepts the locked module form.** `karda check` (and compile / plan /
+audit-normalize) accepts and lowers the locked q-shaped surface — the
+route-landing item is closed, and checklist A6's
+`accepted-pending-route` annotation is RETIRED for these forms (new
+locked-form artifacts verify on the route directly):
+
+- `/` slash comments (KRD-02 — `%` still refuses, located `KARD-E2800`);
+- `imports:`PlutusV3`<Module>;` resolving through the installed module
+  set (KRD-14; unknown modules refuse `KARD-E2810`, undeclared types
+  `KARD-E2830`);
+- policy lambdas `{[tx;datum] … }` with two-argument
+  `require["msg";cond];` (KRD-07 — one scalar Boolean; an unreduced
+  membership VECTOR refuses `KARD-E2822`);
+- symbol-key lookup and the index-at-depth validity views
+  `tx[`validity;`from]` / `tx[`validity;`to]` (KRD-06/KRD-09 and the
+  T-K upper-bound law: an infinite lower bound rejects on access, an
+  infinite upper bound makes every fence FALSE);
+- membership `in` (KRD-10 — the complete no-cap validated walk;
+  list-left membership is the KRD-08 threshold vector, consumed only by
+  a fused `+/` / `&/` reduction);
+- comparisons `>` `>=` `<` `<=` `=` `<>` — ordering is integer-width
+  only (PosixTime/integer; byte arrays have only bytewise equality,
+  `KARD-E2823` on cross-unit), equality is bytewise on bytes; a Boolean
+  NEVER equals an unchecked datum field (no pinned Boolean wire
+  encoding — `KARD-E2823` located, round 2);
+- `&` `|`, and `+` on integer widths (the CU-039:88
+  `(datum`waitTime)+datum`lockTime` window fence — this is the
+  q-surface's attested addition, distinct from KRD-21's canonical-route
+  arithmetic law, which stays as written);
+- `1b`/`0b` atoms, the `spendingValidator[M.T; policy]` combinator
+  (fixes purpose, required-Just datum presence, and the datum's Constr
+  tag + exact arity — absent/malformed datums reject fail-closed), and
+  the `exportValidator[`name; value]` registration (KRD-05).
+
+DO (the locked fixture's own shape, now route-verified):
+
+```
+/ Pure business logic receives checked TxInfo and VestingDatum values.
+imports:`PlutusV3`VestingDatumV1;
+claimLogic:{[tx;datum]
+  require["unauthorized";(datum`beneficiary) in tx`signatories];
+  require["too early";tx[`validity;`from]>=datum`deadline];
+  1b
+ };
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  claimLogic
+ ];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+```
+
+DON'T: write `module`/`constrType`/`cast` in an artifact (module-side
+vocabulary — imports resolve through the installed module set; the census
+attests them only inside comments); call a helper lambda (`f[…]` refuses
+`KARD-E2829` — helpers are registered records, "contract records, not
+entries", until a call is attested); comment with `%` (`KARD-E2800`,
+KRD-02); compare a Boolean with an unchecked datum field (`KARD-E2823`
+located — no Boolean wire encoding is pinned; round 2); or register no
+entry (a KRD-17 no-export posture refuses `KARD-E2832` — it records the
+gap in LIMITATIONS, it does not check green).
+
+---
+
+## Gap-closure W3 stage additions (2026-10-05)
+
+Applied verbatim from lane XR-karda's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/XRkarda-REPORT.md`). Numbering: **KRD-23 as drafted** —
+the round-1 dossier's "next free is KRD-22" triviality predates this
+pass's Q-R application of KRD-22 above; no renumber is needed.
+
+
+Verbatim, ready to paste into
+`lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
+(controller applies; numbering continues at the controller's discretion —
+written as the next KRD number):
+
+---
+
+**KRD-23 — The rewarding purpose boundary (`rewardingValidator`).** The
+locked four-part module form (KRD-03) extends additively: the purpose
+combinator family gains `name:PlutusV3.rewardingValidator[Module.Type;
+policy];` with the policy lambda exactly `{[tx;cred]}` — `tx` is the
+checked TxInfo, `cred` is the reward credential (the stake credential the
+reward is paid to — the withdrawals view, identity-from-context only,
+FAM-2; the boundary never fabricates identity and there is no literal
+spelling for it, KRD-12). The declared record `Module.Type` is the
+**datum-declared credential**: the imported datum module declares the
+reward credential's shape, the combinator fixes its Constr tag and exact
+arity at runtime (mirroring "the combinator fixes datum type"), and
+`cred`<field>`` reads the declared fields through the schema-typed
+datum-field machinery (unknown keys refuse `KARD-E2826` located; byte
+fields decode at the use). The V3 Credential shapes are
+PubKeyCredential `Constr 0 [B]` and ScriptCredential `Constr 1 [B]`, so a
+tag-0 single-PubKeyHash record (e.g. the mined
+`BeneficiaryDatumV1.BeneficiaryDatum`) declares exactly the stake-key
+credential and a tag-1 single-ScriptHash record the script-stake
+credential — the declared shape IS the pubkey/stake-key predicate, one
+artifact per decision path. The policy body keeps every locked law
+(KRD-06/07/08/09/10): the sanctioned rewarding legs are the declared
+payload's membership in `tx`signatories``, its bytewise equality against
+a byte-typed value, and the validity fences. ScriptInfo must be the
+rewarding shape `Constr 2 [Credential]` — a wrong-purpose shape rejects
+fail-closed at the boundary, as does a credential that mismatches the
+declared record. Exactly one purpose combinator per artifact (spending XOR
+rewarding, KRD-05); the export names the combinator binding.
+
+DO (the claim-authorization policy: the stake key holder signs):
+
+```
+/ reward claim policy: the stake key holder signs
+imports:`PlutusV3`BeneficiaryDatumV1;
+claimReward:{[tx;cred]
+  require["unauthorized";cred`beneficiary in tx`signatories];
+  1b
+ };
+compiledValidator:PlutusV3.rewardingValidator[
+  BeneficiaryDatumV1.BeneficiaryDatum;
+  claimReward
+ ];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+```
+
+DON'T: compare the BARE `cred` (it is not a byte value — it reads only
+through its declared views; `cred in tx`signatories`` refuses
+`KARD-E2825`); order or integer-compare the payload (`cred`beneficiary>=5`
+refuses `KARD-E2823` — bytes have only bytewise equality, KRD-09); spell
+the expected recipient as a 28-byte literal (KRD-12's open decision —
+"reward to the datum's beneficiary" stays a recorded gap: the rewarding
+ScriptInfo carries no datum instance, so the cross-purpose
+datum-declared-recipient equality is NOT expressible here; net relation:
+weaker than the source policy, fail-closed on the unreadable leg); read
+the withdrawn lovelace quantity (`tx.wdrl` has no locked view — record
+the gap, KRD-17); or apply both purpose combinators in one artifact
+(`KARD-E2831`).
+
+**Amendment to KRD-15(2).** The non-Spending purposes row narrows:
+`rewardingValidator` is sanctioned (this rule); the row's remainder —
+minting, certifying, voting, proposing combinators — stands as recorded.
+
+---

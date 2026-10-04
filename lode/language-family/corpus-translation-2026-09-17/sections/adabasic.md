@@ -750,3 +750,60 @@ re-verification, serialized gates) were executed and verified against fix
 HEAD `024bc29cc` in this worktree.
 
 ---
+
+## Gap-closure Q-R stage additions (2026-10-04)
+
+Applied verbatim from lane QR-adabasic's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/QRadabasic-REPORT.md`).
+
+
+Verbatim, ready to paste into
+`lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md`
+(controller owns the register; next number after ABA-26 — renumber if the
+controller prefers).
+
+---
+
+**ABA-27 — Route-landing spellings: the locked FC01 skeleton is accepted
+surface.** The base `parse` route (`dune exec adabasic -- parse <file>`)
+accepts the locked fixture's forms: undotted `TARGET PlutusV3` (the dotted
+`TARGET Cardano.PlutusV3` spelling remains accepted and means the same
+target), `USES <module>` one module per line, the two-token
+`VALIDATOR <name>` header followed by the indented purpose line
+`SPENDING CONTEXT <name>` (the line fixes both the purpose and the context
+name; only SPENDING is sanctioned — a `MINTING CONTEXT …` line by analogy
+is an ABAS-E2280 rejection and a recorded purpose gap, ABA-20), and the
+initialized typed local `DIM <name> AS <Type> = <expr>`. The initialized
+DIM is parse-accepted but **check/compile-gated (ABAS-E2279)** until datum
+modules land: the sanctioned use decodes `Ctx.Datum` through a USES module,
+and the checked routes still report the unresolved module type (ABAS-E2201)
+at the DIM. A second CONTEXT line after the purpose line is a duplicate;
+PARAMETER after the purpose line hits the existing CONTEXT/PARAMETER law.
+DO (the locked skeleton):
+
+```basic
+CONTRACT FamilyVestingClaim
+TARGET PlutusV3
+USES VestingDatumV1
+
+VALIDATOR Claim
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+
+    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+    REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT
+```
+
+DON'T: a non-SPENDING purpose line (`MINTING CONTEXT Ctx` — ABAS-E2280);
+a `USES` comma/semicolon list or two names on one line (ABA-03); a
+`VALIDATOR Claim` header with no purpose line; inventing context fields by
+analogy with the now-accepted `SPENDING CONTEXT Ctx` line (ABA-08), or
+treating the parse-route acceptance of `DIM … = Ctx.Datum` as a checking
+or lowering capability (the checked-route gate ABAS-E2279 stands until a
+datum-modules lane lands).
+
+---

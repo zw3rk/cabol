@@ -854,3 +854,166 @@ ratio(X) :- ?- div(X, 2, Y).              % queries defer — CLOG-E2916
 ```
 
 ---
+
+## Gap-closure Q-R stage additions (2026-10-04)
+
+Applied verbatim from lane QR-cardalog's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/QRcardalog-REPORT.md`).
+
+
+Verbatim-ready for
+`lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
+(controller applies; this lane does not edit register files).
+
+````markdown
+### CLG-21 — The base `check` route accepts the locked module surface (route landing, 2026-10-04)
+
+**DO** author locked-form artifacts against the fixture skeleton and run
+`cardalog check FILE`: the base route accepts the locked module surface —
+`:- module/2` first, `:- use_module(cardano_plutus_v3).` (+ optional datum
+module), `:- plutus(v3).`, `:- export_validator(name/1).`,
+`:- traversal_bound(rel/arity, signatories_of(k)).` (LD-D2: unknown,
+duplicate, contradictory, and unused bounds are located `CLOG-E3005`
+errors), LD-D3 declaration directives, schema-checked nested compound heads
+(`CLOG-E3007`), the imported `cardano_plutus_v3` relation set with
+mode-flow grounding (`CLOG-E3009`), strict `From > t` (CLG-16),
+`pkh('…')` constants, ground facts, and the CLG-17(b) no-clause
+reject-all entry posture. Acceptance renders a
+`cardalog.locked.manifest.v1` manifest; `compile` still refuses locked
+modules (`CLOG-LOCKED-ROUTE`) — artifacts remain `accepted-pending-route`
+(A6) for lowering. DO treat a datum constructor's field types as pinned by
+their checked uses across the file; a conflicting use is a located
+`CLOG-E3010`.
+
+Minimal DO example (checks clean, exit 0):
+
+```prolog
+:- module(family_vesting_claim, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+claim(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_datum(Beneficiary, Deadline)))
+    )
+) :-
+    tx_signer(TxInfo, Beneficiary),
+    tx_validity_start(TxInfo, From),
+    From >= Deadline.
+```
+
+**DON'T** read this as lowering: `cardalog compile` on a locked module is a
+final `CLOG-LOCKED-ROUTE` refusal (A6), so never claim a locked-form
+artifact "compiled" until the lowering route lands. DON'T call a declared
+`::in` deployment relation with a fresh variable to produce its value
+(the CU-136/CU-212 class — `CLOG-E3009`; declare the producer `::out`,
+LD-D3), and DON'T expect `not/1`, `count`/`sum`, `mul`/`div`/`mod`,
+expression arithmetic (`a + b`), `<`, or non-spending purposes — compound
+constructors (`minting_script(…)`) or bare atoms (`minting`, `certifying`,
+…; both are located `CLOG-E3007` on the purpose position) — to check; each
+is still a located refusal on this route (pending-route, CLG-15), most
+notably the CLG-16 `< t` strict-upper mirror, which 11 corpus rows
+(Marlowe family, CU-204) currently cannot spell through the route because
+the typed route's `<` contract is pinned by an existing test — routing `<`
+is a queued controller decision, not a lane omission. DON'T (yet) rely on
+bare or quoted atoms as relation arguments: they are currently accepted
+unpinned on the check route (round-2 disclosure, report §6.9); a follow-up
+register row should pin argument constants (integers, strings,
+`pkh('…')`).
+````
+
+— QR-cardalog lane worker (GLM-5.3-Flash), 2026-10-04.
+
+## Gap-closure W3 stage additions (2026-10-05)
+
+Applied verbatim from lane XR-cardalog's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/XRcardalog-REPORT.md`). Numbering as drafted: CLG-22
+(continues the Q-R row's CLG-21 above). Controller note (recorded
+collision, unchanged by this stage): the register carries two rows
+numbered CLG-20 — W1/IL's redeemer-payload binding and W2/I-L's
+own-script identity — cite them by title or lane.
+
+
+Verbatim-ready for
+`lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
+(controller applies; this lane does not edit register files).
+
+Amendment to the **CLG-15** gap row (the cardalog bullet in the per-language
+gap list):
+
+> **CLG-15 amendment (X-R, 2026-10-05) — rewarding purpose boundary
+> (pending-route, checked in the reference model).** The "no non-spending
+> purpose constructors" gap no longer holds for the REWARDING half at the
+> checked relation level: the imported `cardano_plutus_v3` set carries the
+> reserved rewarding family `reward_pubkey_credential/1`,
+> `reward_script_credential/1`, `tx_pubkey_withdrawal/2`,
+> `tx_script_withdrawal/2`, and `withdrawal_count/1` (rule CLG-22 below).
+> The locked-surface in-head spelling (`rewarding_script(...)` beside
+> `spending_script(...)` in a `script_context` head) is still the QR-banked
+> located refusal — pending-route, unchanged.
+
+New rule (numbering continues the register's CLG-21):
+
+````markdown
+### CLG-22 — The rewarding purpose boundary: the stake credential and the
+withdrawals view (checked relations, pending-route)
+
+**DO** state a REWARDING policy with the reserved rewarding family — each
+relation is an exact registry-enforced declaration, and the reward
+credential comes from the transaction context only (FAM-2), never a
+literal:
+
+```prolog
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred reward_pubkey_credential(payment_key_hash::out) is semidet.
+pred tx_pubkey_withdrawal(payment_key_hash::in, integer::out) is semidet.
+pred beneficiary(payment_key_hash::in) is semidet.
+beneficiary("3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c").
+pred claim(integer::out) is semidet.
+claim(A) :- reward_pubkey_credential(P), beneficiary(P),
+            tx_pubkey_withdrawal(P, A), A >= 2000.
+```
+
+- The purpose head is **per credential kind**:
+  `reward_pubkey_credential(P)` binds the stake credential the REWARDING
+  ScriptInfo pays when it is a pubkey credential;
+  `reward_script_credential(S)` (`script_hash::out`, semidet) is the
+  script twin. The wrong kind has **no row** — the policy fails closed, it
+  never re-types a credential.
+- Equality against a datum-declared credential is the CLG-10 fact join
+  over a quoted typed constant; the join is **bytewise** on the decoded
+  28-byte payload (uppercase and lowercase hex spellings are the same
+  credential; `payment_key_hash` and `script_hash` never span one
+  variable, CLOG-E2004).
+- The withdrawals view is keyed, not enumerated:
+  `tx_pubkey_withdrawal(P, A)` / `tx_script_withdrawal(S, A)` (In
+  credential, Out integer lovelace, semidet — the withdrawals map holds at
+  most one entry per stake credential) give the presence probe and the
+  claimed lovelace in one goal; `withdrawal_count(N)` (`integer::out`,
+  semidet) is the transaction-level count. An absent fixture (a
+  non-rewarding context, or no withdrawals in the context model)
+  materializes zero rows for every view — no default credential, amount,
+  or count.
+
+**DON'T** define any of the five relations in source (facts or rule heads
+are the located `CLOG-E2508` reserved-definition refusal — the reward
+identity is never fabricated), DON'T call a keyed withdrawal probe with an
+unbound In credential (the `CLOG-E2301` scheduling refusal — bind it from
+the reward head or a quoted constant first), DON'T expect a
+`rewarding_script(...)` head constructor on the locked route (still the
+located non-spending-purpose refusal there; the family is the checked
+route's spelling), and DON'T demand a `det` count over the withdrawals
+view — `withdrawal_count/1` is semidet and an absent context fails the
+clause, it never reports a default 0. Status: checked and
+reference-executed; **not yet lowered by a public CLI route** — artifacts
+using the family are `accepted-pending-route` (A6).
+````
+
+— XR-cardalog lane worker (GLM-5.3-Flash), 2026-10-05.

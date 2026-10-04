@@ -1014,3 +1014,156 @@ parse error at the `*`), in a `CountUnique(...) >= N` threshold, or in a
 record the gap).
 
 ---
+
+## Gap-closure Q-R stage additions (2026-10-04)
+
+Applied verbatim from lane QR-pascard's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/QRpascard-REPORT.md`).
+
+Controller note: placed in this stage section per the register's
+amended-row convention (cf. PAS-11 (amended), W2) — it supersedes
+PAS-05's DO block as of 2026-10-04.
+
+
+Verbatim-ready amendment for
+`lode/language-family/corpus-translation-2026-09-17/sections/pascard.md`
+(controller applies; the register currently ends at PAS-23). Insert after
+PAS-05.
+
+---
+
+### PAS-05 (amended — locked register DO block, route-landed 2026-10-03)
+
+The locked-register binding spellings now **parse on the shipped route**
+(gap-closure QR lane); the parse-gate exception no longer applies to them.
+Spell the context/datum bindings exactly:
+
+```pascard
+program FamilyVestingClaim;
+uses PlutusV3, VestingDatumV1;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatumV1.VestingDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatumV1.VestingDatum;
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  accept
+end.
+```
+
+Form law (route-landed surface): the `uses` clause names modules and is
+provenance — the route does not compile their ABIs in, so a datum record
+imported through `uses` **must also be declared in-file to compile**
+(`type VestingDatum record beneficiary:PubKeyHash deadline:Integer`);
+against the undeclared module import the parse accepts and the compile
+refuses fail-closed (`PC-LOWER`, never a guessed field index). Field
+spellings in an in-file declaration follow the route's builtin lattice
+(`PubKeyHash`/`Integer`). The two assignments bind the spending script
+from `ctx.ScriptInfo`, then the datum from `<spending>.Datum` — in that
+order, exactly two bindings, `as` types matching the `var` section; the
+vars have no runtime presence (parse-time bindings only). The parenthesized
+predicates are the locked twins of PAS-07/PAS-08/PAS-10:
+`require(SignedBy(ctx.TxInfo, <datum>.<field>));` and
+`require(StartsAtOrAfter(ctx.TxInfo.Validity, <datum>.<field>));` — same
+inclusive `>=` validity semantics, same fail-closed missing-data posture
+as their route-register spellings.
+
+**DON'T** — a trailing `;` on any header other than `uses` / `plutus vN` /
+the dotted locked `params` line (`purpose spending;` and the plain
+`params Context;` stay rejected — the semicolon spellings are the locked
+register's, not a general mode); a dotted expression anywhere except the
+locked assignment/require shapes; a second ScriptContext binding or extra
+`params` items on the locked line; reading `ClaimDatum.<field>` before the
+two assignments bound it; inventing `uses` module names (PAS-05's original
+DON'T stands: the sanctioned modules are the fixture's
+`PlutusV3, VestingDatumV1`).
+
+---
+
+## Gap-closure W3 stage additions (2026-10-05)
+
+Applied verbatim from lane XR-pascard's REGISTER PROPOSAL (review-ACCEPTed;
+evidence in `lode/language-family/gap-closure-2026-10-03/lanes/XRpascard-REPORT.md`). Numbering as drafted: PAS-24
+(both conditions of the report's own numbering hedge — renumber or
+as-drafted — resolve to PAS-24 here).
+Controller note (recorded collision, unchanged by this stage): the
+register carries two W2 rows numbered PAS-23 — I-P's own-identity rule
+and D-P's typed output-datum reads — cite them by title or lane.
+
+
+Verbatim-ready amendment for
+`lode/language-family/corpus-translation-2026-09-17/sections/pascard.md`
+(controller applies; the register's applied tail currently reads
+PAS-22/PAS-23 with two competing PAS-23 drafts (I-P own-identity and D-P
+output-datum reads) — the number below assumes the controller
+renumbers; if both PAS-23s land as drafted, take this as PAS-24).
+
+---
+
+### PAS-15(13) (amended — was "`certifying`, `rewarding`, `voting`, `proposing` are unexercised")
+
+13. purposes other than `spending`/`minting` — `certifying`, `voting`,
+    `proposing` are unexercised; **`rewarding` is sanctioned since
+    PAS-24** (gap-closure XR, 2026-10-03).
+
+### PAS-24 — Rewarding boundary (sanctioned forms, exact spellings)
+
+**DO** — state the rewarding policy as flat-body `require` guards
+(PAS-07) in a `purpose rewarding` program (PAS-17 shell 2), reading the
+reward recipient — the stake credential the Rewarding ScriptInfo carries
+(`RewardingScript = Constr 2 [Credential]`), i.e. the withdrawals view —
+through the dotted family:
+
+```pascard
+program RewardGate;
+params Context
+purpose rewarding;
+const target: PaymentKeyHash = "1111111111111111111111111111111111111111111111111111111111";
+begin
+  require Context.RewardCredIs(target);
+  require Context.RewardCredIsPubKey();
+  require Context.Tx.WithdrawsFrom(Context.RewardCred);
+  require Context.Tx.WithdrawsAtLeast(Context.RewardCred, 1000);
+  accept
+end.
+```
+
+`Context.RewardCred` is the stake credential's payload bytes, derived
+from the context only (FAM-2 — never a literal, never fabricated);
+`RewardCredIs(x)` is bytewise equality against a quoted 56-hex literal,
+a typed `const`, or the `RewardCred` read itself (PubKey and Script
+stake credentials compare by payload bytes); `RewardCredIsPubKey()`
+demands the PubKey (stake-key) variant — empty parens are part of the
+form; `Context.Tx.WithdrawsFrom(x)` demands the transaction's
+withdrawals map carry an entry for x; `Context.Tx.WithdrawsAtLeast(x, n)`
+demands that entry's withdrawn lovelace be at least the non-negative
+integer bound. A rewarding residual has **no spending datum**: a
+`Datum.<field>` operand refuses, located, at check time — never a silent
+default. Duplicate matching withdrawal entries reject (the value-lane
+map law); a pointer staking credential never matches a hash operand;
+wrong ScriptInfo/credential/withdrawals shapes reject; the residual
+carries the runtime purpose gate, so a Spending fixture fed to a
+rewarding residual rejects. The guards are flat-body only (PAS-07) and
+Rewarding-only (`PASC-P5-E013` otherwise).
+
+**DON'T** — no `Context.OwnPolicyId`-style invented identity spellings
+(`StakeCred`, `RewardHash`, `WithdrawalOf`); no reward-credential
+literals in the guard's subject position (the subject is
+context-derived; only the EXPECTED credential may be a literal/const);
+no datum or redeemer operand reads in the credential/minimum slots
+(located refusals — record composition as a capability gap per PAS-15);
+no `OwnHashIs`/identity legs mixed with rewarding guards in one program
+(record the composition per PAS-15 until the fragment seam composes);
+no `rewarding` guard inside `case` arms (flat-body, PAS-07; E025); and
+do not spell the no-operand form without its parens
+(`Context.RewardCredIsPubKey` alone is a parse error).
+
+---
