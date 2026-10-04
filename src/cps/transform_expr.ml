@@ -1107,6 +1107,119 @@ and transform_operand ctx = function
             bind_primop PUnIData [TVar raw_var] unwrapped
               (TVar unwrapped))
       in
+      (* G-B gap-closure (WO-GB-cabol, CC-0100 unlock): the
+         BYTESTRING-AND/OR/XOR spellings are the policy-grade bitwise
+         surface. UPLC's byteStringAnd/Or/Xor zero-pads the SHORTER
+         operand when lengths differ (per the extend-to-left flag);
+         CABOL must never silently pad a policy computation, so these
+         spellings enforce equal operand lengths:
+           - compile-time located diagnostic when both byte operands
+             are literals of different lengths;
+           - a runtime length guard that errors the script (UPLC
+             [Error] term, fail-closed) for non-literal operands.
+         The legacy AND/OR/XOR-BYTESTRING spellings keep their exact
+         raw lowering (flag passed straight to UPLC) because the
+         blaster theorem corpus pins it. *)
+      let gb_bitwise_length_guard ~label op flag_t a_t b_t =
+        let a = fresh_var "gbbw_a" in
+        let b = fresh_var "gbbw_b" in
+        let len_a = fresh_var "gbbw_len_a" in
+        let len_b = fresh_var "gbbw_len_b" in
+        let same = fresh_var "gbbw_same" in
+        let k_len_a = fresh_cont "gbbw_kla" in
+        let k_len_b = fresh_cont "gbbw_klb" in
+        let k_same = fresh_cont "gbbw_ksame" in
+        let k = fresh_cont "gbbw_k" in
+        let r = fresh_var "gbbw_result" in
+        (* Continuation scoping: in TLetCont (k, vars, body, rest) the
+           [vars] bind inside [body] (what runs when k is invoked) and
+           [rest] is the term that eventually jumps into k. So each
+           length computation nests the NEXT step inside the previous
+           continuation's body, and the triggering primop app sits in
+           the [rest] position where its operands are in scope. *)
+        TLet (a, a_t,
+          TLet (b, b_t,
+            TLetCont (k_len_a, [len_a],
+              TLetCont (k_len_b, [len_b],
+                TLetCont (k_same, [same],
+                  TIf (TVar same,
+                    TLetCont (k, [r], TVar r,
+                      TPrimApp (op, [flag_t; TVar a; TVar b], k)),
+                    mk_error
+                      (label ^ ": operand length mismatch — bitwise \
+                                operands must be equal length; CABOL \
+                                never pads (this spelling refuses the \
+                                UPLC zero-extension)")),
+                  TPrimApp (PEq, [TVar len_a; TVar len_b], k_same)),
+                TPrimApp (PLengthOfByteString, [TVar b], k_len_b)),
+              TPrimApp (PLengthOfByteString, [TVar a], k_len_a))))
+      in
+      let gb_fail_closed_bitwise ~label op =
+        if List.length args <> 3 then
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "%s expects 3 arguments (extend-to-left flag, left \
+                bytestring, right bytestring)" label)
+        else
+          match args with
+          | [_flag_op; left_op; right_op] ->
+              let literal_len = function
+                | OpLiteral s -> Some (String.length s)
+                | _ -> None
+              in
+              (match literal_len left_op, literal_len right_op with
+               | Some ll, Some rl when ll <> rl ->
+                   Error.raise_located !Utils.current_stmt_loc
+                     (Printf.sprintf
+                        "%s: operand length mismatch (%d vs %d bytes) — \
+                         bitwise operands must be equal length; CABOL \
+                         never pads or truncates" label ll rl)
+               | _ ->
+                   prepare_native_args (function
+                     | [flag_t; a_t; b_t] ->
+                         gb_bitwise_length_guard ~label op flag_t a_t b_t
+                     | _ -> invariant_arg_shape label))
+          | _ -> invariant_arg_shape label
+      in
+      (* G-B: integerToByteString (FUNCTION INTEGER-TO-BYTESTRING)
+         honest failure modes, per the Plutus builtins spec
+         (CIP-121): the UPLC machine ERRORS the script when the width
+         is negative, the value is negative, or the value does not fit
+         in [width] bytes — it never returns a padded or empty
+         stand-in. On-chain that is already fail-closed; when width
+         and value are both literals, reject at compile time with a
+         located diagnostic instead of emitting a validator that can
+         only fail on-chain. *)
+      let gb_check_i2bs_literals () =
+        match args with
+        | [_flag; OpInteger width; OpInteger value] ->
+            if width < 0 then
+              Error.raise_located !Utils.current_stmt_loc
+                (Printf.sprintf
+                   "FUNCTION INTEGER-TO-BYTESTRING: negative width %d — \
+                    UPLC integerToByteString fails the script; width \
+                    must be >= 0" width)
+            else if value < 0 then
+              Error.raise_located !Utils.current_stmt_loc
+                (Printf.sprintf
+                   "FUNCTION INTEGER-TO-BYTESTRING: negative value %d — \
+                    UPLC integerToByteString fails the script; only \
+                    non-negative values encode" value)
+            else if
+              (* value must fit in width bytes: value < 2^(8*width).
+                 [OpInteger] is an OCaml int, so once 8*width exceeds
+                 the word width every non-negative int fits. *)
+              width <= 7 && value >= (1 lsl (8 * width))
+            then
+              Error.raise_located !Utils.current_stmt_loc
+                (Printf.sprintf
+                   "FUNCTION INTEGER-TO-BYTESTRING: value %d does not \
+                    fit in width %d (%d byte(s)) — UPLC \
+                    integerToByteString fails the script; raise the \
+                    width" value width width)
+            else ()
+        | _ -> ()
+      in
       let fn_upper = String.uppercase_ascii fname in
       (match fn_upper with
        (* Cryptographic hashes. *)
@@ -1202,10 +1315,27 @@ and transform_operand ctx = function
                               -> ternary_fn PWriteBitByteString "writebit_bs"
        | "REPLICATE-BYTE" | "REPLICATE_BYTE"
                               -> binary_fn PReplicateByte     "replicate_byte"
+       (* G-B gap-closure (WO-GB-cabol, CC-0100): policy-grade
+          fail-closed bitwise spellings — equal-length operands are
+          enforced (compile-time on literals, runtime guard otherwise);
+          see gb_fail_closed_bitwise above. *)
+       | "BYTESTRING-AND" | "BYTESTRING_AND"
+                              -> gb_fail_closed_bitwise
+                                   ~label:"FUNCTION BYTESTRING-AND"
+                                   PAndByteString
+       | "BYTESTRING-OR" | "BYTESTRING_OR"
+                              -> gb_fail_closed_bitwise
+                                   ~label:"FUNCTION BYTESTRING-OR"
+                                   POrByteString
+       | "BYTESTRING-XOR" | "BYTESTRING_XOR"
+                              -> gb_fail_closed_bitwise
+                                   ~label:"FUNCTION BYTESTRING-XOR"
+                                   PXorByteString
        (* ByteString <-> Integer conversion (Bool flag arg). *)
        | "INTEGER-TO-BYTESTRING" | "INTEGER_TO_BYTESTRING"
-       | "INTEGER-TO-BYTES" | "INTEGER_TO_BYTES"
-                              -> ternary_fn PIntegerToByteString "i2bs"
+       | "INTEGER-TO-BYTES" | "INTEGER_TO_BYTES" ->
+           gb_check_i2bs_literals ();
+           ternary_fn PIntegerToByteString "i2bs"
        | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
        | "BYTES-TO-INTEGER" | "BYTES_TO_INTEGER"
                               -> binary_fn PByteStringToInteger  "bs2i"
