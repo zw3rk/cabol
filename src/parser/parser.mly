@@ -306,18 +306,28 @@ let qr_check_level_shape what (entries : data_entry node list) =
 %}
 
 (* Parser conflicts documentation (audited 2026-06-18; re-audited for
-   the QR route-landing lane 2026-10-03):
-   Menhir currently reports 12 shift/reduce conflict states and
-   6 reduce/reduce conflict states (14 shift/reduce conflicts and
-   180 reduce/reduce conflicts total). The 2026-06-18 audit's counts
-   were 5 s/r states / 7 s/r conflicts; the +7 s/r conflicts come from
-   the locked-surface additions (OMITTED conditions forking from the
-   comparison branch after IS / IS NOT, and the qualified VALIDATE
-   SIGNATURE / TIME-RANGE tails forking from the bare forms) — all
-   resolved by Menhir's default shift, which is the intended reading:
-   the longer locked spelling wins its fork, and the bare forms keep
-   their reductions on DOT / statement endings. --explain emits
-   representative conflict blocks for the known ambiguity classes.
+   the QR route-landing lane 2026-10-03, twice — after the locked
+   forms and again after the corpus forms):
+   Menhir currently reports 10 shift/reduce conflict states and
+   8 reduce/reduce conflict states (12 shift/reduce and 220
+   reduce/reduce conflicts total). The 2026-06-18 audit's counts were
+   5 s/r states / 7 s/r conflicts and 6 r/r states / 180 r/r
+   conflicts. The lane's deltas, all exercised by the regression
+   battery (FC00-FC07 x8 unchanged, locked fixture exit 0, 24-case
+   route test suite, 154-row corpus sample with zero base-clean rows
+   regressing):
+   - +5 s/r: OMITTED conditions forking from the comparison branch
+     after IS / IS NOT, and the qualified VALIDATE SIGNATURE /
+     TIME-RANGE tails forking from the bare forms — default shift is
+     the intended reading (the longer locked spelling wins its fork;
+     bare forms keep their reductions on DOT / statement endings).
+   - +2 r/r states / +40 r/r: the IS-prefixed strict comparisons now
+     carry their OR-tail (`IS GREATER THAN OR EQUAL TO`) as an option
+     production; the option's epsilon forks the automaton against the
+     bare-IDENTIFIER condition readings the 2026-06-18 audit already
+     documents (~150 benign r/r there), resolved by the same
+     first-production preference. The bare-condition surface the
+     audit pins still parses (condbool-style tests green).
 
    - Shift/reduce states on NOT inside nested ON SIZE ERROR clauses.
      Shift is correct: NOT binds to the innermost open NOT ON SIZE
@@ -681,6 +691,7 @@ data_entry_non_01:
 data_entry_name:
   | id = IDENTIFIER { id }
   | TIME_RANGE      { "TIME-RANGE" }
+  | TX_INPUT        { "TX-INPUT" }
 
 data_description_entry_non_01:
   | lv = level_number_non_01
@@ -938,6 +949,9 @@ tag_and_optional_clause:
   | t = IDENTIFIER _n = INTEGER_LITERAL o = IDENTIFIER
     { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TAG" t;
       expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OPTIONAL" o }
+  (* corpus spelling without a tag: `USAGE DATA OPTIONAL.` (31 rows) *)
+  | o = IDENTIFIER
+    { expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OPTIONAL" o }
 
 indexed_clause:
   | INDEXED BY id = IDENTIFIER { id }
@@ -1811,18 +1825,39 @@ blaster_int_atom:
   | LPAREN e = blaster_int_expr RPAREN { e }
 
 blaster_integer_comparison:
-  | IS LESS_THAN { LessThan }
   | IS LESS THAN { LessThan }
+  | IS LESS_THAN { LessThan }
+  | IS LESS_THAN { LessThan }
   | LESS_THAN { LessThan }
-  | IS GREATER_THAN { GreaterThan }
   | IS GREATER THAN { GreaterThan }
+  | IS GREATER_THAN { GreaterThan }
+  | IS GREATER_THAN { GreaterThan }
   | GREATER_THAN { GreaterThan }
   | IS NOT LESS_THAN { NotLessThan }
   | IS NOT LESS THAN { NotLessThan }
   | GREATER_EQUAL { NotLessThan }
+
+(* QR route landing: the COBOL word form of the glyph >= / <=
+   operators (`IS GREATER THAN OR EQUAL TO`, 13+13 corpus rows). One
+   production carrying the OR-tail as an option — as two sibling
+   productions the short form's LALR item acquires OR in its merged
+   lookahead (from condition-join contexts) and reduces before the
+   long operator can shift, killing the word form. Same ADT readings
+   as GREATER_EQUAL / LESS_EQUAL. *)
   | IS NOT GREATER_THAN { NotGreaterThan }
   | IS NOT GREATER THAN { NotGreaterThan }
   | LESS_EQUAL { NotGreaterThan }
+
+(* QR route landing: the COBOL word form of the glyph >= / <=
+   operators (`IS GREATER THAN OR EQUAL TO`, 13+13 corpus rows). One
+   production carrying the OR-tail as an option — as two sibling
+   productions the short form's LALR item acquires OR in its merged
+   lookahead (from condition-join contexts) and reduces before the
+   long operator can shift, killing the word form. Same ADT readings
+   as GREATER_EQUAL / LESS_EQUAL. *)
+or_equal_to:
+  | OR EQUAL TO { true }
+  | /* empty */ { false }
 
 blaster_count_expr:
   | COUNT expected = blaster_int_expr
@@ -1998,6 +2033,18 @@ evaluate_statement:
                               when_clauses = clauses;
                               when_other = other }) $startpos $endpos }
   | EVALUATE MATCHING scrutinee = IDENTIFIER
+    arms_pair = when_constr_arm_list
+    END_EVALUATE
+    { let (arms, other) = arms_pair in
+      mk_node (EvaluateMatchingStmt { scrutinee; arms;
+                                      when_other = other })
+              $startpos $endpos }
+  (* QR route landing: the corpus spells a qualified scrutinee
+     (`EVALUATE MATCHING HIGHEST-BIDDER OF AUCTION-DATUM`, 6 rows);
+     flattens to the base name — the same hierarchical-by-name
+     resolution as the qualified VALIDATE forms. *)
+  | EVALUATE MATCHING scrutinee = IDENTIFIER
+      nonempty_list(of_identifier)
     arms_pair = when_constr_arm_list
     END_EVALUATE
     { let (arms, other) = arms_pair in
@@ -2626,14 +2673,23 @@ comparison_op:
   | NOT EQUAL TO { NotEqual }
   | NOT EQUAL { NotEqual }
   | EQUAL { Equal }
+  (* QR route landing: the IS-prefixed strict comparisons carry the
+     word form of the glyph operator as an OR-tail option
+     (`IS GREATER THAN OR EQUAL TO`, 13+13 corpus rows). ONE production
+     with the tail as an option — as sibling productions the short
+     form's LALR item acquires OR in its merged lookahead (from
+     condition-join contexts) and reduces before the long operator can
+     shift. Same ADT readings as GREATER_EQUAL / LESS_EQUAL. *)
+  | IS LESS THAN oet = or_equal_to
+    { if oet then NotGreaterThan else LessThan }
   | IS LESS_THAN { LessThan }
-  | IS LESS THAN { LessThan }
   | IS NOT LESS_THAN { NotLessThan }
   | IS NOT LESS THAN { NotLessThan }
   | LESS_THAN { LessThan }
   | LESS_EQUAL { NotGreaterThan }  /* <= is equivalent to NOT GREATER THAN */
+  | IS GREATER THAN oet = or_equal_to
+    { if oet then NotLessThan else GreaterThan }
   | IS GREATER_THAN { GreaterThan }
-  | IS GREATER THAN { GreaterThan }
   | IS NOT GREATER_THAN { NotGreaterThan }
   | IS NOT GREATER THAN { NotGreaterThan }
   | GREATER_THAN { GreaterThan }
