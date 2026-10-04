@@ -1,0 +1,104 @@
+# WO — MAP-EMISSION (E1–E6): official map reads via emission-only work
+
+**Issued:** 2026-10-04, controller (GLM-5.3 session), post-determination.
+**Authority:** user directive "yes, accept and go!" (2026-10-04) accepting
+verdict A′ of `DETERMINATION.md` and authorizing option §6.1: E1–E6 as
+regular (non-stop-gap) compiler work, first landing wave behind an opt-in
+flag. **Parent dossier:** this directory (EVIDENCE-M2 conventions are the
+normative source). **Scratch:** `SCRATCH/midnight-membership-re-2026-10-04/`
+(read-only reference; M2 capture artifacts are the pinning source).
+
+## Objective
+
+CABOL's direct Midnight route emits map read / Member-check / insert with
+the EXACT conventions compactc 0.31.1 emits (op tables
+`SCRATCH/.../analysis/op-tables.{json,md}`; IR diffs `analysis/ir-diff-*`;
+absent semantics `scenarios/s5-s6-ABSENT-SEMANTICS.md`), builds
+transcript-bearing preimages, and un-gates map lookups behind real
+completion gates — no upstream code changes.
+
+## Lanes (ordered; each = Flash implementation cells + GLM-5.3 review + controller merge)
+
+- **Lane M-S (scoping, GLM-5.3, read-only):** produce the implementation
+  map: for each E-item, the exact modules/functions/line anchors to change,
+  the wire-row vocabulary inventory (rows consumed by `exec_ir_emit.ml` and
+  their producer), where `Expr_map_lookup` flows today, where the phantom
+  hashtables (`direct_zkir_emit.ml:4134-4147`) feed the emitted JSON, the
+  two known emission bugs' sites (per-generation output wires for unrolled
+  inserts; DATA-valued map lowering — r4 REPORT), and the OCaml-side
+  preimage construction site for E4. Deliverable: `LANES.md` in this dir.
+- **Lane M1 (E1):** map-typed exec cells — `parse_compact_type` Map support
+  (recursive key/value descriptors), map descriptor JSON (storage "Map" +
+  key/value types per `analysis/info-diff.md`), MapInsert row mapping,
+  state-array layout per compactc (one array slot per ledger field).
+- **Lane M2 (E2+E3):** transcript op programs + IR public-input wiring —
+  emit read/member/insert op programs into the runtime-driver artifacts;
+  wire transcript outputs as public inputs in preimage order under the
+  Lane S `transcript_binding_model` (`direct_zkir_emit.ml:4135-4141`);
+  REPLACE the phantom-binding hashtables (4134-4147) with the real op
+  wiring; member-guard-before-lookup lowering rule (absent reads abort);
+  fix the two known emission bugs while there.
+- **Lane M3 (E4):** preimage transcript builder — extend the OCaml preimage
+  construction to full op lists (field_repr opcode table = ANALYSIS §2.2),
+  `public_transcript_outputs` = popeq results in op order, keys as public
+  inputs via Idx path field-reprs.
+- **Lane M4 (E5):** replay bundles + goldens — positive replay JSONs for
+  map surfaces; golden transcripts + IR pinned from the M2 capture;
+  golden tests asserting our emitted op programs equal compactc's captures.
+- **Lane M5 (E6):** un-gate honestly — replace phantom codes in
+  `failure_surface_inventory.ml` (~556-557) with real completion gates;
+  `CABOL_MIDNIGHT_MAP_READS=1` opt-in for the first wave (fail-closed
+  default); diagnostics never claim official status without user sign-off.
+
+## Gates (binding)
+
+- `direnv exec . dune build -j 1 src/midnight` GREEN after every lane
+  (build-dir lock is shared with gap-closure — retry on contention, never
+  weaken).
+- Midnight test suite green (`-j 1`, sequential OUnit; load < 40 for the
+  heavy gate).
+- GLM-5.3 fresh-context review per lane (reviewer ≠ author) before merge.
+- Controller commits named paths only (`src/midnight/*`,
+  `src/midnight_audit/*`, `test/midnight*`, this dossier dir). Never touch
+  other campaigns' files (karda/pascard/cardalog/adabasic, gap-closure lanes).
+
+## Provenance law
+
+Implementation cells: GLM-5.3-Flash via dynamic workflows (bounded briefs
+with exact anchors from Lane M-S's map). Reviews: GLM-5.3 fresh context.
+Controller: scopes, reviews artifacts, merges serially, commits. Every
+workflow script passes the GLM-5.3 script-review gate before submission.
+
+## Corrections (Lane M-S, 2026-10-04 — controller-verified)
+
+Per `LANES.md` (verified anchors + contradictions, spot-checked by the
+controller):
+
+1. Lane M1's cells work anchors in **`src/midnight/exec_ir_emit.ml`**
+   (parse_compact_type :276-304, error :352, zero_value/resolve_initial
+   :401-441, statement mapper :1136-1243, cells construction :1533-1687) —
+   not `direct_zkir_emit.ml`.
+2. Lane M2's runtime-driver artifact producer is
+   **`src/midnight/midnight_js_package.ml`** (readProgram/writeProgram
+   :243-303, publicTranscript :396-416, constructor :591-616), not
+   `direct_executor_template.ml`. The map-lookup ir_source_ready decision
+   is `direct_zkir_emit.ml` `lower_map_lookup_instruction` :8659-8781 +
+   ready gate :12878-12890 (the failure_surface_inventory comment's
+   backend.ml pointer is cosmetic drift).
+3. The two known emission bugs are prescribed by **EVIDENCE-M1.md §4
+   (:128-131)** and `lode/critical-review/midnight-ledger-loop-demo-2026-10-03/REPORT.md`
+   items 2–3, recorded OPEN in `lode/GAPS.md:28-34` — NOT the r4 REPORT
+   (its map table is the blocked-state verification). Lane M2 briefs cite
+   those.
+4. **No OCaml ProofPreimage builder exists** (grep-verified: only the Rust
+   `src/midnight_audit/proof_adapter`). Lane M3 therefore = extend the Rust
+   adapter's preimage construction to transcript op lists (audit/verify
+   side) + OCaml replay-bundle fields (`replay_file.ml` :1045-1111,
+   :1684-1698) for the compiler side. DEETERMINATION E4's "OCaml mirror"
+   wording is corrected by this note.
+5. Member checks have **no IR statement and no wire row kind today**
+   (`Midnight_ir.stmt` has MapInsert only; `direct_zkir_plan.ml` has no
+   member row) — Lane M2 introduces the member op row / derived
+   member-guard lowering per ANALYSIS §2.1.
+
+Lane briefs are generated from LANES.md sections, not from the prose above.

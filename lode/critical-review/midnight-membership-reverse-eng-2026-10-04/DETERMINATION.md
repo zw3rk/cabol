@@ -95,7 +95,10 @@ inserts; DATA-valued map lowering — already prescribed for codex,
 EVIDENCE-M1 §4).
 
 **E4 — proof-adapter transcript builder**
-(`src/midnight_audit/proof_adapter/src/lib.rs:850-852` and its OCaml mirror):
+(`src/midnight_audit/proof_adapter/src/lib.rs:850-852`; correction per
+LANES.md: no OCaml preimage mirror exists — the OCaml side of E4 is
+replay-bundle fields in `replay_file.ml`, the preimage serializer itself is
+the Rust adapter + the JS gather side):
 extend the preimage constructor from empty/hashed transcripts to full op
 lists: `public_transcript_inputs` = field_repr encodings per the §2.2
 opcode table (Popeq 0x0c/0x0d + result, Push 0x10/0x11 + value, Member
