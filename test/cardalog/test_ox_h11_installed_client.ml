@@ -228,6 +228,9 @@ let baseline_interfaces =
     ("fc05_dispatch_plan.mli", "f1d5ecf7ac8c3591121fdfd2c68062fe");
     ("fc06_dispatch_family.mli", "8d1ddf7adcde1e665b34e0efab0615ad");
     ("fc_live_common.mli", "642ca34aa8d1e47514c93f530ec45fab");
+    (* Q-R (gap-closure 2026-10-03): the new public locked-surface reader
+       interface, pinned at its round-1 content. *)
+    ("locked_surface.mli", "a9425f9914946a20db2930255432c119");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
     ("planner.mli", "64a8510f95065ab6733214a56bb8c84b");
     ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");
@@ -239,6 +242,65 @@ let approved_tooling_addition =
    val compile_public_structured :\n\
    \  input_file:string -> output_file:string ->\n\
    \  (compile_artifact, compile_failure) result\n\n"
+
+(* Q-R approved tooling addition (gap-closure 2026-10-03, route landing):
+   the base `check` route entry point. Strip the exact approved addition
+   before comparing the pre-Q-R baseline digest; do not replace the whole
+   digest. *)
+let approved_tooling_qr_route_addition =
+  "\n(** Q-R route landing (gap-closure 2026-10-04): the base `check` route.\n\
+   \    Locked-surface module programs (first statement `:- module(`) run the\n\
+   \    locked checker and render [cardalog.locked.manifest.v1]; every other\n\
+   \    source runs the bounded-auth preparation and renders its manifest\n\
+   \    exactly as before. *)\n\
+   val check_route_structured :\n\
+   \  input_file:string -> (string, compile_failure) result\n"
+
+(* Q-R approved syntax additions (gap-closure 2026-10-03, route landing):
+   the shared token stream ([token_kind]/[token]/[lex_tokens]) and the
+   1x1 [point_span] helper. Strip the exact approved additions before
+   comparing the pre-Q-R baseline digest; do not replace the whole digest.
+   (The token-stream doc comment carries a UTF-8 em-dash; the needle is
+   byte-exact against the installed file.) *)
+let approved_syntax_qr_tokens_addition =
+  "(** Q-R route landing (gap-closure 2026-10-04): the token stream, shared by\n\
+   \    the pre-lock reader above and the locked-surface reader in\n\
+   \    [Locked_surface]. The lexer is additive \xe2\x80\x94 tokens that did not lex\n\
+   \    before ([`[`], [`]`], [`/`], [`>`], single-quoted atoms) were lexical\n\
+   \    refusals; nothing that lexed before changed. *)\n\
+   type token_kind =\n\
+   \  | Ident of string\n\
+   \  | Integer_token of string\n\
+   \  | String_token of string\n\
+   \  | Left_bracket\n\
+   \  | Right_bracket\n\
+   \  | Slash\n\
+   \  | Greater\n\
+   \  | Quoted_atom of string\n\
+   \  | Left_paren\n\
+   \  | Right_paren\n\
+   \  | Comma\n\
+   \  | Dot\n\
+   \  | Neck\n\
+   \  | Query_mark\n\
+   \  | Colon\n\
+   \  | Double_colon\n\
+   \  | Question\n\
+   \  | Greater_equal_token\n\
+   \  | Less_equal_token\n\
+   \  | Eof\n\n\
+   type token = {\n\
+   \  kind : token_kind;\n\
+   \  span : span;\n\
+   }\n\n\
+   (** Lex a source into tokens ending with [Eof]. [Error] carries the located\n\
+   \    lexical refusal. *)\n\
+   val lex_tokens : ?filename:string -> string -> (token list, parse_error) result\n\n"
+
+let approved_syntax_qr_point_span_addition =
+  "\n(* Q-R route landing: a 1x1 span at a source point, shared with the\n\
+   \   locked-surface reader's located refusals. *)\n\
+   val point_span : string -> int -> int -> span\n"
 
 let baseline_public_cmis =
   [ "cabol_cardalog.cmi";
@@ -269,6 +331,9 @@ let baseline_public_cmis =
     "cabol_cardalog__Fc05_dispatch_plan.cmi";
     "cabol_cardalog__Fc06_dispatch_family.cmi";
     "cabol_cardalog__Fc_live_common.cmi";
+    (* Q-R approved public addition (gap-closure 2026-10-03, route
+       landing): the locked-surface reader ships as a public module. *)
+    "cabol_cardalog__Locked_surface.cmi";
     "cabol_cardalog__Nongoal.cmi";
     "cabol_cardalog__Planner.cmi";
     "cabol_cardalog__Planner_aggregate.cmi";
@@ -319,6 +384,13 @@ let baseline_inferred_interfaces =
 let approved_facade_constr_redeemer_alias =
   "module Constr_redeemer_head = Cabol_cardalog__Constr_redeemer_head\n"
 
+(* Q-R approved facade addition (gap-closure 2026-10-03, route landing):
+   the new public [locked_surface] module adds exactly one alias line to
+   the generated facade wrapper. Strip the exact approved alias before
+   comparing the pre-Q-R baseline digest; do not replace the whole digest. *)
+let approved_facade_locked_surface_alias =
+  "module Locked_surface = Cabol_cardalog__Locked_surface\n"
+
 let remove_private_wrapper_alias text =
   let stripped_private =
     text |> String.split_on_char '\n'
@@ -328,15 +400,24 @@ let remove_private_wrapper_alias text =
            && not (contains_text ~needle:"Residual_sc_outputs_sum_cps" line))
     |> String.concat "\n"
   in
-  let stripped =
+  let stripped_constr_redeemer =
     remove_once
       ~lost_message:
         "generated facade lost the approved R-L Constr_redeemer_head alias"
       ~needle:approved_facade_constr_redeemer_alias stripped_private
   in
+  let stripped =
+    remove_once
+      ~lost_message:
+        "generated facade lost the approved Q-R Locked_surface alias"
+      ~needle:approved_facade_locked_surface_alias stripped_constr_redeemer
+  in
   assert_bool
     "facade gained Constr_redeemer_head lines beyond the approved R-L alias"
     (not (contains_text ~needle:"Constr_redeemer_head" stripped));
+  assert_bool
+    "facade gained Locked_surface lines beyond the approved Q-R alias"
+    (not (contains_text ~needle:"Locked_surface" stripped));
   stripped
 
 let inferred_interface source_filename =
@@ -448,6 +529,22 @@ let test_exact_public_api_delta _ =
       let baseline_text =
         if String.equal filename "cardalog_tooling.mli" then
           remove_once ~needle:approved_tooling_addition text
+          |> remove_once
+               ~lost_message:
+                 "installed cardalog_tooling interface lost the approved \
+                  Q-R check-route addition"
+               ~needle:approved_tooling_qr_route_addition
+        else if String.equal filename "syntax.mli" then
+          remove_once
+            ~lost_message:
+              "installed syntax interface lost the approved Q-R token-stream \
+               addition"
+            ~needle:approved_syntax_qr_tokens_addition text
+          |> remove_once
+               ~lost_message:
+                 "installed syntax interface lost the approved Q-R point_span \
+                  addition"
+               ~needle:approved_syntax_qr_point_span_addition
         else if String.equal filename "cardalog.mli" then
           remove_once
             ~lost_message:
