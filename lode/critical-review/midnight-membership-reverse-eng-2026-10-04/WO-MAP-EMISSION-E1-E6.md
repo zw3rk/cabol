@@ -139,3 +139,13 @@ Lane briefs are generated from LANES.md sections, not from the prose above.
   IR wiring for map ops, replace the phantom hashtables (:4134-4202),
   member-check vocabulary decision, and the two emission bugs
   (EVIDENCE-M1 §4 / GAPS OPEN). Then M3 (E4), M4 (E5), M5 (E6).
+
+- **Provenance incident (recorded both sides):** the M1 follow-up commit
+  intended as a normal commit became MERGE commit `a948f1cb8` (the parallel
+  gap-closure session's QR-pascard merge was mid-flight; my message + staged
+  files landed on it). Content complete: SCHEMA.md +20, WO +24,
+  test_midnight.ml keyWire +1 ride along with their pascard merge. The
+  parallel session booked the same commit as theirs (their `ee4edbf3b`).
+  Process rule adopted: before ANY git commit in this shared checkout,
+  verify no MERGE_HEAD and no foreign staged paths; M2a+ commits
+  (`ec5544a48`, `fd58a2c36`) are clean single-parent and scoped.
