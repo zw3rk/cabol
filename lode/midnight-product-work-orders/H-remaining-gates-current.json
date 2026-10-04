@@ -25,14 +25,7 @@
     "sourceOX": 10,
     "schema": 30
   },
-  "pendingSerial": [
-    {
-      "target": "test-midnight-unlowered-guard",
-      "expectedSourceInvocations": 21,
-      "limit": "Source sweeps include intended negative exits, not21positivecompiles or9tests.",
-      "latestAttempt": "Combinedb5+timers123a actual900s900.066timeout124 after3completedsourceinvocations; controller70PermissionErrorfooterfalse preserved, independentgroup5538absent. Exacttwoexecutablebyteidentityverified; nofull21PASS."
-    }
-  ],
+  "pendingSerial": [],
   "rules": [
     "Only one heavyweight invocation, Make/Dune-j1, OUNIT_RUNNERsequential; fresh below40 five-minute preflight before log/process. Never stop unrelated processes.",
     "Bound each heavy gate900+30 while retaining existing tighter inner180/900 bounds; timeout is inconclusive, nonzero stops dependent gates. Preserve new raw log each attempt and exact current source.",
@@ -57,7 +50,7 @@
     "Integrate safely preserving all unrelated original tracked/untrackedwork; revalidate original HEAD/index before integration.",
     "Mainnet and authorized visual preview remain separate conditional qualification, no claims inferred."
   ],
-  "currentSourceExecutionHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+  "currentSourceExecutionHead": "0658ea07d09765223710ef8566ba1141732f1408",
   "latestSourceIntegration": {
     "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
     "capture": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
@@ -252,7 +245,7 @@
   },
   "measuredCompilePhaseAnalysis": "a9216ae93 / H-measured-compile-phase-analysis.json:303.904250s measured direct scopes/0.727992s remainder; compile reduction remains unattributed, optional diagnostic conditional on actual failure.",
   "finalUnloweredExecution": {
-    "status": "active",
+    "status": "pass",
     "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
     "grant": "lode/midnight-product-work-orders/H-final-unlowered-source-execution.json",
     "releaseCommit": "b68580d86",
@@ -260,7 +253,16 @@
     "ownedPid": 11968,
     "startedUtc": "2026-10-04T09:07:47.137291+00:00",
     "fiveMinuteLoad": 7.97509765625,
-    "limits": "Unchanged21sources/fuel512/900+30; sourcecompiler/corpus independent of installed consumer; no active log/binary reads."
+    "limits": "Unchanged21sources/fuel512/900+30; sourcecompiler/corpus independent of installed consumer; no active log/binary reads.",
+    "seconds": 498.811813,
+    "ownedGroupIndependentlyAbsent": true,
+    "sourceInvocations": 21,
+    "freshIrArtifacts": 21,
+    "observedCompileExitCodes": {
+      "1": 21
+    },
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-qualification.json",
+    "scope": "Legacy artifact producer/token guard only; all21 intendedfailclosed compileexits1 retained; no prooftrust/installed/liveclaim."
   },
   "pendingInstalledPrinterTestCorrection": {
     "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
@@ -280,5 +282,12 @@
     "path": "lode/midnight-product-work-orders/H-final-installed-execution-plan.json",
     "status": "prepared-static-review-pending-noexecution",
     "scope": "One finalnativecompiler and freshinstalled11/offline12/SDK6/replay18/devnet42; unchangedvi0runtime; no receiptpromotion."
+  },
+  "finalInstalledCommonExecution": {
+    "status": "released-not-started",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-installed-common-source-execution.json",
+    "approvedCorrection": "0658ea07d",
+    "limits": "600Make/300commands/900+30outer/940controller; all assertions and cleanup retained."
   }
 }

@@ -3,7 +3,7 @@
   "version": 1,
   "date": "2026-10-04",
   "task": "H-final-composed-installed-common-second",
-  "status": "PREPARED-AFTER-PRIOR-TERMINAL",
+  "status": "RELEASED-CURRENT-INSTALLED-COMMON",
   "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
   "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
   "runtimeOutput": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
@@ -70,5 +70,6 @@
     "independentReview": "be563d69f",
     "exactPatch": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
     "scope": "Only orphan ast_printer interfaceguard removal and live Ast_pp.show_contract substitution. All other testcode unchanged."
-  }
+  },
+  "all21Prerequisite": "Source130 full21 actualPASS498.811813s; root independentlyconfirmed11968absent beforeparse and ff065. Preserved exact raw qualificationpendingcommit in existingdossier. Fresh source065 differs only approvedtest2lines/doc/evidence from130; productionfilesetunchanged."
 }

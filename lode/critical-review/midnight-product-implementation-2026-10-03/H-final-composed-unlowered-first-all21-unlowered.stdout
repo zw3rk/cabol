@@ -1,0 +1,26 @@
+--- producer check ---
+--- corpus compile ---
+compiled privacy_bulletin_board (exit 1, partial artifacts swept too)
+compiled r7_dyn_if_defer (exit 1, partial artifacts swept too)
+compiled r7_dyn_until (exit 1, partial artifacts swept too)
+compiled r7_dyn_varying (exit 1, partial artifacts swept too)
+compiled r7_inspect_replacing (exit 1, partial artifacts swept too)
+compiled r7_inspect_tally (exit 1, partial artifacts swept too)
+compiled disclosed_scalar_ledger_write (exit 1, partial artifacts swept too)
+compiled field_public_return (exit 1, partial artifacts swept too)
+compiled circuit (exit 1, partial artifacts swept too)
+compiled ledger_group_leaf_read (exit 1, partial artifacts swept too)
+compiled ledger_read_abi (exit 1, partial artifacts swept too)
+compiled map_insert_abi (exit 1, partial artifacts swept too)
+compiled privacy_bulletin_board (exit 1, partial artifacts swept too)
+compiled pure_hash_commitment (exit 1, partial artifacts swept too)
+compiled r7_dyn_if_defer (exit 1, partial artifacts swept too)
+compiled r7_dyn_until (exit 1, partial artifacts swept too)
+compiled r7_dyn_varying (exit 1, partial artifacts swept too)
+compiled r7_inspect_replacing (exit 1, partial artifacts swept too)
+compiled r7_inspect_tally (exit 1, partial artifacts swept too)
+compiled scalar_public_return (exit 1, partial artifacts swept too)
+compiled vector_boundary (exit 1, partial artifacts swept too)
+compiled 21 sources; 21 emitted fresh Midnight IR artifacts
+--- artifact sweep ---
+GUARD RESULT: PASS (21 sources swept, no producers, no retired tokens)

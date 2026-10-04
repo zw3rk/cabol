@@ -1933,30 +1933,24 @@
     }
   },
   "currentUnloweredGuard": {
-    "status": "inconclusive-timeout",
-    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-unlowered-timeout-qualification.json",
-    "sha256": "c082563142c14904296bfe64f269c745a38ea48a4088e0d04e342979bed9f418",
-    "sourceHead": "123a3d35bd4250c66d3305d18e423a643e07b73f",
-    "completedSourceInvocations": 3,
-    "expectedSourceInvocations": 21,
-    "controllerExitCode": 70,
-    "childExitCode": 124,
-    "seconds": 900.066,
-    "independentOwnedGroupAbsentAfterTerminal": true,
-    "priorAttempt": {
-      "status": "inconclusive-timeout",
-      "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
-      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-unlowered-9f9-timeout-qualification.json",
-      "sha256": "9b0f24ec85c8a5f47e240beae7966a432848b423bf883957be6381623a1646b8",
-      "completedSourceInvocations": 14,
-      "expectedSourceInvocations": 21,
-      "controllerExitCode": 70,
-      "childExitCode": 124,
-      "seconds": 900.139,
-      "independentOwnedGroupAbsentAfterTerminal": true,
-      "next": "Default-off phase instrumentation then measured actualsingle-source split; no deadline/test weakenings."
+    "status": "pass",
+    "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "grant": "lode/midnight-product-work-orders/H-final-unlowered-source-execution.json",
+    "releaseCommit": "b68580d86",
+    "session": 51270,
+    "ownedPid": 11968,
+    "startedUtc": "2026-10-04T09:07:47.137291+00:00",
+    "fiveMinuteLoad": 7.97509765625,
+    "limits": "Unchanged21sources/fuel512/900+30; sourcecompiler/corpus independent of installed consumer; no active log/binary reads.",
+    "seconds": 498.811813,
+    "ownedGroupIndependentlyAbsent": true,
+    "sourceInvocations": 21,
+    "freshIrArtifacts": 21,
+    "observedCompileExitCodes": {
+      "1": 21
     },
-    "next": "Acceptedmeasurement exposes unmeasured45.8scommandremainder and48.2sproofindex. Instrument summary and file-read/digests before targetedhypothesis/fix; preserve900s andall21inputs/assertions."
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-qualification.json",
+    "scope": "Legacy artifact producer/token guard only; all21 intendedfailclosed compileexits1 retained; no prooftrust/installed/liveclaim."
   },
   "legacyEmissionPhaseInstrumentation": {
     "status": "independent-instrumentation-ACCEPT-integrated-fullbackend-typecheck-PASS; actualphase-characterization-next",
@@ -2484,7 +2478,7 @@
     "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0"
   },
   "finalUnloweredExecution": {
-    "status": "active",
+    "status": "pass",
     "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
     "grant": "lode/midnight-product-work-orders/H-final-unlowered-source-execution.json",
     "releaseCommit": "b68580d86",
@@ -2492,7 +2486,16 @@
     "ownedPid": 11968,
     "startedUtc": "2026-10-04T09:07:47.137291+00:00",
     "fiveMinuteLoad": 7.97509765625,
-    "limits": "Unchanged21sources/fuel512/900+30; sourcecompiler/corpus independent of installed consumer; no active log/binary reads."
+    "limits": "Unchanged21sources/fuel512/900+30; sourcecompiler/corpus independent of installed consumer; no active log/binary reads.",
+    "seconds": 498.811813,
+    "ownedGroupIndependentlyAbsent": true,
+    "sourceInvocations": 21,
+    "freshIrArtifacts": 21,
+    "observedCompileExitCodes": {
+      "1": 21
+    },
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-qualification.json",
+    "scope": "Legacy artifact producer/token guard only; all21 intendedfailclosed compileexits1 retained; no prooftrust/installed/liveclaim."
   },
   "pendingInstalledPrinterTestCorrection": {
     "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
@@ -2511,5 +2514,12 @@
     "path": "lode/midnight-product-work-orders/H-final-installed-execution-plan.json",
     "status": "prepared-static-review-pending-noexecution",
     "scope": "One finalnativecompiler and freshinstalled11/offline12/SDK6/replay18/devnet42; unchangedvi0runtime; no receiptpromotion."
+  },
+  "finalInstalledCommonExecution": {
+    "status": "released-not-started",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-installed-common-source-execution.json",
+    "approvedCorrection": "0658ea07d",
+    "limits": "600Make/300commands/900+30outer/940controller; all assertions and cleanup retained."
   }
 }
