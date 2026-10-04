@@ -1,0 +1,167 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-adabasic-registration-quoted-names-revise",
+  "date": "2026-10-03",
+  "actualBase": "2f6171895b3f14e2c39e785b75dfe2944ebfe62e",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-adabasic-midnight-registration-preservation-20261003",
+  "branch": "family/adabasic-midnight-registration-preservation-20261003",
+  "workOrder": {
+    "commit": "c0c28027a34cfb046eb467be148bdc83b7e9b038",
+    "path": "lode/midnight-product-work-orders/H-adabasic-registration-quoted-names-revise.json",
+    "sha256": "3875d573f61b62989a19b71a142c436c7fd5a5ffbf14bdd6561e10f04e245bb2"
+  },
+  "review": {
+    "commit": "39104973ff7da5856f6c9e57e1d997ce0278d6d6",
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-2.json",
+    "sha256": "a05aca4010fa9ba81dea86d337bcf429c8de5b99d524b1126068f6f27db558a8",
+    "verdict": "REVISE",
+    "finding": "H-ADABASIC-REGISTRATION-REVIEW-02",
+    "acceptedScopes": "Dune restoration and unrelated additions accepted separately; quoted-name guard rejected. Historical verdict unchanged."
+  },
+  "providerProvenance": {
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning": "high",
+      "continuation": "Existing author agent and isolated task worktree"
+    },
+    "attestation": "Requested dispatch only; no independent backend attestation."
+  },
+  "acl": [
+    "test/adabasic/test_dune_registration_inventory.py",
+    "test/adabasic/test_dune_registration_quoted_names.py",
+    "lode/midnight-product-work-orders/H-adabasic-registration-quoted-names-revise-result.json"
+  ],
+  "implementation": "Add name_value helper and call it only when counting name/names field values. Dune raw tokens and 76 complete-stanza pins remain unchanged. Static quoted names decode according to upstream lexer; unrelated additions still pass.",
+  "primarySyntaxEvidence": {
+    "networkAuthority": "Parent explicitly clarified the sole network exception: read-only official Dune syntax/ocaml-dune lexer retrieval. No SDK, chain, wallet or provider endpoints.",
+    "localAttempt": "Installed Dune derivation references /nix/store/wbm4vyaz1c79iafvd9s9g5dl6f0qf47m-dune-3.18.2.tbz, absent; bounded known lexer/doc paths in public store yielded none.",
+    "version": "3.18.2",
+    "upstreamRevision": "7b971c877d1403da3d536cc180cdd384c7b26341",
+    "path": "src/dune_sexp/lexer.mll",
+    "gitBlob": "46aec74b1d5c3cb6d4237fed1d53a091657b0123",
+    "url": "https://raw.githubusercontent.com/ocaml/dune/7b971c877d1403da3d536cc180cdd384c7b26341/src/dune_sexp/lexer.mll",
+    "sha256": "b3633209976bc92f15a93e340e2a97d5cf18fa8e28d85a7291e86f4b42c7f53b",
+    "officialDocumentation": "https://dune.readthedocs.io/en/stable/reference/lexical-conventions.html",
+    "rules": [
+      "Atoms keep backslashes literal.",
+      "Quoted strings support backslash, apostrophe, quote, n/t/b/r and percent escapes.",
+      "Decimal escapes consume exactly three decimal digits and must be <=255; hexadecimal escapes consume x followed by exactly two hex digits.",
+      "Escaped LF or CRLF is removed, followed by removal of spaces/tabs only.",
+      "Unknown, truncated and out-of-range escapes reject."
+    ],
+    "boundedUnsupportedForms": "Static-name scope rejects templates (%{...}), end-of-line block strings and nested name expressions. It does not execute or expand them. Decoder is a single linear scan over a token; all test commands have an external deadline.",
+    "annotatedTag": "b206650393c8adfe8200ce2a99c4159b28627d7c",
+    "upstreamRevisionKind": "commit (confirmed by GitHub git/ref/tags/3.18.2 and git/tags lookup)"
+  },
+  "tdd": {
+    "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin:/usr/bin:/bin timeout --kill-after=5s 30s python3 -B -m unittest discover -s test/adabasic -p 'test_dune_registration_*.py' -q",
+    "red": {
+      "exit": 1,
+      "methods": 24,
+      "failures": 18,
+      "errors": 10,
+      "secondsReported": 12.361,
+      "detail": "Before helper edit, all quoted collisions and four escape variants bypassed detection; unsupported forms were accepted; ten direct escape cases errored because new helper did not yet exist. Existing fourteen methods passed."
+    },
+    "green": {
+      "exit": 0,
+      "methods": 24,
+      "failures": 0,
+      "errors": 0,
+      "secondsReported": 7.807,
+      "output": "Ran 24 tests in 7.807s\n\nOK"
+    },
+    "newMethods": [
+      "test_quoted_unrelated_names_are_accepted",
+      "test_all_quoted_protected_names_collide_in_all_forms",
+      "test_mixed_plural_names_still_detect_protected_collision",
+      "test_escaped_names_preserve_positive_and_negative_values",
+      "test_dune_escape_values_are_not_json_escape_values",
+      "test_unsupported_name_forms_fail_closed",
+      "test_name_decoding_does_not_change_stanza_tokens_or_hashes",
+      "test_exhaustive_protected_deletions_and_exact_duplicates",
+      "test_exhaustive_changed_bare_duplicates",
+      "test_dependency_action_and_helper_mutations_remain_rejected"
+    ]
+  },
+  "exhaustiveControls": {
+    "protectedNames": 69,
+    "quotedDuplicatesAcrossFourForms": 276,
+    "quotedUnrelatedAcrossFourForms": 4,
+    "mixedPluralCollisions": 2,
+    "escapedEquivalentDuplicatesFourEncodings": 276,
+    "escapedUnrelatedFourEncodings": 4,
+    "exactProtectedStanzaDeletions": 76,
+    "exactProtectedStanzaDuplicates": 76,
+    "changedBareProtectedNameDuplicates": 69,
+    "mutationsByField": {
+      "deps": 50,
+      "action": 70,
+      "target": 6,
+      "targets": 5
+    },
+    "totalDependencyActionHelperMutations": 131,
+    "directEscapeValueCases": 10,
+    "unsupportedNameForms": 11,
+    "rawTokenDigestControl": true
+  },
+  "preservation": {
+    "existingMethodsByteIdentical": 14,
+    "existingMethodSha256": {
+      "test_captured_loss_is_rejected": "3d7ad3f1418b83a296cdcfa8b35bddd93df9dad2923984837992c16f03642b60",
+      "test_current_preserves_every_stanza_once": "c439a3d434ba1c189e7754933489a9f78b94650c3d98ea073d7a066d2826736d",
+      "test_missing_support_is_rejected": "c3d8089836624dff05c1aaeaa93f8d088e88cce6d01490f35042667f5ca78de2",
+      "test_changed_action_is_rejected": "ef735e9d123421430886458ebf1f3af37f7c096e0830af1bac71543c37fd3b9d",
+      "test_duplicate_va_and_ra_are_rejected": "a8a94ce2bf8a87a53808b5f1991376bd3ebd3d5e52d5276fce6ada07a3a72ab6",
+      "test_quoted_helper_strings_remain_whole": "fe0421f9309d537aa3f81ab673dff2b49bf9d23b4818c19c4a9949f22be01013",
+      "test_unrelated_test_alias_and_helper_are_accepted": "8ceb098f5546c159cdbb2ae243200b32749b2b13d543f3956f4ed0a341af80f1",
+      "test_additions_do_not_hide_lost_test": "1737cd58fb1e32a19441b3727aaeae49d702a48b9c744cd03a624e6cd57dd7cb",
+      "test_additions_do_not_hide_lost_support": "184de43eb13af1f32729d3b3b34589768285529519f98706247568ab18d15135",
+      "test_additions_do_not_hide_changed_action": "76a5788c8d0ac907cc7a0246171d2b1d014e787b6d0a37e5e4c490b75ab7ee2a",
+      "test_additions_do_not_hide_changed_dependencies": "57897f6508aed121a070562459b44869a8644166e5294c0045ea161363d7efba",
+      "test_additions_do_not_hide_changed_helper_action": "afa13f68928292857f23523d4ea0e08e88682aa160a5f041f7083603b4de62fc",
+      "test_additions_do_not_hide_duplicate_va_or_ra": "47c84bf4832478c08fb09e31c05376b273779bf933e64542b8424203552f28c9",
+      "test_changed_duplicate_protected_names_are_rejected": "2c66e125129baaf973a682968e1e1557d49a55a301af7b62698aa21ced60d7c1"
+    },
+    "bothExistingClassAstAndSourceIdentical": true,
+    "classSourceSha256": {
+      "test/adabasic/test_dune_registration_inventory.py": "197babbe5ab197a89dd1dc3e56dc87b975a98e2b9589379697735e3be5e81a64",
+      "test/adabasic/test_dune_registration_additions.py": "31d052acd64bb0da5d4e3f97d216e2b78fc6cced417dab8b36bd3ed607305957"
+    },
+    "allExistingBytesOutsideValidatorHelpersIdentical": true,
+    "protectedPinsUnchanged": 76,
+    "duneLines": 855,
+    "duneSha256": "8e8ac5675c15500a25ea5e8ab570b848bccbda9151d2cc29476f9d9fd861a369",
+    "capturedFilesByteIdentical": 175,
+    "capturedFileHashReference": {
+      "commit": "2f6171895b3f14e2c39e785b75dfe2944ebfe62e",
+      "path": "lode/midnight-product-work-orders/H-adabasic-registration-preservation-result.json",
+      "field": "preservation.sha256ByPath"
+    },
+    "priorReportsUnmodified": true
+  },
+  "sourceSha256": {
+    "test/adabasic/test_dune_registration_inventory.py": "c39b9c0724606482c43042e0e621a299f1cd4b0016c57aacc69d2bf8cbe1f254",
+    "test/adabasic/test_dune_registration_quoted_names.py": "5533388e8734b3a4af6a194163cb3053a42f9ef8a2c90e24d91d5c627bd2c23e"
+  },
+  "checks": {
+    "gitDiffCheck": "PASS",
+    "preservation": "PASS",
+    "bounds": "All executed source test/preservation commands and shell public-source fetches used env -i with explicit public PATH, python3 -B, 30s timeout and 5s kill grace. Official documentation was also read through the web tool. No compiler builds or runtime tests were run."
+  },
+  "pending": [
+    "Fresh author-independent gpt-6-astra xhigh review at the committed corrected pin.",
+    "Controller-owned guard integration and Make source discovery.",
+    "Restored AdaBasic and full family/build gates remain owner-scheduled; no full product qualification claimed."
+  ],
+  "notRun": [
+    "Dune",
+    "Nix",
+    "SDK",
+    "chain/network operations other than authorized primary syntax reads",
+    "wallet",
+    "services",
+    "push"
+  ]
+}

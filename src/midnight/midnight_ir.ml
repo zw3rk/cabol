@@ -14840,6 +14840,46 @@ let validate_program_declared_references program declarations conditions
   undeclared_statements_diagnostics ~declarations ~conditions
     ~occurs:occurs_bindings ~bound:[] (entries @ paragraphs)
 
+(* Check the data, entrypoint, and callback namespaces independently. Group
+   qualification already disambiguates repeated field names; refuse collisions
+   that remain after it. Repeated calls to one source callback are valid. *)
+let validate_compact_names (declarations : declaration list)
+    (circuits : circuit list) =
+  let seen = Hashtbl.create 32 in
+  let check ~repeatable role source compact loc =
+    let identity = (role, normalized_name source) in
+    match Hashtbl.find_opt seen compact with
+    | None ->
+        Hashtbl.add seen compact identity;
+        None
+    | Some previous when repeatable && previous = identity -> None
+    | Some (previous_role, previous_source) ->
+        Some
+          (diagnostic Error loc "MIDNIGHT-NAME-001"
+             (Printf.sprintf
+                "%s %s and %s %s emit the same Compact name %s. Rename one source identifier."
+                previous_role previous_source role source compact))
+  in
+  let declaration_errors =
+    declarations
+    |> List.filter_map (fun (d : declaration) ->
+           check ~repeatable:false "Data item" d.source_name d.compact_name d.loc)
+  in
+  Hashtbl.clear seen;
+  let circuit_errors =
+    circuits
+    |> List.filter_map (fun (c : circuit) ->
+           check ~repeatable:false "Entry-point" c.source_name c.compact_name c.loc)
+  in
+  Hashtbl.clear seen;
+  let witness_errors =
+    circuits
+    |> List.concat_map (fun c -> List.concat_map host_calls_of_statement c.body)
+    |> List.filter_map (fun (source, compact, _, _, _, loc) ->
+           check ~repeatable:true "Witness callback" source compact loc)
+  in
+  declaration_errors @ circuit_errors @ witness_errors
+
 let lower_program program =
   let declarations, conditions = collect_program_declarations program in
   let occurs_bindings = collect_occurs_bindings program in
@@ -14859,7 +14899,8 @@ let lower_program program =
   in
   let synthetic_values = search_index_values @ loop_temp_values in
   let diagnostics =
-    validate_declaration_initializers declarations
+    validate_compact_names declarations circuits
+    @ validate_declaration_initializers declarations
     @ validate_declaration_types declarations
     @ validate_map_declarations declarations
     @ validate_declaration_numeric_width declarations

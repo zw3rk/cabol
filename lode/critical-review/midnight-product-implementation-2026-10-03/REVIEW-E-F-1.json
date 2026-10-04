@@ -1,0 +1,129 @@
+{
+  "format": "cabol-independent-lane-review",
+  "version": 1,
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "independent": true,
+    "author": false
+  },
+  "date": "2026-10-03",
+  "reviewedSnapshot": "2827f757556284a2e3c5b8edbf04337cf14e5877",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "verdict": "REVISE",
+  "scope": {
+    "E": {
+      "authorCommits": ["14bb2a2e9", "3fe0d5972", "3cf8e3a7a"],
+      "files": ["runtime/midnight/deploy.mjs", "runtime/midnight/reconcile.mjs", "test/midnight_product/deploy/deploy.test.mjs"]
+    },
+    "F": {
+      "authorCommits": ["ed94adae2", "b8232579f", "62a7802bb"],
+      "files": ["runtime/midnight/call.mjs", "runtime/midnight/read.mjs", "runtime/midnight/describe.mjs", "runtime/midnight/prove.mjs", "test/midnight_product/contract-ops/"]
+    },
+    "dependenciesInspected": ["runtime/midnight/transactions.mjs", "runtime/midnight/journal.mjs", "runtime/midnight/private-state.mjs", "runtime/midnight/wallet.mjs", "runtime/midnight/registry.mjs", "runtime/midnight/loader.mjs", "public installed SDK source"],
+    "authorityRead": ["CLAUDE.md", "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md", "test/midnight_product/fixtures/protocol-v1.json"],
+    "contextFiles": "No applicable CONTEXT.md was present in the searched ancestry or owned paths.",
+    "excluded": ["Dirty nix/cabol.nix and default-profile fallback changes", "Live wallet secrets or credentials", "Proof server and chain submissions", "Native ZK key generation", "Heavy Nix/Dune gates", "Installed coherent SDK closure certification"]
+  },
+  "laneVerdicts": {
+    "E": {
+      "verdict": "ACCEPT",
+      "qualification": "Owned deployment/reconciliation orchestration only, subject to the separate runtime foundation review and installation/live gates. No new E-owned blocker was found.",
+      "evidence": [
+        "The deployment path caches the checked bundle before private state preparation and retains its descriptor in encrypted recovery.",
+        "The real SDK preparation wrapper returns the constructor's maintenance authority and initial private state without submission. runTransaction stages them before proving, and stages the official serialized signed transaction before the submission boundary.",
+        "Lost acknowledgement, missing/expired indexer data and partial outcomes retain pending barriers. Resume has no submission callback and never reruns the constructor.",
+        "Complete success applies private state through the operation commit marker and revision check. Signing authority conflict fails closed; interrupted registry save resumes idempotently; reconciled cleanup releases an interrupted reservation.",
+        "All 20 owned deployment tests passed. A separate offline probe exercised prepareSdkDeployment with its default imports against real SDK 4.0.4 and public scalar assets."
+      ]
+    },
+    "F": {
+      "verdict": "REVISE",
+      "blockers": ["EF-01", "EF-02"],
+      "acceptedFindings": [
+        "Source/emitted ABI names and scalar argument boundaries are checked before wallet/private provider startup.",
+        "Registered writes check every local provable verifier key against deployed state before wallet startup and again on the SDK preparation query; EF-02 concerns which local bytes those checks trust.",
+        "Read filters storage to ledger declarations, preserves typed raw scalar values and starts no wallet, witness or proof provider. Describe uses checked metadata without network or private providers.",
+        "The dry constructor guard permits exactly one intent with exactly one ContractDeploy and rejects native offers, rewards, unshielded offers, dust actions and additional actions. Only that constructor's proof-erased transaction is applied to initialize the isolated ledger.",
+        "Call acceptance requires actual ledger Proof instances and compares proof-erased serialization copies for transaction identity. It then passes the original proof-bearing transaction to wellFormed with verifyContractProofs and verifyNativeProofs true. The comparison copies are not the transactions verified/applied.",
+        "Real SDK offline scalar preparation succeeds; mockProve and proof-erased call acceptance fail. Real board SDK replay rejects vacant CLEAR, occupied POST and wrong-secret CLEAR; POST and owner CLEAR prepare successfully.",
+        "Proof attestations use a separate encrypted evidence store and opaque public evidence reference. Unit checks retain raw private scenarios, state transitions and proof bytes only in that private record, without committing saved application state."
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "EF-01",
+      "priority": "P2",
+      "title": "Support identity-checked calls to unregistered addresses supplied with --package",
+      "primaryReference": "runtime/midnight/call.mjs:59",
+      "supportingReferences": ["runtime/midnight/call.mjs:71", "runtime/midnight/registry.mjs:78", "src/midnight_product_cli.ml:31", "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md:427"],
+      "finding": "call unconditionally requires resolveDeployment before publicContract. An address with no local deployment record is rejected as PACKAGE before deployed identity can be checked, including a scalar contract with no witnesses. The CLI accepts a checked --package for an unregistered address, and the frozen plan requires that path for writes after identity validation. The controller confirmed during this review that the blanket restriction was not separately authorized.",
+      "impact": "Users cannot call a valid externally deployed contract or reconnect from a fresh local state directory with its checked package. The supported --package workflow is limited to reads/descriptions despite the planned write contract.",
+      "reproduction": {
+        "method": "Minimal-env Node probe using actual call/read and the default resolveDeployment against a new empty temporary state directory. The checked loader and public data/identity surfaces are injected; the loaded ABI is a provable no-witness scalar contract. This isolates orchestration and is not a live chain test.",
+        "observed": {"unregisteredReadValue": "17", "unregisteredNoWitnessCallError": "MIDNIGHT-PRODUCT-PACKAGE", "identityChecksOnCall": 0, "walletStarts": 0},
+        "positiveControl": "The same unregistered package/address can be read, and the existing registered scalar call test succeeds."
+      },
+      "requiredChange": "Add a safe first-use binding path for a supplied, checked package after verifying deployed keys. Support no-witness scalar calls without a prior deployment record. Where witnesses need initial state, use only explicit runtime witness configuration and persist its account/state binding and recovery with the same reservation/CAS rules. Ensure failure, unknown submission and resume do not strand or silently replace that binding.",
+      "requiredTests": [
+        "Positive: an unregistered no-witness scalar address plus a valid package and matching deployed keys completes a call and can be called from a later process.",
+        "Negative: missing/mismatched deployed keys reject before wallet/private state or proving.",
+        "Paired explicit witness bootstrap success and missing-configuration refusal; no invented secret.",
+        "Pending/lost acknowledgement then restart/resume retains the same binding, blocks dependent writes and never duplicates state application or submission."
+      ]
+    },
+    {
+      "id": "EF-02",
+      "priority": "P2",
+      "title": "Keep verifier and proving assets bound after loading the package",
+      "primaryReference": "runtime/midnight/read.mjs:16",
+      "supportingReferences": ["runtime/midnight/call.mjs:83", "runtime/midnight/call.mjs:91", "runtime/midnight/prove.mjs:128", "runtime/midnight/prove.mjs:155", "runtime/midnight/loader.mjs:88", "runtime/midnight/wallet.mjs:308", "SDK @midnight-ntwrk/midnight-js-node-zk-config-provider/dist/index.mjs:62"],
+      "finding": "loadCheckedContract verifies the bundle and snapshots executor source, but its returned object retains only root, identity, ABI and circuits. verifyDeployedIdentity later reads verifier files directly without checking the validated digest. The default NodeZkConfigProvider likewise reads verifier/prover/ZKIR paths at use time without a descriptor check. Calls and prove use the original loaded root; a rebuild or file change after loading can therefore supply different key bytes while the operation or proof attestation retains the old packageDigest.",
+      "impact": "The claimed checked verifier-key identity can change between validation and use. Concurrent replacement of an explicitly supplied build package can also mix loaded executor code with different proving assets and bind any resulting evidence to the earlier package digest. This probe demonstrates the lost byte binding, not a cryptographic proof forgery or a completed wrong-key chain transaction.",
+      "reproduction": {
+        "method": "Offline minimal-env Node probe using actual loadCheckedContract, verifyDeployedIdentity, the real SDK verifyContractState and real NodeZkConfigProvider. A temporary synthetic trusted descriptor bound verifier bytes [1,2]. This uses the established descriptor seam; it does not claim the synthetic executor passed the OCaml semantic validator.",
+        "steps": [
+          "Load the descriptor, manifest and files successfully with verifier bytes [1,2].",
+          "Check a structural public contract state whose operation('run').verifierKey is [1,2]: accepted.",
+          "Check the same structural public state with verifier key [3,4]: rejected by the real SDK verifier comparison.",
+          "Replace only keys/run.verifier with [3,4] after load; keep manifest and loaded packageDigest unchanged.",
+          "The same real verifyDeployedIdentity call now accepts [3,4]. A real NodeZkConfigProvider(root).getVerifierKey('run') returns those changed bytes."
+        ],
+        "observed": {"unchangedAccepted": true, "differentDeployedKeyInitiallyRejected": true, "changedUnboundKeyAcceptedAfterLoad": true, "sdkConsumedChangedBytes": true, "manifestStillOriginal": true}
+      },
+      "requiredChange": "Carry bound asset bytes or the validated descriptor through the runtime provider interface. Verify every consumed key/ZKIR against that identity, or use a verified immutable snapshot with a provider that cannot reread a replaced source root. The deployed identity check and proof provider must consume the same bound verifier bytes. Coordinate shared loader/provider changes with their owners; do not introduce another semantic package validator.",
+      "requiredTests": [
+        "Negative: change a verifier file after load but before deployed-key checking; reject the changed bytes even if the deployed state contains them.",
+        "Negative: replace prover/verifier/ZKIR assets after load but before the real SDK provider reads them; no proof or public success attestation may use unbound bytes.",
+        "Positive: unchanged bound assets work through real SDK key reads and deployed identity checks.",
+        "Positive: an invocation using a preserved immutable snapshot remains coherent when the original build output is rebuilt."
+      ]
+    }
+  ],
+  "verification": [
+    {
+      "command": "env -i PATH=/etc/profiles/per-user/angerman/bin:/usr/bin:/bin HOME=/tmp node --test --test-concurrency=1 test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs test/midnight_product/contract-ops/package-boundary.test.mjs",
+      "outcome": "exit 0; 52 tests passed, 0 failed, 0 skipped; 24.146 seconds"
+    },
+    {
+      "command": "env -i PATH=/etc/profiles/per-user/angerman/bin:/usr/bin:/bin HOME=/tmp CABOL_MIDNIGHT_SDK_ROOT=/Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp CABOL_MIDNIGHT_SCALAR_BUNDLE=/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-pkg CABOL_MIDNIGHT_SCALAR_ASSETS=/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-zkconfig CABOL_MIDNIGHT_BOARD_BUNDLE=/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg node --test --test-concurrency=1 test/midnight_product/contract-ops/sdk-offline.test.mjs",
+      "outcome": "exit 0; 2 tests passed, 0 failed, 0 skipped; 2.318 seconds. Combined F result is 34 passed, 0 skipped."
+    },
+    {
+      "command": "Minimal-env node --input-type=module offline prepareSdkDeployment probe using the same SDK/scalar bundle/scalar asset paths, a runtime-resolution hook, zero public wallet keys and initial private state {}",
+      "outcome": {"realSdkPreparePassed": true, "addressValid": true, "maintenanceAuthorityCaptured": true, "privateStateCaptured": true, "networkRequests": 0}
+    },
+    {
+      "command": "Minimal-env node --input-type=module paired EF-01 and EF-02 probes described under each finding",
+      "outcome": "Both findings reproduced; temporary fixtures removed. No source or test files changed."
+    }
+  ],
+  "integrationLimits": [
+    "The public SDK source tree is the existing spike installation. The offline hook unifies compact-runtime and anchors top-level SDK imports, and the SDK test checks compact-runtime 0.16.0, compact-js 2.5.0 and midnight-js-contracts 4.0.4. Its transitive mixed dependency tree is not proof of the installed coherent Nix closure.",
+    "No proof server, native ZK key generation or chain write ran. Successful real contract proof verification remains untested here. Only the real no-proof rejection and constructor/local replay path were exercised.",
+    "End-to-end recovery/private-store timing is covered with injected transaction/provider surfaces in these owned tests. Actual encrypted-store crash durability and wallet adapters belong to the separate D review, and existing D findings are not silently waived by this E acceptance.",
+    "The tests do not certify a fresh installation, stdout of the real installed CLI, live DUST balancing, chain inclusion, indexer receipt behavior or mainnet.",
+    "No commits, push, source edits, test edits, heavyweight builds or additional agents were performed."
+  ]
+}

@@ -1,0 +1,350 @@
+{
+  "format": "cabol-midnight-implementation-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-replay-final-fixture",
+  "verdict": "ACCEPT",
+  "acceptedScope": "Final explicitly approved one-field fixture correction, preservation of the previously accepted diagnostic source, and the complete current 63-method offline gate at 0617fbb8045b921716fc3814d98b842e382bcc7f. This is not actual wallet measurement, controller integration validation, or product readiness.",
+  "summary": "The only tracked change from b4c5 is replayBatches=count in the existing shared pipeline fixture. Every other fixture byte, all 31 methods and 96 assertion nodes, all 43 other scoped files, the accepted observation source, and the six prior public-wrapper validator ASTs are preserved. The shared fixture now consistently describes one then two successful replay batches per lane. All 63 existing tests passed independently without filtering or skips. No findings in this final review scope.",
+  "pins": {
+    "reviewedHead": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+    "immediateBase": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946",
+    "acceptedSourceCommit": "6c00cd6b2f6f91ac45ce5ff5ef816d7e00bbdb5e",
+    "sourceAcceptanceCommit": "2730d27248a550e6da01cd9d42992c4bfeea01f9",
+    "sourceAcceptancePath": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-3.json",
+    "sourceAcceptanceSha256": "4aabfb443d4ce20881028b73199edf25740b0365028fcf062757b7d680f43097",
+    "authorResultCommit": "0ac9043880a257cfb7cdab0b33e9e2842077a851",
+    "authorResultPath": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-final-fixture-result.json",
+    "authorResultSha256": "7f26c841ad2938d509cef7d5def5986b56b353bd2e1995b8db9d48d2c9c96fed",
+    "workOrderPath": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-replay-final-fixture.json",
+    "workOrderSha256": "1d3eece639347b8fdb9654acf4b88b50af69a594e0e57c568fac7ae42897692c",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-final-fixture-review-20261004",
+    "reviewBranch": "midnight/wallet-replay-final-fixture-review-20261004"
+  },
+  "reviewer": {
+    "role": "Fresh independent nonauthor final fixture and preservation reviewer",
+    "agent": "/root/review_final_replay_fixture",
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning": "xhigh",
+      "context": "fresh"
+    },
+    "recordedProvider": "gpt-6-astra",
+    "recordedReasoning": "xhigh",
+    "actualBackendAttestationAvailable": false,
+    "provenanceLimit": "Provider and reasoning identify the controller-requested dispatch; this tool context exposes no independent backend attestation. No fallback provider was dispatched.",
+    "implementationAuthored": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "persistentContentWrites": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-FINAL-FIXTURE-1.json"
+    ]
+  },
+  "approval": {
+    "answer": "Approve all three corrections",
+    "questionItemId": "[\"request_user_input_async\",\"call_tulMSDdqDXyqKz1yn8ZUDw6h\",0]",
+    "authority": "Explicit user grant relayed in the controller assignment and pinned work order; no further approval requested.",
+    "scope": "Only append replayBatches=count to the existing shared pipeline fixture; preserve all assertions and other fields.",
+    "patchPath": "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
+    "patchSha256": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
+    "bothRepositoryAndControllerPatchBytesIdentical": true,
+    "actualDiffExactlyMatchesApprovedAddition": true
+  },
+  "context": {
+    "rules": "Read the supplied global/project instructions and worktree AGENTS.md/CLAUDE.md. Checked applicable ancestors for the source, fixture and report paths: no applicable CONTEXT.md or subordinate AGENTS.md.",
+    "planAndStatus": "Read relevant Midnight current-state and workflow-plan sections on bounded serial gates and independent review; searched current usage/documentation for the replay target. Read the pinned work order, author result, prior source-only ACCEPT and exact fixture patch.",
+    "reviewScope": "Final fixture consistency and unchanged-source qualification only. Inspected the fixture, its positive/negative assertions, the independent correction/count-elapsed fixture guards, the hypothesis count/timing predicates and Make target. Prior whole-project audits were not repeated."
+  },
+  "findings": [],
+  "conclusions": [
+    {
+      "id": "F1",
+      "outcome": "ACCEPT",
+      "claim": "Exact approved change",
+      "evidence": "HEAD has b4c5 as its direct parent. The complete tracked diff lists only test/midnight_product/metrics/test_wallet_replay_observation.py. Replacing the single old line with the approved replayBatches=count addition reproduces the current file byte-for-byte. Removing only that keyword from the parsed current fixture reproduces the entire prior module AST."
+    },
+    {
+      "id": "F2",
+      "outcome": "ACCEPT",
+      "claim": "Successful replay fixture is internally consistent",
+      "evidence": "For each of shielded and dust, sample counts 1 and 2 now satisfy applyCalls=applySucceeded=replayBatches=helperCalls=helperSucceeded=replayCalls=replaySucceeded=count; empty/progress/failure counts remain zero. Outer/helper/replay elapsed totals remain (150,100,85) then (300,200,170). Marginal helper/replay totals are 100/85, matching the unchanged supported 0.85 assertions."
+    },
+    {
+      "id": "F3",
+      "outcome": "ACCEPT",
+      "claim": "Assertions and paired negative guards remain meaningful",
+      "evidence": "The changed file retains all 31 test methods and 96 assertion AST nodes exactly. Its supported baseline now passes the count reconciliation before the unchanged reset/epoch/failure/missing/bad-nested-timing mutations are checked. The unchanged below-threshold control remains falsified at 0.75; the incomplete-window case remains incomplete while supported at 0.85. Separate byte-identical 19 correction guards use their own coherent fixture and reject classifier mismatch, impossible decomposition, reset, invalid counts, failure and nonnested intervals. Separate byte-identical 10 R5 guards retain parsed phantom-time negatives and valid pause, outer empty/progress work, zero-duration work and incomplete-window positives. All pass in the complete gate."
+    },
+    {
+      "id": "F4",
+      "outcome": "ACCEPT",
+      "claim": "Previously accepted source and preserved validators remain unchanged",
+      "evidence": "Observation source is byte-identical to the independent source-only ACCEPT pin 6c00cd6b2f6f91ac45ce5ff5ef816d7e00bbdb5e and to b4c5. All 43 other scoped files match both b4c5 and the author's manifest. The exact authorized prior public wrapper retains its expected SHA256; require/numbers/terminal/validate/numeric/validate_apply are AST-identical. Prior R1-R5 resolutions are retained by source preservation, their existing paired guards and this full gate, not a new broad source audit."
+    },
+    {
+      "id": "F5",
+      "outcome": "ACCEPT",
+      "claim": "Complete offline gate passes on the reviewed final tree",
+      "evidence": "One independently executed current Make target ran all 63 methods with exit 0, no errors/failures/skips, and no filtering. Fresh five-minute load was below 40. The controller owned the serial slot and was notified immediately upon terminal completion."
+    }
+  ],
+  "preservation": {
+    "approvedPatchSha256": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
+    "authorResultSha256": "7f26c841ad2938d509cef7d5def5986b56b353bd2e1995b8db9d48d2c9c96fed",
+    "base": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946",
+    "changedTrackedFiles": [
+      "test/midnight_product/metrics/test_wallet_replay_observation.py"
+    ],
+    "coherentFixturePoints": [
+      {
+        "elapsedMs": [
+          150,
+          100,
+          85
+        ],
+        "lane": "shielded",
+        "sample": 1,
+        "successfulReplayCount": 1
+      },
+      {
+        "elapsedMs": [
+          150,
+          100,
+          85
+        ],
+        "lane": "dust",
+        "sample": 1,
+        "successfulReplayCount": 1
+      },
+      {
+        "elapsedMs": [
+          300,
+          200,
+          170
+        ],
+        "lane": "shielded",
+        "sample": 2,
+        "successfulReplayCount": 2
+      },
+      {
+        "elapsedMs": [
+          300,
+          200,
+          170
+        ],
+        "lane": "dust",
+        "sample": 2,
+        "successfulReplayCount": 2
+      }
+    ],
+    "exactOneFieldAndOtherBytesPreserved": true,
+    "fixtureFileAssertionsUnchanged": 96,
+    "fixtureFileTestMethodsUnchanged": 31,
+    "fixtureNewSha256": "8b8233d2949967392868e7b98ca63a2e0a495d84bc7225df9ed2a5edee50d205",
+    "fixtureOldSha256": "017b9328dcea4150884a237cf9779102941c644fca9cf7d566614c894fabc255",
+    "manifestSha256": "72ffa3e8fb4bff2834617e4532b79ec0e26ed40176a8552c184a1b26928a85dc",
+    "moduleAstPreservedAfterRemovingOnlyApprovedKeyword": true,
+    "otherScopedFiles": 43,
+    "priorReviewSha256": "4aabfb443d4ce20881028b73199edf25740b0365028fcf062757b7d680f43097",
+    "publicWrapperSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
+    "reviewedHead": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+    "sixPriorValidatorAstsPreserved": [
+      "require",
+      "numbers",
+      "terminal",
+      "validate",
+      "numeric",
+      "validate_apply"
+    ],
+    "sourceBytesIdenticalToAcceptedSource": true,
+    "sourceSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+    "testMethodCounts": {
+      "test_make_wallet_replay.py": 3,
+      "test_wallet_replay_corrections.py": 19,
+      "test_wallet_replay_count_elapsed.py": 10,
+      "test_wallet_replay_observation.py": 31
+    },
+    "workOrderSha256": "1d3eece639347b8fdb9654acf4b88b50af69a594e0e57c568fac7ae42897692c",
+    "sourcePath": "scripts/test/midnight_wallet_replay_observation.py",
+    "fixturePath": "test/midnight_product/metrics/test_wallet_replay_observation.py",
+    "scopes": [
+      "test/midnight_product/acceptance",
+      "test/midnight_product/metrics",
+      "test/midnight_product/runtime",
+      "scripts/test/midnight_wallet_sync_metrics.mjs",
+      "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+      "scripts/test/midnight_wallet_apply_metrics.mjs",
+      "scripts/test/midnight_wallet_replay_metrics.mjs",
+      "Makefile",
+      "scripts/test/midnight_product_acceptance.py"
+    ],
+    "manifestDefinition": "git ls-tree -r --name-only b4c5 -- scopes, excluding the approved fixture, in returned order; path/sha256 dictionaries serialized with JSON sort_keys=True,separators=(comma,colon).",
+    "publicWrapperPath": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py",
+    "priorEvidencePreserved": "The complete tree diff changes only the fixture. Prior red results, accepted-source evidence and historical partials were not rewritten.",
+    "productionCleanupPreserved": "Makefile and midnight_product_acceptance.py are among the 43 byte-identical files. Existing synthetic executor tests verify owned PID/PGID binding, absent owned groups, reaped children, closed stdout/descriptors, restored handlers, signals and publication/descriptor faults."
+  },
+  "verification": [
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin python3 -B -c 'import datetime,json,os,sys; load=os.getloadavg()[1]; print(json.dumps({\"preflightUtc\":datetime.datetime.now(datetime.timezone.utc).isoformat(),\"fiveMinuteLoad\":load,\"threshold\":40,\"allowed\":load<40}),flush=True); sys.exit(0 if load<40 else 75)'",
+      "exit": 0,
+      "outcome": {
+        "preflightUtc": "2026-10-04T01:10:25.695925+00:00",
+        "fiveMinuteLoad": 24.5478515625,
+        "thresholdExclusive": 40,
+        "allowed": true
+      }
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 make --no-print-directory -j1 test-midnight-wallet-replay-observation",
+      "exit": 0,
+      "outcome": {
+        "tests": 63,
+        "passed": 63,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "durationSeconds": 7.909,
+        "outerToolWallSeconds": 9.37341375,
+        "runs": 1,
+        "filtering": false,
+        "makeJobs": 1,
+        "outerTimeoutSeconds": 60,
+        "killAfterSeconds": 10
+      },
+      "output": "...............................................................\n----------------------------------------------------------------------\nRan 63 tests in 7.909s\n\nOK\n",
+      "scheduling": "Controller reserved the next single serial gate. Reviewer notified controller immediately upon terminal result so its CLI/keygen gate could begin. No additional reviewer gate was scheduled."
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin python3 -B - <<'PY'\nimport ast, hashlib, importlib.util, json, pathlib, subprocess\nroot=pathlib.Path.cwd()\nsha=lambda b:hashlib.sha256(b).hexdigest()\ngit=lambda *a:subprocess.check_output(['git',*a])\nhead='0617fbb8045b921716fc3814d98b842e382bcc7f'\nbase='b4c5d9d8db8158388b91b31c5d94fbd6fbf98946'\nsourcepin='6c00cd6b2f6f91ac45ce5ff5ef816d7e00bbdb5e'\nfixture='test/midnight_product/metrics/test_wallet_replay_observation.py'\nsource='scripts/test/midnight_wallet_replay_observation.py'\nassert git('rev-parse','HEAD').decode().strip()==head\nassert git('rev-parse','HEAD^').decode().strip()==base\nassert git('status','--porcelain')==b''\nchanged=git('diff','--name-only',base,head).decode().splitlines()\nassert changed==[fixture],changed\nold=git('show',base+':'+fixture)\nnew=(root/fixture).read_bytes()\nassert sha(old)=='017b9328dcea4150884a237cf9779102941c644fca9cf7d566614c894fabc255'\nassert sha(new)=='8b8233d2949967392868e7b98ca63a2e0a495d84bc7225df9ed2a5edee50d205'\nneedle=b'occupancyAvailable=1, applySucceeded=count, applyCalls=count,\\n'\nreplacement=b'occupancyAvailable=1, applySucceeded=count, applyCalls=count, replayBatches=count,\\n'\nassert old.count(needle)==1\nassert new==old.replace(needle,replacement)\noldtree,newtree=ast.parse(old),ast.parse(new)\nadds=[]\nfor node in ast.walk(next(n for n in newtree.body if isinstance(n,ast.FunctionDef) and n.name=='fixture')):\n if isinstance(node,ast.Call):\n  for key in node.keywords:\n   if key.arg=='replayBatches':\n    assert isinstance(key.value,ast.Name) and key.value.id=='count'\n    adds.append((node,key))\nassert len(adds)==1\nadds[0][0].keywords.remove(adds[0][1])\nassert ast.dump(newtree)==ast.dump(oldtree)\ntestnodes=lambda t:{n.name:ast.dump(n) for n in ast.walk(t) if isinstance(n,ast.FunctionDef) and n.name.startswith('test_')}\nassert testnodes(ast.parse(new))==testnodes(oldtree)\nassertions=lambda t:[ast.dump(n) for n in ast.walk(t) if isinstance(n,ast.Assert) or (isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr.startswith('assert'))]\nassert assertions(ast.parse(new))==assertions(oldtree)\nauthorRaw=git('show','0ac9043880a257cfb7cdab0b33e9e2842077a851:lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-final-fixture-result.json')\nauthor=json.loads(authorRaw)\nwoRaw=pathlib.Path(author['workOrder']['path']).read_bytes()\nassert sha(woRaw)==author['workOrder']['sha256']\nwo=json.loads(woRaw)\npatchRaw=(root/wo['patch']).read_bytes()\ncontrollerPatchRaw=pathlib.Path(author['approval']['approvedPatchPath']).read_bytes()\nassert patchRaw==controllerPatchRaw\nassert sha(patchRaw)==wo['patchSha256']=='929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980'\nassert [s for s in patchRaw.splitlines() if s.startswith(b'-') and not s.startswith(b'---')]==[b'-                        '+needle.rstrip(b'\\n')]\nassert [s for s in patchRaw.splitlines() if s.startswith(b'+') and not s.startswith(b'+++')]==[b'+                        '+replacement.rstrip(b'\\n')]\nscopes=author['verification']['preservation']['scopes']\nfiles=git('ls-tree','-r','--name-only',base,'--',*scopes).decode().splitlines()\nmanifest=[]\nfor name in files:\n if name==fixture: continue\n b=(root/name).read_bytes()\n assert b==git('show',base+':'+name),name\n manifest.append({'path':name,'sha256':sha(b)})\ndigest=sha(json.dumps(manifest,sort_keys=True,separators=(',',':')).encode())\nassert len(manifest)==43 and digest=='72ffa3e8fb4bff2834617e4532b79ec0e26ed40176a8552c184a1b26928a85dc'\nassert manifest==author['preservedFiles']\nsourcebytes=(root/source).read_bytes()\nassert sourcebytes==git('show',sourcepin+':'+source)==git('show',base+':'+source)\nassert sha(sourcebytes)=='bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909'\npublicpath=pathlib.Path('/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py')\npublicbytes=publicpath.read_bytes()\nassert sha(publicbytes)=='5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3'\nvalidators=['require','numbers','terminal','validate','numeric','validate_apply']\nfor name in validators:\n nodes=[next(n for n in t.body if isinstance(n,ast.FunctionDef) and n.name==name) for t in (ast.parse(publicbytes),ast.parse(sourcebytes))]\n assert ast.dump(nodes[0])==ast.dump(nodes[1]),name\nreviewpath='lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-3.json'\nreviewraw=git('show','2730d27248a550e6da01cd9d42992c4bfeea01f9:'+reviewpath)\nreview=json.loads(reviewraw)\nassert review['verdict']=='ACCEPT' and review['pins']['reviewedHead']==sourcepin\nspec=importlib.util.spec_from_file_location('fixture_review',root/fixture)\nmodule=importlib.util.module_from_spec(spec)\nspec.loader.exec_module(module)\nrows=module.fixture()\nchecked=[]\nfor ix,count in enumerate((1,2),1):\n for laneidx,lane in enumerate(('shielded','dust')):\n  p,a,r=[rows[n][ix]['lanes'][laneidx] for n in ('pipeline','apply','replay')]\n  assert p['applyCalls']==p['applySucceeded']==p['replayBatches']==a['helperCalls']==a['helperSucceeded']==r['replayCalls']==r['replaySucceeded']==count\n  assert p['emptyBatches']==p['progressOnlyBatches']==p['applyFailed']==a['helperFailed']==r['replayFailed']==0\n  assert (p['applyTotalMs'],a['helperTotalMs'],r['replayTotalMs'])==(count*150,count*100,count*85)\n  checked.append({'sample':ix,'lane':lane,'successfulReplayCount':count,'elapsedMs':[p['applyTotalMs'],a['helperTotalMs'],r['replayTotalMs']]})\ncounts={p.name:len(testnodes(ast.parse(p.read_bytes()))) for p in sorted((root/'test/midnight_product/metrics').glob('test_*replay*.py'))}\nassert sum(counts.values())==63\nprint(json.dumps({'reviewedHead':head,'base':base,'changedTrackedFiles':changed,'fixtureOldSha256':sha(old),'fixtureNewSha256':sha(new),'exactOneFieldAndOtherBytesPreserved':True,'moduleAstPreservedAfterRemovingOnlyApprovedKeyword':True,'fixtureFileTestMethodsUnchanged':len(testnodes(oldtree)),'fixtureFileAssertionsUnchanged':len(assertions(oldtree)),'testMethodCounts':counts,'sourceSha256':sha(sourcebytes),'sourceBytesIdenticalToAcceptedSource':True,'otherScopedFiles':len(manifest),'manifestSha256':digest,'publicWrapperSha256':sha(publicbytes),'sixPriorValidatorAstsPreserved':validators,'authorResultSha256':sha(authorRaw),'workOrderSha256':sha(woRaw),'approvedPatchSha256':sha(patchRaw),'priorReviewSha256':sha(reviewraw),'coherentFixturePoints':checked},sort_keys=True))\nPY",
+      "exit": 0,
+      "outcome": {
+        "approvedPatchSha256": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
+        "authorResultSha256": "7f26c841ad2938d509cef7d5def5986b56b353bd2e1995b8db9d48d2c9c96fed",
+        "base": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946",
+        "changedTrackedFiles": [
+          "test/midnight_product/metrics/test_wallet_replay_observation.py"
+        ],
+        "coherentFixturePoints": [
+          {
+            "elapsedMs": [
+              150,
+              100,
+              85
+            ],
+            "lane": "shielded",
+            "sample": 1,
+            "successfulReplayCount": 1
+          },
+          {
+            "elapsedMs": [
+              150,
+              100,
+              85
+            ],
+            "lane": "dust",
+            "sample": 1,
+            "successfulReplayCount": 1
+          },
+          {
+            "elapsedMs": [
+              300,
+              200,
+              170
+            ],
+            "lane": "shielded",
+            "sample": 2,
+            "successfulReplayCount": 2
+          },
+          {
+            "elapsedMs": [
+              300,
+              200,
+              170
+            ],
+            "lane": "dust",
+            "sample": 2,
+            "successfulReplayCount": 2
+          }
+        ],
+        "exactOneFieldAndOtherBytesPreserved": true,
+        "fixtureFileAssertionsUnchanged": 96,
+        "fixtureFileTestMethodsUnchanged": 31,
+        "fixtureNewSha256": "8b8233d2949967392868e7b98ca63a2e0a495d84bc7225df9ed2a5edee50d205",
+        "fixtureOldSha256": "017b9328dcea4150884a237cf9779102941c644fca9cf7d566614c894fabc255",
+        "manifestSha256": "72ffa3e8fb4bff2834617e4532b79ec0e26ed40176a8552c184a1b26928a85dc",
+        "moduleAstPreservedAfterRemovingOnlyApprovedKeyword": true,
+        "otherScopedFiles": 43,
+        "priorReviewSha256": "4aabfb443d4ce20881028b73199edf25740b0365028fcf062757b7d680f43097",
+        "publicWrapperSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
+        "reviewedHead": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+        "sixPriorValidatorAstsPreserved": [
+          "require",
+          "numbers",
+          "terminal",
+          "validate",
+          "numeric",
+          "validate_apply"
+        ],
+        "sourceBytesIdenticalToAcceptedSource": true,
+        "sourceSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+        "testMethodCounts": {
+          "test_make_wallet_replay.py": 3,
+          "test_wallet_replay_corrections.py": 19,
+          "test_wallet_replay_count_elapsed.py": 10,
+          "test_wallet_replay_observation.py": 31
+        },
+        "workOrderSha256": "1d3eece639347b8fdb9654acf4b88b50af69a594e0e57c568fac7ae42897692c"
+      }
+    },
+    {
+      "command": "git diff --check b4c5d9d8db8158388b91b31c5d94fbd6fbf98946..HEAD",
+      "exit": 0,
+      "outcome": "No whitespace errors."
+    },
+    {
+      "command": "git status --short",
+      "exit": 0,
+      "outcome": "Clean before report creation."
+    }
+  ],
+  "priorRedAndNewGreen": {
+    "priorEvidence": "The pinned prior source review records 63 tests, 61 passes and two shared-fixture failures; the author result preserves the same history.",
+    "failedMethods": [
+      "test_wallet_replay_observation.ExecutorGuards.test_incomplete_sync_can_have_an_undisturbed_measured_window",
+      "test_wallet_replay_observation.SchemaGuards.test_hypothesis_marginal_window_above_and_below_threshold"
+    ],
+    "transition": "The approved consistent replay classification makes both unchanged supported assertions pass. No assertion, source validation or timeout was relaxed.",
+    "priorRedRerun": false,
+    "currentIndependentGreen": true
+  },
+  "boundsRetainedByBytePreservation": {
+    "operationSeconds": 180,
+    "outerSeconds": 210,
+    "outerKillAfterSeconds": 10,
+    "controllerSeconds": 225,
+    "externalSeconds": 240,
+    "stdoutBytes": 4096,
+    "exclusivePaths": 6,
+    "fileMode": "0600",
+    "startNewSession": true,
+    "completionAuthority": "Same-invocation whole-wallet CLI completion only. An incomplete wallet operation may still have a valid undisturbed timing window; a timing verdict does not establish wallet completion."
+  },
+  "notRerun": "Unrelated prior accepted 13 Make/3 apply-Make, 81 Python acceptance and 83 Node scopes were not rerun. Their files are preserved and this assignment called only for the current final63 gate. No broader project audit was reopened.",
+  "restrictions": "Only this review JSON is a persistent content write. Existing tests created and cleaned synthetic files and owned children. No actual four-stream --execute invocation, SDK/network/wallet operation, private profile/seed/native capture/cache-content read, outside-content write, source/test edit, Nix/Dune/heavy build, service, nested agent, provider fallback, unrelated signal or push. The explicitly allowed prior public wrapper was only read/hashed/AST-compared.",
+  "scopeDecision": {
+    "exactApprovedFixtureAccepted": true,
+    "acceptedSourcePreserved": true,
+    "final63OfflineGateQualified": true,
+    "controllerIntegrationValidated": false,
+    "actualMeasurementRun": false,
+    "actualMeasurementQualified": false,
+    "cpuAllocationAttribution": false,
+    "rootCauseClaim": false,
+    "improvementClaim": false,
+    "productReadinessClaim": false
+  },
+  "nextSteps": [
+    "Controller may integrate this exact approved fixture commit with the unchanged independently accepted source and use this final offline qualification evidence.",
+    "Any actual wallet observation and independent owned-process cleanup validation remain separate work; this report contains no real measurement or performance conclusion."
+  ]
+}

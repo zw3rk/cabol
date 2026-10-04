@@ -1,0 +1,12 @@
+(copy_files ../../../src/midnight/direct_toolchain.ml)
+(copy_files ../../../src/midnight/direct_toolchain.mli)
+(test
+ (name test_toolchain)
+ (modules test_toolchain direct_toolchain)
+ (libraries unix yojson digestif)
+ (deps ../fixtures/protocol-v1.json))
+
+(rule
+ (alias runtest)
+ (deps test_provision.py ../../../scripts/midnight/provision-tools.sh)
+ (action (run python3 %{dep:test_provision.py})))

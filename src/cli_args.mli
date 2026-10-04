@@ -19,6 +19,7 @@ type compile_options = {
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
+  midnight_product_common : Midnight_product_cli.common;
   blaster_dir : string option;
   blaster_prep_fuel : int;
   blaster_solver_timeout : int;
@@ -106,4 +107,4 @@ type command =
   | Cip171 of cip171_options
     (** Emit a CIP-0171 source-verification manifest JSON. *)
 
-val parse_args : unit -> command
+val parse_args : ?raise_errors:bool -> unit -> command

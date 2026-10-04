@@ -1,0 +1,380 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "provenance": "Controller-confirmed explicit dispatch as fresh independent nonauthor reviewer; no nested agents or provider fallback."
+  },
+  "verdict": "ACCEPT",
+  "scope": "Exact authorized PID-marker producer replacement and new paired regression tests only; source/mock review.",
+  "reviewPins": {
+    "sourceCommit": "84d20a7afeb43daf6affc989c5be48caba242d46",
+    "baseCommit": "49c5b877acfca0def70b537ee900618cf6cf8b4d",
+    "sourceTree": "bc72a1868a712917322544b28afa7cab977c65ae",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-pid-20261003",
+    "branch": "midnight/product-review-pid-20261003"
+  },
+  "startedAt": "2026-10-03T07:47:37.304644+00:00",
+  "sourceAssessment": {
+    "changedPaths": [
+      "test/midnight_product/acceptance/test_driver_signals.py",
+      "test/midnight_product/acceptance/test_pid_publication.py"
+    ],
+    "wholeFixtureEqualsBaseWithExactReplacement": true,
+    "approvedBefore": "        (place / \"owned\").write_text(str(child.pid))\n",
+    "approvedAfter": "        owned_pending = place / \"owned.tmp\"\n        owned_pending.write_text(str(child.pid))\n        owned_pending.replace(place / \"owned\")\n",
+    "allExistingAssertionsReadersDeadlinesAndRemainingMockBodyByteIdentical": true,
+    "allOtherTrackedFilesUnchanged": true,
+    "protectedFilesSha256": {
+      "Makefile": "c3bd77b494a99a98316ee0e8e419965e620878d83fe9a70e0eaae5846fa6f1ca",
+      "scripts/test/midnight_product_cli.py": "ab484a53de5001b0c5d595ca3cab13e6a8c7fa59f83fb2491ea189c6cebd7254",
+      "scripts/test/midnight_product_compatibility.py": "7f6c8bed9dd05c9af59decde3fd29ae8750f5df80f2d5f143cc3ce56e3ec9f25",
+      "scripts/test/midnight_product_walkthrough.py": "87bd16a8a7f9433e1bb60f8b7e4302f68ed4cfcda1dff43512e8997b2fbb698e",
+      "scripts/test/midnight_product_sdk.py": "f117d2f6edc54c80095b09e60207a2e34167e111b578391c9a4d51b812ffd8d0",
+      "scripts/test/midnight_product_acceptance.py": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+      "test/midnight_product/acceptance/test_make_targets.py": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+      "test/midnight_product/acceptance/test_driver_publication.py": "7e075cd85a3a2a32374afad19641b34971c9a6ef60f2557eb5bcbbd7ea25f166",
+      "test/midnight_product/acceptance/test_driver.py": "71e45ca36f86e24bc22b5072286cc229822ebb07e825e50ae6a015336610a81a",
+      "test/midnight_product/acceptance/test_sdk_gate.py": "01ee05a15c97b1fd7ea9d19439a60bceba5874504db7140519651b10e36b082d",
+      "test/midnight_product/acceptance/test_compatibility_gate.py": "193d18ffa6e8277a744b22f26377820f8fb04e56cd06c72b9ea94fc149b25c42",
+      "test/midnight_product/acceptance/mock_cli.py": "8131fe7f4a347e9396101653ca55f6fd2033c72e2ccaaabeaed4694d2db2c444"
+    },
+    "sourceSha256": {
+      "test/midnight_product/acceptance/test_driver_signals.py": "0f84325f73016bf7911d84460c7f3cd5b3a03fab866b25c01e0480cd487b6a8c",
+      "test/midnight_product/acceptance/test_pid_publication.py": "856cfe53635fc69b66da310b6a2b2efa8860d27ef8d4c6575ad4dcf6ea311363"
+    },
+    "baseSignalFixtureSha256": "e1f9c8479f0d903f8165a43a0e3840c28cce4012fdf9d8bdd55ff30d3d5091a7",
+    "testDesign": "The new tests execute the actual signal fixture producer through main and run. The open-before-write pause is on the real Path.write_text call; independently captured child PID is closed before the rendezvous. The parent observes owned before releasing the write, then waits for normal cleanup before asserting the visibility invariant. Normal controls assert the exact PID, no pending marker, absent owned group, restored handlers, and validator-admitted marked mock report. Old RED failure is the visibility assertion after these cleanup assertions succeed."
+  },
+  "provenance": {
+    "workOrder": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-pid-publication.json",
+    "userApproval": "Explicit: Approve the PID-file fixture correction",
+    "priorRawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1.json",
+    "priorRawReviewSha256": "a5a52f774ee45a867f7c655a9cd58e733634c139bc9d52560adedaa34b88df68",
+    "authorHandoff": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-pid-publication-20261003/lode/midnight-product-work-orders/H-pid-publication-result.json",
+    "authorHandoffSha256": "4a36704e34322c7905ea3027fb270afaec81677390f2e9402e602a8d07baa772",
+    "authorHandoffCommit": "040684eb64d5b12f0a3268b428c9d9bcf3eae5f1",
+    "authorRawOutputsHashVerified": true
+  },
+  "historicalResultsPreserved": {
+    "authorPidRuns": [
+      {
+        "argv": [
+          "timeout",
+          "--kill-after=5s",
+          "30",
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-v",
+          "-s",
+          "test/midnight_product/acceptance",
+          "-p",
+          "test_pid_publication.py"
+        ],
+        "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-pid-publication-20261003",
+        "environment": "PATH only",
+        "elapsedSeconds": 5.035690915770829,
+        "exitCode": 1,
+        "rawOutputSha256": "b5181bb5b49f1a513f5245f40068014314196b4be13d78f8e241ef1d7e7bc801",
+        "sourceSha256": {
+          "test/midnight_product/acceptance/test_driver_signals.py": "e1f9c8479f0d903f8165a43a0e3840c28cce4012fdf9d8bdd55ff30d3d5091a7",
+          "test/midnight_product/acceptance/test_pid_publication.py": "856cfe53635fc69b66da310b6a2b2efa8860d27ef8d4c6575ad4dcf6ea311363"
+        },
+        "meaning": "Before approved producer change:2 tests/4 cases. Normal main/run pass; paused actual producer main/run both expose empty owned marker and fail. Cleanup/group/handler assertions complete before the failing invariant.",
+        "captureJsonSha256": "9a4c8dea78224a21c40d46c73bbb169e2dd26bea20c5ce478da9a27a196ad5eb",
+        "testCount": 2,
+        "unittestSeconds": 4.403,
+        "failures": 2,
+        "errors": 0,
+        "skips": 0,
+        "outerSeconds": 30,
+        "killAfterSeconds": 5,
+        "shellEquivalent": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_pid_publication.py"
+      },
+      {
+        "argv": [
+          "timeout",
+          "--kill-after=5s",
+          "80",
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "-v",
+          "test_pid_publication",
+          "test_driver_signals"
+        ],
+        "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-pid-publication-20261003/test/midnight_product/acceptance",
+        "environment": "PATH only",
+        "elapsedSeconds": 22.957890208810568,
+        "exitCode": 0,
+        "rawOutputSha256": "071a838eb7fff5a650412790bca2571e0579b7893b9d22661b25790c481da925",
+        "sourceSha256": {
+          "test/midnight_product/acceptance/test_driver_signals.py": "0f84325f73016bf7911d84460c7f3cd5b3a03fab866b25c01e0480cd487b6a8c",
+          "test/midnight_product/acceptance/test_pid_publication.py": "856cfe53635fc69b66da310b6a2b2efa8860d27ef8d4c6575ad4dcf6ea311363"
+        },
+        "meaning": "After exact producer correction:2 new tests/4 cases and unchanged8 signal tests/20 cases all pass.",
+        "captureJsonSha256": "a59ea57f18bf25d24f1d0f778c6593e0b9724679f1d7ee663d6b40b8f49d0742",
+        "testCount": 10,
+        "unittestSeconds": 21.839,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "outerSeconds": 80,
+        "killAfterSeconds": 5,
+        "shellEquivalent": "env -i PATH=\"$PATH\" timeout --kill-after=5s 80 python3 -B -m unittest -v test_pid_publication test_driver_signals"
+      },
+      {
+        "argv": [
+          "timeout",
+          "--kill-after=5s",
+          "180",
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-v",
+          "-s",
+          "test/midnight_product/acceptance",
+          "-p",
+          "test_*.py"
+        ],
+        "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-pid-publication-20261003",
+        "environment": "PATH only",
+        "elapsedSeconds": 113.09004000015557,
+        "exitCode": 0,
+        "rawOutputSha256": "b81017cbcce534037a2dcdd090be21be5a50a5bb6a77ee57b93629423e31304b",
+        "sourceSha256": {
+          "test/midnight_product/acceptance/test_driver_signals.py": "0f84325f73016bf7911d84460c7f3cd5b3a03fab866b25c01e0480cd487b6a8c",
+          "test/midnight_product/acceptance/test_pid_publication.py": "856cfe53635fc69b66da310b6a2b2efa8860d27ef8d4c6575ad4dcf6ea311363"
+        },
+        "meaning": "Single final combined run:74 tests pass under unchanged180+5 cap, including prior72 and new2. No repeat.",
+        "captureJsonSha256": "33b66364469b4f6dcf1991c028fcbef447080f00f4587acfafb98c787e43ceea",
+        "testCount": 74,
+        "unittestSeconds": 111.885,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "outerSeconds": 180,
+        "killAfterSeconds": 5,
+        "shellEquivalent": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py'"
+      }
+    ],
+    "priorPublication": [
+      {
+        "record": "lode/midnight-product-work-orders/H-acceptance-publication-result.json",
+        "fileSha256": "057163c964cf360b08357f9d779412de8522b9d35fea16c4b7b0f1ee7f2cfa46",
+        "sourceCommit": "c1a194eb6192956aee5292cb20b780dcaa27f4b2",
+        "outcome": "FAILED: original author full72,71 pass/1 existing PID-file read error,96.957s unittest/97.59995587449521s outer. Raw output remains in verificationRuns[2].",
+        "rawOutputSha256": "732b85a4404e13bdefdb2cd53a3bdd75082a8d066e9087d281eb657fcde345f6"
+      },
+      {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1.json",
+        "fileSha256": "a5a52f774ee45a867f7c655a9cd58e733634c139bc9d52560adedaa34b88df68",
+        "outcome": "Fresh independent reviewer full72PASS before this PID correction,159.476s unittest/160.0933768339455s outer. That pass did not remove the deterministic race or retroactively pass the author failure.",
+        "rawLogSha256": "37d2e7291a9a1e0635376ba774a71af1674c416aa6b5b91ed16d7d01350143d2"
+      }
+    ],
+    "priorR2": [
+      {
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py'",
+        "runs": 1,
+        "exitCode": -9,
+        "outerElapsedSeconds": 185.0731673752889,
+        "log": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-2-mocks.log",
+        "logSha256": "3fb1dfec99aacdbe46391bbae351c8a671bc59193e77fe53dc3ce32cb95dd339",
+        "status": "INCOMPLETE_TIMEOUT",
+        "testCountPlanned": 68,
+        "testStartsObserved": 42,
+        "completedTests": 41,
+        "completedComposition": {
+          "compatibility": 19,
+          "driver": 22
+        },
+        "lastStartedTest": "test_direct_command_signal_restores_handlers (test_driver_signals.DriverSignalTests.test_direct_command_signal_restores_handlers)",
+        "unittestSummaryPresent": false,
+        "unittestSeconds": null,
+        "assertionFailuresObservedBeforeTermination": 0,
+        "rootCause": "Not established; no timing cause inferred.",
+        "deadlineSeconds": 180,
+        "killGraceSeconds": 5
+      }
+    ],
+    "meaning": "Author RED2 failures, author focused10PASS, author full74PASS, prior author failed72, prior independent reviewer72PASS and earlier R2 incomplete timeout remain separate; no outcome is retroactively changed and no timeout cause is inferred."
+  },
+  "verification": [
+    {
+      "kind": "independent-focused",
+      "argv": [
+        "timeout",
+        "--kill-after=5s",
+        "80",
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "test_pid_publication",
+        "test_driver_signals"
+      ],
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-pid-20261003/test/midnight_product/acceptance",
+      "environment": "PATH only; fixture child PATH=/usr/bin:/bin LANG=C LC_ALL=C",
+      "outerSeconds": 80,
+      "killAfterSeconds": 5,
+      "loadAverageBefore": [
+        19.7080078125,
+        34.39990234375,
+        35.09033203125
+      ],
+      "elapsedSeconds": 8.504397791810334,
+      "exitCode": 0,
+      "rawOutput": "test_normal_actual_producer_publishes_complete_owned_pid (test_pid_publication.PidPublicationTests.test_normal_actual_producer_publishes_complete_owned_pid) ... ok\ntest_paused_actual_producer_hides_unfinished_owned_pid (test_pid_publication.PidPublicationTests.test_paused_actual_producer_hides_unfinished_owned_pid) ... ok\ntest_direct_command_signal_restores_handlers (test_driver_signals.DriverSignalTests.test_direct_command_signal_restores_handlers) ... ok\ntest_direct_run_signal_restores_handlers (test_driver_signals.DriverSignalTests.test_direct_run_signal_restores_handlers) ... ok\ntest_external_term_and_int_stop_owned_group (test_driver_signals.DriverSignalTests.test_external_term_and_int_stop_owned_group) ... ok\ntest_normal_completion_and_prior_handlers (test_driver_signals.DriverSignalTests.test_normal_completion_and_prior_handlers) ... ok\ntest_outer_timeout_stops_owned_group (test_driver_signals.DriverSignalTests.test_outer_timeout_stops_owned_group) ... ok\ntest_publication_windows_never_pass (test_driver_signals.DriverSignalTests.test_publication_windows_never_pass) ... ok\ntest_repeated_signals_during_owned_cleanup (test_driver_signals.DriverSignalTests.test_repeated_signals_during_owned_cleanup) ... ok\ntest_spawn_registration_window (test_driver_signals.DriverSignalTests.test_spawn_registration_window) ... ok\n\n----------------------------------------------------------------------\nRan 10 tests in 8.281s\n\nOK\n",
+      "rawOutputSha256": "22def4765be8d96e07193d3695bdf7e4f77cb04a25f8c0172ac1742b8cd03188",
+      "testCount": 10,
+      "unittestSeconds": 8.281,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "caseCount": 24,
+      "shellEquivalent": "env -i PATH=\"$PATH\" timeout --kill-after=5s 80 python3 -B -m unittest -v test_pid_publication test_driver_signals"
+    },
+    {
+      "kind": "independent-actual-producer-paired-probe",
+      "argv": [
+        "timeout",
+        "--kill-after=5s",
+        "60",
+        "python3",
+        "-B",
+        "-c",
+        "\nfrom pathlib import Path\nimport subprocess,os,signal,sys,time,tempfile,json\nroot=Path(sys.argv[1])\nchild_code=r\"\"\"\nfrom pathlib import Path\nimport subprocess,sys,os,json,types\nroot,place=Path(sys.argv[1]),Path(sys.argv[2]); variant,entry,pause=sys.argv[3],sys.argv[4],sys.argv[5]=='1'\nsys.path.insert(0,str(root/'test/midnight_product/acceptance'))\nname='test/midnight_product/acceptance/test_driver_signals.py'\nsource=(subprocess.check_output(['git','show','49c5b877acfca0def70b537ee900618cf6cf8b4d:'+name],cwd=root)\n        if variant=='old' else (root/name).read_bytes())\nmocks=types.ModuleType('review_signal_fixture'); mocks.__file__=str(root/name)\nexec(compile(source,str(root/name),'exec'),mocks.__dict__)\nactual_open,actual_spawn,actual_replace=Path.open,subprocess.Popen,Path.replace\nstreams=[]; closed_at_replace=[]; captured=[]\ndef spawn(*args,**kwargs):\n child=actual_spawn(*args,**kwargs)\n assert kwargs.get('start_new_session') is True\n captured.append(child.pid)\n (place/'captured').write_text(str(child.pid))\n return child\ndef open_file(path,*args,**kwargs):\n stream=actual_open(path,*args,**kwargs)\n mode=args[0] if args else kwargs.get('mode','r')\n if path.parent==place and path.name in ('owned','owned.tmp') and mode=='w':\n  streams.append(stream)\n  if pause:\n   (place/'opened').touch()\n   mocks.wait_file(place/'release')\n return stream\ndef replace(path,destination):\n if path==place/'owned.tmp':\n  closed_at_replace.append(all(s.closed for s in streams))\n  assert len(captured)==1 and path.read_text()==str(captured[0])\n return actual_replace(path,destination)\nPath.open=open_file; Path.replace=replace; mocks.driver.subprocess.Popen=spawn\ntry:\n rc=mocks.fixture_main(place,'normal',entry)\n report=json.loads((place/'report.json').read_text())\n mocks.driver.validate_gate_report(report,evidence_kind='mock-orchestration')\n observation={'returnCode':rc,'ownedGroup':captured[0],'ownedGroupAbsent':mocks.absent(captured[0]),\n  'handlersRestored':json.loads((place/'restored').read_text()),'validMockReport':True,\n  'observedPidWriteStreams':len(streams),'allStreamsClosed':all(s.closed for s in streams),\n  'closedAtReplace':closed_at_replace,'publishedPid':int((place/'owned').read_text()),\n  'pendingExistsAfter':(place/'owned.tmp').exists()}\n (place/'child-observation.json').write_text(json.dumps(observation))\n raise SystemExit(rc)\nfinally:\n Path.open=actual_open; Path.replace=actual_replace; mocks.driver.subprocess.Popen=actual_spawn\n\"\"\"\ndef absent(group):\n try:os.killpg(group,0); return False\n except ProcessLookupError:return True\n except PermissionError:return False\ndef wait(path):\n deadline=time.monotonic()+4\n while not path.exists():\n  if time.monotonic()>deadline:raise AssertionError('Rendezvous timed out: '+path.name)\n  time.sleep(.005)\nrows=[]\nfor variant in ('old','new'):\n for pause in (False,True):\n  for entry in ('main','run'):\n   with tempfile.TemporaryDirectory(prefix='review PID mock ') as tmp:\n    place=Path(tmp).resolve(); captured=None\n    p=subprocess.Popen([sys.executable,'-B','-c',child_code,str(root),str(place),variant,entry,str(int(pause))],\n     env={'PATH':'/usr/bin:/bin','LANG':'C','LC_ALL':'C'},start_new_session=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)\n    row={'variant':variant,'entry':entry,'pause':pause,'fixtureGroup':p.pid}\n    try:\n     if pause:\n      wait(place/'opened'); captured=int((place/'captured').read_text())\n      visible=(place/'owned').exists(); partial=(place/'owned').read_text() if visible else None\n      row.update(markerVisibleWhilePaused=visible,markerContentWhilePaused=partial,pendingVisibleWhilePaused=(place/'owned.tmp').exists())\n      if visible:\n       try:int(partial); row['currentReader']='parsed'\n       except ValueError:row['currentReader']='ValueError: empty PID marker'\n      else:row['currentReader']='wait_file continues: owned absent'\n      (place/'release').touch()\n     out,err=p.communicate(timeout=8)\n     row.update(exitCode=p.returncode,stdout=out.decode(),stderr=err.decode())\n     assert p.returncode==0 and err==b'',row\n     observed=json.loads((place/'child-observation.json').read_text()); captured=observed['ownedGroup']; row.update(observed)\n     row['fixtureGroupAbsent']=absent(p.pid)\n     assert row['fixtureGroupAbsent'] and observed['ownedGroupAbsent'] and observed['handlersRestored'] and observed['validMockReport'],row\n     assert observed['publishedPid']==captured and observed['allStreamsClosed'] and observed['observedPidWriteStreams']==1 and not observed['pendingExistsAfter'],row\n     assert observed['closedAtReplace']==([True] if variant=='new' else []),row\n     if pause:\n      assert row['markerVisibleWhilePaused']==(variant=='old'),row\n      assert row['markerContentWhilePaused']==('' if variant=='old' else None),row\n     rows.append(row)\n    finally:\n     (place/'release').touch()\n     if p.poll() is None:os.killpg(p.pid,signal.SIGKILL)\n     p.communicate(timeout=2)\n     if captured is None and (place/'captured').exists():captured=int((place/'captured').read_text())\n     if captured is not None and not absent(captured):\n      os.killpg(captured,signal.SIGKILL)\n      deadline=time.monotonic()+2\n      while not absent(captured) and time.monotonic()<deadline:time.sleep(.01)\n      assert absent(captured),'Owned cleanup failed'\nprint(json.dumps({'cases':rows,'caseCount':len(rows),'allPassed':True},indent=2))\n",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-pid-20261003"
+      ],
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-pid-20261003",
+      "environment": "PATH only; fixture child PATH=/usr/bin:/bin LANG=C LC_ALL=C",
+      "outerSeconds": 60,
+      "killAfterSeconds": 5,
+      "elapsedSeconds": 4.2101518753916025,
+      "exitCode": 0,
+      "rawOutput": "{\n  \"cases\": [\n    {\n      \"variant\": \"old\",\n      \"entry\": \"main\",\n      \"pause\": false,\n      \"fixtureGroup\": 27205,\n      \"exitCode\": 0,\n      \"stdout\": \"acceptance: board-source-check started\\nacceptance: board-source-check passed\\nacceptance: pass\\n\",\n      \"stderr\": \"\",\n      \"returnCode\": 0,\n      \"ownedGroup\": 27222,\n      \"ownedGroupAbsent\": true,\n      \"handlersRestored\": true,\n      \"validMockReport\": true,\n      \"observedPidWriteStreams\": 1,\n      \"allStreamsClosed\": true,\n      \"closedAtReplace\": [],\n      \"publishedPid\": 27222,\n      \"pendingExistsAfter\": false,\n      \"fixtureGroupAbsent\": true\n    },\n    {\n      \"variant\": \"old\",\n      \"entry\": \"run\",\n      \"pause\": false,\n      \"fixtureGroup\": 27232,\n      \"exitCode\": 0,\n      \"stdout\": \"acceptance: board-source-check started\\nacceptance: board-source-check passed\\n\",\n      \"stderr\": \"\",\n      \"returnCode\": 0,\n      \"ownedGroup\": 27250,\n      \"ownedGroupAbsent\": true,\n      \"handlersRestored\": true,\n      \"validMockReport\": true,\n      \"observedPidWriteStreams\": 1,\n      \"allStreamsClosed\": true,\n      \"closedAtReplace\": [],\n      \"publishedPid\": 27250,\n      \"pendingExistsAfter\": false,\n      \"fixtureGroupAbsent\": true\n    },\n    {\n      \"variant\": \"old\",\n      \"entry\": \"main\",\n      \"pause\": true,\n      \"fixtureGroup\": 27262,\n      \"markerVisibleWhilePaused\": true,\n      \"markerContentWhilePaused\": \"\",\n      \"pendingVisibleWhilePaused\": false,\n      \"currentReader\": \"ValueError: empty PID marker\",\n      \"exitCode\": 0,\n      \"stdout\": \"acceptance: board-source-check started\\nacceptance: board-source-check passed\\nacceptance: pass\\n\",\n      \"stderr\": \"\",\n      \"returnCode\": 0,\n      \"ownedGroup\": 27279,\n      \"ownedGroupAbsent\": true,\n      \"handlersRestored\": true,\n      \"validMockReport\": true,\n      \"observedPidWriteStreams\": 1,\n      \"allStreamsClosed\": true,\n      \"closedAtReplace\": [],\n      \"publishedPid\": 27279,\n      \"pendingExistsAfter\": false,\n      \"fixtureGroupAbsent\": true\n    },\n    {\n      \"variant\": \"old\",\n      \"entry\": \"run\",\n      \"pause\": true,\n      \"fixtureGroup\": 27293,\n      \"markerVisibleWhilePaused\": true,\n      \"markerContentWhilePaused\": \"\",\n      \"pendingVisibleWhilePaused\": false,\n      \"currentReader\": \"ValueError: empty PID marker\",\n      \"exitCode\": 0,\n      \"stdout\": \"acceptance: board-source-check started\\nacceptance: board-source-check passed\\n\",\n      \"stderr\": \"\",\n      \"returnCode\": 0,\n      \"ownedGroup\": 27341,\n      \"ownedGroupAbsent\": true,\n      \"handlersRestored\": true,\n      \"validMockReport\": true,\n      \"observedPidWriteStreams\": 1,\n      \"allStreamsClosed\": true,\n      \"closedAtReplace\": [],\n      \"publishedPid\": 27341,\n      \"pendingExistsAfter\": false,\n      \"fixtureGroupAbsent\": true\n    },\n    {\n      \"variant\": \"new\",\n      \"entry\": \"main\",\n      \"pause\": false,\n      \"fixtureGroup\": 27366,\n      \"exitCode\": 0,\n      \"stdout\": \"acceptance: board-source-check started\\nacceptance: board-source-check passed\\nacceptance: pass\\n\",\n      \"stderr\": \"\",\n      \"returnCode\": 0,\n      \"ownedGroup\": 27377,\n      \"ownedGroupAbsent\": true,\n      \"handlersRestored\": true,\n      \"validMockReport\": true,\n      \"observedPidWriteStreams\": 1,\n      \"allStreamsClosed\": true,\n      \"closedAtReplace\": [\n        true\n      ],\n      \"publishedPid\": 27377,\n      \"pendingExistsAfter\": false,\n      \"fixtureGroupAbsent\": true\n    },\n    {\n      \"variant\": \"new\",\n      \"entry\": \"run\",\n      \"pause\": false,\n      \"fixtureGroup\": 27387,\n      \"exitCode\": 0,\n      \"stdout\": \"acceptance: board-source-check started\\nacceptance: board-source-check passed\\n\",\n      \"stderr\": \"\",\n      \"returnCode\": 0,\n      \"ownedGroup\": 27405,\n      \"ownedGroupAbsent\": true,\n      \"handlersRestored\": true,\n      \"validMockReport\": true,\n      \"observedPidWriteStreams\": 1,\n      \"allStreamsClosed\": true,\n      \"closedAtReplace\": [\n        true\n      ],\n      \"publishedPid\": 27405,\n      \"pendingExistsAfter\": false,\n      \"fixtureGroupAbsent\": true\n    },\n    {\n      \"variant\": \"new\",\n      \"entry\": \"main\",\n      \"pause\": true,\n      \"fixtureGroup\": 27412,\n      \"markerVisibleWhilePaused\": false,\n      \"markerContentWhilePaused\": null,\n      \"pendingVisibleWhilePaused\": true,\n      \"currentReader\": \"wait_file continues: owned absent\",\n      \"exitCode\": 0,\n      \"stdout\": \"acceptance: board-source-check started\\nacceptance: board-source-check passed\\nacceptance: pass\\n\",\n      \"stderr\": \"\",\n      \"returnCode\": 0,\n      \"ownedGroup\": 27432,\n      \"ownedGroupAbsent\": true,\n      \"handlersRestored\": true,\n      \"validMockReport\": true,\n      \"observedPidWriteStreams\": 1,\n      \"allStreamsClosed\": true,\n      \"closedAtReplace\": [\n        true\n      ],\n      \"publishedPid\": 27432,\n      \"pendingExistsAfter\": false,\n      \"fixtureGroupAbsent\": true\n    },\n    {\n      \"variant\": \"new\",\n      \"entry\": \"run\",\n      \"pause\": true,\n      \"fixtureGroup\": 27444,\n      \"markerVisibleWhilePaused\": false,\n      \"markerContentWhilePaused\": null,\n      \"pendingVisibleWhilePaused\": true,\n      \"currentReader\": \"wait_file continues: owned absent\",\n      \"exitCode\": 0,\n      \"stdout\": \"acceptance: board-source-check started\\nacceptance: board-source-check passed\\n\",\n      \"stderr\": \"\",\n      \"returnCode\": 0,\n      \"ownedGroup\": 27456,\n      \"ownedGroupAbsent\": true,\n      \"handlersRestored\": true,\n      \"validMockReport\": true,\n      \"observedPidWriteStreams\": 1,\n      \"allStreamsClosed\": true,\n      \"closedAtReplace\": [\n        true\n      ],\n      \"publishedPid\": 27456,\n      \"pendingExistsAfter\": false,\n      \"fixtureGroupAbsent\": true\n    }\n  ],\n  \"caseCount\": 8,\n  \"allPassed\": true\n}\n",
+      "rawOutputSha256": "c97d6784c318d741811069d2d9d14c7d207cf185e6d2b9ade19753084d417dd8",
+      "caseCount": 8,
+      "meaning": "Actual fixture source from the exact old base or reviewed current file was executed in an isolated module, without writing either source. Old paused main/run reproduce the empty-marker ValueError; new paused main/run keep owned absent. Normal main/run pass for both variants. New Path.replace calls observe the complete captured PID and closed write stream."
+    },
+    {
+      "kind": "independent-full74",
+      "argv": [
+        "timeout",
+        "--kill-after=5s",
+        "180",
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-v",
+        "-s",
+        "test/midnight_product/acceptance",
+        "-p",
+        "test_*.py"
+      ],
+      "shellEquivalent": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py'",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-pid-20261003",
+      "environment": "PATH only",
+      "outerSeconds": 180,
+      "killAfterSeconds": 5,
+      "attempt": 1,
+      "scheduler": "Controller explicitly reserved serialized slot before launch; no Nix/Dune/native/keygen/proof/chain work by this review.",
+      "loadAverageBefore": [
+        20.8857421875,
+        29.4736328125,
+        32.96728515625
+      ],
+      "startedAt": "2026-10-03T07:50:02.353209+00:00",
+      "elapsedSeconds": 133.79627125058323,
+      "exitCode": 0,
+      "rawOutput": "test_cli_failure_does_not_publish_child_output (test_compatibility_gate.MockProcessTests.test_cli_failure_does_not_publish_child_output) ... ok\ntest_deadline_and_noisy_overflow_stop_owned_child (test_compatibility_gate.MockProcessTests.test_deadline_and_noisy_overflow_stop_owned_child) ... ok\ntest_entry_normal_completion_leaves_no_owned_group (test_compatibility_gate.MockProcessTests.test_entry_normal_completion_leaves_no_owned_group) ... ok\ntest_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup (test_compatibility_gate.MockProcessTests.test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup) ... ok\ntest_expired_deadline_never_launches (test_compatibility_gate.MockProcessTests.test_expired_deadline_never_launches) ... ok\ntest_invalid_timeout_never_launches (test_compatibility_gate.MockProcessTests.test_invalid_timeout_never_launches) ... ok\ntest_literal_argv_minimal_environment_and_truthful_counts (test_compatibility_gate.MockProcessTests.test_literal_argv_minimal_environment_and_truthful_counts) ... Compatibility gate: running 3 selected cases; 1 deselected\nok\ntest_missing_selection_stops_before_run (test_compatibility_gate.MockProcessTests.test_missing_selection_stops_before_run) ... ok\ntest_process_failures_and_selected_skip_are_rejected (test_compatibility_gate.MockProcessTests.test_process_failures_and_selected_skip_are_rejected) ... Compatibility gate: running 3 selected cases; 1 deselected\nCompatibility gate: running 3 selected cases; 1 deselected\nok\ntest_timeout_leaves_unrelated_owned_fixture_running (test_compatibility_gate.MockProcessTests.test_timeout_leaves_unrelated_owned_fixture_running) ... ok\ntest_deselection_is_reported_separately_from_success (test_compatibility_gate.ResultTests.test_deselection_is_reported_separately_from_success) ... ok\ntest_noisy_output_cannot_turn_failure_into_success (test_compatibility_gate.ResultTests.test_noisy_output_cannot_turn_failure_into_success) ... ok\ntest_runtime_nonzero_fails_even_with_success_log (test_compatibility_gate.ResultTests.test_runtime_nonzero_fails_even_with_success_log) ... ok\ntest_selected_skip_failure_error_timeout_todo_or_absence_fails (test_compatibility_gate.ResultTests.test_selected_skip_failure_error_timeout_todo_or_absence_fails) ... ok\ntest_wrong_totals_duplicates_extra_success_and_truncation_fail (test_compatibility_gate.ResultTests.test_wrong_totals_duplicates_extra_success_and_truncation_fail) ... ok\ntest_configured_sources_are_existing_named_cases_and_groups (test_compatibility_gate.SelectionTests.test_configured_sources_are_existing_named_cases_and_groups) ... ok\ntest_missing_ambiguous_duplicate_or_noisy_listing_is_rejected (test_compatibility_gate.SelectionTests.test_missing_ambiguous_duplicate_or_noisy_listing_is_rejected) ... ok\ntest_nested_leaf_is_exact (test_compatibility_gate.SelectionTests.test_nested_leaf_is_exact) ... ok\ntest_stable_labels_resolve_current_indices_and_all_group_leaves (test_compatibility_gate.SelectionTests.test_stable_labels_resolve_current_indices_and_all_group_leaves) ... ok\ntest_bare_pending_and_failure_mock_stdout_stays_empty (test_driver.DriverTests.test_bare_pending_and_failure_mock_stdout_stays_empty) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: bare-negative-fixture started\nacceptance: bare-negative-fixture passed\nacceptance: bare-negative-fixture started\nacceptance: bare-negative-fixture passed\nok\ntest_bundle_preservation_and_observation_failures_are_rejected (test_driver.DriverTests.test_bundle_preservation_and_observation_failures_are_rejected) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-deploy-resume-1 started\nacceptance: board-deploy-resume-1 passed\nok\ntest_install_path_and_live_opt_in_fail_before_subprocess (test_driver.DriverTests.test_install_path_and_live_opt_in_fail_before_subprocess) ... ok\ntest_ledger_match_is_lossless_and_requires_all_fields (test_driver.DriverTests.test_ledger_match_is_lossless_and_requires_all_fields) ... ok\ntest_live_same_generic_calls_and_ledger_assertions (test_driver.DriverTests.test_live_same_generic_calls_and_ledger_assertions) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-deploy-resume-1 started\nacceptance: board-deploy-resume-1 passed\nacceptance: board-deploy-resume-2 started\nacceptance: board-deploy-resume-2 passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial passed\nacceptance: board-vacant-clear started\nacceptance: board-vacant-clear passed\nacceptance: board-after-vacant-rejection started\nacceptance: board-after-vacant-rejection passed\nacceptance: board-post started\nacceptance: board-post passed\nacceptance: board-posted started\nacceptance: board-posted passed\nacceptance: board-occupied-post started\nacceptance: board-occupied-post passed\nacceptance: board-wrong-secret started\nacceptance: board-wrong-secret passed\nacceptance: board-after-rejections started\nacceptance: board-after-rejections passed\nacceptance: board-clear started\nacceptance: board-clear passed\nacceptance: board-cleared started\nacceptance: board-cleared passed\nacceptance: board-unknown-entry started\nacceptance: board-unknown-entry passed\nacceptance: board-after-unknown started\nacceptance: board-after-unknown passed\nacceptance: scalar-deploy started\nacceptance: scalar-deploy passed\nacceptance: scalar-describe started\nacceptance: scalar-describe passed\nacceptance: scalar-initial started\nacceptance: scalar-initial passed\nacceptance: scalar-set started\nacceptance: scalar-set passed\nacceptance: scalar-updated started\nacceptance: scalar-updated passed\nacceptance: scalar-bad-argument started\nacceptance: scalar-bad-argument passed\nacceptance: scalar-after-rejection started\nacceptance: scalar-after-rejection passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_malformed_profile_and_duplicate_result_do_not_leak (test_driver.DriverTests.test_malformed_profile_and_duplicate_result_do_not_leak) ... acceptance: board-source-check started\nacceptance: board-source-check failed\nok\ntest_mock_evidence_cannot_qualify_real_prerequisite (test_driver.DriverTests.test_mock_evidence_cannot_qualify_real_prerequisite) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_no_raw_output_or_inherited_environment_in_evidence (test_driver.DriverTests.test_no_raw_output_or_inherited_environment_in_evidence) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-deploy-resume-1 started\nacceptance: board-deploy-resume-1 passed\nacceptance: board-deploy-resume-2 started\nacceptance: board-deploy-resume-2 passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial passed\nacceptance: board-vacant-clear started\nacceptance: board-vacant-clear passed\nacceptance: board-after-vacant-rejection started\nacceptance: board-after-vacant-rejection passed\nacceptance: board-post started\nacceptance: board-post passed\nacceptance: board-posted started\nacceptance: board-posted passed\nacceptance: board-occupied-post started\nacceptance: board-occupied-post passed\nacceptance: board-wrong-secret started\nacceptance: board-wrong-secret passed\nacceptance: board-after-rejections started\nacceptance: board-after-rejections passed\nacceptance: board-clear started\nacceptance: board-clear passed\nacceptance: board-cleared started\nacceptance: board-cleared passed\nacceptance: board-unknown-entry started\nacceptance: board-unknown-entry passed\nacceptance: board-after-unknown started\nacceptance: board-after-unknown passed\nacceptance: scalar-deploy started\nacceptance: scalar-deploy passed\nacceptance: scalar-describe started\nacceptance: scalar-describe passed\nacceptance: scalar-initial started\nacceptance: scalar-initial passed\nacceptance: scalar-set started\nacceptance: scalar-set passed\nacceptance: scalar-updated started\nacceptance: scalar-updated passed\nacceptance: scalar-bad-argument started\nacceptance: scalar-bad-argument passed\nacceptance: scalar-after-rejection started\nacceptance: scalar-after-rejection passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_offline_compiles_repeats_checks_and_tampers_without_deploy (test_driver.DriverTests.test_offline_compiles_repeats_checks_and_tampers_without_deploy) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_prerequisites_bind_source_pins_network_age_and_complete_steps (test_driver.DriverTests.test_prerequisites_bind_source_pins_network_age_and_complete_steps) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_public_tool_cache_is_explicit_and_outside_checkout (test_driver.DriverTests.test_public_tool_cache_is_explicit_and_outside_checkout) ... ok\ntest_rejects_unexpected_success_for_negative (test_driver.DriverTests.test_rejects_unexpected_success_for_negative) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild failed\nok\ntest_rejects_wrong_ledger_and_unconfirmed_receipt (test_driver.DriverTests.test_rejects_wrong_ledger_and_unconfirmed_receipt) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-deploy-resume-1 started\nacceptance: board-deploy-resume-1 passed\nacceptance: board-deploy-resume-2 started\nacceptance: board-deploy-resume-2 passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-deploy-resume-1 started\nacceptance: board-deploy-resume-1 passed\nacceptance: board-deploy-resume-2 started\nacceptance: board-deploy-resume-2 passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nok\ntest_replay_checks_both_proofs_without_submission (test_driver.DriverTests.test_replay_checks_both_proofs_without_submission) ... acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nok\ntest_timeout_also_stops_same_group_orphan (test_driver.DriverTests.test_timeout_also_stops_same_group_orphan) ... acceptance: board-source-check started\nacceptance: board-source-check failed\nok\ntest_timeout_is_bounded_and_records_failure (test_driver.DriverTests.test_timeout_is_bounded_and_records_failure) ... acceptance: board-source-check started\nacceptance: board-source-check failed\nok\ntest_all_report_modes_and_protocol_allowed_equal_block_heights (test_driver.PrerequisiteTests.test_all_report_modes_and_protocol_allowed_equal_block_heights) ... ok\ntest_bare_deployment_output_and_failure_stdout (test_driver.PrerequisiteTests.test_bare_deployment_output_and_failure_stdout) ... ok\ntest_final_publication_uses_the_same_validator (test_driver.PrerequisiteTests.test_final_publication_uses_the_same_validator) ... ok\ntest_incomplete_identities_counts_modes_and_bindings_rejected (test_driver.PrerequisiteTests.test_incomplete_identities_counts_modes_and_bindings_rejected) ... ok\ntest_twelve_review_mutations_rejected_individually (test_driver.PrerequisiteTests.test_twelve_review_mutations_rejected_individually) ... ok\ntest_valid_complete_reports_for_each_admission_mode (test_driver.PrerequisiteTests.test_valid_complete_reports_for_each_admission_mode) ... ok\ntest_close_failure_never_leaves_admissible_pass (test_driver_publication.PublicationTests.test_close_failure_never_leaves_admissible_pass) ... ok\ntest_existing_evidence_and_exclusive_open_collision_are_preserved (test_driver_publication.PublicationTests.test_existing_evidence_and_exclusive_open_collision_are_preserved) ... ok\ntest_final_newline_failure_never_leaves_admissible_pass (test_driver_publication.PublicationTests.test_final_newline_failure_never_leaves_admissible_pass) ... ok\ntest_normal_publication_is_private_and_admissible (test_driver_publication.PublicationTests.test_normal_publication_is_private_and_admissible) ... ok\ntest_direct_command_signal_restores_handlers (test_driver_signals.DriverSignalTests.test_direct_command_signal_restores_handlers) ... ok\ntest_direct_run_signal_restores_handlers (test_driver_signals.DriverSignalTests.test_direct_run_signal_restores_handlers) ... ok\ntest_external_term_and_int_stop_owned_group (test_driver_signals.DriverSignalTests.test_external_term_and_int_stop_owned_group) ... ok\ntest_normal_completion_and_prior_handlers (test_driver_signals.DriverSignalTests.test_normal_completion_and_prior_handlers) ... ok\ntest_outer_timeout_stops_owned_group (test_driver_signals.DriverSignalTests.test_outer_timeout_stops_owned_group) ... ok\ntest_publication_windows_never_pass (test_driver_signals.DriverSignalTests.test_publication_windows_never_pass) ... ok\ntest_repeated_signals_during_owned_cleanup (test_driver_signals.DriverSignalTests.test_repeated_signals_during_owned_cleanup) ... ok\ntest_spawn_registration_window (test_driver_signals.DriverSignalTests.test_spawn_registration_window) ... ok\ntest_compatibility_is_serial_and_preserves_only_public_tool_environment (test_make_targets.MakeTargets.test_compatibility_is_serial_and_preserves_only_public_tool_environment) ... ok\ntest_gate_flags_networks_and_literal_paths (test_make_targets.MakeTargets.test_gate_flags_networks_and_literal_paths) ... ok\ntest_missing_configuration_stops_before_driver (test_make_targets.MakeTargets.test_missing_configuration_stops_before_driver) ... ok\ntest_node_unit_gate_provides_installed_sdk_without_ambient_secrets (test_make_targets.MakeTargets.test_node_unit_gate_provides_installed_sdk_without_ambient_secrets) ... ok\ntest_sdk_gate_uses_literal_paths_and_explicit_deadline (test_make_targets.MakeTargets.test_sdk_gate_uses_literal_paths_and_explicit_deadline) ... ok\ntest_sdk_missing_configuration_stops_before_helper (test_make_targets.MakeTargets.test_sdk_missing_configuration_stops_before_helper) ... ok\ntest_normal_actual_producer_publishes_complete_owned_pid (test_pid_publication.PidPublicationTests.test_normal_actual_producer_publishes_complete_owned_pid) ... ok\ntest_paused_actual_producer_hides_unfinished_owned_pid (test_pid_publication.PidPublicationTests.test_paused_actual_producer_hides_unfinished_owned_pid) ... ok\ntest_authoritative_check_readiness_and_package_binding_rejected (test_sdk_gate.SdkGateTests.test_authoritative_check_readiness_and_package_binding_rejected) ... ok\ntest_bundle_digest_source_missing_or_authoritative_check_failure_rejected (test_sdk_gate.SdkGateTests.test_bundle_digest_source_missing_or_authoritative_check_failure_rejected) ... ok\ntest_bundle_path_escape_and_nonprivate_state_rejected (test_sdk_gate.SdkGateTests.test_bundle_path_escape_and_nonprivate_state_rejected) ... ok\ntest_entry_normal_completion_leaves_no_owned_group (test_sdk_gate.SdkGateTests.test_entry_normal_completion_leaves_no_owned_group) ... ok\ntest_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup (test_sdk_gate.SdkGateTests.test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup) ... ok\ntest_node_deadline_stops_owned_process (test_sdk_gate.SdkGateTests.test_node_deadline_stops_owned_process) ... ok\ntest_node_skip_failure_output_limit_and_private_diagnostics (test_sdk_gate.SdkGateTests.test_node_skip_failure_output_limit_and_private_diagnostics) ... ok\ntest_report_mock_stale_wrong_binary_and_version_rejected (test_sdk_gate.SdkGateTests.test_report_mock_stale_wrong_binary_and_version_rejected) ... ok\ntest_runtime_source_mismatch_or_missing_native_dependency_rejected (test_sdk_gate.SdkGateTests.test_runtime_source_mismatch_or_missing_native_dependency_rejected) ... ok\ntest_six_pass_zero_skip_and_minimal_literal_argument_transport (test_sdk_gate.SdkGateTests.test_six_pass_zero_skip_and_minimal_literal_argument_transport) ... ok\ntest_tap_skip_fail_cancel_missing_duplicate_and_exit_rejected (test_sdk_gate.SdkGateTests.test_tap_skip_fail_cancel_missing_duplicate_and_exit_rejected) ... ok\ntest_equal_outer_and_inner_ten_second_deadlines_leave_no_owned_group (test_sdk_gate.SignalGuardTests.test_equal_outer_and_inner_ten_second_deadlines_leave_no_owned_group) ... ok\ntest_library_scopes_restore_previous_handlers_on_success_and_failure (test_sdk_gate.SignalGuardTests.test_library_scopes_restore_previous_handlers_on_success_and_failure) ... ok\n\n----------------------------------------------------------------------\nRan 74 tests in 133.306s\n\nOK\n",
+      "rawOutputSha256": "db05f2f8eddad098676e94d7f54811581fd28951453bbb08926d393ba12ff86f",
+      "testCount": 74,
+      "unittestSeconds": 133.306,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0
+    }
+  ],
+  "finalOwnedGroupAudit": {
+    "method": "Read-only os.killpg(group,0) for exactly eight captured fixture groups and eight actual owned child groups from independent probes. No unrelated process received a signal.",
+    "groups": {
+      "27205": "absent",
+      "27222": "absent",
+      "27232": "absent",
+      "27250": "absent",
+      "27262": "absent",
+      "27279": "absent",
+      "27293": "absent",
+      "27341": "absent",
+      "27366": "absent",
+      "27377": "absent",
+      "27387": "absent",
+      "27405": "absent",
+      "27412": "absent",
+      "27432": "absent",
+      "27444": "absent",
+      "27456": "absent"
+    },
+    "allAbsent": true,
+    "handlersRestored": "All eight independent cases asserted the fixture restoration record true; focused and full tests retain all original handler assertions."
+  },
+  "additionalChecks": [
+    {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "rawOutput": ""
+    },
+    {
+      "command": "git diff --name-only; git diff --cached --name-only; git ls-files --others --exclude-standard",
+      "result": "No tracked source/index changes; only the authorized new REVIEW-PID-FINAL-1.json is untracked."
+    },
+    {
+      "command": "Compare complete signal fixture to git show 49c5b877acfca0def70b537ee900618cf6cf8b4d:test/midnight_product/acceptance/test_driver_signals.py with the one exact approved replacement; compare git diff --name-only BASE HEAD and 12 protected file bytes.",
+      "result": "Exact producer replacement only; new standalone test only; all other tracked files and all existing reader/assertion/deadline/mock-body bytes unchanged."
+    },
+    {
+      "command": "Hash all author verificationRuns rawOutput strings and compare each recorded rawOutputSha256; compare source file hashes to author handoff.",
+      "result": "All three raw run hashes and both source hashes match; raw author RED explicitly contains two empty-marker failures at main/run."
+    }
+  ],
+  "instructionsRead": [
+    "User-provided global and project AGENTS instructions",
+    "Worktree AGENTS.md -> CLAUDE.md; no applicable CONTEXT.md or subordinate AGENTS.md found along reviewed paths",
+    "Controller absolute H-pid-publication.json",
+    "Pinned raw REVIEW-PUBLICATION-FINAL-1.json including proposed producer correction, prior failed72, independent72PASS and R2 timeout",
+    "Author absolute H-pid-publication-result.json and raw RED/green/full outcomes",
+    "Current lode/STATE.md Midnight status; relevant ROADMAP/GAPS/ARCHITECTURE/DEBT and Makefile gate definitions"
+  ],
+  "summary": "The exact authorized write-close-rename fixture correction closes PUBLICATION-REVIEW-FIXTURE-01 without changing any production source or existing test semantics. Independent focused10 and one full74 pass under unchanged limits. Eight independent actual-producer cases reproduce both old empty-marker failures, verify new hidden-until-complete publication and matched normal main/run, closed streams before rename, absent owned groups, and restored handlers.",
+  "closedFindings": [
+    {
+      "id": "PUBLICATION-REVIEW-FIXTURE-01",
+      "verdict": "ACCEPT",
+      "status": "Resolved by the exact user-approved producer change at test_driver_signals.py:68-70 and paired new regression test.",
+      "evidence": "Whole-file exact substitution and complete tracked-file diff verified. Two old paused paths expose empty owned and ValueError; both corrected paths keep owned absent until complete PID publication. All four normal controls pass and all eight owned groups are absent. Focused10/24 cases and full74 pass.",
+      "limits": "This fixture correction does not establish or explain the earlier R2 timeout. Historical failed72 remains failed and prior reviewer72PASS remains separate."
+    }
+  ],
+  "findings": [],
+  "limits": [
+    "Source/mock review only. No actual SDK/runtime, Nix/Dune/native build, proof, keygen, wallet, chain, network, services, downloads, containers, private environment or private value/hash dumps.",
+    "Exactly one independent full74 attempt under the unchanged180-second deadline plus5-second kill grace; no retry and no deadline/assertion change.",
+    "No installed-product, replay, live-devnet or preprod qualification. Those controller-owned gates are outside this verdict.",
+    "Only the new raw review JSON was written in the assigned worktree; source and test files are untouched. Probe sources were evaluated in isolated child memory with disposable mock state only.",
+    "No nested agents, provider fallback or push. All process signalling was limited to explicitly captured review-owned fixtures."
+  ],
+  "finishedAt": "2026-10-03T07:54:17.786590+00:00"
+}

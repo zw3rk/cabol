@@ -1,0 +1,29 @@
+{
+  "format": "cabol-midnight-registration-guard-integration",
+  "version": 1,
+  "status": "pass-source-only",
+  "authorSource": "d394a35ef3234ba8939a160f0a4fa4927f3b28f0",
+  "independentReview": {
+    "source": "e2812ca3dc2b922937e757fd5c97ffc45aab5f58",
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-3.json",
+    "sha256": "d6fbab8bfe57314450321c573488de860fd2fa4cb8fcc29c5729ab991b3eddaa",
+    "verdict": "ACCEPT"
+  },
+  "controllerIntegration": [
+    "160d3e2a0",
+    "12c650408",
+    "dffc3562b",
+    "b8302e160"
+  ],
+  "acceptedDuneRestorationAlreadyIntegrated": "8b5066dfd",
+  "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 make --no-print-directory -j1 test-adabasic-registration-inventory",
+  "terminalExecSession": 37286,
+  "exitCode": 0,
+  "methods": 24,
+  "failures": 0,
+  "errors": 0,
+  "elapsedSecondsReported": 11.258,
+  "preservation": "git diff --exit-code d394a35ef -- src/adabasic test/adabasic examples/adabasic PASS. Existing14methods/classes,76whole-stanza pins,Dune855,175capturedfiles unchanged. New guard fixes quoted name values while preserving raw stanza digests and unrelated additions.",
+  "compilerFileset": "git diff --exit-code a83b9c44c -- src dune-project cabol.opam nix runtime/midnight flake.nix flake.lock PASS; guard integration changes no compiler/runtime/Nix files.",
+  "scope": "Coverage preservation guard only. Full AdaBasic/family and Midnight final source/installed/live qualification remain pending."
+}

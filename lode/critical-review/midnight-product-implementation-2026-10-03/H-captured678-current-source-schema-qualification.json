@@ -1,0 +1,28 @@
+{
+  "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+  "sourcePin": "a83b9c44c56d29d066a990a78eb09779717add77",
+  "startFiveMinuteLoad": 34.64794921875,
+  "command": [
+    "timeout",
+    "--kill-after=10s",
+    "190",
+    "make",
+    "--no-print-directory",
+    "-j1",
+    "test-midnight-product-schema"
+  ],
+  "exitCode": 0,
+  "elapsedSeconds": 1.517,
+  "format": "cabol-midnight-current-source-schema-qualification",
+  "version": 1,
+  "status": "pass",
+  "tests": 30,
+  "passed": 30,
+  "failed": 0,
+  "cancelled": 0,
+  "skipped": 0,
+  "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-current-source-schema-first-pass.log",
+  "logSha256": "558722b2a0c64c6cc743a26c9321352211304ae1211b2d2c95f5c62169f3408b",
+  "terminalExecSession": 24844,
+  "scope": "Frozen schema checks through actual current compiled CLI plus native lock seam; no new installed, proof or chain claim."
+}

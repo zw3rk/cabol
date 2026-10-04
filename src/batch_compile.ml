@@ -346,6 +346,8 @@ let run_batch opts =
     midnight_managed_reference_root = opts.midnight_managed_reference_root;
     midnight_official_serializer_pin = opts.midnight_official_serializer_pin;
     midnight_summary_json = opts.midnight_summary_json;
+    midnight_product_common = { Midnight_product_cli.profile_path=None;network=None;
+      state_directory=None;witness_config_path=None;timeout_seconds=None;json=false };
     blaster_dir = None;
     blaster_prep_fuel = 10000;
     blaster_solver_timeout = 10;

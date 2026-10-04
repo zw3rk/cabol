@@ -1,0 +1,34 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-compatibility",
+  "taskBaseCommit": "865ffbd99",
+  "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-compatibility-20261003",
+  "branch": "midnight/product-compatibility-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "scripts/test/midnight_product_compatibility.py",
+    "test/midnight_product/acceptance/test_compatibility_gate.py",
+    "lode/midnight-product-work-orders/H-compatibility-result.json"
+  ],
+  "objective": "Close SG-05 focused compatibility gate wiring: exact named existing managed/Midnight/replay/serializer tests, existing Cardano compilation and relevant LSP suites with explicit small Dune jobs and bounded sequential execution; controller owns Make integration.",
+  "constraints": [
+    "Read applicable CONTEXT/AGENTS/CLAUDE. No nested agents or provider fallback. No existing test changes, native/heavy builds, key generation, wallet, proof or live network execution.",
+    "Minimal child environment, never actual credentials/environment dumps. Unit mocks clearly identified. No hidden pass/skip, source selection fail closed if missing/ambiguous; do not claim deselected OUnit tests passed.",
+    "Keep helper small. Existing tests are authority, not a new fake acceptance model. Select stable test names from -list-test, verify requested cases really executed. Cardano/LSP existing aliases or exact executables may be driven by root Make with -j1 and outer bound instead of helper.",
+    "Provide exact proposed Make target/diff in handoff, do not edit Makefile. Do not change test deadlines/assertions for contention.",
+    "Run meaningful paired mocked orchestration/selection guards within180s outer bound; no heavy builds. Commit source and handoff separately; report exact commands/results/pins. Preserve previous partials, no push."
+  ],
+  "requestedCoverage": [
+    "managed selectable/backend modes/artifacts/managed pure parity",
+    "managed missing/stale/empty assets controls and successful pure no-proof control",
+    "strong replay/schema/machine token coverage gates and binary serializer golden/fail closed",
+    "root Make Cardano unit/integration and relevant LSP existing asserted suites; exact execution pending controller scheduling"
+  ],
+  "evidenceScope": "source and mock gate implementation only; actual compatibility gates not qualified",
+  "controllerCorrection": "Cardano asserted compilation tests are test/integration/test_compilation.exe and test/integration/test_basic_compilation.exe. test/unit is build-only; do not use it as a test qualification. Verified and sent during authoring."
+}

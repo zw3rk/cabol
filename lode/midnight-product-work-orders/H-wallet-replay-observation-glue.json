@@ -1,0 +1,43 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-replay-observation-glue",
+  "sourceBaseCommit": "ebed492eda0d06b9aa78843a1bfe8fb589751f47",
+  "taskBaseProvenance": "Fresh task worktree starts at this committed WO; controller sends full commit before dispatch.",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-20261003",
+  "branch": "midnight/wallet-replay-observation-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "objective": "Prepare fourth-stream Make transport and fresh bounded read-only controller observation wrapper for independently accepted inner replay instrumentation; offline mocks only, no actual measurement.",
+  "acl": [
+    "Makefile",
+    "scripts/test/midnight_wallet_replay_observation.py",
+    "test/midnight_product/metrics/test_make_wallet_replay.py",
+    "test/midnight_product/metrics/test_wallet_replay_observation.py",
+    "lode/midnight-product-work-orders/H-wallet-replay-observation-glue-result.json"
+  ],
+  "acceptedInstrumentation": {
+    "implementation": "84c5fb65c0c0c82d707f18a397f38d23e253dd6b",
+    "review": "REVIEW-WALLET-INNER-REPLAY-METRICS-1.json",
+    "sha256": "f3e0348f38a147b51aff33aa24ac9d48f0546ae5eadcfd6a8e96768c3075380b",
+    "checks": "83Node13Make3applyMake27probes"
+  },
+  "priorWrapper": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py",
+    "sha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
+    "authority": "Public source only, independentlyACCEPT254checks. Never modify it or its alreadytaken measurement files. New wrapper may use its reviewed base/pipeline/apply validators and owned executor pattern."
+  },
+  "requirements": [
+    "Read applicable instructions/CONTEXT. Work solely in named task-qualified worktree/ACL. No existing test/fixture/assertion edits; all81Python and83Node methods preserved. No actual SDK/network/wallet/profiles/seed/native stderr/envdump/heavyDune/Nix/services/otherworktree/outsidefiles/providerdispatch/nestedagent/push.",
+    "TDD NEW paired tests before implementation. Make only export fourth MIDNIGHT_WALLET_REPLAY_METRICS_FILE, require base/pipeline/apply when replay provided, append literal --replay-metrics argument; retain current absentflag behavior/default180 includes preparation/210+10 outer/env-i/CLI soleauthority. Do not touch four Dune env recipes or product unit driver concurrently owned by environment lane.",
+    "New wrapper extends prior reviewed pattern, never edits old wrapper/captures. Standalone repository source with explicit --execute only, guarded main, exact controller checkout/runtime/outsideROOT/profile references from prior wrapper; runtime/profile data are not read by pure functions or author. Fresh SIX exclusive0600 paths base,pipeline,apply,replay,observation,private native-stderr under diagnostics/wallet-metrics prefix preprod-replay-first. Reject any preexisting path/symlink before spawn and load>=40 before files/process. Root deploys accepted source to new outside path later.",
+    "Keep prior three numeric stream schemas/validation semantics exactly; new closed replay-v1 header binds original3 sourcepins then2Core sourcepins in accepted order; fixed2lane integercalls/success/failure,finite safe nonnegative total/max, counts sum/max<=total; only fixed type/lane/authority strings; reject unknownkeys/types/privacy values. Provisional terminal complete0/1 and CLI authority exactly. Enforce one first header/atmostone terminal final,2MiB1024rows bound,finalpartial never accepted.",
+    "Pair periodic base elapsed keys exactly across all FOUR streams, strict increasing no duplicates/missing keys; finalnull aggregates excluded. Complete only same invocation exit0+fixedCLI complete true/code COMPLETE after ownedcleanup and allfour matching provisional terminals,valid rows/no partial/controllerfailure. Never infer from counter/partial/terminal alone. Include scalar sourceHead/helper5-sourcehashes/runtime/bounds/cleanup/diagnostic outcome only, no secrets/native-stderr/endpoints/private state.",
+    "Use same termination_guard/stop_owned_process productioncleanup, selectors public stdout4096 limit/225 emergency controller cap and external240 kill bound; read-only Make180 operation/210+10 unchanged. Required ownershipcleanup on signals/faults, descriptor closure, no leaks. Executor alone may scan new native-stderr for fixed two OOM byte signatures without exposing/copying/hashing it. Pure tests synthetic markers only, no actual stderr files touched.",
+    "Keep fixed hypothesis WALLET-INNER-REPLAY-SHARE-1 >=0.8 marginal replay/helper elapsed perlane first-to-last valid matched window. Validity requires uniqueactiveepoch/matching successcounts/no failures/nested finite timing. Belowthresholdfalsifies; invalid/missing/disturbance inconclusive. Wrapper need not attribute CPU/alloc/rootcause or claim improvement; analysis separate after actual observation.",
+    "Add bounded self-documenting pure Make target for new wrapper guards; oldapply target/wildcards intact. Run NEWMake transport +wrapperpuretests60+10 and unchanged13Make+3applyMake;83Node if source unchanged no need repeat, document preserved hashes. Pure mock executor probes for paired signals/timeout/earlyfailure/diagnostic oversize/invalidstream/publication failure, ownedcleanup/resource closure and finalauthority; no weakening existing deadlines/assertions.",
+    "Commit implementation+newtests and result exact red/green/preservation hashes/scope. Fresh independent Astraxhigh review required before integration or actual measurement. No fourth-stream execution permitted in author/review scope."
+  ]
+}

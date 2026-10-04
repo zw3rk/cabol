@@ -1,0 +1,33 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-current-status-reconciliation-review",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "role": "Fresh independent nonauthor docs/status correction reviewer",
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "sourcePin": "317f81df0",
+  "priorAudit": "3dba59c65",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-STATUS-RECONCILIATION-1.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "lode/STATE.md",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+    "lode/midnight-product-work-orders/H-remaining-gates-current.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/*.json",
+    "lode/midnight-product-work-orders/H-current-focused-make-execution.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-execution.json"
+  ],
+  "requirements": [
+    "Review exact317 docdiff and auditMRG03 against current scoped evidence. Verify no historical/raw result rewrites, no premature promotion, candidate66/sourcequalification scopes correct, runtime195/installed carry-forward accuratelylimited, preprod/mainnet/visual conditions and allocationoptional status. Read pinned317 bytes with git show if controller advances.",
+    "VerdictACCEPT|REVISE|REJECT, detailed only for material findings. Only NEW assigned JSON write/commit. No source/test/Make/Nix edits, builds/tests/runtime/SDK/Node/profiler/network/wallet/proof/private profiles/seeds/state/nativewalletstderr/rawcaptures/cache access, no nestedagents/fallback/push/unrelatedsignals.",
+    "Large PUBLIC compiler measurement is running in another ownedcwd/slot; no execution grants to this reviewer. Static review only, no completion/native/performanceclaim. Record actual controller-selected provider as selected notbackendattested."
+  ]
+}

@@ -1,8 +1,9 @@
 (library
  (name cabol_midnight)
  (public_name cabol.midnight)
- (libraries cabol.common cabol.parser cabol.validation yojson unix zarith)
+ (libraries cabol.common cabol.parser cabol.validation yojson unix zarith digestif)
  (modules
+  phase_timings
   midnight_ir
   compact_gen
   official_external_contract
@@ -14,6 +15,10 @@
   direct_zkir_encoder_input
   direct_zkir_emit
   zkir_binary_emit
+  direct_toolchain
+  direct_executor_template
+  direct_package_check
+  direct_lifecycle
   midnight_js_package
   direct_zkir_raw_preview
   direct_zkir_raw_encoder

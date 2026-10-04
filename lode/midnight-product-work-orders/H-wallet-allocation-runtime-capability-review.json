@@ -1,0 +1,44 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-runtime-capability-review",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "base": "60de825a9093c6fd8c0abd32d288f3f622f9f35b",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-runtime-capability-20261004",
+  "branch": "midnight/wallet-allocation-runtime-capability-20261004",
+  "preservation": "Bounded reviewer reuse of completed author task cwd; immutable60de author partial preserved, no author/executor active or queued. Fresh reviewer never author. Only NEWreviewJSON write permitted, no source changes.",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-RUNTIME-CAPABILITY-1.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "scripts/test/midnight_wallet_allocation_metrics.mjs",
+    "test/midnight_product/metrics/allocation-metrics.test.mjs",
+    "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs",
+    "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-result.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json"
+  ],
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "additionalControllerReadAllowlist": [
+    "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json",
+    "Makefile"
+  ],
+  "sharedMakeGlueCommit": "c4476539e",
+  "requirements": [
+    "Review two NEW authored capability files only, exactsource/helpermatches60de/7d9 and no existingtest edits. Explicit testdirectory outside metrics wildcard/defaultentrypoints, <=32MiB publicfixture16MiBnominal, runtime-onlyheap128setting no product/walletbudgetchanges.",
+    "No actualSDK/privateinput. NativeSessioncallback positive and invalidmethodnegative withvalidcontrol, finallyboundeddisable/disconnect and latecallback suppression. Rawprofile/metadata/errors must never enter promise/export/assertions/logs; numericreducerfixedclosedshape, fixture/rawreferencesreleased, no fabricatedstatisticalnonempty orcoverage success. Probe mayonlyestablishAPIsupport/returnednumericcompatibility afteractualexecution; collectedflagsemantics/implicitGCcount/hiddenloss/20slifecycle/hardtotalmemory/SDK/overhead/livequalifications staypending.",
+    "Node24.1.0 fromsymlinkmetadata only; actualversion/V8/API stillpending, designNode24.0.0 reference notactualattestation. No Node/import/profiler execution before explicit controllergrant AFTER staticacceptance; mock correction independent19PASS/ACCEPT5cfc satisfied, largecompilermeasurement queuedstrictserial.",
+    "Also staticreview exactly5addedrootMake linesc4476539e^..c4476539e for focusedmock19target only; Makepositive/rejection bodies/publicenv/budgets unchanged. WholepreexistingMakebytesremovableexactly, noruntimecapabiltyincludeddefaulttests.",
+    "FreshnonauthorAstraforknone/xhigh, verdictACCEPT|REVISE|REJECT withlineevidence and clear static-onlyscope/pendingtestfacts. CommitonlyACL, nonestedagents/fallback/push."
+  ],
+  "restrictions": [
+    "No tests/build/Node/profiler/executableimports untilgrant, no installedSDK/walletprofile/seed/private state/nativewalletstderr/rawcaptures/cache/network/wallet/proof access, no source/test/Make/Nix edits or unrelatedsignals."
+  ]
+}

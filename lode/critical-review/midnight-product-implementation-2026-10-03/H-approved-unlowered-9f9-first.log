@@ -1,0 +1,19 @@
+{"sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211", "fiveMinuteLoad": 25.9345703125, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=30s", "900", "make", "--no-print-directory", "-j1", "test-midnight-unlowered-guard"], "startedUtc": "2026-10-04T01:24:10.861388+00:00"}
+--- producer check ---
+--- corpus compile ---
+compiled privacy_bulletin_board (exit 1, partial artifacts swept too)
+compiled r7_dyn_if_defer (exit 1, partial artifacts swept too)
+compiled r7_dyn_until (exit 1, partial artifacts swept too)
+compiled r7_dyn_varying (exit 1, partial artifacts swept too)
+compiled r7_inspect_replacing (exit 1, partial artifacts swept too)
+compiled r7_inspect_tally (exit 1, partial artifacts swept too)
+compiled disclosed_scalar_ledger_write (exit 1, partial artifacts swept too)
+compiled field_public_return (exit 1, partial artifacts swept too)
+compiled circuit (exit 1, partial artifacts swept too)
+compiled ledger_group_leaf_read (exit 1, partial artifacts swept too)
+compiled ledger_read_abi (exit 1, partial artifacts swept too)
+compiled map_insert_abi (exit 1, partial artifacts swept too)
+compiled privacy_bulletin_board (exit 1, partial artifacts swept too)
+compiled pure_hash_commitment (exit 1, partial artifacts swept too)
+make: *** [Makefile:406: test-midnight-unlowered-guard] Terminated: 15
+{"phase": "terminal", "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211", "exitCode": 124, "controllerFailure": true, "ownedPid": 81119, "ownedPgid": 81119, "ownedGroupAbsent": false, "elapsedSeconds": 900.139}

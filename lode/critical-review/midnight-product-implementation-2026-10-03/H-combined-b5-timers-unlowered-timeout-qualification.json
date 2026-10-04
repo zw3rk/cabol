@@ -1,0 +1,50 @@
+{
+  "format": "cabol-midnight-combined-source-unlowered-gate",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "inconclusive-timeout",
+  "sourceHead": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+  "command": [
+    "/bin/bash",
+    "-p",
+    "scripts/test/midnight_ocaml_env.sh",
+    "timeout",
+    "--kill-after=30s",
+    "900",
+    "make",
+    "--no-print-directory",
+    "-j1",
+    "test-midnight-unlowered-guard"
+  ],
+  "startedUtc": "2026-10-04T02:41:34.047555+00:00",
+  "fiveMinuteLoad": 17.02294921875,
+  "elapsedSeconds": 900.066,
+  "childExitCode": 124,
+  "controllerExitCode": 70,
+  "controllerFailure": "PermissionError during owned cleanup; preserved rawfooter false",
+  "completedSourceInvocations": 3,
+  "expectedSourceInvocations": 21,
+  "completedProgress": [
+    "compiled privacy_bulletin_board (exit 1, partial artifacts swept too)",
+    "compiled r7_dyn_if_defer (exit 1, partial artifacts swept too)",
+    "compiled r7_dyn_until (exit 1, partial artifacts swept too)"
+  ],
+  "terminalExecSession": 60507,
+  "ownedGroup": 5538,
+  "footerOwnedGroupAbsent": false,
+  "independentPostTerminalKillpgAbsent": true,
+  "independentPostTerminalPgrepEmpty": true,
+  "noUnrelatedSignals": true,
+  "compilerByteIdentity": {
+    "paths": [
+      "_build/default/src/cabol.exe",
+      "_build_midnight/default/src/cabol.exe"
+    ],
+    "bytesEach": 17569656,
+    "sha256Each": "91485f3efef2c2d01cc9a28d6c0d309780fdd181cde5740170352465c907003e"
+  },
+  "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-unlowered-first.log",
+  "logSha256": "389245d3533d22e1aefc47f3460276e037b19fd466a80db9f5d822e5dced80b4",
+  "largePublicArtifacts": "H-combined-large-public-artifact-characterization.json",
+  "scope": "Actual unchanged900s fullguard attempt. FreshIR/token aggregate notcompleted; no fullguardPASS. Samebinary rules out staleexecutable only, no speed/cause/optimization claim. Earlier9f9timeout retained separately."
+}

@@ -3933,3 +3933,8 @@ val compile_to_directory :
   ?official_serializer_pin:Direct_zkir_emit.official_serializer_pin ->
   output_dir:String.t -> Cabol_common.Ast.program -> compile_result
 val has_errors : compile_result -> bool
+
+val product_abi : Midnight_ir.t -> string
+(** Schema 3 semantic ABI for the direct product package. Contains canonical
+    backend naming and references to product files, with no proof or chain
+    readiness observations. Legacy ABI/manifests/replay output is unchanged. *)

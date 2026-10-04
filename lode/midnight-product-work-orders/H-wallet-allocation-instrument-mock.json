@@ -1,0 +1,47 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-instrument-mock",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "freshContext": true
+  },
+  "base": "1bfd752b2",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-20261004",
+  "branch": "midnight/wallet-allocation-mock-20261004",
+  "implementationAcl": [
+    "scripts/test/midnight_wallet_allocation_metrics.mjs",
+    "test/midnight_product/metrics/allocation-metrics.test.mjs"
+  ],
+  "reportAcl": [
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock-result.json"
+  ],
+  "design": "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json",
+  "scope": "Synthetic-only new helper and paired tests, no live entrypoint or existingfile edits. May author against design while separate fresh designreview runs; do not qualify/integrate before review resolves.",
+  "requirements": [
+    "Read exact design result and original WO; preserve registered window10-30s,512KiBmeaninterval,eightcategories,threshold.5,timing/count/effectiveweight/unknown/fourstream/whole-run gates and closedheader/aggregates. Do not quietly discard a requirement for simplicity; report a bounded question if needed.",
+    "Pure reducer/classifier/qualifier with injected sessionfactory, monotonicclock, timers, sink, frozentrustedURLregistry and validated whole-run facts. No inspector import/liveentrypoint or SDK/value payload observation. Metadata remains transientinside helper; exportonlynewfixednumericobjects, no rawlogs/files/errors/functionnames/URLs.",
+    "Bounded iterative reducer rejectscycles/duplicateIDs/missinglinks/duplicatepositiveordinals/invalidunsafeweights/unknownkeys/malformedmetadata/oversizes; clearprofile/maps before numeric sink writes. Bounds onlyreducer/export, not V8internals; preserveunknown andobserverdenominator.",
+    "Fixed two one-shot windowtimers; no shifted/retrywindow. Owned lifecycle has boundedcallback/cleanup waits and ignores late callbacks. Observer faults cannot replace anSDKresult/error at laterintegration; newmockhelper itself reportsfixedfailurecode/inconclusive without arbitrarydiagnostics. No forcedGC commands or heap tuning.",
+    "Qualify only limited returned sampled liveJS profile; rawprofilecomplete/provisional1 nevermeanswalletready; OOM/controllerfailure/timeout/missingtail/groupuncertainty invalidate whole-run evenif earlywindowvalid. providerLossKnown0visible, noncontiguousGCordinalsvalid.",
+    "Write paired meaningful mocked guards for every group in design includingdefaultoffnoeffects, exactleafclassification/private sentinels, bounds/errors/cleanup, coverage/OOM, threshold.5includingunknownupperbound, no runtimeoverhead or nativeownership claims. Tests before/with code, no existingtest correction.",
+    "Commit new helper/tests before any eventual measurement; resultrecords exactlywhatdidrun/whatpending. Maintain existingmetrichelper/Make/runtime/source/SDK bytes."
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design.json",
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "scripts/test/midnight_wallet_apply_metrics.mjs",
+    "scripts/test/midnight_wallet_replay_metrics.mjs"
+  ],
+  "scheduling": "No test/build job before controllergrant. Root soleheavy60507 runs full21-sourceguard. Write new pairedmocks and helper, then send ready/request smallest singlefileNode mockgate; no fullsuite/SDK/profiler/live.",
+  "restrictions": [
+    "No existing source/tests/fixtures/Make/Nix/docs edits, no sharedprivateinputs/profile/seed/native stderr/rawwalletcapture/cachecontent, installedSDKsourcecontent, runtime/wallet/service/network/profilerexecution, nestedagents, processsignals, or push.",
+    "The later mock Node test may use only controller-named public Node executable after explicit controller grant; never run inspector or requestrealprofile. No nativeOOMprovoke.",
+    "No cryptographic code, optimization, batch/filter/TTL/deadline/readiness changes or sourcepin relaxation."
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "summary": "Static ACCEPT of the corrected 78-stanza captured union, the strengthened nine capture guards, preservation identities, and the unchanged historical selection proposal. Both prior omission findings are resolved at the reviewed source pin. No reviewer tests ran. This verdict does not qualify the separately approved final fixture or establish a passing 33-test, compiler, native, product, proof, or live gate.",
+  "provenance": {
+    "reviewerProvider": "gpt-6-astra",
+    "reviewerReasoning": "xhigh",
+    "reviewerAgent": "/root/review_integration_refresh_third_da",
+    "freshContext": true,
+    "reviewerIsAuthor": false,
+    "workOrder": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-integration-refresh-third-DA-review.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-DA-review-20261004",
+    "branch": "midnight/integration-refresh-third-DA-review-20261004",
+    "reviewedHead": "73790745f25fd8332cfbd6e1931404315c43fe2d",
+    "reviewedTree": "c2468e18ed7ce079b0056ac4f664b90aba36a6ff",
+    "previousIncompleteHead": "026671e678e2969bfc690e812aedf0df66209b68",
+    "originalMerge": "a71e680a1de05e74050f7b8712fb0cb0956dc151",
+    "controllerInput": "c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af",
+    "capturedInput": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "commonAncestor": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "evidenceMode": "Independent static review of explicit public allowlist contents and Git metadata. Python AST and an independent token scanner were used for static inspection; no test module was imported or executed.",
+    "instructionsRead": "Work order, CLAUDE.md, and byte-identical AGENTS.md. No applicable CONTEXT.md existed in the checked ancestry or reviewed path directories. Broader project snapshots were outside this bounded review allowlist."
+  },
+  "findings": [],
+  "resolvedPriorFindings": [
+    {
+      "id": "IR3-1",
+      "status": "RESOLVED AT REVIEWED PIN",
+      "evidence": "The final Dune bytes are exactly the complete c12 controller file plus the complete captured IA comment/stanza and complete captured DA comment/stanza. Both captured additions occur once, all 76 protected stanzas remain exact, and the total is 78. VA retains its controller sequential action; RA equals both inputs."
+    },
+    {
+      "id": "IR3-2",
+      "status": "RESOLVED AT REVIEWED PIN",
+      "evidence": "The new guard pins both complete captured stanzas and counts both decoded registration names. It retains the original five test intents, strengthens protected-deletion checks to exclude DA errors, and adds DA omission, field-mutation, duplicate, and whole-input completeness coverage. The prior and captured whole-file fixtures match the specified Git blobs byte-for-byte."
+    }
+  ],
+  "scopeVerdicts": {
+    "wholeCapturedUnionAndProtected76": "ACCEPT, STATIC",
+    "capturedAndControllerNonoverlapPreservation": "ACCEPT, MODE/BLOB IDENTITY",
+    "newNineGuardSourceAndPairedCoverage": "ACCEPT, STATIC",
+    "unchangedHistoricalSelectionProposal": "ACCEPT, STATIC",
+    "independentNewNineExecution": "NOT RUN",
+    "finalApprovedFixtureAndFull33Gate": "PENDING AT A SEPARATE PIN",
+    "compilerSourceCorrectnessNativeProductProofOrLiveQualification": "NOT QUALIFIED"
+  },
+  "independentStaticEvidence": {
+    "initialWorktreeClean": true,
+    "capturedChangedPaths": 198,
+    "controllerChangedPaths": 385,
+    "onlyOverlap": "test/adabasic/dune",
+    "capturedNonoverlapModeAndBlobComparisons": 197,
+    "capturedNonoverlapMismatches": [],
+    "controllerOnlyModeAndBlobComparisons": 384,
+    "controllerOnlyMismatches": [],
+    "capturedCompilerSourcePaths": 83,
+    "capturedCompilerSourceMismatches": [],
+    "all83HistoricalReportSourceIdentitiesMatchExactGitModesAndBlobs": true,
+    "sourceScopes": {
+      "adabasic": 13,
+      "backend": 2,
+      "cardalog": 28,
+      "cps": 5,
+      "karda": 17,
+      "parser": 2,
+      "pascard": 16
+    },
+    "stanzaCounts": {
+      "previousCaptured": 2,
+      "controller": 76,
+      "captured": 4,
+      "historicalIncomplete": 77,
+      "reviewedUnion": 78
+    },
+    "previousCapturedStanzasRemovedByCapturedInput": 0,
+    "completeCapturedMinusPreviousInventory": [
+      "test_ia_own_script_identity",
+      "test_da_continuation_datum"
+    ],
+    "mergedCounterEqualsProtected76PlusCompleteCapturedAdditions": true,
+    "mergedBytesEqualExactControllerPlusIAAndDACommentBlocks": true,
+    "wholeFixtureByteComparisons": {
+      "PREVIOUS_CAPTURED_SOURCE": "MATCH 678d6bbb2ff4495ca927bf784960ac5e96821786:test/adabasic/dune",
+      "CAPTURED_SOURCE": "MATCH b5a533dda2148e7cc16948efbd39b1bcbb1eba97:test/adabasic/dune"
+    },
+    "wholeIAAndDAStanzasEqualCapturedInput": true,
+    "vaWholeStanzaEqualsController": true,
+    "vaActionPreserved": "(action (setenv OUNIT_RUNNER sequential (run %{test})))",
+    "raWholeStanzaEqualsBothInputs": true,
+    "protectedPins": 76,
+    "protectedPinsCanonicalJsonSha256": "0e0df12aced8ca664d1c84648fda92f2b4a23092234e63f113841848b19afecf",
+    "newGuardMethods": 9,
+    "historicalGuardMethods": {
+      "test_dune_registration_inventory.py": 6,
+      "test_dune_registration_additions.py": 8,
+      "test_dune_registration_quoted_names.py": 10
+    },
+    "pairedCoverageAssessment": [
+      "Complete 78-stanza union accepted; each protected stanza and each of IA/DA independently omitted and rejected.",
+      "IA and DA module, library and dependency mutations reject the complete-stanza mismatch.",
+      "IA and DA exact duplicates plus changed registrations reject across test/tests/executable/executables and bare/quoted/decimal-escaped names.",
+      "The complete previous and captured fixture Counters require exactly IA and DA as additions and no deleted previous stanza; the merged Counter must equal unchanged protected pins plus these additions."
+    ]
+  },
+  "preservedEvidence": {
+    "historicalReport": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third.json",
+      "blob": "afa1047bea5796abaf876765daa3ab51eaba4d4d",
+      "unchangedFromPreviousIncompleteHead": true,
+      "interpretation": "Historical 77-stanza completeness claim is superseded, not rewritten. Its five-pass and 22-pass/two-fail outcomes remain historical evidence only."
+    },
+    "priorOmissionReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-REFRESH-THIRD-1.json",
+      "sourceCommit": "71584d559b1198675da999faad488f0fa551919f",
+      "blob": "a7ae3d598329f8ce89cfb94b8cf41551d1c37d81",
+      "sha256": "3b72a539ab458d89060207b02d83553e113543474181ef0d6fad8ee7788a65ce",
+      "explicitAllowlistExtension": "Controller message supplied the exact public report path and commit. No dossier search was used.",
+      "controllerFileByteEqualToSourceCommit": true,
+      "interpretation": "Prior REVISE remains preserved at the controller; this new report resolves its two findings for the corrected source pin only."
+    },
+    "unchangedHistoricalGuardBlobs": {
+      "test/adabasic/test_dune_registration_inventory.py": "890025994d836cef01814d0ceb295470686f28b4",
+      "test/adabasic/test_dune_registration_additions.py": "203cf162cb6088ac9c7e53eae939ecdcc59b63b0",
+      "test/adabasic/test_dune_registration_quoted_names.py": "606ee644abbddaa4dab23b513299fca462046ca7"
+    },
+    "historicalGuardsByteEqualToControllerAndPreviousIncompleteHead": true
+  },
+  "historicalSelectionProposal": {
+    "path": "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+    "blob": "14b5a0e5a5a32e4247fba8ef52a29d28c35a11dc",
+    "sha256": "dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71",
+    "bytePreserved": true,
+    "staticVerdict": "ACCEPT",
+    "scope": "Exactly two exhaustive-test stanza selections are filtered by membership in the unchanged EXPECTED digest keys. This selects the original 76 whole stanzas under the 78-stanza union.",
+    "assertionsAndControlsPreserved": [
+      "The exact 76 count, all 24 historical methods and all 76 digest pins remain unchanged.",
+      "Every protected stanza remains individually deleted and exactly duplicated.",
+      "The deps/action/target/targets mutation loops, mutation-count lower bound, rejected-mutation assertion, and other duplicate controls remain unchanged.",
+      "IA/DA whole-stanza and duplicate coverage is supplied by the strengthened new guards."
+    ],
+    "gitApplyCheck": "PASS, exit 0; check only",
+    "appliedByReviewer": false,
+    "reconstructedOrExecutedByReviewer": false,
+    "authorizationUpdate": "During review, the controller reported explicit user approval for only these unchanged two selection changes, question ID call_NpSWfPDfOlg5aighlHWIWz7G. Application and final-fixture validation are delegated to a separate worktree/pin; this review made no source or existing-test edits."
+  },
+  "testEvidence": {
+    "reviewerTestsRun": 0,
+    "reviewerBuildsRun": 0,
+    "scheduler": {
+      "initialGrant": "NEW9 only, serialized after a fresh five-minute load below 40, env -i with public PATH, python3 -B, timeout 30 seconds plus 5-second kill grace.",
+      "loadHolds": [
+        {"uptimeClock": "11:01:40", "load1": 42.60, "load5": 45.40, "load15": 37.45},
+        {"uptimeClock": "11:02:29", "load1": 44.69, "load5": 45.48, "load15": 37.93},
+        {"uptimeClock": "11:04:50", "load1": 30.60, "load5": 41.75, "load15": 37.76}
+      ],
+      "lastStaticPreflight": {"uptimeClock": "11:05:39", "load1": 27.42, "load5": 39.26, "load15": 37.07},
+      "finalControllerInstruction": "Release serial NEW9 reservation; do not start nine now. Finish and commit static review at 73790745. Final corrected all33/root gate and fresh fixture qualification review follow a new pin.",
+      "reservationReleasedBeforeAnyLaunch": true,
+      "ownedTestProcessesCreated": 0,
+      "cleanup": "No owned test PID or process group existed; no signals or cleanup were needed. Controller was notified immediately that the reservation was released and no tests had started."
+    },
+    "revisionAuthorReportedResultsOnly": {
+      "red": {
+        "fixture": "026671e678e2969bfc690e812aedf0df66209b68:test/adabasic/dune",
+        "tests": 9,
+        "failureRecords": 79,
+        "failedMethods": 4,
+        "errors": 0,
+        "skipped": 0,
+        "exitCode": 1
+      },
+      "green": {"tests": 9, "passed": 9, "failures": 0, "errors": 0, "skipped": 0, "exitCode": 0},
+      "unchangedHistorical": {"tests": 24, "passed": 22, "failures": 2, "errors": 0, "skipped": 0, "exitCode": 1},
+      "wrapperExitCode": 1,
+      "wrapperCountMismatch": "Expected 78 RED failure records, observed 79. Adding one exact DA stanza to the incomplete fixture repairs its missing DA and creates the extra failing duplicate-test subcase. This wrapper failure remains recorded; it is not converted into an overall passing run.",
+      "redCountStaticExplanation": "One union failure plus one whole-capture completeness failure plus 76 protected-deletion subcase failures plus one exact-DA-addition subcase failure totals 79.",
+      "historicalFailuresStaticExplanation": "One historical test selects 78 stanzas and asserts 76. The other mutates the unprotected IA and DA dependency fields and expects the original 76-pin checker to reject them.",
+      "overallPassingGateEstablished": false,
+      "independentlyReproducedByReviewer": false
+    }
+  },
+  "commandsAndOutcomes": [
+    {
+      "command": "git rev-parse HEAD; git branch --show-current; git status --short",
+      "outcome": "Expected reviewed pin and isolated branch; initial worktree clean."
+    },
+    {
+      "command": "git diff --name-only --no-renames -z 678d6bbb2ff4495ca927bf784960ac5e96821786 <each-input>; git ls-tree -rz <each-input-or-reviewed-pin> -- <explicit delta paths>",
+      "outcome": "Independent metadata comparison: 198 captured and 385 controller paths; only test/adabasic/dune overlaps; all 197/384 non-overlap modes/blobs and 83 captured source identities match."
+    },
+    {
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/usr/bin:/bin python3 -B - (inline static AST, token, byte and Git identity analysis)",
+      "outcome": "Exit 0. Both whole fixtures match exact inputs; complete captured difference is IA+DA; merged bytes and 78-stanza Counter match the required union. No test imports or executions."
+    },
+    {
+      "command": "git apply --check lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+      "outcome": "Exit 0; no application or test execution."
+    },
+    {
+      "command": "git diff --check 026671e678e2969bfc690e812aedf0df66209b68 HEAD -- test/adabasic/dune test/adabasic/test_dune_registration_capture_merge.py lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third-DA-revise.json",
+      "outcome": "Exit 0; no whitespace diagnostics in the corrected source/guard/report scope."
+    }
+  ],
+  "pendingAcceptanceBoundary": [
+    "Apply only the user-approved historical selection proposal in the separate authorized fixture worktree and record its final exact pin.",
+    "Run the full 33 registration guards on that final fixture under the controller's load admission, serial scheduling and wall-clock bounds. No full33 green result is supplied by this review.",
+    "Obtain fresh independent review of the exact final fixture and its measured results. This static 73790745 verdict must not be relabeled as a review of a later pin.",
+    "Complete fresh compiler and affected source gates, including IA/DA/VA/RA, with bounded Dune -j 1 and sequential OUnit scheduling before source correctness claims.",
+    "Complete fresh installed/native product gates and matching source/bundle identities before native qualification. Prior wq/proof/devnet evidence does not transfer to changed source. Separate proof/live prerequisites and authorization remain in force."
+  ],
+  "boundaries": {
+    "writes": "This new review report only, plus its Git commit metadata.",
+    "sourceOrExistingTestsEdited": false,
+    "testsOrBuildsExecuted": false,
+    "sdkOrNetworkUsed": false,
+    "privateProfilesSeedsCapturesNativeStderrOrCacheContentsRead": false,
+    "originalWorktreeReadOrMutated": false,
+    "broadDossierSearch": false,
+    "proposalAppliedReconstructedOrExecuted": false,
+    "push": false,
+    "finalFixtureSourceNativeProductProofOrLiveQualification": false
+  }
+}

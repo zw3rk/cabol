@@ -1,0 +1,371 @@
+{
+  "format": "cabol-midnight-product-integration-analysis",
+  "version": 1,
+  "observedAtUtc": "2026-10-03T07:45:57.518133+00:00",
+  "task": "Read-only local integration preparation; no product/native/live acceptance verdict",
+  "requestedModel": "gpt-6-astra",
+  "requestedReasoning": "xhigh",
+  "analysisWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-integration-analysis-20261003",
+  "analysisBranch": "midnight/product-integration-analysis-20261003",
+  "scope": {
+    "allowedWrite": "lode/midnight-product-work-orders/H-integration-analysis-result.json",
+    "originalAndControllerWrites": false,
+    "buildsTestsNixSdkNetworkWalletProofServices": false,
+    "pushes": false,
+    "nestedAgents": false
+  },
+  "pins": {
+    "commonBase": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
+    "actualMergeBase": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
+    "taskProduct": "49c5b877acfca0def70b537ee900618cf6cf8b4d",
+    "taskProductTree": "d7cd12a18874d99bd077ec95edf5207c655fd166",
+    "taskTarget": "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+    "taskTargetTree": "46d41cfd9bea1c54f1c9dfd69bb03ed07129e1fd",
+    "targetBranch": "integration/corpus-idiomatic-translation-20260917",
+    "latestObservedProduct": "b1f4e75663daaea0adf791072e4dcdc1a35c58be",
+    "latestObservedTarget": "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+    "installedCompilerSource": "a918992b51b87c32fa3a3e2c89f49cdec30ffd56"
+  },
+  "committedComparison": {
+    "taskCounts": {
+      "targetChangedPaths": 55,
+      "productChangedPaths": 192,
+      "overlap": 0
+    },
+    "taskOverlappingPaths": [],
+    "targetCategories": {
+      "lode": 50,
+      "scripts": 3,
+      "src": 1,
+      "test": 1
+    },
+    "targetChangedPaths": [
+      "lode/GAPS.md",
+      "lode/critical-review/midnight-ledger-loop-demo-2026-10-03/CONTROLLER-VERIFY.md",
+      "lode/critical-review/midnight-ledger-loop-demo-2026-10-03/EVIDENCE.md",
+      "lode/critical-review/midnight-ledger-loop-demo-2026-10-03/REPORT.md",
+      "lode/critical-review/midnight-ledger-loop-demo-2026-10-03/WORK-ORDER.md",
+      "lode/critical-review/midnight-ledger-loop-demo-2026-10-03/status.json",
+      "lode/language-family/GAP-CLOSURE-2026-10-03.goal",
+      "lode/language-family/GAP-CLOSURE-STATUS.md",
+      "lode/language-family/gap-closure-2026-10-03/census-stage0.json",
+      "lode/language-family/gap-closure-2026-10-03/fixture-pins-stage0.txt",
+      "lode/language-family/gap-closure-2026-10-03/h3-census.txt",
+      "lode/language-family/gap-closure-2026-10-03/lane-merge.sh",
+      "lode/language-family/gap-closure-2026-10-03/lanes/README.md",
+      "lode/language-family/gap-closure-2026-10-03/sweep-stage0-baseline.jsonl",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/COMMON-LAWS.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-D-A.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-D-K.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-D-L.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-D-P.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-D-S.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-I-A.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-I-C.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-I-K.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-I-L.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-I-P.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-M-A.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-M-C.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-M-K.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-M-L.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-M-P.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-RA.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-RK.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-RL.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-RP.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-S-C.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-T-A.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-T-C.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-T-K.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-T-L.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-T-P.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-VA.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-VC.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-VK.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-VL.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/WO-VP.md",
+      "lode/language-family/gap-closure-2026-10-03/work-orders/gen-w2.py",
+      "lode/language-family/gap-closure-2026-10-03/workflows/w1-authoring.dwf.ts",
+      "lode/language-family/gap-closure-2026-10-03/workflows/w1-review.dwf.ts",
+      "lode/language-family/gap-closure-2026-10-03/workflows/w2-authoring.dwf.ts",
+      "lode/language-family/locked-surface-migration-2026-09-14/migration-ledger.json",
+      "scripts/test/family/convention_normalize.py",
+      "scripts/test/family/gap_census.py",
+      "scripts/test/family/route_sweep.py",
+      "src/validation/type_checker.ml",
+      "test/test_ox_d03_type_errors.ml"
+    ],
+    "targetPathListSha256": "587a38b517af49c32c1b3913337d645234fd9fdfacbd303c061b543fb78008d2",
+    "productPathListSha256": "53abca4c2bf25246e57f9d3f4047b132aff0306ce2d5cc30d641cc47df5a58d1",
+    "latestProductChangesSinceTaskPin": [
+      "M\tlode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+      "A\tlode/midnight-product-work-orders/H-pid-publication-result.json",
+      "A\tlode/midnight-product-work-orders/H-pid-publication.json",
+      "M\ttest/midnight_product/acceptance/test_driver_signals.py",
+      "A\ttest/midnight_product/acceptance/test_pid_publication.py"
+    ],
+    "latestCounts": {
+      "targetChangedPaths": 55,
+      "productChangedPaths": 195,
+      "overlap": 0
+    },
+    "taskMergeTree": {
+      "command": [
+        "git",
+        "merge-tree",
+        "--trivial-merge",
+        "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
+        "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+        "49c5b877acfca0def70b537ee900618cf6cf8b4d"
+      ],
+      "exitCode": 0,
+      "stdoutBytes": 4788163,
+      "stdoutSha256": "0b9471fc0f09d6c867af0b12aa4b364bbb0c6d31e43811b3bba95faef31399c1",
+      "stderr": "",
+      "conflictMarkerLines": [],
+      "changedInBothBlocks": 0,
+      "removedInBothBlocks": 0,
+      "scope": "Read-only legacy merge-tree, no index/worktree/ref/object write. Exit zero alone is not the conflict assertion; output classification and disjoint paths were checked. Full output is reproducible from the exact pins; 4.8 MB patch output is not duplicated into this report."
+    },
+    "latestMergeTree": {
+      "command": [
+        "git",
+        "merge-tree",
+        "--trivial-merge",
+        "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
+        "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+        "b1f4e75663daaea0adf791072e4dcdc1a35c58be"
+      ],
+      "exitCode": 0,
+      "stdoutBytes": 4847603,
+      "stdoutSha256": "b1327e3a9df7c2ca46cf0f9078a0626e19bece02f531e648ed1041de6710b483",
+      "stderr": "",
+      "conflictMarkerLines": [],
+      "changedInBothBlocks": 0,
+      "removedInBothBlocks": 0,
+      "scope": "Read-only legacy merge-tree, no index/worktree/ref/object write. Exit zero alone is not the conflict assertion; output classification and disjoint paths were checked. Full output is reproducible from the exact pins; 4.8 MB patch output is not duplicated into this report."
+    },
+    "conclusion": "No textual/path conflict observed at these exact committed pins. This is a mechanical integration finding, not semantic compatibility or release qualification."
+  },
+  "originalWorktreePreservation": {
+    "trackedDirty": [
+      {
+        "path": "src/midnight/compact_gen.ml",
+        "workingFileSha256": "4ee9bbd8f69e79fc274d8f01b8649c50253f9633190414c915c4aa74fefac1db",
+        "targetBlob": "46432b6eba874b78076e81630375cbf3718aeaf5",
+        "productBlob": "46432b6eba874b78076e81630375cbf3718aeaf5"
+      },
+      {
+        "path": "src/parser/parser.mly",
+        "workingFileSha256": "158b00a76347e7032452f4bc95f1018312ae99618a9751b2ac13a2c519d6aacf",
+        "targetBlob": "3c77ab3ef6f2e89e7931b5705053da2b24395867",
+        "productBlob": "3c77ab3ef6f2e89e7931b5705053da2b24395867"
+      },
+      {
+        "path": "test/reg_C07_lexer_columns.ml",
+        "workingFileSha256": "9dbe46d3282247d1738cb89d68d8a92c60e3a01bfa77d9019b984aac1890f298",
+        "targetBlob": "b4f8b8996a34d6e1f564ce5c11e376a87951fbc2",
+        "productBlob": "b4f8b8996a34d6e1f564ce5c11e376a87951fbc2"
+      },
+      {
+        "path": "test/test_ox_d03_type_errors.ml",
+        "workingFileSha256": "7db09fc807978c511396fbc452fbbd2b5228bac548dd71b96e5b7ebc52f59122",
+        "targetBlob": "c2c852dbdd38971b4850584d0529e39c5d47c9b6",
+        "productBlob": "6a1c95eede58e15b8e70657c654e3131f13d4ef7"
+      }
+    ],
+    "stagedDiffBytes": 0,
+    "unstagedDiffSha256": "fb9bb8f17441810e716f9e82e2180fd73efd90810feaa4228876458345ee56dd",
+    "untrackedFileCount": 300,
+    "untrackedPathListSha256": "d96fb590b67aa617da6f5006147bb8243afe44718fb246b603a485dca700e395",
+    "incomingVsTrackedDirtyOverlap": [],
+    "incomingVsUntrackedPathCollisions": [],
+    "observedConcurrentChanges": [
+      "Initial read saw parser.mly and reg_C07_lexer_columns.ml only.",
+      "At 07:40:08Z compact_gen.ml had also become dirty.",
+      "At 07:41Z test_ox_d03_type_errors.ml had also become dirty."
+    ],
+    "rule": "Do not stage, stash, restore, reset, switch, clean, copy into qualification source, or commit this unrelated work. Re-snapshot with the target writer before landing. Current committed target has only one changed compiler source file; dirty files are additional changes outside that commit.",
+    "qualificationWarning": "After a successful fast-forward, the original working tree will intentionally remain dirty. Test and install from the clean qualified candidate worktree, not the original working tree.",
+    "incomingAddedPathsAlreadyPresentIncludingIgnored": [],
+    "incomingParentFileOrSymlinkCollisions": []
+  },
+  "sourceQualification": {
+    "installedRecord": "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json:finalCompilerBuild / finalRuntimeBuild",
+    "installedCompilerOutput": "/nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "installedRuntimeOutput": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "compilerSourceDiffInstalledToTaskProduct": [],
+    "runtimeAndToolsDiffInstalledToTaskProduct": [],
+    "compilerSourceDeltaFromTarget": [
+      "M\tsrc/validation/type_checker.ml"
+    ],
+    "runtimeAndToolsDeltaFromTarget": [],
+    "typeCheckerBlobs": {
+      "product": "7e05eb33eaa94363c7d7a26aee6c498d9823a144",
+      "target": "e5db5ad5b242298188181185b9962452ab84368f"
+    },
+    "findings": [
+      {
+        "id": "INTEGRATION-SOURCE-01",
+        "evidence": [
+          "nix/cabol.nix:7-9 includes all src in compiler source",
+          "src/dune:28-47 links cabol.parser, cabol.validation and cabol.midnight into cabol",
+          "src/midnight_product_commands.ml:70-81 parses source and invokes Type_checker.check_program",
+          "src/cabol.ml:10-15 invokes the same checker"
+        ],
+        "finding": "Target changes MAP-OF destination classification to its declared value type: INTEGER -> Numeric, DATA -> RawData, BYTESTRING -> Alphanumeric, preserving explicit usage precedence. The 55 target paths are 50 documentation/work-order paths, three family harness scripts, one production compiler file, and one test file. They are not 55 unrelated code files. The compiler delta affects the product source-check/compile boundary and must be qualified."
+      },
+      {
+        "id": "INTEGRATION-SOURCE-02",
+        "evidence": [
+          "Original dirty src/parser/parser.mly adds PARSE-038 for OCCURS on ZK storage shorthand.",
+          "Original dirty src/midnight/compact_gen.ml adds a fail-closed check for referenced working-storage OCCURS tables.",
+          "Both files belong to nix/cabol.nix source fileset."
+        ],
+        "finding": "These uncommitted edits also change compiler behavior. Preserve them, but exclude them from the captured committed candidate. If their owner commits them before landing, they become new target input and require refreshed merge/qualification analysis."
+      },
+      {
+        "id": "INTEGRATION-SOURCE-03",
+        "evidence": [
+          "nix/midnight-runtime.nix:5-10 selects package.json/package-lock.json for native dependency source",
+          "nix/midnight-runtime.nix:59 selects runtime/midnight for runner source",
+          "nix/midnight-tools.nix:17 selects frozen protocol fixture",
+          "Git comparisons recorded above have no target delta in these inputs or flake/lock."
+        ],
+        "finding": "The captured target does not alter runtime/native dependency/tool source inputs. Existing component evidence may remain scoped to identical inputs. This analysis did not evaluate derivations or rebuild anything; it does not assert a new installed output or live result."
+      },
+      {
+        "id": "INTEGRATION-EVIDENCE-01",
+        "evidence": [
+          "scripts/test/midnight_product_acceptance.py:457-472 compares installedCliSha256, installedCli, sources and pins for every prerequisite, then checks age."
+        ],
+        "finding": "Retain all actual installed/offline/replay/live reports under their recorded compiler identity. A candidate installed compiler with a different path or digest cannot consume the old prerequisite chain unchanged. Run a fresh offline -> replay -> devnet -> preprod chain for that candidate when the controller schedules it; never rewrite old reports to the new identity or weaken admission."
+      }
+    ],
+    "limits": "No requalification was performed. Source/input identity comparisons do not prove unchanged generated artifacts, native execution, or chain outcomes. Current live work remains evidence for its own recorded installed product; this read-only task did not interrupt it."
+  },
+  "documentationRisk": {
+    "evidence": "Target lode/GAPS.md:1-33 still says every integer-valued map write is rejected and labels the pincer OPEN; the same target commit contains the changed type classifier.",
+    "action": "Preserve the target dossier verbatim. Ask the target campaign owner/controller to reconcile its current-status wording only after its own verified checks. Do not infer that companion duplicate-output-wire, DATA-map or OCCURS findings are closed by the type classifier change."
+  },
+  "integrationRecipe": [
+    {
+      "step": 1,
+      "name": "Pin the final inputs",
+      "action": "Finish pending product remediation/reviews, current gates, final recipe and 109-item audit. Coordinate a short landing window with the other target campaign. Record exact final PRODUCT_PIN and TARGET_PIN, clean product status, original staged/unstaged diff plus untracked inventory. Pin commits, never rely on a moving branch name during the merge. Do not freeze or signal unrelated processes."
+    },
+    {
+      "step": 2,
+      "name": "Refresh the read-only analysis",
+      "commands": [
+        "git merge-base \"$TARGET_PIN\" \"$PRODUCT_PIN\"",
+        "git diff --name-status \"$BASE_PIN\" \"$TARGET_PIN\"",
+        "git diff --name-status \"$BASE_PIN\" \"$PRODUCT_PIN\"",
+        "git merge-tree --trivial-merge \"$BASE_PIN\" \"$TARGET_PIN\" \"$PRODUCT_PIN\""
+      ],
+      "action": "Recompute BASE_PIN rather than reuse this report blindly. Inspect all conflict classifications; check file/directory-prefix collisions against dirty tracked paths, staged paths and untracked/ignored paths. A future conflict requires bounded owner work and review, not ours/theirs selection."
+    },
+    {
+      "step": 3,
+      "name": "Create a clean candidate from the target",
+      "commands": [
+        "git -C /Users/angerman/Projects/zw3rk/cabol worktree add -b midnight/product-integration-20261003 \"$CANDIDATE_WORKTREE\" \"$TARGET_PIN\"",
+        "git -C \"$CANDIDATE_WORKTREE\" -c merge.autostash=false merge --no-ff --no-edit \"$PRODUCT_PIN\""
+      ],
+      "action": "Use a new unused task-qualified branch/path. This future command is a controller action, not performed here. Keep both histories. Do not include original dirty work. If later product commits are needed, merge their exact reviewed commits in the candidate and refresh qualification."
+    },
+    {
+      "step": 4,
+      "name": "Check the candidate tree",
+      "commands": [
+        "git -C \"$CANDIDATE_WORKTREE\" status --porcelain=v1",
+        "git -C \"$CANDIDATE_WORKTREE\" diff --check \"$TARGET_PIN\" HEAD",
+        "git -C \"$CANDIDATE_WORKTREE\" merge-base --is-ancestor \"$TARGET_PIN\" HEAD",
+        "git -C \"$CANDIDATE_WORKTREE\" merge-base --is-ancestor \"$PRODUCT_PIN\" HEAD"
+      ],
+      "action": "Require a clean candidate and expected parents. For these disjoint captured inputs, every incoming changed path must equal PRODUCT_PIN and every other path must equal TARGET_PIN, including modes and deletions. Compare full ls-tree maps to catch an unintended edit; do not accept merely a matching file count. Record final candidate commit/tree and run the checks below from that tree."
+    },
+    {
+      "step": 5,
+      "name": "Qualify combined compiler and final evidence",
+      "action": "Run bounded serial checks under controller resource scheduling, rebuild the installed compiler from the clean candidate, and bind final evidence to its actual installed identity. Preserve successful unchanged native/runtime component evidence under its exact source/derivation identity; evaluate before deciding whether those components require any build. Finish fresh independent integration review and exact 109-item audit without changing protected tests or acceptance policy."
+    },
+    {
+      "step": 6,
+      "name": "Land only if target is unchanged",
+      "commands": [
+        "git -C /Users/angerman/Projects/zw3rk/cabol rev-parse HEAD",
+        "git -C /Users/angerman/Projects/zw3rk/cabol symbolic-ref --short HEAD",
+        "git -C /Users/angerman/Projects/zw3rk/cabol -c merge.autostash=false merge --ff-only \"$QUALIFIED_CANDIDATE_PIN\""
+      ],
+      "preconditions": [
+        "HEAD must still equal TARGET_PIN and branch must still be integration/corpus-idiomatic-translation-20260917.",
+        "Other target writer has agreed to the landing window; staged/unstaged/untracked state has been freshly captured.",
+        "Candidate-to-target incoming paths have no collision with dirty/staged/untracked/ignored files or directory prefixes.",
+        "Candidate is the exact reviewed/qualified commit, or later changes have explicit scoped qualification."
+      ],
+      "action": "This is a future local fast-forward action, not performed here. Git can preserve unrelated tracked edits while updating disjoint paths. Do not use --autostash, reset, stash, checkout, clean, or update-ref to bypass a refusal. If target advanced, stop this landing attempt and create/requalify a new candidate from the new target. Never rewind or force-update the moving target."
+    },
+    {
+      "step": 7,
+      "name": "Verify preservation and hand off",
+      "action": "Confirm original HEAD equals the qualified candidate, no extra staged changes appeared, original dirty tracked bytes/diffs and untracked/ignored inventory are preserved, and both source histories remain ancestors. Preserve concurrent owner changes instead of overwriting a snapshot. Continue qualification from the clean candidate, since the original remains dirty. Record local integration commit and exact check outcomes. Do not push."
+    }
+  ],
+  "necessaryChecksNotRun": [
+    {
+      "scope": "Changed type-classification boundary",
+      "commands": [
+        "timeout --kill-after=30s 1200 dune build -j 1 src/cabol.exe test/test_ox_d03_type_errors.exe",
+        "env CABOL_OX_D03_CLI=\"$CANDIDATE_WORKTREE/_build/default/src/cabol.exe\" timeout --kill-after=30s 1200 \"$CANDIDATE_WORKTREE/_build/default/test/test_ox_d03_type_errors.exe\" -runner sequential"
+      ],
+      "reason": "Execute in the existing/reloaded Nix environment under controller scheduling. This is the bounded -j1 equivalent of the focused first two make test-ox-d03 steps; its Make recipe currently omits a Dune job cap. Existing paired map cases and the prior fail-closed controls must pass unchanged. Smallest next useful source check."
+    },
+    {
+      "scope": "Product plus legacy compatibility on combined source",
+      "commands": [
+        "nix develop -c make test-midnight-product-unit",
+        "nix develop -c make test-midnight-product-compatibility",
+        "nix develop -c make test-midnight-cli-tokens",
+        "nix develop -c make test-midnight-unlowered-guard",
+        "nix develop -c make test-property-midnight"
+      ],
+      "reason": "Use existing target timeouts and controller outer bounds where required, -j1 and sequential OUnit. The compatibility target runs selected managed/replay/serializer cases plus actual Cardano integration and asserted LSP suites. Record actual passes/skips, not only exit zero."
+    },
+    {
+      "scope": "Final installed compiler and fresh accepted prerequisite chain",
+      "commands": [
+        "nix develop -c make build-midnight-product",
+        "nix develop -c make verify-midnight-product",
+        "nix develop -c make test-midnight-product-replay",
+        "nix develop -c make test-midnight-product-devnet",
+        "nix develop -c make test-midnight-product-preprod"
+      ],
+      "reason": "Future controller-owned work only, using its authorized profiles, state paths and live scope. Fresh exact compiler/source/profile-bound evidence is required when identity changes. Keep private values outside repository/logs. Native build/timeouts and live services are deliberately not touched by this analysis."
+    },
+    {
+      "scope": "If parser/Compact dirty fixes later enter target",
+      "commands": [
+        "timeout --kill-after=30s 1200 dune build -j 1 test/reg_C07_lexer_columns.exe",
+        "timeout --kill-after=30s 1200 \"$CANDIDATE_WORKTREE/_build/default/test/reg_C07_lexer_columns.exe\" -runner sequential"
+      ],
+      "reason": "Conditional only. Re-audit all added source deltas and run their owner-provided paired tests plus affected product/legacy gates. The captured candidate does not include these uncommitted fixes."
+    },
+    {
+      "scope": "Final integrated review and documentation",
+      "commands": [],
+      "reason": "Fresh independent reviewer, final G recipe/QA and exact all-109 audit are still controller work. This report is integration preparation and gives no acceptance verdict."
+    }
+  ],
+  "validationPerformed": [
+    "Exact commit, merge-base and changed-path comparisons.",
+    "Two read-only merge-tree analyses with digest/count/conflict classification evidence.",
+    "Compiler call-site and Nix fileset tracing.",
+    "Installed-source and runtime/tool input identity comparisons.",
+    "Original worktree dirty/untracked collision snapshot; no original/controller mutation.",
+    "Acceptance prerequisite identity/age code inspection.",
+    "Checked physical paths for every incoming addition and every parent prefix, including paths omitted by untracked ignore rules; no collisions at the recorded snapshot."
+  ],
+  "overallResult": "Mechanically conflict-free at recorded pins; merged-source qualification remains required. Original dirty work can remain untouched through a clean candidate merge and guarded local fast-forward, provided all fresh landing preconditions still hold."
+}

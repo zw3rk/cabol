@@ -1,0 +1,340 @@
+{
+  "format": "cabol-independent-lane-review",
+  "version": 1,
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "independent": true,
+    "author": false
+  },
+  "reviewedSnapshot": "76d196f60f3e910f9484d89f746b230df3af9fdb",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "scope": {
+    "D": {
+      "authorCommits": [
+        "ed4362828",
+        "11748673e"
+      ],
+      "controllerCommits": [
+        "9f49e9aa70abe65d5aac006f4574ac5390090aa7",
+        "76d196f60f3e910f9484d89f746b230df3af9fdb"
+      ],
+      "files": [
+        "runtime/midnight/config.mjs",
+        "runtime/midnight/wallet.mjs",
+        "runtime/midnight/witnesses.mjs",
+        "runtime/midnight/private-state.mjs",
+        "runtime/midnight/transactions.mjs",
+        "runtime/midnight/journal.mjs",
+        "runtime/midnight/registry.mjs",
+        "test/midnight_product/runtime/"
+      ]
+    },
+    "C": {
+      "authorCommit": "7fc9d8bee",
+      "controllerCommit": "b6a4cf3ac051b6e02977843ed722cd2be7486824",
+      "reviewScope": "C-01 integer-width fix from REVIEW-A-C-1.json"
+    },
+    "excluded": [
+      "Dirty controller backend.ml/backend.mli and CLI emitter tests",
+      "Other lanes' package validator, deployment/call orchestration and installed runner",
+      "Live chain, credentials, actual wallet seeds, key generation and proof generation"
+    ]
+  },
+  "laneVerdicts": {
+    "D": {
+      "verdict": "REVISE",
+      "blockers": [
+        {
+          "id": "D-01",
+          "priority": "P2",
+          "title": "Persist the identifier that the wallet actually acknowledges",
+          "primaryReference": "runtime/midnight/transactions.mjs:273",
+          "supportingReferences": [
+            "runtime/midnight/transactions.mjs:121",
+            "runtime/midnight/transactions.mjs:138",
+            "SDK @midnight-ntwrk/wallet-sdk-facade/dist/index.js:193",
+            "SDK @midnight-ntwrk/ledger-v8/ledger-v8.d.ts:2406"
+          ],
+          "finding": "sdkTransactionSteps.sign records identifiers()[0]. The installed facade 3.0.0 submitTransaction returns identifiers().at(-1). Finalization can merge a balancing transaction into the base transaction, so more than one valid identifier is supported. runTransaction compares the acknowledgement with the single saved first identifier and immediately changes a successfully submitted multi-identifier operation to unknown, without watching it.",
+          "reproduction": "R1 uses the actual installed WalletFacade.prototype.submitTransaction with local submission-service doubles. A one-identifier transaction records and acknowledges the same ID. A two-identifier transaction sends once, records a...a, and acknowledges b...b. The mismatch is reproducible without a network.",
+          "impact": "Valid merged deployments/calls can require manual resume despite a successful acknowledgement. Durable reservations remain held until that resume.",
+          "requiredChange": "Use the SDK's acknowledged identifier convention before send, or persist and validate the complete identifier set without permitting an unrelated acknowledgement to replace the transaction identity.",
+          "requiredTests": [
+            "Negative: an acknowledgement outside the signed transaction's identifiers preserves unknown/reservations and never commits state.",
+            "Positive: a transaction with two distinct identifiers, submitted through the actual facade method, reaches watch/reconcile normally.",
+            "Positive: retain the one-identifier case."
+          ]
+        },
+        {
+          "id": "D-02",
+          "priority": "P2",
+          "title": "Carry proof credentials through the wallet's balancing prover",
+          "primaryReference": "runtime/midnight/wallet.mjs:79",
+          "supportingReferences": [
+            "runtime/midnight/wallet.mjs:66",
+            "runtime/midnight/wallet.mjs:71",
+            "runtime/midnight/wallet.mjs:160",
+            "runtime/midnight/wallet.mjs:301",
+            "SDK @midnight-ntwrk/wallet-sdk-facade/dist/index.js:83",
+            "SDK @midnight-ntwrk/wallet-sdk-facade/dist/index.js:298",
+            "SDK @midnight-ntwrk/wallet-sdk-capabilities/dist/proving/provingService.js:40",
+            "SDK @midnight-ntwrk/wallet-sdk-prover-client/dist/effect/HttpProverClient.js:44"
+          ],
+          "finding": "The adapter accepts proofServer header credentials and resolves proofServer query credentials, but passes only provingServerUrl to WalletFacade.init and supplies no authenticated provingService. The facade's default balancing/finalization prover has no header configuration. Its HttpProverClient constructs new URL('/prove', baseUrl), which also drops a configured query token and any base path. In contrast, the contract proof provider receives headers and preserves the base URL query/path. One logical transaction therefore uses two incompatible proof transports.",
+          "reproduction": "R2 calls the actual installed HttpProverClient against a loopback HTTP fixture using only synthetic credentials. Both calls succeed as HTTP calls, but the server sees /prove and no Authorization. For a base URL ending /prefix?access_token=TEST_ONLY_TOKEN, both /prefix and access_token are missing. Production wallet construction passes even less information than the test's ignored headers field.",
+          "impact": "Authenticated proof services that work for contract proving fail when the wallet proves balancing/DUST transactions. A path-prefixed proof endpoint likewise points the wallet at the wrong route.",
+          "requiredChange": "Supply an official SDK proving-service adapter that preserves the configured endpoint and credential references for wallet proofs as well as contract proofs. If a transport cannot be supported, reject that profile before wallet startup instead of accepting and dropping its credentials.",
+          "requiredTests": [
+            "Negative: an authenticated loopback proof fixture rejects an absent token; exercise a balancing/finalization proof through the real wallet proving path.",
+            "Positive: header and query credential configurations reach the expected endpoint with the synthetic token; confirm no token appears in output/errors.",
+            "Positive: unauthenticated root-path proof service remains supported."
+          ]
+        },
+        {
+          "id": "D-03",
+          "priority": "P2",
+          "title": "Bind persisted lock ownership to a process incarnation",
+          "primaryReference": "runtime/midnight/journal.mjs:42",
+          "supportingReferences": [
+            "runtime/midnight/journal.mjs:55",
+            "runtime/midnight/journal.mjs:63",
+            "runtime/midnight/journal.mjs:72",
+            "runtime/midnight/journal.mjs:88"
+          ],
+          "finding": "Lock records contain only pid and ticket. Recovery regards any currently existing process with that PID as the original owner. After PID reuse, or a restart that reuses a recorded PID, an orphan ticket can be treated as live indefinitely. The deadline rejects each new acquisition, but does not make the orphan reclaimable. A ticket left in the choosing state (ticket 0) has the same issue.",
+          "reproduction": "R3 models the exact persisted state of PID reuse: a stale ticket with the current live PID causes RESERVED; a stale ticket with a nonexistent PID is reclaimed; an empty lock directory acquires normally. This is a synthetic process-incarnation model, not a claim that the kernel was forced to reuse a PID during review.",
+          "impact": "An unrelated long-lived process can prevent every operation using the state directory after a crash/restart, even when no transaction owner is running. The existing SIGKILL test covers a dead, unreused PID only.",
+          "requiredChange": "Use an OS-backed lock with appropriate process/crash semantics, or include and verify an OS process-start/boot identity. Do not solve this by stealing a genuinely live lock after a wall-clock age.",
+          "requiredTests": [
+            "Negative: stale record with a matching PID but different process-start or boot identity is reclaimed.",
+            "Positive: an active owner with matching identity remains exclusive and is never stolen.",
+            "Retain dead-owner cleanup and real cross-process contention controls."
+          ]
+        },
+        {
+          "id": "D-04",
+          "priority": "P2",
+          "title": "Keep the transaction TTL separate from the wallet-sync deadline",
+          "primaryReference": "runtime/midnight/wallet.mjs:201",
+          "supportingReferences": [
+            "runtime/midnight/wallet.mjs:191",
+            "runtime/midnight/wallet.mjs:148",
+            "runtime/midnight/wallet.mjs:155"
+          ],
+          "finding": "createWalletContext computes walletDeadline as the minimum of the overall request deadline and walletSyncSeconds, then passes that value as buildSdkWallet's only deadlineEpochMs. buildSdkWallet uses it both to bound sync and as the balanceUnboundTransaction TTL. Once sync completes, a slower proof is still allowed under the transaction request deadline, but balancing can receive an already expired TTL derived from the earlier sync budget.",
+          "reproduction": "R4 exercises the production buildSdkWallet path with injected SDK surfaces. With walletSyncSeconds=1 and an overall deadline 60 seconds away, the captured TTL is 58,998 ms earlier than the transaction deadline. With walletSyncSeconds=120, the TTL equals the request deadline.",
+          "impact": "A short configured sync timeout can make an otherwise timely deploy/call expire during preparation/proving. The default 1200-second sync and 1800-second transaction settings also leave a 600-second discrepancy.",
+          "requiredChange": "Pass separate walletSyncDeadlineEpochMs and transactionDeadlineEpochMs values. Bound construction/sync with the former and transaction TTL with the latter.",
+          "requiredTests": [
+            "Negative: successful quick sync followed by proving longer than walletSyncSeconds must not produce an expired transaction while the transaction budget remains.",
+            "Positive: syncing beyond walletSyncSeconds still closes the wallet and returns the sanitized timeout.",
+            "Positive: transaction TTL never exceeds the overall request deadline."
+          ]
+        }
+      ],
+      "acceptedAspects": [
+        "Journal publication and reservations are one atomic JSON replacement with file/directory sync. Private recovery and signed transaction bytes are stored before the submitting boundary; ambiguous send/watch failures retain reservations.",
+        "SDK encrypted storage is namespaced by network/account, then contract/private-state ID. The account authentication sentinel prevents a wrong password from writing to a previously missing contract scope.",
+        "The encrypted state envelope atomically stores revision, recovery, and operation commit markers. CAS refuses stale application; repeated commit returns its previous revision without overwriting newer state.",
+        "The focused suite passed real SDK encrypted reopen, wrong-password access/new-contract write refusal, account isolation, sentinel ciphertext checks, private CAS, failed witness mutation isolation, partial outcome barriers and redaction.",
+        "An additional real-SDK SIGKILL probe killed the author process after encrypted CAS but before public committedRevision. Resume repaired the journal at revision 1 without reapplying state; bigint, private bytes and serialized transaction bytes survived; no watch callback was invoked.",
+        "An additional four-process contention probe produced exactly one accepted operation and three RESERVED responses.",
+        "Witness adapters validate exact configured names, argument and result scalar types, synchronous tuples and rejected Promises, clone mutable private state, and return fixed diagnostics without supplied values.",
+        "Restricted tokenKindsToBalance configurations require explicit requiredTokenKinds and reject a missing required kind before seed access. Public reads create only the indexer/WebSocket adapters.",
+        "Registry/cache code uses the OCaml descriptor as authority and checks byte digests/size/path containment without importing executor code. Tested tampering and escaping paths fail.",
+        "Production code contains real SDK imports/adapters; the runtime is not only a collection of injected mocks. Full installed closure and live chain acceptance remain outside this verdict."
+      ],
+      "observations": [
+        {
+          "id": "D-05",
+          "priority": "P3",
+          "title": "Validate serializer.format with the other profile pins",
+          "reference": "runtime/midnight/config.mjs:82",
+          "finding": "validateProfile checks serializer kind/major/minor and irMinor=0, but ignores serializer.format. The canonical ir-source-v2 value, an incorrect value, and a missing value were all accepted. The frozen fixture and Lane A resolver require ir-source-v2.",
+          "recommendedChange": "Check serializer.format === 'ir-source-v2' and retain positive/negative profile controls. This is a profile-validation gap; no incorrect serializer execution was observed."
+        }
+      ]
+    },
+    "C": {
+      "verdict": "ACCEPT",
+      "blockers": [],
+      "assessment": [
+        "C-01 is fixed at values.mjs:29: both compact and declarative unsigned integer widths must be positive byte multiples through 64.",
+        "The ABI regression rejects Uint<7> and accepts Uint<8>. Compact and declarative value tests reject the 7-bit form, preserve 8-bit 0/255 round trips, and reject 256.",
+        "The existing Uint64 extrema, field ranges, exact-byte and lossless scalar controls still pass. No compiler or test expectation was weakened."
+      ],
+      "references": [
+        "runtime/midnight/values.mjs:29",
+        "test/midnight_product/abi/abi.test.mjs:41",
+        "test/midnight_product/abi/values.test.mjs:75"
+      ]
+    }
+  },
+  "integrationGates": [
+    {
+      "id": "H-01",
+      "owner": "Lane H installed one-shot runner",
+      "severity": "release blocker until verified",
+      "references": [
+        "runtime/midnight/transactions.mjs:278",
+        "runtime/midnight/config.mjs:196",
+        "SDK @midnight-ntwrk/midnight-js-indexer-public-data-provider/dist/index.mjs:836"
+      ],
+      "finding": "The actual indexer watch ignores the operation AbortSignal and keeps its Apollo polling subscription after withDeadline returns PENDING. R5 observed one request before a 300 ms deadline, then two additional requests in 2.3 seconds. The pinned provider has no exposed abort/close method.",
+      "disposition": "Controller clarified during review that product use is a one-shot runner bounded by Lane A run_capture. This is retained as an integration gate, not a demand for an unsupported SDK cancellation method in Lane D.",
+      "requiredCheck": "With the real installed indexer adapter and loopback pending fixture, flush exactly one sanitized pending JSON result, then terminate/reap the owned runner and stop further requests. Verify normal completion and deadline/signal paths; preserve the operation/reservation and do not turn timeout into confirmed chain failure."
+    },
+    {
+      "id": "H-02",
+      "owner": "Lane H SDK closure/loader",
+      "severity": "release blocker until verified",
+      "finding": "The prepared dependency tree has top-level compact-runtime 0.16.0, compact-js 2.5.0, midnight-js 4.0.4 and facade 3.0.0, but compact-js resolves a separate nested compact-runtime 0.15.0. Profile string validation alone does not enforce the coherent singleton runtime required by the frozen protocol.",
+      "requiredCheck": "Verify the installed loader resolves one pinned runtime module instance for generated executors and all SDK consumers, from outside the checkout without spike links. The prepared tree used for this review is SDK API evidence, not proof of installed closure acceptance."
+    }
+  ],
+  "checks": [
+    {
+      "command": "env -i PATH=\"$PATH\" CABOL_TEST_SDK_ROOT=/Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules node --test test/midnight_product/runtime/*.test.mjs test/midnight_product/abi/abi.test.mjs test/midnight_product/abi/values.test.mjs",
+      "runtime": "Node v24.21.0",
+      "result": "PASS: 46 tests, 0 failures, 0 skips; 60547.596959 ms"
+    },
+    {
+      "command": "R1, reproduced below",
+      "result": "CONFIRMED D-01: single ID equal=true; two IDs equal=false; both use actual facade method and send once"
+    },
+    {
+      "command": "R2, reproduced below",
+      "result": "CONFIRMED D-02: loopback actual wallet prover request loses base query/path and Authorization; unauthenticated requests return one response byte"
+    },
+    {
+      "command": "R3, reproduced below",
+      "result": "CONFIRMED D-03 modeled restart state: reused-pid=RESERVED; dead-pid=42; no-stale-ticket=42"
+    },
+    {
+      "command": "R4, reproduced below",
+      "result": "CONFIRMED D-04: 1-second sync budget shortens transaction TTL by 58998 ms; 120-second sync control shortens it by 0 ms"
+    },
+    {
+      "command": "R5, reproduced below",
+      "result": "CONFIRMED H-01: PENDING at deadline; 2 additional polling requests within 2.3 seconds"
+    },
+    {
+      "command": "R6, reproduced below",
+      "result": "PASS actual SDK SIGKILL boundary: journal confirmed-success without committedRevision; encrypted revision 1; repeated resume reconciled revision 1; bigint and both byte arrays preserved; watchCalls=0"
+    },
+    {
+      "command": "R7, reproduced below",
+      "result": "PASS: four separate Node processes, one accepted and three RESERVED, all exited 0"
+    },
+    {
+      "command": "R8, reproduced below",
+      "result": "CONFIRMED D-05: serializer formats ir-source-v2, not-ir-source-v2 and undefined all accepted"
+    },
+    {
+      "command": "createRequire resolution and package.json reads under prepared SDK root",
+      "result": "Node v24.21.0; top-level compact-runtime 0.16.0, compact-js 2.5.0, contracts/private-state/indexer 4.0.4, wallet facade 3.0.0; compact-js resolves nested compact-runtime 0.15.0"
+    },
+    {
+      "command": "git diff 76d196f60 -- runtime/midnight test/midnight_product/runtime test/midnight_product/abi",
+      "result": "Empty at review completion; reviewed runtime/test files still match the snapshot"
+    }
+  ],
+  "limits": [
+    "No mainnet/devnet/preprod connection, wallet seed file, real credential, chain submission, key generation, Dune or Nix build was used.",
+    "Existing eight SIGKILL cases manually construct phases using a test-only plaintext provider. They validate recovery from those fixtures, not eight actual interrupted SDK execution paths. R6 adds one actual encrypted-SDK CAS interruption boundary.",
+    "The PID reuse test injects an observationally identical stale record; actual kernel PID reuse and machine reboot were not forced.",
+    "Durability checks cover process SIGKILL, atomic file replacement and SDK close/reopen. Power-loss/filesystem durability of the upstream LevelDB implementation was not tested.",
+    "SDK adapter behavior was checked against the prepared dependency versions on this host. Installed closure, coherent runtime loader, actual proof service, wallet sync and live finalized outcomes require later integration gates.",
+    "Bundle checks here are bound-byte/path checks, not semantic package validation; that authority remains Lane B.",
+    "No performance claims are made from test timing."
+  ],
+  "reviewSafety": {
+    "repositorySourceEdits": false,
+    "repositoryTestEdits": false,
+    "authorizedWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-D-C2-1.json",
+    "temporaryTestDirectories": true,
+    "temporarySyntheticPasswordsAndTokens": true,
+    "loopbackHttpFixtures": true,
+    "additionalAgents": false,
+    "providerDispatches": false,
+    "realCredentials": false,
+    "realSeeds": false,
+    "duneBuilds": false,
+    "nixBuilds": false,
+    "keyGeneration": false,
+    "transactionSubmission": false
+  },
+  "reproductionEnvironment": {
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "invocation": "env -i PATH=\"$PATH\" node --input-type=module",
+    "sdkRoot": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules",
+    "instruction": "For source-string reproductions, pass the string on stdin to the stated invocation. R6/R7 give executed child-probe procedures and exact observed output. All payloads and credentials are synthetic; only R2/R5 use loopback HTTP. Child probes had kill timers."
+  },
+  "reproductions": {
+    "R1": "import { WalletFacade } from '/Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/@midnight-ntwrk/wallet-sdk-facade/dist/index.js';\nimport { sdkTransactionSteps } from './runtime/midnight/transactions.mjs';\nconst first='a'.repeat(64), last='b'.repeat(64);\nfor (const identifiers of [[first],[first,last]]) {\n  let sends=0;\n  const transaction={identifiers:()=>identifiers,serialize:()=>new Uint8Array([1])};\n  const facadeReceiver={pendingTransactionsService:{addPendingTransaction:async()=>{}},submissionService:{submitTransaction:async()=>{sends++;}}};\n  const steps=sdkTransactionSteps({providers:{},walletContext:{sign:async()=>transaction,submit:async({transaction:tx})=>WalletFacade.prototype.submitTransaction.call(facadeReceiver,tx)}});\n  const signed=await steps.sign({});\n  const acknowledged=await steps.submit(transaction);\n  console.log(JSON.stringify({identifiers:identifiers.length,sends,stored:signed.txId,acknowledged,equal:acknowledged===signed.txId}));\n}",
+    "R2": "import { create } from '/Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/@midnight-ntwrk/wallet-sdk-prover-client/dist/effect/HttpProverClient.js';\nimport { Effect } from '/Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/effect/dist/esm/index.js';\nimport { createServer } from 'node:http';\nimport { once } from 'node:events';\nconst requests=[];\nconst server=createServer((req,res)=>{requests.push({url:req.url,authorization:req.headers.authorization??null});req.resume();res.writeHead(200);res.end(new Uint8Array([1]));});\nserver.listen(0,'127.0.0.1');await once(server,'listening');\ntry {\n  for(const suffix of ['', '/prefix?access_token=TEST_ONLY_TOKEN']) {\n    const client=await Effect.runPromise(create({url:`http://127.0.0.1:${server.address().port}${suffix}`,headers:{Authorization:'TEST_ONLY_HEADER'}}));\n    const result=await Effect.runPromise(client.request('/prove',new Uint8Array([1]),'test'));\n    console.log(JSON.stringify({configuredSuffix:suffix,responseBytes:result.length,observed:requests.at(-1)}));\n  }\n} finally {server.closeAllConnections();server.close();}",
+    "R3": "import { mkdtemp,mkdir,writeFile,rm } from 'node:fs/promises';\nimport { tmpdir } from 'node:os';\nimport { join } from 'node:path';\nimport { withStateLock } from './runtime/midnight/journal.mjs';\nconst dir=await mkdtemp(join(tmpdir(),'cabol-review-lock-'));const locks=join(dir,'operations','.locks');await mkdir(locks,{recursive:true});\nfor(const [name,pid] of [['reused-pid',process.pid],['dead-pid',2147483647]]) {\n  const record=join(locks,`${name}.json`);await writeFile(record,JSON.stringify({pid,ticket:1}));\n  try {const result=await withStateLock({stateDirectory:dir,deadlineEpochMs:Date.now()+200,action:async()=>42});console.log(JSON.stringify({case:name,result}));} catch(e){console.log(JSON.stringify({case:name,result:e.code}));}\n  await rm(record,{force:true});\n}\nconsole.log(JSON.stringify({case:'no-stale-ticket',result:await withStateLock({stateDirectory:dir,action:async()=>42})}));\nawait rm(dir,{recursive:true,force:true});",
+    "R4": "import {readFile} from 'node:fs/promises';import {createWalletContext} from './runtime/midnight/wallet.mjs';\nconst base=JSON.parse(await readFile('test/midnight_product/fixtures/protocol-v1.json','utf8')).profile;\nfor(const walletSyncSeconds of [1,120]) {\n let ttl;const deadlineEpochMs=Date.now()+60000;\n const wallet={start:async()=>{},stop:async()=>{},state:()=>({pipe:()=>({})}),balanceUnboundTransaction:async(_tx,_keys,opts)=>{ttl=opts.ttl.getTime();},signRecipe:async()=>{},finalizeRecipe:async()=>{},submitTransaction:async()=>{}};\n const modules={\n '@midnight-ntwrk/ledger-v8':{LedgerParameters:{initialParameters:()=>({dust:{}})},ZswapSecretKeys:{fromSeed:()=>({coinPublicKey:'a'.repeat(64),encryptionPublicKey:'b'.repeat(64)})},DustSecretKey:{fromSeed:()=>({})}},\n '@midnight-ntwrk/wallet-sdk-facade':{WalletFacade:{init:async()=>wallet}},\n '@midnight-ntwrk/wallet-sdk-shielded':{},'@midnight-ntwrk/wallet-sdk-dust-wallet':{},\n '@midnight-ntwrk/wallet-sdk-unshielded-wallet':{InMemoryTransactionHistoryStorage:class{},createKeystore:()=>({})},\n '@midnight-ntwrk/wallet-sdk-hd':{Roles:{Zswap:1,NightExternal:2,Dust:3},HDWallet:{fromSeed:()=>({type:'seedOk',hdWallet:{clear(){},selectAccount:()=>({selectRole:()=>({deriveKeyAt:()=>({type:'keyDerived',key:new Uint8Array(32)})})})}})}},\n rxjs:{firstValueFrom:async()=>({}),filter:()=>{},timeout:()=>{}},ws:{WebSocket:class{}}\n };\n const profile=structuredClone(base);profile.wallet={seedFile:'/test-only',passwordFile:'/test-only'};profile.timeouts.walletSyncSeconds=walletSyncSeconds;\n const ctx=await createWalletContext({profile,deadlineEpochMs,dependencies:{readSecret:async()=> 'a'.repeat(64),importModule:async name=>modules[name]}});\n await ctx.balance({transaction:{}});await ctx.close();console.log(JSON.stringify({walletSyncSeconds,ttlShorterThanTransactionDeadlineMs:deadlineEpochMs-ttl}));\n}",
+    "R5": "import { indexerPublicDataProvider } from '/Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/@midnight-ntwrk/midnight-js-indexer-public-data-provider/dist/index.mjs';\nimport { createServer } from 'node:http';\nimport { once } from 'node:events';\nimport { withDeadline } from './runtime/midnight/config.mjs';\nimport { sdkTransactionSteps } from './runtime/midnight/transactions.mjs';\nlet requests=0;\nconst server=createServer((req,res)=>{requests++;req.resume();res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({data:{transactions:[]}}));});\nserver.listen(0,'127.0.0.1');await once(server,'listening');\nconst port=server.address().port;\nconst provider=indexerPublicDataProvider(`http://127.0.0.1:${port}/graphql`,`ws://127.0.0.1:${port}/graphql/ws`);\nconst steps=sdkTransactionSteps({providers:{publicDataProvider:provider},walletContext:{}});\ntry { await withDeadline({deadlineEpochMs:Date.now()+300, action:signal=>steps.watch({txId:'a'.repeat(64),signal})}); } catch (e) { console.log(JSON.stringify({deadlineResult:e.code,requestsAtDeadline:requests})); }\nconst atDeadline=requests;\nawait new Promise(r=>setTimeout(r,2300));\nconsole.log(JSON.stringify({requestsAfterDeadline:requests-atDeadline}));\nserver.closeAllConnections();server.close();process.exit(0);",
+    "R6": {
+      "kind": "Executed inline fork probe; procedure and exact observed result",
+      "procedure": [
+        "Create a temporary stateDirectory. Fork a Node child with PATH-only environment and a 40-second kill timer.",
+        "In the child import createPrivateStore/runTransaction and the actual SDK levelPrivateStateProvider from the prepared SDK path. Use network devnet, account review-public-account, state state, contract b repeated 64 times, package digest a repeated 64 times, expected revision 0, operation review-real-sdk-crash, and a synthetic strong test password.",
+        "Wrap privateStore.commitOperation: await the real method; process.send({revision}); then remain alive without returning. Run runTransaction with synthetic prepare/prove/balance/sign/submit/watch callbacks, nextPrivateState {count:99n,secret:new Uint8Array([7,8])}, maintenanceKey REVIEW-ONLY-SECRET, serializedTransaction new Uint8Array([1,2,3]), txId d repeated 64 times, and successful finalization.",
+        "When the parent receives {revision:1}, SIGKILL only that child and await exit. Reopen the actual SDK store with the same synthetic password.",
+        "Load journal/read state; reconcile twice with a watch callback that increments a counter then throws if called. Read state and encrypted recovery again, report values below, and remove the temporary directory."
+      ],
+      "observed": {
+        "killedAfterSdkRevision": 1,
+        "journalPhase": "confirmed-success",
+        "journalHadCommittedRevision": false,
+        "priorRevision": 1,
+        "resumedPhase": "reconciled",
+        "committedRevision": 1,
+        "secondResumeSame": true,
+        "finalRevision": 1,
+        "bigintPreserved": true,
+        "bytesPreserved": true,
+        "serializedBytesPreserved": true,
+        "watchCalls": 0
+      }
+    },
+    "R7": {
+      "kind": "Executed inline four-process contention probe",
+      "procedure": [
+        "Create one temporary state directory. Fork four separate Node processes with PATH-only environments and a shared 20-second kill timer.",
+        "Each process imports createOperation and concurrently creates a call operation for the same network devnet/account same-account/private-state same-state/contract b repeated 64 times/package a repeated 64 times/expected revision 0.",
+        "Each prints accepted on fulfilment or error.code on rejection. Await every child exit before removing the temporary directory."
+      ],
+      "observed": [
+        {
+          "exitCode": 0,
+          "signal": null,
+          "out": "accepted",
+          "err": ""
+        },
+        {
+          "exitCode": 0,
+          "signal": null,
+          "out": "MIDNIGHT-PRODUCT-RESERVED",
+          "err": ""
+        },
+        {
+          "exitCode": 0,
+          "signal": null,
+          "out": "MIDNIGHT-PRODUCT-RESERVED",
+          "err": ""
+        },
+        {
+          "exitCode": 0,
+          "signal": null,
+          "out": "MIDNIGHT-PRODUCT-RESERVED",
+          "err": ""
+        }
+      ]
+    },
+    "R8": "import { readFile } from 'node:fs/promises';\nimport { validateProfile } from './runtime/midnight/config.mjs';\nconst profile=JSON.parse(await readFile('test/midnight_product/fixtures/protocol-v1.json','utf8')).profile;\nfor (const format of ['ir-source-v2','not-ir-source-v2',undefined]) {\n  const p=structuredClone(profile); p.serializer.format=format;\n  try {validateProfile({profile:p});console.log(JSON.stringify({serializerFormat:format??null,accepted:true}));} catch(e){console.log(JSON.stringify({serializerFormat:format??null,accepted:false,code:e.code}));}\n}"
+  }
+}

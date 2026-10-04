@@ -1,0 +1,267 @@
+{
+  "format": "cabol-midnight-implementation-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-replay-observation-glue",
+  "verdict": "REVISE",
+  "summary": "The additive Make transport and the tested parser, completion and owned-process paths pass their pure gates. The wrapper is not ready for integration or execution: its timing hypothesis accepts inconsistent replay batch counts and invalid intermediate nested durations; read_stream leaks its open descriptor when fdopen fails; and no owned PID/PGID is published for the required later independent cleanup check. This review makes no actual measurement or performance finding.",
+  "pins": {
+    "reviewedHead": "001eeb5dc98be177ab8a14b14ccc492162f5d80a",
+    "implementationCommit": "677830aabde536a17c50711e9cc97cd371abee34",
+    "taskBaseCommit": "e54486a5e2332205275e4d1fca541afeddf92f66",
+    "reviewBranch": "midnight/wallet-replay-observation-review-20261004",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-review-20261004",
+    "sourceSha256": {
+      "Makefile": "ea6213b42c521eebefa2a3310d76d073b599433ef1f8ca12383c99570b5b08f6",
+      "scripts/test/midnight_wallet_replay_observation.py": "2b815f1027aae510ccf407b07c51140c10defae14a191252416439881e8f1e10",
+      "test/midnight_product/metrics/test_make_wallet_replay.py": "4b4dff0f663983958924bab67399fbe8a75b2cc16a691e91adfb382d5cc48378",
+      "test/midnight_product/metrics/test_wallet_replay_observation.py": "017b9328dcea4150884a237cf9779102941c644fca9cf7d566614c894fabc255",
+      "lode/midnight-product-work-orders/H-wallet-replay-observation-glue.json": "2835d07344acc82e863eb1dcc93426456080eea5f91f0d594bdaf74600d809c7",
+      "lode/midnight-product-work-orders/H-wallet-replay-observation-glue-result.json": "14bb40f3526ce96ea96761afa23fd6420724bf22048244baac39043ba998c4c7"
+    }
+  },
+  "reviewer": {
+    "role": "Fresh author-independent correctness review agent",
+    "agent": "/root/review_wallet_replay_observation_glue",
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning": "xhigh"
+    },
+    "recordedProvider": "gpt-6-astra",
+    "recordedReasoning": "xhigh",
+    "provenanceLimit": "Controller-requested reviewer identity is recorded; no independently observable backend model attestation is available in this tool context.",
+    "implementationAuthored": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "persistentWrites": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-1.json"
+    ]
+  },
+  "context": {
+    "instructions": "Read supplied global/project rules, worktree AGENTS.md (symlink to CLAUDE.md), CLAUDE.md, work order and author result. Explicit checks at the root and each scoped scripts/test, test/midnight_product/metrics, lode/work-order and lode/review ancestor found no CONTEXT.md or subordinate instructions.",
+    "state": "Read relevant STATE.md and prior implementation/measurement review evidence; searched applicable GAPS.md, ROADMAP.md, ARCHITECTURE.md, DEBT.md and USAGE.md. The preserved 271-row observation is incomplete and makes no CPU/allocation/root-cause/improvement claim.",
+    "allowedPublicExternalSource": "Controller explicitly confirmed read/hash/AST comparison of only the exact prior public wrapper at the WO path. No actual profile, seed, native stderr or capture outside the checkout was read, copied or hashed.",
+    "scope": "Full source/test/Make/result diff, accepted source-only instrumentation and production termination_guard/stop_owned_process. No source or test changes. All executor probes use new synthetic children and markers."
+  },
+  "findings": [
+    {
+      "id": "R1",
+      "priority": "P1",
+      "title": "Reconcile replay-batch counts without equating all apply calls to helper calls",
+      "path": "scripts/test/midnight_wallet_replay_observation.py",
+      "line": 258,
+      "evidence": "Lines 258-261 compare applyCalls=applySucceeded=helperCalls=helperSucceeded=replayCalls=replaySucceeded and never inspect replayBatches, emptyBatches or progressOnlyBatches. A schema-valid second sample with replayBatches changed from 2 to 0 still yields supported, ratio 0.85. Conversely, adding one successful empty batch before the first measured snapshot (applyCalls/applySucceeded +1; emptyBatches=1 at both points; replayBatches/helper/replay unchanged) yields inconclusive for an otherwise valid 0.85 replay/helper window. The existing fixture() in test_wallet_replay_observation.py itself leaves replayBatches at the zero-filled default while setting apply/helper/replay counts to count>0. Correct production reconciliation will expose that fixture inconsistency.",
+      "counterMeaning": "Pipeline op 5 counts each apply call; successful op 6 classifies it as exactly one empty, progress-only or replay batch. The apply helper timer wraps only the replay branch, and the new timer wraps the inner state.replayEvents call. In a failure-free associated window replayBatches must reconcile with helper/replay successes. The old 271-row observation happened to have zero empty/progress-only batches; its equality of all four counters is not an SDK invariant.",
+      "impact": "Inconsistent counts can authorize a timing verdict, while legitimate non-replay notifications can suppress a valid verdict. Both conflict with the work-order matching-count requirement.",
+      "requestedChange": "Validate integer/nonnegative/monotone relevant counts and the successful-batch decomposition, and reconcile replayBatches with helper/replay counts and successes. Keep apply call/success checks separate. Add new positive tests for valid empty/progress-only batches and negative tests for replayBatches mismatches/resets. Preserve existing assertions and all other fixture fields. Do not apply the minimal existing-fixture correction documented below until the controller obtains explicit user approval under AGENTS.",
+      "validation": "Independent findingProbe below parses every mutated row through the production stream schemas before evaluating the hypothesis. Both the invalid-count acceptance and valid-empty-batch rejection are reproduced."
+    },
+    {
+      "id": "R2",
+      "priority": "P1",
+      "title": "Reject intermediate timing deltas that break nesting",
+      "path": "scripts/test/midnight_wallet_replay_observation.py",
+      "line": 264,
+      "evidence": "Cumulative totals are nested at every point and nondecreasing, but only the first-to-last marginal duration is checked for nesting. Three matched points with pipeline totals [150,300,450], helper totals [100,200,300], replay totals [85,190,255], successful counts [1,3,5] and coherent replayBatches pass every schema and produce supported at 0.85. The first interior interval nevertheless has 105 ms of replay inside only 100 ms of helper elapsed time.",
+      "impact": "An invalid finite timing interval can be hidden by a later interval and produce a conclusive performance-hypothesis verdict. The work order requires timing disturbances within the selected window to be inconclusive.",
+      "requestedChange": "Check the nested marginal timing inequalities between every adjacent matched snapshot in the chosen window, in addition to the existing cumulative and first-to-last checks. Add paired tests in which cumulative and overall marginal nesting hold but an intermediate replay/helper or helper/pipeline interval violates nesting; keep valid partial incomplete-wallet windows eligible.",
+      "validation": "Independent findingProbe reproduces supported/0.85 for the invalid three-point window; the coherent two-point positive also returns supported/0.85."
+    },
+    {
+      "id": "R3",
+      "priority": "P2",
+      "title": "Close the metric-stream descriptor if fdopen fails",
+      "path": "scripts/test/midnight_wallet_replay_observation.py",
+      "line": 189,
+      "evidence": "read_stream opens a descriptor at line 186 and passes it directly to os.fdopen in the with expression. If fdopen raises, no context has taken ownership. A synthetic fdopen OSError leaves the captured descriptor live (os.fstat succeeds). The independent probe explicitly closes that leaked synthetic descriptor afterward.",
+      "impact": "The execute parse-error handler turns the fault into invalid streams but leaves this file descriptor open for the rest of the controller lifetime. This violates the explicit no-leak/resource-ownership requirement. Existing first/second fdopen tests cover the reserved observation/stderr files only.",
+      "requestedChange": "Establish descriptor ownership before the potentially failing fdopen, with a clear single close on both transfer failure and normal completion. Add new paired read_stream tests for successful parsing, fdopen failure, and post-open validation/read failure.",
+      "validation": "Independent findingProbe reports readStreamFdopenLeakedDescriptors=1."
+    },
+    {
+      "id": "R4",
+      "priority": "P2",
+      "title": "Publish owned PID/PGID provenance before waiting on the child",
+      "path": "scripts/test/midnight_wallet_replay_observation.py",
+      "line": 328,
+      "evidence": "The wrapper creates a new owned session but emits neither its PID nor PGID after spawn. The progress output and final observation contain ownedGroupAbsent only. Two real synthetic signal runs confirm cleanup succeeds but neither public output nor the observation contains the owned process identity.",
+      "impact": "The later live controller cannot independently check the exact owned process group from this wrapper's public evidence, especially if the controller is killed before final publication. The parent review assignment explicitly requires sufficient public ownership provenance for that check. This is an evidence gap, not a claim that the tested cleanup leaked a process.",
+      "requestedChange": "Publish and flush the numeric owned PID/PGID immediately after successful spawn, within the protected ownership scope, and bind the same values in the final observation. Keep publication-failure paths covered by production cleanup. Add positive/negative tests for identity consistency, early signals, and failure to publish the initial identity without leaving children.",
+      "validation": "Independent real SIGINT/SIGTERM probes record ownedProcessReaped=true, ownedGroupAbsent=true, stdoutClosed=true, restored signal handlers, complete=false, but ownedPidProvenancePublished=false."
+    }
+  ],
+  "checks": [
+    {
+      "area": "Make scope and compatibility",
+      "outcome": "PASS",
+      "evidence": "The eight-line Make diff adds only the fourth export, dependency guard, literal trailing --replay-metrics transport and a documented .PHONY pure test target. All seven missing-prerequisite combinations reject before spawn. Empty/absent replay preserves prior arguments. Env-i, default 180 operation, 210 timeout +10 kill grace and old apply target/wildcards are preserved. The four Dune environment recipes and unit driver are untouched."
+    },
+    {
+      "area": "Closed numeric schema and pairing",
+      "outcome": "PASS for tested boundaries",
+      "evidence": "New replay header binds the original three hashes followed by two CoreWallet hashes; fixed two-lane rows reject privacy/unknown keys, invalid counts and unsafe/nonfinite timings. Duplicate JSON keys, bad row order, duplicate/nonfinal terminals and 2MiB/1024-row overflow reject. All four periodic base keys must match and increase strictly. Final null helper aggregates are excluded; partial final lines cannot authorize completion. 69 independent malformed/privacy/schema probes pass."
+    },
+    {
+      "area": "Prior schema preservation",
+      "outcome": "PASS",
+      "evidence": "Independent AST comparison matches require, numbers, terminal, validate, numeric and validate_apply to the exact prior public wrapper. REPO/ROOT/RUNTIME/PINS/PHASES/BASE_SAMPLE/BASE_LANE/PIPE_LANE/APPLY_LANE assignments also match. The prior wrapper's SHA256 remains 5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3."
+    },
+    {
+      "area": "Completion authority",
+      "outcome": "PASS",
+      "evidence": "Completion needs normal same-invocation exit0, fixed exact CLI COMPLETE/true diagnostic, successful owned cleanup, valid paired streams and all four validated provisional terminal rows, no partial line, no controller failure and no OOM marker. A conclusive timing window remains independent of full-wallet completion. An ordinary incomplete TIMEOUT/exit2 synthetic run can retain a valid timing window."
+    },
+    {
+      "area": "Executor bounds and resource paths",
+      "outcome": "PASS except R3/R4",
+      "evidence": "Explicit --execute guard; load<40 and six absent-path/symlink checks precede file creation; exclusive0600 observation/stderr reservations; accepted helpers own four exclusive0600 metrics sinks. Start-new-session Make uses production termination_guard and stop_owned_process. Captured stdout is capped at4096, controller cap is225, required external bound is240; operation180 and outer210+10 remain fixed. Existing synthetic tests cover reservation/import/spawn/fdopen/signal/timeout/oversize/invalid-stream/publication failures and close stdout; R3 extends the uncovered read-stream fdopen path. Real asynchronous SIGINT/SIGTERM probes independently pass owned cleanup."
+    },
+    {
+      "area": "Provider, SDK and performance scope",
+      "outcome": "PASS",
+      "evidence": "No SDK import or execution, actual observation, network, profile/seed read, actual native stderr read/hash, environment dump, service, heavy Dune/Nix job, nested agent, provider fallback, source/test change or push. Existing83Node methods are not rerun because accepted helper/test bytes are unchanged. No root cause, CPU/allocation ownership, readiness, optimization or improvement claim."
+    }
+  ],
+  "verification": [
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 make --no-print-directory test-midnight-wallet-replay-observation",
+      "exit": 0,
+      "outcome": {
+        "tests": 34,
+        "passed": 34,
+        "durationSeconds": 7.573
+      },
+      "boundary": "Explicit public PATH, env-i, external60+10 and target's own60+10."
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+      "exit": 0,
+      "outcome": {
+        "tests": 13,
+        "passed": 13,
+        "durationSeconds": 13.574
+      }
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_make_wallet_apply.py' -v",
+      "exit": 0,
+      "outcome": {
+        "tests": 3,
+        "passed": 3,
+        "durationSeconds": 3.387
+      }
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B - <<'PY'\nimport ast, hashlib, json, pathlib, subprocess\nroot=pathlib.Path.cwd()\nbase='e54486a5e2332205275e4d1fca541afeddf92f66'\nresult=json.loads((root/'lode/midnight-product-work-orders/H-wallet-replay-observation-glue-result.json').read_bytes())\nfiles=subprocess.check_output(['git','ls-tree','-r','--name-only',base,'--',*result['verification']['preservation']['preservationScopes']],text=True).splitlines()\nmanifest=[]\nmethods=0\nfor name in files:\n    raw=(root/name).read_bytes()\n    assert raw==subprocess.check_output(['git','show',base+':'+name]),name\n    manifest.append({'path':name,'sha256':hashlib.sha256(raw).hexdigest()})\n    if name.startswith('test/midnight_product/acceptance/') and name.endswith('.py'):\n        methods+=sum(isinstance(n,ast.FunctionDef) and n.name.startswith('test_') for n in ast.walk(ast.parse(raw)))\ndigest=hashlib.sha256(json.dumps(manifest,sort_keys=True,separators=(',',':')).encode()).hexdigest()\nassert digest==result['verification']['preservation']['manifestSha256']\nold=pathlib.Path('/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py').read_bytes()\nassert hashlib.sha256(old).hexdigest()=='5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3'\ntrees=[ast.parse(raw) for raw in (old,(root/'scripts/test/midnight_wallet_replay_observation.py').read_bytes())]\nsame=[]\nfor name in ['require','numbers','terminal','validate','numeric','validate_apply']:\n    nodes=[next(n for n in t.body if isinstance(n,ast.FunctionDef) and n.name==name) for t in trees]\n    assert ast.dump(nodes[0])==ast.dump(nodes[1]),name\n    same.append(name)\nfor name,expected in result['sourceSha256'].items():\n    assert hashlib.sha256((root/name).read_bytes()).hexdigest()==expected,name\nd=root/'lode/critical-review/midnight-product-implementation-2026-10-03'\nrows={k:[json.loads(line) for line in (d/('H-wallet-apply-first-'+k+'.jsonl')).read_bytes().splitlines()] for k in ('base','pipeline','apply')}\nps=[r for r in rows['pipeline'] if r['type']=='pipeline-sample' and r['baseElapsedMs'] is not None]\naps=[r for r in rows['apply'] if r['type']=='apply-sample' and r['baseElapsedMs'] is not None]\nassert len(ps)==len(aps)==78\nfor p,a in zip(ps,aps):\n    for pl,al in zip(p['lanes'],a['lanes']):\n        assert pl['applyCalls']==pl['applySucceeded']==pl['replayBatches']==al['helperCalls']==al['helperSucceeded']\n        assert pl['emptyBatches']==pl['progressOnlyBatches']==al['helperFailed']==0\nprint(json.dumps({'preservedFiles':len(files),'preservedAcceptanceMethods':methods,'manifestSha256':digest,'oldWrapperSha256':hashlib.sha256(old).hexdigest(),'astIdentical':same,'sourceHashesVerified':len(result['sourceSha256']),'priorPublicRows':sum(map(len,rows.values())),'priorMatchedPoints':len(ps),'priorCountEqualityRequiresZeroEmptyProgress':True}))\nPY",
+      "exit": 0,
+      "outcome": {
+        "preservedFiles": 38,
+        "preservedAcceptanceMethods": 81,
+        "manifestSha256": "b430ac1dc21e71db7b8d2037346dab0b230f23a412e891a76384fd2065832a71",
+        "astIdentical": [
+          "require",
+          "numbers",
+          "terminal",
+          "validate",
+          "numeric",
+          "validate_apply"
+        ],
+        "sourceHashesVerified": 4,
+        "priorPublicRows": 271,
+        "priorMatchedPoints": 78,
+        "priorCountEqualityRequiresZeroEmptyProgress": true
+      }
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B - <<'PY'\nimport copy,importlib.util,json,pathlib\nr=pathlib.Path.cwd()\ns=importlib.util.spec_from_file_location('fixtures',r/'test/midnight_product/metrics/test_wallet_replay_observation.py')\nf=importlib.util.module_from_spec(s);s.loader.exec_module(f);o=f.o\nchecks=0\ndef rejects(action):\n global checks\n try:action()\n except (ValueError,TypeError,UnicodeError):checks+=1\n else:raise AssertionError('unexpected acceptance')\nfor index in range(5):\n row=copy.deepcopy(f.fixture()['replay'][0]);row['sourceHashes'][index]='0'*64\n rejects(lambda:o.validate_replay(row))\nfor key in ['replayCalls','replaySucceeded','replayFailed','replayTotalMs','replayMaxMs']:\n for value in [True,None,-1,float('nan'),float('inf'),2**53,'synthetic marker']:\n  row=copy.deepcopy(f.fixture()['replay'][1]);row['lanes'][0][key]=value\n  rejects(lambda:o.validate_replay(row))\nfor name,rows in f.fixture().items():\n for raw in [b'[]\\n',b'null\\n',b'{\\xff}\\n',f.encoded(rows)+f.encoded([rows[-1]]),f.encoded(rows)+f.encoded([rows[1]])]:\n  rejects(lambda:o.parse_rows(raw,name))\n partial_rows,partial=o.parse_rows(f.encoded(rows)[:-1],name)\n assert partial and all(not x['type'].endswith('terminal') for x in partial_rows);checks+=1\n assert not o.completed_four(0,f.DIAGNOSTIC,f.fixture(),True,True);checks+=1\nrecord=f.fixture()['replay'][0]\nraw=json.dumps(record).replace('\"version\": 1','\"version\": 1, \"version\": 1').encode()+b'\\n'\nrejects(lambda:o.parse_rows(raw,'replay'))\nprint(json.dumps({'schemaPrivacyBoundaryProbes':checks,'result':'PASS'}))\nPY",
+      "exit": 0,
+      "outcome": {
+        "schemaPrivacyBoundaryProbes": 69,
+        "result": "PASS"
+      }
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B - <<'PY'\nimport copy, importlib.util, json, os, pathlib, tempfile\nfrom unittest.mock import patch\nroot=pathlib.Path.cwd()\ns=importlib.util.spec_from_file_location('fixtures',root/'test/midnight_product/metrics/test_wallet_replay_observation.py')\nf=importlib.util.module_from_spec(s);s.loader.exec_module(f)\no=f.o\ndef checked(rows):\n    return {k:o.parse_rows(f.encoded(v),k)[0] for k,v in rows.items()}\ndef coherent():\n    rows=f.fixture()\n    for sample in rows['pipeline'][1:-1]:\n        for lane in sample['lanes']:\n            lane['replayBatches']=lane['applySucceeded']\n    return rows\nresults={}\nrows=coherent()\nresults['coherentPositive']=o.hypothesis(checked(rows),False)['lanes'][0]\nrows=coherent()\nfor sample in rows['pipeline'][1:-1]:\n    lane=sample['lanes'][0]\n    lane['applyCalls']+=1;lane['applySucceeded']+=1;lane['emptyBatches']=1\nresults['validEmptyBatch']=o.hypothesis(checked(rows),False)['lanes'][0]\nrows=coherent()\nrows['pipeline'][2]['lanes'][0]['replayBatches']=0\nresults['invalidReplayBatchCount']=o.hypothesis(checked(rows),False)['lanes'][0]\nrows=coherent()\nfor name in rows:\n    row=copy.deepcopy(rows[name][2]); row['elapsedMs']=6000\n    if name!='base':row['baseElapsedMs']=6000\n    rows[name].insert(-1,row); rows[name][-1]['elapsedMs']=6100\nfor i,(p,a,r) in enumerate(zip((150,300,450),(100,200,300),(85,190,255))):\n    pl=rows['pipeline'][i+1]['lanes'][0]\n    pl.update(applyCalls=2*i+1,applySucceeded=2*i+1,replayBatches=2*i+1,applyTotalMs=p)\n    rows['apply'][i+1]['lanes'][0].update(helperCalls=2*i+1,helperSucceeded=2*i+1,helperTotalMs=a)\n    rows['replay'][i+1]['lanes'][0].update(replayCalls=2*i+1,replaySucceeded=2*i+1,replayTotalMs=r,replayMaxMs=85)\nresults['invalidIntermediateNestedDelta']=o.hypothesis(checked(rows),False)['lanes'][0]\nwith tempfile.TemporaryDirectory(prefix='review-read-fd-',dir=root/'test/midnight_product/metrics') as tmp:\n    path=pathlib.Path(tmp)/'stream.jsonl'\n    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)\n    os.write(fd,f.encoded(coherent()['replay']));os.close(fd)\n    real_open=os.open;owned=[]\n    def opened(*args,**kwargs):\n        fd=real_open(*args,**kwargs);owned.append(fd);return fd\n    with patch.object(o.os,'open',side_effect=opened),patch.object(o.os,'fdopen',side_effect=OSError('synthetic')):\n        try:o.read_stream(path,'replay')\n        except OSError:pass\n    leaked=[]\n    for fd in owned:\n        try:os.fstat(fd)\n        except OSError:pass\n        else:leaked.append(fd);os.close(fd)\n    results['readStreamFdopenLeakedDescriptors']=len(leaked)\nprint(json.dumps(results,sort_keys=True))\nPY",
+      "exit": 0,
+      "outcome": {
+        "coherentPositive": {
+          "lane": "shielded",
+          "ratio": 0.85,
+          "verdict": "supported"
+        },
+        "validEmptyBatch": {
+          "lane": "shielded",
+          "ratio": null,
+          "verdict": "inconclusive"
+        },
+        "invalidReplayBatchCount": {
+          "lane": "shielded",
+          "ratio": 0.85,
+          "verdict": "supported"
+        },
+        "invalidIntermediateNestedDelta": {
+          "lane": "shielded",
+          "ratio": 0.85,
+          "verdict": "supported"
+        },
+        "readStreamFdopenLeakedDescriptors": 1
+      },
+      "interpretation": "Probe exit0 means reproduced current behavior; R1/R2/R3 are failures of the required contract. A draft three-point fixture initially violated max<=total and was rejected correctly; the reported rerun uses a schema-valid fixture with terminal6100 after sample6000."
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B - <<'PY'\nimport importlib.util, io, json, os, pathlib, signal, subprocess, sys, tempfile, threading\nfrom contextlib import redirect_stdout\nfrom unittest.mock import patch\nroot=pathlib.Path.cwd()\ns=importlib.util.spec_from_file_location('fixtures',root/'test/midnight_product/metrics/test_wallet_replay_observation.py')\nf=importlib.util.module_from_spec(s);s.loader.exec_module(f);o=f.o\nreal_popen=subprocess.Popen\nresults=[]\nfor sig in (signal.SIGINT,signal.SIGTERM):\n    with tempfile.TemporaryDirectory(prefix='review-live-signal-',dir=root/'test/midnight_product/metrics') as tmp:\n        paths=o.output_paths(pathlib.Path(tmp));owned=[];timers=[];out=io.StringIO()\n        def spawn(command,**kwargs):\n            assert command==['make','--no-print-directory','-j1','midnight-wallet-sync-metrics']\n            p=real_popen([sys.executable,'-B','-c','import time; time.sleep(30)'],**kwargs)\n            owned.append(p)\n            timer=threading.Timer(0.2,lambda:os.kill(os.getpid(),sig))\n            timers.append(timer);timer.start()\n            return p\n        prior=signal.getsignal(sig)\n        try:\n            with patch.object(o,'REPO',root),patch.object(o.os,'getloadavg',return_value=(0,0,0)),patch.object(o.subprocess,'Popen',side_effect=spawn),redirect_stdout(out):\n                record=o.execute(f.cleanup,paths,{'PATH':'/usr/bin:/bin'},'a'*40,{})\n        finally:\n            for timer in timers:timer.join(timeout=2)\n            for p in owned:\n                if p.poll() is None:f.cleanup.stop_owned_process(p)\n        p=owned[0]\n        assert p.poll() is not None and p.stdout.closed\n        try:os.killpg(p.pid,0)\n        except ProcessLookupError:pass\n        else:raise AssertionError('owned group survived')\n        assert record['controllerFailure'] and record['ownedGroupAbsent'] and not record['complete']\n        assert signal.getsignal(sig)==prior\n        assert str(p.pid) not in out.getvalue() and str(p.pid) not in paths['observation'].read_text()\n        results.append({'signal':int(sig),'ownedProcessReaped':True,'ownedGroupAbsent':True,'stdoutClosed':True,'handlerRestored':True,'complete':record['complete'],'ownedPidProvenancePublished':False})\nprint(json.dumps({'syntheticSignalProbes':results}))\nPY",
+      "exit": 0,
+      "outcome": {
+        "syntheticSignals": [
+          2,
+          15
+        ],
+        "ownedProcessReaped": true,
+        "ownedGroupAbsent": true,
+        "stdoutClosed": true,
+        "handlerRestored": true,
+        "complete": false,
+        "ownedPidProvenancePublished": false
+      }
+    },
+    {
+      "command": "git diff --check e54486a5e2332205275e4d1fca541afeddf92f66..HEAD",
+      "exit": 0,
+      "outcome": "No whitespace errors at reviewed source/result head."
+    }
+  ],
+  "preservationAudit": {
+    "base": "e54486a5e2332205275e4d1fca541afeddf92f66",
+    "independentlyRecomputed": true,
+    "bytePreservedFiles": 38,
+    "pythonAcceptanceMethods": 81,
+    "manifestSha256": "b430ac1dc21e71db7b8d2037346dab0b230f23a412e891a76384fd2065832a71",
+    "priorPublicWrapperSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
+    "helperSha256": {
+      "scripts/test/midnight_wallet_sync_metrics.mjs": "46b15692d8818aeade0f4692d9931d99f979810f65a4aaa1a3c8d50c3a8ac0b4",
+      "scripts/test/midnight_wallet_pipeline_metrics.mjs": "222d1adbd19ccc4d75f5be7b97594387d8d3e0b7ce7c258fa7167c52c0bee194",
+      "scripts/test/midnight_wallet_apply_metrics.mjs": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03",
+      "scripts/test/midnight_wallet_replay_metrics.mjs": "6c92ad02e5c92facc34fa0452fa8c373adcf9d24ba10f74b03bcd1e8e5720e82"
+    },
+    "existingNodeTestsRerun": false,
+    "nodeReason": "Accepted source helpers and all old Node tests are byte-identical; WO permits preservation verification instead of another83-method run.",
+    "pythonScope": "Requested34new+13unchangedMake+3unchangedApplyMake methods executed; full81method acceptance suite was not rerun for this pure wrapper review."
+  },
+  "nextSteps": [
+    "Author fixes only R1-R4 with additive paired tests in the isolated author task lane. Preserve all existing assertions, helpers, prior wrapper and evidence. Prepare but do not apply proposedFixtureCorrection until the controller obtains explicit user approval.",
+    "Obtain fresh independent review of the revised source and new tests before integration or any four-stream execution.",
+    "At controller integration, combine with the separately accepted public-environment Make changes at controller540d... and rerun the affected13new environment guards separately, as directed. This review tree does not contain that integration.",
+    "Any future ACCEPT is limited to Make/wrapper source and pure qualification. Actual measurement, elapsed-hypothesis interpretation, independent live cleanup verification and the whole goal remain separate."
+  ],
+  "restrictions": "Only this new review JSON is a persistent review-worktree write. All synthetic temporary files and children were cleaned; the deliberately exposed read_stream descriptor was closed by the probe. No fixes, existing-test edits, actual wallet execution, unrelated signals, cross-worktree mutation or push.",
+  "proposedFixtureCorrection": {
+    "status": "PROPOSED ONLY; NOT APPLIED",
+    "requires": "Explicit user approval before editing the existing fixture, per the supplied AGENTS rule. Controller has stated it will obtain that approval.",
+    "path": "test/midnight_product/metrics/test_wallet_replay_observation.py",
+    "function": "fixture",
+    "reason": "The pipeline dictionary starts every PIPE_LANE field at0. It sets applyCalls=applySucceeded=count but leaves emptyBatches=progressOnlyBatches=replayBatches=0. The helper and replay fixtures each have count successful calls, so this synthetic successful-replay scenario requires replayBatches=count. All existing assertions and other fields remain unchanged.",
+    "smallestPatch": "--- a/test/midnight_product/metrics/test_wallet_replay_observation.py\n+++ b/test/midnight_product/metrics/test_wallet_replay_observation.py\n@@\n-                        occupancyAvailable=1, applySucceeded=count, applyCalls=count,\n+                        occupancyAvailable=1, applySucceeded=count, applyCalls=count, replayBatches=count,\n",
+    "permittedBeforeApproval": "Author may implement the production correction, add new paired regression tests using their own coherent fixtures, and prepare this proposed patch without applying it. Qualification must report failures caused by the old inconsistent fixture honestly; do not waive or alter assertions.",
+    "approvalBoundary": "The review does not grant approval to alter the existing fixture. Its proposed one-field change is not a relaxation of any assertion."
+  }
+}

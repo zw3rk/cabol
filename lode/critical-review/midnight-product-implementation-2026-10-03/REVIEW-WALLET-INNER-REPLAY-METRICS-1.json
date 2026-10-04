@@ -1,0 +1,204 @@
+{
+  "format": "cabol-midnight-implementation-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "task": "H-wallet-inner-replay-metrics",
+  "verdict": "ACCEPT",
+  "summary": "The default-off replay instrumentation meets the reviewed work order at the exact source pin. All five original sources validate before registration or preload. The two replay rewrites preserve original evaluation and result/error identity; DUST TTL processing remains outside the nested span. The 83 Node methods, 13 existing Make guards, three apply-Make guards and 27 independent review probes pass. This accepts instrumentation only.",
+  "pins": {
+    "reviewedHead": "3d5e1259a7f746a40edc316aea2f7597991e3448",
+    "implementationCommit": "84c5fb65c0c0c82d707f18a397f38d23e253dd6b",
+    "taskBaseCommit": "7360613be6878fd62d0a5f6907bab895b7d0c80c",
+    "sourceBaseCommit": "262fe44d7733ffe7a9ba981ab3e9e855c39f5851",
+    "reviewBranch": "midnight/wallet-inner-replay-review-20261003",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-review-20261003",
+    "authoritativeWorkOrder": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-inner-replay-metrics.json",
+      "sha256": "5a82f378ed202dda2274eaa9a323176d36d0a6e9533b3549feadba37211be3ef",
+      "provenance": "Controller copy is authoritative. Its task base is 7360613be; the task worktree's earlier local WO records sourceBase 262fe44d as taskBase. Independently verified that scoped source/test/Make/runtime bytes are equal between those two bases."
+    },
+    "sourceSha256": {
+      "scripts/test/midnight_wallet_replay_metrics.mjs": "6c92ad02e5c92facc34fa0452fa8c373adcf9d24ba10f74b03bcd1e8e5720e82",
+      "scripts/test/midnight_wallet_pipeline_metrics.mjs": "222d1adbd19ccc4d75f5be7b97594387d8d3e0b7ce7c258fa7167c52c0bee194",
+      "scripts/test/midnight_wallet_sync_metrics.mjs": "46b15692d8818aeade0f4692d9931d99f979810f65a4aaa1a3c8d50c3a8ac0b4",
+      "test/midnight_product/metrics/wallet-replay-metrics.test.mjs": "a815d34085faf06a80dea9fa7b989897974480ea1f9790761406931d77ab6e3c",
+      "lode/midnight-product-work-orders/H-wallet-inner-replay-metrics-result.json": "ad05e1e30b1c9bffc9004744ca9bde0c42aa69f1732e3cb4b7b21290e2812dcb"
+    },
+    "originalSdkPins": [
+      {
+        "path": "@midnight-ntwrk/wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js",
+        "sha256": "49a9ef852f1714669d18134bcae885526948acf483a8a42268664e5181a94a2c"
+      },
+      {
+        "path": "@midnight-ntwrk/wallet-sdk-shielded/dist/v1/Sync.js",
+        "sha256": "aed823dedc6bc885badfc7c86ae69f87ff5845231d81f868399078097e0fb0ca"
+      },
+      {
+        "path": "@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/Sync.js",
+        "sha256": "deffa9157d9eb70fc5dd5e86157146f885b5758b604726fe622cb8429dad6ed9"
+      },
+      {
+        "path": "@midnight-ntwrk/wallet-sdk-shielded/dist/v1/CoreWallet.js",
+        "sha256": "326a1b38e94048d8414dd364efe1a5bd2ef75a9c7690a50d69d8deb167646b84"
+      },
+      {
+        "path": "@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/CoreWallet.js",
+        "sha256": "93d9dba83755bf1d082d449223a65413bb10cfa99f6a87abb1ba48e169546128"
+      }
+    ]
+  },
+  "reviewer": {
+    "role": "Fresh author-independent review agent",
+    "agent": "/root/review_wallet_inner_replay_metrics",
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning": "xhigh"
+    },
+    "provenanceLimit": "Records the controller-requested reviewer provider and reasoning, not independently observable backend model attestation.",
+    "implementationAuthored": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "persistentWrites": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-INNER-REPLAY-METRICS-1.json"
+    ]
+  },
+  "context": {
+    "instructions": "Read supplied global/project rules, worktree AGENTS.md/CLAUDE.md and the authoritative controller WO. Explicit ancestor and scoped directory checks found no applicable CONTEXT.md or additional instructions under scripts/test, test/midnight_product or the review dossier.",
+    "state": "Read relevant lode/STATE.md, workflow status and prior review context; searched GAPS.md, ROADMAP.md, ARCHITECTURE.md and DEBT.md. Prior accepted helper shares describe an incomplete observation. This review does not change that evidence.",
+    "scope": "Read the full five-file task diff, existing pipeline/apply/base lifecycle and CLI code, both original CoreWallet sources and relevant Sync imports. No source, test, fixture or prior result was edited."
+  },
+  "findings": [],
+  "checks": [
+    {
+      "area": "Default-off option and compatibility",
+      "evidence": "sync helper lines 259-270 require trailing --replay-metrics with the existing three sinks and four distinct resolved absolute paths. Existing parsed objects omit the replay property when absent. The disabled CLI case installs a loader that rejects replay-module imports and passes. Original createRecorder, runMeasurement, transformSource and createPipelineRecorder bodies were independently compared byte-for-byte with taskBase; apply helper and runtime remain byte-identical. Existing three output schemas are unchanged."
+    },
+    {
+      "area": "Five original sources and preload order",
+      "evidence": "preparePipeline lines 194-228 reads and validates all five full hashes/unique anchors, constructs the complete URL/source map and activates recorders before registering or importing. Both original Sync sources import ./CoreWallet.js. The two added hook entries already exist when Sync loads those dependencies. Independent corruption of each of the five original sources rejects with zero registrations/imports and one close per sink. A mocked transitive CoreWallet load during each Sync preload satisfies ownership probes; later explicit cached CoreWallet preloads do not duplicate them."
+    },
+    {
+      "area": "Original call semantics",
+      "evidence": "transformReplaySource lines 19-33 evaluates wallet.state, replayEvents and the original argument identifiers once and in order, before its start clock. Reflect.apply uses the original state receiver and arguments. The result passes through unchanged; finally observes only lane/status/elapsed and rethrows the original thrown value. In-memory whole-method comparisons cover 32 lane/fault combinations, including getter, spread, coin-hash and TTL failures, with 7-unit replay work isolated from 11/13-unit receiver/getter preparation and 19/23-unit TTL work. Eight clock-fault comparisons preserve exact result/error objects."
+    },
+    {
+      "area": "DUST chained processing",
+      "evidence": "Only wallet.state.replayEvents(secretKey, events) is replaced. The original .processTtls(currentTime) remains directly on the returned value, outside the IIFE. Its getter, currentTime argument, receiver, call and thrown error retain their order and identity. availableNonces, wallet spread and pendingDust filtering remain original source. Replay success therefore describes replay only, even if later TTL/helper work fails; a later measurement must reconcile helper success/failure counts."
+    },
+    {
+      "area": "Scalar storage and shared sampling",
+      "evidence": "createReplayRecorder lines 39-91 keeps two fixed lane records, finite bounded durations, bounded counts and two module-load bits. No SDK values, event lists, keys, arguments, results or SDK exception objects enter observer state/output. A 20,000-call test emits no per-event rows. preparePipeline.sample uses the existing base pulse, forwards the same baseElapsedMs to pipeline/apply/replay and adds no timer. The replay header binds all five exact original hashes; stream terminals are complete:0/provisional:1/completionAuthority:cli."
+    },
+    {
+      "area": "Clock failure and final authority",
+      "evidence": "The replay origin and clock values must be finite, nonnegative and at most Number.MAX_SAFE_INTEGER; reads before origin and negative/unsafe elapsed totals fail. Clock faults reject recorder health without replacing the underlying replay result or thrown object. dispose samples and separately validates the final clock before terminal write, then closes once. Five invalid final-clock CLI cases suppress replay terminal rows and prevent COMPLETE. Twenty independent final-clock/close combinations also cover nonzero origins, zero/fractional/maximum positive controls, infinities, backward/negative/unsafe values and thrown clocks."
+    },
+    {
+      "area": "Ownership and cleanup",
+      "evidence": "Transformed CoreWallet modules capture replayOwner once at module evaluation. Retired replay owners are inert and cannot mutate later owners. Header/origin/setup/import/cache/load/register/close/deregister/abort failures remain fixed diagnostics; all recorder failure promises have rejection handlers. Composite cleanup attempts all sinks and hook disposal and clears the owner/map even after failure. Independent collision with an already-active replay owner closes each new sink once, leaves the existing owner healthy and performs no registration. The CLI's final fixed diagnostic is emitted only after recorder, pipeline, importer and signal cleanup."
+    }
+  ],
+  "verification": [
+    {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --version",
+      "exit": 0,
+      "outcome": "v24.1.0"
+    },
+    {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-sync-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs test/midnight_product/metrics/wallet-apply-metrics.test.mjs test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs test/midnight_product/metrics/wallet-replay-metrics.test.mjs",
+      "exit": 0,
+      "outcome": {
+        "tests": 83,
+        "passed": 83,
+        "existing": 71,
+        "additive": 12,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "durationMs": 11472.555792
+      },
+      "boundary": "90 seconds plus 10-second kill grace, serial runner, public source/mock tests only."
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+      "exit": 0,
+      "outcome": {
+        "tests": 13,
+        "passed": 13,
+        "durationSeconds": 9.203
+      },
+      "boundary": "60 seconds plus 10-second kill grace; unchanged Make guards."
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_make*.py' -v",
+      "exit": 0,
+      "outcome": {
+        "tests": 3,
+        "passed": 3,
+        "durationSeconds": 2.469
+      },
+      "boundary": "60 seconds plus 10-second kill grace; unchanged apply-Make guards."
+    },
+    {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --input-type=module",
+      "stdin": "import assert from 'node:assert/strict';\nimport {readFileSync,realpathSync} from 'node:fs';\nimport {createHash} from 'node:crypto';\nimport {pathToFileURL} from 'node:url';\nimport {SOURCE_PINS,PINNED_RUNTIME,preparePipeline,pipelineLoaded} from './scripts/test/midnight_wallet_pipeline_metrics.mjs';\nimport {REPLAY_SOURCE_PINS,createReplayRecorder,activateReplay,replayOwner} from './scripts/test/midnight_wallet_replay_metrics.mjs';\nconst pins=[...SOURCE_PINS,...REPLAY_SOURCE_PINS];\nconst root=PINNED_RUNTIME+'/share/cabol/midnight/node_modules/';\nconst urls=pins.map(p=>pathToFileURL(realpathSync(root+p.path)).href);\nconst sourcePins=pins.map(p=>{const source=readFileSync(root+p.path,'utf8');assert.equal(createHash('sha256').update(source).digest('hex'),p.sha256);for(const anchor of p.anchors??[p.anchor])assert.equal(source.split(anchor).length,2);return{path:p.path,sha256:p.sha256};});\nconst fixed=/^Error: Wallet (pipeline|replay) measurement failed$/;\nconst makeSinks=()=>{const rows=[[],[],[]],closes=[0,0,0];return{rows,closes,sinks:rows.map((list,i)=>({write:r=>list.push(r),close(){closes[i]++;}}))};};\nfor(let corrupt=0;corrupt<5;corrupt++){\n const s=makeSinks();let registered=0,imports=0;\n await assert.rejects(preparePipeline({runtimeRoot:PINNED_RUNTIME,sink:s.sinks[0],applySink:s.sinks[1],replaySink:s.sinks[2],readSource:file=>readFileSync(file,'utf8')+(file===realpathSync(root+pins[corrupt].path)?'\\n':''),register(){registered++;},importModule(){imports++;}}),fixed);\n assert.deepEqual(s.closes,[1,1,1]);assert.equal(registered,0);assert.equal(imports,0);assert.deepEqual(s.rows,[[],[],[]]);\n}\n{\n const s=makeSinks();let hooks,imports=0,deregistered=0;\n const p=await preparePipeline({runtimeRoot:PINNED_RUNTIME,sink:s.sinks[0],applySink:s.sinks[1],replaySink:s.sinks[2],register(h){hooks=h;return{deregister(){deregistered++;}};},async importModule(url){\n  assert.equal(url,urls[imports]);if(imports===0)for(let id=0;id<5;id++){const loaded=hooks.load(urls[id],{},()=>{throw Error('missing');});assert.equal(loaded.shortCircuit,true);assert.ok(loaded.source.includes(id<3?'pipelineLoaded('+id+')':'replayOwner('+(id-3)+')'));}\n  if(imports<3)pipelineLoaded(imports);\n  if(imports===1)replayOwner(0);if(imports===2)replayOwner(1);\n  imports++;\n }});\n p.assertHealthy();p.sample(2000);p.dispose({complete:true});p.dispose();assert.equal(imports,5);assert.equal(deregistered,1);assert.deepEqual(s.closes,[1,1,1]);\n for(const rows of s.rows)assert.deepEqual(Object.fromEntries(Object.entries(rows.at(-1)).filter(([k])=>['complete','provisional','completionAuthority'].includes(k))),{complete:0,provisional:1,completionAuthority:'cli'});\n}\n{\n const original=makeSinks(),r=createReplayRecorder({sink:original.sinks[0],now:()=>0}),deactivate=activateReplay(r);\n const other=makeSinks();let registered=0;\n await assert.rejects(preparePipeline({runtimeRoot:PINNED_RUNTIME,sink:other.sinks[0],applySink:other.sinks[1],replaySink:other.sinks[2],register(){registered++;}}),fixed);\n assert.deepEqual(other.closes,[1,1,1]);assert.equal(registered,0);r.assertHealthy();assert.equal(replayOwner(0),r);assert.equal(replayOwner(1),r);r.assertLoaded();deactivate();r.dispose();assert.equal(original.closes[0],1);\n}\nconst clocks=[\n{name:'zero',origin:40,last:40,elapsed:0},\n{name:'fractional',origin:40,last:40.5,elapsed:0.5},\n{name:'maximum',origin:0,last:Number.MAX_SAFE_INTEGER,elapsed:Number.MAX_SAFE_INTEGER},\n{name:'nan',origin:40,last:NaN},\n{name:'infinity',origin:40,last:Infinity},\n{name:'negative-infinity',origin:40,last:-Infinity},\n{name:'backward-origin',origin:40,last:39},\n{name:'negative',origin:0,last:-1},\n{name:'unsafe',origin:0,last:Number.MAX_SAFE_INTEGER+1},\n{name:'throw',origin:0,throw:true}];\nfor(const c of clocks)for(const closeFails of [false,true]){\n const rows=[];let reads=0,closes=0;\n const r=createReplayRecorder({now(){if(++reads!==3)return c.origin;if(c.throw)throw Error('PRIVATE-mock');return c.last;},sink:{write:row=>rows.push(row),close(){closes++;if(closeFails)throw Error('PRIVATE-mock');}}});\n const good=Object.hasOwn(c,'elapsed');\n if(good&&!closeFails)r.dispose({complete:true});else {assert.throws(()=>r.dispose({complete:true}),fixed);await assert.rejects(r.failure,fixed);assert.throws(()=>r.assertHealthy(),fixed);}\n assert.equal(rows.filter(r=>r.type==='replay-terminal').length,good?1:0);\n if(good)assert.equal(rows.at(-1).elapsedMs,c.elapsed);\n for(const row of rows)if('elapsedMs'in row)assert.ok(Number.isFinite(row.elapsedMs)&&row.elapsedMs>=0&&row.elapsedMs<=Number.MAX_SAFE_INTEGER);\n const before=JSON.stringify(rows);r.observe('PRIVATE-mock',{},NaN);r.sample('PRIVATE-mock');r.clock();r.dispose();assert.equal(JSON.stringify(rows),before);assert.equal(closes,1);assert.ok(!before.includes('PRIVATE-mock'));\n}\nconsole.log(JSON.stringify({result:'PASS',sourcePins,independentSourceCorruptions:5,preloadMapAndTransitiveOrderCases:1,existingOwnerCollisionCases:1,finalClockCases:20,sdkImports:0}));\n",
+      "exit": 0,
+      "outcome": {
+        "result": "PASS",
+        "sourcePinsVerified": 5,
+        "independentSourceCorruptions": 5,
+        "preloadMapAndTransitiveOrderCases": 1,
+        "existingOwnerCollisionCases": 1,
+        "finalClockCases": 20,
+        "sdkImports": 0
+      },
+      "boundary": "90 seconds plus 10-second kill grace; stdin-only independent review probe, no persistent probe file."
+    },
+    {
+      "command": "git diff --exit-code 7360613be6878fd62d0a5f6907bab895b7d0c80c -- Makefile runtime test/midnight_product/runtime test/midnight_product/acceptance test/midnight_product/metrics/wallet-apply-metrics.test.mjs test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs test/midnight_product/metrics/test_make_wallet_apply.py lode/critical-review",
+      "exit": 0,
+      "outcome": "Empty diff before creating this review report."
+    },
+    {
+      "command": "git diff --check 7360613be..HEAD",
+      "exit": 0,
+      "outcome": "No whitespace errors at the reviewed head."
+    }
+  ],
+  "preservationAudit": {
+    "independentlyRecomputed": true,
+    "base": "7360613be6878fd62d0a5f6907bab895b7d0c80c",
+    "bytePreservedFiles": 206,
+    "manifestSha256": "c89dc0aee30ccb3f3b34d3a52f35bb84d454c17767fe2051ca628592f49876e4",
+    "manifestDefinition": "git ls-tree -r --name-only BASE -- test/midnight_product runtime/midnight lode/critical-review/midnight-product-implementation-2026-10-03, followed by Makefile and scripts/test/midnight_wallet_apply_metrics.mjs; compare each filesystem byte string with git show BASE:path; list {path,sha256}; SHA256 of Python json.dumps(sort_keys=True,separators=(',',':')).",
+    "pythonAcceptanceMethodsUnchanged": 81,
+    "pythonAcceptanceMethodsExecuted": 13,
+    "additionalApplyMakeMethodsExecuted": 3,
+    "pythonMethodsPerFile": {
+      "test_compatibility_gate.py": 19,
+      "test_driver.py": 22,
+      "test_driver_publication.py": 4,
+      "test_driver_signals.py": 8,
+      "test_make_targets.py": 6,
+      "test_make_wallet_metrics.py": 4,
+      "test_make_wallet_pipeline_metrics.py": 3,
+      "test_pid_publication.py": 2,
+      "test_sdk_gate.py": 13
+    },
+    "originalRecorderAndTransformFunctionsByteEqual": true,
+    "allAuthorPreservedFileHashesVerified": true,
+    "sourceBaseTaskBaseScopedBytesEqual": true,
+    "newReplayTestSha256Verified": true,
+    "method": "Public Python AST counts and hashlib/subprocess comparison, with python3 -B under env -i; no fixture or test rewrites."
+  },
+  "interpretationLimits": [
+    "No actual SDK imports/execution, wallet, profile/private input, network, native diagnostic capture, environment dump, Nix/heavy build, services, installed-store or other-worktree writes, nested agents, provider fallback or push occurred. Required test suites used their public mocks and cleaned temporary sink files.",
+    "All 81 Python acceptance methods and their source bytes are preserved; 13 Make methods plus three separate apply-Make methods were executed. The remaining acceptance orchestration was outside this helper-only review.",
+    "Author-reported RED evidence was read, not independently rerun against the old source. The corrected full gates and independent positive/negative probes were run by the reviewer.",
+    "The preload-order check uses public source inspection and mocked transitive loads. It does not claim an actual installed SDK startup qualification.",
+    "Only the synchronous state.replayEvents elapsed span is recorded. It includes instrumentation/Reflect overhead, remains nested within helper/apply elapsed spans and excludes DUST processTtls. It cannot be summed as exclusive CPU time or interpreted as allocation ownership.",
+    "No live inner-replay observation, threshold verdict, performance fix or improvement, wallet completion, funding, proof/sign/submission, readiness, deadline, heap, SDK, Nix or cryptographic change is approved by this review."
+  ],
+  "nextGate": "Controller may integrate this exact instrumentation pin. Independently qualify the controller-owned fourth Make flag and four-stream capture wrapper before a bounded observation. Later analysis must pair valid periodic baseElapsedMs endpoints, reconcile successful replay/helper deltas and failures, require one valid active epoch and finite positive nested elapsed deltas, and retain incomplete CLI outcomes."
+}

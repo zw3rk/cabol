@@ -1,0 +1,11 @@
+Warning: 5 states have shift/reduce conflicts.
+Warning: 6 states have reduce/reduce conflicts.
+Warning: 7 shift/reduce conflicts were arbitrarily resolved.
+Warning: 180 reduce/reduce conflicts were arbitrarily resolved.
+File "test/dune", line 380, characters 7-30:
+380 |  (name test_ox_d03_type_errors)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+ld: library not found for -lev
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+File "caml_startup", line 1:
+Error: Error during linking (exit code 1)

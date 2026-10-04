@@ -1,0 +1,13 @@
+; Copy the production seam so this test does not build the large backend.
+(copy_files ../../../src/midnight/phase_timings.ml)
+(copy_files ../../../src/midnight/phase_timings.mli)
+(copy_files ../../../src/midnight/midnight_js_package.ml)
+(copy_files ../../../src/midnight/midnight_js_package.mli)
+(test
+ (name test_phase_timings)
+ (modules test_phase_timings phase_timings midnight_js_package)
+ (libraries cabol.common yojson unix)
+ ; env executes the nested test path; declare that executable as a dependency.
+ (deps test_phase_timings.exe)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=} ./%{test})))

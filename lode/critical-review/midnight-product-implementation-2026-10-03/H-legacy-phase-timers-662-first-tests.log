@@ -1,0 +1,6 @@
+{"sourceHead": "662e41d2bdfd71f279cfae756303946b1f08c531", "fiveMinuteLoad": 32.759765625, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=10s", "120", "dune", "runtest", "-j1", "test/midnight_product/timings"], "startedUtc": "2026-10-04T01:53:09.344300+00:00"}
+File "test/midnight_product/timings/dune", line 7, characters 7-25:
+7 |  (name test_phase_timings)
+           ^^^^^^^^^^^^^^^^^^
+env: './test_phase_timings.exe': No such file or directory
+{"phase": "terminal", "sourceHead": "662e41d2bdfd71f279cfae756303946b1f08c531", "exitCode": 1, "controllerFailure": false, "ownedPid": 3872, "ownedPgid": 3872, "ownedGroupAbsent": true, "elapsedSeconds": 0.932}

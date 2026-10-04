@@ -1,0 +1,11 @@
+{"sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3", "fiveMinuteLoad": 28.982421875, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=10s", "600", "dune", "runtest", "-j1", "test/midnight_product/phase_cli"], "startedUtc": "2026-10-04T03:54:15.802510+00:00"}
+Warning: 5 states have shift/reduce conflicts.
+Warning: 6 states have reduce/reduce conflicts.
+Warning: 7 shift/reduce conflicts were arbitrarily resolved.
+Warning: 180 reduce/reduce conflicts were arbitrarily resolved.
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 1.871s
+
+OK
+{"phase": "terminal", "sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3", "exitCode": 0, "controllerFailure": false, "ownedPid": 20905, "ownedPgid": 20905, "ownedGroupAbsent": true, "elapsedSeconds": 71.401}

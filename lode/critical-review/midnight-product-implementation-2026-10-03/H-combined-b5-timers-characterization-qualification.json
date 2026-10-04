@@ -1,0 +1,662 @@
+{
+  "format": "cabol-midnight-wholecompiler-phase-characterization",
+  "version": 1,
+  "sourceHead": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+  "startedUtc": "2026-10-04T02:33:33.422077+00:00",
+  "fiveMinuteLoad": 24.703125,
+  "compilerSha256": "91485f3efef2c2d01cc9a28d6c0d309780fdd181cde5740170352465c907003e",
+  "sourceSha256": "9fde8d05563ed073f375fef6cba6e9adebe98c21bc03e6c8ae15b9f25b0fb884",
+  "runs": [
+    {
+      "name": "off",
+      "enabled": false,
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "timeout",
+        "--kill-after=10s",
+        "120",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/src/cabol.exe",
+        "compile",
+        "--midnight-summary-json",
+        "-o",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-combined-b5-timers-characterization-second/output",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/test/golden/midnight/map_insert_abi/map_insert_abi.cabol"
+      ],
+      "exitCode": 1,
+      "wallSeconds": 0.39265,
+      "ownedPid": 73977,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "stdoutSha256": "7cb9dd1eeb929a75ae9ee19e630204fb2f2e7c57df782574ffa599af564aa32d",
+      "stderrWithoutTimingsSha256": "83ee6bfa62f17ce89490573d0bdddef99c1900f1da47c20a36dc88a588331a8f",
+      "timingRows": [],
+      "artifacts": {
+        "compiler/contract-info.json": {
+          "bytes": 1137,
+          "sha256": "e415093a3a98f960bdd99e385725f738905df6358844e641a1bb38f2c0028611"
+        },
+        "contract/index.js": {
+          "bytes": 25971,
+          "sha256": "5cc4ee1bdd7c1264f836e44d1adef4c652b274f27d70b6cdad56aad165f67d06"
+        },
+        "contract.compact": {
+          "bytes": 281,
+          "sha256": "223e0a7a3355d7b60dd9ddaf271cb4f032623f9580ae516b0eaa56945c5f0e28"
+        },
+        "contract.direct-zkir-boundary.json": {
+          "bytes": 35244,
+          "sha256": "1c56b49032afbad70fc60fcdf03b56290ffd7c41352e4bce62e5a30f0aa6ea34"
+        },
+        "contract.direct-zkir-comparison.json": {
+          "bytes": 170432,
+          "sha256": "7332523ddfd4b683225078b7f6c9c14fefe4742268ef4521e5b0a2e5b25bcc78"
+        },
+        "contract.direct-zkir-draft.json": {
+          "bytes": 11431,
+          "sha256": "128039f0b0678264da116f270ac3f5d6e03728c9a3e1992c8c6ff5afee4fedfe"
+        },
+        "contract.direct-zkir-encoder-input.json": {
+          "bytes": 10401,
+          "sha256": "bf28373d158549e4ae557a43bec66d33a36fa73464127f6406706c5307954955"
+        },
+        "contract.direct-zkir-official-emitter.json": {
+          "bytes": 15709,
+          "sha256": "9ba26acdd99489444e1bebd707e1a8293d3f967980fc82936f0269b5ccf56b60"
+        },
+        "contract.direct-zkir-official-emitter.map.json": {
+          "bytes": 6165,
+          "sha256": "ee25c7b737df75f8b8b2c701ab002e100c0d1166810985ab0489953a20da5711"
+        },
+        "contract.direct-zkir-official-text.json": {
+          "bytes": 57448,
+          "sha256": "055d24e968a197c3d076f7afca86864c745b16916c490c0912ff993cb8ca775e"
+        },
+        "contract.direct-zkir-plan.json": {
+          "bytes": 11176,
+          "sha256": "5d0d17de72140fb81ee08617a1f67fe80733d6b47002c1c6c11b6f3ceb3670c7"
+        },
+        "contract.direct-zkir-raw-artifact.json": {
+          "bytes": 42880,
+          "sha256": "8628c95d26475f6c890cfbcf04e1b8acc4890621162b10c82f51e220fd57ea36"
+        },
+        "contract.direct-zkir-raw-encoder.json": {
+          "bytes": 10664,
+          "sha256": "4600068d9e1a256e9d436bb8b391f021ad164be1aba3011ba1975a57ccd54407"
+        },
+        "contract.direct-zkir-raw-preview.json": {
+          "bytes": 12230,
+          "sha256": "b9ca79030fc027ebe67530ccc0be0d309017069a3e8346f4d90040e5d5b74855"
+        },
+        "contract.direct-zkir-raw-text.json": {
+          "bytes": 12619,
+          "sha256": "36afcfdabbd03e78220fc9a82a480d8662e7786ceb96dee8cefa78a599a07167"
+        },
+        "contract.direct-zkir-wire-program.json": {
+          "bytes": 14824,
+          "sha256": "fbfda0e149163180439acb4f7dc062af74fa17b3848e732c4c8b9f0041e76b2a"
+        },
+        "contract.midnight-abi.json": {
+          "bytes": 53540,
+          "sha256": "fe9ec7573adb80dabcf200281e85d6b2c13718157fa87013b1d7b4999bcdfc94"
+        },
+        "contract.midnight-artifacts.json": {
+          "bytes": 412275,
+          "sha256": "aedeabd43e22e8ee3508bbf85a5a0c02205a4f4bce7f3d2722f23d89e4316187"
+        },
+        "contract.midnight-exec.json": {
+          "bytes": 1117,
+          "sha256": "2bb8cfe67abfa4392f817bfcd42bd76812d289d2c1ff47d897d770b79b554d61"
+        },
+        "contract.midnight-ir.json": {
+          "bytes": 5476,
+          "sha256": "4f663ae5d6bac7fbaa3d40dfd2dd4ab94361f788b95c51b7d41b110c636fdd2c"
+        },
+        "contract.midnight-proof-runner-replay.json": {
+          "bytes": 169930,
+          "sha256": "8c9bf59a6db180c105a69ca7b7f85160c714806ebd5f0a8b3ef1d675ddcfa817"
+        },
+        "contract.proof-artifacts.json": {
+          "bytes": 376409,
+          "sha256": "8d1a87118e7588b8b987218584a8e7c3e1137340c9b9939d58d539e0391881a5"
+        },
+        "diagnostics.json": {
+          "bytes": 2083,
+          "sha256": "d08b64a8955fff233c5a9191c16ac53c8c10c1cfffb41cc5d212adc98a75c51e"
+        },
+        "direct-zkir/official-text/update_balance.ir-source-v2.zkir": {
+          "bytes": 710,
+          "sha256": "ba7d912e72632bf89bad6a607e8c40df3f7ae512de563564dddce319bdaa0c17"
+        },
+        "direct-zkir/official-text/update_balance.ir-source-v2.zkir.map.json": {
+          "bytes": 9886,
+          "sha256": "68fc2a9f502466d6ee6e6fc3baeaf19b191282fbb9cef4660d8a7698bdb1456a"
+        },
+        "direct-zkir/official-text/update_balance.zkir.candidate": {
+          "bytes": 1203,
+          "sha256": "d5f496ed6b6eb3d9b512aa35f58e47e0531d3e0b6291c88524f9556abee6fdbf"
+        },
+        "direct-zkir/official-text/update_balance.zkir.candidate.map.json": {
+          "bytes": 8117,
+          "sha256": "014d82a1cb69dae169b078eac1bd73634af7d8305b04bc96ebca794ef1741d37"
+        },
+        "direct-zkir/raw-artifact/update_balance.zkir.experimental": {
+          "bytes": 1237,
+          "sha256": "55145b313704865fe313d733cea195834a710ac8d39a0165790f0e71ca760392"
+        },
+        "direct-zkir/raw-artifact/update_balance.zkir.experimental.map.json": {
+          "bytes": 34461,
+          "sha256": "b60a2619ef18aa93d9dc48cbd2aa2b6dc9e0e9904f879ef4ddc7956f158a9a94"
+        },
+        "direct-zkir/raw-encoder/update_balance.zkir.encoder.json": {
+          "bytes": 8554,
+          "sha256": "b6f0647bbd2212d368595062417116e0095465befaca3870a3420a3e491ab6e1"
+        },
+        "direct-zkir/raw-preview/update_balance.zkir.preview": {
+          "bytes": 1293,
+          "sha256": "b6678aee5e221256949920069cd750dbe758b4ac5159e13dff870ebf5a5919ab"
+        },
+        "direct-zkir/raw-preview/update_balance.zkir.preview.map.json": {
+          "bytes": 5681,
+          "sha256": "15d73d91b3a52681c28a06b1566d02ae0cf0d0e29ba2ccad478f3b470ac50440"
+        },
+        "direct-zkir/raw-preview/update_balance.zkir.preview.program.json": {
+          "bytes": 6928,
+          "sha256": "f7f4096b881250388f659e18e7e2a8cd3f3f82a492cbca47bd8be2a7cf07f505"
+        },
+        "direct-zkir/raw-text/update_balance.zkir.candidate": {
+          "bytes": 1237,
+          "sha256": "55145b313704865fe313d733cea195834a710ac8d39a0165790f0e71ca760392"
+        },
+        "direct-zkir/raw-text/update_balance.zkir.candidate.map.json": {
+          "bytes": 8356,
+          "sha256": "fb9b9584877fabeb345cf70f97e55536f00bc0855d4399883a8fd00db26fbc12"
+        }
+      }
+    },
+    {
+      "name": "on",
+      "enabled": true,
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "timeout",
+        "--kill-after=10s",
+        "120",
+        "env",
+        "CABOL_MIDNIGHT_PHASE_TIMINGS=1",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/src/cabol.exe",
+        "compile",
+        "--midnight-summary-json",
+        "-o",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-combined-b5-timers-characterization-second/output",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/test/golden/midnight/map_insert_abi/map_insert_abi.cabol"
+      ],
+      "exitCode": 1,
+      "wallSeconds": 0.309878,
+      "ownedPid": 74006,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "stdoutSha256": "7cb9dd1eeb929a75ae9ee19e630204fb2f2e7c57df782574ffa599af564aa32d",
+      "stderrWithoutTimingsSha256": "83ee6bfa62f17ce89490573d0bdddef99c1900f1da47c20a36dc88a588331a8f",
+      "timingRows": [
+        {
+          "label": "frontend-validation",
+          "status": "ok",
+          "seconds": 4.3e-05
+        },
+        {
+          "label": "lower",
+          "status": "ok",
+          "seconds": 6e-05
+        },
+        {
+          "label": "compact",
+          "status": "ok",
+          "seconds": 1.7e-05
+        },
+        {
+          "label": "abi",
+          "status": "ok",
+          "seconds": 0.002865
+        },
+        {
+          "label": "plan",
+          "status": "ok",
+          "seconds": 0.000841
+        },
+        {
+          "label": "boundary",
+          "status": "ok",
+          "seconds": 0.001904
+        },
+        {
+          "label": "draft",
+          "status": "ok",
+          "seconds": 0.000639
+        },
+        {
+          "label": "wire-program",
+          "status": "ok",
+          "seconds": 0.000877
+        },
+        {
+          "label": "encoder-input",
+          "status": "ok",
+          "seconds": 0.000591
+        },
+        {
+          "label": "emitter",
+          "status": "ok",
+          "seconds": 0.000819
+        },
+        {
+          "label": "emitter-map",
+          "status": "ok",
+          "seconds": 0.000455
+        },
+        {
+          "label": "official-text",
+          "status": "ok",
+          "seconds": 0.003989
+        },
+        {
+          "label": "raw-preview",
+          "status": "ok",
+          "seconds": 0.001743
+        },
+        {
+          "label": "raw-encoder",
+          "status": "ok",
+          "seconds": 0.002771
+        },
+        {
+          "label": "raw-text",
+          "status": "ok",
+          "seconds": 0.002692
+        },
+        {
+          "label": "raw-artifact",
+          "status": "ok",
+          "seconds": 0.010464
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.000191
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.000451
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.000158
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.000187
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.000233
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.000341
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.000123
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.001177
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.00016
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.000132
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.000206
+        },
+        {
+          "label": "artifact-parse",
+          "status": "ok",
+          "seconds": 0.000822
+        },
+        {
+          "label": "sidecars",
+          "status": "ok",
+          "seconds": 0.006927
+        },
+        {
+          "label": "initial-writes",
+          "status": "ok",
+          "seconds": 0.007321
+        },
+        {
+          "label": "toolchain",
+          "status": "ok",
+          "seconds": 0.0
+        },
+        {
+          "label": "serializer-validation",
+          "status": "ok",
+          "seconds": 1.8e-05
+        },
+        {
+          "label": "serializer-promotion",
+          "status": "ok",
+          "seconds": 6e-06
+        },
+        {
+          "label": "proof-lifecycle",
+          "status": "ok",
+          "seconds": 0.0
+        },
+        {
+          "label": "proof-preflight",
+          "status": "ok",
+          "seconds": 4.9e-05
+        },
+        {
+          "label": "proof-replay",
+          "status": "ok",
+          "seconds": 1e-06
+        },
+        {
+          "label": "digest-binding",
+          "status": "ok",
+          "seconds": 3.1e-05
+        },
+        {
+          "label": "final-writes",
+          "status": "ok",
+          "seconds": 0.015356
+        },
+        {
+          "label": "comparison",
+          "status": "ok",
+          "seconds": 0.008489
+        },
+        {
+          "label": "comparison-write",
+          "status": "ok",
+          "seconds": 0.000916
+        },
+        {
+          "label": "manifest",
+          "status": "ok",
+          "seconds": 0.037065
+        },
+        {
+          "label": "proof-index",
+          "status": "ok",
+          "seconds": 0.027679
+        },
+        {
+          "label": "manifest-writes",
+          "status": "ok",
+          "seconds": 0.001101
+        },
+        {
+          "label": "exec-ir",
+          "status": "ok",
+          "seconds": 0.000359
+        },
+        {
+          "label": "package-exec-sha256",
+          "status": "ok",
+          "seconds": 0.000112
+        },
+        {
+          "label": "package-executor-sha256",
+          "status": "ok",
+          "seconds": 0.001777
+        },
+        {
+          "label": "package-assemble",
+          "status": "ok",
+          "seconds": 0.002029
+        },
+        {
+          "label": "package-index-write",
+          "status": "ok",
+          "seconds": 0.000173
+        },
+        {
+          "label": "package-index-sha256",
+          "status": "ok",
+          "seconds": 0.001515
+        },
+        {
+          "label": "package-executor-sha256",
+          "status": "ok",
+          "seconds": 0.001382
+        },
+        {
+          "label": "package-assets",
+          "status": "ok",
+          "seconds": 2e-06
+        },
+        {
+          "label": "package-metadata-write",
+          "status": "ok",
+          "seconds": 0.000262
+        },
+        {
+          "label": "package",
+          "status": "ok",
+          "seconds": 0.005964
+        },
+        {
+          "label": "package-prepare",
+          "status": "ok",
+          "seconds": 0.006382
+        },
+        {
+          "label": "compile-ir",
+          "status": "ok",
+          "seconds": 0.148214
+        },
+        {
+          "label": "compile",
+          "status": "ok",
+          "seconds": 0.148449
+        }
+      ],
+      "artifacts": {
+        "compiler/contract-info.json": {
+          "bytes": 1137,
+          "sha256": "e415093a3a98f960bdd99e385725f738905df6358844e641a1bb38f2c0028611"
+        },
+        "contract/index.js": {
+          "bytes": 25971,
+          "sha256": "5cc4ee1bdd7c1264f836e44d1adef4c652b274f27d70b6cdad56aad165f67d06"
+        },
+        "contract.compact": {
+          "bytes": 281,
+          "sha256": "223e0a7a3355d7b60dd9ddaf271cb4f032623f9580ae516b0eaa56945c5f0e28"
+        },
+        "contract.direct-zkir-boundary.json": {
+          "bytes": 35244,
+          "sha256": "1c56b49032afbad70fc60fcdf03b56290ffd7c41352e4bce62e5a30f0aa6ea34"
+        },
+        "contract.direct-zkir-comparison.json": {
+          "bytes": 170432,
+          "sha256": "7332523ddfd4b683225078b7f6c9c14fefe4742268ef4521e5b0a2e5b25bcc78"
+        },
+        "contract.direct-zkir-draft.json": {
+          "bytes": 11431,
+          "sha256": "128039f0b0678264da116f270ac3f5d6e03728c9a3e1992c8c6ff5afee4fedfe"
+        },
+        "contract.direct-zkir-encoder-input.json": {
+          "bytes": 10401,
+          "sha256": "bf28373d158549e4ae557a43bec66d33a36fa73464127f6406706c5307954955"
+        },
+        "contract.direct-zkir-official-emitter.json": {
+          "bytes": 15709,
+          "sha256": "9ba26acdd99489444e1bebd707e1a8293d3f967980fc82936f0269b5ccf56b60"
+        },
+        "contract.direct-zkir-official-emitter.map.json": {
+          "bytes": 6165,
+          "sha256": "ee25c7b737df75f8b8b2c701ab002e100c0d1166810985ab0489953a20da5711"
+        },
+        "contract.direct-zkir-official-text.json": {
+          "bytes": 57448,
+          "sha256": "055d24e968a197c3d076f7afca86864c745b16916c490c0912ff993cb8ca775e"
+        },
+        "contract.direct-zkir-plan.json": {
+          "bytes": 11176,
+          "sha256": "5d0d17de72140fb81ee08617a1f67fe80733d6b47002c1c6c11b6f3ceb3670c7"
+        },
+        "contract.direct-zkir-raw-artifact.json": {
+          "bytes": 42880,
+          "sha256": "8628c95d26475f6c890cfbcf04e1b8acc4890621162b10c82f51e220fd57ea36"
+        },
+        "contract.direct-zkir-raw-encoder.json": {
+          "bytes": 10664,
+          "sha256": "4600068d9e1a256e9d436bb8b391f021ad164be1aba3011ba1975a57ccd54407"
+        },
+        "contract.direct-zkir-raw-preview.json": {
+          "bytes": 12230,
+          "sha256": "b9ca79030fc027ebe67530ccc0be0d309017069a3e8346f4d90040e5d5b74855"
+        },
+        "contract.direct-zkir-raw-text.json": {
+          "bytes": 12619,
+          "sha256": "36afcfdabbd03e78220fc9a82a480d8662e7786ceb96dee8cefa78a599a07167"
+        },
+        "contract.direct-zkir-wire-program.json": {
+          "bytes": 14824,
+          "sha256": "fbfda0e149163180439acb4f7dc062af74fa17b3848e732c4c8b9f0041e76b2a"
+        },
+        "contract.midnight-abi.json": {
+          "bytes": 53540,
+          "sha256": "fe9ec7573adb80dabcf200281e85d6b2c13718157fa87013b1d7b4999bcdfc94"
+        },
+        "contract.midnight-artifacts.json": {
+          "bytes": 412275,
+          "sha256": "aedeabd43e22e8ee3508bbf85a5a0c02205a4f4bce7f3d2722f23d89e4316187"
+        },
+        "contract.midnight-exec.json": {
+          "bytes": 1117,
+          "sha256": "2bb8cfe67abfa4392f817bfcd42bd76812d289d2c1ff47d897d770b79b554d61"
+        },
+        "contract.midnight-ir.json": {
+          "bytes": 5476,
+          "sha256": "4f663ae5d6bac7fbaa3d40dfd2dd4ab94361f788b95c51b7d41b110c636fdd2c"
+        },
+        "contract.midnight-proof-runner-replay.json": {
+          "bytes": 169930,
+          "sha256": "8c9bf59a6db180c105a69ca7b7f85160c714806ebd5f0a8b3ef1d675ddcfa817"
+        },
+        "contract.proof-artifacts.json": {
+          "bytes": 376409,
+          "sha256": "8d1a87118e7588b8b987218584a8e7c3e1137340c9b9939d58d539e0391881a5"
+        },
+        "diagnostics.json": {
+          "bytes": 2083,
+          "sha256": "d08b64a8955fff233c5a9191c16ac53c8c10c1cfffb41cc5d212adc98a75c51e"
+        },
+        "direct-zkir/official-text/update_balance.ir-source-v2.zkir": {
+          "bytes": 710,
+          "sha256": "ba7d912e72632bf89bad6a607e8c40df3f7ae512de563564dddce319bdaa0c17"
+        },
+        "direct-zkir/official-text/update_balance.ir-source-v2.zkir.map.json": {
+          "bytes": 9886,
+          "sha256": "68fc2a9f502466d6ee6e6fc3baeaf19b191282fbb9cef4660d8a7698bdb1456a"
+        },
+        "direct-zkir/official-text/update_balance.zkir.candidate": {
+          "bytes": 1203,
+          "sha256": "d5f496ed6b6eb3d9b512aa35f58e47e0531d3e0b6291c88524f9556abee6fdbf"
+        },
+        "direct-zkir/official-text/update_balance.zkir.candidate.map.json": {
+          "bytes": 8117,
+          "sha256": "014d82a1cb69dae169b078eac1bd73634af7d8305b04bc96ebca794ef1741d37"
+        },
+        "direct-zkir/raw-artifact/update_balance.zkir.experimental": {
+          "bytes": 1237,
+          "sha256": "55145b313704865fe313d733cea195834a710ac8d39a0165790f0e71ca760392"
+        },
+        "direct-zkir/raw-artifact/update_balance.zkir.experimental.map.json": {
+          "bytes": 34461,
+          "sha256": "b60a2619ef18aa93d9dc48cbd2aa2b6dc9e0e9904f879ef4ddc7956f158a9a94"
+        },
+        "direct-zkir/raw-encoder/update_balance.zkir.encoder.json": {
+          "bytes": 8554,
+          "sha256": "b6f0647bbd2212d368595062417116e0095465befaca3870a3420a3e491ab6e1"
+        },
+        "direct-zkir/raw-preview/update_balance.zkir.preview": {
+          "bytes": 1293,
+          "sha256": "b6678aee5e221256949920069cd750dbe758b4ac5159e13dff870ebf5a5919ab"
+        },
+        "direct-zkir/raw-preview/update_balance.zkir.preview.map.json": {
+          "bytes": 5681,
+          "sha256": "15d73d91b3a52681c28a06b1566d02ae0cf0d0e29ba2ccad478f3b470ac50440"
+        },
+        "direct-zkir/raw-preview/update_balance.zkir.preview.program.json": {
+          "bytes": 6928,
+          "sha256": "f7f4096b881250388f659e18e7e2a8cd3f3f82a492cbca47bd8be2a7cf07f505"
+        },
+        "direct-zkir/raw-text/update_balance.zkir.candidate": {
+          "bytes": 1237,
+          "sha256": "55145b313704865fe313d733cea195834a710ac8d39a0165790f0e71ca760392"
+        },
+        "direct-zkir/raw-text/update_balance.zkir.candidate.map.json": {
+          "bytes": 8356,
+          "sha256": "fb9b9584877fabeb345cf70f97e55536f00bc0855d4399883a8fd00db26fbc12"
+        }
+      }
+    }
+  ],
+  "checks": {
+    "exitIdentity": true,
+    "artifactIdentity": true,
+    "stdoutIdentity": true,
+    "nonTimingStderrIdentity": true,
+    "offSilent": true,
+    "onHasRootTimings": true
+  },
+  "status": "pass",
+  "scope": "Public offline legacy route, actual wholecompiler off/on identity only; expected failclosed exit1 is not a trust/proof/readiness pass.",
+  "publicArchiveFiles": {
+    "off.stdout": "7cb9dd1eeb929a75ae9ee19e630204fb2f2e7c57df782574ffa599af564aa32d",
+    "off.stderr": "83ee6bfa62f17ce89490573d0bdddef99c1900f1da47c20a36dc88a588331a8f",
+    "on.stdout": "7cb9dd1eeb929a75ae9ee19e630204fb2f2e7c57df782574ffa599af564aa32d",
+    "on.stderr": "3ae7c5c5edf5282db2257fb0a86e0bd425a57a29922d3583f1383f354ab32afe"
+  },
+  "priorControllerAttempt": {
+    "utc": "2026-10-04T02:32:36.504809+00:00",
+    "controllerExitCode": 1,
+    "offExitCode": 1,
+    "offArtifacts": 35,
+    "offTimings": 0,
+    "onTimingsInPreservedPublicStderr": 56,
+    "cause": "Diagnostic parser mistakenly excluded digits in fixed labels and rejected four sha256 labels. No compiler defect inferred. Corrected parser reran the tiny pair at new exclusive paths; first outputs retained untouched.",
+    "ownedGroups": [
+      68672,
+      68699
+    ],
+    "independentGroupsAbsent": true,
+    "onExitCode": null,
+    "onExitCodeLimit": "Runner failed before recording the on child code; do not invent its value."
+  }
+}

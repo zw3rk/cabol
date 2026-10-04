@@ -285,9 +285,10 @@ let supplied_lookup_with_counts source_counts supplied
          supplied_name_matches_decl source_counts name decl)
 
 let find_entry (ir : Midnight_ir.t) name =
-  ir.circuits
-  |> List.find_opt (fun (circuit : Midnight_ir.circuit) ->
-         name_matches name circuit.source_name circuit.compact_name)
+  match List.filter (fun (circuit : Midnight_ir.circuit) ->
+      name_matches name circuit.source_name circuit.compact_name) ir.circuits with
+  | [ circuit ] -> Some circuit
+  | _ -> None
 
 let supplied_lookup supplied (decl : Midnight_ir.declaration) =
   supplied
@@ -551,8 +552,26 @@ let adapter_circuit_matches_name entry_name row =
 
 let find_adapter_circuit_row abi_json ~entry_name =
   let contract = adapter_contract_json abi_json in
-  assoc_list "circuits" contract
-  |> List.find_opt (adapter_circuit_matches_name entry_name)
+  let rows = assoc_list "circuits" contract in
+  (* Adapter rows carry only compactName. Resolve a source alias through the
+     declaration ABI rather than applying another identifier sanitizer. *)
+  let declarations =
+    match assoc "declarationAbi" abi_json with
+    | Some declarations -> assoc_list "entries" declarations
+    | None -> []
+  in
+  let aliases = List.filter (adapter_circuit_matches_name entry_name) declarations in
+  let candidates =
+    match aliases with
+    | [ declaration ] ->
+        (match assoc_string "compactName" declaration with
+        | Some compact -> List.filter (fun row ->
+            assoc_string "compactName" row = Some compact) rows
+        | None -> [])
+    | [] -> List.filter (adapter_circuit_matches_name entry_name) rows
+    | _ -> []
+  in
+  match candidates with [ row ] -> Some row | _ -> None
 
 let find_adapter_circuit abi_json entry_name =
   find_adapter_circuit_row abi_json ~entry_name

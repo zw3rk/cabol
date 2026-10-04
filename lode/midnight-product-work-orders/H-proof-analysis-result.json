@@ -1,0 +1,122 @@
+{
+  "format": "cabol-midnight-product-proof-analysis",
+  "version": 1,
+  "date": "2026-10-03",
+  "baseCommit": "c0cb9cc93",
+  "status": "Source analysis complete; controller verified storage-password policy incompatibility and corrected task-owned acceptance setup; full replay rerun is controller-owned",
+  "scope": "Read-only source and installed SDK inspection. No source implementation, actual SDK execution, wallet, proof, network, service, private-file content, or private-value digest access by this analyst.",
+  "evidence": {
+    "replayReport": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/evidence/devnet/replay.json",
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "cli": "/nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "reportObserved": {
+      "status": "fail",
+      "step": "board-vacant-replay-rejected",
+      "expectedExitCode": 5,
+      "exitCode": 4,
+      "elapsedSeconds": 2.609,
+      "proofs": 0,
+      "transactions": 0
+    },
+    "controllerReportedInitialDiagnostic": {
+      "provenance": "Controller message to proof_source_analysis, 2026-10-03; this analyst did not execute the probe or inspect its private inputs",
+      "profile": "PASS",
+      "private-store-create": "PASS",
+      "private-store-auth-read": "FAIL: MIDNIGHT-PRODUCT-ENVIRONMENT",
+      "providers": "not entered",
+      "witnesses": "not entered",
+      "proof-session": "not entered"
+    },
+    "controllerReportedFollowupDiagnostic": {
+      "provenance": "Controller follow-up message to proof_source_analysis, 2026-10-03; controller's durable actual-phase evidence remains authoritative",
+      "officialSdkPrivateGetClassification": "password-character-class-policy",
+      "controllerAction": "Replaced only task-owned outside-acceptance password references using standard secure randomness; no private values, hashes or lengths logged",
+      "private-store-auth-read": "PASS after setup correction",
+      "providers": "PASS",
+      "witnesses": "PASS",
+      "board-proof-session": "PASS",
+      "vacant-clear-prepare": "Raw SDK rejection; overall product result MIDNIGHT-PRODUCT-REJECT",
+      "proofGuard": "never called",
+      "replayRerun": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/evidence/devnet/replay-second.json",
+      "replayRerunStatus": "In progress when reported to this analyst; no passing result asserted here",
+      "conclusion": "Verified acceptance setup incompatibility. No runtime source bug asserted."
+    }
+  },
+  "verifiedSourceFindings": [
+    {
+      "source": "runtime/midnight/prove.mjs:111",
+      "finding": "Startup order is checkedContract, scenario read/check, encrypted evidence store creation/read, SDK provider creation, witness preparation, proof-session creation, then call preparation. Authentication therefore precedes the vacant-board assertion. prove does not create a wallet or read a wallet seed."
+    },
+    {
+      "source": "runtime/midnight/private-state.mjs:38",
+      "finding": "The read authenticates an account sentinel under the state lock, then reads the evidence scope. Non-RuntimeError exceptions from SDK/IO are converted to ENVIRONMENT. Successful createPrivateStore alone does not authenticate the password or complete a database read."
+    },
+    {
+      "source": "runtime/midnight/config.mjs:25",
+      "finding": "Unknown errors are publicly redacted as ENVIRONMENT/4. The public replay report alone cannot identify an SDK failure stage."
+    },
+    {
+      "source": "runtime/midnight/prove.mjs:140",
+      "finding": "createProofSession runs outside the call-prepare catch. Its unknown failures become ENVIRONMENT through runner redaction. The first controller probe did not reach it; the follow-up passed after the storage-password setup correction."
+    },
+    {
+      "source": "runtime/midnight/wallet.mjs:291",
+      "finding": "Dry proof startup constructs both HTTP proof and indexer providers and sets the mapped SDK network identity. It does not invoke wallet creation. The first controller probe did not reach this boundary; the follow-up passed after setup correction."
+    },
+    {
+      "source": "scripts/test/midnight_product_acceptance.py:701",
+      "finding": "The immediately preceding empty-replay negative returns INPUT before private-store authentication. Its success does not test the storage password or evidence database."
+    }
+  ],
+  "installedSdkAuthenticationTrace": {
+    "file": "share/cabol/midnight/node_modules/@midnight-ntwrk/midnight-js-level-private-state-provider/dist/index.mjs",
+    "order": [
+      "levelPrivateStateProvider construction validates presence of accountId and password provider, but does not invoke the password provider",
+      "get calls subLevelMaybeGet",
+      "subLevelMaybeGet calls getOrCreateEncryption before reading the requested key",
+      "getOrCreateEncryption calls getOrCreateSalt, which opens Level storage and reads or creates salt metadata",
+      "getPasswordFromProvider invokes the provided password callback and applies the SDK's password policy",
+      "The SDK reads and decrypts the requested value after encryption initialization"
+    ],
+    "passwordPolicySource": "index.mjs:174-250",
+    "passwordPolicy": [
+      "At least 16 characters",
+      "At least three of lowercase, uppercase, digits, and non-alphanumeric characters",
+      "No run of more than three identical characters",
+      "No four-character ascending or descending code-point sequence, checked case-insensitively"
+    ],
+    "warningForDiagnosticAuthor": "Some SDK policy error strings interpolate password length or character-class count. Publish only fixed allowlisted categories. Never copy error text, stack, cause, arbitrary fields, values, lengths, or hashes."
+  },
+  "controllerDiagnosticPlan": [
+    "Retain the failed replay report and the root-owned phase report. Do not relabel this failure as a contract rejection or weaken the expected exit code.",
+    "Within a bounded root-owned probe, wrap the official password callback to report only invocation passed/failed. Preserve its return value solely for the official SDK; never inspect or emit it.",
+    "Wrap the official level provider get/set at the existing providerFactory seam. Classify failures using fixed allowlisted categories for known policy errors and recognized storage errors. Publish neither full SDK error text nor error causes.",
+    "If the callback fails, the issue is before SDK password validation. If the SDK reports a policy category, distinguish that setup incompatibility from a runtime implementation failure. If storage or decryption fails, investigate that exact branch without replacing or deleting existing encrypted state.",
+    "Stop before provider setup, witness evaluation, proof generation or submission during authentication diagnosis. Keep actual cryptography and storage operations in the official SDK.",
+    "Only after the cause is verified, rerun the smallest original vacant-board negative and then the full replay gate. Preserve each previous failed report as evidence."
+  ],
+  "coverageFindings": [
+    {
+      "source": "test/midnight_product/contract-ops/sdk-offline.test.mjs:17",
+      "finding": "Scalar checks use real createProofSession, including constructor wellFormed/apply, and cover devnet-to-undeployed mapping."
+    },
+    {
+      "source": "test/midnight_product/contract-ops/sdk-offline.test.mjs:53",
+      "finding": "The board SDK test constructs an unproven deployment and uses prepareSdkCall with an explicitly updated ContractState. It does not call createProofSession or apply the board constructor through the isolated LedgerState. This is a separate coverage gap, not the observed authentication failure's cause."
+    },
+    {
+      "source": "scripts/test/midnight_product_sdk.py:24",
+      "finding": "The six-test installed SDK gate selects deploy/sdk-prepare, contract-ops/sdk-offline and runtime/sdk-local-outcome. It does not exercise full prove startup with encrypted evidence storage."
+    },
+    {
+      "source": "test/midnight_product/runtime/bootstrap.test.mjs:224",
+      "finding": "Real encrypted-provider crash/reopen/wrong-password coverage already exists in the ordinary node unit gate when CABOL_TEST_SDK_ROOT is supplied. Do not claim that encrypted SDK coverage is absent. It uses synthetic public test phrases, not the controller's actual setup."
+    }
+  ],
+  "recommendedSeparateCoverage": "Add real board createProofSession initialization and vacant CLEAR rejection plus valid POST preparation using the existing public synthetic witness/state fixture. Preserve the existing independent board replay tests. Do not treat this as a fix for the authentication failure.",
+  "verification": [
+    "Read the public failed replay report, applicable project instructions and plan, runtime/CLI/test source, and installed SDK source.",
+    "cmp confirmed runtime/midnight/prove.mjs matches the supplied installed runtime's prove.mjs.",
+    "No actual SDK, native, proof, wallet, network or service command was run by this analyst. No private seed/password/witness/state file was read or hashed."
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "format": "cabol-midnight-source-investigation",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-dynamic-if-stall-investigation",
+  "base": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+  "branch": "midnight/legacy-dynamic-if-investigation-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "high",
+  "status": "investigation-complete; measurement-required-before-performance-change",
+  "conclusion": "The controller reports that the legacy dynamic-if compile completed with exit 1 after about seven minutes. This is not evidence of a hang. Public source establishes bounded dynamic-loop expansion and multiple large artifact representations. A one-second SHA-256 stack sample does not establish the elapsed phase split or the cause of the full compile duration. No implementation change is justified by this report alone.",
+  "scope": {
+    "work_order": "lode/midnight-product-work-orders/H-legacy-dynamic-if-stall-investigation.json in the controller worktree",
+    "source": "examples/midnight/r7_dyn_if_defer.cabol",
+    "allowed_change": "This new report only",
+    "rules_read": ["User-supplied global and project AGENTS instructions", "CLAUDE.md", "Work order"],
+    "context_discovery": "No CONTEXT.md or AGENTS.md was found by the working-tree file search; root CLAUDE.md supplies project rules. Read relevant public STATE, GAPS, ROADMAP, ARCHITECTURE, DEBT and USAGE sections.",
+    "not_performed": ["Source or test changes", "Builds, tests or compiler runs", "Network or SDK operations", "Private profile, wallet, seed, capture, cache or native-stderr reads", "Push"]
+  },
+  "controller_supplied_evidence": [
+    {
+      "id": "E1",
+      "provenance": "Parent task and controller messages; investigator did not inspect runtime outputs",
+      "observation": "The serial actual-21-source guard began at 2026-10-04T01:24:10.858880+00:00 under the controller's 900+30-second bound. Its second source was r7_dyn_if_defer.cabol, owned compiler PID 81350, group 81119."
+    },
+    {
+      "id": "E2",
+      "provenance": "Controller's one-second sample of its owned public compiler",
+      "observation": "671 samples were mostly camlBaijiu_sha256.round/sha256_do_chunk. The controller reported about 96% CPU and a 3.7G footprint while the compile was active. The compiler log was empty at that observation.",
+      "limit": "One stack-sampling interval, not per-phase elapsed instrumentation, an allocation profile, or a verified cause. Raw sample contents were not supplied to this investigator."
+    },
+    {
+      "id": "E3",
+      "provenance": "Controller completion and public-output file-size observation",
+      "observation": "The compile completed with exit 1 after about seven minutes. Before completion, 33 output files totalled 783017346 bytes. Reported large files: comparison JSON 249696779 bytes, official-text JSON 74819105 bytes, wire-program 43007392 bytes, draft 42334383 bytes, emitter 39124531 bytes. IR, exec IR, contract/index.js, and candidate/artifact map JSON had been emitted.",
+      "limit": "These are output-byte observations, not peak live memory or per-phase duration. Exit 1 does not identify its diagnostic cause."
+    }
+  ],
+  "source_findings": [
+    {
+      "id": "F1",
+      "references": ["examples/midnight/r7_dyn_if_defer.cabol:17", "src/midnight/midnight_ir.ml:2685", "src/midnight/midnight_ir.ml:8384", "src/midnight/midnight_ir.ml:6940"],
+      "fact": "The source uses public LIMIT-VALUE as the PERFORM UNTIL bound, an inner IF COUNTER > 0, guarded accumulation, and counter increment. The lowerer sets max_perform_unroll to 512. lower_dynamic_perform_until.build starts with this fuel and decrements remaining on its recursive continuing path. At zero it emits the runtime PERFORM-UNTIL-UNROLL-LIMIT check. It does not execute the source loop until the runtime LIMIT-VALUE is reached during compilation.",
+      "limit": "This establishes a structural bound for that expansion. It does not measure the cost of each expansion step or prove termination of every downstream helper."
+    },
+    {
+      "id": "F2",
+      "references": ["src/midnight/midnight_ir.ml:3333", "src/midnight/midnight_ir.ml:3354", "src/midnight/midnight_ir.ml:7657", "src/midnight/midnight_ir.ml:7764", "test/test_midnight.ml:62108"],
+      "fact": "Dynamic IF lowering snapshots a guarded Boolean condition, lowers then and else bodies under distinct active guards, and merges active state for the next statement and iteration. Dynamic-loop active values and IF conditions use temporary assignments. Thus one source loop becomes a finite sequence of guarded assignments and conditions; source line count is not emitted instruction count. An existing dynamic-until/IF test checks snapshots, guarded assignments and carried active state.",
+      "limit": "No source-only arithmetic or presumed exponential-growth claim is used as a performance profile. Exact generated node/byte counts for this run were not independently measured here."
+    },
+    {
+      "id": "F3",
+      "references": ["src/midnight/backend.ml:16919", "src/midnight/backend.ml:16401", "src/midnight/backend.ml:16469", "src/midnight/backend.ml:16485", "src/midnight/backend.ml:16524"],
+      "fact": "The legacy backend validates and lowers the program, renders Compact/ABI and the plan, boundary, draft, wire-program, encoder-input, emitter, emitter-map, official-text, raw-preview, raw-encoder, raw-text and raw-artifact forms. It parses the rendered JSON and derives sidecar files before writing the initial artifact group. This source structure explains why a bounded source expansion can have many distinct materialized representations.",
+      "limit": "Repeated render entry points and live strings are not evidence of their time or memory share. No caching, omission or representation change is proposed without measurement."
+    },
+    {
+      "id": "F4",
+      "references": ["src/midnight/direct_zkir_emit.ml:11192", "src/midnight/direct_zkir_emit.ml:11245"],
+      "fact": "The official IrSource worklist retries deferred instructions only after ctx.sequence increases. Otherwise it classifies the fixed point, including dependency cycles. Successful instructions leave the deferred list. It carries one producer-deduplication table across attempts and skips attempts whose touched-wire and skipped epochs remain fresh. Existing counters record attempts and skips.",
+      "termination_assumptions": "Finite instruction input; each attempt returns or defers; producer memoization prevents repeated side-effect emission from supplying endless apparent progress. The loop itself has no independent wave-count limit.",
+      "limit": "No violation of those assumptions was demonstrated. In E3 the compile completed. The report does not revive an unbounded retry-loop diagnosis."
+    },
+    {
+      "id": "F5",
+      "references": ["src/midnight/backend.ml:16597", "src/midnight/direct_zkir_comparison.ml:1988", "src/midnight/direct_zkir_comparison.ml:2098", "src/midnight/direct_zkir_comparison.ml:42", "src/midnight/direct_zkir_comparison.ml:172", "src/midnight/direct_zkir_comparison.ml:702"],
+      "fact": "The comparison renderer consumes artifact JSON and sidecar contents, validates digests and payloads, and embeds file-row lists plus circuit comparison rows. Sidecar lookup and comparison payload/file checks here use OCaml Digest (MD5), not Cabol_common.Sha256. The comparison byte size therefore must not be treated as proof that comparison hashing explains the SHA-256 sample.",
+      "limit": "The controller's largest-file measurements support measuring serialization and digest work separately; they do not identify the dominant phase."
+    },
+    {
+      "id": "F6",
+      "references": ["src/midnight/backend.ml:16805", "src/midnight/backend.ml:16825", "src/midnight/backend.ml:16911", "src/midnight/midnight_js_package.ml:851", "src/midnight/midnight_js_package.ml:874", "src/common/sha256.ml:1", "src/midnight/backend.ml:31"],
+      "fact": "After comparison, manifest and proof-index work, the backend emits the JS package. emit_package hashes exec_ir_text, assembles index_js, writes contract/index.js, then hashes index_js and executor sources before package metadata completion. Repository SHA-256 calls delegate through Cabol_common.Sha256 to Digestif.SHA256.",
+      "limit": "A fresh index.js in E3 is consistent with reaching this late package boundary. It does not show that the sample was taken in index hashing. No Baijiu_sha256 implementation occurs in the examined repository source; it may be a dependency implementation. That name alone establishes neither a binary/source mismatch nor a specific repository caller. Dependency/cache inspection was outside scope."
+    },
+    {
+      "id": "F7",
+      "references": ["USAGE.md:285", "src/midnight_product_commands.ml:211", "src/midnight/direct_lifecycle.ml:135"],
+      "fact": "USAGE distinguishes the frozen --midnight-summary-json audit route from the product --json route. Product compilation has a separate Direct_lifecycle path. Timing instrumentation and later reproduction must pin the exact route used by this legacy guard.",
+      "limit": "This investigation does not transfer the observed legacy artifact costs to the product lifecycle."
+    }
+  ],
+  "unverified_hypotheses": [
+    {
+      "statement": "Artifact construction, JSON serialization/parsing, digest work, or package generation may account for a material share of this compile's elapsed time.",
+      "basis": "E2, E3 and F3-F6 motivate measurement only.",
+      "test": "Measure disjoint elapsed phases and labelled digest subphases on the exact same public source and legacy route. Report the actual split and unaccounted remainder. Reject this hypothesis if those measurements do not support it."
+    }
+  ],
+  "smallest_next_work_order": {
+    "purpose": "Add default-off per-phase instrumentation only, commit it, review independently, and measure before proposing an optimization.",
+    "scope": "Isolated worktree, bounded implementation ACL for the legacy compile path, package emission, minimal timing helper and paired tests. Preserve artifact bytes, diagnostics, exit codes, digest algorithms and validation gates.",
+    "proposed_switch": "An explicit default-off CABOL_MIDNIGHT_COMPILE_TIMINGS=1 switch or equivalently narrow opt-in chosen in that work order. No ambient private profile or SDK access is needed.",
+    "measurement_contract": [
+      "Use a monotonic wall clock and CPU deltas. Record one root total and nested spans with parent/phase/occurrence so inclusive totals are not added twice. Never interpret cumulative counters as rates.",
+      "Emit flushed start/end records for coarse phases to a dedicated timing sink, outside normal artifact JSON and CLI result JSON. Close spans with status on exceptions. Do not swallow or replace compiler exceptions.",
+      "Record scalar byte lengths and counts already available at each boundary: rendered string length, written bytes, instruction/wire count where available, attempt/skip/wave deltas. Do not serialize trees or rehash data solely to measure them.",
+      "Default-off execution must avoid timer/counter work and preserve existing output. Timing records contain public phase labels, scalar counts and durations; they must not contain source text, payloads, absolute private paths, keys or tool stderr."
+    ],
+    "coarse_phase_boundaries": [
+      "Frontend validation and Midnight_ir.lower_program separately",
+      "Compact/ABI and each existing direct-artifact render entry point, including official-text/IrSource generation",
+      "Artifact JSON parsing and sidecar derivation",
+      "Initial artifact and sidecar writes",
+      "Serializer validation/promotion, proof lifecycle and replay work as separate existing boundaries; do not enable external work to collect timings",
+      "Comparison construction/serialization, distinguishing provisional and final calls if both occur",
+      "Artifact manifest and proof-index construction/serialization and writes",
+      "Final Exec_ir_emit.render and Midnight_js_package.emit_package"
+    ],
+    "minimum_nested_digest_boundaries": [
+      "Inside package emission: exec-IR SHA-256, index assembly, index write, index SHA-256, executor SHA-256 and remaining metadata/asset work",
+      "Inside existing backend file_sha256_digest: file read and SHA-256 separately, with byte length",
+      "If comparison dominates the first measured run, then instrument its MD5/file/payload checks separately in a second instrumentation-only change; do not start with a cross-repository crypto rewrite"
+    ],
+    "paired_characterization_tests_before_or_with_instrumentation": [
+      "+ Timing enabled on a tiny public offline compile: balanced labelled spans, non-negative deltas, byte counts matching emitted strings/files, and byte-identical artifacts, diagnostics and exit status versus timing disabled.",
+      "- Timing unset and explicitly disabled: no timing records and no changed stdout/stderr or artifacts. A failing offline compile must retain its original failure and still close the active span when enabled.",
+      "+/- Package seam: tiny well-formed exec IR preserves index.js and contract-info bytes and digests with timing on/off; an injected write failure or existing malformed-input seam preserves its error and records failed phase completion without a false successful package span.",
+      "Keep existing dynamic-until/IF lowering assertions at test/test_midnight.ml:62108 and package golden assertions at test/test_midnight.ml:73351 intact. Do not regenerate goldens merely to accommodate timings.",
+      "Run r7_dyn_if_defer.cabol only as the bounded controller-scheduled characterization after the small tests and independent review pass. Compare its artifact identities, diagnostics and exit result with the preserved baseline. Do not place a seven-minute compile into every unit-test run or claim an unmeasured speed threshold."
+    ],
+    "measurement_run": "Root controller owns scheduling and the exact approved guard command. Reuse its public fixture, route flags, candidate binary provenance, serial schedule and wall-clock bound. Preserve the current completed run and any interrupted run separately. Report phase wall/CPU deltas, byte counts, host contention and warm/cold conditions. Only after that measurement may a bounded fix be hypothesized, implemented, independently reviewed and measured again under comparable conditions.",
+    "not_authorized_by_this_report": ["Skipping audit artifacts or digest checks", "Changing the 512-step semantic bound", "Changing digest algorithms or hand-rolling cryptography", "API/test/golden weakening", "Native SDK, network or private-state activity", "Push"]
+  },
+  "verification": {
+    "source_read_commands": "git status --short; git rev-parse HEAD; cat CLAUDE.md and the exact work order; rg/rg --files and sed over named public source, test seams and project documentation",
+    "source_read_outcome": "Base matched 9f92b53b97154e348a1a6a6f877d663a9d552211; initial worktree clean. Unmatched exploratory shell globs were corrected with explicit discovered paths. No compiler or executable test was invoked.",
+    "report_validation": "python3 json.loads of this report passed. git diff --check passed. git status --short showed only this new report before staging.",
+    "tests_and_builds": "Not run: explicitly prohibited by this investigation work order; controller owns the active serial guard.",
+    "smallest_next_useful_check": "Independent review of this report and an instrumentation-only work order; then the paired offline instrumentation tests and one bounded, serial, exact-source measurement."
+  }
+}

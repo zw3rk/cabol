@@ -1,0 +1,44 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-inner-replay-metrics",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-metrics-20261003",
+  "branch": "midnight/wallet-inner-replay-metrics-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "objective": "Split the accepted dominant CoreWallet helper elapsed span at each original wallet.state.replayEvents call, with default-off scalar instrumentation and no runtime behavior/cryptographic change. This is measurement before a performance fix.",
+  "evidence": "REVIEW-WALLET-APPLY-MEASUREMENT-1.json independently ACCEPTS78paired windows/helper share99.9606%shielded and99.9526%DUST, completefalse.",
+  "hypothesis": {
+    "id": "WALLET-INNER-REPLAY-SHARE-1",
+    "threshold": 0.8,
+    "decision": "Per lane, first-to-last matched valid periodic window: delta inner replay elapsed / delta helper elapsed >=0.8, requiring matching successful call deltas, one active epoch, positive denominator and finite bounded nested timers. Below0.8 falsifies; invalid/missing/count/failure/disturbance makes inconclusive. This establishes elapsed localization only, not CPU/allocation/root cause."
+  },
+  "acl": [
+    "scripts/test/midnight_wallet_replay_metrics.mjs",
+    "scripts/test/midnight_wallet_apply_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "test/midnight_product/metrics/wallet-replay-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-inner-replay-metrics-result.json"
+  ],
+  "requiredOriginalPins": {
+    "@midnight-ntwrk/wallet-sdk-shielded/dist/v1/CoreWallet.js": "326a1b38e94048d8414dd364efe1a5bd2ef75a9c7690a50d69d8deb167646b84",
+    "@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/CoreWallet.js": "93d9dba83755bf1d082d449223a65413bb10cfa99f6a87abb1ba48e169546128"
+  },
+  "requirements": [
+    "Read applicable project instructions/CONTEXT. Work only in the specified clean task-qualified branch/worktree, no other writer paths.",
+    "Add a trailing optional --replay-metrics ABS sink only when base,pipeline,apply sinks are present and all four normalized absolute paths are distinct. Absent option must preserve all existing parsed shapes/imports/rows/behavior. Root owns Make and new four-stream wrapper.",
+    "Keep existing three stream schemas byte-identical. Prefer a separate closed numeric replay-v1 stream with fixed2lanes,count/success/failure,total/max elapsed, originalbaseElapsedMs pairing, all five exact original SDK source pins and provisional terminal. No per-event rows or SDK/private objects/keys/state/events/arguments/errors in recorder storage or output.",
+    "Validate all original five module hashes and unique exact anchors before hook registration/imports when replay requested. Instrument only in-memory original CoreWallet source. Preserve receiver/property/getter/argument evaluation order, single evaluation, original invocation order, return/error identities. Clock starts after original arguments are prepared. DUST replayEvents(...).processTtls(timestamp) chaining must be exact, including subsequent getter/call timing and receiver.",
+    "No cryptographic algorithm/implementation/library/SDK/Nix changes, state restore/warmcache/customDUST/batch/schedule/queue/filter/event-dropping/truncation changes, defaultheap/deadline/readiness relaxations or hidden proof/funding/balance/sign/submission. Existing180 operation includes preparation;210+10Make and final CLI authority/ownedcleanup unchanged.",
+    "Recorder storage fixed-size and scalar-only; no extra timers/history. The original one base pulse samples all four streams. Validate elapsed values including final clocks. Any header/write/close/import/hook/clock/cancel/disposal failure invalidates finalCLI completion; close resources exactly once. Disabled/retired callbacks cannot poison next owner; no unhandled rejections.",
+    "Add NEW paired RED/GREEN tests only in named new file: original fullhash/changed/missing/duplicate anchors, whole method order/getter/arg/return/throw identity, DUST replay-to-processTtls chaining and failures, no privacy values retained, pulse/count/epoch pairing, invalid final clocks, constructor/owner/import/deregister/disposal failures and CLI finalauthority. All71 existing Node methods, existing81Python acceptance and all fixtures/results must remain byte-identical. No existing assertion or fixture corrections.",
+    "Use pure public source/mock tests under env-i pinned installed Node24.1,90+10 bounds and sequential runner; existing13Make guards60+10. No actual SDK imports/execution/network/wallet/profile/private/native-stderr/envdump/heavyDune/Nix/services or otherworktree/store writes. No nestedagent/providerfallback/push.",
+    "Commit instrumentation and new tests before any actual observation. Record exact red/green,preservation hashes and limitations. Fresh author-independent Astraxhigh review required. Return commit IDs, counts and clean status."
+  ],
+  "sourceBaseCommit": "262fe44d7733ffe7a9ba981ab3e9e855c39f5851",
+  "taskBaseCommit": "7360613be",
+  "taskBaseProvenance": "The fresh task worktree was created at the WO commit7360613be; all source/test bytes equal sourceBase262fe44d. This task-base field is recorded after creation, before author dispatch. Controller WO path is authoritative; do not treat the older local WO snapshot as a different source pin."
+}

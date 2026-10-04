@@ -1,0 +1,27 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-adabasic-registration-quoted-names-revise",
+  "base": "2f6171895b3f14e2c39e785b75dfe2944ebfe62e",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-adabasic-midnight-registration-preservation-20261003",
+  "branch": "family/adabasic-midnight-registration-preservation-20261003",
+  "provider": {"model": "gpt-6-astra", "reasoning": "high"},
+  "acl": [
+    "test/adabasic/test_dune_registration_inventory.py",
+    "test/adabasic/test_dune_registration_quoted_names.py",
+    "lode/midnight-product-work-orders/H-adabasic-registration-quoted-names-revise-result.json"
+  ],
+  "finding": "H-ADABASIC-REGISTRATION-REVIEW-02",
+  "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-2.json",
+  "reviewCommit": "39104973ff7da5856f6c9e57e1d997ce0278d6d6",
+  "reviewSha256": "a05aca4010fa9ba81dea86d337bcf429c8de5b99d524b1126068f6f27db558a8",
+  "objective": "Count Dune registration name values correctly so quotes cannot bypass protected-name collision detection. Keep complete-stanza pins and unrelated additions unchanged.",
+  "requirements": [
+    "Modify only validator helpers in the existing inventory file. Preserve all fourteen existing unittest methods, both existing test classes, all 76 pins, restored Dune, and all 175 captured source/test/example files exactly. Add new paired tests only in the new quoted-names file. No existing fixture/assertion/API/timeout/skip corrections.",
+    "TDD: quoted unrelated names must pass; quoted duplicate protected names must fail. Cover name/names and test/tests/executable/executables forms, including VA, RA, the plural historical tests and the evidence executable. Preserve raw tokens for whole-stanza hashing; compare parsed name values for collisions.",
+    "Use the actual Dune quoted-string rules, not JSON escape rules. Read local primary lexer sources or official primary documentation where needed. Define bounded, fail-closed treatment for unsupported name forms. Test supported escaped equivalents and unrelated names as paired controls. Do not broaden this into a general Dune parser rewrite.",
+    "Repeat exhaustive deletion, unchanged/changed duplicate and dependency/action/helper mutation controls. Record commands, RED/GREEN counts, provenance and the preserved-file checks. Run all source-only tests via env -i/public PATH, python3 -B and a 30-second timeout with a 5-second kill bound.",
+    "No Dune builds, Nix builds, SDK/chain/wallet/private reads, environment dumps, services, original/controller/candidate/store writes, nested agents, provider fallback or pushes. The sole network exception is read-only official Dune documentation or ocaml/dune v3.18.2 primary lexer retrieval, with bounded fetches and recorded provenance. Do not install packages. The accepted Dune restoration has already been integrated separately and does not need reauthoring.",
+    "Commit the narrow fix and evidence with the configured git identity and no attribution trailers. Fresh author-independent gpt-6-astra xhigh review will follow at the exact corrected pin. This author result is not a full family gate or product qualification."
+  ]
+}

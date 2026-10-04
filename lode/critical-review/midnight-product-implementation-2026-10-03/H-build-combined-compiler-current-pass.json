@@ -1,0 +1,27 @@
+{
+  "format": "cabol-midnight-combined-compiler-build",
+  "version": 1,
+  "date": "2026-10-03",
+  "status": "pass",
+  "sourceCommit": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+  "capturedTarget": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "output": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product",
+  "derivation": "/nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+  "source": "/nix/store/g8qjfahh30lr35dq1qd5m23mgsg3drks-source",
+  "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee <outside>/public-build-logs/combined-compiler-current-second.log",
+  "exitCode": 0,
+  "terminalExecSession": 53102,
+  "buildPhaseSeconds": 523,
+  "startFiveMinuteLoad": 38.974609375,
+  "binaryFilesSha256": {
+    ".cabol-wrapped": "37d69731a4014730f134496c182ef4dc46335e7402c9fb3a8a1ad7b4ed53b70a",
+    "cabol": "f4ad5c0e6f4432bc37b8b4941f85a2ef07f5429859618c00bcc0de65949c0413"
+  },
+  "runtimeSourceFilesExact": 17,
+  "log": {
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-pass.log",
+    "sha256": "ef861a54733014b971ee06a07de5b88c6d950ce752cd616770c7027f352033aa"
+  },
+  "scope": "Current combined-source native compiler build only. Fresh installed/offline/SDK/proof/live and compatibility qualification follows; no reuse or relabeling of old evidence. Prior900s timeout is preserved and its cause remains unknown."
+}

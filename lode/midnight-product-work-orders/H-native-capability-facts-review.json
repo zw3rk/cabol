@@ -1,0 +1,35 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-native-capability-facts-review",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "role": "Fresh independent native PUBLIC capability evidence reviewer, not source author or executor",
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "factPin": "c93100e88",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-NATIVE-CAPABILITY-FACTS-1.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-execution.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-result.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-RUNTIME-CAPABILITY-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-runtime-capability-first-qualification.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-runtime-capability-first-identity.stdout",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-runtime-capability-first-identity.stderr",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-runtime-capability-first-capability.stdout",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-runtime-capability-first-capability.stderr",
+    "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs",
+    "scripts/test/midnight_wallet_allocation_metrics.mjs"
+  ],
+  "requirements": [
+    "Static fact/source identity check only: primarynative2/2 actualtests plus fixedPUBLIC builtin version/executableidentity, matchingstaticreview4af/source60de/roota9; owned64524/64568 terminalbeforeparse absent thenprimaryrecheckedabsent; no duplicate nativejob required. PUBLIC native outputfiles and fixedrawnumericJSON may be read/hash; rawprofiler was neverexported and isnot available orallowed.",
+    "VerdictACCEPT|REVISE|REJECT for actualNode24.1.0/V8 13.6.233.10-node.16, native callback API/negativecontrol/closednumericreducer schema compatibility only.21samples is a nonemptyPUBLIC synthetic observation, not200samplecoverage/live20s/window/GCflagsemantics/hiddenloss/hardtotalmemory/SDK/privatebehavior/overhead/rootcause/readiness qualification. Preserve allscope limitations, do not authorizeproduction/liveadapter.",
+    "Only NEW assignedreportJSON write/commit. ROOT has concurrent controller documentation and independent measurement reviewer; use git commit --only -- <assignedreportpath> after staging thatpath, never include another staged file. No runtime/executableimports/tests/build/Node/inspector/SDK/installedfiles/network/wallet/proof/private profiles/seeds/state/nativewalletstderr/rawcaptures/cache access. No sourcechanges/nestedagents/providerfallback/push/unrelatedsignals."
+  ]
+}

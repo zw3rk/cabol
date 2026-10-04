@@ -1,0 +1,43 @@
+--- a/scripts/test/midnight_unlowered_guard.sh
++++ b/scripts/test/midnight_unlowered_guard.sh
+@@ -38,11 +38,13 @@
+   -- "$repo_root/src/midnight" \
+   | grep -v "lowerer_shape_inventory\.ml" || true)
+ 
+-# 2. Compile the corpus (tolerate nonzero exits: negative fixtures still
+-#    emit partial artifacts, which must also be free of retired tokens).
++# 2. Use the frozen legacy artifact route. Tolerate nonzero exits: the
++#    proof gate can fail closed and emitter negatives can emit partial artifacts.
++#    Every collected source must leave fresh IR for this artifact sweep.
+ workdir="$(mktemp -d "${TMPDIR:-/tmp}/midnight-unlowered-guard.XXXXXX")"
+ trap 'rm -rf "$workdir"' EXIT
+ compiled=0
++emitted=0
+ echo "--- corpus compile ---"
+ collect_sources() {
+   for f in "$repo_root"/examples/midnight/*.cabol; do
+@@ -60,15 +62,21 @@
+ }
+ while IFS= read -r src; do
+   name="$(basename "$src" .cabol)"
+-  outdir="$workdir/$name"
+-  if "$cabol" compile -o "$outdir" "$src" >"$outdir.log" 2>&1; then
++  outdir="$workdir/$compiled-$name"
++  if "$cabol" compile --midnight-summary-json -o "$outdir" "$src" >"$outdir.log" 2>&1; then
+     echo "compiled $name (exit 0)"
+   else
+     echo "compiled $name (exit $?, partial artifacts swept too)"
+   fi
++  if [ -s "$outdir/contract.midnight-ir.json" ]; then
++    emitted=$((emitted + 1))
++  else
++    fail "no fresh Midnight IR artifact for $src"
++  fi
+   compiled=$((compiled + 1))
+ done < <(collect_sources)
+-echo "compiled $compiled sources"
++echo "compiled $compiled sources; $emitted emitted fresh Midnight IR artifacts"
++[ "$compiled" -gt 0 ] || fail "no corpus sources found"
+ 
+ # 3. Sweep fresh artifacts for retired tokens and SITE-1 output.
+ echo "--- artifact sweep ---"

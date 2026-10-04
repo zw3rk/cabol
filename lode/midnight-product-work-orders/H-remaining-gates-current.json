@@ -1,0 +1,109 @@
+{
+  "format": "cabol-midnight-remaining-gates-current-supplement",
+  "version": 1,
+  "date": "2026-10-04",
+  "sourceBase": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "capturedCompilerFileset": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+  "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+  "candidate": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "historicalRunbook": {
+    "path": "lode/midnight-product-work-orders/H-remaining-gates-runbook.json",
+    "sha256": "158dff79580bea6ef676f73eaf76d9f07bbfd2f83df883b2ed15751bb6ec2b6b",
+    "scope": "Retained original cd9/488 scheduling snapshot with15C07/78acceptance. This supplement supplies current scheduling; no retroactive scope/count edits."
+  },
+  "passed": {
+    "nativeInstalledOfflineSdkReplayDevnet": "Exact wq/vi0/a83 source qualification:11installed,12offline,6SDK,18replay/3realproofs,42devnet/5confirmedtx/9reads/3observations. Preserve raw files/identity.",
+    "acceptance": {
+      "methods": 81,
+      "scope": "Atcaptured770; unchanged fixtures/semantics. Future final Make source changes require affected validation; no automatic requalification."
+    },
+    "nodeAggregate": {
+      "tests": 195,
+      "scope": "Historical770 exact195 tests; unchanged runtime/source/loader/fixture/recipe inputs verified by audit3dba. Carry at exactvi0 closure; no fresh runtime195/native rebuild solely for docs/timer/helper changes."
+    },
+    "sourceC07": 17,
+    "sourceOX": 10,
+    "schema": 30
+  },
+  "pendingSerial": [
+    {
+      "target": "test-midnight-unlowered-guard",
+      "expectedSourceInvocations": 21,
+      "limit": "Source sweeps include intended negative exits, not21positivecompiles or9tests.",
+      "latestAttempt": "Combinedb5+timers123a actual900s900.066timeout124 after3completedsourceinvocations; controller70PermissionErrorfooterfalse preserved, independentgroup5538absent. Exacttwoexecutablebyteidentityverified; nofull21PASS."
+    }
+  ],
+  "rules": [
+    "Only one heavyweight invocation, Make/Dune-j1, OUNIT_RUNNERsequential; fresh below40 five-minute preflight before log/process. Never stop unrelated processes.",
+    "Bound each heavy gate900+30 while retaining existing tighter inner180/900 bounds; timeout is inconclusive, nonzero stops dependent gates. Preserve new raw log each attempt and exact current source.",
+    "Use reviewed public environment wrapper for Dune, not inherited ambient private variables or the old env-i pattern that loses Nix link flags/roles. No existing assertion/fixture correction.",
+    "Candidate update only after owned job terminal and cleantrackedstate; preserve old compiler symlink/proofs/live records, no push.",
+    "Independent property/replay phase ran after verified CLI diagnostic reproduction; its pure schema/file consumers have no dependency on a successful legacy board proof path. CLI/unlowered corrections remain unqualified until reviewed, explicitly approved and executed."
+  ],
+  "wallet": {
+    "status": "preprod-all-three-sync-incomplete-funding-unverified",
+    "acceptedHelperMeasurement": "271rows78pairs,Make2/188.355s,helper share99.9606%shielded99.9526%DUST; no rootcause/improvementclaim",
+    "next": "PUBLICnativecapability2 PASS/ACCEPT206c8 APIschemaonly; optionalproductionprofiling/overhead/live unqualified. Allthree-readiness/fundingstillunverified. Changedmock/Make qualifiedatcandidate66.",
+    "liveSequenceAfterReadiness": [
+      "preprod offline",
+      "preprod mandatory SDK",
+      "preprod local proofs",
+      "preprod live smoke"
+    ],
+    "fourStreamObservation": "H-wallet-replay-first-numeric-observation.json:260rows58matchedsamples57adjacentintervals/lane; no terminalrows or completedwalletgate"
+  },
+  "closeout": [
+    "Reconcile current documentation and final exact evidence with fresh independentreview; old two timingdeviations stay recorded.",
+    "Integrate safely preserving all unrelated original tracked/untrackedwork; revalidate original HEAD/index before integration.",
+    "Mainnet and authorized visual preview remain separate conditional qualification, no claims inferred."
+  ],
+  "currentSourceExecutionHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "latestSourceIntegration": {
+    "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
+    "capture": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "phaseSource": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+    "qualification": "Reviewed fullb5 capture plus both accepted timer slices integrated. Combined123a productOCaml46/phase4 PASS, fb14 primary/independent actualCLI5 PASS. New full21/install/composition/affected compiler gates pending at stablecandidate."
+  },
+  "pendingCombinedSourceGates": [
+    "unchanged900-second-all21-unlowered-sweep",
+    "final-affected-compiler-CLI-compatibility-property-schema-walkthrough",
+    "new-final-compiler-native-build",
+    "fresh-compiler-offline12-SDK6-replay18-devnet42",
+    "conditionally-authorized-ready-preprod-smoke",
+    "final-exact-evidence-doc-review-safe-original-integration"
+  ],
+  "previousScheduleIdentifiers": {
+    "sourceBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
+    "capturedCompilerFileset": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "currentSourceExecutionHead": "9f92b53b97154e348a1a6a6f877d663a9d552211"
+  },
+  "currentAudit": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json",
+  "qualifiedEarlierSourceGates": {
+    "test-midnight-product-ocaml": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-ocaml-04b-qualification.json"
+    },
+    "test-midnight-product-compatibility": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-compatibility-04b-qualification.json"
+    },
+    "test-property-midnight": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-property-midnight-04b-qualification.json"
+    },
+    "test-midnight-cli-tokens": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-cli-tokens-9f9-qualification.json"
+    }
+  },
+  "optionalSeparateGates": [
+    "H-wallet-allocation-runtime-capability-execution.json"
+  ],
+  "requiredFocusedExecutionGrants": [
+    "H-current-focused-make-execution.json"
+  ],
+  "requiredFocusedExecutionQualification": "candidate66 actualphaseCLI5/allocation19/affectedNode53/MakePython6 PASS, groupsabsent, H-current-focused-make-first-qualification.json",
+  "currentPerformanceInvestigation": "Accepted PUBLIC summary measurement45.186731s SHA inside47.448268s summary. Already-Digestif common provider C candidate2215 staticACCEPT2ab; paired tests/link and matched measured baseline/candidate pending. Original warmup417.202128s complete/group76164 absent, comparisonineligible. No qualified fix/speed/all21 claim."
+}

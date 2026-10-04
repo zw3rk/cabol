@@ -1,0 +1,55 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-summary-digest-review",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "base": "c85025702cfdbaa0193da88e575f113167059c04",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-review-20261004",
+  "branch": "midnight/legacy-summary-digest-review-20261004",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-SUMMARY-DIGEST-TIMERS-1.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "src/cabol.ml",
+    "src/midnight/backend.ml",
+    "src/midnight/backend.mli",
+    "src/midnight/cli_summary.ml",
+    "src/midnight/phase_timings.ml",
+    "src/midnight/phase_timings.mli",
+    "src/common/sha256.ml",
+    "test/midnight_product/phase_cli/dune",
+    "test/midnight_product/phase_cli/test_legacy_phase_cli.py",
+    "test/midnight_product/timings/dune",
+    "test/midnight_product/timings/test_phase_timings.ml",
+    "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
+    "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers-result.json",
+    "scripts/test/midnight_ocaml_env.sh",
+    "scripts/test/midnight_product_acceptance.py"
+  ],
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "additionalControllerReadAllowlist": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json",
+    "Makefile"
+  ],
+  "requirements": [
+    "Instrumentation-only cf000e270 + c85025702 relative c3292bb3f. Seven-file ACL, production only summary wrapper, fileSHA read/hash siblings and MD5 wrapper; existing bodies/stat/close/catch/crypto outputs untouched. No existing test edits, optimization, behavior/schema/artifact/readiness/deadline/fuel changes.",
+    "Disabled exact unset/0 behavior, enabled fixed numeric safe labels and inclusive accounting; sourceCLI six unset/0/1 child runs preserve stdout/non-timing stderr/all artifact bytes and malformed diagnostics. Actual CLI new rule separate from backend-free existing120s seam.",
+    "Inspect NEW test owned-child lifecycle under SIGTERM/SIGINT, Popen window, timeout and reaping; accepted cleanup and explicit hard-SIGKILL limitations. Verify tests meaningfully guard instrumentation, do not mirror hashing.",
+    "Controller600+10 sourcegate was not admitted at fresh five-minute41.7944336 >=40; no executable grant now. Review static first; request one exact serial independent gate after author/controller gate terminal. No Dune/build/compiler execution until grant.",
+    "Reviewer never author, fresh context, verdict ACCEPT | REVISE | REJECT with line evidence. Do not qualify source21, native/install/proof/live, runtime, performance cause or improvement. Preserve pending actual checks honestly.",
+    "Also statically review controller shared Make delta73bd91da3^..73bd91da3: exactly five added lines for separate documentedPHONY sourceCLI600+10 target and serial unit insertion. Existing standalone120 budget/body and all preexisting Make bytes stay unchanged. No Make execution until separate grant; current root has not integrated author source yet."
+  ],
+  "restrictions": [
+    "No tests/builds before explicit serial grant. Fresh5min<40 immediately before granted process; exactpin/cleantracked preflight, isolated public env, bounded owned group and terminal absence evidence.",
+    "No source/test/Make/Nix/fixture edits, existing assertion correction, threshold/deadline changes, private reads, unrelated process signals, nested agents, model fallback, push."
+  ],
+  "sharedMakeGlueCommit": "73bd91da3"
+}

@@ -1,0 +1,65 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-native-provider",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "freshContext": true
+  },
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+  "branch": "midnight/backend-sha256-library-20261004",
+  "base": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "acl": [
+    "src/common/dune",
+    "test/midnight_product/digest_provider/dune",
+    "test/midnight_product/digest_provider/test_digest_provider.ml",
+    "lode/midnight-product-work-orders/H-digestif-native-provider-result.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "src/common/**",
+    "src/midnight/backend.ml",
+    "src/midnight/backend.mli",
+    "src/midnight/dune",
+    "src/midnight/phase_timings.ml",
+    "src/midnight/direct_toolchain.ml",
+    "src/midnight/midnight_js_package.ml",
+    "src/dune",
+    "dune-project",
+    "cabol.opam",
+    "nix/cabol.nix",
+    "flake.nix",
+    "Makefile",
+    "test/midnight_product/phase_cli/**",
+    "**/dune",
+    "**/dune.inc",
+    "dune-workspace",
+    "Tracked PUBLIC build config directly referenced by any actual js_of_ocaml consumer"
+  ],
+  "additionalControllerReadAllowlist": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SUMMARY-DIGEST-MEASUREMENT-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-summary-digest-fb14-large-public-measurement.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json"
+  ],
+  "publicDependencyReadAllowance": "Metadata/public implementation files only within /nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif plus immutable official upstream docs/source. ocamlfind query metadata allowed, but no library executable imports/build/tests until controllergrant. No installedSDK/private sources.",
+  "primaryReference": "https://github.com/mirage/digestif#digestif--hash-algorithms-in-c-and-ocaml",
+  "verifiedFacts": [
+    "Accepted independent95d067 numeric measurement: command288.603641s; compile240.586335; summary47.448268 includes20 SHA reads2.224065/hash45.186731; compile2 SHA hash0.138346.119MD5 12.936485 insidecompile; proof-index47.072085 remains partlyunmeasured. No CPU/rootcause/speedup established.",
+    "Cabol_common.Sha256 already delegates to Digestif; controller initially suggestedlibrarysubstitution and retracted it asidentical. src/common/dune explicitly selects digestif.ocaml. Existing Nix dependencydigestif1.3.0 supplies digestif.c anddigestif.ocaml; no newalgorithm/dependency isneeded toinvestigate providerselection. Candidate compiledpublicbinary17,570,216bytes SHA844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b matches originalmeasurementbinary."
+  ],
+  "hypothesis": {
+    "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
+    "statement": "Selecting the existing native C implementation may materially reduce the measured SHA computation/summary elapsed time while preserving all digest APIs/bytes and serialized compiler artifacts. Broader compile/proof-index reductions and all21/900 completion remain unproven.",
+    "validation": "After bounded source/tests/independentreview, controller will run matched settledPUBLIC baselines/candidate with exactsame canonical output path, source/fuel/artifactsets/env/caps and defaultoff/on characterization. Compare digest/artifact/stdout/nontimingstderr bytes and measured phases; no settled-versus-warming comparison or CPUcause claim. Validate unchangedall21/900 separately; retract hypothesis if improvement notseen."
+  },
+  "requirements": [
+    "First inspect providerselection/link-order/portability constraints from tracked PUBLIC config and exactdependency metadata. Choose smallest correct existing-library selection in src/common/dune only if appropriate for actualnativecompiler consumers. Do not merely replace a wrapper with identicalDigestif call. No customcrypto/C/stubs; no publicAPI/source/lowering/readiness/manifest/digestalgorithm/MD5 changes. No newdeps/flake/reload/tool/provider budget changes.",
+    "If common native-provider selection threatens an actual js_of_ocaml/other consumer or needs broaderACL, report precise evidence/proposal beforechanging extra files; no speculation or workaround fallback. Controller may grant a narrower buildselection ACL after review. Do not editFE packages or existingtests.",
+    "NEW characterization guards before/with change: known independent SHA vectors including empty/binary/block-boundary/largePUBLIC input and byte/string representations; all other exposed common digest APIs asrelevant; wrong digest/mutatedPUBLIC input rejection controls and regular/missing/nonregular file status semantics through existingBackendseams. Preserve exactoutputlowercase/length/algorithms. Use official vectors or Pythonhashlib-derived PUBLIC constants/provenance, never write another hash implementation. No fragile microtiming assertions. Original hash issemanticallycorrect, so expected characterizationbaselinegreen; existing unchanged21-source timeout isperformanceRED, do notfabricate semanticRED.",
+    "Commit bounded source/NEWtest/result beforeexecution. NO Dune/build/test/compiler/Node/profiler execution until explicit controllergrant with sourcepin/bounds/loadadmission. Record proposed smallest target and pendingfacts; fresh nonauthorAstra review required. Author isolatedtaskcwd onlyACL, preservebase/partials, no push/model fallback/nestedagents/unrelatedsignals/privateinput access."
+  ],
+  "publicFixtureAuthoringAllowance": "Python stdlib hashlib on generated fixed PUBLIC bytes may run only to freeze independent test constants/provenance; never repository/library-under-test imports/execution or private inputs. This allowance is separate from prohibited actual build/test/compiler execution."
+}

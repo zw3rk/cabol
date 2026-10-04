@@ -1,0 +1,129 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-phase-timers-review",
+  "reviewer": {
+    "provider": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true,
+    "role": "Independent nonauthor reviewer"
+  },
+  "verdict": "ACCEPT",
+  "scope": "Default-off legacy compiler phase instrumentation and its new standalone helper/package characterization tests only. This is not full backend validation, a measured phase split, a performance fix, or a readiness/proof claim.",
+  "sourcePin": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
+  "initialInstrumentationPin": "662e41d2bdfd71f279cfae756303946b1f08c531",
+  "preInstrumentationBase": "a1548b37b06bf2d6638f52a1b16a432ac14d8035",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-review-20261004",
+  "branch": "midnight/legacy-phase-timers-review-20261004",
+  "workOrder": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-legacy-phase-timers-review.json",
+  "blockingFindings": [],
+  "observations": [
+    {
+      "id": "R1",
+      "references": ["src/midnight/phase_timings.ml:50", "src/midnight/phase_timings.ml:99", "test/midnight_product/timings/test_phase_timings.ml:56"],
+      "finding": "Only the exact environment value 1 enables timing. The disabled branch calls the body directly without reading the clock, formatting a record, or writing output. Contexts are local; there is no mutable global timing state. The standalone test verifies unset and five explicit non-enabling values, silence on stdout/stderr, return identity, and exception identity."
+    },
+    {
+      "id": "R2",
+      "references": ["src/midnight/phase_timings.ml:3", "src/midnight/phase_timings.ml:52", "src/midnight/phase_timings.ml:102", "test/midnight_product/timings/test_phase_timings.ml:74"],
+      "finding": "The phase type and exhaustive mapping supply fixed labels only. Completed enabled scopes print midnight-phase <label>.ok|error <seconds> to stderr and flush. No path, input, digest, source text, or exception text is formatted. Clock/output exceptions are caught separately from the body. The body value is returned unchanged; its exception and captured raw backtrace are re-raised. Enabled nested success/failure tests verify exact label order, finite nonnegative elapsed values, return/exception identity, and no stdout output.",
+      "limit": "Raw backtrace preservation and failed timing-output handling were checked statically; the four tests do not inject those failures or assert backtrace contents. The wall clock is not monotonic."
+    },
+    {
+      "id": "R3",
+      "references": ["src/midnight/backend.ml:16401", "src/midnight/backend.ml:16975", "src/midnight/midnight_js_package.ml:725", "src/midnight/midnight_js_package.ml:856"],
+      "finding": "The production diff wraps existing expressions in local timing scopes. Existing arguments, branch predicates, operation order, return construction, writes, digest algorithms, and failure gates remain intact. Package assembly retains the old public wrapper and delegates to a private timed helper. Both original executor SHA256 invocations remain. No lowering, readiness, proof policy, schema, manifest content, deadline, crypto implementation, or existing test change appears in the reviewed changeset.",
+      "limit": "Whole-compiler default-off byte/control-flow preservation is supported by this static diff review, not by a full compiler execution. The package seam has independent runtime byte-identity evidence."
+    },
+    {
+      "id": "R4",
+      "references": ["src/midnight/backend.ml:16411", "src/midnight/backend.ml:16562", "src/midnight/backend.ml:16770", "src/midnight/backend.ml:16899", "src/midnight/phase_timings.mli:10"],
+      "finding": "The boundaries provide a useful first elapsed split: frontend validation, lowering, each existing artifact render, parsing, sidecars, initial writes, validation/promotion/proof operations, final writes, comparison, manifest/proof index, and package preparation. Parent scopes cover remaining work. The conditional provisional proof index contains its comparison call without reordering argument evaluation. Initial/final write scopes include serialization as documented.",
+      "interpretation": "These are inclusive elapsed durations. Subtract immediate child totals from a parent only once; do not sum all labels. Repeated artifact-parse/comparison labels are separate calls in the existing serial order. Unwrapped work and instrumentation overhead remain in the parent remainder. Optional argument defaults precede compile totals. An .ok record means the OCaml body returned, not that compilation or proving succeeded."
+    },
+    {
+      "id": "R5",
+      "references": ["src/midnight/midnight_js_package.ml:868", "src/midnight/midnight_js_package.ml:881", "src/midnight/midnight_js_package.ml:886", "src/midnight/midnight_js_package.ml:889", "src/midnight/midnight_js_package.ml:892", "src/midnight/midnight_js_package.ml:898", "src/midnight/midnight_js_package.ml:997"],
+      "finding": "Package scopes distinguish exec-IR SHA256, index assembly, index write, index SHA256, executor SHA256, assets, and metadata serialization/write. Assembly includes the first executor concatenation/hash; the second executor hash remains a separate sibling invocation. Asset copies and asset hashes remain combined. The unchanged Cabol_common.Sha256 wrapper delegates to Digestif.SHA256.",
+      "limit": "No separate backend file-read/hash, asset-read/hash, CPU, byte-count, start-event, parent-ID, or occurrence-ID instrumentation was added. gettimeofday clock adjustments can distort elapsed values; negative deltas clamp to zero. A killed scope may produce no completion record. These limits are explicit and do not justify an optimization or a root-cause claim."
+    },
+    {
+      "id": "R6",
+      "references": ["test/midnight_product/timings/test_phase_timings.ml:105", "test/midnight_product/timings/test_phase_timings.ml:125", "test/midnight_product/timings/dune:1"],
+      "finding": "The new standalone seam copies the production helper/package sources and interfaces. It independently passed all four checks. Package timing off/on preserves index.js and contract-info.json bytes, verifies the index SHA256, and produces the exact nested labels. A directory at index.js preserves the original Sys_error text, emits failed index-write/package labels, and emits no false successful package label.",
+      "limit": "The package fixture has no circuits/assets. It compares disabled versus enabled behavior at the reviewed pin, not against a separately executed pre-instrumentation binary. The test deliberately does not build backend.ml."
+    },
+    {
+      "id": "R7",
+      "references": ["test/midnight_product/timings/dune:11", "test/midnight_product/timings/test_phase_timings.ml:119", "lode/midnight-product-work-orders/H-legacy-emission-phase-timers-result.json"],
+      "finding": "The diff from 662e41d2b to the reviewed pin leaves production instrumentation unchanged. Commit 8e2dfa3d7 adds the explicit new-test executable dependency. Commit 8a4bd4044 renames the new test's index string binding and use to index_bytes so the local Yojson.Safe.Util open does not shadow it. All four test intents, assertions, and expected values remain intact; existing tests were not changed.",
+      "driverBlob": "277881b604d14301ef36a98b5d793231041af062",
+      "testBlob": "4721ad196c91f160d2868ec9bc3dac58b98aacd3"
+    }
+  ],
+  "independentVerification": {
+    "authorization": "Controller granted the serial slot after its author gate terminated; fresh five-minute load checked immediately before launch.",
+    "command": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 120 dune runtest -j1 test/midnight_product/timings",
+    "sourcePin": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
+    "startedUtc": "2026-10-04T02:10:58.771954+00:00",
+    "endedUtc": "2026-10-04T02:11:11.900527+00:00",
+    "fiveMinuteLoad": 27.486328125,
+    "elapsedSeconds": 13.128,
+    "exitCode": 0,
+    "stdout": "phase timings: 4 checks passed",
+    "checksPassed": 4,
+    "ownedPid": 77782,
+    "ownedProcessGroup": 77782,
+    "ownedGroupAbsentAtTerminal": true,
+    "serialSlotReleased": true,
+    "environment": "The public wrapper clears ambient environment before Dune; the new test action clears environment again and starts with the timing switch unset.",
+    "interpretation": "This duration describes the bounded standalone build/test gate. It is not a compiler phase measurement or performance comparison."
+  },
+  "preservedControllerEvidence": [
+    {
+      "sourcePin": "662e41d2bdfd71f279cfae756303946b1f08c531",
+      "provenance": "Named author result records controller evidence; reviewer did not rerun this pin or inspect its log.",
+      "outcome": "Failed before test execution: env could not find ./test_phase_timings.exe.",
+      "elapsedSeconds": 0.932,
+      "ownedGroup": 3872,
+      "cleanup": "Controller reported group absent."
+    },
+    {
+      "sourcePin": "8e2dfa3d70bdf4b2fc101a0e243cf73ab21a6d66",
+      "provenance": "Named author result records controller evidence; reviewer did not rerun this pin or inspect its log.",
+      "outcome": "Failed during typechecking before test methods executed: index resolved to Yojson.Safe.Util.index rather than a string.",
+      "elapsedSeconds": 11.926,
+      "ownedGroup": 21293,
+      "cleanup": "Controller reported group absent."
+    },
+    {
+      "sourcePin": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
+      "provenance": "Controller's review task message; not this reviewer's independent run.",
+      "outcome": "PASS, four checks, exit 0.",
+      "elapsedSeconds": 3.872,
+      "fiveMinuteLoad": 36.31055,
+      "ownedGroup": 57514,
+      "cleanup": "Controller reported group absent."
+    }
+  ],
+  "staticVerification": {
+    "context": "Read the exact work order, root AGENTS.md/CLAUDE.md, and named public source/result/investigation files. No applicable CONTEXT.md or nested AGENTS.md/CLAUDE.md was found on the working paths checked.",
+    "sourceScope": "git diff --name-status a1548b37b06bf2d6638f52a1b16a432ac14d8035..HEAD shows only the two modified production ML files, module registration, new helper/interface, new timings tests/driver, and author result.",
+    "unchangedProduction": "git diff --exit-code 662e41d2bdfd71f279cfae756303946b1f08c531..HEAD -- src/midnight/phase_timings.ml src/midnight/phase_timings.mli src/midnight/backend.ml src/midnight/midnight_js_package.ml src/midnight/dune: PASS, empty diff.",
+    "whitespace": "git diff --check a1548b37b06bf2d6638f52a1b16a432ac14d8035..HEAD: PASS.",
+    "worktree": "Clean at the pinned source before report creation."
+  },
+  "remainingValidation": [
+    "Controller-owned bounded full backend source build/typecheck and existing relevant gates remain required; this review does not claim they passed.",
+    "Controller-owned exact public legacy-source characterization must establish whole-compiler artifact identities, diagnostics and exit status before relying on the instrumentation in production.",
+    "Only a subsequent serial, bounded, stable-clock/comparable-load compiler run can report an actual elapsed phase split. Preserve failed/interrupted runs separately and account for parent nesting and unmeasured remainder before forming a performance hypothesis."
+  ],
+  "notPerformed": [
+    "Full backend typecheck/build, actual compiler phase measurement, or optimization",
+    "Source/test changes or existing-test weakening",
+    "SDK, network or wallet operations; private profile/seed/native-stderr/private-capture/cache-content reads",
+    "Broad dossier searches, Nix/FE changes, or push"
+  ],
+  "writeScope": "Only this new review report."
+}

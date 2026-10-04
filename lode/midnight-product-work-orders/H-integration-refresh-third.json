@@ -1,0 +1,36 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Prepare third captured original integration without touching original worktree",
+  "controllerBase": "c12b2bf3d",
+  "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+  "previousOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-20261004",
+  "branch": "midnight/integration-refresh-third-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "high",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third.json"
+  ],
+  "mergeAuthority": "In task worktree only, merge exact committed capturedOriginal into controllerBase. No source authorship. If conflict, stop and report it; no manual resolution. No edits beyond NEW report and clean exact commit merge.",
+  "facts": {
+    "committedOriginalChangedPathsSince678": 198,
+    "compilerSourceChanges": 83,
+    "runtimeChangedPaths": 0,
+    "onlyOverlapWithController": "test/adabasic/dune",
+    "originalTrackedDirtyCount": 18,
+    "originalUntrackedEntryCount": 26
+  },
+  "required": [
+    "Verify exact input commits/common ancestor, auto-merge result, overlap and public source file identities; no old qualification promoted.",
+    "Preserve every committed captured original path and controller-only change, including all AdaBasic registrations/guards; compare whole Dune stanzas/source files.",
+    "Report current-source compiler/languagefamily change scopes and smallest fresh native/product qualification needed. Do not execute it.",
+    "Original dirty/untracked changes and private material remain unread/untouched; no original branch/index/HEAD mutation. Record captured snapshot not final integration."
+  ],
+  "rules": [
+    "No tests/builds/SDK/network/wallet processes. Root owns active heavyweightgate.",
+    "Read applicable CONTEXT/CLAUDE then explicit public repository source/provenance only. No capture/profile/seed/native stderr/cache content reads or broad dossier search.",
+    "No FE source implementation; exact committed source merge allowed, conflicts are controller decision. No push."
+  ]
+}

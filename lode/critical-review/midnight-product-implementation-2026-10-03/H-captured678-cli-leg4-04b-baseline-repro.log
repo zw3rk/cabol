@@ -1,0 +1,3 @@
+{"sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a", "fiveMinuteLoad": 21.84716796875, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=30s", "180", "_build_midnight/default/src/cabol.exe", "compile", "examples/midnight/privacy_bulletin_board.cabol", "-o", "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg4-04b-baseline-bundle"], "startedUtc": "2026-10-04T00:28:35.076762+00:00"}
+error: [MIDNIGHT-PRODUCT-ENVIRONMENT] Runtime environment unavailable
+{"phase": "terminal", "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a", "exitCode": 4, "controllerFailure": false, "ownedPid": 5703, "ownedPgid": 5703, "ownedGroupAbsent": true, "elapsedSeconds": 0.186}

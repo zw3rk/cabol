@@ -1,0 +1,32 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-acceptance-publication",
+  "taskBaseCommit": "bf9cdf15c",
+  "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-acceptance-publication-20261003",
+  "branch": "midnight/product-acceptance-publication-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "scripts/test/midnight_product_acceptance.py",
+    "test/midnight_product/acceptance/test_driver_publication.py",
+    "lode/midnight-product-work-orders/H-acceptance-publication-result.json"
+  ],
+  "finding": "GATES-FINAL-02",
+  "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-2.json",
+  "rawReviewSha256": "d36e9461d27118f46359276b8bcc810ac2f02b9873611c16ec3f566dbfcb8406",
+  "objective": "Ensure a report writer failure cannot leave admissible pass evidence; track exclusive file ownership before any write can fail or stage publication atomically. Preserve preexisting evidence.",
+  "constraints": [
+    "Read exact preserved raw review at absolute controller path before edits. Old acceptance-signals worktree clean and preserved; only work in new task worktree, explicit cwd. No nested agents/providers/fallback.",
+    "Add new standalone paired publication tests BEFORE source fix. Realistic FileProxy ENOSPC only final newline after complete json.dump (close still flushes) leaves pass while writer raises; no-signal, TERM and INT, direct run and actual main all require no admissible pass after failure. Matched normal controls, preexisting evidence unchanged, handlers restored, all known owned groups absent.",
+    "Keep change small and direct; no new schema, validator, readiness or result/API/test/deadline weakening. Preserve nonthrowing cancellation, operation IDs, bounded cleanup, file privacy, and unique evidence no-overwrite. Existing68 tests and all protected assertions/files unchanged.",
+    "ACL only acceptance.py, new publication test file, result JSON. Shared SDK guard API unchanged. No Make/runtime/CLI/fixtures/docs other than result edits. No actual private values/env dump. Only captured owned mock process groups may be signalled.",
+    "Mock/source tests only. No Nix/Dune/native/SDK/keygen/wallet/prover/chain/network/services/downloads/push. Root actual offline compile/check12steps andSDK6 have passed; these do not excuse publication fault. Root schedules all heavy work separately.",
+    "Run bounded new controls and full combined suite under unchanged180s cap. R2 single68 attempt timeout185.073s inconclusive; no timing cause established and no deadline increase. Preserve failures, avoid repeated full runs without a new change/failure justification.",
+    "Commit source/tests then exact handoff separately; commands/counts/timings/raw output hashes/limits. Fresh independent reviewer not author."
+  ],
+  "chronology": "Created before followup after raw second REVISE preserved byte-for-byte. Task base bf9 differs from later controller evidence commits, same relevant source."
+}

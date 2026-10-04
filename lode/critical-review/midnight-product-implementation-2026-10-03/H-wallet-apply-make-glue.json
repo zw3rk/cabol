@@ -1,0 +1,39 @@
+{
+  "format": "cabol-midnight-wallet-apply-make-glue",
+  "version": 1,
+  "status": "source-mock-green-review-pending",
+  "production": "Makefile",
+  "newTests": "test/midnight_product/metrics/test_make_wallet_apply.py",
+  "newMethods": 3,
+  "existingMakeMethodsPreserved": 13,
+  "initialRed": {
+    "terminalExecSession": 4283,
+    "exitCode": 1,
+    "methods": 3,
+    "failures": 2,
+    "errors": 2,
+    "elapsedSeconds": 3.316,
+    "note": "New test fixture called a non-idempotent runtime creator inside each subtest. Only the new fixture setup was corrected before the production fix; no existing tests changed."
+  },
+  "correctedRed": {
+    "terminalExecSession": 24595,
+    "exitCode": 1,
+    "methods": 3,
+    "failureEvents": 3,
+    "elapsedSeconds": 3.332
+  },
+  "green": {
+    "terminalExecSession": 95775,
+    "exitCode": 0,
+    "methods": 3,
+    "elapsedSeconds": 2.43
+  },
+  "unchangedMakeGuards": {
+    "terminalExecSession": 30822,
+    "exitCode": 0,
+    "methods": 13,
+    "elapsedSeconds": 8.043,
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p test_make*.py -v"
+  },
+  "scope": "Pure Make argv/environment/deadline transport with marked mock runtime. No SDK, wallet, private-data, network or performance measurement. Fresh independent review required; helper source has separate clock revision pending."
+}

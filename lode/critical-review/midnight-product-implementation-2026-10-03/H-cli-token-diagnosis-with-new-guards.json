@@ -1,0 +1,276 @@
+{
+  "format": "cabol-midnight-cli-token-diagnosis",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "diagnosed-existing-gate-still-unqualified",
+  "investigationHead": "d5a69a41913255933f5f118742cf247fef874ab4",
+  "testedSourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+  "scope": "Read-only source and public evidence investigation. This worker ran no compiler, build, SDK, network, wallet, or proof jobs. Only this report is changed.",
+  "evidence": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-tokens-04b-failure.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-tokens-04b-first-fail.log",
+    "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-captured678-cli-leg4-04b-baseline-repro.log",
+    "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-captured678-cli-leg6-04b-baseline-repro.log",
+    "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg6-04b-baseline-bundle/diagnostics.json"
+  ],
+  "findings": [
+    {
+      "id": "leg4-product-environment",
+      "actualExit": 4,
+      "expectedExit": 0,
+      "diagnostic": "MIDNIGHT-PRODUCT-ENVIRONMENT",
+      "cause": "The unchanged baseline compile selects the new product route. The public-only runner removes HOME, XDG_STATE_HOME and CABOL_MIDNIGHT_STATE_DIR. Product config load calls state_directory before selecting a profile; with all three absent, state_directory returns ENVIRONMENT. Installed profile/tool defaults alone cannot repair this first failure.",
+      "source": [
+        "scripts/test/midnight_ocaml_env.sh:12",
+        "scripts/test/midnight_cli_machine_tokens.sh:68",
+        "src/cabol.ml:216",
+        "src/midnight_product_config.ml:23",
+        "src/midnight_product_config.ml:39",
+        "src/midnight_product_commands.ml:213",
+        "src/midnight_product_bridge.ml:8"
+      ],
+      "expectedAfterConfiguration": "Controller subsequently reports product success with [MIDNIGHT-COMPILE-READY] and exit0 after injecting public state/profile/tools and the existing public tool cache; proof verification remains not-requested."
+    },
+    {
+      "id": "leg6-frozen-legacy-gate",
+      "actualExit": 1,
+      "expectedExit": 0,
+      "diagnostic": "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED",
+      "cause": "The explicit --midnight-summary-json flag unconditionally selects the frozen legacy compile route. The captured summary has no serializer provenance pin. It emits candidates and navigation metadata but no trusted official proof artifacts. The legacy success conjunction requires serializer promotion, real key lifecycle, successful trusted prove-and-verify replay with no runner failures, and complete proof digest binding.",
+      "observedSummary": {
+        "serializerPinProvided": false,
+        "serializerPinValidationStatus": "no-pin-provided",
+        "officialDirectAvailable": false,
+        "officialZkir": false,
+        "officialSerializerPinStatus": "blocked-no-public-official-zkir-contract",
+        "officialTextStatus": "official-text-candidate-ready",
+        "proofRunnerStatus": "blocked-before-proof-artifacts",
+        "proofRunnerSuccessTrusted": false,
+        "officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle",
+        "proofRunnerBlockers": [
+          "official-proof-runner-proof-artifacts-not-ready",
+          "official-proof-artifacts-not-ready"
+        ]
+      },
+      "source": [
+        "scripts/test/midnight_cli_machine_tokens.sh:88",
+        "src/cabol.ml:233",
+        "src/cabol.ml:167",
+        "src/cli_args.ml:144",
+        "src/midnight/backend.ml:16759",
+        "src/midnight/backend.ml:15588"
+      ],
+      "qualification": "Supplying a valid serializer pin would advance this gate, not establish success. Public product profile/tools do not configure the legacy serializer/key/proof runner contracts or replay inputs."
+    },
+    {
+      "id": "no-generic-board-replay-established",
+      "finding": "The repository Rust proof adapter explicitly supports only PURE-HASH-COMMITMENT/commit and rejects other contract/circuit pairs. It cannot qualify PRIVACY-BULLETIN-BOARD/post_message or clear_message by environment selection.",
+      "source": [
+        "src/midnight_audit/proof_adapter/src/lib.rs:5",
+        "src/midnight_audit/proof_adapter/src/lib.rs:265",
+        "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md:26"
+      ],
+      "limit": "No compatible public board legacy replay setup was established in this investigation. This is not a claim that none can be implemented."
+    },
+    {
+      "id": "source-vs-installed-environment",
+      "finding": "make test-midnight-cli-tokens builds and invokes the source _build_midnight compiler, not the installed Nix wrapper. nix/cabol.nix injects product runtime, installed tools and a public default profile into the installed executable. It injects no legacy serializer/proof-runner replay configuration.",
+      "source": [
+        "Makefile:403",
+        "scripts/test/midnight_cli_machine_tokens.sh:13",
+        "nix/cabol.nix:28"
+      ]
+    },
+    {
+      "id": "unlowered-gate-coverage",
+      "finding": "The existing unlowered guard tolerates every compiler nonzero exit and sweeps its temporary tree. Missing product configuration can leave only diagnostic logs and make artifact coverage empty. A reported PASS under that setup would not establish the intended emitted-artifact coverage.",
+      "source": [
+        "scripts/test/midnight_unlowered_guard.sh:44",
+        "scripts/test/midnight_unlowered_guard.sh:63",
+        "scripts/test/midnight_unlowered_guard.sh:76"
+      ],
+      "qualification": "Keep its source unchanged; qualify public product configuration first and inspect successful/partial artifact production when scheduling it."
+    }
+  ],
+  "smallestSafeNextExecution": {
+    "owner": "controller",
+    "scope": "Narrow leg4 reproduction only, then other public compile gates once actual configured behavior is known.",
+    "publicState": "Use a new empty absolute task-owned directory. Do not reuse HOME, an active profile directory, or any wallet state.",
+    "injectAfterScrub": {
+      "CABOL_MIDNIGHT_STATE_DIR": "<fresh-empty-public-state-directory>",
+      "CABOL_MIDNIGHT_DEFAULT_PROFILE": "/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/profiles/preprod.json",
+      "CABOL_MIDNIGHT_INSTALLED_TOOLS": "/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/tools.json",
+      "XDG_CACHE_HOME": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-tool-cache"
+    },
+    "argvShape": [
+      "/bin/bash",
+      "-p",
+      "scripts/test/midnight_ocaml_env.sh",
+      "env",
+      "CABOL_MIDNIGHT_STATE_DIR=<fresh-public-state>",
+      "CABOL_MIDNIGHT_DEFAULT_PROFILE=<pinned-public-profile>",
+      "CABOL_MIDNIGHT_INSTALLED_TOOLS=<pinned-public-tools>",
+      "XDG_CACHE_HOME=<existing-public-tool-cache>",
+      "timeout",
+      "--kill-after=30s",
+      "<controller-approved-bound>",
+      "_build_midnight/default/src/cabol.exe",
+      "compile",
+      "examples/midnight/privacy_bulletin_board.cabol",
+      "-o",
+      "<fresh-public-output>"
+    ],
+    "rationale": "The public profile inspected in the Nix store has null wallet seed/password references and empty credentials. Compile uses the OCaml lifecycle and pinned zkir keygen, not the runtime bridge. No runtime runner or real HOME is needed for this narrow check.",
+    "scheduling": "Run one heavyweight compile/keygen gate at a time, under the existing controller process-group ownership and wall-clock limit. Keep live logs and verify the owned process group is absent at termination.",
+    "successScope": "Controller reports configured product leg4 PASS with the explicit public cache. Full six-leg token gate remains unqualified."
+  },
+  "fullLegacyGateOptions": [
+    "Keep the current six-leg gate recorded FAIL until a genuine compatible public legacy serializer/key/proof-runner setup with board-specific replay input and bound proof evidence can be supplied.",
+    "If the gate purpose is unconfigured legacy navigation metadata, obtain explicit human approval for the preserved leg6 fail-closed/navigation proposal. It retains every existing navigation assertion, adds an exit1 and failure-token assertion, and honestly leaves successful legacy board proof coverage unestablished. No real board proof is needed to test navigation on a failed compile."
+  ],
+  "prohibitedShortcuts": [
+    "Do not clear or weaken the existing serializer/key/proof success conjunction.",
+    "Do not force a different backend through CABOL_BIN or another wrapper.",
+    "Do not turn a nonzero exit into success or discard the existing test failure.",
+    "Do not fabricate verification flags, replay inputs, or proof evidence.",
+    "Do not reuse private wallet profiles, seeds, captures, or private runtime state."
+  ],
+  "patchProposed": {
+    "path": "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
+    "applied": false,
+    "approvalRequired": true,
+    "purpose": "Replace the stale unconditional success expectation of leg6 with an explicitly unconfigured legacy fail-closed case. Require exit1 and the strong gate failure token, while retaining every original navigation assertion. This does not establish successful legacy proof replay.",
+    "validation": [
+      "bash -n on proposed complete script: passed",
+      "git apply --check on unapplied proposal: passed"
+    ],
+    "runtimeTest": "Not run; requires explicit human approval before existing test changes.",
+    "preservedHistoricalPartial": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-proposed.patch",
+      "commit": "dae622c68",
+      "reason": "The original proposal was saved outside its specified proposal ACL. Preserve that file and commit as historical evidence; the canonical work-order proposal copies its exact bytes."
+    }
+  },
+  "verification": {
+    "reportJson": "python3 JSON parse and required diagnosis assertions; passed",
+    "sourceChanges": false,
+    "existingTestChanges": false,
+    "heavyweightChecks": "Not run by this worker; controller owns serialized execution.",
+    "nextUsefulCheck": "After explicit human approval, apply the preserved test-contract corrections and run the unchanged-strength source gates serially with the verified public environment.",
+    "unappliedPatch": "Both proposals pass git apply --check and bash -n; no runtime qualification",
+    "reportTransportCorrection": "Canonical proposal path exists and has identical bytes to the preserved original; all four environment assignments precede timeout. Checked by a pure Python validation; no gate executed.",
+    "cacheInferenceLimit": "The configured no-cache native keygen error internals remain unknown. Adding the public cache reference changed the observed outcome to success; it does not establish the internal cause of the earlier native error."
+  },
+  "controllerFollowup": {
+    "configuredLeg4WithoutCache": "Explicit public state/profile/tools advanced to key generation, then exited4 at5.573 seconds. Tool --version exited0. Tool stderr was redacted; the precise internal tool failure has not been inspected.",
+    "configuredLeg4WithCache": {
+      "status": "pass-controller-reported",
+      "exitCode": 0,
+      "elapsedSeconds": 22.018,
+      "ownedPgid": 24709,
+      "ownedGroupAbsent": true,
+      "diagnostic": "MIDNIGHT-COMPILE-READY",
+      "proofVerification": "not-requested",
+      "publicCache": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-tool-cache",
+      "log": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-captured678-cli-leg4-04b-public-cache-repro.log"
+    },
+    "qualification": "The controller verified successful source product compile after explicitly supplying public state/profile/tools/cache. This worker did not inspect, copy, or hash any cache contents. No compiler defect is established by the original environment failure. The observed cache-dependent outcome does not identify the redacted native tool internal error."
+  },
+  "unloweredProposal": {
+    "path": "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
+    "applied": false,
+    "approvalRequired": true,
+    "changes": [
+      "Select the frozen legacy artifact route with --midnight-summary-json; preserve official backend and nonzero compile tolerance.",
+      "Give every source its own output directory to prevent colliding basenames from reusing another source artifact.",
+      "Require a fresh nonempty Midnight IR artifact for every collected source, and fail an empty corpus; report full emission count.",
+      "Keep the source-producer and retired-token checks unchanged."
+    ],
+    "limits": "Source and checked-in golden evidence support emitted IR for the current 21-source corpus, but this worker has not executed the proposed gate. It keeps nonzero compile exits for emitter/proof failures. No blanket parse/type-negative exemption is added: any future genuine frontend-negative probe needs an explicit reviewed per-source diagnostic contract instead of silently skipping artifact coverage.",
+    "validation": [
+      "bash -n on proposed complete script: passed",
+      "git apply --check: passed"
+    ],
+    "runtimeTest": "Not run; existing test edits require explicit human approval.",
+    "evidence": {
+      "corpusSources": 21,
+      "exampleSources": 6,
+      "goldenSources": 15,
+      "localProbeSources": 0,
+      "allGoldenSourceDirectoriesHaveGeneratedContractGoldens": true,
+      "exampleVsGoldenBytes": "Five R7 examples are byte-identical to their corresponding golden sources. The board example differs; it has controller-generated legacy IR evidence from the successful artifact-emitting leg6 reproduction.",
+      "duplicateBasenames": [
+        "privacy_bulletin_board",
+        "r7_dyn_if_defer",
+        "r7_dyn_until",
+        "r7_dyn_varying",
+        "r7_inspect_replacing",
+        "r7_inspect_tally"
+      ],
+      "sourceContract": "src/midnight/backend.ml compile_ir_to_directory emits contract.midnight-ir.json for backend diagnostic failures; src/cabol.ml parse/type errors exit before entering that emitter."
+    }
+  },
+  "unloweredRegressionCharacterization": {
+    "status": "expected-red-on-unchanged-guard",
+    "baselineCommit": "f18ed377f1f291618dd52f9ad2d3679783e16459",
+    "testFile": "test/midnight_product/acceptance/test_unlowered_emission_coverage.py",
+    "testFileSha256": "018b5f1a576bd370edf914cbc24493477370fb473e284ba3252f302fcdcaf634",
+    "command": [
+      "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+      "-I",
+      "test/midnight_product/acceptance/test_unlowered_emission_coverage.py"
+    ],
+    "supervision": "Python subprocess.Popen with start_new_session=True; wait(timeout=60), finally kill only owned process group and wait(timeout=2). Test driver inherits only PATH=/usr/bin:/bin. Each copied-guard subprocess has its own session, communicate(timeout=10), owned process-group cleanup and reap. All mock data is task-owned under /tmp.",
+    "guardHandling": "Each test copies the existing script bytes into its mock repository and asserts byte equality. No corrected script was applied, reconstructed or executed. Compiler is a minimal public Python mock at the existing hardcoded _build_midnight/default/src/cabol.exe path.",
+    "run": {
+      "tests": 6,
+      "failures": 3,
+      "errors": 0,
+      "exitCode": 1,
+      "elapsedSeconds": 2.568
+    },
+    "redCases": [
+      {
+        "test": "test_empty_corpus_is_rejected",
+        "actual": "GUARD RESULT: PASS; exit0; zero sources",
+        "required": "Reject empty corpus."
+      },
+      {
+        "test": "test_missing_all_fresh_ir_is_rejected",
+        "actual": "GUARD RESULT: PASS; exit0; one compile exits1 without emitting IR",
+        "required": "Reject missing emission."
+      },
+      {
+        "test": "test_shared_basename_cannot_cover_a_missing_emission",
+        "actual": "GUARD RESULT: PASS; exit0; first shared source emits, second shared source exits1 without emitting",
+        "required": "Reject missing per-source emission; require separate output directories."
+      }
+    ],
+    "greenControls": [
+      {
+        "test": "test_complete_emission_accepts_intentional_nonzero_exit",
+        "actual": "PASS",
+        "required": "Accept fresh emissions from both sources even when one compiler invocation intentionally exits1."
+      },
+      {
+        "test": "test_retired_emitted_token_is_rejected",
+        "actual": "PASS",
+        "required": "Reject retired token in emitted IR."
+      },
+      {
+        "test": "test_retired_source_producer_is_rejected",
+        "actual": "PASS",
+        "required": "Reject an actual retired parametrized source producer."
+      }
+    ],
+    "publicPinnedBytesPreserved": {
+      "scripts/test/midnight_unlowered_guard.sh": "8eebc3d779ee59d99d7c5a9d95dfb4b41612c6b4b602c210afe1383b76af49e7",
+      "scripts/test/midnight_cli_machine_tokens.sh": "c120873351a0a8bd9870294de66f11ac4f6568f333440897b9117364135d5670",
+      "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9",
+      "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch": "214beb844dd5a4c8df9980652f873a1cc8163d63dead287b686380119e50d8c6",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-proposed.patch": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9"
+    },
+    "assertionScope": "Return codes and semantic GUARD RESULT PASS/FAIL markers; no new exact English diagnostic wording. Mock invocation count and temporary output cleanup are checked in every case.",
+    "nextStep": "Fresh independent review of the new regression guards. Execute them against a corrected existing guard only after explicit user approval to change the existing test."
+  }
+}

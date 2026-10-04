@@ -1,0 +1,25 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-adabasic-registration-additions-revise",
+  "base": "0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-adabasic-midnight-registration-preservation-20261003",
+  "branch": "family/adabasic-midnight-registration-preservation-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "test/adabasic/test_dune_registration_inventory.py",
+    "test/adabasic/test_dune_registration_additions.py",
+    "lode/midnight-product-work-orders/H-adabasic-registration-additions-revise-result.json"
+  ],
+  "objective": "Keep sound Dune restoration, fix guard rejecting legitimate unrelated additional registrations. Protect old coverage and requiredRA without freezing every future new stanza.",
+  "requirements": [
+    "Only validator production helper implementation in existingnewguard may change; all6 existing unittest method bodies must remain byte-identical to0d. Add paired tests only in new additionsfile. ExistingDune/source/test bodies/API/fixtures/timeout/skip unchanged. No original/controller/candidate/store changes or nestedagents/fallback/push.",
+    "Require every protected historical whole stanza and capturedRA exactly once. Preserve detection of missingstanzas, altered dependencies/actions/helpers, andduplicateprotected/VA/RA. Permit legitimate unrelated newtest/alias/helper registrations without changing protectedpins. Do not weaken existingloss protections or globally rebless changedprogram behavior.",
+    "NewTDD RED against0d: intactprotected+RA with unrelated newtest andalias additions must pass; sameadditions plus protecteddeletion/support/action mutation must stillfail. DupVA/RA remainfail. Existing6testsunchanged. Recordexactmethodcounts/preservationAST/sourcehashes and guardbehavior.",
+    "Only bounded pure source/mock tests30+5 env-i publicPATH. No Dune/Nix/fullfamily/SDK/network/wallet/privatefiles/envdumps/services. Source restoration is already sound, but pendingrawREVISE review recorded separately. Root Make must invoke both6oldandnewtestmethods via source-onlydiscovery afterfreshindependentACCEPT.",
+    "Semantic scope clarification: previousnarrowreview recognizesstrictpins couldtechnically gatefutureadditions, but controller rejects that unnecessary barrier toongoing familydevelopment. Protectedpins remainimmutable; exactcurrentDunehash is provenance, not a prohibition on futureextra registrations. Freshnon-author Astraxhighreview afterchange."
+  ]
+}

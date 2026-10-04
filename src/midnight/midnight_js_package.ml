@@ -722,7 +722,7 @@ let escape_exec_ir_for_js text =
   done;
   Buffer.contents buffer
 
-let assemble_index_js ~contract_name ~exec_ir_json ~exec_ir_digest
+let assemble_index_js_with_timings timings ~contract_name ~exec_ir_json ~exec_ir_digest
     ~pure_circuits ~provable_circuits =
   let descriptors =
     strip_module_syntax "descriptors.mjs" executor_descriptors_source
@@ -730,9 +730,10 @@ let assemble_index_js ~contract_name ~exec_ir_json ~exec_ir_digest
   let runner = strip_module_syntax "runner.mjs" executor_runner_source in
   let contract = strip_module_syntax "contract.mjs" executor_contract_source in
   let executor_digest =
+    Phase_timings.with_phase timings Package_executor_sha256 (fun () ->
     Cabol_common.Sha256.hex_string
       (executor_descriptors_source ^ executor_runner_source
-     ^ executor_contract_source)
+     ^ executor_contract_source))
   in
   let circuit_flags_json =
     Yojson.Safe.to_string
@@ -781,6 +782,11 @@ export const executorDigestSha256 = %S;
     exec_ir_digest descriptors runner contract circuit_flags_json
     (escape_exec_ir_for_js exec_ir_json)
     contract_name exec_ir_digest executor_digest
+
+let assemble_index_js ~contract_name ~exec_ir_json ~exec_ir_digest
+    ~pure_circuits ~provable_circuits =
+  assemble_index_js_with_timings (Phase_timings.from_env ()) ~contract_name
+    ~exec_ir_json ~exec_ir_digest ~pure_circuits ~provable_circuits
 
 (* ------------------------------------------------------------------ *)
 (* Emission.                                                            *)
@@ -850,12 +856,17 @@ let file_json ~path ~available ~digest =
 
 let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor
     ~exec_ir_text ~circuits =
+  let timings = Phase_timings.from_env () in
+  let time phase body = Phase_timings.with_phase timings phase body in
+  time Package (fun () ->
   let contract_dir = Filename.concat output_dir "contract" in
   let zkir_dir = Filename.concat output_dir "zkir" in
   let keys_dir = Filename.concat output_dir "keys" in
   let compiler_dir = Filename.concat output_dir "compiler" in
   List.iter ensure_dir [ contract_dir; zkir_dir; keys_dir; compiler_dir ];
-  let exec_ir_digest = Cabol_common.Sha256.hex_string exec_ir_text in
+  let exec_ir_digest =
+    time Package_exec_sha256 (fun () -> Cabol_common.Sha256.hex_string exec_ir_text)
+  in
   let pure_circuits =
     circuits
     |> List.filter_map (fun files ->
@@ -867,19 +878,25 @@ let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor
            if files.proof then Some files.circuit else None)
   in
   let index_js =
-    assemble_index_js ~contract_name ~exec_ir_json:exec_ir_text
-      ~exec_ir_digest ~pure_circuits ~provable_circuits
+    time Package_assemble (fun () ->
+    assemble_index_js_with_timings timings ~contract_name ~exec_ir_json:exec_ir_text
+      ~exec_ir_digest ~pure_circuits ~provable_circuits)
   in
   let index_rel = "contract/index.js" in
-  write_file (Filename.concat output_dir index_rel) index_js;
-  let index_digest = Cabol_common.Sha256.hex_string index_js in
+  time Package_index_write (fun () ->
+    write_file (Filename.concat output_dir index_rel) index_js);
+  let index_digest =
+    time Package_index_sha256 (fun () -> Cabol_common.Sha256.hex_string index_js)
+  in
   let executor_digest =
-    Cabol_common.Sha256.hex_string
+    time Package_executor_sha256 (fun () ->
+      Cabol_common.Sha256.hex_string
       (executor_descriptors_source ^ executor_runner_source
-     ^ executor_contract_source)
+     ^ executor_contract_source))
   in
   let circuit_rows =
-    circuits
+    time Package_assets (fun () ->
+      circuits
     |> List.map (fun files ->
            let zkir_rel = "zkir/" ^ files.circuit ^ ".bzkir" in
            let prover_rel = "keys/" ^ files.circuit ^ ".prover" in
@@ -923,7 +940,7 @@ let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor
                  `Bool
                    (files.trusted && zkir_available && prover_available
                   && verifier_available) );
-             ])
+             ]))
   in
   let proof_bundle_available =
     circuits <> []
@@ -977,6 +994,7 @@ let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor
         ("witnesses", `String "not-included-dapp-provided");
       ]
   in
+  time Package_metadata_write (fun () ->
   write_file
     (Filename.concat compiler_dir "contract-info.json")
-    (Yojson.Safe.pretty_to_string info ^ "\n")
+    (Yojson.Safe.pretty_to_string info ^ "\n")))

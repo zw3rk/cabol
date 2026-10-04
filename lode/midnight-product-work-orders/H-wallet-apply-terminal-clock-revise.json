@@ -1,0 +1,25 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-apply-terminal-clock-revise",
+  "base": "d2bb3dd757a0430581cdcca79bf57c785fc4fd15",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-20261003",
+  "branch": "midnight/wallet-apply-metrics-20261003",
+  "provider": {"model": "gpt-6-astra", "reasoning": "high"},
+  "acl": [
+    "scripts/test/midnight_wallet_apply_metrics.mjs",
+    "test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-apply-terminal-clock-revise-result.json"
+  ],
+  "finding": "APPLY-METRICS-R1-F1",
+  "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-1.json",
+  "reviewCommit": "d5b8f88295a51cc5d8e0485e35af512097f0b72e",
+  "objective": "Validate the final apply-terminal elapsed duration and invalidate disposal/CLI completion if it is not finite, nonnegative and bounded. Preserve the otherwise accepted instrumentation scope.",
+  "requirements": [
+    "Minimal production helper fix only; no pipeline/sync/Make/runtime/SDK/clock policy changes. Preserve every one of the62 existing Node methods,13 Make guards,all fixtures and original result. New paired regressions go only in the new terminal-clock test file. No existing assertion corrections.",
+    "RED: final-only NaN,Infinity,negative and MAX_SAFE_INTEGER+1 duration inputs must reject without emitting invalid terminal data, close owned sink exactly once and invalidate healthy completion. GREEN paired valid finite/bounded final durations retain provisional terminal output and normal ownership cleanup. Include final clock throw and CLI completion propagation where a minimal mock seam exists.",
+    "Reuse existing duration predicate and failure/disposal ownership. A terminal row must satisfy the same numeric guarantees as samples. Do not silently clamp a bad duration or publish a valid-looking successful CLI result for failed metrics.",
+    "Run unchanged62 plus new cases with pinned installed Node24.1,env-i publicPATH and90+10 bounds. Pure mocks/public source only: no actual SDK imports/execution,network/wallet/private/profile/native-stderr/environment reads,Nix/Dune/heavy builds,services,otherworktree/store writes,nested agents,fallback or pushes.",
+    "Record exact RED/GREEN and preservation evidence; commit narrow fix before any new live measurement. No production clock-corruption or performance claim: the verified finding is through the explicit injected clock seam. Fresh author-independent Astra xhigh review follows at the corrected exact pin. Root owns separate Make/new three-stream wrapper qualification."
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "format": "cabol-midnight-controller-execution-grant",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-runtime-capability-first-execution",
+  "scope": "PUBLIC synthetic Node identity and native inspector capability only; no installed SDK, wallet or network inputs",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-runtime-capability-20261004",
+  "sourceHead": "4af9add51ad81c250b2eb352e0fdb3a6b9322a71",
+  "authorSourcePin": "60de825a9093c6fd8c0abd32d288f3f622f9f35b",
+  "staticAcceptance": "4af9add51ad81c250b2eb352e0fdb3a6b9322a71",
+  "independentMockAcceptance": "5cfc423e8ea19b3553fb4b79b44964342d121657",
+  "publicPins": {
+    "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs": "4c60294438efb30de80686ff1b94be951b01527ec5b7d6670915b8867da492ce",
+    "scripts/test/midnight_wallet_allocation_metrics.mjs": "d0a36d3838ac2d098be266dde2ae99c27d0bc9121f5e8c63902a2ed46fe4b3df"
+  },
+  "runtimeNode": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+  "expectedExecutable": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+  "expectedNode": "v24.1.0",
+  "commands": [
+    {
+      "kind": "PUBLIC runtime identity only",
+      "argv": [
+        "timeout",
+        "--kill-after=5s",
+        "20",
+        "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+        "--eval",
+        "process.stdout.write(JSON.stringify({node:process.version,v8:process.versions.v8,executable:process.execPath}))"
+      ],
+      "controllerSeconds": 30
+    },
+    {
+      "kind": "Explicit two native callback capability tests only",
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "60",
+        "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+        "--max-old-space-size=128",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs"
+      ],
+      "controllerSeconds": 80
+    }
+  ],
+  "environment": [
+    "PATH only"
+  ],
+  "publicOutputRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-wallet-allocation-runtime-capability-first",
+  "bounds": {
+    "freshFiveMinuteLoadLimitExclusive": 40,
+    "retainedPublicFixtureNominalBytes": 16777216,
+    "retainedFixtureLimitBytes": 33554432,
+    "testOnlyOldSpaceMiB": 128
+  },
+  "requirements": [
+    "No other test/build/profiler job may overlap. Large compiler measurement remains first scheduled gate when load admits. Start after its terminal or nonadmission, fresh admission before any output directory/log/process. Owned separate process groups only, accepted termination_guard/stop_owned_process, metadata and independent absence BEFORE parsing each stdout.",
+    "Read/hash only exact NEW PUBLIC identity/TAP output files plus allowed helper/test bytes and public executable metadata. No raw profile serialization/export, SDK/profile/seed/private state/nativewalletstderr/rawcaptures/cache/network/wallet/proof access. Source test reference-release boundary stays unchanged.",
+    "Two tests passed may establish actual Node/V8 identity, callback API support and reducer numeric schema only. Zero samples explicitly inconclusive; no statistical coverage/GC semantics/hidden loss/hard total memory/20s lifecycle/ownership/SDK/overhead/integration/privacy/readiness/native cause/improvement claim. Preserve failed/incomplete outcomes. Separate fresh review needed before production adapter or live fifth-stream execution. No push/signals outside owned groups."
+  ]
+}

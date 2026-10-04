@@ -1,0 +1,104 @@
+{
+  "format": "cabol-midnight-captured678-devnet-qualification",
+  "version": 1,
+  "status": "pass",
+  "candidate": "d9a560b342931e928188ba52fb27308b25a5bd6f",
+  "compilerFilesetPin": "a83b9c44c56d29d066a990a78eb09779717add77",
+  "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+  "installedCli": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+  "installedCliSha256": "7d3ad4443096a4323c20394a2669ff5bf9e4d434b521180ad7540175c962c638",
+  "terminalExecSession": 61316,
+  "exitCode": 0,
+  "startFiveMinuteLoad": 31.8759765625,
+  "outerSeconds": 900,
+  "killGraceSeconds": 30,
+  "target": "make --no-print-directory -j1 test-midnight-product-devnet",
+  "steps": 42,
+  "elapsedSeconds": 285.475,
+  "transactions": [
+    {
+      "blockHash": "337cc8794817af974c1593fb54d6b485962e6ecb7efe7038713429ec310841ea",
+      "blockHeight": 3825,
+      "contractAddress": "a0156ab0f26aeed83f844f2a77ce76e43753aa75a76605b6054f6b8dcd107437",
+      "family": "board",
+      "operationId": "566b4e20-860d-4e55-bd3f-449a6ed15528",
+      "packageDigest": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+      "status": "success",
+      "step": "deploy",
+      "txHash": "baaffe9d1eb0206959b6f81f77d5b2cfe8fa3f891804a99e9914d6fd7f8a616d",
+      "txId": "008269c67078a9d4e88399860aa2a1abf5ab53436e5f2de36ea47878153718575c"
+    },
+    {
+      "blockHash": "fd1c4863e02529768179484768844de09adc192ec9782598f90882111ac50385",
+      "blockHeight": 3832,
+      "contractAddress": "a0156ab0f26aeed83f844f2a77ce76e43753aa75a76605b6054f6b8dcd107437",
+      "family": "board",
+      "operationId": "eb8239ee-f12e-49bb-aac8-c1848831ea45",
+      "packageDigest": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+      "status": "success",
+      "step": "post",
+      "txHash": "d534f8165dccc70bc652b74e7fdaa12c15fb16dcc8d8a627ec69dfec634909aa",
+      "txId": "00e9c95f9b70a30e41710c4c5ff6882cb23ad8a8e3c59feb8b7c44f63661e76ae6"
+    },
+    {
+      "blockHash": "c63cf763092dfcffd952bbdabe143353cd42de90fcb8a918f4533ba9c85362d9",
+      "blockHeight": 3842,
+      "contractAddress": "a0156ab0f26aeed83f844f2a77ce76e43753aa75a76605b6054f6b8dcd107437",
+      "family": "board",
+      "operationId": "1acc493a-0ccd-4e54-bcf5-c8bd641f63f2",
+      "packageDigest": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+      "status": "success",
+      "step": "clear",
+      "txHash": "d81944b4640111af0d90e3df4ea2e5e1da1a6ddc28e88581d8aa929851107479",
+      "txId": "004d36fcf4bf5bf87c8376dd951e4a8efb3057e97ea97c62f5faa3dfe830e9c388"
+    },
+    {
+      "blockHash": "9f89796cc424046cf47df6c56466b5373edcd0dd32339f8ee364a0c137c3344a",
+      "blockHeight": 3848,
+      "contractAddress": "7bb51e028c3016ed64e0ff99a5bd40b81b410c3e6bfd8390f3e52f3dc69c6ad9",
+      "family": "scalar",
+      "operationId": "7cf9cd43-70a2-4f53-beb5-44a0a7a39020",
+      "packageDigest": "2940539414485a6d0e4677595fc25fa9440e8acc58f8547619583ab31843a8fc",
+      "status": "success",
+      "step": "deploy",
+      "txHash": "c95ed1513d12dbd761176899e46c32b901e7e7563cc73e6842ea6e22118f6033",
+      "txId": "00c6626522aa9b7fe15f2e3a0c62dad42d246de96910679230ab254cce13f7165b"
+    },
+    {
+      "blockHash": "0f5edc6d763b2afdef9257557b6776384a2d225490329528f12362efecfd9022",
+      "blockHeight": 3853,
+      "contractAddress": "7bb51e028c3016ed64e0ff99a5bd40b81b410c3e6bfd8390f3e52f3dc69c6ad9",
+      "family": "scalar",
+      "operationId": "5f49131b-a72e-40a0-aa64-2e65f5b960b3",
+      "packageDigest": "2940539414485a6d0e4677595fc25fa9440e8acc58f8547619583ab31843a8fc",
+      "status": "success",
+      "step": "set",
+      "txHash": "a7a5c20ffa52c42d2f89e55d7078ca927b436ea6407ec71e350e13ece4398781",
+      "txId": "00831dc4c2e734da1bebbe6542cc2ef69da8bc0b954c12b1f069d444aaf29c0a68"
+    }
+  ],
+  "reads": 9,
+  "observations": 3,
+  "prerequisites": [
+    {
+      "mode": "offline",
+      "networkId": "devnet",
+      "sha256": "ddebb1c237c7ec6f0a587a35f690678b6f89457f51a5f97f7b1614d4e486d8f3"
+    },
+    {
+      "mode": "replay",
+      "networkId": "devnet",
+      "sha256": "6899c85fec57e3047dcd1ba68faca25526307145a4c3108da4072c0acedb5605"
+    }
+  ],
+  "packages": {
+    "board": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+    "scalar": "2940539414485a6d0e4677595fc25fa9440e8acc58f8547619583ab31843a8fc"
+  },
+  "rawRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-devnet-first-pass.json",
+  "rawSha256": "56931027583d5eebf7f54acc8688f1f3519d4166aa141a43868d5791d617ea8b",
+  "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-devnet-first-pass.log",
+  "logSha256": "01602f27f227f9323c466a53fefeba0081959621b684e06996c09b58a1e3d0a5",
+  "validation": "Unchanged production v2 gate validator accepts; all steps pass; five distinct confirmed transaction identities, nine reads and three later status/resume observations checked by production validator.",
+  "scope": "Real fresh localdevnet deployment,write/read,rejection,recovery cycles for current captured678/a83 exactwq native compiler. No preprod/mainnet or full compatibility/aggregate qualification."
+}

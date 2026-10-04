@@ -60,6 +60,63 @@
   all-Green as of 2026-09-30 (R12/R13; condensed status + readiness record
   below).
 
+## Midnight product integration (2026-10-04)
+
+The core product workflow is implemented on `midnight/product-controller-20261003`.
+The default backend is `direct-zkir`; the previous selector and serializer flag
+are deprecated input aliases. Ordinary compilation publishes a checked immutable
+bundle with `proofVerified: not-requested`. Explicit replay keeps proof verification
+separate. Source/bundle check, deploy, contract call/read/describe and transaction
+status/resume are implemented. Local cancellation uses exit4; actual chain failure
+uses exit6. Accepted fixes retain the approved existing-test corrections.
+
+The stable qualification checkout is `midnight/product-qualified-integration-20261003`
+at `66fdb775d`. It combines captured original `b5a533d` with reviewed product work
+and both default-off timer slices. The accepted source checks include the combined
+`123a3d35b` product OCaml run (46 newly executed OUnit leaves plus four phase checks)
+and `fb14e86a` actual-CLI five-method primary/independent gates. The approved
+registration corrections passed33 independent checks. These are source scopes.
+The unchanged900-second/all21 legacy sweep remains incomplete: its latest attempt
+finished only3 source invocations. The accepted PUBLIC phase measurement took
+288.603641 seconds. SHA computation took45.186731 seconds inside its47.448268-second
+summary. A reviewed change selects the existing Digestif C provider for common
+digest APIs. Paired digest, linking, artifact identity and matched timing checks
+remain pending. No compiler optimization has been qualified.
+
+Historical compiler `wq1vhb4khiwjgfbx2nlpz190a74hf6rk` binds captured678/a83.
+It passed12 offline steps,6 mandatory SDK checks,18 replay steps with3 real proofs,
+and42 devnet steps with5 distinct confirmed transactions,9 reads and3 later
+status/resume observations. These results do not qualify the newer compiler.
+Fresh native/install, affected compiler regression and fresh-bundle composition,
+proof and devnet evidence remain required after the final compiler is frozen.
+
+Runtime `vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0`
+and its closure/test inputs are unchanged. Independent audit
+`REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json` accepts scoped carry-forward of
+its195 Node tests and installed11/singleton checks with exact closure binding.
+It does not require repeated runtime rebuilds or unchanged suites for controller
+documentation changes. Earlier compatibility/property/acceptance results retain
+their recorded source identities; changed compiler inputs need affected checks.
+
+Preprod all-three wallet readiness and spendable funding remain unverified.
+The latest260-row four-stream observation ended incomplete with a native OOM
+signature; it establishes neither cause nor readiness. The allocation mock helper
+passed independent19 tests. Its separate PUBLIC synthetic native capability test
+passed2 tests on Node24.1.0/V8 13.6.233.10-node.16. Fresh review accepts only
+the callback API and numeric schema facts. It does not establish wallet readiness. Allocation
+profiling remains an optional investigation. Full-plan preprod smoke still needs
+its separate live scope and prerequisites. Mainnet is rejected and unqualified.
+Authorized visual QA was unavailable;17 walkthrough/source checks retain their
+scoped acceptance.
+
+The detailed current schedule and immutable evidence references are in
+`lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` and
+`lode/midnight-product-work-orders/H-remaining-gates-current.json`.
+Archived raw reports, external reviews and earlier results are preserved under
+`lode/critical-review/midnight-product-implementation-2026-10-03/` and Git history.
+Final independent review and integration remain pending. Preserve later original
+frontend work and all dirty/untracked files; do not recapture unrelated work or push.
+
 ## Blaster dual-path vocabulary and registry
 
 > - **product-closed** — Make/product gates prove generated

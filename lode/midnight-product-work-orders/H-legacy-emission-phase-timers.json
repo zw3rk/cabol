@@ -1,0 +1,30 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Instrument legacy emission and package phases before any performance fix",
+  "base": "a1548b37b",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-20261004",
+  "branch": "midnight/legacy-phase-timers-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "high",
+  "acl": [
+    "src/midnight/phase_timings.ml",
+    "src/midnight/phase_timings.mli",
+    "src/midnight/backend.ml",
+    "src/midnight/midnight_js_package.ml",
+    "src/midnight/dune",
+    "test/midnight_product/timings/dune",
+    "test/midnight_product/timings/test_phase_timings.ml",
+    "lode/midnight-product-work-orders/H-legacy-emission-phase-timers-result.json"
+  ],
+  "authority": "Controller bounded transfer of common Midnight glue for instrumentation only. No optimizer, lowering/schema/crypto/proof/manifest/readiness/deadline change.",
+  "required": [
+    "Read exact public investigation report H-legacy-dynamic-if-stall-investigation.json. Add minimal default-OFF per-phase elapsed timers for actual artifact generation/emission, comparison/manifests, package generation, and package SHA digest boundaries as appropriate to expose actual split. Commit instrumentation before measurement.",
+    "Use fixed phase labels and numeric elapsed only on stderr; no source paths/input values/hashes/private data/credentials. Default-off outputs and control flow byte-identical. Preserve failures/exceptions and JSONstdout. No crypto implementation changes; use existingDigestif through existingsha helpers.",
+    "Use exact opt-in internal flag (e.g.CABOL_MIDNIGHT_PHASE_TIMINGS=1) and a small state-free helper/context; avoid invasive module refactor, peroperation overhead whenoff, or globalstate. Explain timingclock limits.",
+    "NEW paired meaningful tests for defaultoff noevents/output, enabled successful/failedscope stillpreservesreturn/exception andphaseevents; package/defaultoff identity characterization where a seam exists. No existingtest/assertion/fixture updates.",
+    "Do not run heavyweight builds/tests or measure until root grants scheduling. Static work/newsource preparation only while active rootgate. Root will run exact fresh below40/-j1/bounded source build and single source measurement after independent review. No speed or cause claims from code/callcounts/sample.",
+    "No private profile/seed/capture/native stderr/cache reads; public source + explicit investigation report only. NoFEedits/Nixchanges/push. Fresh independent nonauthor Astraxhigh review before integration and actualmeasurement."
+  ]
+}

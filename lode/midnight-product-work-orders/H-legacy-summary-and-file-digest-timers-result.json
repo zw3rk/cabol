@@ -1,0 +1,85 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-summary-and-file-digest-timers",
+  "workOrder": "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
+  "providerRequested": {
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "freshContext": true
+  },
+  "assignedBase": "c3292bb3f580c13954705d1f1d341f9f689a11e2",
+  "workOrderRecordedBase": "0380545af105f9461979e4b9b70182ca80ff94b0",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
+  "branch": "midnight/legacy-summary-digest-timers-20261004",
+  "status": "signal-correction-authored-gate-pending-controller-slot",
+  "changes": [
+    "Wrap only the existing conditional legacy summary construction, printf and flush with Legacy_summary; leave diagnostics and exit decision in their original order.",
+    "Wrap the existing regular-file SHA256 open/read/close and SHA256 operation as separate sibling scopes; preserve stat checks, close_in_noerr, outer catch-to-None and hash implementation.",
+    "Wrap only the existing Digest.file MD5 operation; preserve stat checks, Digest.to_hex and outer catch-to-None.",
+    "Add fixed enum labels and inclusive-scope documentation without changing the timing helper body or enable predicate.",
+    "Add a separate actual-CLI Dune rule and two regression methods with three timing modes each. Compare every fresh artifact byte, stdout, non-timing stderr and expected exit 1 at the same canonical output path; validate compile, summary and file scopes and malformed-source diagnostics."
+  ],
+  "newTestIsolation": {
+    "timingModes": [
+      "unset",
+      "0",
+      "1"
+    ],
+    "compilerSubprocessTimeoutSeconds": 45,
+    "cleanupCommunicateTimeoutSeconds": 5,
+    "environment": "Allowlisted child environment with empty test-owned PATH, temporary HOME/TMPDIR, fixed locale and inherited OCaml runtime library path only. No SDK/tool/runner/profile configuration is inherited.",
+    "processes": "Each CLI gets an owned session/process group. Scoped SIGINT/SIGTERM handlers defer raising through Popen, retain the first signal, kill only the owned group when its handle is available, and let bounded communicate reap the child. Both previous handlers are restored. CliInterrupted escapes unittest, and the outer script entry maps it to exit 130 or 143 without starting another case. Normal completion still checks for a surviving group and fails after killing it.",
+    "terminationCorrection": "Preserved initial commit cf000e2700a905e980e063d0e5f385a17659f9ea. Controller identified that default Python SIGTERM bypassed BaseException cleanup; corrected only the new runner and this result record before any test gate. The two test methods and all their assertions remain unchanged.",
+    "artifacts": "All compiler output is under a temporary directory and removed between timing modes; comparison keeps complete bytes in memory. No production cache or private captures are read.",
+    "existingStandaloneSeam": "Untouched; its existing four checks and 120-second controller target remain backend-free."
+  },
+  "verification": {
+    "buildsOrTestsRun": false,
+    "requestedGate": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 600 dune runtest -j1 test/midnight_product/phase_cli",
+    "requestedGateScope": "After the lifecycle gate and a separate controller serial grant, build the actual src/cabol.exe dependency and run the unchanged two CLI methods plus the three added lifecycle methods through the existing Dune rule.",
+    "staticDiffCheck": "git diff --check: exit 0 for the harness correction; Python ast.parse accepts the source and exact source-segment comparison confirms the complete original LegacyPhaseCli class is unchanged. Tests remain unexecuted.",
+    "independentReview": "pending",
+    "requestedLifecycleGate": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 60 python3 -B test/midnight_product/phase_cli/test_legacy_phase_cli.py unused-public-compiler unused-public-fixture LegacyPhaseCliLifecycle",
+    "requestedLifecycleGateScope": "Smallest gate: only the three new synthetic lifecycle methods; no compiler/build/fixture execution. The two placeholder paths are not opened or executed. Run only after controller serial grant."
+  },
+  "limits": [
+    "Instrumentation only; no measurements or root-cause, speed, allocation, or optimization findings.",
+    "The new source CLI build and paired tests remain pending. No claim of source guard, backend gate, bundle, proof, SDK/native/runtime, network, readiness, or integration qualification.",
+    "Existing helper tests cover returned values and raised exceptions; no public digest API or hash implementation mirror is introduced solely for testing.",
+    "File timers are nested in existing inclusive compile phases and summary. Their totals must not be added to parent totals. Repeated labels are individual invocations, not a cost inference from source counts.",
+    "The original 21-source guard remains unqualified after its recorded 900-second timeout. Nothing here changes its source pin, tests, budget, fuel, or acceptance criteria.",
+    "No large remeasurement before the instrumentation commit, independent review, and required controller gates.",
+    "An uncatchable SIGKILL to the Python runner before it kills the child group bypasses Python cleanup. Because the CLI owns a separate session, an outer timeout group alone cannot guarantee termination in that case. Deferred SIGINT/SIGTERM cleanup requires the runner to remain alive and scheduled through process creation and bounded reaping; Popen creation itself has no independent Python deadline."
+  ],
+  "boundaries": {
+    "writes": "Seven exact work-order ACL paths only, plus Git commit metadata.",
+    "makeOrExistingTestsEdited": false,
+    "cryptoImplementationOrAlgorithmsChanged": false,
+    "optimizationStreamingOrCachingAdded": false,
+    "schemaReadinessArtifactSetOrDeadlineChanged": false,
+    "sdkWalletServicesNetworkPrivateProfilesOrCacheRead": false,
+    "nestedAgents": false,
+    "push": false,
+    "signalOwnershipCorrectionWrites": "Only the new phase_cli harness and this existing result record, plus Git commit metadata. Prior production/Dune additions remain unintegrated and unchanged by this correction."
+  },
+  "signalOwnershipCorrection": {
+    "workOrder": "lode/midnight-product-work-orders/H-legacy-phase-cli-signal-ownership.json",
+    "controllerWorkOrderCommit": "d84012d32",
+    "base": "c85025702cfdbaa0193da88e575f113167059c04",
+    "author": {
+      "provider": "gpt-6-astra",
+      "reasoning": "xhigh",
+      "freshContext": false,
+      "role": "Bounded harness correction author; reused completed measurement-review thread with retained context because thread capacity prevented a fresh author dispatch. This author must not review this correction."
+    },
+    "preservation": "Initial providerRequested high/fresh provenance is unchanged. Initial cf000e2700a905e980e063d0e5f385a17659f9ea and SIGTERM partial c85025702cfdbaa0193da88e575f113167059c04 remain recoverable. No concurrent executor or writer was assigned to this worktree.",
+    "finding": "SIGINT could raise KeyboardInterrupt after Popen created the separate-session child but before run_cli received its handle. The former SIGTERM-only handler did not close that ownership gap. SystemExit raised inside a unittest case can also be collected as a test error instead of stopping subsequent tests.",
+    "correction": "Install scoped nonraising handlers for both SIGINT and SIGTERM before Popen, record the first signal, kill the owned group once the handle is assigned, reap with bounded communicate, and restore both prior handlers. A dedicated KeyboardInterrupt subclass escapes unittest; the script entry point maps it to exit 128+signal after cleanup.",
+    "newPairedGuards": "Three new lifecycle methods run a public synthetic Python child through the real run_cli lifecycle. A Popen wrapper injects SIGINT or SIGTERM immediately after real child creation and before the outer handle assignment. An inner real unittest suite checks that termination skips its next case, yields exit 130/143 through the real entry point, reaps the child, leaves no owned group and restores both handlers. The no-signal control verifies exact exit/stdout/stderr and normal continuation. Assertions run before test fallback cleanup; the synthetic sleeping child is itself bounded to 10 seconds.",
+    "existingTests": "The entire original LegacyPhaseCli class, including both methods, all six modes, helpers and assertions, is byte-for-byte identical to c850. No production source, Dune or Make file changed in this correction.",
+    "verification": "Static ast.parse, exact original-class text comparison and git diff --check only. No test import, test execution, compiler/executable probe or build before controller serial grant.",
+    "independentReview": "Pending a fresh nonauthor reviewer distinct from this correction author."
+  }
+}

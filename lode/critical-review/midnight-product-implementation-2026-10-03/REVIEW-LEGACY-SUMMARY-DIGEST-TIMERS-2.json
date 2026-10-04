@@ -1,0 +1,355 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-summary-digest-final-review",
+  "verdict": "ACCEPT",
+  "scope": "ACCEPT the bounded source instrumentation, unchanged six-mode actual-CLI assertions and three new lifecycle guards at fb14e86a0. Static review has no blocking findings. Controller-reported focused/source-build gates passed, and an independent single execution of all five methods passed against the source-pinned public compiler with verified before/after SHA256 and stat. This is not broader product/readiness, performance or controller-integration qualification.",
+  "status": "bounded-source-instrumentation-accepted-required-gates-passed",
+  "sourcePin": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+  "diffBase": "c3292bb3f580c13954705d1f1d341f9f689a11e2",
+  "reviewedCommits": [
+    "cf000e2700a905e980e063d0e5f385a17659f9ea",
+    "c85025702cfdbaa0193da88e575f113167059c04",
+    "fb14e86a0f87a29034f584caa3a26c9785d353f3"
+  ],
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-final-review-20261004",
+  "branch": "midnight/legacy-summary-digest-final-review-20261004",
+  "workOrder": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-legacy-summary-digest-final-review.json",
+  "reviewer": {
+    "agent": "/root/review_legacy_summary_digest_final",
+    "role": "Fresh independent reviewer, never an instrumentation author, signal-correction author, or previous source reviewer",
+    "controllerSelectedConfiguration": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "fork_turns": "none"
+    },
+    "provenance": "Requested/selected dispatch configuration supplied by the controller; no independent backend attestation is available or claimed.",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "blockingFindings": [],
+  "staticAssessment": {
+    "scope": "The complete diff from c3292bb3f changes seven author ACL files. The final correction changes only the new phase_cli runner and its result record. Production source and the new Dune rule are unchanged by the correction. No existing assertion, artifact schema, digest algorithm, fuel or deadline was changed.",
+    "summary": {
+      "references": [
+        "src/cabol.ml:194",
+        "src/cabol.ml:202",
+        "src/midnight/cli_summary.ml:15",
+        "src/midnight/cli_summary.ml:167"
+      ],
+      "assessment": "The unchanged summary predicate encloses exactly one Legacy_summary scope containing the original Cli_summary.to_string result and Printf.printf with its flush. Diagnostics and the artifact message remain before it; has_errors and exit remain after it. Summary construction and schema bytes are unchanged. Its existing artifact-status reads are inside the summary scope."
+    },
+    "digests": {
+      "references": [
+        "src/midnight/backend.ml:623",
+        "src/midnight/backend.ml:636",
+        "src/midnight/backend.ml:656",
+        "src/common/sha256.ml:1"
+      ],
+      "assessment": "Artifact_md5 encloses only the existing Digest.file operation, preserving path construction, stat/regular-file branching, Digest.to_hex and catch-to-None. File_sha256_read encloses the same open_in_bin, really_input_string and Fun.protect/close_in_noerr sequence. File_sha256_hash follows as a sibling around the unchanged sha256_hex call. The existing SHA256 library delegation and MD5/SHA256 algorithm metadata are unchanged. No streaming, caching, new digest algorithm, or replacement crypto is introduced."
+    },
+    "timingContract": {
+      "references": [
+        "src/midnight/phase_timings.ml:54",
+        "src/midnight/phase_timings.ml:107",
+        "src/midnight/phase_timings.mli:21"
+      ],
+      "assessment": "Only exact environment value 1 enables timings. The helper body is unchanged: disabled contexts call the body directly; enabled contexts emit fixed enum-selected label/status/numeric elapsed data, preserve returned values and exception backtraces, and suppress output failures. The four added labels are legacy-summary, file-sha256-read, file-sha256-hash and artifact-md5. No input, path, digest or exception content is interpolated. Inclusive-scope documentation correctly identifies sibling reads/hashes and warns that returned-body .ok is not semantic success or readiness.",
+      "sourceLabelCount": 49,
+      "testLabelsExactlyMatchSource": true
+    },
+    "previousFindingLSD1": {
+      "references": [
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py:43",
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py:51",
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py:300"
+      ],
+      "staticDisposition": "Corrected in source; independent synthetic SIGINT/SIGTERM creation-window checks now pass.",
+      "assessment": "Both SIGINT and SIGTERM now use scoped nonraising handlers before Popen. They retain the first signal and defer the creation/assignment window until the returned handle is registered. Once registered, cancellation kills only that owned group; bounded communicate reaps the direct child. Both saved handlers are restored in finally. CliInterrupted is a KeyboardInterrupt subclass, so it escapes unittest exception collection; main translates it to exit 128+signal. This also corrects the former SystemExit continuation error. The SIGINT path no longer depends on a proc handle that has not yet been assigned.",
+      "otherPaths": "After handle registration, the handler kills the same owned group to unblock communicate. Normal communicate is bounded to 45 seconds; BaseException cleanup kills the registered group and communicates with a five-second bound. Normal completion requires group absence. These are static control-flow assessments, not executed timeout/repeated-signal evidence.",
+      "limits": "Uncatchable SIGKILL can bypass Python cleanup. Popen creation itself has no independent Python deadline, and cleanup requires the parent to remain scheduled. Those explicit author limits are retained.",
+      "executableConfirmation": "The granted five-method run passed both creation-window guards: exit 130/143 through main, no unittest continuation, child reaping, group absence and both previous handlers restored. Assertions run before fallback cleanup. No registered-child, repeated-signal or timeout injection is inferred."
+    },
+    "originalCliClass": {
+      "comparisonPin": "c85025702cfdbaa0193da88e575f113167059c04",
+      "exactBytesPreserved": true,
+      "bytes": 5156,
+      "sha256": "ccbd8ac1800a0f5ca70ab62057508f3118afe6d14d71f38fffcd836e3908c444",
+      "comparisonMethod": "Independent ast.parse locates the complete LegacyPhaseCli class in the two Git blobs; the original newline-preserving source segments compare exactly. No project module was imported or executed."
+    },
+    "actualCliGuards": {
+      "references": [
+        "test/midnight_product/phase_cli/dune:1",
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py:99",
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py:143",
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py:185"
+      ],
+      "assessment": "The Dune rule depends on actual src/cabol.exe and the public map fixture. Each of the two preserved methods uses unset, 0 and 1, giving six intended CLI executions. Fresh artifacts use one canonical output path. The positive method compares full stdout, non-timing stderr, every artifact relative name and byte content, expected fail-closed exit 1 and false official/raw fields. Enabled records must have fixed labels, finite nonnegative durations, one compile, one final legacy-summary, compile MD5, and adjacent equal-count SHA256 read/hash siblings on both sides of compile completion. Malformed input must retain exit 1 and exact diagnostics, with empty stdout/artifacts and no timing rows.",
+      "isolation": "Each CLI receives temporary HOME/TMPDIR, empty test-owned PATH, fixed locale and only the OCaml runtime library path. No ambient profile, SDK/tool or proof-runner configuration is inherited.",
+      "limit": "Both preserved methods ran independently and passed all six mode cases against the same instrumented public compiler. This characterizes one tiny public fixture and malformed input; no separately executed pre-instrumentation binary or large-fixture pair was used."
+    },
+    "syntheticLifecycleGuards": {
+      "references": [
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py:204",
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py:218",
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py:240",
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py:260"
+      ],
+      "newMethodCount": 3,
+      "assessment": "Normal completion, SIGINT and SIGTERM use a real public Python child and the real run_cli lifecycle. The Popen wrapper saves the real handle before injecting a signal, after child creation but before returning it to run_cli. An inner real unittest suite contains a continuation case. The normal guard requires exact exit 7/stdout/stderr and continuation. Signal guards require SystemExit 130/143 through main, no returned result or continuation and direct-child SIGKILL status. Every case checks reaping with waitpid, group absence and both restored handlers before fallback cleanup can conceal a leak. The supervisor retains its independent handle for finally cleanup and the interrupted synthetic child has a ten-second lifetime.",
+      "regressionSensitivity": "At c850, SIGINT can leave run_cli without its handle; the saved supervisor handle permits detection and fallback cleanup. The old SIGTERM SystemExit can be collected by unittest, causing the continuation assertion to fail. The new guards directly target both defects.",
+      "coverageLimit": "Only normal and the two creation-window cases are added. Registered-child cancellation, repeated signals during cleanup and the 45-second timeout branch are statically inspected but are not separately injected by these three methods. No broader runtime lifecycle qualification is claimed."
+    }
+  },
+  "unchangedBlobsAgainstDiffBase": {
+    "test/midnight_product/timings/dune": "277881b604d14301ef36a98b5d793231041af062",
+    "test/midnight_product/timings/test_phase_timings.ml": "4721ad196c91f160d2868ec9bc3dac58b98aacd3",
+    "src/midnight/cli_summary.ml": "4c85d0a71b3a243fbea19e21d72453cc821f332e",
+    "src/midnight/backend.mli": "f6e02890945cd04a26dd8483fe9bc0f0d9b344c2",
+    "src/common/sha256.ml": "e812a196e3ee38d341764d627b78479374fd8979",
+    "scripts/test/midnight_ocaml_env.sh": "daec4f26394c7a4d8752f0ddada671d0fa13c513",
+    "scripts/test/midnight_product_acceptance.py": "942eb82d85a7ff278616dcdc47db95fcafdac0ad"
+  },
+  "sharedMakeReview": {
+    "commit": "73bd91da359d2f7e400ba0f17988cac069a034af",
+    "addedLines": 5,
+    "removedLines": 0,
+    "parentBytesRecoveredExactly": true,
+    "assessment": "The additions declare the target PHONY, document and implement its 600+10 bounded -j1 actual-CLI rule, and call it serially between existing timing and OCaml targets. Removing those exact three added blocks recovers all parent Make bytes. The original separate backend-free timing target remains 120+10. Make glue was inspected statically. The controller reports its Dune source-build rule passed; this reviewer ran the unchanged test source directly against the granted built compiler without Make, Dune or a duplicate build."
+  },
+  "verification": {
+    "mode": "Static source/Git review followed by one explicitly granted independent bounded execution of all five unchanged test methods; exact external public compiler hash/stat verified before and after.",
+    "instructions": "Read the assigned work order, correction work order, prior source/measurement reviews, author result, and root CLAUDE.md. AGENTS.md is the repository symlink. No CONTEXT.md or nested AGENTS.md was found in the applicable checked ancestry. Broader snapshots were outside this bounded allowlist.",
+    "commandsAndOutcomes": [
+      {
+        "command": "git status --short; git branch --show-current; git rev-parse HEAD",
+        "outcome": "Exit 0. Exact assigned branch clean at fb14e86a0f87a29034f584caa3a26c9785d353f3 before report creation."
+      },
+      {
+        "command": "git diff --stat c3292bb3f..HEAD; git diff c3292bb3f..HEAD -- <named allowlisted changed source/Dune paths>; git diff c85025702..HEAD -- test/midnight_product/phase_cli/test_legacy_phase_cli.py; git diff --check c3292bb3f..HEAD",
+        "outcome": "Exit 0. Seven author ACL files changed; final correction limited to the new harness and result record. Whitespace check clean."
+      },
+      {
+        "command": "nl -ba, sed -n, cat and rg --files on assigned source, instruction and report paths",
+        "outcome": "Read summary/digest scopes, helper behavior, original and new test assertions, signal cleanup, environment boundary and prior review constraints. No project code executed."
+      },
+      {
+        "command": "python3 -I -B - (inline standard-library AST, Git blob, byte-equality, SHA256 and label-set comparisons)",
+        "outcome": "Exit 0. Original class exactly preserved: 5156 bytes and recorded SHA256. Two original plus three new test methods. All 49 fixed test labels equal source labels. Seven unchanged source/test/wrapper blobs independently compared. Removing exactly five Make additions recovered parent bytes."
+      },
+      {
+        "command": "git log --format='%H %s' c3292bb3f..HEAD; git diff --name-only c85025702..HEAD; git ls-files -s AGENTS.md CLAUDE.md; git rev-parse HEAD:<named source paths>; git diff --numstat 73bd91da3^..73bd91da3 -- Makefile",
+        "outcome": "Exit 0. Verified three exact source commits, correction scope, tracked instruction symlink and five Make additions with zero removals."
+      },
+      {
+        "command": "Read updated controller work order and source qualification JSON; compare both with git show d10cf09b4:<path>",
+        "outcome": "Both current files exactly match the grant commit. Source qualification record SHA256 ebfaad195a8bcf781ea1c73483269204baeaa9a4cff2d392d0b1b3f8b9fd8640. Controller reports focused 3 PASS/group19350 absent and source-build 5 PASS/group20905 absent; these controller groups/logs were not independently examined by this reviewer."
+      },
+      {
+        "command": "/bin/bash -p scripts/test/midnight_ocaml_env.sh python3 -I -B - (inline preflight and owned-process supervisor)",
+        "outcome": "Exit 0. Verified clean exact review HEAD, matching src/test/scripts Git trees, fixture bytes against fb14, public compiler SHA256/size/stable stat and fresh five-minute load below 40. Loaded only the allowlisted acceptance helper definitions through runpy, using termination_guard and stop_owned_process. Published preflight and owned PID/PGID 82488 before terminal. No SDK/wallet/proof/network entry point was called."
+      },
+      {
+        "command": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 600 python3 -B test/midnight_product/phase_cli/test_legacy_phase_cli.py /Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004/_build/default/src/cabol.exe test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+        "outcome": "Executed exactly once as the supervised argv. Terminal exit 0, controllerFailure=false, owned group82488 absent; 1.551458 seconds observed command duration. Published terminal and cleanup before count parsing. Afterwards confirmed 5 methods, 0 skips/errors/failures and separately rechecked group absence. Compiler SHA256/stat and fixture bytes were unchanged. Duration is gate bookkeeping, not a performance finding."
+      },
+      {
+        "command": "python3 -I -B - (parse only assigned review JSON public unittest output, then os.killpg(82488, 0))",
+        "outcome": "Exit 0. Exact five-dot/Ran 5 tests/OK result, empty stdout; post-terminal owned-group probe raised ProcessLookupError. Scheduler immediately released. No test rerun or process signal other than zero-signal own-group existence checking in this step."
+      }
+    ],
+    "testsRun": 5,
+    "signalInjectionRuns": 2,
+    "executionGrant": {
+      "commit": "d10cf09b4b96c151052b6eaf766ebed25a626ef2",
+      "workOrderMatchesGrantCommit": true,
+      "workOrderSha256": "752600b4934925a43cffaf614c2ac0ce7f8874c4d34f2a6d58b2130158f11c20",
+      "scope": "Exactly one direct-Python full-five-method run using the named source-pinned/hash-verified public compiler, 600+10 inner and 620 outer bounds, after prior controller gates and scheduler release; no rebuild or rerun."
+    },
+    "controllerSchedulingEvidence": "The first static review remained pending under controller-reported five-minute loads 60.7714 and later 53. After controller lifecycle/source-build gates and the preceding wallet reviewer slot were terminal, the controller granted this independent run. Reviewer measured admission loads 35.59521484375 and then fresh 31.4228515625 immediately before launch. No load polling or extra test execution was needed.",
+    "independentGateExecutions": 1,
+    "actualCompilerExecutions": 6,
+    "buildCommandsRun": 0,
+    "syntheticLifecycleMethodsRun": 3
+  },
+  "qualificationLimits": [
+    "Bounded source-instrumentation ACCEPT after controller-reported focused/source-build passes and the independent full-five pass. The review does not merge source or independently run the controller Make composition. Controller-owned integration remains separate.",
+    "The existing standalone four-check timing seam is unchanged and was not rerun here. Source21 remains unqualified after its recorded 900-second timeout; no budget, fuel or assertion changes are approved.",
+    "No large-fixture remeasurement, elapsed attribution, bottleneck, root-cause, optimization, allocation, speed or improvement claim. Repeated labels are invocations, and children must not be added to inclusive parents.",
+    "Unix.gettimeofday is not monotonic; negative deltas clamp to zero. Printed duration precision does not establish clock accuracy. No completion record is guaranteed for a killed scope.",
+    "No installed/native/SDK, wallet, proof, runtime, network, devnet, live, readiness, controller integration or original-worktree qualification."
+  ],
+  "boundaries": {
+    "writes": "Only the assigned review JSON and its Git commit metadata; the authorized test suite created and cleaned its own public temporary inputs/artifacts. No separate test log was written.",
+    "sourceTestsMakeNixOrFixturesEdited": false,
+    "projectModulesImported": "Only the allowlisted acceptance module definitions were loaded for its existing termination_guard and stop_owned_process helpers. The exact phase_cli script was executed under the explicit grant.",
+    "privateProfilesSeedsStateSourceCacheInstalledSdkNativeWalletStderrOrRawCapturesRead": false,
+    "walletProofServicesOrNetworkAccess": false,
+    "nestedAgents": false,
+    "providerFallback": false,
+    "push": false,
+    "authorizedExecution": "One bounded public full-five suite, six actual CLI subprocesses and three synthetic children (two self-signal injections); cleanup/probes only for owned process groups. No build, duplicate run or unrelated signal.",
+    "externalPublicCompilerRead": "Only the exact work-order-authorized cabol.exe for before/after stat/SHA256 and its six hermetic test invocations."
+  },
+  "independentExecutionEvidence": {
+    "header": {
+      "phase": "preflight",
+      "sourcePin": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+      "reviewHead": "5fc331c63ef5305bf2b6cf6b3c7b1156570bc04a",
+      "trackedAndUntrackedClean": true,
+      "sourceTestScriptsTreesMatchSourcePin": true,
+      "fixtureMatchesSourcePin": true,
+      "fixtureSha256": "9fde8d05563ed073f375fef6cba6e9adebe98c21bc03e6c8ae15b9f25b0fb884",
+      "compilerBefore": {
+        "sha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+        "stat": {
+          "device": 16777231,
+          "inode": 360932765,
+          "bytes": 17570216,
+          "mtimeNs": 1791086124983645466,
+          "ctimeNs": 1791086125021943713
+        },
+        "statUnchangedAcrossHash": true
+      },
+      "fiveMinuteLoad": 31.4228515625,
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "timeout",
+        "--kill-after=10s",
+        "600",
+        "python3",
+        "-B",
+        "test/midnight_product/phase_cli/test_legacy_phase_cli.py",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004/_build/default/src/cabol.exe",
+        "test/golden/midnight/map_insert_abi/map_insert_abi.cabol"
+      ],
+      "innerTimeoutSeconds": 600,
+      "killGraceSeconds": 10,
+      "outerTimeoutSeconds": 620,
+      "startedUtc": "2026-10-04T04:09:43.101292+00:00"
+    },
+    "terminal": {
+      "phase": "terminal",
+      "sourcePin": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+      "exitCode": 0,
+      "controllerFailure": false,
+      "controllerFailureKind": null,
+      "ownedPid": 82488,
+      "ownedPgid": 82488,
+      "ownedGroupAbsent": true,
+      "elapsedSeconds": 1.551458
+    },
+    "compilerAfter": {
+      "sha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+      "stat": {
+        "device": 16777231,
+        "inode": 360932765,
+        "bytes": 17570216,
+        "mtimeNs": 1791086124983645466,
+        "ctimeNs": 1791086125021943713
+      },
+      "statUnchangedAcrossHash": true
+    },
+    "compilerUnchangedAcrossRun": true,
+    "fixtureUnchangedAcrossRun": true,
+    "stdoutBytes": 0,
+    "stderrBytes": 103,
+    "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderrSha256": "0081d5a961e72df3841755bde0a15a265d6ec39983a7f42e71fddae9e19e7c88",
+    "publicTestStdout": "",
+    "publicTestStderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 1.261s\n\nOK\n",
+    "countsParsed": true,
+    "counts": {
+      "methods": 5,
+      "actualCliMethods": 2,
+      "actualCliExecutions": 6,
+      "timingModes": [
+        "unset",
+        "0",
+        "1"
+      ],
+      "syntheticLifecycleMethods": 3,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "unittestReportedSeconds": "1.261",
+      "basis": "Exact public unittest output plus the previously verified unchanged test source; all five method bodies completed successfully."
+    },
+    "independentPostTerminalGroupAbsent": true,
+    "publicationOrder": [
+      "preflight",
+      "owned PID/PGID",
+      "terminal exit/controllerFailure/owned-group absence",
+      "compiler and fixture after verification",
+      "count parsing and separate owned-group absence check",
+      "scheduler release"
+    ]
+  },
+  "initialStaticReview": {
+    "commit": "5fc331c63ef5305bf2b6cf6b3c7b1156570bc04a",
+    "status": "static-only ACCEPT with all required executable gates pending; immutable prior record preserved",
+    "continuation": "The same independent nonauthor reviewer resumed only after explicit serial grant d10cf09b4. No source or assertions changed."
+  },
+  "requiredGates": {
+    "controllerLifecycle": {
+      "status": "PASS; controller-reported",
+      "command": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 60 python3 -B test/midnight_product/phase_cli/test_legacy_phase_cli.py unused-public-compiler unused-public-fixture LegacyPhaseCliLifecycle",
+      "tests": 3,
+      "terminal": {
+        "phase": "terminal",
+        "sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+        "exitCode": 0,
+        "controllerFailure": false,
+        "ownedPid": 19350,
+        "ownedPgid": 19350,
+        "ownedGroupAbsent": true,
+        "elapsedSeconds": 0.182
+      },
+      "independentGroupAbsent": true,
+      "provenance": "Controller qualification JSON at d10cf09b4; reviewer did not independently run this separate focused gate or inspect its log."
+    },
+    "controllerSource600": {
+      "status": "PASS; controller-reported",
+      "command": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 600 dune runtest -j1 test/midnight_product/phase_cli",
+      "tests": 5,
+      "terminal": {
+        "phase": "terminal",
+        "sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+        "exitCode": 0,
+        "controllerFailure": false,
+        "ownedPid": 20905,
+        "ownedPgid": 20905,
+        "ownedGroupAbsent": true,
+        "elapsedSeconds": 71.401
+      },
+      "independentGroupAbsent": true,
+      "provenance": "Controller qualification JSON at d10cf09b4; reviewer did not rebuild or inspect the source-build log."
+    },
+    "independentExecution": {
+      "status": "PASS; independently executed once",
+      "command": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 600 python3 -B test/midnight_product/phase_cli/test_legacy_phase_cli.py /Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004/_build/default/src/cabol.exe test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+      "reviewHeadBeforeExecution": "5fc331c63ef5305bf2b6cf6b3c7b1156570bc04a",
+      "sourcePin": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+      "tests": 5,
+      "actualCliExecutions": 6,
+      "syntheticLifecycleMethods": 3,
+      "skips": 0,
+      "failures": 0,
+      "errors": 0,
+      "exitCode": 0,
+      "controllerFailure": false,
+      "ownedPgid": 82488,
+      "groupAbsentBeforeCountParse": true,
+      "independentPostTerminalGroupAbsent": true,
+      "schedulerReleased": true,
+      "compilerSha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+      "compilerBytes": 17570216,
+      "compilerHashAndStatUnchanged": true,
+      "fixtureSha256": "9fde8d05563ed073f375fef6cba6e9adebe98c21bc03e6c8ae15b9f25b0fb884",
+      "scope": "Same five methods, six CLI cases, three synthetic guards and unchanged assertions as the source Dune rule; reuse of the explicit public compiler avoided a duplicate build."
+    }
+  }
+}

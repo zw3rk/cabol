@@ -1,0 +1,35 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-sync-metrics",
+  "taskBaseCommit": "cee64b376631963f77a80d63783bdc34f801f95d",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-metrics-20261003",
+  "branch": "midnight/product-wallet-metrics-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json"
+  ],
+  "objective": "Add developer-only, default-off per-phase wallet synchronization measurement through the unchanged installed adapter dependency seams. Instrumentation only; no optimization or runtime change.",
+  "readFirst": [
+    "CLAUDE.md",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+    "lode/midnight-product-work-orders/H-wallet-sync-analysis-result.json",
+    "runtime/midnight/wallet.mjs",
+    "runtime/midnight/config.mjs"
+  ],
+  "constraints": [
+    "Exact ACL, isolated worktree. No existing tests, runtime, bridge, profiles, SDK, Makefile, schemas, original/controller source edits, nested agents, provider fallback, push, Nix/Dune/native/network/services/wallet/proof execution. Source and mock tests only.",
+    "CLI takes installed runtime root, profile reference, operation duration and optional --metrics absolute new-file path. Runtime imports resolve ESM from installed wallet.mjs; no checkout/spike/transitive resolver dependency. With flag absent no sink, measurement timer, measurement subscription, or measurement wrapper; retain normal actual adapter behavior.",
+    "Read-only wallet operation only: createWalletContext, wait strict all three and close. Never balance/sign/prove/submit. Preserve fresh wallet startup, effective180 second operation cap, 210 outer run, current heap limit, strict all-token readiness and SDK cleanup; no snapshots/serialization/heap dumps.",
+    "Implement exact external-only scope in verified analysis. Instrument seed read without retaining value; per-import and overall import intervals; Facade.init and three unmodified factories; component/facade start/stop and total context, first state and first strict per lane. Preserve arguments/receiver/results/rejections and module namespace exports. No prototype mutation/custom wallet/SDK overlay. Startup spans are not sync completion.",
+    "Metrics numeric closed allowlist only. One state subscription per captured component, immediately project allowed scalar progress, never retain full state or sensitive args/results/errors. Fixed numeric process memory, CPU deltas, actual intervals/delay and lane marginal rates from index deltas; detect resets and separate units. No event/receive/decode/apply timing or queue depth attribution.",
+    "New absolute file exclusively created O_NOFOLLOW0600 under existing private dir, bounded synchronous append JSONL, bounded count/size/no sample list, partial records survive OOM. Fixed header/phase/sample/terminal schema, terminal only on completed operation. No stdout/stderr raw SDK errors/logs or values; fixed sanitized result/diagnostic. Resource disposal on success/error/timeout/observer/sink failure; no silent false success.",
+    "TDD paired new source/mock tests: default-off controls, fake-clock/memory and stream mapping, lifecycle receiver/results/errors, ESM import-only resolution, marginal rates/reset, sentinel secret/address/url/error redaction, cleanup/sink failures/cancel. Cap mock suite90 seconds+10 kill; root schedules actual measurement later.",
+    "Commit instrumentation and meaningful tests before any measurement. Return source commit and separate handoff commit with exact RED/GREEN outcomes/counts/commands/limitations. No cause/fix claim. Fresh non-author review required. Root owns Make glue."
+  ]
+}

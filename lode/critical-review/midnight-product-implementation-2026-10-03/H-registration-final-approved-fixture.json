@@ -1,0 +1,135 @@
+{
+  "format": "cabol-approved-registration-fixture-result",
+  "version": 1,
+  "date": "2026-10-04",
+  "sourceHEAD": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+  "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B - (inline unittest.defaultTestLoader.discover(\"test/adabasic\", pattern=\"test_dune_registration_*.py\"))",
+  "timeoutSeconds": 30,
+  "killGraceSeconds": 5,
+  "loadAverage": [
+    20.1630859375,
+    31.82958984375,
+    34.47412109375
+  ],
+  "fiveMinuteThreshold": 40,
+  "pid": 66075,
+  "processGroup": 66073,
+  "elapsedSeconds": 5.41,
+  "tests": 33,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "expectedFailures": 0,
+  "unexpectedSuccesses": 0,
+  "exitCode": 0,
+  "fullTestLog": "test_additions_do_not_hide_changed_action (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_changed_action) ... ok\ntest_additions_do_not_hide_changed_dependencies (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_changed_dependencies) ... ok\ntest_additions_do_not_hide_changed_helper_action (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_changed_helper_action) ... ok\ntest_additions_do_not_hide_duplicate_va_or_ra (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_duplicate_va_or_ra) ... ok\ntest_additions_do_not_hide_lost_support (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_lost_support) ... ok\ntest_additions_do_not_hide_lost_test (test_dune_registration_additions.RegistrationAdditionsTest.test_additions_do_not_hide_lost_test) ... ok\ntest_changed_duplicate_protected_names_are_rejected (test_dune_registration_additions.RegistrationAdditionsTest.test_changed_duplicate_protected_names_are_rejected) ... ok\ntest_unrelated_test_alias_and_helper_are_accepted (test_dune_registration_additions.RegistrationAdditionsTest.test_unrelated_test_alias_and_helper_are_accepted) ... ok\ntest_captured_addition_inventory_is_complete (test_dune_registration_capture_merge.CaptureMergeTest.test_captured_addition_inventory_is_complete) ... ok\ntest_changed_da_fields_are_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_changed_da_fields_are_rejected) ... ok\ntest_changed_ia_fields_are_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_changed_ia_fields_are_rejected) ... ok\ntest_complete_union_is_accepted (test_dune_registration_capture_merge.CaptureMergeTest.test_complete_union_is_accepted) ... ok\ntest_each_lost_protected_stanza_is_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_each_lost_protected_stanza_is_rejected) ... ok\ntest_exact_and_changed_da_duplicates_are_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_exact_and_changed_da_duplicates_are_rejected) ... ok\ntest_exact_and_changed_ia_duplicates_are_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_exact_and_changed_ia_duplicates_are_rejected) ... ok\ntest_omitted_da_is_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_omitted_da_is_rejected) ... ok\ntest_omitted_ia_is_rejected (test_dune_registration_capture_merge.CaptureMergeTest.test_omitted_ia_is_rejected) ... ok\ntest_captured_loss_is_rejected (test_dune_registration_inventory.RegistrationInventoryTest.test_captured_loss_is_rejected) ... ok\ntest_changed_action_is_rejected (test_dune_registration_inventory.RegistrationInventoryTest.test_changed_action_is_rejected) ... ok\ntest_current_preserves_every_stanza_once (test_dune_registration_inventory.RegistrationInventoryTest.test_current_preserves_every_stanza_once) ... ok\ntest_duplicate_va_and_ra_are_rejected (test_dune_registration_inventory.RegistrationInventoryTest.test_duplicate_va_and_ra_are_rejected) ... ok\ntest_missing_support_is_rejected (test_dune_registration_inventory.RegistrationInventoryTest.test_missing_support_is_rejected) ... ok\ntest_quoted_helper_strings_remain_whole (test_dune_registration_inventory.RegistrationInventoryTest.test_quoted_helper_strings_remain_whole) ... ok\ntest_all_quoted_protected_names_collide_in_all_forms (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_all_quoted_protected_names_collide_in_all_forms) ... ok\ntest_dependency_action_and_helper_mutations_remain_rejected (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_dependency_action_and_helper_mutations_remain_rejected) ... ok\ntest_dune_escape_values_are_not_json_escape_values (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_dune_escape_values_are_not_json_escape_values) ... ok\ntest_escaped_names_preserve_positive_and_negative_values (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_escaped_names_preserve_positive_and_negative_values) ... ok\ntest_exhaustive_changed_bare_duplicates (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_exhaustive_changed_bare_duplicates) ... ok\ntest_exhaustive_protected_deletions_and_exact_duplicates (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_exhaustive_protected_deletions_and_exact_duplicates) ... ok\ntest_mixed_plural_names_still_detect_protected_collision (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_mixed_plural_names_still_detect_protected_collision) ... ok\ntest_name_decoding_does_not_change_stanza_tokens_or_hashes (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_name_decoding_does_not_change_stanza_tokens_or_hashes) ... ok\ntest_quoted_unrelated_names_are_accepted (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_quoted_unrelated_names_are_accepted) ... ok\ntest_unsupported_name_forms_fail_closed (test_dune_registration_quoted_names.RegistrationQuotedNamesTest.test_unsupported_name_forms_fail_closed) ... ok\n\n----------------------------------------------------------------------\nRan 33 tests in 5.300s\n\nOK\n",
+  "status": "Approved exact two-selection patch committed; all33 registration source guards pass; pending fresh independent review and controller integration. No native/product qualification claim.",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-registration-final-approved-20261004",
+  "branch": "midnight/registration-final-approved-20261004",
+  "base": "73790745f25fd8332cfbd6e1931404315c43fe2d",
+  "approval": {
+    "answer": "Approve the two selection changes",
+    "questionItemId": "[\"request_user_input_async\",\"call_NpSWfPDfOlg5aighlHWIWz7G\",0]",
+    "canonicalProposalPath": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+    "sha256": "dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71",
+    "generatedDiffEqualsApprovedPatchBytes": true,
+    "scope": "Exactly two assignment-expression selections, selecting only original76 protected stanzas for the historical exhaustive tests. No other existing-test changes."
+  },
+  "staticVerification": {
+    "gitDiffCheck": "PASS",
+    "entireChangedFileASTEqualAfterRestoringOnlyTwoApprovedAssignmentExpressions": true,
+    "old24Methods": {
+      "test/adabasic/test_dune_registration_inventory.py": [
+        "test_captured_loss_is_rejected",
+        "test_current_preserves_every_stanza_once",
+        "test_missing_support_is_rejected",
+        "test_changed_action_is_rejected",
+        "test_duplicate_va_and_ra_are_rejected",
+        "test_quoted_helper_strings_remain_whole"
+      ],
+      "test/adabasic/test_dune_registration_additions.py": [
+        "test_unrelated_test_alias_and_helper_are_accepted",
+        "test_additions_do_not_hide_lost_test",
+        "test_additions_do_not_hide_lost_support",
+        "test_additions_do_not_hide_changed_action",
+        "test_additions_do_not_hide_changed_dependencies",
+        "test_additions_do_not_hide_changed_helper_action",
+        "test_additions_do_not_hide_duplicate_va_or_ra",
+        "test_changed_duplicate_protected_names_are_rejected"
+      ],
+      "test/adabasic/test_dune_registration_quoted_names.py": [
+        "test_quoted_unrelated_names_are_accepted",
+        "test_all_quoted_protected_names_collide_in_all_forms",
+        "test_mixed_plural_names_still_detect_protected_collision",
+        "test_escaped_names_preserve_positive_and_negative_values",
+        "test_dune_escape_values_are_not_json_escape_values",
+        "test_unsupported_name_forms_fail_closed",
+        "test_name_decoding_does_not_change_stanza_tokens_or_hashes",
+        "test_exhaustive_protected_deletions_and_exact_duplicates",
+        "test_exhaustive_changed_bare_duplicates",
+        "test_dependency_action_and_helper_mutations_remain_rejected"
+      ]
+    },
+    "oldAssertionsAndControlFlowPreserved": true,
+    "protectedPins": 76,
+    "protectedPinsSHA256": "0e0df12aced8ca664d1c84648fda92f2b4a23092234e63f113841848b19afecf",
+    "changedTrackedPaths": [
+      "test/adabasic/test_dune_registration_quoted_names.py"
+    ],
+    "before": {
+      "mode": "100644",
+      "blob": "606ee644abbddaa4dab23b513299fca462046ca7"
+    },
+    "after": {
+      "mode": "100644",
+      "blob": "e73542f1f8d5e53f54d51ed164a46dd730e39f6e"
+    },
+    "allOtherTrackedModesAndBlobsPreserved": true,
+    "otherTrackedPathsCompared": 9804,
+    "keyPreservedFiles": {
+      "test/adabasic/dune": {
+        "mode": "100644",
+        "blob": "3e4052a7920992ecaa6aa80e1e4184934b70a314"
+      },
+      "test/adabasic/test_dune_registration_capture_merge.py": {
+        "mode": "100644",
+        "blob": "d02bbd7557aaf6cb9d50e65b4bb37ba75c0ea9c7"
+      },
+      "test/adabasic/test_dune_registration_inventory.py": {
+        "mode": "100644",
+        "blob": "890025994d836cef01814d0ceb295470686f28b4"
+      },
+      "test/adabasic/test_dune_registration_additions.py": {
+        "mode": "100644",
+        "blob": "203cf162cb6088ac9c7e53eae939ecdcc59b63b0"
+      },
+      "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch": {
+        "mode": "100644",
+        "blob": "14b5a0e5a5a32e4247fba8ef52a29d28c35a11dc"
+      }
+    },
+    "duneStanzas": 78,
+    "newCaptureGuardMethods": 9
+  },
+  "scheduler": "One root grant; five-minute load31.82958984375 below40; no rerun.",
+  "terminalVerification": {
+    "pid": 66075,
+    "processGroup": 66073,
+    "method": "signal0 after terminal exec exit",
+    "pidStatus": "absent",
+    "groupStatus": "absent"
+  },
+  "reproducibleGate": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest discover -s test/adabasic -p 'test_dune_registration_*.py' -v",
+  "boundaries": {
+    "otherExistingTestsChanged": false,
+    "FEProgramSourceChanged": false,
+    "originalWorktreeTouched": false,
+    "builds": false,
+    "compilerExecutions": false,
+    "privateMaterialRead": false,
+    "SDK": false,
+    "network": false,
+    "push": false
+  },
+  "next": "Fresh independent nonauthor review of exact final fixture and approval scope before controller integration; current compiler/native/product gates remain separately scheduled."
+}

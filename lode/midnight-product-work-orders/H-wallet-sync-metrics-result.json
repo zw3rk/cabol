@@ -1,0 +1,75 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-wallet-sync-metrics",
+  "date": "2026-10-03",
+  "status": "Instrumentation and mock tests committed; fresh non-author review and controller measurement pending",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-metrics-20261003",
+  "branch": "midnight/product-wallet-metrics-20261003",
+  "actualBaseCommit": "9612909a40c63446f31ba90cdd10d51d75ed0cdc",
+  "workOrderSourcePin": "cee64b376631963f77a80d63783bdc34f801f95d",
+  "sourceCommit": "e4ba89b880a0ec438717abe8562f3660e7f6b1bb",
+  "provider": "gpt-6-astra",
+  "files": [
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json"
+  ],
+  "implementation": [
+    "Developer CLI uses installed config/loader/wallet file URLs, the existing loader.installRuntimeResolver, unchanged createWalletContext with all three required token kinds and a positive operation duration capped at 180 seconds, then context.close.",
+    "Without --metrics, no sink, recorder, measurement timer, observer, import dependency override or lifecycle wrapper is created. Root owns the 210-second outer wall-clock kill and unchanged heap configuration.",
+    "With --metrics, a narrowly scoped node:module registerHooks resolver anchors helper-origin ESM package imports to installed wallet.mjs and retains import conditions. No experimental Node flag or require/transitive resolver is used. The helper-owned hook is deregistered; the installed baseline loader hook is process-owned.",
+    "Closed allowlisted phase records cover profile/seed/imports, facade init, original factory callbacks, component/facade start/stop, first state/strict observations, context and post-start wait. Original instances, callback receiver/arguments and returned values/promises/rejections are preserved. Instance lifecycle descriptors are restored; no prototype or original module namespace is mutated.",
+    "One shared-state subscription per component immediately projects scalar progress only. Index rates use marginal sample deltas and actual elapsed intervals; resets including intra-interval resets suppress rates. Unsafe integers become null. Lane units remain separate.",
+    "Fixed two-second numeric process samples include memory, V8 heap limit, CPU deltas, actual interval and sample delay. No state/sample history, balance, key, address, endpoint, transaction, raw diagnostic, snapshot or serialization is retained.",
+    "Exclusive O_NOFOLLOW mode0600 synchronous bounded JSONL sink requires an existing private uid-owned canonical directory. Maximum1024 records, 2MiB total and8192 bytes per record. Partial successful records survive process loss; recoverable short-write errors truncate back to the last full record.",
+    "Success emits a terminal only after operation completion and observer cleanup. Errors/timeouts/cancellation and metric observer/write failures dispose resources and return a fixed failure. A sink close error returns failure even if the completed-operation terminal was already written; terminal alone must not override CLI status.",
+    "CLI suppresses JavaScript SDK console/stdout/stderr messages and emits one fixed JSON diagnostic. Native fatal OOM output bypasses JavaScript suppression; root must keep native stderr private and must not publish raw stacks."
+  ],
+  "verification": [
+    {
+      "stage": "RED",
+      "command": "timeout -k 10 90 node --experimental-import-meta-resolve --test test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "exitCode": 1,
+      "tests": 1,
+      "passed": 0,
+      "failed": 1,
+      "outcome": "New test file failed to load because the implementation module did not exist. The experimental flag was subsequently removed when the verified registerHooks seam was adopted."
+    },
+    {
+      "stage": "intermediate",
+      "command": "timeout -k 10 90 node --test test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "exitCode": 1,
+      "tests": 8,
+      "passed": 7,
+      "failed": 1,
+      "outcome": "Private sink test fixture used the macOS /var symlink alias; corrected the new fixture to use realpathSync, preserving the canonical-directory requirement."
+    },
+    {
+      "stage": "GREEN",
+      "command": "timeout -k 10 90 node --test test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "exitCode": 0,
+      "tests": 14,
+      "passed": 14,
+      "failed": 0,
+      "durationMs": 2598.764875,
+      "nodeVersion": "24.21.0",
+      "coverage": "Default-off control; enabled lifecycle and field mappings; receiver/result/promise/rejection preservation; marginal rates and resets; scalar/closed schema; ESM import-only resolution; all-import failure interval; observer/sink/cancel/timeout/late-context cleanup; private exclusive sink; CLI mock sentinel redaction; unsubscribe and close failures."
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "outcome": "No whitespace errors."
+    }
+  ],
+  "controllerInvocation": "node scripts/test/midnight_wallet_sync_metrics.mjs ABS_INSTALLED_RUNTIME_ROOT ABS_PROFILE_PATH DURATION_SECONDS [--metrics ABS_NEW_JSONL_PATH]",
+  "testEntry": "timeout -k 10 90 node --test test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+  "limitations": [
+    "No installed SDK, wallet, network, proof, service, Nix, native build or live measurement was executed. Installed runtime and public diagnostic sources were read only for API verification. No private wallet/profile file was read.",
+    "Root must add Make integration, review and schedule the 210-second bounded live measurement with the existing heap limit and effective profile sync deadline.",
+    "Process SIGKILL/OOM cannot run cleanup or promise a terminal. Partial complete JSONL records are intended evidence; absent terminal means incomplete.",
+    "External lifecycle timing does not measure network receive/decode, synchronous apply, retries, queue depth, per-lane allocations or retained-object ownership. Concurrent phases overlap and must not be summed. No allocation cause, performance hypothesis, optimization or fix claim is made.",
+    "The mock suite uses Node24.21.0. Actual installed Node24.1 SDK execution remains for the controller gate.",
+    "No existing tests, runtime files, Makefile, SDK, bridge, profiles, schemas or other controller files changed. No nested agents, provider fallback or push."
+  ]
+}

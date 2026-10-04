@@ -1,0 +1,47 @@
+{
+  "artifacts": {},
+  "elapsedSeconds": 0.03,
+  "evidenceKind": "installed-product",
+  "failure": "Acceptance input, prerequisite or CLI result is invalid",
+  "finishedEpochSeconds": 1791022086,
+  "format": "cabol-midnight-product-acceptance",
+  "installedCli": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+  "installedCliSha256": "f4ad5c0e6f4432bc37b8b4941f85a2ef07f5429859618c00bcc0de65949c0413",
+  "mode": "offline",
+  "networkId": "devnet",
+  "observations": [],
+  "packages": {},
+  "pins": {
+    "irMinor": 0,
+    "runtime": {
+      "compactJs": "2.5.0",
+      "compactRuntime": "0.16.0",
+      "midnightJs": "4.0.4",
+      "nodeMajor": 24,
+      "proofServer": "8.0.3",
+      "walletFacade": "3.0.0"
+    },
+    "serializer": {
+      "format": "ir-source-v2",
+      "kind": "cabol-ocaml",
+      "major": 2,
+      "minor": 0,
+      "revision": "b3551952593f44e82308ca4802bfb849453ea199"
+    },
+    "zkirSha256": "38977b5859daba242c23630548828176167035a251540166c59cb56b96388db5",
+    "zkirVersion": "2.1.0"
+  },
+  "prerequisites": [],
+  "proofs": [],
+  "reads": [],
+  "runId": "97ccaf63-9303-4770-9f98-f2422ed3168c",
+  "sources": {
+    "board": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+    "scalar": "0bdabe57c1fd9597ec47e7cc621766c721a07a77a630fd60c279e3d25b2256dc"
+  },
+  "startedEpochSeconds": 1791022086,
+  "status": "fail",
+  "steps": [],
+  "transactions": [],
+  "version": 2
+}

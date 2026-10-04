@@ -1,0 +1,175 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-wallet-apply-terminal-clock-revise",
+  "date": "2026-10-03",
+  "status": "Narrow terminal duration validation committed; paired injected-clock tests and unchanged gates pass. Fresh independent review remains required before any live measurement.",
+  "base": "d2bb3dd757a0430581cdcca79bf57c785fc4fd15",
+  "sourceCommit": "cf4a9ab2cc68497e9d96d3f8bfd927c7b6938453",
+  "branch": "midnight/wallet-apply-metrics-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-20261003",
+  "finding": "APPLY-METRICS-R1-F1",
+  "workOrder": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-apply-terminal-clock-revise.json",
+    "sha256": "5cb5784378a6781dddb0df7cd61eaffe95d1ad8edfee2088f0612eeabc4c346f"
+  },
+  "review": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-1.json",
+    "commit": "d5b8f88295a51cc5d8e0485e35af512097f0b72e",
+    "sha256": "06d428e44bff2a8f45a99f86e4640156891fb3253a90b0e0a5a987312245eaad",
+    "verdict": "REVISE",
+    "finding": "Final apply-terminal elapsedMs bypassed duration validation."
+  },
+  "requestedProvider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "provenanceLimit": "Controller-supplied inherited dispatch authorization, not independent backend model attestation.",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "implementation": [
+    "Capture the final terminal elapsedMs once and validate it with the existing duration predicate before write(). Reject non-finite, negative and above-MAX_SAFE values without clamping or emitting an invalid row.",
+    "Existing catch/fail/dispose ownership rejects the failure promise and disposal, closes the owned sink once, and makes assertHealthy reject. Existing pipeline/sync propagation makes CLI completion false. No production change outside the apply helper.",
+    "Valid zero, positive and maximum-bounded terminal durations still emit the unchanged provisional terminal schema. Thrown final clock preserves the existing fixed failure and exact-once cleanup.",
+    "All62 pre-existing Node methods,13 Make guards,fixtures,pipeline/sync/Make sources and prior result remain byte-identical. New regressions are confined to the new terminal-clock test file."
+  ],
+  "testCoverage": {
+    "newMethods": 9,
+    "existingNodeMethods": 62,
+    "existingMakeMethods": 13,
+    "directCases": [
+      "zero",
+      "positive 2",
+      "Number.MAX_SAFE_INTEGER",
+      "NaN",
+      "Infinity",
+      "-1",
+      "Number.MAX_SAFE_INTEGER+1",
+      "clock throws"
+    ],
+    "directMethod": "Only third now() read is replaced: recorder origin and final sample clocks stay zero, terminal clock alone varies. Tests assert valid scalar rows, invalid-row absence, fixed failure/disposal rejection, health invalidation, exact-once close and inert late callbacks.",
+    "cliMatrix": "One method covers all8 clocks using the existing mock loader seam, real bounded temporary sinks and real composition/disposal. Only fourth apply-recorder now() read varies after origin and two valid samples. SDK imports are denied; config/wallet/hook/import probes are mocked. Three valid cases produce COMPLETE and provisional terminal; four bad values and thrown clock produce MEASUREMENT_FAILED with no apply terminal. Apply sink close is counted exactly once."
+  },
+  "verification": {
+    "environment": "env -i public PATH only; pinned Node v24.1.0; all gates bounded90 seconds with10-second kill grace. No live SDK graph or wallet execution.",
+    "red": {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs",
+      "exit": 1,
+      "passed": 4,
+      "failed": 5,
+      "durationMs": 751.725542,
+      "outcome": "Three valid duration controls and thrown-clock control passed. Four invalid final-duration methods failed with missing expected exception; mock CLI valid controls passed then NaN incorrectly returned COMPLETE. This RED was recorded before production edit, after correcting newline escaping in the new mock loader fixture."
+    },
+    "green": [
+      {
+        "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-sync-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs test/midnight_product/metrics/wallet-apply-metrics.test.mjs test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs",
+        "exit": 0,
+        "passed": 71,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0,
+        "durationMs": 16057.405125,
+        "outcome": "62 unchanged plus9 new Node methods passed."
+      },
+      {
+        "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 90 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+        "exit": 0,
+        "passed": 13,
+        "durationSeconds": 10.173,
+        "outcome": "All unchanged Make guards passed; does not qualify future apply Make glue."
+      },
+      {
+        "command": "env -i PATH=/usr/bin:/bin /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --version",
+        "exit": 0,
+        "outcome": "v24.1.0"
+      },
+      {
+        "command": "git diff --check",
+        "exit": 0,
+        "outcome": "No whitespace errors."
+      },
+      {
+        "command": "git diff --exit-code d2bb3dd757a0430581cdcca79bf57c785fc4fd15 -- Makefile scripts/test/midnight_wallet_pipeline_metrics.mjs scripts/test/midnight_wallet_sync_metrics.mjs test/midnight_product/runtime test/midnight_product/acceptance test/midnight_product/metrics/wallet-apply-metrics.test.mjs lode/midnight-product-work-orders/H-wallet-apply-metrics-result.json",
+        "exit": 0,
+        "outcome": "Empty diff: required preserved sources, tests, fixtures and prior result unchanged."
+      }
+    ],
+    "notRun": "No actual SDK imports/execution,wallet,network,profile/private input,native stderr,environment dump,Nix/Dune/heavy build,service,other-worktree/store write,nested agent,fallback,push or live measurement. Unrelated suites remain outside this narrow ACL."
+  },
+  "preservation": [
+    {
+      "path": "Makefile",
+      "sha256": "6f15e02d92ce1351a03cd0e5d2bb3239c57dd8255e98ec70c8f4228c81ef3231",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "sha256": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+      "sha256": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs",
+      "sha256": "30699495174ef94bdd55f7698179cd88665df49dc88327ea8000d19c1a9a2924",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-order.test.mjs",
+      "sha256": "0122790a77a31df555ae68698032b0e81565b57c3ad008a353f4b040c375ffe8",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_targets.py",
+      "sha256": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_wallet_metrics.py",
+      "sha256": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+      "sha256": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+      "sha256": "c7a4bc2863ebcc05faf6d55befaa3371d19b2936a260868f2d2f27b17ddc26ba",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "scripts/test/midnight_wallet_sync_metrics.mjs",
+      "sha256": "aa4128260cc7caf8cc6f6b3337e7be1810ff206526dd33695cc2687ee6c59efc",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+      "sha256": "99c14739f6361ce24b5adc738adc040bf27a2c7e0e1188eafe949a18e4772736",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-wallet-apply-metrics-result.json",
+      "sha256": "06cc133672a884eefbb0143dc4c876e6864ed242bebc07062ff2b37017602bb3",
+      "unchangedFromBase": true
+    }
+  ],
+  "sourceSha256": {
+    "scripts/test/midnight_wallet_apply_metrics.mjs": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03",
+    "test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs": "04ce5e27b1ba1a7fd031b8b222ad7bd33db97f4ced7cf168ee131817e86d89a6"
+  },
+  "limits": [
+    "Verified fault-seam defect and repair only; no evidence that the production performance.now clock returned corrupt values.",
+    "No clock-policy,performance,allocation,readiness or full synchronization claim. Original measured-window and nested-timer limitations remain.",
+    "No new Make glue or capture wrapper implemented; controller owns their separate qualification."
+  ],
+  "nextGate": {
+    "required": "Fresh author-independent Astra xhigh review at the corrected exact pin; then controller-owned Make/new immutable capture wrapper qualification before any live measurement.",
+    "diff": "git diff d2bb3dd757a0430581cdcca79bf57c785fc4fd15..cf4a9ab2cc68497e9d96d3f8bfd927c7b6938453 -- scripts/test/midnight_wallet_apply_metrics.mjs test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs"
+  }
+}

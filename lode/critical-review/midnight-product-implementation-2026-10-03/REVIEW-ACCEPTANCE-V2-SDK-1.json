@@ -1,0 +1,381 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "status": "complete",
+  "tests": [
+    {
+      "command": [
+        "env",
+        "-i",
+        "PATH=/Users/angerman/.codex/tmp/arg0/codex-arg0Pi4YjW:/nix/store/lw5h7x6kxqdx6m8wnsqjjzj6fd1i9x2j-ripgrep-15.2.0/bin:/nix/store/cvhbqa01i5yy7xmmpqp1hbnvq7kpvgsx-clang-wrapper-19.1.7/bin:/nix/store/5hgabdyqh22l57cb3qgx10lcc40d5n9p-clang-19.1.7/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/k8q0n8py04l07glgsfmvqqyqazxf04mb-cctools-binutils-darwin-wrapper-1010.6/bin:/nix/store/idmz24ps83r9mz2hkxdqwv6y4v2v7x28-cctools-binutils-darwin-1010.6/bin:/nix/store/9y6b0s0z24zvc9mh4khzvk2f83n1ywjw-xcbuild-0.1.1-unstable-2019-11-20-xcrun/bin:/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin:/nix/store/gw6k0vr41mf7razqqirg4npyh0hndsp8-opam-2.3.0/bin:/nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/bin:/nix/store/gccaaagqw6kxns6jphxmp3arngl6vbcr-ocaml5.3.0-findlib-1.9.8/bin:/nix/store/i8nhxnw0z1ddgq9371hawyyd1qb6swha-ocaml5.3.0-merlin-5.4.1-503/bin:/nix/store/cniw9p59r35asr1ndd9f28mfjwghglzx-ocaml5.3.0-ocp-indent-1.8.2/bin:/nix/store/70w55ay09y10a0202mcbynfammzhjma6-ocaml5.3.0-utop-2.15.0/bin:/nix/store/8apz7m6m70i51js4pwrb06i9hdcjc9ms-ocaml5.3.0-lambda-term-3.3.2/bin:/nix/store/jmp4hf5fb9ycs2r8qcakp8z2bmdgck7g-ocaml5.3.0-uutf-1.0.4/bin:/nix/store/jymlzzdvqfb9klz4gw8ysd985h25wrpz-ocaml5.3.0-uuseg-16.0.0/bin:/nix/store/0ihrnx5gn7fvih636ynmc0ybnwrafgis-ocaml5.3.0-menhir-20240715/bin:/nix/store/pqxd2iwxc514nxbgal6pmbl4fx6845ly-ocaml5.3.0-yojson-2.2.2/bin:/nix/store/wlilyyz86yaff9n211w7caw1swxvbf6r-ocaml5.3.0-octavius-1.2.2/bin:/nix/store/2wj6ag35y9zwl0ci9kw7lnadlhmpg09b-pluc-0.1.0/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/nix/store/csjjw37irpwbs3am2nz75kxbz3kdjd28-elan-4.1.1/bin:/nix/store/myf5sd7gmg2gysml71dgqva32nqrijik-cvc5-1.2.1/bin:/nix/store/0zi7hwqgyplqa2acwrwpy3hlbrz1jgly-z3-4.16.0/bin:/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin:/nix/store/ix6pcww9rrdy8k0cxi8fqafk646rv21n-rlwrap-0.46.1/bin:/nix/store/d1gmg1f62rw55g30w75p84hcx0pf9j7y-entr-5.7/bin:/nix/store/5v1yqacl2lhgbrzgvbmnxbxah9pdyp2s-jq-1.7.1-bin/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/fhza62gkyw0mp1h2zls6pl1832zjjf26-libiconv-109/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/9gfvy5dd2kp4xf7m3k5gm79dx1mja2lj-findutils-4.10.0/bin:/nix/store/wkgmvs8kl4a0xkr1a1cs9m3hkn07zh5f-diffutils-3.12/bin:/nix/store/3p81h24g11jfcdd7ifql71lr5mjag102-gnused-4.9/bin:/nix/store/6rdq4hg48bmqy7d8da38niai5ngg1x1s-gnugrep-3.11/bin:/nix/store/ip1m0zq8r95z6wbhk6l0k32anw8h4kc7-gawk-5.3.2/bin:/nix/store/0pfs35y6gzcd3bxiybl7vih5yfyv8bcl-gnutar-1.35/bin:/nix/store/29p1y63i1dxqspyrfima6s5ay6525zlf-gzip-1.14/bin:/nix/store/7dvq6aba13kqkvj7ay850s4q806p33vw-bzip2-1.0.8-bin/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/nix/store/8ivrpmp3arvxbr6imdwm2d28q9cjsqvi-bash-5.2p37/bin:/nix/store/n1i5qvy1jcblq3s1ilnmc83yqcl0l8vk-patch-2.7.6/bin:/nix/store/rmn4csq2fk0scys2d0v6hgkd3yv5fkxj-xz-5.8.1-bin/bin:/nix/store/bpibjj5f5z5p73afivj0ljzbpdgnjbi0-file-5.46/bin:/Users/angerman/Projects/zw3rk/cabol/.direnv/bin:/Users/angerman/.nix-profile/bin:/etc/profiles/per-user/angerman/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/Ghostty.app/Contents/MacOS",
+        "timeout",
+        "--kill-after=5s",
+        "180",
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-v",
+        "-s",
+        "test/midnight_product/acceptance",
+        "-p",
+        "test_*.py"
+      ],
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-acceptance-v2-20261003",
+      "finishedAt": "2026-10-03T05:35:55.065987+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 96.6249227495864,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: bare-negative-fixture started\nacceptance: bare-negative-fixture passed\nacceptance: bare-negative-fixture started\nacceptance: bare-negative-fixture passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-deploy-resume-1 started\nacceptance: board-deploy-resume-1 passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-deploy-resume-1 started\nacceptance: board-deploy-resume-1 passed\nacceptance: board-deploy-resume-2 started\nacceptance: board-deploy-resume-2 passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial passed\nacceptance: board-vacant-clear started\nacceptance: board-vacant-clear passed\nacceptance: board-after-vacant-rejection started\nacceptance: board-after-vacant-rejection passed\nacceptance: board-post started\nacceptance: board-post passed\nacceptance: board-posted started\nacceptance: board-posted passed\nacceptance: board-occupied-post started\nacceptance: board-occupied-post passed\nacceptance: board-wrong-secret started\nacceptance: board-wrong-secret passed\nacceptance: board-after-rejections started\nacceptance: board-after-rejections passed\nacceptance: board-clear started\nacceptance: board-clear passed\nacceptance: board-cleared started\nacceptance: board-cleared passed\nacceptance: board-unknown-entry started\nacceptance: board-unknown-entry passed\nacceptance: board-after-unknown started\nacceptance: board-after-unknown passed\nacceptance: scalar-deploy started\nacceptance: scalar-deploy passed\nacceptance: scalar-describe started\nacceptance: scalar-describe passed\nacceptance: scalar-initial started\nacceptance: scalar-initial passed\nacceptance: scalar-set started\nacceptance: scalar-set passed\nacceptance: scalar-updated started\nacceptance: scalar-updated passed\nacceptance: scalar-bad-argument started\nacceptance: scalar-bad-argument passed\nacceptance: scalar-after-rejection started\nacceptance: scalar-after-rejection passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nacceptance: board-source-check started\nacceptance: board-source-check failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-deploy-resume-1 started\nacceptance: board-deploy-resume-1 passed\nacceptance: board-deploy-resume-2 started\nacceptance: board-deploy-resume-2 passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial passed\nacceptance: board-vacant-clear started\nacceptance: board-vacant-clear passed\nacceptance: board-after-vacant-rejection started\nacceptance: board-after-vacant-rejection passed\nacceptance: board-post started\nacceptance: board-post passed\nacceptance: board-posted started\nacceptance: board-posted passed\nacceptance: board-occupied-post started\nacceptance: board-occupied-post passed\nacceptance: board-wrong-secret started\nacceptance: board-wrong-secret passed\nacceptance: board-after-rejections started\nacceptance: board-after-rejections passed\nacceptance: board-clear started\nacceptance: board-clear passed\nacceptance: board-cleared started\nacceptance: board-cleared passed\nacceptance: board-unknown-entry started\nacceptance: board-unknown-entry passed\nacceptance: board-after-unknown started\nacceptance: board-after-unknown passed\nacceptance: scalar-deploy started\nacceptance: scalar-deploy passed\nacceptance: scalar-describe started\nacceptance: scalar-describe passed\nacceptance: scalar-initial started\nacceptance: scalar-initial passed\nacceptance: scalar-set started\nacceptance: scalar-set passed\nacceptance: scalar-updated started\nacceptance: scalar-updated passed\nacceptance: scalar-bad-argument started\nacceptance: scalar-bad-argument passed\nacceptance: scalar-after-rejection started\nacceptance: scalar-after-rejection passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-deploy-resume-1 started\nacceptance: board-deploy-resume-1 passed\nacceptance: board-deploy-resume-2 started\nacceptance: board-deploy-resume-2 passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: board-deploy started\nacceptance: board-deploy passed\nacceptance: board-deploy-status started\nacceptance: board-deploy-status passed\nacceptance: board-deploy-resume-1 started\nacceptance: board-deploy-resume-1 passed\nacceptance: board-deploy-resume-2 started\nacceptance: board-deploy-resume-2 passed\nacceptance: board-describe started\nacceptance: board-describe passed\nacceptance: board-initial started\nacceptance: board-initial failed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: board-compile started\nacceptance: board-compile passed\nacceptance: board-recompile started\nacceptance: board-recompile passed\nacceptance: board-bundle-check started\nacceptance: board-bundle-check passed\nacceptance: scalar-source-check started\nacceptance: scalar-source-check passed\nacceptance: scalar-compile started\nacceptance: scalar-compile passed\nacceptance: scalar-recompile started\nacceptance: scalar-recompile passed\nacceptance: scalar-bundle-check started\nacceptance: scalar-bundle-check passed\nacceptance: scalar-failed-rebuild started\nacceptance: scalar-failed-rebuild passed\nacceptance: scalar-preserved-check started\nacceptance: scalar-preserved-check passed\nacceptance: scalar-relocated-check started\nacceptance: scalar-relocated-check passed\nacceptance: empty-replay-rejected started\nacceptance: empty-replay-rejected passed\nacceptance: board-vacant-replay-rejected started\nacceptance: board-vacant-replay-rejected passed\nacceptance: board-prove started\nacceptance: board-prove passed\nacceptance: board-post-proof-check started\nacceptance: board-post-proof-check passed\nacceptance: scalar-prove started\nacceptance: scalar-prove passed\nacceptance: scalar-post-proof-check started\nacceptance: scalar-post-proof-check passed\nacceptance: scalar-tamper started\nacceptance: scalar-tamper passed\nacceptance: board-source-check started\nacceptance: board-source-check failed\nacceptance: board-source-check started\nacceptance: board-source-check failed\n",
+      "stderr": "test_bare_pending_and_failure_mock_stdout_stays_empty (test_driver.DriverTests.test_bare_pending_and_failure_mock_stdout_stays_empty) ... ok\ntest_bundle_preservation_and_observation_failures_are_rejected (test_driver.DriverTests.test_bundle_preservation_and_observation_failures_are_rejected) ... ok\ntest_install_path_and_live_opt_in_fail_before_subprocess (test_driver.DriverTests.test_install_path_and_live_opt_in_fail_before_subprocess) ... ok\ntest_ledger_match_is_lossless_and_requires_all_fields (test_driver.DriverTests.test_ledger_match_is_lossless_and_requires_all_fields) ... ok\ntest_live_same_generic_calls_and_ledger_assertions (test_driver.DriverTests.test_live_same_generic_calls_and_ledger_assertions) ... ok\ntest_malformed_profile_and_duplicate_result_do_not_leak (test_driver.DriverTests.test_malformed_profile_and_duplicate_result_do_not_leak) ... ok\ntest_mock_evidence_cannot_qualify_real_prerequisite (test_driver.DriverTests.test_mock_evidence_cannot_qualify_real_prerequisite) ... ok\ntest_no_raw_output_or_inherited_environment_in_evidence (test_driver.DriverTests.test_no_raw_output_or_inherited_environment_in_evidence) ... ok\ntest_offline_compiles_repeats_checks_and_tampers_without_deploy (test_driver.DriverTests.test_offline_compiles_repeats_checks_and_tampers_without_deploy) ... ok\ntest_prerequisites_bind_source_pins_network_age_and_complete_steps (test_driver.DriverTests.test_prerequisites_bind_source_pins_network_age_and_complete_steps) ... ok\ntest_public_tool_cache_is_explicit_and_outside_checkout (test_driver.DriverTests.test_public_tool_cache_is_explicit_and_outside_checkout) ... ok\ntest_rejects_unexpected_success_for_negative (test_driver.DriverTests.test_rejects_unexpected_success_for_negative) ... ok\ntest_rejects_wrong_ledger_and_unconfirmed_receipt (test_driver.DriverTests.test_rejects_wrong_ledger_and_unconfirmed_receipt) ... ok\ntest_replay_checks_both_proofs_without_submission (test_driver.DriverTests.test_replay_checks_both_proofs_without_submission) ... ok\ntest_timeout_also_stops_same_group_orphan (test_driver.DriverTests.test_timeout_also_stops_same_group_orphan) ... ok\ntest_timeout_is_bounded_and_records_failure (test_driver.DriverTests.test_timeout_is_bounded_and_records_failure) ... ok\ntest_all_report_modes_and_protocol_allowed_equal_block_heights (test_driver.PrerequisiteTests.test_all_report_modes_and_protocol_allowed_equal_block_heights) ... ok\ntest_bare_deployment_output_and_failure_stdout (test_driver.PrerequisiteTests.test_bare_deployment_output_and_failure_stdout) ... ok\ntest_final_publication_uses_the_same_validator (test_driver.PrerequisiteTests.test_final_publication_uses_the_same_validator) ... ok\ntest_incomplete_identities_counts_modes_and_bindings_rejected (test_driver.PrerequisiteTests.test_incomplete_identities_counts_modes_and_bindings_rejected) ... ok\ntest_twelve_review_mutations_rejected_individually (test_driver.PrerequisiteTests.test_twelve_review_mutations_rejected_individually) ... ok\ntest_valid_complete_reports_for_each_admission_mode (test_driver.PrerequisiteTests.test_valid_complete_reports_for_each_admission_mode) ... ok\ntest_gate_flags_networks_and_literal_paths (test_make_targets.MakeTargets.test_gate_flags_networks_and_literal_paths) ... ok\ntest_missing_configuration_stops_before_driver (test_make_targets.MakeTargets.test_missing_configuration_stops_before_driver) ... ok\ntest_sdk_gate_uses_literal_paths_and_explicit_deadline (test_make_targets.MakeTargets.test_sdk_gate_uses_literal_paths_and_explicit_deadline) ... ok\ntest_sdk_missing_configuration_stops_before_helper (test_make_targets.MakeTargets.test_sdk_missing_configuration_stops_before_helper) ... ok\ntest_authoritative_check_readiness_and_package_binding_rejected (test_sdk_gate.SdkGateTests.test_authoritative_check_readiness_and_package_binding_rejected) ... ok\ntest_bundle_digest_source_missing_or_authoritative_check_failure_rejected (test_sdk_gate.SdkGateTests.test_bundle_digest_source_missing_or_authoritative_check_failure_rejected) ... ok\ntest_bundle_path_escape_and_nonprivate_state_rejected (test_sdk_gate.SdkGateTests.test_bundle_path_escape_and_nonprivate_state_rejected) ... ok\ntest_node_deadline_stops_owned_process (test_sdk_gate.SdkGateTests.test_node_deadline_stops_owned_process) ... ok\ntest_node_skip_failure_output_limit_and_private_diagnostics (test_sdk_gate.SdkGateTests.test_node_skip_failure_output_limit_and_private_diagnostics) ... ok\ntest_report_mock_stale_wrong_binary_and_version_rejected (test_sdk_gate.SdkGateTests.test_report_mock_stale_wrong_binary_and_version_rejected) ... ok\ntest_runtime_source_mismatch_or_missing_native_dependency_rejected (test_sdk_gate.SdkGateTests.test_runtime_source_mismatch_or_missing_native_dependency_rejected) ... ok\ntest_six_pass_zero_skip_and_minimal_literal_argument_transport (test_sdk_gate.SdkGateTests.test_six_pass_zero_skip_and_minimal_literal_argument_transport) ... ok\ntest_tap_skip_fail_cancel_missing_duplicate_and_exit_rejected (test_sdk_gate.SdkGateTests.test_tap_skip_fail_cancel_missing_duplicate_and_exit_rejected) ... ok\n\n----------------------------------------------------------------------\nRan 35 tests in 95.750s\n\nOK\n",
+      "stdoutSha256": "7f783d57ec4186e74bf65355dfe6ef13cb24c8384d0badc192d19ef066d18ed4",
+      "stderrSha256": "2ec0e5c3cbb2e85c14317c50b703bc57ec476a55d886896554d3c3608ec3eb91"
+    },
+    {
+      "kind": "mock-only equal outer and inner SDK deadline cleanup reproducer",
+      "command": [
+        "env",
+        "-i",
+        "PATH=/Users/angerman/.codex/tmp/arg0/codex-arg0Pi4YjW:/nix/store/lw5h7x6kxqdx6m8wnsqjjzj6fd1i9x2j-ripgrep-15.2.0/bin:/nix/store/cvhbqa01i5yy7xmmpqp1hbnvq7kpvgsx-clang-wrapper-19.1.7/bin:/nix/store/5hgabdyqh22l57cb3qgx10lcc40d5n9p-clang-19.1.7/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/k8q0n8py04l07glgsfmvqqyqazxf04mb-cctools-binutils-darwin-wrapper-1010.6/bin:/nix/store/idmz24ps83r9mz2hkxdqwv6y4v2v7x28-cctools-binutils-darwin-1010.6/bin:/nix/store/9y6b0s0z24zvc9mh4khzvk2f83n1ywjw-xcbuild-0.1.1-unstable-2019-11-20-xcrun/bin:/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin:/nix/store/gw6k0vr41mf7razqqirg4npyh0hndsp8-opam-2.3.0/bin:/nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/bin:/nix/store/gccaaagqw6kxns6jphxmp3arngl6vbcr-ocaml5.3.0-findlib-1.9.8/bin:/nix/store/i8nhxnw0z1ddgq9371hawyyd1qb6swha-ocaml5.3.0-merlin-5.4.1-503/bin:/nix/store/cniw9p59r35asr1ndd9f28mfjwghglzx-ocaml5.3.0-ocp-indent-1.8.2/bin:/nix/store/70w55ay09y10a0202mcbynfammzhjma6-ocaml5.3.0-utop-2.15.0/bin:/nix/store/8apz7m6m70i51js4pwrb06i9hdcjc9ms-ocaml5.3.0-lambda-term-3.3.2/bin:/nix/store/jmp4hf5fb9ycs2r8qcakp8z2bmdgck7g-ocaml5.3.0-uutf-1.0.4/bin:/nix/store/jymlzzdvqfb9klz4gw8ysd985h25wrpz-ocaml5.3.0-uuseg-16.0.0/bin:/nix/store/0ihrnx5gn7fvih636ynmc0ybnwrafgis-ocaml5.3.0-menhir-20240715/bin:/nix/store/pqxd2iwxc514nxbgal6pmbl4fx6845ly-ocaml5.3.0-yojson-2.2.2/bin:/nix/store/wlilyyz86yaff9n211w7caw1swxvbf6r-ocaml5.3.0-octavius-1.2.2/bin:/nix/store/2wj6ag35y9zwl0ci9kw7lnadlhmpg09b-pluc-0.1.0/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/nix/store/csjjw37irpwbs3am2nz75kxbz3kdjd28-elan-4.1.1/bin:/nix/store/myf5sd7gmg2gysml71dgqva32nqrijik-cvc5-1.2.1/bin:/nix/store/0zi7hwqgyplqa2acwrwpy3hlbrz1jgly-z3-4.16.0/bin:/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin:/nix/store/ix6pcww9rrdy8k0cxi8fqafk646rv21n-rlwrap-0.46.1/bin:/nix/store/d1gmg1f62rw55g30w75p84hcx0pf9j7y-entr-5.7/bin:/nix/store/5v1yqacl2lhgbrzgvbmnxbxah9pdyp2s-jq-1.7.1-bin/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/fhza62gkyw0mp1h2zls6pl1832zjjf26-libiconv-109/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/9gfvy5dd2kp4xf7m3k5gm79dx1mja2lj-findutils-4.10.0/bin:/nix/store/wkgmvs8kl4a0xkr1a1cs9m3hkn07zh5f-diffutils-3.12/bin:/nix/store/3p81h24g11jfcdd7ifql71lr5mjag102-gnused-4.9/bin:/nix/store/6rdq4hg48bmqy7d8da38niai5ngg1x1s-gnugrep-3.11/bin:/nix/store/ip1m0zq8r95z6wbhk6l0k32anw8h4kc7-gawk-5.3.2/bin:/nix/store/0pfs35y6gzcd3bxiybl7vih5yfyv8bcl-gnutar-1.35/bin:/nix/store/29p1y63i1dxqspyrfima6s5ay6525zlf-gzip-1.14/bin:/nix/store/7dvq6aba13kqkvj7ay850s4q806p33vw-bzip2-1.0.8-bin/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/nix/store/8ivrpmp3arvxbr6imdwm2d28q9cjsqvi-bash-5.2p37/bin:/nix/store/n1i5qvy1jcblq3s1ilnmc83yqcl0l8vk-patch-2.7.6/bin:/nix/store/rmn4csq2fk0scys2d0v6hgkd3yv5fkxj-xz-5.8.1-bin/bin:/nix/store/bpibjj5f5z5p73afivj0ljzbpdgnjbi0-file-5.46/bin:/Users/angerman/Projects/zw3rk/cabol/.direnv/bin:/Users/angerman/.nix-profile/bin:/etc/profiles/per-user/angerman/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/Ghostty.app/Contents/MacOS",
+        "timeout",
+        "--kill-after=10s",
+        "10",
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "-c",
+        "import importlib.util,sys,time\nfrom pathlib import Path\nspec=importlib.util.spec_from_file_location(\"sdk\",Path.cwd()/\"scripts/test/midnight_product_sdk.py\")\nsdk=importlib.util.module_from_spec(spec); spec.loader.exec_module(sdk)\nchild=\"import os,sys,time; from pathlib import Path; Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)\"\nsdk.command([sys.executable,\"-B\",\"-c\",child,sys.argv[1]],Path.cwd(),{\"PATH\":\"/usr/bin:/bin\"},time.monotonic()+10)\n",
+        "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/sdk-review-signal-3xde_glx/owned-child-pid"
+      ],
+      "source": "import importlib.util,sys,time\nfrom pathlib import Path\nspec=importlib.util.spec_from_file_location(\"sdk\",Path.cwd()/\"scripts/test/midnight_product_sdk.py\")\nsdk=importlib.util.module_from_spec(spec); spec.loader.exec_module(sdk)\nchild=\"import os,sys,time; from pathlib import Path; Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)\"\nsdk.command([sys.executable,\"-B\",\"-c\",child,sys.argv[1]],Path.cwd(),{\"PATH\":\"/usr/bin:/bin\"},time.monotonic()+10)\n",
+      "sourceSha256": "30de7cbb65eaeb5176a274281a4043727b4ca5b593de903ce97ea7900637d169",
+      "exitCode": 124,
+      "elapsedSeconds": 10.095793833956122,
+      "stdout": "",
+      "stderr": "",
+      "ownedChildPid": 70309,
+      "ownedChildGroupAliveAfterOuterTimeout": true,
+      "cleanup": {
+        "onlyOwnedGroupSignalled": 70309,
+        "signal": "SIGKILL",
+        "groupAbsent": true
+      }
+    }
+  ],
+  "date": "2026-10-03",
+  "finishedAt": "2026-10-03T05:40:24.692659+00:00",
+  "verdict": "REVISE",
+  "summary": "Acceptance v2 and the mandatory six-test SDK gate have coherent source coverage, and the unchanged composed mock suite passes 35/35. The SDK helper does not unwind on outer SIGTERM, so an equal outer deadline leaves its separate-session child alive. Fix that process-cleanup boundary before accepting this integrated slice.",
+  "reviewer": {
+    "role": "fresh independent reviewer, never author",
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "provenance": "Controller explicitly confirmed gpt-6-astra xhigh with fork_turns=none in the review dispatch. No nested agents or provider fallback used."
+  },
+  "reviewPin": {
+    "head": "865ffbd99ea9a70120b731015843c5ab4adb9c59",
+    "tree": "a5da21cec753d993af052af14e4d84f65ce76d23",
+    "branch": "midnight/product-review-acceptance-v2-20261003",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-acceptance-v2-20261003",
+    "scopedCommits": {
+      "e6a9c65dd": "e6a9c65dd0d2840271fce638ae65cd715f2385b0",
+      "c67df9fc2": "c67df9fc2cba9a20ebb072de3591dcb2800a928e",
+      "9314916f1": "9314916f1dcfc308aba2e97b2aa0e3bccfdb8088",
+      "7da98886d": "7da98886d51ee1be8a38a844f2d3be0db4e479b1",
+      "865ffbd99": "865ffbd99ea9a70120b731015843c5ab4adb9c59"
+    },
+    "scopedCommitPaths": {
+      "e6a9c65dd": [
+        "scripts/test/midnight_product_acceptance.py",
+        "test/midnight_product/acceptance/mock_cli.py",
+        "test/midnight_product/acceptance/test_driver.py"
+      ],
+      "c67df9fc2": [
+        "lode/midnight-product-work-orders/H-acceptance-driver-result.json"
+      ],
+      "9314916f1": [
+        "scripts/test/midnight_product_sdk.py",
+        "test/midnight_product/acceptance/test_sdk_gate.py"
+      ],
+      "7da98886d": [
+        "lode/midnight-product-work-orders/H-acceptance-driver-result.json"
+      ],
+      "865ffbd99": [
+        "Makefile",
+        "test/midnight_product/acceptance/test_make_targets.py"
+      ]
+    }
+  },
+  "scope": [
+    "Acceptance report v2: fixed 12 offline, 18 replay and 42 live command sets, three deployment observations, bare board deployment and JSON scalar deployment, exact argument/read boundaries, last-good syntactic rebuild preservation, relocation and post-proof identity checks.",
+    "Mandatory six-test SDK helper admission, installed authoritative checks before Node startup, runtime/source equality, pinned executable/native dependency references, exact TAP totals, bounded subprocess behavior and Make integration at 865ffbd99.",
+    "SG01\u2013SG05 are assessed only as acceptance-driver source/harness coverage. No installed, SDK, proof, devnet or preprod execution is qualified by this review.",
+    "The controller is separately authoring a compatibility helper. That future slice is outside this review pin and is not reviewed or accepted here."
+  ],
+  "instructionsRead": {
+    "project": "CLAUDE.md",
+    "user": "Supplied global and project AGENTS.md instructions",
+    "contextFiles": "No applicable CONTEXT.md or separate AGENTS.md was found in the worktree or its ancestor locations checked.",
+    "plan": "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+    "state": "lode/STATE.md Midnight product integration section; lode/GAPS.md; lode/ROADMAP.md",
+    "handoff": "lode/midnight-product-work-orders/H-acceptance-driver-result.json",
+    "priorReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-2.json"
+  },
+  "sourceSha256": {
+    "Makefile": "411428ac324ea3f85e7ca43f27bf78f44b6b91ba586538f9a5603f1f6237b1e9",
+    "scripts/test/midnight_product_acceptance.py": "00408cad5e4fdf65545000e3eb7d9e9c779f1f51e91e0bf0b07332e11127326a",
+    "scripts/test/midnight_product_sdk.py": "142d9a31cac1a2d5b0766ee6a3d7c827f5197732fd15ac80cd25b28f8b62768d",
+    "test/midnight_product/acceptance/test_driver.py": "71e45ca36f86e24bc22b5072286cc229822ebb07e825e50ae6a015336610a81a",
+    "test/midnight_product/acceptance/mock_cli.py": "8131fe7f4a347e9396101653ca55f6fd2033c72e2ccaaabeaed4694d2db2c444",
+    "test/midnight_product/acceptance/test_sdk_gate.py": "7464ca79392f91302b215e146d6fdfbdcf6bf43bfcfa952dce11dbd7e2ca73e9",
+    "test/midnight_product/acceptance/test_make_targets.py": "d6f7d75c7105b7dd96ff7448d6837766df4bb975170927ffdb0a6f07f098e0e5",
+    "test/midnight_product/deploy/sdk-prepare.test.mjs": "7dfc7aca56b2d3d4604ac1aa5c694a5e71e173fa0d14ca098ddbca9ab13511ab",
+    "test/midnight_product/contract-ops/sdk-offline.test.mjs": "7bc47540050109e97932a988884fd3a071838bf6ed4f125f61db5151fcf686fe",
+    "test/midnight_product/runtime/sdk-local-outcome.test.mjs": "57307a88f20eba24b769ed316e999871fb68d275d6accf9312802ca49e95119b",
+    "test/midnight_product/runtime/test-lock-loader.mjs": "1d1b50d6af514887c33489d9af231b98902e54485c253ff2b9fabc80f2cf64b6",
+    "test/midnight_product/fixtures/protocol-v1.json": "1b04cab0f2ebb0cf6cc7bc3dfb6e2bc827d4561fe97e3d63807b9bdc0090a44b",
+    "src/midnight_product_bridge.ml": "7115b25b36b366bc7b1daf64665326371900ec03110c5c73c121c5cc9501d13f",
+    "src/midnight_product_commands.ml": "78a36e5695e6282126af0ee43ba0ec3711798f3bc671025169fc5f664d526ac9",
+    "src/midnight_product_values.ml": "a60db6cb8cf476a9bef01f759c810080ea14e624efd50310ca8508d87b23303e",
+    "lode/midnight-product-work-orders/H-acceptance-driver-result.json": "e013e7351b74b17798c0046883b4c53997d1f33e56330940481dc2fe6bd541d0",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md": "ea3e6cb2982d7ff650a1c8b3be240b1c531ef7758a67eb403a4c35e8d63d7355",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-2.json": "5dbe572b21adfa1321b095ba491bbc311bc6f9e999734c2888dc7cfa58309c09",
+    "runtime/midnight/abi.mjs": "6cfbbf4ed219c99c4e03a4449f1533dd5e8bae1c5ba763456964d2fe97d838f4",
+    "runtime/midnight/call.mjs": "cbe28dfcb600271aaff7bf5e84b139906681379d45dab8f2c6de408c124f9b1c",
+    "runtime/midnight/config.mjs": "d6abce05d0eabe38fda622b3da4114273e660d8356479dbd2788ce7e545530d2",
+    "runtime/midnight/deploy.mjs": "1ffa29b43c96ac97e99f8d88ba92059b15869eebc82e94f65f8a0dc52ce320a6",
+    "runtime/midnight/describe.mjs": "c272f88e07f25e5c88f0451fe40a8f5c6a35a213404030a414f71a7cc865a575",
+    "runtime/midnight/journal.mjs": "ccbd6253a7ee1eb5136075aab670d6bfc421e5576db0c7d4b77023fa30bf418a",
+    "runtime/midnight/loader.mjs": "641e55eda39a684ee6d05b2d5fdc6155f5c7b3c9806764f929ae11b98b220095",
+    "runtime/midnight/private-state.mjs": "6123894ea5c7b1e3c5f2a54d4f833e2242370476f7a4bfa0264be3630fc9dcb9",
+    "runtime/midnight/prove.mjs": "59746ba674b82c7acdca3095f113029af933ccd522487740619bc74624b3daa9",
+    "runtime/midnight/read.mjs": "3be80de94b593aedd207e0232d22839a2ede4671feb7093b62488ff68b8b4d0c",
+    "runtime/midnight/reconcile.mjs": "b583b9546a186e90b60057550e069ff5a2d287438f5c113bedd74e8c249a61b5",
+    "runtime/midnight/registry.mjs": "9bef4c93844c9bcaabddbbcf016f2a436177c387ee2ce181d406b58832c4c554",
+    "runtime/midnight/runner.mjs": "22630cf9b6998a7ab0f84a3523e25eda13146f370a461c1705b7d64db3866ab4",
+    "runtime/midnight/transactions.mjs": "e527d9f66ee9c620e867c5369f968f59667496d24d67b5d651ef68f6468499e6",
+    "runtime/midnight/values.mjs": "4c4c5d49d01971e05caeef2364dad856fb3e0343fc676e32aa4519a820463768",
+    "runtime/midnight/wallet.mjs": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15",
+    "runtime/midnight/witnesses.mjs": "ce4b21952ecbfbe72af6549e0e2e3fe9b159c02aaeac30bb0ea29235fa5e7119"
+  },
+  "findings": [
+    {
+      "id": "ACCEPTANCE-V2-SDK-01",
+      "severity": "P2",
+      "disposition": "required revision",
+      "title": "Outer timeout bypasses SDK owned-process cleanup",
+      "locations": [
+        "scripts/test/midnight_product_sdk.py:67",
+        "scripts/test/midnight_product_sdk.py:89",
+        "scripts/test/midnight_product_sdk.py:174",
+        "Makefile:91"
+      ],
+      "evidence": "command() creates a new-session child and cleans it in finally. The SDK executable entrypoint installs no SIGTERM handler. Make starts timeout before Python and gives the outer timer the same value as the helper --timeout, so outer SIGTERM can arrive first and terminate Python without unwinding finally. The owned child is in another process group and does not receive that timeout signal.",
+      "reproduction": "tests[1] preserves the exact env-i command, Python source and 10-second outer / 10-second internal deadline mock reproducer. It exited 124 in 10.095793833956122 seconds. The mock child process group 70309 was still alive. The reviewer sent SIGKILL only to that known owned group and confirmed the group was absent. No SDK, secret, service or network was used.",
+      "impact": "A timed-out or externally terminated mandatory SDK gate can leave its Node or installed-check child running. The recorded cleanup guarantee and parent timeout do not bound that separate session.",
+      "requiredChange": "Install a controlled SIGTERM handler in the executable entrypoint so owned-command finally cleanup runs and only a fixed sanitized failure is emitted. Keep cleanup within the existing outer kill-after grace. Provide the same explicitly installed signal handling to any future executable that reuses command(); that future integration requires its own review.",
+      "requiredTests": "Keep all existing assertions and deadlines. Add paired mock tests showing normal success and external SIGTERM/outer-timeout failure with no surviving owned process group and no private diagnostics. The current internal-deadline test does not exercise this boundary.",
+      "scopeLimit": "This finding concerns SDK gate process cleanup. It does not establish any cause for the earlier author-run timing failures and does not qualify or review the separately authored compatibility helper."
+    }
+  ],
+  "sourceAssessment": [
+    {
+      "area": "v2 schema and compatibility",
+      "result": "No additional blocking finding",
+      "evidence": "gate_steps_v2 and validate_gate_report require exact mode-dependent steps and three fixed observations in live modes. The same validator serves admission and final publication. Historical acceptance v1 is intentionally rejected; the task author records that no qualified installed v1 report existed. All five scoped commits leave shared protocol-v1 fixtures and bridge code untouched. Current CLI/bridge/manifest/proof-input formats remain v1. Other integration changes since the earlier 2851281b8 review are not falsely described as byte-unchanged."
+    },
+    {
+      "area": "deployment and observation identity",
+      "result": "No additional blocking finding",
+      "evidence": "decode_command_output requires exactly 64 ASCII hex bytes plus one newline for successful bare board deployment and empty stdout for nonzero bare results. Scalar deployment remains JSON. Status and both resume commands use the original stderr operation ID and unavailable private providers; the initial status binds the bare address to a confirmed receipt, and both resumes must have the same complete JSON result. Five write receipts remain separate from three observations; write IDs are unique."
+    },
+    {
+      "area": "bundle and proof coverage",
+      "result": "No additional blocking finding",
+      "evidence": "Each family compiles twice and receives an authoritative check. A syntactically invalid scalar rebuild must return JSON exit 2, then the original manifest/source/profile/compiler/executor identity is checked unchanged. Scalar relocation includes literal spaces, dollar expressions and backticks. Nonempty vacant CLEAR replay must fail with exit 5; both successful proof runs are followed by authoritative checks of unchanged identity. Tampering affects only a separate copy; both canonical good bundle roots remain for SDK admission. This does not test native compiler/keygen interruption."
+    },
+    {
+      "area": "typed values and public reads",
+      "result": "No additional blocking finding",
+      "evidence": "Successful POST passes the full 64-byte hex payload. assert_ledger requires all fields and lossless typed values, retaining the exact observed nonzero author key through subsequent rejections. Uint64 max is supplied/read as decimal text; max+1 must fail. All nine reads and both descriptions use unavailable private references. The occupied POST text is allowed by the source PIC X maximum-length policy; it is not an OCTET-VECTOR exact-byte input."
+    },
+    {
+      "area": "SDK preflight and six-test contract",
+      "result": "No additional blocking finding except ACCEPTANCE-V2-SDK-01",
+      "evidence": "The helper requires fresh complete installed offline v2 evidence, the resolved recorded CLI path and digest, owned 0700 state outside checkout, run-local contained canonical bundles, manifest/source identity, matching current runtime/midnight/*.mjs file set and exact bytes, store-resolved Node and fs-ext JS/native files. Both installed authoritative cabol checks complete outside checkout before Node starts. Explicit environment references select the coherent runtime for the generated executor and SDK imports. The declared test files define 1 deployment + 4 contract-operations + 1 local-outcome tests. Node process exit must be zero; TAP requires exactly six ordered top-level passes, plan 1..6 and exact tests/pass/fail/cancelled/skipped/todo totals with no skip/todo result. These tests were inspected but not actually run against an SDK."
+    },
+    {
+      "area": "Make composition and argument transport",
+      "result": "No additional blocking finding except ACCEPTANCE-V2-SDK-01",
+      "evidence": "verify-midnight-product runs SDK composition after installed acceptance. The actual SDK local-outcome guard is excluded from the ordinary runtime-unit wildcard and is mandatory in the SDK helper. New SDK paths and deadline flow through exported shell environment variables with independent quoting. Four Make transport/configuration mock tests pass. This is not execution of the full Make aggregate."
+    }
+  ],
+  "verification": {
+    "composedSuite": {
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py'",
+      "result": "35 tests passed in 95.750s; exit 0; no skips. Outer elapsed 96.6249227495864s.",
+      "composition": {
+        "driver": 22,
+        "SDK_helper": 9,
+        "Make": 4
+      },
+      "rawEvidence": "tests[0] contains exact command argv/environment PATH, stdout, stderr and hashes.",
+      "deadlines": "Existing driver command=2s/gate=30s, dedicated timeout=1s; helper mock total=10s/dedicated deadline=1s; outer=180s. No protected source/test/assertion/deadline was changed.",
+      "runs": 1
+    },
+    "whitespace": "git diff --check passed before dossier finalization",
+    "realProductGate": "not run"
+  },
+  "priorEvidence": {
+    "review": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-2.json",
+      "pin": "2851281b8a4845d587e35c04ab7a02a364746f1c",
+      "verdict": "ACCEPT",
+      "result": "21/21 tests in 104.113s; historical scope preserved"
+    },
+    "authorCoverageExtension": {
+      "base": "35cae75e2",
+      "sourceCommit": "d55fc5323",
+      "priorScopedReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-2.json: ACCEPT at controller 2851281b8, 21/21 tests in 104.113 seconds. HA-01 is not reopened by this distinct coverage task.",
+      "reportVersionDecision": "Controller explicitly directed REPORT_VERSION=2 for the new mandatory installed coverage. No actual qualified installed v1 report exists. Historical v1 review evidence is preserved unchanged and is not interpreted as v2. Only the acceptance-report machine contract changes; product CLI, bridge, manifests and frozen replay inputs retain their existing versions.",
+      "stepCounts": {
+        "offline": 12,
+        "replay": 18,
+        "devnet": 42,
+        "preprod": 42
+      },
+      "observationSteps": [
+        "board-deploy-status",
+        "board-deploy-resume-1",
+        "board-deploy-resume-2"
+      ],
+      "newOfflineSteps": [
+        "scalar-failed-rebuild",
+        "scalar-preserved-check",
+        "scalar-relocated-check"
+      ],
+      "newReplaySteps": [
+        "board-vacant-replay-rejected",
+        "board-post-proof-check",
+        "scalar-post-proof-check"
+      ],
+      "preservedBundlePaths": [
+        "stateDirectory/acceptance/runId/board bundle $ literal",
+        "stateDirectory/acceptance/runId/scalar bundle $ literal"
+      ],
+      "fixturePaths": {
+        "relocated": "stateDirectory/acceptance/runId/scalar relocated $(literal) `path`",
+        "tamper": "stateDirectory/acceptance/runId/scalar tamper $(literal) `path`"
+      },
+      "observations": "Three separate CLI invocations observe the same deployment; they never append duplicate writes to the five-transaction list. The initial status binds the bare address and stderr operation ID to a full confirmed result. Both resumes must return the same complete JSON result, with JSON scalar types preserved. Published observation fields are restricted to public receipt identities, phase, exit code and private-provider-unavailability evidence.",
+      "failedRebuildScope": "Syntactic source rejection before publication, followed by a real bundle identity check. No claim about native compiler/keygen interruption is added; existing lifecycle units cover that separately.",
+      "checks": [
+        {
+          "cwd": "test/midnight_product/acceptance",
+          "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_driver.PrerequisiteTests.test_bare_deployment_output_and_failure_stdout",
+          "phase": "RED",
+          "result": "1 test failed in 0.002 seconds because the required bare-output decoder did not yet exist."
+        },
+        {
+          "cwd": "test/midnight_product/acceptance",
+          "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_driver.PrerequisiteTests",
+          "result": "6 tests passed in 0.664 seconds, including exact address/newline, noise/extra-line/JSON rejection, empty pending/failure stdout, unchanged negative JSON envelopes, complete report modes, observation consistency and historical-v1 rejection."
+        },
+        {
+          "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py' > /tmp/cabol-h-coverage-unit.log 2>&1",
+          "result": "22 tests passed in 96.825 seconds. No skips or weakened assertions/deadlines. Mock command deadline remains 2 seconds, gate deadline 30 seconds, and dedicated timeout cases 1 second.",
+          "logSha256": "bf84b0480aa169c388cb4c280f566513607387856434ea0b1a52702bedf06359"
+        },
+        {
+          "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 20 python3 -B -c 'import ast; from pathlib import Path; paths = [Path(\"scripts/test/midnight_product_acceptance.py\"), Path(\"test/midnight_product/acceptance/test_driver.py\"), Path(\"test/midnight_product/acceptance/mock_cli.py\")]; [ast.parse(path.read_text(), filename=str(path)) for path in paths]; print(\"3 Python syntax checks passed\")'",
+          "result": "Pass: all 3 Python files."
+        },
+        {
+          "command": "git diff --check; git diff --cached --check",
+          "result": "Pass."
+        }
+      ],
+      "limits": [
+        "This is mock/source coverage only. No installed executable, SDK, native tool, keygen, service, proof, wallet, network, live transaction, download or nested agent ran.",
+        "No controller Makefile, shared schema fixture, post-install SDK helper or raw review dossier changed. Fresh independent review and controller integration/execution are required."
+      ]
+    },
+    "authorSDKCompositionGate": {
+      "sourceCommit": "7f2981effec14166a65b3f973d8a74c716741ba1",
+      "entrypoint": "python3 scripts/test/midnight_product_sdk.py --runtime-output RUNTIME_OUTPUT --installed-cli INSTALLED_CLI --state-dir STATE_DIR --offline-evidence OFFLINE_JSON [--timeout 180]",
+      "scope": "Mandatory postinstall SDK composition helper; controller owns Make wiring and all actual installed/SDK execution. Standard library only; reuses acceptance v2 validator and owned-process cleanup. No optional skip can qualify.",
+      "trust": "Controller-local evidence custody, not cryptographic authentication. Complete current v2 offline installed-product report only; mocked/historical/stale/future reports fail admission. Resolved current installed wrapper path and SHA must match evidence.",
+      "preflight": "Require owned private 0700 state outside checkout and contained resolved original good board/scalar bundle roots for the evidence runId. Check manifest byte digests and source identities. Before any Node/SDK import, run separate installed cabol check BUNDLE --json commands outside checkout and require exact evidence package digests, artifactReady/deploymentReady true, and proof/chain not-requested. Reject missing or changed fixtures. Require store-resolved runtime, executable Node, fs-ext JS/native files, and exact current runtime/midnight/*.mjs filename set and bytes.",
+      "sdkTests": [
+        "test/midnight_product/deploy/sdk-prepare.test.mjs",
+        "test/midnight_product/contract-ops/sdk-offline.test.mjs",
+        "test/midnight_product/runtime/sdk-local-outcome.test.mjs"
+      ],
+      "expectedTotals": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "processExitCode": 0
+      },
+      "environment": "Minimal PATH=/usr/bin:/bin, private HOME/TMPDIR, LANG/LC_ALL=C, plus explicit public runtime/module/bundle/assets references only. No inherited NODE_PATH/NODE_OPTIONS/wallet/credential variables. Node runs exact declared test argv from current checkout; installed CLI checks run from a private outside-checkout sandbox.",
+      "outputAndCleanup": "Raw bounded child stdout/stderr stay private in memory; only fixed public progress/failure/summary text is emitted. One monotonic total deadline, default 180 seconds; shared cleanup allows at most six additional seconds and observes owned group absence. Good bundles/application state are preserved; only the helper sandbox is removed.",
+      "chronology": "Original task required E1+F4=5 actual SDK tests. While its composed mock suite ran, controller directed the mandatory D local-outcome test, making E1+F4+D1=6. D source was read from its isolated worktree but not copied or modified. Final helper source/test contract is six; historical five-test logs remain unchanged.",
+      "fiveTestPreExtensionHashes": {
+        "scripts/test/midnight_product_sdk.py": "c24e7385c180fec5901f87224175fd9164e8433668609ac774253b146f538dc5",
+        "test/midnight_product/acceptance/test_sdk_gate.py": "b3ee890b1b72563db98fa58b7cb3fb7814a82a6dcf18cf8431c1cf846e5ad19a"
+      },
+      "checks": [
+        {
+          "cwd": "test/midnight_product/acceptance",
+          "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_sdk_gate",
+          "phase": "RED",
+          "result": "Expected import failure: helper did not yet exist."
+        },
+        {
+          "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 45 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_sdk_gate.py > /tmp/cabol-h-sdk-unit.log 2>&1",
+          "result": "9 tests in 6.953 seconds: 8 passed, timeout case lacked Node marker because total deadline expired before startup. Refined this new test to target command() directly with unchanged one-second deadline and observed group absence."
+        },
+        {
+          "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 45 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_sdk_gate.py > /tmp/cabol-h-sdk-unit-2.log 2>&1",
+          "result": "Five-SDK-test contract: 9/9 mock helper tests passed in 4.910 seconds."
+        },
+        {
+          "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_*.py > /tmp/cabol-h-sdk-composed.log 2>&1",
+          "result": "Five-SDK-test pre-extension pin: 31 tests in 139.854 seconds, exit 1; 26 passed and 5 errors. Two unchanged driver timeout tests lacked operationId/owned-child-pid; helper positive hit unchanged 10-second deadline, helper timeout and output-fault cases lacked Node-start markers. Root cause is not established. No full-suite pass claimed and no existing deadlines/assertions weakened."
+        },
+        {
+          "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 45 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_sdk_gate.py > /tmp/cabol-h-sdk-six-unit.log 2>&1",
+          "result": "FINAL six-SDK-test contract: 9/9 mock helper tests passed in 16.065 seconds. Positive strict argv/minimal-env and zero-skip TAP; negative mock/v1/stale/future/wrong-wrapper evidence, readiness/digest/source/runtime/native/path/private-state checks, skip/fail/overflow/private-output checks and bounded owned-group cleanup."
+        },
+        {
+          "command": "python3 -B -c 'import ast; from pathlib import Path; paths = [Path(\"scripts/test/midnight_product_sdk.py\"), Path(\"test/midnight_product/acceptance/test_sdk_gate.py\")]; [ast.parse(path.read_text(), filename=str(path)) for path in paths]; print(\"2 Python syntax checks passed\")'",
+          "result": "Both Python syntax checks and whitespace check passed."
+        }
+      ],
+      "rawLogSha256": {
+        "/tmp/cabol-h-sdk-unit.log": "e9a5becf5c52ca9bcb33bd0e5fe94e5683a1758f7ec89b00af9a27cb7f7ef38b",
+        "/tmp/cabol-h-sdk-unit-2.log": "59323831f53e542e8c84ed7ce2322165240e9bdcc1e88e162badd1e6180b5950",
+        "/tmp/cabol-h-sdk-composed.log": "4c942adbfdd764322113a718dd2ea528ecea9caaf3c1716ee7df011adc69d460",
+        "/tmp/cabol-h-sdk-six-unit.log": "363069effe2a8b668dd5ff8cae3524c41d04abdf16ec073c8cb1d39733acb61e"
+      },
+      "limits": [
+        "All new tests use executable Python fixtures and temporary fake store/checkout trees; these do not qualify installed or actual SDK evidence. Production has no mocked-admission flag.",
+        "No Nix/Dune/native/SDK/keygen/proof/live/network/wallet/secrets/downloads/provider/subagent/push activity occurred. No shared Make/runtime/test fixture/review files changed.",
+        "Per controller scheduling, the unchanged 22 driver tests were not rerun after the sole five-to-six helper extension. Fresh independent review must run the final integrated composed suite including controller Make tests."
+      ]
+    },
+    "failureDisposition": "The author five-test pre-extension composed result was 26 passed and 5 errors out of 31 in 139.854s. The final six-test helper-only result was 9/9 in 16.065s. Their recorded raw hashes and exact commands are preserved here from the unchanged handoff. The present 35/35 pass proves this pinned composition passed once; it does not explain earlier failures or claim they cannot recur."
+  },
+  "limits": [
+    "Trusted controller-local report consistency is not cryptographic authentication.",
+    "No build, Nix operation, real SDK import, installed product run, keygen, proof, service, wallet, secret, network, devnet/preprod submission or download occurred.",
+    "No protected test or implementation was changed. The extra reproducer was independent mock-only evidence after the one requested composed-suite run.",
+    "No commit, push, nested agent or provider fallback occurred. Only the ACL dossier was written in this repository; disposable test fixtures were created by the mock tests/reproducer and removed.",
+    "No acceptance extends beyond the exact reviewed pin or to the controller compatibility helper under separate development."
+  ],
+  "repositoryWrites": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ACCEPTANCE-V2-SDK-1.json"
+  ]
+}

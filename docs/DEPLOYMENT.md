@@ -1,9 +1,80 @@
 # CABOL Contract Deployment Guide
 
-End-to-end guide for compiling CABOL source to UPLC, serializing for
-cardano-cli, and deploying to the Cardano Preview testnet. Uses the
-**SIMPLE-VESTING** spending validator as a worked example, with a
-secondary **ONESHOT-NFT-MINT** minting policy example.
+CABOL has two deployment workflows. Midnight uses the installed product CLI
+below. The remaining numbered sections cover UPLC serialization and Cardano
+Preview deployment with **SIMPLE-VESTING** and **ONESHOT-NFT-MINT**.
+
+## Midnight installed product
+
+The [bulletin-board walkthrough](../lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html)
+contains the complete source, profile and witness configuration, and privacy
+boundaries. Its four steps are:
+
+1. Read the contract: anyone can POST to a vacant board; only the holder of
+   the saved private author secret can CLEAR the posted message.
+2. Check and compile with installed `cabol`, then check the generated bundle.
+3. Deploy and save the confirmed contract address.
+4. POST, read public state, CLEAR with the same private state, and read again.
+
+Install with `make build-midnight-product` and add
+`build/midnight-product-cabol/bin` to `PATH`, or build `nix build .#cabol`.
+Prepare a devnet profile, a matching local proof server, an indexer, and a
+synced, funded wallet with spendable DUST. Save `board-profile.json` and the
+non-secret `board-witnesses.json` mapping from the walkthrough. The installed
+wrapper supplies the runtime and pinned tools. In Bash from the repository root:
+
+```bash
+export BOARD_BUNDLE="$PWD/build/bulletin-board"
+export CABOL_MIDNIGHT_STATE_DIR="$HOME/.local/state/cabol/board-devnet"
+cabol check examples/midnight/privacy_bulletin_board.cabol
+cabol compile examples/midnight/privacy_bulletin_board.cabol \
+  -o "$BOARD_BUNDLE" --profile board-profile.json
+cabol check "$BOARD_BUNDLE"
+BOARD_ADDRESS=$(cabol deploy "$BOARD_BUNDLE" --profile board-profile.json \
+  --witness-config board-witnesses.json --timeout 1800) || exit $?
+printf '%s\n' "$BOARD_ADDRESS"
+cabol contract "$BOARD_ADDRESS" --describe --package "$BOARD_BUNDLE" --profile board-profile.json
+cabol contract "$BOARD_ADDRESS" POST-MESSAGE "HELLO FROM CABOL" \
+  --profile board-profile.json --witness-config board-witnesses.json --timeout 1800
+cabol contract "$BOARD_ADDRESS" --read --profile board-profile.json
+cabol contract "$BOARD_ADDRESS" CLEAR-MESSAGE \
+  --profile board-profile.json --witness-config board-witnesses.json --timeout 1800
+cabol contract "$BOARD_ADDRESS" --read --profile board-profile.json
+```
+
+Check each write's result before the next step. Deploy prints the confirmed
+address to stdout and progress plus the recovery operation ID to stderr.
+Keep the bundle, wallet identity, profile, encrypted state directory, and
+storage password across sessions. Witness initialization creates the author
+secret once using the runtime's secure random source; later processes reuse
+that encrypted state. It is separate from the wallet seed.
+
+`--describe` is offline, but the native CLI still selects a profile and checks
+that its network matches the bundle. Pass the same `board-profile.json`; the
+profile from a prior compile or deploy is not selected automatically.
+`--read` queries the indexer and returns lossless JSON with typed ledger values.
+Neither opens private providers. POST and CLEAR use SDK execution, witnesses,
+proving, balancing, signing, submission,
+and confirmation. Successful source/package checks do not prove chain
+acceptance. If a write times out, use `cabol transaction OPERATION-ID status`
+or `resume` with the same profile and state directory; resume reconciles the
+existing operation and never submits again. See [USAGE](../USAGE.md) for
+exact command grammar, readiness fields, exit codes, and recovery.
+
+The captured installed product passed 12 offline checks, 6 mandatory SDK
+tests, 18 real-proof replay checks, and 42 live devnet checks. The live run
+recorded five confirmed transactions and nine public reads across the board
+and scalar contracts. The walkthrough links the exact raw reports. Those
+reports qualify the captured installed executable and artifacts, not a later
+combined-source build. Fresh preprod wallet synchronization ran out of memory;
+full synchronization and funding remain unverified. The historical preprod
+report is earlier evidence. There is no mainnet compatibility claim.
+
+Legacy audit/replay flags select a separate frozen route with its own proof
+gate. Product compile uses the default direct backend and ordinary `--json`
+when structured output is needed. Do not use `--midnight-summary-json` for
+this flow; it explicitly selects frozen audit. See the route-precedence
+rules in [USAGE](../USAGE.md).
 
 ---
 

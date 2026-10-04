@@ -1,0 +1,265 @@
+// Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
+import { readFile } from "node:fs/promises";
+import { resolve, isAbsolute } from "node:path";
+
+const messages = Object.freeze({
+  INPUT: ["Invalid runtime input", 2],
+  ENVIRONMENT: ["Runtime environment unavailable", 4],
+  PACKAGE: ["Invalid contract package", 3],
+  REJECT: ["Contract execution rejected", 5],
+  PENDING: ["Transaction outcome unresolved", 7],
+  CHAIN: ["Transaction failed on chain", 6],
+  INTERNAL: ["Runtime operation failed", 1],
+  RESERVED: ["Dependent state is reserved by an unresolved operation", 7],
+  REVISION: ["Private state revision conflict", 7],
+  WITNESS: ["Invalid witness callback or value", 2],
+});
+export class RuntimeError extends Error {
+  constructor(kind = "INTERNAL") {
+    const [message, exitCode] = messages[kind] ?? messages.INTERNAL;
+    super(message);
+    this.code = `MIDNIGHT-PRODUCT-${kind}`;
+    this.exitCode = exitCode;
+  }
+}
+// Never copy SDK messages, stack traces, URLs, causes, or arbitrary error fields.
+export function redactError({ error }) {
+  const kind =
+    error instanceof RuntimeError
+      ? error.code?.replace("MIDNIGHT-PRODUCT-", "")
+      : null;
+  const known = Object.hasOwn(messages, kind ?? "") ? kind : "ENVIRONMENT";
+  return {
+    code: `MIDNIGHT-PRODUCT-${known}`,
+    message: messages[known][0],
+    exitCode: messages[known][1],
+  };
+}
+/** The pinned SDK wraps a Compact assertion in Error -> ContractRuntimeError
+ * -> CompactError. CompactError also describes type/configuration defects, so
+ * only the runtime's assertion form is a contract rejection. No SDK diagnostic
+ * text or cause is copied to the public journal/result. */
+export async function localTransactionError(error, { preparing = false } = {}) {
+  if (error instanceof RuntimeError) {
+    const safe = redactError({ error });
+    return new RuntimeError(
+      safe.exitCode === 6 ? "ENVIRONMENT" : safe.code.slice("MIDNIGHT-PRODUCT-".length),
+    );
+  }
+  if (preparing) {
+    try {
+      const [{ CompactError }, { ContractRuntimeError }] = await Promise.all([
+        import("@midnight-ntwrk/compact-runtime"),
+        import("@midnight-ntwrk/compact-js/effect/ContractRuntimeError"),
+      ]);
+      const cause = error instanceof CompactError
+        ? error
+        : error instanceof Error && error.cause instanceof ContractRuntimeError
+          ? error.cause.cause
+          : null;
+      if (
+        cause instanceof CompactError && typeof cause.message === "string" &&
+        cause.message.startsWith("failed assert: ")
+      ) return new RuntimeError("REJECT");
+    } catch {
+      // Missing SDK or an unrecognized error remains an environment failure.
+    }
+  }
+  return new RuntimeError("ENVIRONMENT");
+}
+
+export function fail(kind) {
+  throw new RuntimeError(kind);
+}
+export function identifier(value) {
+  if (
+    typeof value !== "string" ||
+    !value.length ||
+    value.length > 512 ||
+    /[\x00-\x1f]/.test(value)
+  )
+    fail("INPUT");
+  return value;
+}
+export async function readSecret({ path }) {
+  try {
+    if (!isAbsolute(path)) fail("INPUT");
+    const value = (await readFile(path, "utf8")).trim();
+    if (!value) fail("ENVIRONMENT");
+    return value;
+  } catch {
+    fail("ENVIRONMENT");
+  }
+}
+export const runtimePins = Object.freeze({
+  nodeMajor: 24,
+  compactRuntime: "0.16.0",
+  compactJs: "2.5.0",
+  midnightJs: "4.0.4",
+  walletFacade: "3.0.0",
+  proofServer: "8.0.3",
+});
+const serializerRevision = "b3551952593f44e82308ca4802bfb849453ea199";
+/** Public profile/registry labels remain stable; local compose uses the
+ * ledger's undeployed network identity. Only these released targets qualify. */
+export function sdkNetworkId({ profile }) {
+  if (profile?.networkId === "devnet") return "undeployed";
+  if (profile?.networkId === "preprod") return "preprod";
+  fail("ENVIRONMENT");
+}
+export function validateProfile({ profile, network, requireWallet = false }) {
+  if (
+    !profile ||
+    profile.format !== "cabol-midnight-profile" ||
+    profile.version !== 1
+  )
+    fail("INPUT");
+  identifier(profile.networkId);
+  identifier(profile.name);
+  if (network !== undefined && profile.networkId !== network) fail("INPUT");
+  if (!["devnet", "preprod"].includes(profile.networkId)) fail("ENVIRONMENT");
+  for (const [key, value] of Object.entries(runtimePins))
+    if (profile.runtime?.[key] !== value) fail("ENVIRONMENT");
+  if (
+    profile.zkir?.version !== "2.1.0" ||
+    profile.serializer?.kind !== "cabol-ocaml" ||
+    profile.serializer?.format !== "ir-source-v2" ||
+    profile.serializer?.major !== 2 ||
+    profile.serializer?.minor !== profile.irMinor ||
+    (profile.serializer?.revision !== undefined &&
+      profile.serializer.revision !== serializerRevision) ||
+    profile.irMinor !== 0
+  )
+    fail("ENVIRONMENT");
+  for (const key of ["rpc", "indexer", "indexerWS", "proofServer"]) {
+    try {
+      const u = new URL(profile.endpoints?.[key]);
+      if (
+        !(
+          key === "indexerWS"
+            ? ["ws:", "wss:"]
+            : ["http:", "https:", "ws:", "wss:"]
+        ).includes(u.protocol)
+      )
+        fail("INPUT");
+    } catch {
+      fail("INPUT");
+    }
+  }
+  for (const key of ["toolSeconds", "walletSyncSeconds", "transactionSeconds"])
+    if (
+      !Number.isSafeInteger(profile.timeouts?.[key]) ||
+      profile.timeouts[key] < 1
+    )
+      fail("INPUT");
+  for (const [endpoint, ref] of Object.entries(profile.credentials ?? {}))
+    if (
+      !["rpc", "indexer", "indexerWS", "proofServer"].includes(endpoint) ||
+      !ref ||
+      typeof ref !== "object" ||
+      !isAbsolute(ref.tokenFile ?? "") ||
+      Boolean(ref.header) === Boolean(ref.queryParameter) ||
+      !/^[-A-Za-z0-9_]+$/.test(ref.header ?? ref.queryParameter ?? "")
+    )
+      fail("INPUT");
+  const kinds = profile.wallet?.tokenKindsToBalance;
+  if (
+    kinds !== undefined &&
+    (!Array.isArray(kinds) ||
+      !kinds.length ||
+      new Set(kinds).size !== kinds.length ||
+      kinds.some((x) => !["shielded", "unshielded", "dust"].includes(x)))
+  )
+    fail("INPUT");
+  if (requireWallet)
+    for (const key of ["seedFile", "passwordFile"])
+      if (!isAbsolute(profile.wallet?.[key] ?? "")) fail("ENVIRONMENT");
+  const normalized = structuredClone(profile);
+  normalized.serializer.revision ??= serializerRevision;
+  return normalized;
+}
+/** Explicit path > active profile > canonical/legacy environment > installed default. */
+export async function loadProfile({
+  stateDirectory,
+  profilePath,
+  network,
+  env = process.env,
+  requireWallet = false,
+}) {
+  try {
+    let selected = profilePath;
+    if (network && !["devnet", "preprod"].includes(network)) fail("INPUT");
+    if (!selected && network)
+      selected = resolve(
+        stateDirectory,
+        "profiles",
+        `${identifier(network)}.json`,
+      );
+    if (!selected) {
+      try {
+        const active = JSON.parse(
+          await readFile(
+            resolve(stateDirectory, "profiles", "active.json"),
+            "utf8",
+          ),
+        );
+        selected = active.profilePath;
+        if (!isAbsolute(selected ?? "")) fail("INPUT");
+      } catch (e) {
+        if (e.code !== "ENOENT") throw e;
+      }
+    }
+    selected ??=
+      env.CABOL_MIDNIGHT_PROFILE ??
+      env.CABOL_MIDNIGHT_OFFICIAL_PROFILE ??
+      env.CABOL_MIDNIGHT_DEFAULT_PROFILE;
+    if (!selected) fail("ENVIRONMENT");
+    return validateProfile({
+      profile: JSON.parse(await readFile(selected, "utf8")),
+      network,
+      requireWallet,
+    });
+  } catch (e) {
+    if (e instanceof RuntimeError) throw e;
+    fail("ENVIRONMENT");
+  }
+}
+/** Explicit credential file references are resolved only at provider startup. */
+export async function credentialHeaders({ profile, endpoint }) {
+  const ref = profile.credentials?.[endpoint];
+  return ref?.header
+    ? { [ref.header]: await readSecret({ path: ref.tokenFile }) }
+    : {};
+}
+export async function endpointUrl({ profile, endpoint }) {
+  const url = new URL(profile.endpoints[endpoint]),
+    ref = profile.credentials?.[endpoint];
+  if (ref?.queryParameter)
+    url.searchParams.set(
+      ref.queryParameter,
+      await readSecret({ path: ref.tokenFile }),
+    );
+  return url.href;
+}
+export async function withDeadline({ deadlineEpochMs, action }) {
+  const remaining = deadlineEpochMs - Date.now();
+  if (!Number.isSafeInteger(deadlineEpochMs) || remaining <= 0) fail("PENDING");
+  const controller = new AbortController();
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.resolve().then(() => action(controller.signal)),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => {
+            controller.abort();
+            reject(new RuntimeError("PENDING"));
+          },
+          Math.min(remaining, 2147483647),
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

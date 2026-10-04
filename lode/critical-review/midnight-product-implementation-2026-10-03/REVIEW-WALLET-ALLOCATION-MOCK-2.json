@@ -1,0 +1,418 @@
+{
+  "format": "cabol-midnight-implementation-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "status": "ACCEPTED_SYNTHETIC_MOCK_CORRECTION",
+  "scope": "AM-1 correction at source pin 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff: fresh independent static review and an authorized single-file synthetic 19-test gate. Acceptance covers this mock helper and its guards only. It does not qualify a real profiler, installed runtime, SDK integration, source registry, live wallet or performance claim.",
+  "summary": "AM-1 is corrected: cancellation faults remain sticky across reduction and final projection, and failed cancellation retains timer ownership for bounded cleanup or one-shot expiry. All 18,384 original test bytes remain an exact prefix, with four cancellation cases appended. Controller RED/GREEN reports the three expected failures with the old helper and 19 PASS with the fixed helper. The independent renewed TAP gate passed all 19 tests with child exit 0 and verified owned-group absence. No source defect or required correction remains. The prior capacity nonadmission and wrapper failure remain recorded; the failed wrapper is still inconclusive and is not retroactively qualified.",
+  "reviewer": {
+    "agent": "/root/review_wallet_allocation_mock_correction",
+    "role": "Fresh independent reviewer; neither implementation author nor prior reviewer",
+    "controllerConfirmedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "fork_turns": "none"
+    },
+    "provenance": "The controller explicitly confirmed the selected spawn arguments in this review session. These are requested/selected settings, not independent backend attestation.",
+    "actualBackendAttestationAvailable": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "workOrder": {
+    "pathRead": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-allocation-mock-rereview.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-rereview-20261004",
+    "branch": "midnight/wallet-allocation-mock-rereview-20261004",
+    "observedCleanBase": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+    "sourcePinMatched": true,
+    "instructions": "Read the exact work order, root CLAUDE.md and its AGENTS.md symlink. Root-to-working-path checks found no applicable CONTEXT.md or deeper instruction file. Public reads stayed within the explicit allowlists and Git metadata.",
+    "onlyPersistentContentWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json",
+    "independentGateResumeHead": "4ea86fa113ebab8fd86d438c7803bde7aa72f102",
+    "resumedInstructions": "Read the renewed exact work order at 538a238e0. The controller authorized one 60-second plus 5-second kill-grace single-file run with --test-reporter=tap, immediate PID/PGID and terminal metadata publication before inspecting public stdout, a fresh five-minute load below 40, the accepted termination guard and owned cleanup, and outer wait no more than 80 seconds. No broader execution was permitted. The original failed attempt remains unknown; the controller separately reported no matching task process before granting the repeat.",
+    "renewedGrantCommit": "538a238e0c07318b8add4bd27d926c506d243c48",
+    "renewedGrantMatchesExactCommitBytes": true
+  },
+  "reviewedArtifacts": [
+    {
+      "path": "scripts/test/midnight_wallet_allocation_metrics.mjs",
+      "bytes": 20658,
+      "sha256": "d0a36d3838ac2d098be266dde2ae99c27d0bc9121f5e8c63902a2ed46fe4b3df"
+    },
+    {
+      "path": "test/midnight_product/metrics/allocation-metrics.test.mjs",
+      "bytes": 22229,
+      "sha256": "2fe333598357b3cd29404ddbfd5a1c66bd51c1d34e4d7c8146b1cdc3ea24bc63"
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock-result.json",
+      "bytes": 8807,
+      "sha256": "261b18bcc5eacb2cded18e35134438c6ce0a5d49f49cc9be189c6477c50b8f24",
+      "duplicateKeysRejected": true
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json",
+      "bytes": 41844,
+      "sha256": "98343d88b61587bd90daffb3ef40c17b01b7af782e1275c0cbf9e80f5a8d6926",
+      "duplicateKeysRejected": true
+    }
+  ],
+  "priorReviews": [
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-1.json",
+      "root": "controller",
+      "verdict": "REVISE",
+      "commit": "116afa3cfa3a2762f0f91c0c0e675477850b7d71",
+      "matchesExactCommitBytes": true,
+      "sha256": "430ef70d21d55578386d6c831fdfc4d436437d200ec5121a2ba27492a1f6b14e",
+      "meaning": "AM-1 correction and paired regression gates are required. Its prior 15 PASS is not revised 19-test evidence."
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
+      "root": "controller",
+      "verdict": "ACCEPT",
+      "sha256": "76ab9711497f3d003f430f4b6fe00196e427ccc1338a125fa0c15ab5c66c026e",
+      "meaning": "Architecture/design acceptance only; does not qualify this implementation, installed runtime or live integration."
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json",
+      "root": "controller",
+      "verdict": "ACCEPT",
+      "sha256": "0c3b050db0bb81e9089ccf95287f57861a81bbb02a33c476e20ab8ba9457f395",
+      "meaning": "Read as allowed public context only. Its independent compiler timing evidence is not allocation, profiler-overhead or cause evidence for this mock helper."
+    }
+  ],
+  "sourceFindings": [],
+  "requiredSourceCorrections": [],
+  "am1Assessment": {
+    "result": "PASS_STATIC_AND_INDEPENDENT_MOCK_GATE",
+    "stickyFault": {
+      "path": "scripts/test/midnight_wallet_allocation_metrics.mjs",
+      "lines": [
+        257,
+        262,
+        322,
+        359,
+        367,
+        282,
+        285,
+        224
+      ],
+      "evidence": "fault records the first nonzero fixed code. receive clears the watchdog before the protocol callback. The replacement aggregate now explicitly sets errorCode to prior row.errorCode || reduced.errorCode. Thus enable/start/stop cancellation error 8 survives a successful reducer returning error 0. Cleanup cannot reset it; sink and done receive detached numeric projections carrying the fault. The unchanged qualifier requires errorCode === 0, so the faulty observation remains unqualified."
+    },
+    "ownership": {
+      "path": "scripts/test/midnight_wallet_allocation_metrics.mjs",
+      "lines": [
+        258,
+        262,
+        265,
+        278,
+        291,
+        294,
+        301,
+        304,
+        321
+      ],
+      "evidence": "clear returns for absent/unowned IDs and deletes an owned ID only after cancel returns successfully. A throwing cancel retains the ID even if the dependency removed the timer before throwing. close and publish traverse bounded snapshots for cleanup attempts; successful cancellation or the one-shot callback removes ownership. An expired enable/start watchdog reaches an inactive token and does no further protocol work. The stop watchdog is still eligible for retry at close. There is no polling loop, new retry window or unbounded retry task."
+    },
+    "boundedCleanupAndLateCallbacks": {
+      "path": "scripts/test/midnight_wallet_allocation_metrics.mjs",
+      "lines": [
+        273,
+        275,
+        287,
+        289,
+        301,
+        303,
+        321,
+        335,
+        348,
+        390
+      ],
+      "evidence": "Closing is idempotent; pending tokens become inactive. Cleanup retains its 1000-ms watchdog. finished is set before disconnect/export. Late protocol responses return before profile inspection, late disable responses return when finished, and late window callbacks see closing. The retained timer set is finite and every scheduled callback is one-shot. If cancellation repeatedly throws, uncertainty remains visible as a nonzero error; reference/timer release is not falsely inferred from sessionClosed alone.",
+      "limit": "Static boundedness assumes the documented synchronous, nonblocking Node-like injected methods and timers. Same-thread watchdogs cannot interrupt synchronous dependency work. External cleanup qualification remains required."
+    }
+  },
+  "testReview": {
+    "originalCommit": "b078da3e0410cf724746938428943802f67125ff",
+    "originalBytes": 18384,
+    "originalLines": 308,
+    "originalTests": 15,
+    "originalSha256": "cc69475db47cce1cebf7f79a42d3291b2d17b94d835b530992f0940adf7753eb",
+    "exactOriginalBytePrefix": true,
+    "appendedBytes": 3845,
+    "appendedLines": 83,
+    "newCases": 4,
+    "expectedTotalTests": 19,
+    "evidence": "A standard-library byte comparison against git show b078da3e0410cf724746938428943802f67125ff:test/midnight_product/metrics/allocation-metrics.test.mjs passed. Every original byte, including all assertions, remains unchanged. Lines 314-353 append a separate harness; 355-364 add a normal control; 366-391 instantiate three phase cases.",
+    "pairedAdequacy": "The control reaches a complete profile and qualification with zero error, no pending timer, two writes and one disconnect/close. Each enable/startSampling/stopSampling fault case runs both throw-before-removal and throw-after-removal. It requires profileComplete 1, sessionClosed 1, errorCode 8 in done and the emitted aggregate, qualification 0, no pending timer and no synthetic secret in output. Stop additionally requires at least two cancellation attempts. Repeated settlement and a late response followed by advancing beyond all deadlines must not republish or repeat cleanup.",
+    "staticFailureSensitivity": "The original helper loses errorCode 8 across successful reduction; the controller RED record reports the three phase cases failed with 0 instead of 8 while the original 15 plus new success control passed. The fixed helper GREEN reports all 19 passed. This reviewer validated the qualification document and source/test identities, not the archived controller test logs. Static analysis also shows that applying only the error-preservation hunk would leave the stop watchdog pending when cancellation throws before removal; its pending-size assertion would detect that ownership regression. That isolated-hunk prediction has not been executed.",
+    "executionStatus": "PASS_19_INDEPENDENT_SYNTHETIC_TESTS"
+  },
+  "preservedInvariants": [
+    {
+      "topic": "Privacy and fixed export",
+      "result": "PASS_STATIC",
+      "evidence": "The only implementation changes are clear ownership and aggregate error retention. No import, logger, raw serialization, SDK hook or live entrypoint is added. Reduction still clears maps/worklist/raw parameter references; close runs after callback unwinding and copyAggregate creates numeric category copies. Catch paths discard diagnostics and retain only fixed numeric codes. The late-response guard precedes inspection. Reference release does not prove secure erasure or provider storage behavior."
+    },
+    {
+      "topic": "Bounded reducer and classifier",
+      "result": "PASS_STATIC",
+      "evidence": "Unchanged iterative reducer enforces node/sample/depth/metadata limits, validates exact data-descriptor schemas, rejects cycles/duplicate IDs/positive ordinals/missing sample links/unsafe weights, and counts each sample once. Exact own-node URLs determine frozen categories; root/native/eval/WASM, lookalikes and unverified entries remain unknown. selfSize is not added and ordinal gaps remain valid."
+    },
+    {
+      "topic": "Qualification and registered experiment",
+      "result": "PASS_STATIC",
+      "evidence": "No change to 10000/30000-ms targets, 524288-byte interval, collected flags, callback/cleanup deadlines, sample and effective-weight thresholds, unknown-fraction limit, workload coverage or strict 0.5 decision. All eight categories remain in the denominator. Unknown upper bounds remain conservative. OOM, missing tail, controller/sink failure, timeout or uncertain whole-run cleanup invalidates an early aggregate."
+    },
+    {
+      "topic": "Scope of synthetic seams",
+      "result": "PRESERVED",
+      "evidence": "Frozen registry verification, matched-stream pairing and whole-run facts remain injected trust assertions. No real SDK identity or four-stream byte-preservation check is claimed. Future CLI/Make/sink-path integration and exact-runtime/profile/resource qualification remain deferred."
+    }
+  ],
+  "verification": [
+    {
+      "command": "pwd && git status --short && git rev-parse HEAD && git branch --show-current",
+      "exit": 0,
+      "outcome": "Assigned rereview worktree was clean at 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff on the exact branch before report creation."
+    },
+    {
+      "command": "git diff b078da3e0410cf724746938428943802f67125ff 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff -- scripts/test/midnight_wallet_allocation_metrics.mjs test/midnight_product/metrics/allocation-metrics.test.mjs",
+      "exit": 0,
+      "outcome": "Two localized lifecycle hunks and appended-only cancellation harness/cases; no original test hunk changed."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "Standard-library SHA256 and byte reads of allowed helper/test/result/design; duplicate-key rejection in the allowed JSON artifacts and three prior reviews; original test prefix comparison against git show; exact first-review bytes compared with 116afa3cfa3a2762f0f91c0c0e675477850b7d71.",
+      "exit": 0,
+      "outcome": "All assertions passed. No application/test module was imported or executed."
+    },
+    {
+      "command": "git diff --check b078da3e0410cf724746938428943802f67125ff 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff -- scripts/test/midnight_wallet_allocation_metrics.mjs test/midnight_product/metrics/allocation-metrics.test.mjs lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock-result.json",
+      "exit": 0,
+      "outcome": "No whitespace diagnostic."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "Check exact review HEAD and completely clean tree; compare helper/test bytes with pin 7d9 and recorded SHA256; compare allowed RED/GREEN qualification with exact b34cc599a blob and reject duplicate keys; import explicitly allowed public termination helper with bytecode writes disabled; read fresh os.getloadavg immediately before the contemplated test launch.",
+      "exit": 0,
+      "outcome": "Source and qualification preflight passed. Five-minute load 45.6943359375 failed admission. No Node subprocess or persistent log created. This was one admission attempt, not an executed test gate."
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-reporter=tap --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
+      "exit": 0,
+      "outcome": "Independent synthetic gate: 19 tests, 19 PASS, 0 FAIL/cancelled/skipped/todo; owned group 59546 absent. Preflight PID/PGID and terminal metadata were emitted before public TAP inspection. Fresh five-minute load 24.0009765625; no stderr read, persistent log or cleanup signal."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "After the terminal gate, verify clean worktree; recompare helper and test bytes and SHA256 to 7d9; confirm exact original b078da3e test prefix; compare renewed work-order bytes to 538a238e0.",
+      "exit": 0,
+      "outcome": "All static identity checks passed. No additional application or test execution."
+    }
+  ],
+  "preservedLimits": [
+    "The question concerns the returned sampled live-JS allocation-site profile, not lifetime traffic, a complete allocation census, retaining ownership, native/WASM backing memory or CPU attribution.",
+    "providerLossKnown remains 0. Unknown provider loss remains unknown; gaps caused by collection are not reclassified as dropped samples.",
+    "Reducer/export bounds do not cap V8 accumulation, protocol serialization, parsing, profile materialization or collection GC. No hard profiler-memory bound is proved.",
+    "No installed Node/V8 identity, actual GC/resource behavior, module-source identity, profiler exclusivity, real stream alignment or integration behavior was qualified.",
+    "No overhead measurement, allocation/native cause, optimization, proof, wallet readiness or live authorization follows from this static review."
+  ],
+  "scopeDecision": {
+    "am1StaticallyCorrected": true,
+    "requiredSourceCorrections": 0,
+    "mockImplementationAccepted": true,
+    "revisedAuthorRedGreenPassed": true,
+    "independent19TestGatePassed": true,
+    "sourceOrTestChangedByReviewer": false,
+    "nodeOrProjectTestsExecutedByReviewer": true,
+    "inspectorOrSdkImportedOrExecuted": false,
+    "privateInputsAccessed": false,
+    "nativeStderrOrRawCaptureAccessed": false,
+    "installedSourceAccessed": false,
+    "exactInstalledRuntimeQualified": false,
+    "liveIntegrationAccepted": false,
+    "liveRunAuthorizedByThisReview": false,
+    "hardV8MemoryBoundProved": false,
+    "zeroHiddenProviderLossProved": false,
+    "profilerOverheadMeasured": false,
+    "allocationOrNativeCauseKnown": false,
+    "optimizationJustified": false,
+    "walletReadinessEstablished": false,
+    "pushed": false,
+    "revisedAuthorRedGreenProvenance": "Controller-executed and recorded at b34cc599a; reviewer verified public record/identity only.",
+    "publicTerminationHelperImported": true,
+    "priorIndependentGateNotAdmittedForCapacity": true,
+    "priorIndependentWrapperAttemptInconclusivePreserved": true,
+    "requiredMockGatesRemaining": 0
+  },
+  "controllerRedGreenEvidence": {
+    "pathRead": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-mock-red-green-qualification.json",
+    "qualificationCommit": "b34cc599a",
+    "matchesExactCommitBytes": true,
+    "sha256": "fadcc4b3947b3c9469dc9e8dda4bfaa62207eeb3826911db7978db3399822dc2",
+    "sourcePin": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+    "oldHelperPin": "b078da3e0410cf724746938428943802f67125ff",
+    "oldHelperSha256": "d8c9d12bef60a19ed60aa5f1c299e2c403a0ae45d1355aef42a9649fbfa003ca",
+    "sameTestBytesSha256": "2fe333598357b3cd29404ddbfd5a1c66bd51c1d34e4d7c8146b1cdc3ea24bc63",
+    "fixedHelperSha256": "d0a36d3838ac2d098be266dde2ae99c27d0bc9121f5e8c63902a2ed46fe4b3df",
+    "red": {
+      "tests": 19,
+      "pass": 16,
+      "fail": 3,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "exitCode": 1,
+      "ownedGroup": 27849,
+      "recordedOwnedGroupAbsent": true,
+      "recordedIndependentGroupAbsent": true
+    },
+    "green": {
+      "tests": 19,
+      "pass": 19,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "exitCode": 0,
+      "ownedGroup": 28402,
+      "recordedOwnedGroupAbsent": true,
+      "recordedIndependentGroupAbsent": true
+    },
+    "meaning": "Accepted as explicitly attributed controller execution evidence. The controller reports the same 19 test bytes in both runs, original helper restored to the fixed pin after RED, exactly the three expected cancellation failures, then GREEN success. This reviewer independently compared document bytes to the named commit, rejected duplicate keys, checked terminal/count fields and matched current helper/test hashes. Controller logs and prior owned process groups were not independently read or queried by this reviewer."
+  },
+  "independentGateAdmissionAttempts": [
+    {
+      "preflightHead": "88e88293469b0cc8b01fe077b57c7d984f386834",
+      "cleanTrackedAndUntrackedPreflight": true,
+      "sourceAndTestsEqual7d9": true,
+      "status": "NOT_ADMITTED",
+      "utc": "2026-10-04T03:36:46.390102+00:00",
+      "loadAverage": [
+        55.38232421875,
+        45.6943359375,
+        44.953125
+      ],
+      "fiveMinuteLoadLimitExclusive": 40,
+      "testProcessCreated": false,
+      "persistentLogCreated": false,
+      "ownedProcessGroup": null,
+      "exitCode": null,
+      "tests": null,
+      "schedulerReleasedImmediately": true,
+      "allowedHelperImported": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/scripts/test/midnight_product_acceptance.py",
+      "allowedHelperSha256": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+      "helperUse": "Imported with Python -B solely for the granted termination_guard/stop_owned_process wrapper. No helper command, wallet/SDK/runtime operation or project test ran; capacity returned before entering the process-launch path.",
+      "wrapperExit": 0
+    },
+    {
+      "preflightHead": "a81dbc8e7ffd8fc82bd39ffdaed07671bd45c02e",
+      "cleanTrackedAndUntrackedPreflight": true,
+      "sourceAndTestsEqual7d9": true,
+      "status": "INCONCLUSIVE_WRAPPER_FAILURE",
+      "preliminaryLoadUtc": "2026-10-04T03:57:23.389625+00:00",
+      "preliminaryLoadAverage": [
+        35.50341796875,
+        34.55859375,
+        40.65380859375
+      ],
+      "freshPrelaunchFiveMinuteCheckPassed": true,
+      "freshPrelaunchNumericValueRecorded": false,
+      "wrapperExit": 1,
+      "fixedFailure": "AttributeError: summary regular-expression match was None before group(1).",
+      "childLaunchEstablished": false,
+      "childExitCode": null,
+      "testCounts": null,
+      "ownedProcessGroup": null,
+      "ownedGroupAbsenceEstablished": false,
+      "persistentLogCreated": false,
+      "automaticRetry": false,
+      "interpretation": "The wrapper checks fresh load below 40 before its Popen path, catches execution exceptions, runs owned cleanup when a Popen handle exists, then parses captured output. Metadata was printed only after parsing. Reaching the parser does not establish successful child launch, completion, exit or absence. The failed script reported no child identifiers or output. The exact missing summary line and underlying child result remain unknown.",
+      "controllerNotified": "Immediately reported wrapper failure; then clarified that without metadata neither successful launch nor terminal group absence was independently established. Requested exact-command process-census authorization if needed and a renewed single-file grant after ownership is resolved."
+    },
+    {
+      "status": "PASS",
+      "preflightHead": "4ea86fa113ebab8fd86d438c7803bde7aa72f102",
+      "startedUtc": "2026-10-04T04:03:57.101503+00:00",
+      "prelaunchLoadAverage": [
+        26.71240234375,
+        24.0009765625,
+        32.5556640625
+      ],
+      "pid": 59546,
+      "pgid": 59546,
+      "childExitCode": 0,
+      "wrapperExit": 0,
+      "ownedGroupAbsent": true,
+      "tests": 19,
+      "pass": 19,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "details": "See independentGate. This newly authorized result stands alone; it does not resolve missing data from the earlier wrapper attempt."
+    }
+  ],
+  "gateResolution": {
+    "status": "SATISFIED_FOR_SYNTHETIC_MOCK_SCOPE",
+    "controllerRedGreenSatisfied": true,
+    "independentGateGranted": true,
+    "independentGateExecuted": true,
+    "independentGatePassed": true,
+    "originalRequestedCommand": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
+    "renewedReporterOnlyChange": "The controller explicitly added --test-reporter=tap after the inconclusive wrapper attempt. The test file, all assertions, source bytes, 60+5 timeout budget and serial concurrency remain unchanged.",
+    "remainingRequiredMockGates": [],
+    "separateFutureWork": "Exact runtime/source identity, actual profiler behavior and resource bounds, opt-in integration, real four-stream transport, independently acquired whole-run facts and any live observation require their own scope and gates. None is accepted by this mock review."
+  },
+  "priorAttemptOwnershipResolution": {
+    "controllerReportedUtc": "2026-10-04T04:00:48.424591Z",
+    "controllerCommand": "pgrep pattern '[n]ode[^\\n]*test/midnight_product/metrics/allocation-metrics[.]test[.]mjs'",
+    "controllerReportedExit": 1,
+    "controllerReportedMatchingPids": 0,
+    "signalsSent": false,
+    "provenance": "Primary controller message; reviewer did not execute the census or inspect the process table.",
+    "limit": "No matching current task process does not recover the failed attempt original PGID, child exit or test counts. All remain unknown; that attempt is not a PASS or retroactively qualified."
+  },
+  "independentGate": {
+    "status": "PASS",
+    "authorizationCommit": "538a238e0c07318b8add4bd27d926c506d243c48",
+    "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-reporter=tap --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-rereview-20261004",
+    "preflightHead": "4ea86fa113ebab8fd86d438c7803bde7aa72f102",
+    "cleanTrackedAndUntrackedPreflight": true,
+    "sourceAndTestBytesEqual7d9BeforeAndAfter": true,
+    "startedUtc": "2026-10-04T04:03:57.101503+00:00",
+    "prelaunchLoadAverage": [
+      26.71240234375,
+      24.0009765625,
+      32.5556640625
+    ],
+    "fiveMinuteLoadLimitExclusive": 40,
+    "pid": 59546,
+    "pgid": 59546,
+    "childExitCode": 0,
+    "controllerFailure": false,
+    "failureKinds": [],
+    "ownedGroupAbsent": true,
+    "cleanupHelperUsed": false,
+    "signalsNeeded": false,
+    "groupEvidence": "Both post-communication os.killpg(59546, 0) probes raised ProcessLookupError. The wrapper emitted ownedGroupAbsent true before publishing public TAP stdout and before any count interpretation.",
+    "wrapper": "Python -B imported the explicitly allowed public acceptance termination_guard/stop_owned_process helper. Popen(start_new_session=True) received only the fixed public PATH; env -i scrubbed the Node environment. The wrapper polled communicate in at most 0.5-second intervals with a 70-second outer execution wait, leaving accepted cleanup within the 80-second cap. PID/PGID and terminal metadata were printed before public stdout; no count parser ran in the wrapper.",
+    "wrapperExitCode": 0,
+    "wrapperElapsedSeconds": 2.532676,
+    "tests": 19,
+    "suites": 0,
+    "pass": 19,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "nodeDurationMs": 1390.009791,
+    "publicStdoutBytes": 4473,
+    "stdoutEvidence": "TAP version 13, ok 1 through ok 19, plan 1..19, and exact terminal counts were inspected from this tool response. Cases 16-19 are the successful control plus enable/startSampling/stopSampling cancellation fault cases.",
+    "stderrRead": false,
+    "persistentLogCreated": false,
+    "schedulerReleasedImmediately": true,
+    "meaning": "One independent single-file synthetic gate passed at unchanged reviewed source/test bytes. No actual profiler or SDK operation ran. The elapsed figures describe this mock command only and do not measure profiler overhead or wallet performance."
+  }
+}

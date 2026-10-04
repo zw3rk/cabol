@@ -1,0 +1,38 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-pipeline-metrics",
+  "taskBaseCommit": "377b23cdb",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-pipeline-metrics-20261003",
+  "branch": "midnight/product-wallet-pipeline-metrics-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-pipeline-metrics-result.json"
+  ],
+  "objective": "Extend developer-only default-off instrumentation to measure the exact pinned SDK receive/offer/decode/apply boundaries. Instrumentation only, no optimization, configuration or installed SDK change.",
+  "readFirst": [
+    "CLAUDE.md",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+    "lode/midnight-product-work-orders/H-wallet-sync-analysis-result.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-wallet-metrics-first-inconclusive.json",
+    "scripts/test/midnight_wallet_sync_metrics.mjs"
+  ],
+  "measurementBasis": "First actual fresh preprod measurement is incomplete: unshielded strict10.811s, shielded/dust not strict at181.327s; sampledheap3978127520bytes. These metrics do not establish allocation ownership/backlog/cause. Existing Stream.async queue bounded16; pending offer promises may retain values but remain unmeasured.",
+  "scopeAuthorization": "Separate second instrumentation scope: allow a developer-only Node registered load hook that verifies exact pinned SDK source hashes and applies guarded observation probes to source returned in memory. Do not modify on-disk installed SDK/runtime or algorithms/configuration. This scope supersedes the first helper work order external-only limit for this task only.",
+  "constraints": [
+    "Isolated exact ACL; no existing test edits, root/original/qualified-candidate edits, runtime/SDK/store modifications, profile changes, Make/Nix changes, optimization, nested agents, provider fallback or pushes. No native/Dune/network/wallet/proof/sign/submit/services/private-file/env reads. Mock tests only.",
+    "Require explicit --pipeline-metrics absolute-new-file option alongside existing --metrics base stream. With flag absent keep existing argument behavior and zero pipeline module import/hooks/probes/subscriptions/timers/sinks. Preserve existing helper tests and baseline default-off path. New file bounded exclusive0600 under canonical0700 sameuid dir, independent fixed schema and existing sink safety.",
+    "Root will provide the verified analyst report when committed. Inspect exact installed SDK3/facade3/indexer1.2/Effect3.22.2 files under installedruntimevi0. No invented CustomDustWallet/builder hooks. Fail closed before createWalletContext on source/version/anchor mismatch; verify all transformed files before any wallet/network startup. Closed small exact transformation ACL; preserve every original algorithm, argument, receiver, result, error, batching/scheduling/retry and subscription cancellation behavior.",
+    "Numeric-only per-static-lane/per-bounded-subscription-epoch counters: received callback count, offer pending/settled/rejected (pending is not Queue.size), decoded count/failure/walltime, apply call/batch-event count/failure/walltime. Distinguish successful processing from progress-only/stale batches; do not label call counts as blockchain events. Count retry/reconnect epochs so resets cannot resemble drained work. If any needed seam cannot be safely instrumented, state precise limit and return smallest supported portion rather than inventing data.",
+    "No payload/state/event/keys/arguments/results/errors/stacks/URL/address/rawquery/variables retention, logging or serialization. SDK source probe computes only numeric scalars immediately and passes fixed enum/numbers to observer. No per-event rows, sample queue, promise/history collection, profiler/heap snapshot. Bounded2s aggregated samples, fixed metadata only, no arbitrary dynamic strings. Do not globally instrument every Effect queue or retain promise sets.",
+    "Observation must not consume a stream twice, change queue bound or backpressure, handle/suppress previously unhandled rejections, delay or drain SDK processing, patch prototypes, replace wallet construction, or call serialization. Probe failures must propagate as fixed measurement failure and cleanup, never silent green. Include observer overhead and unmeasured-scope limits.",
+    "Preserve fresh all-three strict readiness180 operation/210+10 root bound, defaultheap, SDK versions and exact loader singleton/resolver. Preserve signal/late-context/close cancellation fixes and lifecycle phase single accounting. All active hook/timer/sink resources removed on every success/error/cancel path.",
+    "TDD paired new tests with exact installed-source fixtures obtained only from public source: red first for source guards/default-off/unknown pipeline args, receive+offer settled/rejected/epoch, decode/apply success/error and original receiver/result/error semantics, partial sink/observer/cancel cleanup, sentinel privacy and no payload retention. Existing25 testmethods unchanged. Tests<=90+10, Node pinned24.1 path from installedruntime. Commit instrumentation before any actual measurement. Report exact RED/GREEN commands/counts and limitations in separate handoff. Fresh non-author Astraxhigh review required before root measurement."
+  ]
+}

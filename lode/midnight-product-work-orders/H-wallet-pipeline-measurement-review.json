@@ -1,0 +1,20 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-pipeline-measurement-review",
+  "base": "84d42b10e",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-pipeline-measurement-review-20261003",
+  "branch": "midnight/product-pipeline-measurement-review-20261003",
+  "provider": {"model": "gpt-6-astra", "reasoning": "xhigh"},
+  "acl": ["lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-MEASUREMENT-1.json"],
+  "objective": "Independently interpret the completed but incomplete preprod pipeline observation. Separate measured findings, testable hypotheses and unmeasured causes; identify the smallest justified next investigation.",
+  "requirements": [
+    "Fresh context, author-independent review. Read applicable repository rules and CONTEXT files. Verify the archived numeric observation and two JSONL digests against H-wallet-pipeline-first-qualification.json. Read only these public numeric records, public instrumentation/wrapper review, relevant prior numeric measurement and exact public installed SDK source. Never read profiles, wallets, passwords, native stderr, endpoints or environment values.",
+    "Record ACCEPT, REVISE or REJECT for evidence interpretation, not product readiness. Wallet outcome is incomplete, Make2, controller publication0, no OOM signature, owned group cleaned up, no proof/transaction. Do not reinterpret pipeline terminal rows as successful CLI completion.",
+    "Compute marginal receive/decode/apply changes and timing splits over samples with valid unique epochs. Respect index units versus event-input units, first/final partial batches and wall-clock versus summed stage timers. Exact queue occupancy, offer settlements and allocation ownership remain unavailable. Validate counters against pinned callback instrumentation before assigning meaning.",
+    "Compare prior phase-only measurement only with stated limits: both fresh/default heap/incomplete, but host contention and an added instrumentation run prevent a controlled optimization claim. Do not infer an allocation cause from heap/counter correlation or a cumulative count as a rate.",
+    "Inspect source only where measured results justify it. Propose the narrowest next instrumentation or performance hypothesis with falsification criteria; do not author runtime changes. A configuration or optimization proposal must cite the actual supported SDK API and preserve all-three strict sync, cleanup, deadlines, default heap and receipt semantics.",
+    "Pure bounded numeric/source probes only, each at most30+5 seconds. No Dune/Nix/heavy builds, actual SDK/proof/network operations, services, private-file reads, edits outside report ACL, nested agents, fallback providers or pushes. No existing test corrections.",
+    "Commit the evidence-only report with exact source and command provenance, actual dispatch identity, and no attribution trailers. Report limitations and next steps plainly."
+  ]
+}

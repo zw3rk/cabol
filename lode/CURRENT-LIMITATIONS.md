@@ -1,12 +1,88 @@
 # CABOL — Current Limitations (Midnight/ZKIR)
 
+**Product integration update — 2026-10-03:** the canonical default backend is
+`direct-zkir`; `official-direct-zkir` remains a deprecated input alias. The
+compile/check/deploy/contract/status/resume path is implemented in isolated
+product worktrees. Ordinary compilation and runtime proof verification are
+separate; the legacy audit proof gate remains unchanged.
+
+The new captured `678d6bbb2` compiler now builds successfully as
+`wq1vhb4khiwjgfbx2nlpz190a74hf6rk`. Its exact wrapper and compiler digests
+are recorded. It passes 11 installed runtime checks, 12 automatic compile/bundle steps,
+six SDK composition checks and 18 replay steps with three real proofs.
+Its fresh devnet cycle passes 42 steps, five distinct confirmed transactions,
+nine reads and three later status/resume observations. Older results keep
+their compiler identity.
+
+The captured combined-source Nix compiler `09gd4m95h780nk06rncmzidxa0fz50wy`
+builds successfully. Its own outside-checkout workflow passes 12 offline
+steps, 11 installed runtime checks, singleton/polling cleanup, six SDK
+composition checks and 18 replay steps with three real proofs. These results
+bind the captured compiler source and exact binary. The prior 900-second
+build timeout is preserved; its cause remains unknown. The earlier 42-step
+devnet cycle and five confirmed transactions qualify the older installed
+compiler. The original campaign subsequently advanced to captured
+`678d6bbb2`. Its prepared merge changes 12 compiler-fileset source paths,
+including parser diagnostic locations. Its new native, installed, offline,
+SDK, replay and devnet gates now pass, as recorded above. Existing results
+retain their exact older source scope. Compatibility and preprod gates remain
+pending.
+Mainnet is unqualified and rejected by the supported profiles.
+
+That captured upstream merge also removed 66 existing AdaBasic test
+registrations and support stanzas. The independently accepted restoration is
+integrated. Existing test bodies and assertions remain intact. The quoted-name
+guard repair has independent acceptance, and the root Make target passes all
+24 source checks. Full restored family gates have not run.
+
+Preprod wallet synchronization remains incomplete. The first run hit the
+default Node heap limit. A later fresh read-only measurement preserves 60
+numeric samples but ends without completion. It records no native OOM
+signature and does not establish allocation ownership or cause. No
+public-network transaction was submitted in these runs. Default-off pipeline
+instrumentation now has fresh independent acceptance, 49 Node source/mock
+tests and 13 Make guards. Its actual read-only measurement retained 176 valid
+numeric records and 70 paired samples. Wallet sync remained incomplete, with
+Make exit 2 after 215.103 seconds, no native OOM signature and owned processes
+cleaned up. Receive counts exceeded decode counts in both instrumented lanes;
+exact queue occupancy and allocation ownership remain unmeasured. Independent
+review accepts this interpretation. The default-off inner helper timers pass 62 Node source/mock checks and 13
+Make guards. Independent review found one invalid final-clock duration case;
+the additive fix has fresh acceptance with 71 Node and 13 Make checks.
+The new Make transport has independent acceptance with 3 new and 13 unchanged
+guards. The integrated central target passes 22 Node and 3 Make checks.
+The capture wrapper has independent acceptance with 254 pure checks.
+The first live helper observation has accepted interpretation; wallet sync
+remains incomplete. No performance fix is qualified. The fresh inner-helper observation retains 271 numeric records and 78
+paired samples. Wallet sync remains incomplete: Make exit 2 after 188.355
+seconds, no native OOM signature, and owned processes cleaned up. First-to-last
+paired delta windows place more than 99.95% of outer apply time inside the
+original replay/apply helpers in both lanes. Counts and one active epoch match
+throughout. Independent review accepts the observed-window interpretation.
+These nested elapsed
+spans do not identify CPU or allocation ownership. No performance change or
+cross-run improvement is claimed. The full 81-method acceptance suite passes in 140.321 seconds with no
+failures, errors or skips. The 195-test Node aggregate also passes with zero
+failures, cancellations or skips. The current compiled C07 source-location checks pass all 17 cases; OX
+type-error checks pass all 10 cases. All 30 frozen schema checks pass through
+the current compiled CLI. The remaining OCaml/CLI, compatibility and legacy/
+property gates are pending. The public Nix environment transport correction
+has independent acceptance. Its integrated pure Make target passes 13 checks;
+remaining heavyweight jobs await the required host-load limit.
+
+The publication and approved PID fixture corrections have scoped independent
+acceptance. The four-step walkthrough passes fresh review and 17 static
+checks; visual QA is unavailable. See
+`lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` for exact identities, records and
+pending gates. The dated spike records below retain their historical scope.
+
 **As of:** 2026-09-30 (post R12/R13 + devnet AND Preprod deploy spikes;
 readiness inventory 12/12 Green, suite 709/709 exit 0, first honest
 `officialZkir:true`, first live devnet deployment, first public-network
 deployment with call legs and readbacks)
 **Backend default (2026-10-02, user-directed flip, dossier
 `lode/critical-review/midnight-flip-default-direct-2026-10-02/`):**
-`official-direct-zkir` is now the default Midnight backend
+`official-direct-zkir` became the default Midnight backend at that revision
 (`src/midnight/backend.ml:87`); `compact-managed-zkir` stays selectable
 and unchanged as the reference route, and the fail-closed per-compile
 gate is unchanged. Entries below that name the Compact-managed route

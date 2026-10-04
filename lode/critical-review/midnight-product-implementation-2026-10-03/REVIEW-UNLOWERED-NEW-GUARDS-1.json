@@ -1,0 +1,167 @@
+{
+  "format": "cabol-midnight-unlowered-new-guards-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "reviewer": {
+    "agent": "/root/review_unlowered_new_guards",
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "context": "fresh; fork_turns none; exact provider requested by controller",
+    "independentOfAuthor": true,
+    "nestedAgents": false
+  },
+  "reviewedHead": "b5f5961cf25304d52f2524715ca46852229fe750",
+  "baselineCommit": "f18ed377f1f291618dd52f9ad2d3679783e16459",
+  "scope": "Independent review of the new six-case regression file and the appended unloweredRegressionCharacterization report only. ACCEPT means the new guards meaningfully characterize the three existing coverage defects and preserve the three stated controls. It does not mean the unchanged guard or a corrected gate passes.",
+  "blockingFindings": [],
+  "decision": "The unchanged original script independently reproduces exactly three expected regression failures and three passing controls. The mock uses the real guard's filesystem and invocation seam, retains actual shell collection/compile/sweep behavior, and makes missing emissions and basename reuse observable. No existing script, fixture, assertion, or proposal was modified.",
+  "reviewedArtifacts": [
+    {
+      "path": "test/midnight_product/acceptance/test_unlowered_emission_coverage.py",
+      "sha256": "018b5f1a576bd370edf914cbc24493477370fb473e284ba3252f302fcdcaf634"
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-diagnosis.json",
+      "sha256": "7613c6af588301cfdc82b6d55d20a30bf4dda7a9315457357e1893195ce34f1e",
+      "reviewedSection": "unloweredRegressionCharacterization"
+    }
+  ],
+  "applicableInstructions": {
+    "repository": "AGENTS.md resolves to CLAUDE.md; read repository instructions and controller task constraints.",
+    "contextFiles": "No applicable CONTEXT.md exists along the repository, test/midnight_product/acceptance, or review-dossier paths.",
+    "writeAcl": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-UNLOWERED-NEW-GUARDS-1.json only"
+  },
+  "verifiedFindings": [
+    {
+      "id": "NEW-GUARD-01",
+      "conclusion": "The seam exercises the unchanged real shell guard.",
+      "evidence": [
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:13",
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:38",
+        "scripts/test/midnight_unlowered_guard.sh:10",
+        "scripts/test/midnight_unlowered_guard.sh:47"
+      ],
+      "reason": "Each case creates a fresh task-owned mock repository, copies the current guard bytes and checks equality, and places its executable mock at the guard's hardcoded _build_midnight/default/src/cabol.exe path. Source paths match the real example and golden glob depths. Original corpus collection, basename calculation, compile handling, grep sweeps and exit handling execute unchanged.",
+      "limits": "The mock models emission presence, token text and exit status. It does not parse CABOL, validate Midnight IR, test real backend route selection, or establish compiler/proof behavior."
+    },
+    {
+      "id": "NEW-GUARD-02",
+      "conclusion": "The negative cases expose the claimed coverage gaps with meaningful controls.",
+      "evidence": [
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:20",
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:87",
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:102"
+      ],
+      "reason": "Empty corpus requires zero invocations and rejection. Missing emission logs one real mock invocation, leaves no IR and exits1. Shared basename compiles an emitting example before a nonemitting golden into the original shared output path, reproducing stale-artifact masking. That test also requires distinct output paths once rejection succeeds. The positive case emits for both source roots and includes compiler exit1, so rejecting every nonzero compile or every corpus cannot satisfy the suite.",
+      "observed": "All three defect cases fail at assertNotEqual(code, 0) because the original guard reports PASS/exit0. Invocation-count and temporary-output cleanup assertions run before those failures. The shared-output uniqueness assertion is not reached on this original RED baseline."
+    },
+    {
+      "id": "NEW-GUARD-03",
+      "conclusion": "The paired controls retain real producer and artifact rejection.",
+      "evidence": [
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:29",
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:82",
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:111"
+      ],
+      "reason": "The retired artifact case emits draft.unsupported.fixture inside contract.midnight-ir.json. The producer case writes the actual parametrized wire.unsupported expression under src/midnight and still emits clean IR. Each requires a nonzero exit plus GUARD RESULT: FAIL. The clean emission case requires exit0 plus GUARD RESULT: PASS. Compiler crashes or absent executables cannot replace a successful control, and a generic shell error without the semantic FAIL marker cannot satisfy rejection.",
+      "limits": "These controls pin representative retired artifact and producer patterns; they do not claim exhaustive coverage of every original grep alternative."
+    },
+    {
+      "id": "NEW-GUARD-04",
+      "conclusion": "The mock execution is bounded and uses task-owned files and sessions.",
+      "evidence": [
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:39",
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:52",
+        "test/midnight_product/acceptance/test_unlowered_emission_coverage.py:60"
+      ],
+      "reason": "Each shell invocation starts a new session with only PATH=/usr/bin:/bin and a task-owned TMPDIR. communicate has a 10s timeout; finally sends SIGKILL only to that invocation's process group and reaps with a 2s bound. The mock Python shebang uses -I. TemporaryDirectory cleanup is registered before setup work, and every normally completed invocation checks that the guard removed its output tree.",
+      "independentRun": "The whole suite ran under a separate 60s session supervisor with PATH as its only inherited child environment entry. The supervisor reaped its child and verified its owned process group absent.",
+      "limits": "The six cases complete normally; no hung-child fault injection was executed. Per-guard timeout and kill/reap behavior was reviewed in source. The outer group-absence check is not claimed as an independent observation of every nested session."
+    },
+    {
+      "id": "NEW-GUARD-05",
+      "conclusion": "The appended characterization is accurate about RED status and approval boundaries.",
+      "evidence": [
+        "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-diagnosis.json:213"
+      ],
+      "reason": "The appended report names all six cases, their actual outcomes, the unchanged baseline, exact test bytes and preserved proposal hashes. Independent execution confirms the reported 3 failures, 0 errors and suite exit1. No expected-failure decorator, skip, assertion weakening, compiler replacement in the real repository, or corrected-script execution was introduced."
+    }
+  ],
+  "independentExecution": {
+    "command": [
+      "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+      "-I",
+      "test/midnight_product/acceptance/test_unlowered_emission_coverage.py"
+    ],
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004",
+    "supervisor": "Python Popen(start_new_session=True), env={'PATH':'/usr/bin:/bin'}, communicate(timeout=60), finally killpg(owned pid,SIGKILL), communicate(timeout=2), then killpg(owned pid,0) returns ProcessLookupError.",
+    "wholeTimeoutSeconds": 60,
+    "timedOut": false,
+    "elapsedSeconds": 2.058,
+    "ownedPgid": 51155,
+    "ownedGroupAbsent": true,
+    "tests": 6,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 0,
+    "suiteExitCode": 1,
+    "supervisorOutcomeAssertionsExitCode": 0,
+    "expectedRed": [
+      "test_empty_corpus_is_rejected",
+      "test_missing_all_fresh_ir_is_rejected",
+      "test_shared_basename_cannot_cover_a_missing_emission"
+    ],
+    "greenControls": [
+      "test_complete_emission_accepts_intentional_nonzero_exit",
+      "test_retired_emitted_token_is_rejected",
+      "test_retired_source_producer_is_rejected"
+    ],
+    "interpretation": "The supervisor's successful outcome assertions confirm the expected RED characterization; they do not convert the regression suite's exit1 into a corrected-gate PASS.",
+    "rawOutput": "test_complete_emission_accepts_intentional_nonzero_exit (__main__.UnloweredEmissionCoverage.test_complete_emission_accepts_intentional_nonzero_exit) ... ok\ntest_empty_corpus_is_rejected (__main__.UnloweredEmissionCoverage.test_empty_corpus_is_rejected) ... FAIL\ntest_missing_all_fresh_ir_is_rejected (__main__.UnloweredEmissionCoverage.test_missing_all_fresh_ir_is_rejected) ... FAIL\ntest_retired_emitted_token_is_rejected (__main__.UnloweredEmissionCoverage.test_retired_emitted_token_is_rejected) ... ok\ntest_retired_source_producer_is_rejected (__main__.UnloweredEmissionCoverage.test_retired_source_producer_is_rejected) ... ok\ntest_shared_basename_cannot_cover_a_missing_emission (__main__.UnloweredEmissionCoverage.test_shared_basename_cannot_cover_a_missing_emission) ... FAIL\n\n======================================================================\nFAIL: test_empty_corpus_is_rejected (__main__.UnloweredEmissionCoverage.test_empty_corpus_is_rejected)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004/test/midnight_product/acceptance/test_unlowered_emission_coverage.py\", line 88, in test_empty_corpus_is_rejected\n    self.assert_rejected(self.run_guard(0))\n  File \"/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004/test/midnight_product/acceptance/test_unlowered_emission_coverage.py\", line 84, in assert_rejected\n    self.assertNotEqual(code, 0, output)\nAssertionError: 0 == 0 : --- producer check ---\n--- corpus compile ---\ncompiled 0 sources\n--- artifact sweep ---\nGUARD RESULT: PASS (0 sources swept, no producers, no retired tokens)\n\n\n======================================================================\nFAIL: test_missing_all_fresh_ir_is_rejected (__main__.UnloweredEmissionCoverage.test_missing_all_fresh_ir_is_rejected)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004/test/midnight_product/acceptance/test_unlowered_emission_coverage.py\", line 92, in test_missing_all_fresh_ir_is_rejected\n    self.assert_rejected(self.run_guard(1))\n  File \"/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004/test/midnight_product/acceptance/test_unlowered_emission_coverage.py\", line 84, in assert_rejected\n    self.assertNotEqual(code, 0, output)\nAssertionError: 0 == 0 : --- producer check ---\n--- corpus compile ---\ncompiled board (exit 1, partial artifacts swept too)\ncompiled 1 sources\n--- artifact sweep ---\nGUARD RESULT: PASS (1 sources swept, no producers, no retired tokens)\n\n\n======================================================================\nFAIL: test_shared_basename_cannot_cover_a_missing_emission (__main__.UnloweredEmissionCoverage.test_shared_basename_cannot_cover_a_missing_emission)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004/test/midnight_product/acceptance/test_unlowered_emission_coverage.py\", line 98, in test_shared_basename_cannot_cover_a_missing_emission\n    self.assert_rejected(result)\n  File \"/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004/test/midnight_product/acceptance/test_unlowered_emission_coverage.py\", line 84, in assert_rejected\n    self.assertNotEqual(code, 0, output)\nAssertionError: 0 == 0 : --- producer check ---\n--- corpus compile ---\ncompiled shared (exit 0)\ncompiled shared (exit 1, partial artifacts swept too)\ncompiled 2 sources\n--- artifact sweep ---\nGUARD RESULT: PASS (2 sources swept, no producers, no retired tokens)\n\n\n----------------------------------------------------------------------\nRan 6 tests in 1.928s\n\nFAILED (failures=3)\n{\"command\": [\"/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12\", \"-I\", \"test/midnight_product/acceptance/test_unlowered_emission_coverage.py\"], \"cwd\": \"/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004\", \"childEnvironment\": {\"PATH\": \"/usr/bin:/bin\"}, \"timeoutSeconds\": 60, \"timedOut\": false, \"exitCode\": 1, \"elapsedSeconds\": 2.058, \"ownedPgid\": 51155, \"ownedGroupAbsent\": true}\nIndependent outcome assertions: PASS; underlying regression suite remains expected RED.\n"
+  },
+  "preservation": {
+    "baselineBytesMatched": true,
+    "paths": [
+      {
+        "path": "scripts/test/midnight_unlowered_guard.sh",
+        "sha256": "8eebc3d779ee59d99d7c5a9d95dfb4b41612c6b4b602c210afe1383b76af49e7"
+      },
+      {
+        "path": "scripts/test/midnight_cli_machine_tokens.sh",
+        "sha256": "c120873351a0a8bd9870294de66f11ac4f6568f333440897b9117364135d5670"
+      },
+      {
+        "path": "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
+        "sha256": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9"
+      },
+      {
+        "path": "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
+        "sha256": "214beb844dd5a4c8df9980652f873a1cc8163d63dead287b686380119e50d8c6"
+      },
+      {
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-proposed.patch",
+        "sha256": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9"
+      }
+    ],
+    "sourceDiffFromBaseline": "Only the new regression file and the appended diagnosis section differ at reviewedHead.",
+    "existingTestsModified": false,
+    "proposalsApplied": false,
+    "correctedScriptReconstructedOrExecuted": false
+  },
+  "priorStaticReview": {
+    "commit": "a28b327508f2decf67ad4ba611158b1a2143b830",
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CLI-TOKEN-DIAGNOSIS-1.json",
+    "verdict": "ACCEPT",
+    "relation": "Read from its Git object for scope and provenance. It accepts factual diagnosis and static unapplied proposals for human review. It does not authorize application or establish runtime qualification; this new-guard review does not expand its scope."
+  },
+  "approvalBoundary": {
+    "humanApprovalRequiredForExistingTestCorrection": true,
+    "approvalGrantedByReview": false,
+    "correctedGatePass": false,
+    "runtimeQualification": false,
+    "integrationAuthorized": false,
+    "nextUsefulCheck": "After explicit human approval for the existing-test fix, apply only the exact approved correction, rerun these unchanged new regression assertions, and perform controller-owned final qualification of the actual guard with public inputs and bounded serialized execution. Preserve any failure. No integration before the approved fix and final qualification."
+  },
+  "privacy": "Only repository public source, reports and proposal bytes were read or hashed. Runtime files were synthetic task-owned fixtures under /tmp. No private profile, seed, wallet state, native capture body or cache contents were read, copied or hashed. No production compiler, build, SDK, network, wallet or proof job ran."
+}

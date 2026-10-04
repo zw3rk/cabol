@@ -1,0 +1,42 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-ocaml-public-environment",
+  "sourceBaseCommit": "904de4085ea3c1259c4e592372d28506ef6a37d9",
+  "taskBaseProvenance": "Task worktree starts at this committed work order; controller supplies its exact commit before dispatch.",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-ocaml-public-env-20261003",
+  "branch": "midnight/ocaml-public-env-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "objective": "Fix verified loss of public Nix compiler flags and wrapper role markers in the isolated Midnight OCaml test driver. No compiler/runtime/flake/private or existing assertion changes.",
+  "evidence": {
+    "commonBuildSession": 67527,
+    "exitCode": 1,
+    "missingLibrary": "-lev",
+    "logSha256": "19ff012a91c5c8be731bb99729a08d0207039f73c21e6f7e65bea8db810c63c4",
+    "controls": {
+      "unsuffixedFlagsOnly": 1,
+      "hostRoleOnly": 1,
+      "flagsAndHostRole": 0
+    },
+    "rootCause": "Nix wrapper accumulateRoles requires NIX_CC_WRAPPER_TARGET_HOST_arm64_apple_darwin before mangling unsuffixed NIX_LDFLAGS."
+  },
+  "acl": [
+    "scripts/test/midnight_ocaml_env.sh",
+    "test/midnight_product/toolchain/test_ocaml_environment.py",
+    "Makefile",
+    "lode/midnight-product-work-orders/H-ocaml-public-environment-result.json"
+  ],
+  "requirements": [
+    "Read applicable instructions/CONTEXT. Only task worktree writes. No frontend, compiler, runtime, flake, existing tests/fixtures/expectations or other worktree/store writes.",
+    "TDD: add NEW paired tests before implementation. Keep unchanged81 acceptance methods/13Make guards byte-identical. No correction approval scope inferred.",
+    "Prefer a small shell argv wrapper that execs env-i with PATH,OCAMLPATH,CAML_LD_LIBRARY_PATH,OUNIT_RUNNER=sequential, public NIX_LDFLAGS/NIX_CFLAGS_COMPILE and narrowly validated NIX_CC_WRAPPER_TARGET_(BUILD|HOST|TARGET)_<platform> role markers. Preserve literal values, no eval, no shell expansion of caller data. Do not read/output other ambient values or dump environment. Forward role marker only valid1. Handle portable platform names without hardcoding this store/platform. No arbitrary NIX prefix passthrough, wrapper FLAGS_SET/debug/secret variables.",
+    "Use new helper only for four existing env-i Dune build/runtest recipes in product-ocaml and compatibility. Preserve exact argv/-j1/sequential/timeout/grace, other Make targets/helperPython transport unchanged. Avoid BASH_ENV/ENV startup injection when invoking helper from Make. Existing13Make guards must still PASS without edits.",
+    "NEW tests for flag+role preservation, missing/invalid marker exclusion, unrelated/secret/wrapper flags exclusion, spaces/quotes/dollars/backticks literal/no evaluation, serial runner, argv and exit/exec semantics, actual Make mock ordering/bounds. All tests pure public mocks only. Root owns actual compiler link rerun.",
+    "Add central self-documenting bounded pure environment-check target and wire it to offline product unit driver where sensible, without changing oldtest behavior. No unbounded tests/builds.",
+    "Run only pure new test and unchanged Make guards env-i/public PATH with60+10 bounds. No actual SDK/network/wallet/private/raw stderr/native Dune/Nix/heavy jobs/model-provider dispatches/nestedagent/push.",
+    "Commit fix+newtests; record exact red/green counts, preserved hashes, scope, clean state. Fresh author-independent Astraxhigh review required; return exact commits."
+  ]
+}

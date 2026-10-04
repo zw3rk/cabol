@@ -1,0 +1,41 @@
+{
+  "format": "cabol-midnight-public-source-corpus-reproduction",
+  "version": 1,
+  "date": "2026-10-04",
+  "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+  "argv": [
+    "/bin/bash",
+    "-p",
+    "scripts/test/midnight_ocaml_env.sh",
+    "timeout",
+    "--kill-after=30s",
+    "180",
+    "_build_midnight/default/src/cabol.exe",
+    "compile",
+    "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+    "-o",
+    "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-map-insert-04b-frontend-bundle",
+    "--midnight-summary-json"
+  ],
+  "startedUtc": "2026-10-04T00:43:56.956381+00:00",
+  "fiveMinuteLoad": 28.5556640625,
+  "terminal": {
+    "phase": "terminal",
+    "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "exitCode": 1,
+    "controllerFailure": false,
+    "ownedPid": 81097,
+    "ownedPgid": 81097,
+    "ownedGroupAbsent": true,
+    "elapsedSeconds": 0.377
+  },
+  "independentGroupAbsent": true,
+  "observedIrBytes": 4796,
+  "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-map-insert-04b-frontend-repro.log",
+  "rawLogSha256": "2b381edce39b8a2401fa434a611bc9571d51d7c2e553d1535db4acefe418fb56",
+  "diagnostics": [
+    "info: [MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY] official-direct-zkir is selected. Supported subset: transcript-path circuits proven through proof-server 8.0.3 (Lane S/G4 evidence); legacy-path carve-outs for map inserts and index-access-over-transcript; map membership (MZK-K, upstream-blocked) and R7 unrolled loops (CURRENT-LIMITATIONS \u00a76) stay open.",
+    "error: [MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED] official-direct-zkir was requested but the serializer/key/proof-runner gate chain did not fully pass; CABOL produced no trusted official ZKIR artifacts for this compile."
+  ],
+  "scope": "Actual current source map_insert_abi legacy summary emits fresh IR and correctly exits1 on unconfigured proof chain. It has no frontend rejection. This verifies one corpus identity and disproves the historical GAPS assumption for this route; not21-source gate, product map support, real proof, SDK or transaction qualification. No test/source edits."
+}

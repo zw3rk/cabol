@@ -1,0 +1,195 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-wallet-apply-metrics",
+  "date": "2026-10-03",
+  "status": "Instrumentation implemented and committed before measurement. Source/mock gates pass; independent review and controller qualification still required. No optimization or live measurement performed.",
+  "base": "96b7bc64f51ad40a67918b333d1755553f836347",
+  "sourceCommit": "30ad1a00f0a2c7120849a8158c921e7581d3ba95",
+  "branch": "midnight/wallet-apply-metrics-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-20261003",
+  "workOrder": {
+    "controllerCommit": "dffe3bd12",
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-apply-metrics.json",
+    "sha256": "24d2a2f913f62a8dd495b3807edc39f61d533e3ce5e7c47045d777fde7924070"
+  },
+  "requestedProvider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "nestedAgents": 0,
+    "externalProviderDispatches": 0,
+    "fallbacksDispatched": 0
+  },
+  "evidenceRead": {
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-MEASUREMENT-1.json",
+    "sha256": "f331399c9086302f8769d2bb9f9306095acce559cf6585d8e309f9f2ca908c9b",
+    "verdict": "ACCEPT for interpretation only; helper ownership and cause of incomplete wallet sync remain unmeasured"
+  },
+  "files": [
+    "scripts/test/midnight_wallet_apply_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-apply-metrics-result.json"
+  ],
+  "implementation": [
+    "Explicit trailing --apply-metrics ABSOLUTE_NEW_FILE requires both --metrics and --pipeline-metrics. All three paths must differ after lexical normalization. Existing exclusive 0600 sink creation rejects existing files and noncanonical/private-parent violations. When absent, no apply module import, apply sink, apply probe, option key or result key is added.",
+    "preparePipeline composes optional helper instrumentation into the existing three original full-SHA256 guarded sources. New helper anchors are checked before hooks or SDK module import. Only the two original shielded/DUST Sync apply callbacks receive helper probes; subscription source and simulator callbacks do not.",
+    "The original outer CoreWallet.updateProgress property is resolved before the helper expression. The local IIFE resolves the original helper receiver/property once, evaluates original arguments in order once, then starts timing and calls the captured function with Reflect.apply. Return and original thrown identities are preserved. Keys/event mapping/timestamp preparation are outside helper timing.",
+    "Only lane number, success 0/1 and elapsed duration enter the apply recorder. SDK receivers, arguments, events, state, keys, results and errors remain inside the synchronous local expression and never enter observer storage or JSONL.",
+    "One fixed two-lane scalar recorder, no history or extra event timer. The existing base pulse calls pipeline.sample, which calls both scalar recorders with the identical baseElapsedMs. Periodic samples pair by this explicit key; terminal aggregate samples have null baseElapsedMs.",
+    "CLI completion remains authoritative after context, both existing sinks, the apply sink, hooks and importer dispose. Every stream terminal remains complete=0, provisional=1, completionAuthority=cli. Setup, source/cache, sink, finalization and signal failures invalidate the fixed CLI result.",
+    "Preparation rechecks owner after the optional asynchronous module import, preventing competing preparations from replacing the live owner. Header-failure ownership avoids double close. Cleanup clears source maps/active observers even if deregistration fails. Late recorder callbacks are no-ops. A handled combined failure promise avoids unhandled rejection if direct disposal fails before a consumer attaches.",
+    "No Makefile change. Original 49 Node methods, 13 Make guards, existing fixtures and assertions were preserved. No batching, queue, deadline, strict-readiness, heap, SDK-store, cryptographic or compiler changes."
+  ],
+  "streamSchema": {
+    "header": {
+      "type": "apply-header",
+      "version": 1,
+      "completionAuthority": "cli",
+      "sourceHashes": "ordered SHA256 strings from the existing three SOURCE_PINS"
+    },
+    "sample": {
+      "type": "apply-sample",
+      "elapsedMs": "finite nonnegative recorder-relative milliseconds",
+      "baseElapsedMs": "finite nonnegative shared base sample elapsedMs, or null for final aggregate sample",
+      "lanes": "ordered shielded,dust; each contains lane plus helperCalls/helperSucceeded/helperFailed/helperTotalMs/helperMaxMs"
+    },
+    "terminal": {
+      "type": "apply-terminal",
+      "elapsedMs": "recorder-relative milliseconds",
+      "complete": 0,
+      "provisional": 1,
+      "completionAuthority": "cli"
+    },
+    "bounds": "Same exclusive openMetricsSink: maximum 1024 records, 2 MiB, 8192 bytes/line, synchronous writes, partial-write truncation. HelperCalls bounded at 1,000,000,000 per lane; finite nonnegative durations/totals bounded by Number.MAX_SAFE_INTEGER. No unbounded queue/history."
+  },
+  "hypothesis": {
+    "id": "WALLET-APPLY-HELPER-SHARE-1",
+    "status": "UNTESTED: no live measurement",
+    "statement": "For each lane, original CoreWallet.replayEvents/applyEvents helper elapsed time is at least 80% of measured outer apply elapsed time over a matched valid sample window.",
+    "method": "Select matching nonnull baseElapsedMs endpoints in all three streams. Compute deltas for each lane; ratio = delta helperTotalMs / delta applyTotalMs. Require positive denominator, monotonic finite counters/timers and unique active valid pipeline epoch across the window. Reconcile delta helperCalls with delta replayBatches on failure-free windows; total delta applyCalls also includes emptyBatches and progressOnlyBatches. Check helperSucceeded+helperFailed=helperCalls and pipeline success/failure counts. Reject invalid or unreconciled windows.",
+    "falsification": "Reject the statement for any lane with valid ratio below 0.8, irreconcilable helper/outer call counts or epochs, or invalid timers. Invalid observation cannot support the hypothesis.",
+    "limits": "Helper spans are nested inside outer apply; never add them as exclusive costs. Include clock/Reflect dispatch and scheduling/GC effects, not argument preparation. These are elapsed spans, not CPU or allocation ownership. Incomplete runs characterize only valid sampled windows and never prove full sync, funding, preprod readiness or stationary throughput."
+  },
+  "verification": {
+    "environment": "Every executable Node/Make gate used env -i with public PATH only, Node v24.1.0, outer 90 seconds +10-second kill grace. SDK imports were denied or replaced by mock imports; installed source read and syntax checking only.",
+    "nodeVersion": {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --version",
+      "exit": 0,
+      "outcome": "v24.1.0"
+    },
+    "red": [
+      {
+        "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+        "exit": 1,
+        "outcome": "Initial 0/7 passed: apply flag rejected, helper absent, composed cleanup not implemented."
+      },
+      {
+        "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+        "exit": 1,
+        "outcome": "7/8 passed: new simultaneous-preparation test exposed optional-import owner replacement; corrected by rechecking owner after await and fixing constructor sink ownership."
+      },
+      {
+        "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+        "exit": 1,
+        "outcome": "12/13 passed: direct disposal test exposed unhandled rejection from combined failure promise; corrected by attaching a no-op rejection handler while retaining rejection for consumers."
+      }
+    ],
+    "green": [
+      {
+        "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-sync-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+        "exit": 0,
+        "outcome": "62/62 passed: original49 unchanged plus13 new methods, zero failed/cancelled/skipped/todo. Node runner duration14244.254ms."
+      },
+      {
+        "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 90 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+        "exit": 0,
+        "outcome": "13/13 unchanged Make guards passed; unittest duration10.401s."
+      },
+      {
+        "command": "git diff --check",
+        "exit": 0,
+        "outcome": "No whitespace errors."
+      },
+      {
+        "command": "git diff --exit-code 96b7bc64f -- Makefile test/midnight_product/runtime test/midnight_product/acceptance",
+        "exit": 0,
+        "outcome": "Empty diff: existing Makefile, Node tests, Make guards and fixtures unchanged."
+      }
+    ],
+    "newCoverage": "13 methods, including28 whole-callback lane/fault cases each compared original/transformed, six lane/batch timing cases, eighteen triple-stream real-file/mock-CLI modes, five setup failure modes, five runner cleanup modes, simultaneous ownership, paired pulse/no extra timer, numerical privacy/bounds, full-source syntax and retained batching/scheduling. No existing assertions modified.",
+    "notRun": "No actual SDK execution/import graph, wallet, network, profile/private-file read, environment dump, native stderr capture, Nix/Dune/heavy build, services, nested agent, provider fallback, optimization or push. Full unrelated repository suites skipped: outside bounded measurement-only ACL."
+  },
+  "preservation": [
+    {
+      "path": "Makefile",
+      "sha256": "6f15e02d92ce1351a03cd0e5d2bb3239c57dd8255e98ec70c8f4228c81ef3231",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "sha256": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+      "sha256": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs",
+      "sha256": "30699495174ef94bdd55f7698179cd88665df49dc88327ea8000d19c1a9a2924",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-order.test.mjs",
+      "sha256": "0122790a77a31df555ae68698032b0e81565b57c3ad008a353f4b040c375ffe8",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_targets.py",
+      "sha256": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_wallet_metrics.py",
+      "sha256": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+      "unchangedFromBase": true
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+      "sha256": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f",
+      "unchangedFromBase": true
+    }
+  ],
+  "sourceSha256": {
+    "scripts/test/midnight_wallet_apply_metrics.mjs": "765c0501471782b18f2b1b65bff7803088b47f1164d01216e84ca6a304c30128",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs": "c7a4bc2863ebcc05faf6d55befaa3371d19b2936a260868f2d2f27b17ddc26ba",
+    "scripts/test/midnight_wallet_sync_metrics.mjs": "aa4128260cc7caf8cc6f6b3337e7be1810ff206526dd33695cc2687ee6c59efc",
+    "test/midnight_product/metrics/wallet-apply-metrics.test.mjs": "99c14739f6361ce24b5adc738adc040bf27a2c7e0e1188eafe949a18e4772736"
+  },
+  "controllerMakeGlueRequest": {
+    "scope": "After fresh non-author Astra xhigh ACCEPT, controller may add bounded argument transport and new qualification tests; author did not edit Makefile or existing tests.",
+    "variable": "MIDNIGHT_WALLET_APPLY_METRICS_FILE",
+    "requirements": [
+      "Export only the new public path variable alongside existing metrics variables. Reject nonempty apply path unless both base and pipeline paths are supplied before Node starts.",
+      "Append literal --apply-metrics \"$MIDNIGHT_WALLET_APPLY_METRICS_FILE\" after existing base/pipeline argument pairs using shell positional arguments; empty/unset new variable leaves old argv byte-for-byte unchanged.",
+      "Retain env -i public allowlist, installed Node24.1, outer210 seconds with10-second kill grace, operation180 seconds, default heap, all-three strict readiness and private exclusive sinks.",
+      "Add new-file Make guards for literal spaces/dollar/backtick paths, no ambient-secret transport, enabled three sinks, missing dependencies, and default-off unchanged argv. Preserve all old49 Node/13 Make methods and fixtures.",
+      "Qualify a new measurement wrapper before live use: owned-process cleanup, capacity gate, one bounded observation, partial-evidence preservation, fixed CLI authority after final cleanup, and digest/provenance archive. No actual run is part of this authoring task."
+    ]
+  },
+  "review": {
+    "required": "Fresh author-independent gpt-6-astra xhigh, verdict ACCEPT | REVISE | REJECT with evidence.",
+    "diff": "git diff 96b7bc64f51ad40a67918b333d1755553f836347..30ad1a00f0a2c7120849a8158c921e7581d3ba95 -- scripts/test/midnight_wallet_apply_metrics.mjs scripts/test/midnight_wallet_pipeline_metrics.mjs scripts/test/midnight_wallet_sync_metrics.mjs test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+    "focus": [
+      "Original nested property/receiver/argument/call/throw order and argument-excluded timing.",
+      "Every original SHA and added anchor validated before hooks/imports; missing cached probes fail closed.",
+      "All sinks/hooks/active recorders disabled after success/error/abort/finalization; CLI sole authority.",
+      "Default-off schemas/argv/behavior and old49/13 preserved; no secret/object storage.",
+      "Paired elapsed clocks, helper-to-replay count reconciliation, nested-timer and incomplete-run limitations."
+    ],
+    "nextUsefulCheck": "Independent source review and controller-owned wrapper/Make qualification; only then controller-scheduled bounded live measurement when host capacity permits."
+  }
+}

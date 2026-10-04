@@ -1,0 +1,425 @@
+{
+  "format": "cabol-midnight-registration-preservation-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "verdict": "REVISE",
+  "acceptedScope": "ACCEPT for the exact Dune registration restoration at writer 0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa. REVISE for the newly introduced source guard: it rejects unrelated additive registrations while every protected stanza remains intact. The whole writer change is not accepted until that guard issue is repaired and independently reviewed. Full AdaBasic/family/product qualification remains pending.",
+  "summary": "The Dune repair preserves the exact protected848-line prefix and captured RA stanza, all175 existing AdaBasic files, and VA/RA once. The existing6 guard methods pass and independent loss/mutation/duplicate probes pass. However, two additive positive probes fail: a new unrelated test and a new unrelated alias are rejected solely because their stanza hashes are not pinned. This conflicts with the controller's clarified requirement to preserve prior coverage while allowing unrelated additions.",
+  "provenance": {
+    "task": "/root/review_adabasic_registration_preservation",
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning": "xhigh",
+      "fork": "none"
+    },
+    "identitySource": "Parent dispatch/task assignment; requested provenance, not an independent attestation of the backend serving the model.",
+    "authorIndependent": true,
+    "implementationAuthor": false,
+    "nestedAgents": false,
+    "providerFallback": false
+  },
+  "scope": {
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-adabasic-midnight-registration-review-20261003",
+    "reviewBranch": "family/adabasic-midnight-registration-review-20261003",
+    "allowedWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-1.json",
+    "reviewWorktreeCreatedAt": {
+      "commit": "0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa",
+      "parents": [
+        "a83b9c44c56d29d066a990a78eb09779717add77"
+      ],
+      "tree": "913576c1725fb5a8aba7b93371eb8a42e0b7a20b"
+    },
+    "originalPreservation": "Initial Git status/worktree metadata and committed objects were read. No original untracked file contents were read. No original/controller/candidate/store/runtime files, index or branch were modified; creation of the assigned review worktree/branch updates shared Git administration. Only this report is written in the review checkout.",
+    "sourceAndExistingTestsEdited": false,
+    "privateFilesRead": false,
+    "environmentDumped": false,
+    "pushes": false,
+    "fullBuildsDuneNixSdkNetworkWalletProofServices": false,
+    "capacityLimit": "Heavy gates remain held by the controller under the reported five-minute-load threshold of 40. This review did not measure load, launch heavy work, or signal unrelated processes.",
+    "executionEnvironment": "All executed Python source/guard checks use env -i with only an explicit public executable PATH, python3 -B, and timeout --kill-after=5s 30s. No Python bytecode/cache files or probe fixture files are written."
+  },
+  "instructionsRead": {
+    "root": "CLAUDE.md, with AGENTS.md verified as the CLAUDE.md adapter",
+    "contextDiscovery": "git ls-files '*AGENTS.md' '*CLAUDE.md' '*CONTEXT.md' lists only root AGENTS.md and CLAUDE.md. No committed CONTEXT.md or deeper instructions exist in this pinned tree.",
+    "projectStatusSections": [
+      "lode/STATE.md",
+      "lode/GAPS.md",
+      "lode/ROADMAP.md"
+    ],
+    "workOrder": {
+      "commit": "d2cf6d877fb44848bf1a9f169888b92fdb69e32a",
+      "path": "lode/midnight-product-work-orders/H-adabasic-registration-preservation.json",
+      "sha256": "b8edd77621ec43d9c3c42a708c4514c40cabc76daad9394f0ea09d2e085050d0",
+      "externalToWriterBase": true
+    },
+    "evidenceRead": [
+      "lode/midnight-product-work-orders/H-adabasic-registration-preservation-result.json",
+      "lode/midnight-product-work-orders/H-integration-refresh-second-result.json at controller24ed1e8c79cb3c4fb9630ff3540d24563a66b9e1; exact working-file equality checked",
+      "lode/critical-review/gap-closure-w1/ra/REVIEW.md",
+      "lode/language-family/gap-closure-2026-10-03/lanes/RA-REPORT.md",
+      "lode/language-family/gap-closure-2026-10-03/base-test-failures.txt",
+      "test/adabasic/dune at protected488, captured678, basea83 and writer0d5",
+      "test/adabasic/test_dune_registration_inventory.py",
+      "Historical RA owner merge1e7120d5cc02043a444b2c8491ff7c43db4f839d",
+      "Controller Makefile diff24ed1e8c79cb3c4fb9630ff3540d24563a66b9e1..42ae4824110a12405b277840908a0f5c365d1bde"
+    ]
+  },
+  "pins": {
+    "0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa": {
+      "commit": "0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa",
+      "parents": [
+        "a83b9c44c56d29d066a990a78eb09779717add77"
+      ],
+      "tree": "913576c1725fb5a8aba7b93371eb8a42e0b7a20b"
+    },
+    "488ce2c7daa20e1ac249b168dbc9d178b95a01b0": {
+      "commit": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+      "parents": [
+        "9227ed84caace249ebcd8d9c60d80b82238f15b8"
+      ],
+      "tree": "35ebef77ed7d000508bdd85df8be8bf7dd231d08"
+    },
+    "678d6bbb2ff4495ca927bf784960ac5e96821786": {
+      "commit": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+      "parents": [
+        "2c237a8d3055e53167992560ae617bf15bf61b91"
+      ],
+      "tree": "40f5b37e6a42b3a05de72632ee87c302638cabff"
+    },
+    "a83b9c44c56d29d066a990a78eb09779717add77": {
+      "commit": "a83b9c44c56d29d066a990a78eb09779717add77",
+      "parents": [
+        "04da90d4c8dc2729927104298dec2d30ccfe7446",
+        "678d6bbb2ff4495ca927bf784960ac5e96821786"
+      ],
+      "tree": "13b5cdb5511223344aab0e18721e836b45e6f09e"
+    },
+    "d2cf6d877fb44848bf1a9f169888b92fdb69e32a": {
+      "commit": "d2cf6d877fb44848bf1a9f169888b92fdb69e32a",
+      "parents": [
+        "6e11a3c57c2d08d5732a7e85cd8e29a2a5336549"
+      ],
+      "tree": "b76248143c8a3047a6de949076392a634e75515b"
+    }
+  },
+  "writerChangedPaths": [
+    "lode/midnight-product-work-orders/H-adabasic-registration-preservation-result.json",
+    "test/adabasic/dune",
+    "test/adabasic/test_dune_registration_inventory.py"
+  ],
+  "registrationEvidence": {
+    "protected": {
+      "allNamedCount": 68,
+      "bytes": 30347,
+      "executableNames": [
+        "test_a4n_family_evidence_route"
+      ],
+      "kinds": {
+        "copy_files#": 2,
+        "executable": 1,
+        "rule": 12,
+        "test": 59,
+        "tests": 1
+      },
+      "lines": 848,
+      "sha256": "5fd6cfbf87afc4022d4bef4396e384b463b188bda31a8fcd509f537a9935a659",
+      "stanzas": 75,
+      "testCount": 67
+    },
+    "captured": {
+      "allNamedCount": 2,
+      "bytes": 524,
+      "executableNames": [],
+      "kinds": {
+        "test": 2
+      },
+      "lines": 13,
+      "sha256": "0564d3dc504743ea2f796761bd9c9c4c1e41de8d3356fe673b18bde0020ce85f",
+      "stanzas": 2,
+      "testCount": 2
+    },
+    "restored": {
+      "allNamedCount": 69,
+      "bytes": 30595,
+      "executableNames": [
+        "test_a4n_family_evidence_route"
+      ],
+      "kinds": {
+        "copy_files#": 2,
+        "executable": 1,
+        "rule": 12,
+        "test": 60,
+        "tests": 1
+      },
+      "lines": 855,
+      "sha256": "8e8ac5675c15500a25ea5e8ab570b848bccbda9151d2cc29476f9d9fd861a369",
+      "stanzas": 76,
+      "testCount": 68,
+      "testNames": [
+        "test_adabasic",
+        "test_basic_eval",
+        "test_signer_present",
+        "test_bounded_for_each",
+        "test_a4g_fc05_syntax_core",
+        "test_a4g_fc05_reference",
+        "test_ox_f05_mandatory_end_if",
+        "test_woi_remediation",
+        "test_a2_properties",
+        "test_a4g_fc05_residual",
+        "test_a4g_fc03_live",
+        "test_a4g_fc03_cli",
+        "test_a4g_fc05_cli",
+        "test_a4g_fc05_contract_install",
+        "test_a4h_fc01_live",
+        "test_adabasic_installed_api",
+        "test_a4h_fc01_cli",
+        "test_a5_checked_explain",
+        "test_a4i_contract_cli",
+        "test_a1a_contract_tools",
+        "test_a1b_contract_cost",
+        "test_a1c_eval_route",
+        "test_a4j_datum_bound",
+        "test_a4k_scriptcontext_record",
+        "test_a4l_narrowing",
+        "test_membership_expression",
+        "test_a4m_family_fc05_fc06",
+        "test_contract_context_fc0506",
+        "test_ox_f07_nongoal_negatives",
+        "test_ox_source_truth_p0",
+        "test_purpose_overflow_p0",
+        "test_generic_atomic_publish_p0",
+        "test_critical_source_truth_fix",
+        "test_fc0304_exact_bindings",
+        "test_installed_source_truth_client",
+        "test_l4_public_compile",
+        "test_d123_public_routes",
+        "test_typed_immutable_const",
+        "test_gen1_source_validator_names",
+        "test_gen2_datum_records",
+        "test_gen3_aliases_control",
+        "test_gen4_helpers_compile",
+        "test_gen5_nested_mint",
+        "test_gen6_hashlock",
+        "test_gen7_purposes",
+        "test_gen8_flagship_general",
+        "test_gen9_cli_honesty",
+        "test_gen10_context_purpose",
+        "test_gen11_bounded_horn",
+        "test_compile_contract_enrolled_bounds",
+        "test_parameterized_enrolled_signers",
+        "test_second_dim_assignment",
+        "test_ox_b05_cps_spans",
+        "test_b05_source_coordinates",
+        "test_rb01_enrolled_routes",
+        "test_b05_operand_origins",
+        "test_m29_cost_diagnostics",
+        "test_m30_eval_exit_codes",
+        "test_m31_surface_split_census",
+        "test_menv_precise_codes",
+        "test_l34_is_map_dim",
+        "test_l35_source_map_honesty",
+        "test_l36_single_parse",
+        "test_l37_fixture_table",
+        "test_rt_a1_classifier",
+        "test_woi_i06_cli",
+        "test_va_value_predicates",
+        "test_ra_select_case_binds"
+      ]
+    },
+    "exactProtectedBytePrefix": true,
+    "exactCapturedRaSuffix": true,
+    "wholeProtectedStanzasPreservedInOrder": 75,
+    "support": [
+      "rule targets adabasic_a2_properties_paths.ml",
+      "rule targets a4g_fc03_test_paths.ml",
+      "rule targets a4g_test_paths.ml",
+      "rule targets a4h_fc01_test_paths.ml",
+      "executable name test_a4n_family_evidence_route",
+      "rule alias runtest",
+      "copy_files# ../family/family_frozen_data.ml",
+      "copy_files# ../family/family_strict_json.ml",
+      "rule target ox_source_truth_paths.ml",
+      "rule target ox_cli_path_source_truth.ml",
+      "rule target ox_cli_path_overflow.ml",
+      "rule target ox_cli_path_generic_atomic.ml",
+      "rule target adabasic_critical_fix_paths.ml",
+      "rule target adabasic_cps_spans_test_private.ml",
+      "rule targets woi_i06_cli_paths.ml"
+    ],
+    "va": "Protected libraries, modules, CLI dependency and (action (setenv OUNIT_RUNNER sequential (run %{test}))) restored exactly; once.",
+    "ra": "Captured libraries/modules and implicit Dune test executor semantics retained exactly; once. This review adds no executor or dependency.",
+    "priorLoss": "Captured678/basea83 have two test stanzas only. Compared with protected488, 66 prior test names, one executable, all 12 rules and both copy_files# stanzas disappeared; the retained VA registration also lost its sequential action. The repair restores that coverage without changing tests.",
+    "countMeaning": "68 test names and one separately registered executable are a static registration inventory, not 68 or 69 executed test cases. Six Python unittest methods were executed in this review.",
+    "protectedSha256": "5fd6cfbf87afc4022d4bef4396e384b463b188bda31a8fcd509f537a9935a659",
+    "restoredSha256": "8e8ac5675c15500a25ea5e8ab570b848bccbda9151d2cc29476f9d9fd861a369"
+  },
+  "unchangedFiles": {
+    "RAoccurrences": 1,
+    "VAoccurrences": 1,
+    "all75ProtectedStanzasSameOrderAndTokens": true,
+    "capturedBrokenFixtureExact": true,
+    "exactCapturedRaSuffix": true,
+    "exactProtectedBytePrefix": true,
+    "existingFileMismatches": [],
+    "filesByScope": {
+      "examples/adabasic": 21,
+      "src/adabasic": 76,
+      "test/adabasic": 78
+    },
+    "filesCompared": 175,
+    "guardPinsExactlyMatchIndependentStanzaDigests": true,
+    "newPaths": [
+      "test/adabasic/test_dune_registration_inventory.py"
+    ],
+    "sha256Manifest": "c9e38c27b000227934b9f884122da9bb0a276d52d1df3646b7a36e370c6f6aa7",
+    "sha256ManifestDefinition": "Sorted path UTF-8 + NUL + lowercase file-content SHA256 ASCII + LF",
+    "supportStanzas": [
+      "rule targets adabasic_a2_properties_paths.ml",
+      "rule targets a4g_fc03_test_paths.ml",
+      "rule targets a4g_test_paths.ml",
+      "rule targets a4h_fc01_test_paths.ml",
+      "executable name test_a4n_family_evidence_route",
+      "rule alias runtest",
+      "copy_files# ../family/family_frozen_data.ml",
+      "copy_files# ../family/family_strict_json.ml",
+      "rule target ox_source_truth_paths.ml",
+      "rule target ox_cli_path_source_truth.ml",
+      "rule target ox_cli_path_overflow.ml",
+      "rule target ox_cli_path_generic_atomic.ml",
+      "rule target adabasic_critical_fix_paths.ml",
+      "rule target adabasic_cps_spans_test_private.ml",
+      "rule targets woi_i06_cli_paths.ml"
+    ],
+    "writerPerFileSha256AllMatch": true
+  },
+  "guardAssessment": {
+    "guardSha256": "17d71d8289ea541d89ab4e8b31ce8bc8776607745689512ea35cd295cd09cdc7",
+    "design": "Whole-stanza SHA-256 pins cover every token, including quoted helper payloads, dependencies, runner choices and actions. Only comments and inter-token whitespace are ignored. The runtime guard does not require Git history or Dune. A separate character scanner independently recomputed all 76 pins. The blanket rejection of every unknown stanza is broader than coverage preservation and requires revision.",
+    "capturedFixture": "CAPTURED_BROKEN is exact captured678 Dune bytes. It produces 75 missing expected pins and one unexpected changed VA pin; RA is present.",
+    "deletionPairs": "Each of the 76 whole stanzas was deleted in memory and independently rejected with its exact missing identity; restoring each stanza was accepted.",
+    "duplicateControls": "Each of the 76 whole stanzas was duplicated in memory and rejected as found twice, including VA and RA.",
+    "mutationControls": "Six mutations were rejected: CLI dependency, library dependency, generated helper string, first sequential executor, VA-specific executor, and evidence alias executor. Original source remained accepted.",
+    "positiveControls": "Exact restored protected+RA content, added comments/inter-stanza whitespace, and reordered top-level stanzas pass. Unpinned unrelated new test and alias positives FAIL.",
+    "futureAdditions": "FINDING H-ADABASIC-REGISTRATION-REVIEW-01: any unpinned new stanza is rejected, even when every protected stanza and RA remain byte-exact. Two new source-only positive probes demonstrate this for unrelated test and alias additions. In-memory pin extension can bypass the rejection, but forcing protected-inventory edits for unrelated additions is the behavior the controller requires removed. Existing protected-loss/support/action negatives still work with these additions. No real source or pins were changed in this review.",
+    "parsingLimit": "The scanner covers the Dune token syntax in this exact file; it is not a replacement for Dune parsing/building or evidence of executable test behavior."
+  },
+  "historicalEvidence": {
+    "ownerMerge": "1e7120d5cc02043a444b2c8491ff7c43db4f839d",
+    "mergeDuneNumstat": "8\t843\ttest/adabasic/dune\n",
+    "ownerReviewSha256": "cec38eb50b4ddc0e617291b4b2f41829209b9c1aa79d14bb55ea364d89b8863e",
+    "ownerReviewProvenance": "The historical RA lane dossier identifies GLM-5.3, fresh context, ACCEPT for its pre-merge lane range; its source diff was described as additive. It is not relabelled as Astra and is not acceptance of the later merge's lost registrations.",
+    "mergeMessageLimit": "The owner merge message says both suites were kept. Its committed file contains VA and RA, but the other registrations/support were lost. That message and the lane ACCEPT cannot establish preservation of the complete prior suite.",
+    "residualFailure": "The RA review reports pre-existing a4g-fc05-residual:12:source map references. The captured base-failure record includes a4g-fc05-residual:12 among 13 signatures. These records were read, not rerun. Restoring the registration exposes the owner obligation; no assertion, source-map expectation or API pin was changed here.",
+    "refresh": {
+      "diskMatchesPin": true,
+      "finding": "H-INTEGRATION-REFRESH-SECOND-01",
+      "path": "lode/midnight-product-work-orders/H-integration-refresh-second-result.json",
+      "pin": "24ed1e8c79cb3c4fb9630ff3540d24563a66b9e1",
+      "priorFindingScope": "blocking-for-family-regression-qualification",
+      "sha256": "795cf58bcaa8eccc5ef0856e2fd92122d558f3cb6c75ddf0621d4e28bc04dc67",
+      "status": "source-analysis-complete-owner-followup-and-fresh-qualification-required"
+    }
+  },
+  "controllerMakeGlue": {
+    "verdict": "No issue found in the inspected static driver diff; combined rollout remains gated by the guard REVISE",
+    "diffSha256": "cd352164aeb46aca40557eb63136c179485512b85a22df505bb91f4d1e9c2035",
+    "parent": "24ed1e8c79cb3c4fb9630ff3540d24563a66b9e1",
+    "pin": "42ae4824110a12405b277840908a0f5c365d1bde",
+    "rawDiff": "diff --git a/Makefile b/Makefile\nindex 507acae78..93158500a 100644\n--- a/Makefile\n+++ b/Makefile\n@@ -165,7 +165,7 @@ lsp: build-lsp ## Run the CABOL LSP server\n \t@echo \"Starting CABOL LSP server...\"\n \t@dune exec cabol-lsp\n \n-test: ## Run all tests, example compiles, and published artifact identity gates\n+test: test-adabasic-registration-inventory ## Run all tests, example compiles, and published artifact identity gates\n \t@echo \"Running tests...\"\n \t@$(MAKE) --no-print-directory test-locked-fc01-sources\n \t@$(MAKE) --no-print-directory test-locked-surface-migration-ledger\n@@ -556,7 +556,12 @@ examples-adabasic: ## Compile every examples/adabasic/*.abas via adabasic CLI\n \n test-adabasic-examples: examples-adabasic ## Gate: examples/adabasic compile (depends on examples-adabasic)\n \n-test-adabasic: ## Run cabol.adabasic prototype smoke + examples (Gate 4)\n+.PHONY: test-adabasic-registration-inventory\n+\n+test-adabasic-registration-inventory: ## Verify complete AdaBasic test registrations without building\n+\t@env -i PATH=\"$$PATH\" timeout --kill-after=5s 30 python3 -B test/adabasic/test_dune_registration_inventory.py\n+\n+test-adabasic: test-adabasic-registration-inventory ## Run cabol.adabasic prototype smoke + examples (Gate 4)\n \t@echo \"Running AdaBasic smoke tests (test/adabasic)...\"\n \t@OUNIT_RUNNER=sequential dune build -j 1 @test/adabasic/runtest --force\n \t@$(MAKE) --no-print-directory examples-adabasic\n",
+    "sha256": "59c158bd02354b5ea74c52a4bb55dc95d6b65b01992e865273c452828dc54d7e",
+    "staticOnly": true,
+    "assessment": "The self-documenting .PHONY target runs the source guard with env-i/PATH-only and 30+5 bounds; root test and test-adabasic depend on it before their recipes. The diff changes driver glue only. The guard file must be integrated with the writer commit before execution. Wiring the current strict guard would propagate its additive-registration rejection into both root and AdaBasic test workflows, so integrate the corrected guard and fresh review before using the new target as accepted evidence.",
+    "execution": "No Make recipe or heavy dependent target was run by this reviewer. The controller's reported dry run is attributed, not independently reproduced. Controller will run the actual bounded source target after integration."
+  },
+  "checks": [
+    {
+      "name": "new source guard",
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin:/usr/bin:/bin timeout --kill-after=5s 30s python3 -B test/adabasic/test_dune_registration_inventory.py",
+      "exitCode": 0,
+      "wallTimeSeconds": 0.264267833,
+      "stdoutAndStderr": "test_captured_loss_is_rejected (__main__.RegistrationInventoryTest.test_captured_loss_is_rejected) ... ok\ntest_changed_action_is_rejected (__main__.RegistrationInventoryTest.test_changed_action_is_rejected) ... ok\ntest_current_preserves_every_stanza_once (__main__.RegistrationInventoryTest.test_current_preserves_every_stanza_once) ... ok\ntest_duplicate_va_and_ra_are_rejected (__main__.RegistrationInventoryTest.test_duplicate_va_and_ra_are_rejected) ... ok\ntest_missing_support_is_rejected (__main__.RegistrationInventoryTest.test_missing_support_is_rejected) ... ok\ntest_quoted_helper_strings_remain_whole (__main__.RegistrationInventoryTest.test_quoted_helper_strings_remain_whole) ... ok\n\n----------------------------------------------------------------------\nRan 6 tests in 0.041s\n\nOK\n"
+    },
+    {
+      "name": "independent preservation and paired source probes",
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin:/usr/bin:/bin timeout --kill-after=5s 30s python3 -B - <<'PY'\nimport ast, collections, hashlib, json, pathlib, runpy, subprocess\nP=\"488ce2c7daa20e1ac249b168dbc9d178b95a01b0\"\nC=\"678d6bbb2ff4495ca927bf784960ac5e96821786\"\nB=\"a83b9c44c56d29d066a990a78eb09779717add77\"\nW=\"0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa\"\nWO=\"d2cf6d877fb44848bf1a9f169888b92fdb69e32a\"\ndef git(*args): return subprocess.check_output([\"git\",*args],timeout=15)\ndef blob(rev,path): return git(\"show\",rev+\":\"+path)\ndef sha(data): return hashlib.sha256(data).hexdigest()\n# Independent character scanner, not the guard's regular expression.\ndef scan(text):\n    top=[]; tokens=[]; depth=0; i=0\n    while i<len(text):\n        c=text[i]\n        if c.isspace(): i+=1; continue\n        if c==\";\":\n            while i<len(text) and text[i]!=\"\\n\": i+=1\n            continue\n        j=i\n        if c=='\"':\n            i+=1\n            while i<len(text):\n                if text[i]==\"\\\\\": i+=2\n                elif text[i]=='\"': i+=1; break\n                else: i+=1\n            else: raise AssertionError(\"unterminated quote\")\n        elif c in \"()\": i+=1\n        else:\n            while i<len(text) and not text[i].isspace() and text[i] not in '();\"': i+=1\n        t=text[j:i]\n        if t==\"(\": depth+=1\n        elif t==\")\": depth-=1\n        assert depth>=0 and (depth or t==\")\"),t\n        tokens.append(t)\n        if depth==0: top.append(tuple(tokens)); tokens=[]\n    assert not depth and not tokens\n    return top\ndef digest(s): return sha(json.dumps(s,separators=(\",\",\":\")).encode())\ndef named(stanza):\n    if stanza[1] not in (\"test\",\"tests\",\"executable\"): return []\n    for i in range(len(stanza)-1):\n        if stanza[i:i+2] in ((\"(\",\"name\"),(\"(\",\"names\")):\n            j=stanza.index(\")\",i+2); return list(stanza[i+2:j])\n    raise AssertionError(stanza)\ndef inventory(data):\n    ss=scan(data.decode()); tests=[n for s in ss if s[1] in (\"test\",\"tests\") for n in named(s)]\n    exes=[n for s in ss if s[1]==\"executable\" for n in named(s)]\n    return {\"bytes\":len(data),\"lines\":len(data.splitlines()),\"sha256\":sha(data),\"stanzas\":len(ss),\"kinds\":dict(collections.Counter(s[1] for s in ss)),\"testNames\":tests,\"testCount\":len(tests),\"executableNames\":exes,\"allNamedCount\":len(tests)+len(exes)}\nprotected=blob(P,\"test/adabasic/dune\")\ncaptured=blob(C,\"test/adabasic/dune\")\nwriter=blob(W,\"test/adabasic/dune\")\nassert pathlib.Path(\"test/adabasic/dune\").read_bytes()==writer\nassert blob(B,\"test/adabasic/dune\")==captured\nps,cs,ws=map(lambda s:scan(s.decode()),(protected,captured,writer))\nra=next(s for s in cs if \"test_ra_select_case_binds\" in s)\nassert ws==ps+[ra]\nassert writer.startswith(protected)\n# Separately check exact appended captured stanza text, including whitespace.\nra_raw=captured[captured.index(b\"(test\\n (name test_ra_select_case_binds)\"):]\nassert writer==protected+b\"\\n; Gap-closure 2026-10-03 lane R-A: SELECT CASE redeemer payload binds.\\n\"+ra_raw\nm=runpy.run_path(\"test/adabasic/test_dune_registration_inventory.py\",run_name=\"review_import\")\nassert m[\"stanzas\"](writer.decode())==ws\nassert m[\"CAPTURED_BROKEN\"].encode()==captured\nassert set(m[\"EXPECTED\"])=={digest(s) for s in ws}\nsource=writer.decode(); guard=m[\"inventory_errors\"]\nassert guard(source)==[]\ndef render(ss): return \"\\n\".join(\" \".join(s) for s in ss)+\"\\n\"\ndeletions=[]; duplicates=[]\nfor i,s in enumerate(ws):\n    label=m[\"EXPECTED\"][digest(s)]\n    err=guard(render(ws[:i]+ws[i+1:]))\n    assert err==[label+\": expected once, found 0\"],(label,err)\n    assert guard(render(ws[:i]+[s]+ws[i+1:]))==[]\n    deletions.append(label)\n    err=guard(render(ws+[s]))\n    assert err==[label+\": expected once, found 2\"],(label,err)\n    duplicates.append(label)\nmutations={}\nfor label,old,new in [\n    (\"first sequential executor\",\"OUNIT_RUNNER sequential\",\"OUNIT_RUNNER processes\"),\n    (\"CLI dependency\",\"../../src/adabasic/adabasic_main.exe\",\"../../src/adabasic/absent_main.exe\"),\n    (\"generated helper payload\",'let cli =','let changed_cli ='),\n    (\"library dependency\",\"cabol.adabasic\",\"cabol.absent\"),\n    (\"evidence alias executor\",\"%{exe:test_a4n_family_evidence_route.exe}\",\"%{exe:absent.exe}\")]:\n    assert old in source\n    altered=source.replace(old,new,1)\n    err=guard(altered)\n    assert err and any(\"expected once, found 0\" in e for e in err) and any(\"unexpected or changed stanza\" in e for e in err),(label,err)\n    assert guard(source)==[]\n    mutations[label]=err\n# Mutation above changes the earliest sequential action; check VA itself too.\nva=next(s for s in ws if \"test_va_value_predicates\" in s)\nva_mut=tuple(\"processes\" if t==\"sequential\" else t for t in va)\nerr=guard(render([va_mut if s==va else s for s in ws]))\nassert any(\"test_va_value_predicates: expected once, found 0\" in e for e in err)\nmutations[\"VA-specific executor\"]=err\nassert guard(\"; extra comment\\n\"+\"\\n ; whitespace/comment control\\n\".join(\" \".join(s) for s in ws)+\"\\n\")==[]\nassert guard(render(list(reversed(ws))))==[]\nnew=scan(\"(test (name review_additive_control) (modules review_additive_control) (libraries ounit2))\")[0]\nnew_source=render(ws+[new]); new_digest=digest(new)\nnew_unpinned=guard(new_source)\nassert new_unpinned==[\"unexpected or changed stanza: \"+new_digest]\nexpected=m[\"EXPECTED\"]\nexpected[new_digest]=\"test name review_additive_control\"\nassert guard(new_source)==[]\nassert guard(render(ws[1:]+[new]))\ndel expected[new_digest]\nassert guard(source)==[]\n# All existing files: exact captured object ids, worktree bytes and writer report SHA-256 values.\nreport=json.loads(pathlib.Path(\"lode/midnight-product-work-orders/H-adabasic-registration-preservation-result.json\").read_text())\nraw=git(\"ls-tree\",\"-r\",\"-z\",C,\"--\",\"src/adabasic\",\"test/adabasic\",\"examples/adabasic\")\nhead=git(\"ls-tree\",\"-r\",\"-z\",W,\"--\",\"src/adabasic\",\"test/adabasic\",\"examples/adabasic\")\ndef entries(raw):\n    return {r.split(b\"\\t\",1)[1].decode():r.split(b\"\\t\",1)[0].split()[2].decode() for r in raw.split(b\"\\0\") if r}\noldmap,newmap=entries(raw),entries(head)\ncompared={}; counts=collections.Counter()\nfor path,oid in oldmap.items():\n    if path==\"test/adabasic/dune\": continue\n    assert newmap[path]==oid,path\n    data=pathlib.Path(path).read_bytes()\n    assert hashlib.sha1(b\"blob \"+str(len(data)).encode()+b\"\\0\"+data).hexdigest()==oid,path\n    value=sha(data); assert report[\"preservation\"][\"sha256ByPath\"][path]==value,path\n    compared[path]=value; counts[\"/\".join(path.split(\"/\")[:2])]+=1\nassert len(compared)==175 and set(compared)==set(report[\"preservation\"][\"sha256ByPath\"])\nnewpaths=sorted(set(newmap)-set(oldmap))\nassert newpaths==[\"test/adabasic/test_dune_registration_inventory.py\"]\nmanifest=b\"\".join(p.encode()+b\"\\0\"+h.encode()+b\"\\n\" for p,h in sorted(compared.items()))\nwo_path=\"lode/midnight-product-work-orders/H-adabasic-registration-preservation.json\"\nwo=blob(WO,wo_path)\nassert sha(wo)==report[\"workOrderSha256\"]\ndiff=git(\"diff\",\"--name-only\",B,W).decode().splitlines()\nassert set(diff)=={\"test/adabasic/dune\",\"test/adabasic/test_dune_registration_inventory.py\",\"lode/midnight-product-work-orders/H-adabasic-registration-preservation-result.json\"}\nout={\n\"pins\":{r:{\"commit\":r,\"tree\":git(\"rev-parse\",r+\"^{tree}\").decode().strip(),\"parents\":git(\"show\",\"-s\",\"--format=%P\",r).decode().split()} for r in (P,C,B,W,WO)},\n\"protected\":inventory(protected),\"captured\":inventory(captured),\"writer\":inventory(writer),\n\"preservation\":{\"exactProtectedBytePrefix\":True,\"exactCapturedRaSuffix\":True,\"all75ProtectedStanzasSameOrderAndTokens\":True,\"RAoccurrences\":sum(\"test_ra_select_case_binds\" in s for s in ws),\"VAoccurrences\":sum(\"test_va_value_predicates\" in s for s in ws),\"supportStanzas\":[m[\"EXPECTED\"][digest(s)] for s in ps if s[1] not in (\"test\",\"tests\")],\"guardPinsExactlyMatchIndependentStanzaDigests\":True,\"capturedBrokenFixtureExact\":True,\"filesCompared\":len(compared),\"filesByScope\":dict(counts),\"existingFileMismatches\":[],\"newPaths\":newpaths,\"sha256ManifestDefinition\":\"Sorted path UTF-8 + NUL + lowercase file-content SHA256 ASCII + LF\",\"sha256Manifest\":sha(manifest),\"writerPerFileSha256AllMatch\":True},\n\"probes\":{\"capturedErrors\":guard(captured.decode()),\"restoredErrors\":guard(source),\"deletedWholeStanzasRejected\":len(deletions),\"eachDeletionRestoredPositive\":len(deletions),\"duplicateWholeStanzasRejected\":len(duplicates),\"mutationsRejected\":mutations,\"commentWhitespacePositive\":True,\"stanzaReorderPositive\":True,\"unreviewedAdditionRejected\":new_unpinned,\"additionWithInMemoryReviewedPinAccepted\":True,\"lossStillRejectedWithAdditionPin\":True,\"actualSourceOrPinsModified\":False},\n\"writerChangedPaths\":diff,\"hashes\":{\"guard\":sha(pathlib.Path(\"test/adabasic/test_dune_registration_inventory.py\").read_bytes()),\"writerResult\":sha(pathlib.Path(\"lode/midnight-product-work-orders/H-adabasic-registration-preservation-result.json\").read_bytes()),\"workOrder\":sha(wo),\"RAownerReview\":sha(pathlib.Path(\"lode/critical-review/gap-closure-w1/ra/REVIEW.md\").read_bytes())}}\nprint(json.dumps(out,sort_keys=True))\nPY",
+      "exitCode": 0,
+      "wallTimeSeconds": 1.724257833,
+      "stdoutAndStderr": "{\"captured\": {\"allNamedCount\": 2, \"bytes\": 524, \"executableNames\": [], \"kinds\": {\"test\": 2}, \"lines\": 13, \"sha256\": \"0564d3dc504743ea2f796761bd9c9c4c1e41de8d3356fe673b18bde0020ce85f\", \"stanzas\": 2, \"testCount\": 2, \"testNames\": [\"test_va_value_predicates\", \"test_ra_select_case_binds\"]}, \"hashes\": {\"RAownerReview\": \"cec38eb50b4ddc0e617291b4b2f41829209b9c1aa79d14bb55ea364d89b8863e\", \"guard\": \"17d71d8289ea541d89ab4e8b31ce8bc8776607745689512ea35cd295cd09cdc7\", \"workOrder\": \"b8edd77621ec43d9c3c42a708c4514c40cabc76daad9394f0ea09d2e085050d0\", \"writerResult\": \"ff88378a6b90b63fd746c68ed652fa90d1ef4506ac23c9635d7b775272253a01\"}, \"pins\": {\"0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa\": {\"commit\": \"0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa\", \"parents\": [\"a83b9c44c56d29d066a990a78eb09779717add77\"], \"tree\": \"913576c1725fb5a8aba7b93371eb8a42e0b7a20b\"}, \"488ce2c7daa20e1ac249b168dbc9d178b95a01b0\": {\"commit\": \"488ce2c7daa20e1ac249b168dbc9d178b95a01b0\", \"parents\": [\"9227ed84caace249ebcd8d9c60d80b82238f15b8\"], \"tree\": \"35ebef77ed7d000508bdd85df8be8bf7dd231d08\"}, \"678d6bbb2ff4495ca927bf784960ac5e96821786\": {\"commit\": \"678d6bbb2ff4495ca927bf784960ac5e96821786\", \"parents\": [\"2c237a8d3055e53167992560ae617bf15bf61b91\"], \"tree\": \"40f5b37e6a42b3a05de72632ee87c302638cabff\"}, \"a83b9c44c56d29d066a990a78eb09779717add77\": {\"commit\": \"a83b9c44c56d29d066a990a78eb09779717add77\", \"parents\": [\"04da90d4c8dc2729927104298dec2d30ccfe7446\", \"678d6bbb2ff4495ca927bf784960ac5e96821786\"], \"tree\": \"13b5cdb5511223344aab0e18721e836b45e6f09e\"}, \"d2cf6d877fb44848bf1a9f169888b92fdb69e32a\": {\"commit\": \"d2cf6d877fb44848bf1a9f169888b92fdb69e32a\", \"parents\": [\"6e11a3c57c2d08d5732a7e85cd8e29a2a5336549\"], \"tree\": \"b76248143c8a3047a6de949076392a634e75515b\"}}, \"preservation\": {\"RAoccurrences\": 1, \"VAoccurrences\": 1, \"all75ProtectedStanzasSameOrderAndTokens\": true, \"capturedBrokenFixtureExact\": true, \"exactCapturedRaSuffix\": true, \"exactProtectedBytePrefix\": true, \"existingFileMismatches\": [], \"filesByScope\": {\"examples/adabasic\": 21, \"src/adabasic\": 76, \"test/adabasic\": 78}, \"filesCompared\": 175, \"guardPinsExactlyMatchIndependentStanzaDigests\": true, \"newPaths\": [\"test/adabasic/test_dune_registration_inventory.py\"], \"sha256Manifest\": \"c9e38c27b000227934b9f884122da9bb0a276d52d1df3646b7a36e370c6f6aa7\", \"sha256ManifestDefinition\": \"Sorted path UTF-8 + NUL + lowercase file-content SHA256 ASCII + LF\", \"supportStanzas\": [\"rule targets adabasic_a2_properties_paths.ml\", \"rule targets a4g_fc03_test_paths.ml\", \"rule targets a4g_test_paths.ml\", \"rule targets a4h_fc01_test_paths.ml\", \"executable name test_a4n_family_evidence_route\", \"rule alias runtest\", \"copy_files# ../family/family_frozen_data.ml\", \"copy_files# ../family/family_strict_json.ml\", \"rule target ox_source_truth_paths.ml\", \"rule target ox_cli_path_source_truth.ml\", \"rule target ox_cli_path_overflow.ml\", \"rule target ox_cli_path_generic_atomic.ml\", \"rule target adabasic_critical_fix_paths.ml\", \"rule target adabasic_cps_spans_test_private.ml\", \"rule targets woi_i06_cli_paths.ml\"], \"writerPerFileSha256AllMatch\": true}, \"probes\": {\"actualSourceOrPinsModified\": false, \"additionWithInMemoryReviewedPinAccepted\": true, \"capturedErrors\": [\"tests names test_adabasic test_basic_eval test_signer_present test_bounded_for_each test_a4g_fc05_syntax_core test_a4g_fc05_reference test_ox_f05_mandatory_end_if test_woi_remediation: expected once, found 0\", \"rule targets adabasic_a2_properties_paths.ml: expected once, found 0\", \"test name test_a2_properties: expected once, found 0\", \"test name test_a4g_fc05_residual: expected once, found 0\", \"test name test_a4g_fc03_live: expected once, found 0\", \"test name test_a4g_fc03_cli: expected once, found 0\", \"rule targets a4g_fc03_test_paths.ml: expected once, found 0\", \"test name test_a4g_fc05_cli: expected once, found 0\", \"test name test_a4g_fc05_contract_install: expected once, found 0\", \"rule targets a4g_test_paths.ml: expected once, found 0\", \"test name test_a4h_fc01_live: expected once, found 0\", \"test name test_adabasic_installed_api: expected once, found 0\", \"test name test_a4h_fc01_cli: expected once, found 0\", \"rule targets a4h_fc01_test_paths.ml: expected once, found 0\", \"test name test_a5_checked_explain: expected once, found 0\", \"test name test_a4i_contract_cli: expected once, found 0\", \"test name test_a1a_contract_tools: expected once, found 0\", \"test name test_a1b_contract_cost: expected once, found 0\", \"test name test_a1c_eval_route: expected once, found 0\", \"test name test_a4j_datum_bound: expected once, found 0\", \"test name test_a4k_scriptcontext_record: expected once, found 0\", \"test name test_a4l_narrowing: expected once, found 0\", \"test name test_membership_expression: expected once, found 0\", \"test name test_a4m_family_fc05_fc06: expected once, found 0\", \"executable name test_a4n_family_evidence_route: expected once, found 0\", \"rule alias runtest: expected once, found 0\", \"copy_files# ../family/family_frozen_data.ml: expected once, found 0\", \"copy_files# ../family/family_strict_json.ml: expected once, found 0\", \"test name test_contract_context_fc0506: expected once, found 0\", \"test name test_ox_f07_nongoal_negatives: expected once, found 0\", \"rule target ox_source_truth_paths.ml: expected once, found 0\", \"rule target ox_cli_path_source_truth.ml: expected once, found 0\", \"rule target ox_cli_path_overflow.ml: expected once, found 0\", \"rule target ox_cli_path_generic_atomic.ml: expected once, found 0\", \"rule target adabasic_critical_fix_paths.ml: expected once, found 0\", \"test name test_ox_source_truth_p0: expected once, found 0\", \"test name test_purpose_overflow_p0: expected once, found 0\", \"test name test_generic_atomic_publish_p0: expected once, found 0\", \"test name test_critical_source_truth_fix: expected once, found 0\", \"test name test_fc0304_exact_bindings: expected once, found 0\", \"test name test_installed_source_truth_client: expected once, found 0\", \"test name test_l4_public_compile: expected once, found 0\", \"test name test_d123_public_routes: expected once, found 0\", \"test name test_typed_immutable_const: expected once, found 0\", \"test name test_gen1_source_validator_names: expected once, found 0\", \"test name test_gen2_datum_records: expected once, found 0\", \"test name test_gen3_aliases_control: expected once, found 0\", \"test name test_gen4_helpers_compile: expected once, found 0\", \"test name test_gen5_nested_mint: expected once, found 0\", \"test name test_gen6_hashlock: expected once, found 0\", \"test name test_gen7_purposes: expected once, found 0\", \"test name test_gen8_flagship_general: expected once, found 0\", \"test name test_gen9_cli_honesty: expected once, found 0\", \"test name test_gen10_context_purpose: expected once, found 0\", \"test name test_gen11_bounded_horn: expected once, found 0\", \"test name test_compile_contract_enrolled_bounds: expected once, found 0\", \"test name test_parameterized_enrolled_signers: expected once, found 0\", \"test name test_second_dim_assignment: expected once, found 0\", \"rule target adabasic_cps_spans_test_private.ml: expected once, found 0\", \"test name test_ox_b05_cps_spans: expected once, found 0\", \"test name test_b05_source_coordinates: expected once, found 0\", \"test name test_rb01_enrolled_routes: expected once, found 0\", \"test name test_b05_operand_origins: expected once, found 0\", \"test name test_m29_cost_diagnostics: expected once, found 0\", \"test name test_m30_eval_exit_codes: expected once, found 0\", \"test name test_m31_surface_split_census: expected once, found 0\", \"test name test_menv_precise_codes: expected once, found 0\", \"test name test_l34_is_map_dim: expected once, found 0\", \"test name test_l35_source_map_honesty: expected once, found 0\", \"test name test_l36_single_parse: expected once, found 0\", \"test name test_l37_fixture_table: expected once, found 0\", \"test name test_rt_a1_classifier: expected once, found 0\", \"rule targets woi_i06_cli_paths.ml: expected once, found 0\", \"test name test_woi_i06_cli: expected once, found 0\", \"test name test_va_value_predicates: expected once, found 0\", \"unexpected or changed stanza: 9142f3fcadd519c95f3eb4cb90df79634572c832b151cb3b1f2f240402912340\"], \"commentWhitespacePositive\": true, \"deletedWholeStanzasRejected\": 76, \"duplicateWholeStanzasRejected\": 76, \"eachDeletionRestoredPositive\": 76, \"lossStillRejectedWithAdditionPin\": true, \"mutationsRejected\": {\"CLI dependency\": [\"tests names test_adabasic test_basic_eval test_signer_present test_bounded_for_each test_a4g_fc05_syntax_core test_a4g_fc05_reference test_ox_f05_mandatory_end_if test_woi_remediation: expected once, found 0\", \"unexpected or changed stanza: bf54892d6dc6a7eceafb7681df044a169cdff0e75b34ca0a6837b96f3dca0ab8\"], \"VA-specific executor\": [\"test name test_va_value_predicates: expected once, found 0\", \"unexpected or changed stanza: 5c73d2bab7b9d1ff71d431d6cfa0ff56c1ccfed0c4ce7b77610c9d1fbe5c3053\"], \"evidence alias executor\": [\"rule alias runtest: expected once, found 0\", \"unexpected or changed stanza: b755f2197104a7e649afd51f518f27385171fc6655bfcf942d87642c684a3fc1\"], \"first sequential executor\": [\"test name test_a2_properties: expected once, found 0\", \"unexpected or changed stanza: 5bac5123812711594ae79e745794777f0f1464891c4abd5c26ecd4a03be0dd07\"], \"generated helper payload\": [\"rule targets adabasic_a2_properties_paths.ml: expected once, found 0\", \"unexpected or changed stanza: 3f14e48542ee7520eef86f520afa13b748379951d9d0c51c84dc19916201f30b\"], \"library dependency\": [\"tests names test_adabasic test_basic_eval test_signer_present test_bounded_for_each test_a4g_fc05_syntax_core test_a4g_fc05_reference test_ox_f05_mandatory_end_if test_woi_remediation: expected once, found 0\", \"unexpected or changed stanza: 344517f78276f884d09a8fb8f0b377178faf78d59b9652608bd230930ff0e515\"]}, \"restoredErrors\": [], \"stanzaReorderPositive\": true, \"unreviewedAdditionRejected\": [\"unexpected or changed stanza: 8469bd1d6ee1619145f7780d345b59be296b4bf273c07e828c3fe4b65b499111\"]}, \"protected\": {\"allNamedCount\": 68, \"bytes\": 30347, \"executableNames\": [\"test_a4n_family_evidence_route\"], \"kinds\": {\"copy_files#\": 2, \"executable\": 1, \"rule\": 12, \"test\": 59, \"tests\": 1}, \"lines\": 848, \"sha256\": \"5fd6cfbf87afc4022d4bef4396e384b463b188bda31a8fcd509f537a9935a659\", \"stanzas\": 75, \"testCount\": 67, \"testNames\": [\"test_adabasic\", \"test_basic_eval\", \"test_signer_present\", \"test_bounded_for_each\", \"test_a4g_fc05_syntax_core\", \"test_a4g_fc05_reference\", \"test_ox_f05_mandatory_end_if\", \"test_woi_remediation\", \"test_a2_properties\", \"test_a4g_fc05_residual\", \"test_a4g_fc03_live\", \"test_a4g_fc03_cli\", \"test_a4g_fc05_cli\", \"test_a4g_fc05_contract_install\", \"test_a4h_fc01_live\", \"test_adabasic_installed_api\", \"test_a4h_fc01_cli\", \"test_a5_checked_explain\", \"test_a4i_contract_cli\", \"test_a1a_contract_tools\", \"test_a1b_contract_cost\", \"test_a1c_eval_route\", \"test_a4j_datum_bound\", \"test_a4k_scriptcontext_record\", \"test_a4l_narrowing\", \"test_membership_expression\", \"test_a4m_family_fc05_fc06\", \"test_contract_context_fc0506\", \"test_ox_f07_nongoal_negatives\", \"test_ox_source_truth_p0\", \"test_purpose_overflow_p0\", \"test_generic_atomic_publish_p0\", \"test_critical_source_truth_fix\", \"test_fc0304_exact_bindings\", \"test_installed_source_truth_client\", \"test_l4_public_compile\", \"test_d123_public_routes\", \"test_typed_immutable_const\", \"test_gen1_source_validator_names\", \"test_gen2_datum_records\", \"test_gen3_aliases_control\", \"test_gen4_helpers_compile\", \"test_gen5_nested_mint\", \"test_gen6_hashlock\", \"test_gen7_purposes\", \"test_gen8_flagship_general\", \"test_gen9_cli_honesty\", \"test_gen10_context_purpose\", \"test_gen11_bounded_horn\", \"test_compile_contract_enrolled_bounds\", \"test_parameterized_enrolled_signers\", \"test_second_dim_assignment\", \"test_ox_b05_cps_spans\", \"test_b05_source_coordinates\", \"test_rb01_enrolled_routes\", \"test_b05_operand_origins\", \"test_m29_cost_diagnostics\", \"test_m30_eval_exit_codes\", \"test_m31_surface_split_census\", \"test_menv_precise_codes\", \"test_l34_is_map_dim\", \"test_l35_source_map_honesty\", \"test_l36_single_parse\", \"test_l37_fixture_table\", \"test_rt_a1_classifier\", \"test_woi_i06_cli\", \"test_va_value_predicates\"]}, \"writer\": {\"allNamedCount\": 69, \"bytes\": 30595, \"executableNames\": [\"test_a4n_family_evidence_route\"], \"kinds\": {\"copy_files#\": 2, \"executable\": 1, \"rule\": 12, \"test\": 60, \"tests\": 1}, \"lines\": 855, \"sha256\": \"8e8ac5675c15500a25ea5e8ab570b848bccbda9151d2cc29476f9d9fd861a369\", \"stanzas\": 76, \"testCount\": 68, \"testNames\": [\"test_adabasic\", \"test_basic_eval\", \"test_signer_present\", \"test_bounded_for_each\", \"test_a4g_fc05_syntax_core\", \"test_a4g_fc05_reference\", \"test_ox_f05_mandatory_end_if\", \"test_woi_remediation\", \"test_a2_properties\", \"test_a4g_fc05_residual\", \"test_a4g_fc03_live\", \"test_a4g_fc03_cli\", \"test_a4g_fc05_cli\", \"test_a4g_fc05_contract_install\", \"test_a4h_fc01_live\", \"test_adabasic_installed_api\", \"test_a4h_fc01_cli\", \"test_a5_checked_explain\", \"test_a4i_contract_cli\", \"test_a1a_contract_tools\", \"test_a1b_contract_cost\", \"test_a1c_eval_route\", \"test_a4j_datum_bound\", \"test_a4k_scriptcontext_record\", \"test_a4l_narrowing\", \"test_membership_expression\", \"test_a4m_family_fc05_fc06\", \"test_contract_context_fc0506\", \"test_ox_f07_nongoal_negatives\", \"test_ox_source_truth_p0\", \"test_purpose_overflow_p0\", \"test_generic_atomic_publish_p0\", \"test_critical_source_truth_fix\", \"test_fc0304_exact_bindings\", \"test_installed_source_truth_client\", \"test_l4_public_compile\", \"test_d123_public_routes\", \"test_typed_immutable_const\", \"test_gen1_source_validator_names\", \"test_gen2_datum_records\", \"test_gen3_aliases_control\", \"test_gen4_helpers_compile\", \"test_gen5_nested_mint\", \"test_gen6_hashlock\", \"test_gen7_purposes\", \"test_gen8_flagship_general\", \"test_gen9_cli_honesty\", \"test_gen10_context_purpose\", \"test_gen11_bounded_horn\", \"test_compile_contract_enrolled_bounds\", \"test_parameterized_enrolled_signers\", \"test_second_dim_assignment\", \"test_ox_b05_cps_spans\", \"test_b05_source_coordinates\", \"test_rb01_enrolled_routes\", \"test_b05_operand_origins\", \"test_m29_cost_diagnostics\", \"test_m30_eval_exit_codes\", \"test_m31_surface_split_census\", \"test_menv_precise_codes\", \"test_l34_is_map_dim\", \"test_l35_source_map_honesty\", \"test_l36_single_parse\", \"test_l37_fixture_table\", \"test_rt_a1_classifier\", \"test_woi_i06_cli\", \"test_va_value_predicates\", \"test_ra_select_case_binds\"]}, \"writerChangedPaths\": [\"lode/midnight-product-work-orders/H-adabasic-registration-preservation-result.json\", \"test/adabasic/dune\", \"test/adabasic/test_dune_registration_inventory.py\"]}\n"
+    },
+    {
+      "name": "pinned external records, static Make diff and whitespace check",
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin:/usr/bin:/bin timeout --kill-after=5s 30s python3 -B - <<'PY'\nimport hashlib,json,pathlib,subprocess\ndef git(*args): return subprocess.check_output([\"git\",*args],timeout=10)\ndef sha(x): return hashlib.sha256(x).hexdigest()\nr=\"24ed1e8c79cb3c4fb9630ff3540d24563a66b9e1\"\np=\"lode/midnight-product-work-orders/H-integration-refresh-second-result.json\"\nraw=git(\"show\",r+\":\"+p); data=json.loads(raw)\nwopath=\"lode/midnight-product-work-orders/H-adabasic-registration-preservation.json\"\nwo=git(\"show\",\"d2cf6d877fb44848bf1a9f169888b92fdb69e32a:\"+wopath)\ncontroller=pathlib.Path(\"/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003\")\nassert (controller/p).read_bytes()==raw\nassert (controller/wopath).read_bytes()==wo\nmakepin=\"42ae4824110a12405b277840908a0f5c365d1bde\"\ndiff=git(\"diff\",r,makepin,\"--\",\"Makefile\")\ndune_delta=git(\"diff\",\"--numstat\",\"1e7120d5cc02043a444b2c8491ff7c43db4f839d^1\",\"1e7120d5cc02043a444b2c8491ff7c43db4f839d\",\"--\",\"test/adabasic/dune\").decode()\nprint(json.dumps({\"refresh\":{\"pin\":r,\"path\":p,\"sha256\":sha(raw),\"diskMatchesPin\":True,\"status\":data[\"status\"],\"finding\":data[\"familyAuthorityAndFinding\"][\"finding\"][\"id\"],\"priorFindingScope\":data[\"familyAuthorityAndFinding\"][\"finding\"][\"severity\"]},\"workOrder\":{\"pin\":\"d2cf6d877fb44848bf1a9f169888b92fdb69e32a\",\"diskMatchesPin\":True,\"sha256\":sha(wo)},\"Makefile\":{\"pin\":makepin,\"parent\":r,\"sha256\":sha(git(\"show\",makepin+\":Makefile\")),\"diffSha256\":sha(diff),\"rawDiff\":diff.decode(),\"staticOnly\":True},\"originalMergeDuneNumstat\":dune_delta,\"instructionPaths\":git(\"ls-files\",\"*AGENTS.md\",\"*CLAUDE.md\",\"*CONTEXT.md\").decode().splitlines(),\"rootAgensAdapter\":git(\"show\",\"HEAD:AGENTS.md\").decode(),\"writerDiffCheck\":{\"stdout\":git(\"diff\",\"--check\",\"a83b9c44c56d29d066a990a78eb09779717add77\",\"0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa\").decode(),\"exit\":0}},sort_keys=True))\nPY",
+      "exitCode": 0,
+      "wallTimeSeconds": 0.56792225,
+      "stdoutAndStderr": "{\"Makefile\": {\"diffSha256\": \"cd352164aeb46aca40557eb63136c179485512b85a22df505bb91f4d1e9c2035\", \"parent\": \"24ed1e8c79cb3c4fb9630ff3540d24563a66b9e1\", \"pin\": \"42ae4824110a12405b277840908a0f5c365d1bde\", \"rawDiff\": \"diff --git a/Makefile b/Makefile\\nindex 507acae78..93158500a 100644\\n--- a/Makefile\\n+++ b/Makefile\\n@@ -165,7 +165,7 @@ lsp: build-lsp ## Run the CABOL LSP server\\n \\t@echo \\\"Starting CABOL LSP server...\\\"\\n \\t@dune exec cabol-lsp\\n \\n-test: ## Run all tests, example compiles, and published artifact identity gates\\n+test: test-adabasic-registration-inventory ## Run all tests, example compiles, and published artifact identity gates\\n \\t@echo \\\"Running tests...\\\"\\n \\t@$(MAKE) --no-print-directory test-locked-fc01-sources\\n \\t@$(MAKE) --no-print-directory test-locked-surface-migration-ledger\\n@@ -556,7 +556,12 @@ examples-adabasic: ## Compile every examples/adabasic/*.abas via adabasic CLI\\n \\n test-adabasic-examples: examples-adabasic ## Gate: examples/adabasic compile (depends on examples-adabasic)\\n \\n-test-adabasic: ## Run cabol.adabasic prototype smoke + examples (Gate 4)\\n+.PHONY: test-adabasic-registration-inventory\\n+\\n+test-adabasic-registration-inventory: ## Verify complete AdaBasic test registrations without building\\n+\\t@env -i PATH=\\\"$$PATH\\\" timeout --kill-after=5s 30 python3 -B test/adabasic/test_dune_registration_inventory.py\\n+\\n+test-adabasic: test-adabasic-registration-inventory ## Run cabol.adabasic prototype smoke + examples (Gate 4)\\n \\t@echo \\\"Running AdaBasic smoke tests (test/adabasic)...\\\"\\n \\t@OUNIT_RUNNER=sequential dune build -j 1 @test/adabasic/runtest --force\\n \\t@$(MAKE) --no-print-directory examples-adabasic\\n\", \"sha256\": \"59c158bd02354b5ea74c52a4bb55dc95d6b65b01992e865273c452828dc54d7e\", \"staticOnly\": true}, \"instructionPaths\": [\"AGENTS.md\", \"CLAUDE.md\"], \"originalMergeDuneNumstat\": \"8\\t843\\ttest/adabasic/dune\\n\", \"refresh\": {\"diskMatchesPin\": true, \"finding\": \"H-INTEGRATION-REFRESH-SECOND-01\", \"path\": \"lode/midnight-product-work-orders/H-integration-refresh-second-result.json\", \"pin\": \"24ed1e8c79cb3c4fb9630ff3540d24563a66b9e1\", \"priorFindingScope\": \"blocking-for-family-regression-qualification\", \"sha256\": \"795cf58bcaa8eccc5ef0856e2fd92122d558f3cb6c75ddf0621d4e28bc04dc67\", \"status\": \"source-analysis-complete-owner-followup-and-fresh-qualification-required\"}, \"rootAgensAdapter\": \"CLAUDE.md\", \"workOrder\": {\"diskMatchesPin\": true, \"pin\": \"d2cf6d877fb44848bf1a9f169888b92fdb69e32a\", \"sha256\": \"b8edd77621ec43d9c3c42a708c4514c40cabc76daad9394f0ea09d2e085050d0\"}, \"writerDiffCheck\": {\"exit\": 0, \"stdout\": \"\"}}\n"
+    },
+    {
+      "name": "additive-requirement paired review probes (RED)",
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin:/usr/bin:/bin timeout --kill-after=5s 30s python3 -B - <<'PY'\nimport runpy, unittest\nm=runpy.run_path(\"test/adabasic/test_dune_registration_inventory.py\",run_name=\"review_import\")\nfrom pathlib import Path\nsource=Path(\"test/adabasic/dune\").read_text()\nguard=m[\"inventory_errors\"]\nadded_test=\"\\n(test (name review_additive_control) (modules review_additive_control) (libraries ounit2))\\n\"\nadded_alias=\"\\n(alias (name review_additive_alias))\\n\"\nss=m[\"stanzas\"](source)\ndef render(stanzas): return \"\\n\".join(\" \".join(s) for s in stanzas)+\"\\n\"\nclass AdditiveReview(unittest.TestCase):\n    def test_current_inventory_positive(self):\n        self.assertEqual(guard(source),[])\n    def test_unrelated_new_test_positive(self):\n        self.assertEqual(guard(source+added_test),[])\n    def test_unrelated_new_alias_positive(self):\n        self.assertEqual(guard(source+added_alias),[])\n    def test_deleted_protected_registration_with_new_test_negative(self):\n        broken=render([s for s in ss if not (s[1]==\"tests\" and \"test_adabasic\" in s)])+added_test\n        self.assertTrue(any(e.startswith(\"tests names test_adabasic \") and e.endswith(\"expected once, found 0\") for e in guard(broken)))\n    def test_deleted_copy_support_with_new_alias_negative(self):\n        broken=source.replace(\"(copy_files# ../family/family_frozen_data.ml)\",\"\")+added_alias\n        self.assertIn(\"copy_files# ../family/family_frozen_data.ml: expected once, found 0\",guard(broken))\n    def test_mutated_va_action_with_new_alias_negative(self):\n        va=next(s for s in ss if \"test_va_value_predicates\" in s)\n        changed=tuple(\"processes\" if t==\"sequential\" else t for t in va)\n        broken=render([changed if s==va else s for s in ss])+added_alias\n        self.assertIn(\"test name test_va_value_predicates: expected once, found 0\",guard(broken))\nunittest.main(verbosity=2)\nPY",
+      "exitCode": 1,
+      "wallTimeSeconds": 0.197600875,
+      "methods": 6,
+      "passes": 4,
+      "failures": 2,
+      "expectedFailedRequirement": "Both unrelated-addition positives fail against the current strict guard.",
+      "stdoutAndStderr": "test_current_inventory_positive (__main__.AdditiveReview.test_current_inventory_positive) ... ok\ntest_deleted_copy_support_with_new_alias_negative (__main__.AdditiveReview.test_deleted_copy_support_with_new_alias_negative) ... ok\ntest_deleted_protected_registration_with_new_test_negative (__main__.AdditiveReview.test_deleted_protected_registration_with_new_test_negative) ... ok\ntest_mutated_va_action_with_new_alias_negative (__main__.AdditiveReview.test_mutated_va_action_with_new_alias_negative) ... ok\ntest_unrelated_new_alias_positive (__main__.AdditiveReview.test_unrelated_new_alias_positive) ... FAIL\ntest_unrelated_new_test_positive (__main__.AdditiveReview.test_unrelated_new_test_positive) ... FAIL\n\n======================================================================\nFAIL: test_unrelated_new_alias_positive (__main__.AdditiveReview.test_unrelated_new_alias_positive)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"<stdin>\", line 16, in test_unrelated_new_alias_positive\nAssertionError: Lists differ: ['unexpected or changed stanza: 1d7621d210[51 chars]d57'] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n'unexpected or changed stanza: 1d7621d2109b7a992b754de2698df4d7d033b8717cc5c0025138bfd9c6bfed57'\n\n+ []\n- ['unexpected or changed stanza: '\n-  '1d7621d2109b7a992b754de2698df4d7d033b8717cc5c0025138bfd9c6bfed57']\n\n======================================================================\nFAIL: test_unrelated_new_test_positive (__main__.AdditiveReview.test_unrelated_new_test_positive)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"<stdin>\", line 14, in test_unrelated_new_test_positive\nAssertionError: Lists differ: ['unexpected or changed stanza: 8469bd1d6e[51 chars]111'] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n'unexpected or changed stanza: 8469bd1d6ee1619145f7780d345b59be296b4bf273c07e828c3fe4b65b499111'\n\n+ []\n- ['unexpected or changed stanza: '\n-  '8469bd1d6ee1619145f7780d345b59be296b4bf273c07e828c3fe4b65b499111']\n\n----------------------------------------------------------------------\nRan 6 tests in 0.024s\n\nFAILED (failures=2)\n"
+    }
+  ],
+  "reviewerProbeCorrection": {
+    "initialExit": 1,
+    "initialStdoutAndStderr": "Traceback (most recent call last):\n  File \"<stdin>\", line 98, in <module>\nAssertionError\n",
+    "cause": "The reviewer's proposed whitespace-positive transformed every newline, including embedded newlines inside quoted generated-helper strings. The guard correctly rejected those changed payloads. This was a reviewer probe error, not a product or guard defect.",
+    "correction": "Insert comment/whitespace only between independently scanned complete stanzas, retaining each quoted token byte-exact. The corrected full probe run passed. No implementation or existing test was edited to obtain green."
+  },
+  "writerReportedTdd": {
+    "sourceReportSha256": "ff88378a6b90b63fd746c68ed652fa90d1ef4506ac23c9635d7b775272253a01",
+    "red": "Writer reports 6 methods, 1 expected failure against captured 13-line Dune, after correcting an initial new-test token-index error.",
+    "green": "Writer reports 6 methods, 0 failures after Dune-only repair. This reviewer independently reran the six methods and reproduced captured-loss rejection in memory; historical writer runs are not claimed as independently observed."
+  },
+  "findings": [
+    {
+      "id": "H-ADABASIC-REGISTRATION-REVIEW-01",
+      "severity": "blocking-for-new-guard-acceptance",
+      "path": "test/adabasic/test_dune_registration_inventory.py",
+      "lines": [
+        139,
+        140
+      ],
+      "component": "inventory_errors",
+      "title": "Blanket unknown-stanza rejection blocks legitimate unrelated registrations",
+      "evidence": "inventory_errors appends an error for actual.keys() - EXPECTED.keys(). With the untouched restored file plus (test (name review_additive_control) (modules review_additive_control) (libraries ounit2)), it returns unexpected stanza8469bd1d6ee1619145f7780d345b59be296b4bf273c07e828c3fe4b65b499111. With untouched restored file plus (alias (name review_additive_alias)), it returns unexpected stanza1d7621d2109b7a992b754de2698df4d7d033b8717cc5c0025138bfd9c6bfed57. All76 required stanza hashes still occur exactly once in both cases.",
+      "authority": "Parent follow-up explicitly clarified that protected stanzas and RA must remain guarded while unrelated new registrations must pass without editing protected pins. The initial inventory-freeze design was not the requested ongoing-campaign behavior.",
+      "impact": "The newly wired root test/test-adabasic dependency would fail unrelated additive work and require unnecessary protected-pin changes.",
+      "requiredChange": "Allow unrelated additional stanzas while keeping every protected full-stanza digest and RA required exactly once. Preserve rejection of protected deletion, support/action/dependency mutation, and duplicate required registrations. Keep the existing six methods unchanged; add paired test/alias-addition positives and loss/support/action negatives with the same additions. Update the new guard's comments to state the additive policy.",
+      "requiredVerification": "Run the unchanged six methods plus the new meaningful additive pairs under env-i/public PATH and <=30+5 bounds; fresh author-independent review before accepting the corrected writer commit.",
+      "sourceDuneVerdict": "ACCEPT separately. No change to the Dune restoration or any existing test body/fixture/assertion/API is requested.",
+      "productionEditsByReviewer": false
+    }
+  ],
+  "remainingOwnerWork": [
+    "Route the smallest guard-only additive-policy repair to the writer under its ACL, preserving existing six methods and all existing source/test bodies. Add the new positive/negative cases and obtain a fresh independent review.",
+    "Retain the accepted exact Dune restoration and all source-preservation evidence. Do not treat this overall REVISE as source restoration failure or permission to change tests/API pins.",
+    "After the corrected writer change and fresh review, integrate controller Make glue and run the bounded source target at the integrated commit.",
+    "When capacity permits, schedule the restored AdaBasic build and full regression/API inventory with explicit timeout, Dune -j1, and sequential OUnit execution. Preserve actual failures and logs; do not silently skip restored tests.",
+    "Reproduce and disposition the historical a4g-fc05-residual source-map failure under its owner workflow. The previous reduced inventory or no-new-signatures result does not replace this obligation.",
+    "Qualify the final integrated source/binary identity through required family/product gates. This source-only ACCEPT provides no runtime, SDK, proof, chain or release acceptance."
+  ],
+  "notRun": [
+    "Dune parsing/build/test",
+    "Nix evaluation/build",
+    "restored AdaBasic OCaml test suites",
+    "full family regression/API gates",
+    "SDK",
+    "network",
+    "wallet",
+    "proof generation",
+    "chain transactions",
+    "services"
+  ],
+  "commitScope": "Report only. No push.",
+  "controllerClarification": {
+    "source": "Parent message received before final review commit",
+    "requirement": "Protected stanzas and RA must be preserved; legitimate unrelated new registrations must pass without editing protected pins. Exact current source pins are evidence, not authority to freeze all future additions.",
+    "action": "Kept existing six methods and production files unchanged. Ran six new inline review methods: current positive and three protected-loss/support/action negatives pass; unrelated-test and unrelated-alias positives fail. Revised overall verdict before commit."
+  }
+}

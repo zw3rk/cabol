@@ -1,0 +1,47 @@
+✔ checked snapshot loads outside checkout and supports relocated checked descriptor (38.219583ms)
+✔ tamper, descriptor mismatch, traversal and internal symlink fail before import (15.76225ms)
+✔ bound proving assets retain verified bytes after mutation and return isolated copies (15.226625ms)
+✔ strict wire parser accepts scalar types and rejects malformed/duplicate/unknown shapes (7.856291ms)
+✔ UUID utility works outside checkout without SDK or state/profile (86.797791ms)
+✔ operation and scalar kind are exact strings before operation-specific checks (0.706584ms)
+✔ malformed request emits exactly one redacted result (77.369ms)
+✔ invalid UTF-8 is an input error (98.278709ms)
+✔ expired deadline runs before providers or imports (84.022667ms)
+✔ one-shot flush exits despite live timer; errors redact arbitrary values (186.59575ms)
+✔ SIGTERM while input is open terminates only owned child (96.244417ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 820.380917
+Installed singleton runtime and pinned SDK HTTP polling cleanup: PASS
+acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile running
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile running
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: scalar-tamper started
+acceptance: scalar-tamper passed
+acceptance: pass

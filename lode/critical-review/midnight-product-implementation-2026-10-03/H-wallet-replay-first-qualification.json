@@ -1,0 +1,46 @@
+{
+  "format": "cabol-midnight-wallet-four-stream-measurement",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "incomplete-native-OOM-signature",
+  "executionSourceHead": "fa99bc3585c6bd439f90ed2de0f95a59609cb819",
+  "executorSourceSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+  "terminalExecSession": 58819,
+  "executorExitCode": 0,
+  "makeExitCode": 2,
+  "elapsedSeconds": 173.822,
+  "ownedPid": 72845,
+  "ownedPgid": 72845,
+  "ownedGroupAbsent": true,
+  "independentOwnedGroupAbsent": true,
+  "nativeOomSignature": true,
+  "numericStreamsValid": true,
+  "pairingValid": true,
+  "complete": false,
+  "recordCounts": {
+    "base": 82,
+    "pipeline": 60,
+    "apply": 59,
+    "replay": 59
+  },
+  "hypothesis": {
+    "id": "WALLET-INNER-REPLAY-SHARE-1",
+    "threshold": 0.8,
+    "lanes": [
+      {
+        "lane": "shielded",
+        "ratio": null,
+        "verdict": "inconclusive"
+      },
+      {
+        "lane": "dust",
+        "ratio": null,
+        "verdict": "inconclusive"
+      }
+    ]
+  },
+  "publicClosedNumericObservation": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-numeric-observation.json",
+  "publicObservationSha256": "ee36a77c56baa0e31953c3c4dd07d2993ec7ba5c10f9b113eefeaea02265d2ad",
+  "privacyBoundary": "Only newly generated closednumericobservation read/validated/copied. No privateprofile/seed/native stderr/oldcaptures/cachecontent read/hash/copied. Executor alone scanned itsnewstderr for2fixedOOM signatures andreportedboolean.",
+  "scope": "Fresh bounded read-only all-three preprod wallet sync. Valid numeric observations do not establish fullwalletreadiness,funding,proof,submission orperformanceimprovement. OOM invalidates timinghypothesis underacceptedpolicy. Nativecause unknown; no heap/deadline/filter/batch/TTL/readiness changes."
+}
