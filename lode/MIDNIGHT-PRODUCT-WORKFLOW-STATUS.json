@@ -32,6 +32,7 @@
     ]
   },
   "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
+  "laneSnapshotPolicy": "Lane delivery rows below are historical source-review snapshots. Their older install/proof/live/final-recipe pending wording is superseded by current gates, currentQualificationCandidate and final* execution records; source verdicts retain their original scope.",
   "lanes": {
     "A": {
       "status": "review-accepted",

@@ -1,0 +1,46 @@
+{
+  "format": "cabol-midnight-controller-execution-grant",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-final-walkthrough-doc-first",
+  "status": "RELEASED-OFFLINE-DOCUMENT-GUARD-ONLY",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+  "sourceHead": "66c64844c",
+  "runtimeOutput": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+  "publicOutputRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-walkthrough-doc-first",
+  "publicPins": {
+    "Makefile": "72d7617d9c4560c19c2f67fcbe7ffce558f17dec7d9998f932db67813f1f3021",
+    "scripts/test/midnight_product_walkthrough.py": "8c0d242926a034e1c3f54a0d10f327098c5869236fedd8e44d5b88851db49934",
+    "scripts/test/midnight_product_acceptance.py": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+    "scripts/test/midnight_ocaml_env.sh": "05772ac3183259708d5b82d44e620a8bf259e9a89fbfd5bf4a8f41d52bff7a6e",
+    "examples/midnight/privacy_bulletin_board.cabol": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+    "USAGE.md": "5e34ef81580ec45152033059b47ac02f7599a0946e342e12abe8370c56ed02e1",
+    "docs/DEPLOYMENT.md": "bf3080afbeaa53b5887c346e09834cfb44c7b1cb5725e4044bc5e7a0cd0ba205",
+    "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html": "253252b26d21617340ca63a39248d0ac51ea2397539f088672025051462819da"
+  },
+  "commands": [
+    {
+      "name": "walkthrough",
+      "argv": [
+        "timeout",
+        "--kill-after=30s",
+        "300",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-product-walkthrough"
+      ],
+      "controllerSeconds": 340
+    }
+  ],
+  "scope": "Existing 17-method walkthrough/source/static guard only after current qualification paragraph edits. Same production source and compiled source CLI retained; no compiler build, wallet/proof/chain/network/private input access. No visual qualification.",
+  "prerequisites": "Previous owned heavy groups terminal and independently absent. Execution worktree clean ff-only to frozen66c64844c; complete production/runtime/test/Make/Nix entries equal qualified065 before merge. Fresh load5 below40 before logs/process. Source compiled CLI expected105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a from prior terminal source build; no active builds.",
+  "controlsReview": "c0dd092b39b4752aecd6208e648d5ab5d674337f and be563d69f: same configured-driver owned lifecycle/cleanup/failstop/parser; literal grant pathname is the only driver change.",
+  "driver": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-source-control/walkthrough-doc-driver.py",
+    "bytes": 4890,
+    "sha256": "4c39bce556076e4661a2fb2d62e5c55d584385cc667669b94e43d326745cae86"
+  },
+  "sourceCompilerSha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a",
+  "productionQualifiedExecutionHead": "0658ea07d09765223710ef8566ba1141732f1408"
+}
