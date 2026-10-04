@@ -31,6 +31,16 @@ type relation_kind =
   | Tx_output_datum
   | Tx_output_datum_integer
   | Tx_output_datum_bytes
+  (* XR (gap-closure 2026-10-03): the rewarding purpose boundary. The
+     REWARDING purpose head reads the stake credential the reward is paid
+     to (identity-from-context only, FAM-2); the withdrawals probes read
+     the transaction's withdrawals view (the claimed lovelace, presence,
+     and the transaction-level count). *)
+  | Reward_pubkey_credential
+  | Reward_script_credential
+  | Tx_pubkey_withdrawal
+  | Tx_script_withdrawal
+  | Withdrawal_count
 
 let relation_name = function
   | Tx_signatory -> "tx_signatory"
@@ -55,6 +65,11 @@ let relation_name = function
   | Tx_output_datum -> "tx_output_datum"
   | Tx_output_datum_integer -> "tx_output_datum_integer"
   | Tx_output_datum_bytes -> "tx_output_datum_bytes"
+  | Reward_pubkey_credential -> "reward_pubkey_credential"
+  | Reward_script_credential -> "reward_script_credential"
+  | Tx_pubkey_withdrawal -> "tx_pubkey_withdrawal"
+  | Tx_script_withdrawal -> "tx_script_withdrawal"
+  | Withdrawal_count -> "withdrawal_count"
 
 type error = {
   code : string;
@@ -169,6 +184,15 @@ type limitations = {
      tag, out-of-arity index, wrong field type) has no row, so the goal
      fails and the policy fails closed at the read. *)
   output_datum_fixture_row_identity : semantic_status;
+  (* XR (gap-closure 2026-10-03): the rewarding purpose head reads the
+     REWARDING ScriptInfo's stake credential from the context fixture only
+     (one typed Set row for the credential's kind, zero rows for the other
+     kind or a non-rewarding context — fail-closed, never a fabricated
+     identity); the withdrawals views materialize the transaction's
+     withdrawals rows keyed by the decoded stake credential payload; the
+     count view materializes exactly one row for a supplied withdrawals
+     fixture and zero rows when the fixture is absent (no default count). *)
+  rewarding_boundary_fixture_row_identity : semantic_status;
   (* The reference model materializes tx_output with SET semantics (declared
      multiplicity is Set; duplicate identical tuples collapse to one row and
      keep duplicate provenance). Since the S1 migration's distinct-pair sum
@@ -217,6 +241,16 @@ type t = {
   output_datums : typed_external_relation;
   output_datum_integers : typed_external_relation;
   output_datum_bytes : typed_external_relation;
+  (* XR (gap-closure 2026-10-03): the rewarding purpose boundary. The two
+     purpose-head views carry the REWARDING ScriptInfo's stake credential
+     (one row for the credential's kind, zero rows otherwise); the
+     withdrawals probes enumerate the keyed rows; the count view carries
+     the transaction-level withdrawal count. *)
+  reward_pubkey_credential : typed_external_relation;
+  reward_script_credential : typed_external_relation;
+  pubkey_withdrawals : typed_external_relation;
+  script_withdrawals : typed_external_relation;
+  withdrawal_count : typed_external_relation;
   limitations : limitations;
 }
 
@@ -243,6 +277,11 @@ type reserved_registry = {
   output_datum : reserved_declaration option;
   output_datum_integer : reserved_declaration option;
   output_datum_bytes : reserved_declaration option;
+  reward_pubkey_credential : reserved_declaration option;
+  reward_script_credential : reserved_declaration option;
+  pubkey_withdrawal : reserved_declaration option;
+  script_withdrawal : reserved_declaration option;
+  withdrawal_count : reserved_declaration option;
   all : reserved_declaration list;
 }
 
@@ -292,6 +331,13 @@ let reserved_kind name =
   else if String.equal name "tx_output_datum" then Some Tx_output_datum
   else if String.equal name "tx_output_datum_integer" then Some Tx_output_datum_integer
   else if String.equal name "tx_output_datum_bytes" then Some Tx_output_datum_bytes
+  else if String.equal name "reward_pubkey_credential" then
+    Some Reward_pubkey_credential
+  else if String.equal name "reward_script_credential" then
+    Some Reward_script_credential
+  else if String.equal name "tx_pubkey_withdrawal" then Some Tx_pubkey_withdrawal
+  else if String.equal name "tx_script_withdrawal" then Some Tx_script_withdrawal
+  else if String.equal name "withdrawal_count" then Some Withdrawal_count
   else None
 
 let find_declarations program =
@@ -513,6 +559,25 @@ let expected_signature = function
         (Checked.Integer, Checked.In);
         (Checked.Integer, Checked.In);
         (Checked.String, Checked.Out) ]
+  (* XR (gap-closure 2026-10-03): the rewarding purpose head. The two views
+     read the stake credential the REWARDING ScriptInfo carries — a V3
+     stake credential is a pubkey credential or a script credential, so
+     each kind has its own typed semidet view; the wrong-kind case has no
+     row and the policy fails closed (never a fabricated identity). The
+     withdrawals probes key the stake credential `in` (the same law as the
+     I-L at-script probes: an Out column would demand a fresh variable and
+     could not state the reward join); the count view is the det
+     transaction-level probe. *)
+  | Reward_pubkey_credential ->
+      [ (Checked.Named "payment_key_hash", Checked.Out) ]
+  | Reward_script_credential -> [ (Checked.Named "script_hash", Checked.Out) ]
+  | Tx_pubkey_withdrawal ->
+      [ (Checked.Named "payment_key_hash", Checked.In);
+        (Checked.Integer, Checked.Out) ]
+  | Tx_script_withdrawal ->
+      [ (Checked.Named "script_hash", Checked.In);
+        (Checked.Integer, Checked.Out) ]
+  | Withdrawal_count -> [ (Checked.Integer, Checked.Out) ]
 
 let expected_determinism = function
   | Tx_validity_lower | Tx_redeemer_int | Own_script_hash -> Checked.Semidet
@@ -527,6 +592,13 @@ let expected_determinism = function
       Checked.Det
   | Tx_output_datum -> Checked.Nondet
   | Tx_output_datum_integer | Tx_output_datum_bytes -> Checked.Semidet
+  (* XR: the purpose head views and the keyed withdrawals probes hold at
+     most one row per context (one stake credential per REWARDING
+     ScriptInfo; the withdrawals map keys each credential at most once);
+     the count view is the det transaction-level probe. *)
+  | Reward_pubkey_credential | Reward_script_credential -> Checked.Semidet
+  | Tx_pubkey_withdrawal | Tx_script_withdrawal -> Checked.Semidet
+  | Withdrawal_count -> Checked.Det
 
 let validation_codes = function
   | Tx_signatory -> ("CLOG-E2503", "CLOG-E2504", "CLOG-E2505", "CLOG-E2506", "CLOG-E2507")
@@ -563,6 +635,19 @@ let validation_codes = function
       ("CLOG-E2959", "CLOG-E2960", "CLOG-E2597", "CLOG-E2598", "CLOG-E2599")
   | Tx_output_datum_bytes ->
       ("CLOG-E2927", "CLOG-E2928", "CLOG-E2929", "CLOG-E2930", "CLOG-E2931")
+  (* XR (gap-closure 2026-10-03): the rewarding purpose boundary. Five-code
+     signature blocks (arity, type, mode, determinism, bag) in the free
+     E2660..E2689 range. *)
+  | Reward_pubkey_credential ->
+      ("CLOG-E2660", "CLOG-E2661", "CLOG-E2662", "CLOG-E2663", "CLOG-E2664")
+  | Reward_script_credential ->
+      ("CLOG-E2666", "CLOG-E2667", "CLOG-E2668", "CLOG-E2669", "CLOG-E2670")
+  | Tx_pubkey_withdrawal ->
+      ("CLOG-E2672", "CLOG-E2673", "CLOG-E2674", "CLOG-E2675", "CLOG-E2676")
+  | Tx_script_withdrawal ->
+      ("CLOG-E2678", "CLOG-E2679", "CLOG-E2680", "CLOG-E2681", "CLOG-E2682")
+  | Withdrawal_count ->
+      ("CLOG-E2684", "CLOG-E2685", "CLOG-E2686", "CLOG-E2687", "CLOG-E2688")
 
 let validate_declaration kind (declaration : Checked.declaration) =
   match validate_source_consistency kind declaration with
@@ -676,6 +761,11 @@ let duplicate_code = function
   | Tx_output_datum -> "CLOG-E2932"
   | Tx_output_datum_integer -> "CLOG-E2933"
   | Tx_output_datum_bytes -> "CLOG-E2934"
+  | Reward_pubkey_credential -> "CLOG-E2665"
+  | Reward_script_credential -> "CLOG-E2671"
+  | Tx_pubkey_withdrawal -> "CLOG-E2677"
+  | Tx_script_withdrawal -> "CLOG-E2683"
+  | Withdrawal_count -> "CLOG-E2689"
 
 let validate_registry (program : Checked.program) =
   match source_defines_reserved program with
@@ -782,6 +872,11 @@ let validate_registry (program : Checked.program) =
               output_datum = find Tx_output_datum;
               output_datum_integer = find Tx_output_datum_integer;
               output_datum_bytes = find Tx_output_datum_bytes;
+              reward_pubkey_credential = find Reward_pubkey_credential;
+              reward_script_credential = find Reward_script_credential;
+              pubkey_withdrawal = find Tx_pubkey_withdrawal;
+              script_withdrawal = find Tx_script_withdrawal;
+              withdrawal_count = find Withdrawal_count;
               all = List.map (fun (kind, declaration) -> { kind; declaration }) declarations;
             }
 
@@ -989,6 +1084,88 @@ let script_asset_fixture_rows kind fixtures =
         loop (tuple :: acc) rest
   in
   loop [] fixtures
+
+(* XR (gap-closure 2026-10-03): the rewarding purpose boundary fixtures. A
+   V3 stake credential is a pubkey credential or a script credential — the
+   REWARDING ScriptInfo carries exactly one, and the withdrawals map keys
+   each stake credential at most once. Identity comes from the context
+   fixture only (FAM-2): no source fact can fabricate it (the reserved
+   definition refusal covers the family), and a fixture value canonicalizes
+   to its decoded 28-byte payload exactly like the I-L script-party values,
+   so a quoted typed constant (the datum-declared credential) joins
+   bytewise. *)
+type stake_credential =
+  | Pubkey_stake of Cabol_kernel.Types.Pub_key_hash.t
+  | Script_stake of Cabol_kernel.Types.Script_hash.t
+
+let stake_credential_equal left right =
+  match (left, right) with
+  | Pubkey_stake left_pkh, Pubkey_stake right_pkh ->
+      Cabol_kernel.Types.Pub_key_hash.equal left_pkh right_pkh
+  | Script_stake left_sh, Script_stake right_sh ->
+      Cabol_kernel.Types.Script_hash.equal left_sh right_sh
+  | (Pubkey_stake _, Script_stake _) | (Script_stake _, Pubkey_stake _) ->
+      false
+
+let pubkey_hash_fixture_value ~relation_name
+    (handle : Cabol_kernel.Types.Pub_key_hash.t) =
+  let text = Cabol_kernel.Types.Pub_key_hash.to_string handle in
+  let* () =
+    validate_hex ~span:default_span ~relation_name ~kind:`Script_hash text
+  in
+  match Checked.decode_hex_nominal_literal "payment_key_hash" text with
+  | Ok decoded -> Ok (Fact_catalog.Named { type_name = "payment_key_hash"; atom = decoded })
+  | Error message -> error "CLOG-E2513" default_span message
+
+let withdrawal_amount_error =
+  "withdrawals fixture amount must be non-negative; a withdrawal claims \
+   lovelace, and a negative amount is malformed value structure"
+
+let withdrawal_duplicate_error =
+  "withdrawals fixture repeats a stake credential; the withdrawals map \
+   carries each stake credential at most once, and a repeated key would \
+   make the keyed read ambiguous"
+
+(* Fail-closed withdrawals fixture law: negative amounts and repeated stake
+   credentials are located analyze errors, never silently-enumerable wrong
+   rows. Pubkey and script credentials are distinct stake credentials even
+   at equal payload bytes (the V3 Credential constructor differs). *)
+let withdrawals_fixture_rows ~span fixtures =
+  let rec validate seen = function
+    | [] -> Ok (List.rev seen)
+    | (credential, amount) :: rest ->
+        if Z.sign amount < 0 then error "CLOG-E2692" span withdrawal_amount_error
+        else if
+          List.exists
+            (fun (seen_credential, _) ->
+              stake_credential_equal seen_credential credential)
+            seen
+        then error "CLOG-E2693" span withdrawal_duplicate_error
+        else validate ((credential, amount) :: seen) rest
+  in
+  let* validated = validate [] fixtures in
+  let rec loop pubkey_rows script_rows = function
+    | [] -> Ok (List.rev pubkey_rows, List.rev script_rows)
+    | (credential, amount) :: rest -> (
+        match credential with
+        | Pubkey_stake pkh ->
+            let* party =
+              pubkey_hash_fixture_value ~relation_name:"tx_pubkey_withdrawal"
+                pkh
+            in
+            loop
+              ([ party; Fact_catalog.Integer amount ] :: pubkey_rows)
+              script_rows rest
+        | Script_stake sh ->
+            let* party =
+              script_hash_fixture_value ~relation_name:"tx_script_withdrawal" sh
+            in
+            loop pubkey_rows
+              ([ party; Fact_catalog.Integer amount ] :: script_rows)
+              rest)
+  in
+  let* pubkey_rows, script_rows = loop [] [] validated in
+  Ok (validated, pubkey_rows, script_rows)
 
 (* D-L (gap-closure 2026-10-03) output-datum fixtures. One fixture row is
    (party, constructor tag, fields): the raw Constr datum the tx output at
@@ -1356,7 +1533,7 @@ let planner_predicate (planner : Planner.t) kind span =
 let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_upper ?outputs
     ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
     ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
-    ?output_datums checked_program =
+    ?output_datums ?reward_credential ?withdrawals checked_program =
           let* registry = validate_registry checked_program in
           let* () = validate_datum_read_goals checked_program in
           let* () =
@@ -1464,6 +1641,37 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   error "CLOG-E2512" (declaration_span checked_program)
                     "provided output datum fixture has no exact \
                      tx_output_datum declaration"
+          in
+          (* XR: fixture/declaration pairing guards for the rewarding
+             purpose boundary, mirroring the I-L own-credential and D-L
+             datum guards. A fixture supplied without its family's exact
+             declaration is a located error, never a silently-empty table. *)
+          let* () =
+            match reward_credential, registry.reward_pubkey_credential,
+                  registry.reward_script_credential
+            with
+            | None, _, _ -> Ok ()
+            | Some _, Some _, _ | Some _, _, Some _ -> Ok ()
+            | Some _, None, None ->
+                error "CLOG-E2690" (declaration_span checked_program)
+                  "provided reward credential fixture has no exact \
+                   reward_pubkey_credential / reward_script_credential \
+                   declaration"
+          in
+          let* () =
+            match withdrawals, registry.pubkey_withdrawal,
+                  registry.script_withdrawal, registry.withdrawal_count
+            with
+            | None, _, _, _ -> Ok ()
+            | ( Some _, Some _, _, _
+              | Some _, _, Some _, _
+              | Some _, _, _, Some _ ) ->
+                Ok ()
+            | Some _, None, None, None ->
+                error "CLOG-E2691" (declaration_span checked_program)
+                  "provided withdrawals fixture has no exact \
+                   tx_pubkey_withdrawal / tx_script_withdrawal / \
+                   withdrawal_count declaration"
           in
           let* planner =
             match
@@ -1677,6 +1885,109 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                            recursion = Planner.Acyclic;
                            declaration_span = registry.signatory.declaration.span }
           in
+          (* XR: planner plans for the rewarding purpose boundary; the stubs
+             mirror the I-L fallback shape for undeclared relations (zero
+             bound, no rows can be admitted against them). *)
+          let* reward_pubkey_credential_plan =
+            match registry.reward_pubkey_credential with
+            | Some declaration ->
+                planner_predicate planner Reward_pubkey_credential
+                  declaration.declaration.span
+            | None ->
+                Ok
+                  {
+                    Planner.name = relation_name Reward_pubkey_credential;
+                    determinism = Checked.Semidet;
+                    multiplicity = Checked.Set;
+                    source_occurrence_count = Z.zero;
+                    admitted_count = Z.zero;
+                    scc_id = 0;
+                    stratum = 0;
+                    finite_bound = Z.zero;
+                    recursion = Planner.Acyclic;
+                    declaration_span = registry.signatory.declaration.span;
+                  }
+          in
+          let* reward_script_credential_plan =
+            match registry.reward_script_credential with
+            | Some declaration ->
+                planner_predicate planner Reward_script_credential
+                  declaration.declaration.span
+            | None ->
+                Ok
+                  {
+                    Planner.name = relation_name Reward_script_credential;
+                    determinism = Checked.Semidet;
+                    multiplicity = Checked.Set;
+                    source_occurrence_count = Z.zero;
+                    admitted_count = Z.zero;
+                    scc_id = 0;
+                    stratum = 0;
+                    finite_bound = Z.zero;
+                    recursion = Planner.Acyclic;
+                    declaration_span = registry.signatory.declaration.span;
+                  }
+          in
+          let* pubkey_withdrawal_plan =
+            match registry.pubkey_withdrawal with
+            | Some declaration ->
+                planner_predicate planner Tx_pubkey_withdrawal
+                  declaration.declaration.span
+            | None ->
+                Ok
+                  {
+                    Planner.name = relation_name Tx_pubkey_withdrawal;
+                    determinism = Checked.Semidet;
+                    multiplicity = Checked.Set;
+                    source_occurrence_count = Z.zero;
+                    admitted_count = Z.zero;
+                    scc_id = 0;
+                    stratum = 0;
+                    finite_bound = Z.zero;
+                    recursion = Planner.Acyclic;
+                    declaration_span = registry.signatory.declaration.span;
+                  }
+          in
+          let* script_withdrawal_plan =
+            match registry.script_withdrawal with
+            | Some declaration ->
+                planner_predicate planner Tx_script_withdrawal
+                  declaration.declaration.span
+            | None ->
+                Ok
+                  {
+                    Planner.name = relation_name Tx_script_withdrawal;
+                    determinism = Checked.Semidet;
+                    multiplicity = Checked.Set;
+                    source_occurrence_count = Z.zero;
+                    admitted_count = Z.zero;
+                    scc_id = 0;
+                    stratum = 0;
+                    finite_bound = Z.zero;
+                    recursion = Planner.Acyclic;
+                    declaration_span = registry.signatory.declaration.span;
+                  }
+          in
+          let* withdrawal_count_plan =
+            match registry.withdrawal_count with
+            | Some declaration ->
+                planner_predicate planner Withdrawal_count
+                  declaration.declaration.span
+            | None ->
+                Ok
+                  {
+                    Planner.name = relation_name Withdrawal_count;
+                    determinism = Checked.Det;
+                    multiplicity = Checked.Set;
+                    source_occurrence_count = Z.zero;
+                    admitted_count = Z.zero;
+                    scc_id = 0;
+                    stratum = 0;
+                    finite_bound = Z.zero;
+                    recursion = Planner.Acyclic;
+                    declaration_span = registry.signatory.declaration.span;
+                  }
+          in
           let validity_values =
             match validity_lower with
             | None -> []
@@ -1789,6 +2100,61 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                          | Some declaration -> declaration.declaration.span
                          | None -> default_span)))
               ~outputs (Option.value output_datums ~default:[])
+          in
+          (* XR: rewarding purpose boundary rows. The purpose head carries
+             exactly one credential (the ScriptInfo payload) under the kind
+             its view reads; the withdrawals views split the validated map
+             rows by kind; the count view is the transaction-level row. An
+             absent fixture materializes zero rows — the policy fails
+             closed, never a default credential or count. *)
+          let* reward_pubkey_values =
+            match reward_credential, registry.reward_pubkey_credential with
+            | Some (Pubkey_stake pkh), Some _ ->
+                let* value =
+                  pubkey_hash_fixture_value
+                    ~relation_name:"reward_pubkey_credential" pkh
+                in
+                Ok [ [ value ] ]
+            | _ -> Ok []
+          in
+          let* reward_script_values =
+            match reward_credential, registry.reward_script_credential with
+            | Some (Script_stake sh), Some _ ->
+                let* value =
+                  script_hash_fixture_value
+                    ~relation_name:"reward_script_credential" sh
+                in
+                Ok [ [ value ] ]
+            | _ -> Ok []
+          in
+          let* validated_withdrawals, pubkey_withdrawal_values,
+              script_withdrawal_values =
+            match withdrawals with
+            | None -> Ok ([], [], [])
+            | Some fixtures ->
+                let span =
+                  match registry.pubkey_withdrawal with
+                  | Some declaration -> declaration.declaration.span
+                  | None -> (
+                      match registry.script_withdrawal with
+                      | Some declaration -> declaration.declaration.span
+                      | None -> (
+                          match registry.withdrawal_count with
+                          | Some declaration -> declaration.declaration.span
+                          | None -> default_span))
+                in
+                withdrawals_fixture_rows ~span fixtures
+          in
+          let withdrawal_count_values =
+            match withdrawals, registry.withdrawal_count with
+            | Some _, Some _ ->
+                [
+                  [
+                    Fact_catalog.Integer
+                      (Z.of_int (List.length validated_withdrawals));
+                  ];
+                ]
+            | _ -> []
           in
           let* validity_lower =
             match registry.validity_lower with
@@ -1934,6 +2300,53 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   ~finite_bound:output_datum_bytes_plan.finite_bound
                   output_datum_bytes_values
           in
+          let* reward_pubkey_credential =
+            match registry.reward_pubkey_credential with
+            | None ->
+                Ok (empty_typed_external_relation Reward_pubkey_credential Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Reward_pubkey_credential
+                  ~finite_bound:reward_pubkey_credential_plan.finite_bound
+                  reward_pubkey_values
+          in
+          let* reward_script_credential =
+            match registry.reward_script_credential with
+            | None ->
+                Ok (empty_typed_external_relation Reward_script_credential Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Reward_script_credential
+                  ~finite_bound:reward_script_credential_plan.finite_bound
+                  reward_script_values
+          in
+          let* pubkey_withdrawals =
+            match registry.pubkey_withdrawal with
+            | None -> Ok (empty_typed_external_relation Tx_pubkey_withdrawal Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_pubkey_withdrawal
+                  ~finite_bound:pubkey_withdrawal_plan.finite_bound
+                  pubkey_withdrawal_values
+          in
+          let* script_withdrawals =
+            match registry.script_withdrawal with
+            | None -> Ok (empty_typed_external_relation Tx_script_withdrawal Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_script_withdrawal
+                  ~finite_bound:script_withdrawal_plan.finite_bound
+                  script_withdrawal_values
+          in
+          let* withdrawal_count =
+            match registry.withdrawal_count with
+            | None -> Ok (empty_typed_external_relation Withdrawal_count Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Withdrawal_count
+                  ~finite_bound:withdrawal_count_plan.finite_bound
+                  withdrawal_count_values
+          in
           Ok
             {
               checked_program;
@@ -1959,6 +2372,11 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
               output_datums;
               output_datum_integers;
               output_datum_bytes;
+              reward_pubkey_credential;
+              reward_script_credential;
+              pubkey_withdrawals;
+              script_withdrawals;
+              withdrawal_count;
               limitations =
                 {
                   tx_signatory_fixture_row_identity = Supported;
@@ -1969,6 +2387,7 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   tx_redeemer_int_fixture_row_identity = Supported;
                   enumerated_value_fixture_row_identity = Supported;
                   output_datum_fixture_row_identity = Supported;
+                  rewarding_boundary_fixture_row_identity = Supported;
                   summed_asset_computed_semantics = Supported;
                   own_script_hash_fixture_row_identity = Supported;
                   script_party_enumerated_fixture_row_identity = Supported;
@@ -1987,13 +2406,13 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
 let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
     ?validity_lower ?validity_upper ?outputs ?redeemer_int ?output_assets ?input_assets ?mint
     ?own_script_hash ?outputs_at_script ?output_assets_at_script
-    ?input_assets_at_script ?output_datums source =
+    ?input_assets_at_script ?output_datums ?reward_credential ?withdrawals source =
   match Cardalog_public_private.current () with
   | Some context ->
       analyze_checked_impl ~bounds ~signatories ?validity_lower ?validity_upper ?outputs
         ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
         ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
-        ?output_datums context.checked
+        ?output_datums ?reward_credential ?withdrawals context.checked
   | None -> (
       match Syntax.parse ~filename source with
       | Error parse_error ->
@@ -2014,7 +2433,7 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
           analyze_checked_impl ~bounds ~signatories ?validity_lower ?validity_upper ?outputs
             ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
             ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
-            ?output_datums checked_program)
+            ?output_datums ?reward_credential ?withdrawals checked_program)
 
 let ordered_raw ~span ~name ~source_occurrence_count entries =
   let entries = List.sort (fun (left, _) (right, _) -> Z.compare left right) entries in
@@ -2091,6 +2510,23 @@ let typed_tuple_matches kind = function
       Fact_catalog.Integer _; Fact_catalog.String _ ]
     when kind = Tx_output_datum_bytes ->
       String.equal type_name "payment_key_hash"
+  (* XR: the rewarding purpose boundary rows. The purpose head carries the
+     single stake credential under its kind's nominal; the withdrawals
+     probes key the decoded credential payload and carry the lovelace
+     amount; the count view is the transaction-level integer. *)
+  | [ Fact_catalog.Named { type_name; _ } ]
+    when kind = Reward_pubkey_credential ->
+      String.equal type_name "payment_key_hash"
+  | [ Fact_catalog.Named { type_name; _ } ]
+    when kind = Reward_script_credential ->
+      String.equal type_name "script_hash"
+  | [ Fact_catalog.Named { type_name; _ }; Fact_catalog.Integer _ ]
+    when kind = Tx_pubkey_withdrawal ->
+      String.equal type_name "payment_key_hash"
+  | [ Fact_catalog.Named { type_name; _ }; Fact_catalog.Integer _ ]
+    when kind = Tx_script_withdrawal ->
+      String.equal type_name "script_hash"
+  | [ Fact_catalog.Integer _ ] when kind = Withdrawal_count -> true
   | _ -> false
 
 let validate_external_tables analysis =
@@ -2298,6 +2734,28 @@ let validate_external_tables analysis =
     validate_typed Tx_output_datum_bytes registry.output_datum_bytes
       analysis.output_datum_bytes
   in
+  (* XR: the rewarding purpose boundary tables re-verify under the same
+     fail-closed raw-origin replay as every other typed external table. *)
+  let* () =
+    validate_typed Reward_pubkey_credential registry.reward_pubkey_credential
+      analysis.reward_pubkey_credential
+  in
+  let* () =
+    validate_typed Reward_script_credential registry.reward_script_credential
+      analysis.reward_script_credential
+  in
+  let* () =
+    validate_typed Tx_pubkey_withdrawal registry.pubkey_withdrawal
+      analysis.pubkey_withdrawals
+  in
+  let* () =
+    validate_typed Tx_script_withdrawal registry.script_withdrawal
+      analysis.script_withdrawals
+  in
+  let* () =
+    validate_typed Withdrawal_count registry.withdrawal_count
+      analysis.withdrawal_count
+  in
   (* V-L: the mint field is an on-chain map keyed by (currency symbol,
      token name); a fixture carrying the same key twice with different
      quantities is malformed value structure and fails closed. *)
@@ -2461,6 +2919,17 @@ let explain relation =
                        a datum shape the output does not carry has no row and \
                        fails the policy closed at the read)"
          (status_name relation.limitations.output_datum_fixture_row_identity);
+       Printf.sprintf "limitation rewarding_boundary_fixture_row_identity=%s \
+                       (reward_pubkey_credential/reward_script_credential \
+                       read the REWARDING ScriptInfo's stake credential from \
+                       the context fixture only — one row for the \
+                       credential's kind, zero rows for the other kind or a \
+                       non-rewarding context, never a fabricated identity; \
+                       the keyed withdrawal probes materialize the decoded \
+                       withdrawals rows; withdrawal_count materializes one \
+                       row for a supplied withdrawals fixture and zero rows \
+                       when the fixture is absent — no default count)"
+         (status_name relation.limitations.rewarding_boundary_fixture_row_identity);
        Printf.sprintf "limitation duplicate_rule_derivation_analysis=%s"
          (status_name relation.limitations.duplicate_rule_derivation_analysis);
        Printf.sprintf "limitation script_context_data_decoding=%s"
@@ -2566,6 +3035,31 @@ let explain relation =
         (List.find_opt
            (fun (r : reserved_declaration) -> r.kind = Tx_output_datum_bytes)
            relation.reserved_relations))
-        relation.output_datum_bytes)
+        relation.output_datum_bytes
+    @ typed_explain Reward_pubkey_credential (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Reward_pubkey_credential)
+           relation.reserved_relations))
+        relation.reward_pubkey_credential
+    @ typed_explain Reward_script_credential (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Reward_script_credential)
+           relation.reserved_relations))
+        relation.reward_script_credential
+    @ typed_explain Tx_pubkey_withdrawal (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_pubkey_withdrawal)
+           relation.reserved_relations))
+        relation.pubkey_withdrawals
+    @ typed_explain Tx_script_withdrawal (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_script_withdrawal)
+           relation.reserved_relations))
+        relation.script_withdrawals
+    @ typed_explain Withdrawal_count (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Withdrawal_count)
+           relation.reserved_relations))
+        relation.withdrawal_count)
 
 let string_of_error = format_error

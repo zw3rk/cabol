@@ -27,7 +27,20 @@
     demanding a datum shape the output does not carry has no row, so the
     policy fails closed at the read.  T-L (gap-closure 2026-10-03) adds the validity upper-bound views [tx_validity_end] (the finite-case readable bound) and
     [tx_validity_strict_before] (the strict upper-bound fence); bounds are POSIX ms; the closed bound [u]
-    means "valid through u"; an infinite (absent) upper bound fails every upper-bound view closed. This module does not decode
+    means "valid through u"; an infinite (absent) upper bound fails every upper-bound view closed. XR (gap-closure 2026-10-03) adds the rewarding
+    purpose boundary: [reward_pubkey_credential] /
+    [reward_script_credential] read the REWARDING ScriptInfo's stake
+    credential from the context fixture only (one typed Set row for the
+    credential's kind, zero rows for the other kind or a non-rewarding
+    context — fail-closed, never a fabricated identity), and
+    [tx_pubkey_withdrawal] / [tx_script_withdrawal] /
+    [withdrawal_count] read the transaction's withdrawals view (the
+    claimed lovelace keyed by the decoded stake credential payload, and
+    the transaction-level count; an absent withdrawals fixture
+    materializes zero rows — no default count). Stake-credential fixture
+    values canonicalize to their decoded 28-byte payload, so a quoted
+    typed credential constant joins a context-derived credential bytewise.
+    This module does not decode
     [ScriptContext], lower residuals/UPLC, execute queries, or decide
     validator outcomes. *)
 
@@ -54,6 +67,11 @@ type relation_kind =
   | Tx_output_datum
   | Tx_output_datum_integer
   | Tx_output_datum_bytes
+  | Reward_pubkey_credential
+  | Reward_script_credential
+  | Tx_pubkey_withdrawal
+  | Tx_script_withdrawal
+  | Withdrawal_count
 
 (** The exact declared signatures are registry-enforced: [own_script_hash]
     is [(script_hash::out) is semidet]; the at-script probes key the script
@@ -74,6 +92,14 @@ type datum_field = Datum_integer of Z.t | Datum_bytes of string
     otherwise the analyze step fails closed with a located diagnostic. *)
 type output_datum_fixture =
   Cabol_kernel.Types.Pub_key_hash.t * Z.t * datum_field list
+
+(** XR (gap-closure 2026-10-03): a V3 stake credential — the reward
+    recipient the REWARDING ScriptInfo carries, and the keys of the
+    transaction's withdrawals map. Pubkey and script credentials are
+    distinct stake credentials even at equal payload bytes. *)
+type stake_credential =
+  | Pubkey_stake of Cabol_kernel.Types.Pub_key_hash.t
+  | Script_stake of Cabol_kernel.Types.Script_hash.t
 
 type error = {
   code : string;
@@ -181,6 +207,15 @@ type limitations = {
      this fixture-materialized read semantics is implemented and
      validated. *)
   output_datum_fixture_row_identity : semantic_status;
+  (* XR (gap-closure 2026-10-03): the rewarding purpose head reads the
+     REWARDING ScriptInfo's stake credential from the context fixture only
+     (one typed Set row for the credential's kind, zero rows for the other
+     kind or a non-rewarding context — fail-closed, never a fabricated
+     identity); the withdrawals views materialize the transaction's
+     withdrawals rows keyed by the decoded stake credential payload; the
+     count view materializes exactly one row for a supplied withdrawals
+     fixture and zero rows when the fixture is absent (no default count). *)
+  rewarding_boundary_fixture_row_identity : semantic_status;
   (* [Supported] since the S1 ABI migration: the shared on-chain residual
      paid-value walk deduplicates byte-identical outputs (a PEqualsData
      seen-list threaded through the outputs fold), matching this model,
@@ -226,6 +261,16 @@ type t = {
   output_datums : typed_external_relation;
   output_datum_integers : typed_external_relation;
   output_datum_bytes : typed_external_relation;
+  (* XR (gap-closure 2026-10-03): the rewarding purpose boundary. The two
+     purpose-head views carry the REWARDING ScriptInfo's stake credential
+     (one row for the credential's kind, zero rows otherwise); the
+     withdrawals probes enumerate the keyed rows; the count view carries
+     the transaction-level withdrawal count. *)
+  reward_pubkey_credential : typed_external_relation;
+  reward_script_credential : typed_external_relation;
+  pubkey_withdrawals : typed_external_relation;
+  script_withdrawals : typed_external_relation;
+  withdrawal_count : typed_external_relation;
   limitations : limitations;
 }
 
@@ -255,6 +300,11 @@ type reserved_registry = {
   output_datum : reserved_declaration option;
   output_datum_integer : reserved_declaration option;
   output_datum_bytes : reserved_declaration option;
+  reward_pubkey_credential : reserved_declaration option;
+  reward_script_credential : reserved_declaration option;
+  pubkey_withdrawal : reserved_declaration option;
+  script_withdrawal : reserved_declaration option;
+  withdrawal_count : reserved_declaration option;
   all : reserved_declaration list;
 }
 
@@ -294,6 +344,16 @@ val analyze_source :
   ?input_assets_at_script:
     (Cabol_kernel.Types.Script_hash.t * string * string * Z.t) list ->
   ?output_datums:output_datum_fixture list ->
+  (* XR (gap-closure 2026-10-03): the REWARDING ScriptInfo's stake
+     credential (identity-from-context only — a fixture without the exact
+     reward view declaration is CLOG-E2690) and the transaction's
+     withdrawals map (each stake credential at most once, non-negative
+     lovelace; a fixture without an exact withdrawals-family declaration is
+     CLOG-E2691; violations are located CLOG-E2692/E2693). Absent fixtures
+     materialize zero rows — the views fail closed, never a default
+     identity or count. *)
+  ?reward_credential:stake_credential ->
+  ?withdrawals:(stake_credential * Z.t) list ->
   string -> (t, error) result
 
 val relation_name : relation_kind -> string

@@ -365,6 +365,29 @@ let build_relations cardano =
     else if String.equal name "tx_output_datum_bytes"
             && declaration_is_reserved name then
       Some (Cardano_relations.Typed_table cardano.output_datum_bytes)
+    (* XR (gap-closure 2026-10-03): the rewarding purpose boundary tables —
+       the two purpose-head credential views, the keyed withdrawals probes,
+       and the transaction-level count view. *)
+    else if
+      String.equal name "reward_pubkey_credential" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.reward_pubkey_credential)
+    else if
+      String.equal name "reward_script_credential" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.reward_script_credential)
+    else if
+      String.equal name "tx_pubkey_withdrawal" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.pubkey_withdrawals)
+    else if
+      String.equal name "tx_script_withdrawal" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.script_withdrawals)
+    else if
+      String.equal name "withdrawal_count" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.withdrawal_count)
     else None
   in
   let rec loop acc = function
