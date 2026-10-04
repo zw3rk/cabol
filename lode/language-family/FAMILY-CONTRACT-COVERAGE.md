@@ -65,3 +65,17 @@ sanctioned + implemented in the family languages (registers amended,
 21 proposals applied). The corpus artifacts' parse states remain
 unchanged (770/770 HOLD at the W2 boundary) — the new forms are
 additive-only; corpus re-expression is follow-on work with Q-R.
+
+## Gap-closure Q-R note (2026-10-04)
+
+After Q-R: the locked FC01 surface is accepted on the shipped base
+routes in all five languages (register rows CBL-33, KRD-22, CLG-21,
+ABA-27, PAS-05-amended — applied 23cf25885). The 618-row
+accepted-pending-route backlog is resolved: **516 rows flipped to
+`accepted`** by the scripted coverage.jsonl update, 102 honest residuals
+keep their recorded state with first-error classes
+(`gap-closure-2026-10-03/sweep-qr-final-reverification.jsonl`, commit
+2dd36f6f8). CardaLog remains `accepted-pending-route` for *lowering*
+(CLOG-LOCKED-ROUTE on `compile`), and the compile-gated sub-forms
+(cabol `IS OMITTED`, adabasic initialized DIM) are recorded as such in
+their register rows.

@@ -145,9 +145,43 @@ directive ("right after W1 is done").
 - Registers: 21 proposals applied verbatim (996b18dc7); readiness and
   coverage docs updated.
 
+### Q-R (route landing, 5 lanes) — COMPLETE 2026-10-04
+
+The locked FC01 surface lands on the shipped base routes
+per-language-additively. **Success criterion change by design**: these
+lanes flip route states (expected IMPROVE on the target rows), so the
+no-regression gate is not HOLD-only — it is the 618-row
+accepted-pending-route re-verification sweep.
+
+- **All five lanes merged**: qr-adabasic 1562d6ebe, qr-cardalog
+  e6f328697, qr-karda 95d17a01c, QR-cabol 0b985d58d (mislabelled —
+  record 3c79d8ab2, resolution 866c88f8e), QR-pascard a948f1cb8
+  (mislabelled by the parallel midnight session — record ee4edbf3b;
+  verified post-hoc).
+- Review trail: round-1 3 ACCEPT (qr-adabasic, qr-cabol, qr-pascard) /
+  2 REVISE (qr-cardalog: new failing test signature; qr-karda: three
+  checker findings) → round-2 2/2 ACCEPT; qr-karda additionally took
+  two gated Flash micro-fixes (NF1 decode-at-use, item-11) with focused
+  re-reviews ACCEPT. Dossiers: `lode/critical-review/gap-closure-qr/`.
+- Route landing per language (register rows applied at 23cf25885):
+  cabol CBL-33 (parse route; `IS OMITTED` compile-gated by design),
+  karda KRD-22 (check/compile/plan/audit-normalize), cardalog CLG-21
+  (check accepts, `compile` still CLOG-LOCKED-ROUTE), adabasic ABA-27
+  (parse route; DIM compile-gated on datum modules), pascard PAS-05
+  amended (binding spellings parse).
+- **618-row re-verification** (2dd36f6f8): 516 accepted-pending-route
+  rows flipped to `accepted` (scripted coverage.jsonl update, QR note
+  per row); 102 honest residuals kept their state with first-error
+  classes recorded (`sweep-qr-final-reverification.jsonl`).
+- Stage-exit registers were deferred when W3 dispatched directly off the
+  Q-R merges (recorded here as a process gap); both stages' register
+  rows were applied together at the W3 stage exit (23cf25885) with
+  controller numbering rulings — Q-R rows take stage order (CBL-33,
+  KRD-22, CLG-21, ABA-27, PAS-05), W3 rows follow (CBL-34/35 renumbered,
+  KRD-23 as drafted, CLG-22, PAS-24; ABA-28 with the XR-adabasic merge).
+
 ### Remaining to goal close (P2/P3)
 
-Q-R route landing (locked surface at HEAD, 618-row re-verification
-sweep); X-R (rewarding/minting non-spending purposes); G-B (bitwise
-builtins, CC-0100); H-4 consistency one-shot; final gate (gap
-re-census, close report).
+X-R adabasic fix + re-review + merge; W3 stage-exit docs (readiness,
+coverage, this ledger's W3 record); final gate (770-row boundary sweep,
+gap re-census, close report, readiness final update).

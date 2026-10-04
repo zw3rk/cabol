@@ -653,3 +653,36 @@ its LET-bind fix; full gates per merge; **boundary sweep 770/770 HOLD,
   adabasic CONTEXT bodies (needs one substrate combinator), named
   datum-module access in pascard (D-S landed after D-P), route landing
   (Q-R) for the locked surface itself.
+
+## Gap-closure Q-R stage (2026-10-04) — route landing (the locked surface reaches the shipped routes)
+
+Five lanes land the locked FC01 surface on the base routes,
+per-language-additively. The stage's regression gate is the 618-row
+accepted-pending-route re-verification (route flips are the deliverable):
+**516 rows flipped to `accepted`**, 102 honest residuals recorded with
+first-error classes (`sweep-qr-final-reverification.jsonl`, 2dd36f6f8).
+
+- **cabol** — base `parse` accepts the locked surface (CBL-33): tagged
+  positional LINKAGE, typed USAGEs, `OCCURS DYNAMIC`, `PROCEDURE DIVISION
+  USING SCRIPT-CONTEXT.`, `IS [NOT] OMITTED` (parse-accepted,
+  compile-fail-closed until the lowering lane), VALIDATE forms,
+  qualified EVALUATE MATCHING. 152 pascard-side rows unchanged.
+- **karda** — `check`/`compile`/`plan`/`audit-normalize` accept and lower
+  the locked module form (KRD-22): slash comments, `imports:` resolution,
+  policy lambdas, validity views, membership `in`, comparisons with the
+  integer-width ordering law, `1b`/`0b`, the spending combinator with
+  datum tag/arity fixing, export registration. A6
+  `accepted-pending-route` retired for these forms.
+- **cardalog** — `check` accepts the locked module surface (CLG-21):
+  module directives, traversal bounds (CLOG-E3005 class), schema-checked
+  heads, imported relation set with mode-flow grounding, strict `From >
+  t`; renders `cardalog.locked.manifest.v1`. `compile` still refuses
+  locked modules (CLOG-LOCKED-ROUTE) — cardalog artifacts stay
+  `accepted-pending-route` for lowering.
+- **adabasic** — base `parse` accepts the locked skeleton (ABA-27):
+  undotted `TARGET PlutusV3`, `USES` one-per-line, `VALIDATOR` +
+  `SPENDING CONTEXT` purpose line, initialized typed `DIM` (compile-gated
+  ABAS-E2279 on datum modules).
+- **pascard** — the locked binding spellings parse (PAS-05 amended):
+  `uses`/`plutus v3` headers, dotted locked `params`, the two `as`
+  assignments, parenthesized locked predicates.
