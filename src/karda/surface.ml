@@ -3025,6 +3025,13 @@ let compile_body ?(name = "Karda-surface-residual")
     ?fc05_specialization ?residual_mode ?(route_control = Auto) ?output_file
     (src : string) : Compile.compile_outcome =
   let expected = match route_control with Expected _ -> true | Auto -> false in
+  (* WO-QR-karda route landing: a source using the locked-surface spellings
+     (the q-shaped module form) owns the locked route.  The gate is per-form
+     and comment-aware, so every program that parsed before keeps its exact
+     route; Expected (flagship) control is never rerouted. *)
+  if (not expected) && Locked_surface.owns src then
+    Locked_surface.compile ?output_file ~path src
+  else
   match Narrowing.split src with
   | Error error -> refuse error
   | Ok (Some _) when expected ->
@@ -3233,6 +3240,10 @@ let compile_located_common ?(name = "Karda-surface-residual")
            ~message:(Migration.message hit) ~origin:Diagnostic.Parser
            ~legacy:(Migration.located ~path hit)
      | None -> ());
+    (* WO-QR-karda route landing: the locked q-surface route (per-form
+       ownership, see [compile_body]). *)
+    if Locked_surface.owns src then Locked_surface.compile ?output_file ~path src
+    else
     match Narrowing_impl.split_structured src with
     | Some located_split ->
         let public_split = narrowing_split_of_impl located_split.split in

@@ -5,7 +5,8 @@
 (library
  (name cabol_karda)
  (public_name cabol.karda)
- (libraries cabol.backend cabol.cps cabol.common cabol.kernel yojson unix)
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.family_datums
+   yojson unix)
  ; Option A (FL-W2 xhigh): Structured_refuse in private typed_schema;
  ; semantic cores in private narrowing_impl / script_argument_impl /
  ; family_policy_impl (located recognition sidecar — not installed API).
@@ -25,7 +26,7 @@
    output_mask output_mask_residual
    reference reference_scalar smoke residual_sc
    script_argument script_argument_impl semantic_specialization surface syntax typed
-   typed_refusal_boundary typed_schema value_view))
+   typed_refusal_boundary typed_schema value_view locked_surface))
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
 (executable
  (public_name karda)
