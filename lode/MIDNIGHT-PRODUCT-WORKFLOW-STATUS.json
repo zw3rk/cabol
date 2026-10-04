@@ -102,7 +102,7 @@
     "mainnet": "not-run"
   },
   "next": [
-    "Finish fresh allocationmockreview; integrate exactreviewednewhelper/tests, addcontrollerMakeglue, qualifyfocusedmockaggregate. Exactruntime/publiccapability, integrationandclosedfifthstream/liveobservation remainseparate.",
+    "Finish the allocation correction RED/GREEN checks and fresh independent review. Integrate only accepted helper/tests; exact-runtime, integration and live observation remain separate.",
     "Complete isolated defaultoff legacy summary/fileSHAread+hash/MD5instrumentation withnewactualCLIpairedtests; boundedsourcebuild/freshreview before remeasurement. Currentfull21-sourceguard900timeoutonly3completed, nofullPASS; budgetsandassertionsstay.",
     "Aftermeasuredhypothesis andtargetedfixonly, qualifyfull21sourceguard and fresh capturedb5+timers native/source/install/offline/SDK/replay/devnet/affectedaggregates. Preservealloldevidenceatitsactualidentity.",
     "Preprod4streamincompleteOOM, timinghypothesesinconclusive, allthree-readiness/fundingunknown. No performancecause/improvement/livequalification frommocks.",
@@ -2199,7 +2199,7 @@
     "mockOwnedGroupAbsent": true,
     "scope": "No inspector/liveentrypoint, exactruntime/integration/livequalification pending.",
     "mockSourcePin": "8a54cda869f977677f797f1f1e3d1bde3857738a",
-    "mockReviewWorkOrder": "lode/midnight-product-work-orders/H-wallet-allocation-mock-review.json",
+    "mockReviewWorkOrder": "lode/midnight-product-work-orders/H-wallet-allocation-mock-rereview.json",
     "independentGate": {
       "tests": 15,
       "passes": 15,
@@ -2215,15 +2215,27 @@
     },
     "mockReviewCommit": "116afa3cfa3a2762f0f91c0c0e675477850b7d71",
     "mockReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-1.json",
-    "mockRequiredCorrection": "AM-1: retain sticky cancellation fault and uncertain timer ownership across successful reduction; add paired guards without changing existing15 assertions."
+    "mockRequiredCorrection": "AM-1: retain sticky cancellation fault and uncertain timer ownership across successful reduction; add paired guards without changing existing15 assertions.",
+    "mockRevisionPin": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+    "mockRevisionGate": "RED/GREEN and fresh independent19-test gate pending serial capacity grant; original15 preserved."
   },
   "legacySummaryAndDigestInstrumentation": {
-    "status": "isolated instrumentation/newCLI tests committed; NEW test SIGTERM ownership correction requested before controller gate",
+    "status": "isolated source/tests committed; fresh static review underway; controller source gate not admitted due capacity",
     "agent": "/root/instrument_legacy_summary_and_file_digests",
     "workOrder": "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
     "scope": "Onlyremainingfixednumericdefaultofftimings/NEWCLItests; nooptimizer/crypto/source/test/budgetsemanticchanges.",
-    "sourceCommit": "cf000e2700a905e980e063d0e5f385a17659f9ea",
-    "qualification": "No tests or fresh review yet; no optimization, timing improvement, proof or readiness claim."
+    "sourceCommit": "c85025702cfdbaa0193da88e575f113167059c04",
+    "qualification": "No tests or fresh review yet; no optimization, timing improvement, proof or readiness claim.",
+    "gateAdmission": {
+      "utc": "2026-10-04T03:22:09.100942+00:00",
+      "fiveMinuteLoad": 41.79443359375,
+      "limitExclusive": 40,
+      "controllerExit": 75,
+      "processStarted": false,
+      "logCreated": false
+    },
+    "reviewWorkOrder": "lode/midnight-product-work-orders/H-legacy-summary-digest-review.json",
+    "makeGlueCommit": "73bd91da3"
   }
 }
