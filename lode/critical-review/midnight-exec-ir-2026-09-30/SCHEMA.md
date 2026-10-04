@@ -38,6 +38,14 @@ returns, plus one synthetic cell-index descriptor:
 {"id": "d2", "kind": "boolean", "compactType": "Boolean"}
 {"id": "d3", "kind": "field", "compactType": "Field"}
 {"id": "dcell", "kind": "uint", "bits": 8, "max": "255",
+{"id": "d4", "kind": "map", "compactType": "Map<Bytes<32>, Uint<64>>",
+ "key": {"descriptor": "d1", "compactType": "Bytes<32>"},
+ "value": {"descriptor": "d0", "compactType": "Uint<64>"}}
+  Map descriptors (Lane M1/E1, 2026-10-04): `kind: "map"` with interned
+  `key`/`value` sub-descriptor refs, mirroring compactc's contract-info
+  ledger entry (`storage: "Map"` + key/value objects). Scalar kinds never
+  carry `key`/`value`.
+
  "compactType": "Uint<8>", "synthetic": true,
  "note": "cell-index encoding (compactc _descriptor_9)"}
 ```
@@ -65,6 +73,10 @@ index; groups are pre-flattened to leaves by the backend):
 {"index": 1, "name": "CURRENT-MESSAGE", "compactName": "current_message",
  "descriptor": "d1",
  "initial": {"kind": "bytes", "hex": "00…00"}}
+ "initial": {"kind": "map-initial"}}   (* map cell: empty-map constructor
+  op marker — Lane M1/E1; the JS constructor replays push-key/push-newMap/ins
+  when it consumes it (Lane M2); until then map cells fail closed *)
+
 ```
 
 Initial-value resolution (from structured declaration operands, never strings):
@@ -118,6 +130,14 @@ evaluation is a single linear pass — no tree walking.
 `query-read` — ledger read (one `dup`/`idx`/`popeq` program + `fromValue`):
 ```json
 {"step": "query-read", "cell": 0, "descriptor": "d0", "into": "wire-0017"}
+`query-map-read` — map read (Lane M1/E1): one step carrying the map cell,
+its descriptor, and the KEY WIRE (the key rides the transcript `Idx` path
+as the disclosed gather-time value; op program built in Lane M2):
+{"step": "query-map-read", "cell": 0, "descriptor": "d4", "keyWire": "wire-0009", "into": "wire-0017"}
+`query-map-insert` — map insert (Lane M1/E1): key/value wires + the wire
+row's mapWrite metadata; op program (idx pushPath/push/push/ins/ins) in M2:
+{"step": "query-map-insert", "cell": 0, "descriptor": "d4", "keyWire": "wire-0009",
+ "valueWire": "wire-0021", "mapWrite": {…}, "disclosure": true}
 ```
 Lane E emits exactly compactc's read program (path = index cell via `dcell`)
 and binds the `popeq` result. One step per reference-to-ledger-wire row:

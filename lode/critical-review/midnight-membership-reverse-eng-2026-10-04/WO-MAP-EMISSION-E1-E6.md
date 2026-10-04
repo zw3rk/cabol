@@ -102,3 +102,27 @@ controller):
    member-guard lowering per ANALYSIS §2.1.
 
 Lane briefs are generated from LANES.md sections, not from the prose above.
+
+## Lane booking (controller, 2026-10-04)
+
+- **Lane M1 (E1): LANDED.** Implementation by Flash cell (run
+  `dwfrun-8c4f822f`), controller diff/golden review, gates green: scoped
+  build exit 0 (separate `_build-mre` dir — the shared `_build` was held by
+  the parallel campaign's 47-min `dune test`, never signaled); full midnight
+  suite 759/759 OK (855 s, OUNIT_RUNNER=sequential, incl. the lifecycle test
+  and the exec/zkir cross-check after the controller removed the stale
+  `map_insert_abi` skip entry). Fresh-context GLM-5.3 review (run
+  `dwfrun-1a9daaca`, `SCRATCH/.../lanes/M1/REVIEW.md`): 11 checks verified;
+  findings — F1 (medium): map-lookup keyWire uses raw payload + stale_subst
+  only instead of the closure-prewritten input wire; path is unexercised
+  (no map-read fixture yet) — **MUST-FIX in Lane M2** (M2/M4 briefs carry
+  it). F2 (low): map-reference eval semantics defined in M2. F3 (low,
+  DONE): SCHEMA.md extended with map descriptor/map-initial/query-map steps.
+  F4 (low, DONE): keyWire added to the schema-invariant walker, test green.
+  F5 (low): report wording noted. F6 (medium, process): the lane landed
+  inside the parallel campaign's commit `e850b3a6e` (their broad staging
+  swept the working tree; content byte-identical to the reviewed tree) —
+  provenance recorded here; future lanes commit before review completes.
+- **Lane M2 (E2+E3): NEXT.** Brief from LANES.md E2+E3 sections + F1/F2
+  fixes + the two emission-bug prescriptions (EVIDENCE-M1 §4 /
+  ledger-loop-demo REPORT / GAPS OPEN items).

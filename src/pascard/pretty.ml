@@ -40,6 +40,13 @@ let pp_cardano_predicate = function
   | Cardano_validity_datum_record { field; record; _ } ->
       Printf.sprintf "require Context.Validity.StartsAtOrAfter(%s.%s)" record
         field
+  | Cardano_signed_by_datum_ref { field; record; _ } ->
+      (* QR route-landing: display-only rendering of the fail-closed
+         module-imported record read. *)
+      Printf.sprintf "require SignedBy(ctx.TxInfo, %s.%s)" record field
+  | Cardano_validity_datum_ref { field; record; _ } ->
+      Printf.sprintf
+        "require StartsAtOrAfter(ctx.TxInfo.Validity, %s.%s)" record field
   | Cardano_signed_by_redeemer ->
       "require Context.Tx.SignedBy(<redeemer>)"
   | Cardano_validity_redeemer ->
@@ -363,6 +370,13 @@ module Wirth = struct
              "datum-bound predicate on field %S needs the typed datum \
               parameter ('params Datum: <Record>; …'), which the host AST \
               does not carry; re-format from source" field)
+    | Cardano_signed_by_datum_ref { field; _ }
+    | Cardano_validity_datum_ref { field; _ } ->
+        Error
+          (Printf.sprintf
+             "locked-surface datum read on field %S is fail-closed at \
+              lowering (module-imported record); re-format from source"
+             field)
     | Cardano_signed_by_redeemer | Cardano_validity_redeemer ->
         Error
           "redeemer-bound predicate needs the script-argument record \

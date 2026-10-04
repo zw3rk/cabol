@@ -45129,6 +45129,7 @@ let test_midnight_exec_schema_invariants _ =
             (exec_json_strings "wire" circuit
             @ exec_json_strings "into" circuit
             @ exec_json_strings "valueWire" circuit
+            @ exec_json_strings "keyWire" circuit
             @ exec_json_strings "targetWire" circuit
             @ exec_json_strings "conditionWire" circuit);
           (* Transcript seqs contiguous from 0. *)
