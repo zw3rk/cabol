@@ -2344,7 +2344,7 @@
   },
   "digestifProviderHypothesis": {
     "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
-    "status": "original measured baseline preserved; first pairedbuild stopped on absentNEWbytecodetarget; one-line modes correction603a awaits freshreview and renewedexecution",
+    "status": "pairedexecutionpending hostadmission; original native7API/fileguards and native/byte links verified; byte runtime command corrected, C/SHA/production checks notyetexecuted",
     "workOrder": "lode/midnight-product-work-orders/H-digestif-native-provider.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
     "authorPin": "2215b8144cbfed9a8600eb9616875092edacfc29",
@@ -2368,7 +2368,15 @@
     "baselineMeasuredSummaryShaSeconds": 46.946529,
     "retrySourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
     "firstPairedBuildResultPin": "5ed8ae22ffd6d43f8914d34f2b9eeb4818a99bb4",
-    "firstPairedBuildStatus": "STOP: missing .bc target before test/nativecompile, owned26839 independentlyabsent; prior raw preserved"
+    "firstPairedBuildStatus": "STOP: missing .bc target before test/nativecompile, owned26839 independentlyabsent; prior raw preserved",
+    "pairedSecondResult": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+    "pairedSecondReview": "f3aaf0a8a023fca94fb7fffa4c1c015cbb166972",
+    "pairedSecondScope": "Baselinebuild75.354016s/nativePASS; byte-6 missinglocalstub beforeassertions, all3groupsindependentlyabsent. No Cbinary/link or performancequalification.",
+    "pairedThirdGrant": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-3.json",
+    "pairedThirdDriverSha256": "16bb48108d8c8bda4976e35872b56c04a84f5258a52bce1243edb7aea95c10aa",
+    "makeTarget": "test-digest-provider",
+    "makeSource": "8bb8b12b3acb836b07345ca4c8f8334416c34491",
+    "makeScope": "NEWboundedMake target staticACCEPTf3, correctedbyte Duneexec --no-build; actual target pending finalsource"
   },
   "finalSourceComposition": {
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
@@ -2376,11 +2384,13 @@
     "originalPin": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
     "controllerParent": "2a3683642562c1650248946ed99a64cf3109045c",
     "sourceProviderCandidateIntegrated": false,
-    "status": "committed isolated composition; freshstaticreviewpending, no builds/gates/originalworktreeupdate",
+    "status": "isolatedcomposition8a staticACCEPTd000 and integratedcontrollerfe032; no originalworkingtreeupdate or finalsourcegates",
     "originalChangedPathsPreservedOutsideOverlap": 461,
     "controllerChangedPathsPreservedOutsideOverlap": 514,
     "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
-    "pending": "Final compiler source freeze afterqualifiedcommonprovider; actualnewdatumtestownership/source/native/install/compositiongates. Runtimevi0 unchanged."
+    "pending": "Final compiler source freeze afterqualifiedcommonprovider; actualnewdatumtestownership/source/native/install/compositiongates. Runtimevi0 unchanged.",
+    "controllerIntegration": "fe0320086",
+    "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d"
   }
 }

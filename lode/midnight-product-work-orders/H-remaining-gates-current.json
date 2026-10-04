@@ -105,5 +105,6 @@
     "H-current-focused-make-execution.json"
   ],
   "requiredFocusedExecutionQualification": "candidate66 actualphaseCLI5/allocation19/affectedNode53/MakePython6 PASS, groupsabsent, H-current-focused-make-first-qualification.json",
-  "currentPerformanceInvestigation": "Accepted PUBLIC summary measurement45.186731s SHA inside47.448268s summary. Already-Digestif common provider C candidate2215 staticACCEPT2ab; paired tests/link and matched measured baseline/candidate pending. Original warmup417.202128s complete/group76164 absent, comparisonineligible. No qualified fix/speed/all21 claim."
+  "currentPerformanceInvestigation": "Original warmed508s baseline33artifacts preserved; summary SHA46.946529s. Native7API/file originalproviderPASS, actualoldnative/byte links; standalonebyte loader -6 beforeassertions. CorrectedNEWMake/third7-stepdriver staticACCEPTf3, explicitgrant58e, awaitfreshloadbelow40. Cglobalprovider/performance/all21 stillunqualified.",
+  "finalComposition": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae staticACCEPTd000 and integratedfe032; preserves b7bf original newCPS/familydatum plus FE work, commentonly overlap. Finalcompilerfreeze aftervalidated Cprovider; no sourcegatesororiginalupdate yet."
 }
