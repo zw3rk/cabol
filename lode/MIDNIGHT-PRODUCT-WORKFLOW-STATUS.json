@@ -2344,7 +2344,7 @@
   },
   "digestifProviderHypothesis": {
     "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
-    "status": "static-source-ACCEPT; paired-execution-prepared; warmed-measured-baseline-awaits-load; no performance qualification",
+    "status": "original measured baseline preserved; first pairedbuild stopped on absentNEWbytecodetarget; one-line modes correction603a awaits freshreview and renewedexecution",
     "workOrder": "lode/midnight-product-work-orders/H-digestif-native-provider.json",
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
     "authorPin": "2215b8144cbfed9a8600eb9616875092edacfc29",
@@ -2360,6 +2360,27 @@
     "baselineWarmupOwnedGroupAbsent": true,
     "baselineWarmupRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-baseline-warmup.json",
     "pairedExecutionGrant": "lode/midnight-product-work-orders/H-digestif-native-provider-execution.json",
-    "measuredBaselineGrant": "lode/midnight-product-work-orders/H-digestif-provider-baseline-measured.json"
+    "measuredBaselineGrant": "lode/midnight-product-work-orders/H-digestif-provider-baseline-measured.json",
+    "baselineMeasuredRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-baseline-measured.json",
+    "baselineMeasuredSeconds": 507.908231,
+    "baselineMeasuredOwnedGroupAbsent": true,
+    "baselineMeasuredArtifactsPreserved": 33,
+    "baselineMeasuredSummaryShaSeconds": 46.946529,
+    "retrySourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "firstPairedBuildResultPin": "5ed8ae22ffd6d43f8914d34f2b9eeb4818a99bb4",
+    "firstPairedBuildStatus": "STOP: missing .bc target before test/nativecompile, owned26839 independentlyabsent; prior raw preserved"
+  },
+  "finalSourceComposition": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+    "head": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae",
+    "originalPin": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+    "controllerParent": "2a3683642562c1650248946ed99a64cf3109045c",
+    "sourceProviderCandidateIntegrated": false,
+    "status": "committed isolated composition; freshstaticreviewpending, no builds/gates/originalworktreeupdate",
+    "originalChangedPathsPreservedOutsideOverlap": 461,
+    "controllerChangedPathsPreservedOutsideOverlap": 514,
+    "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
+    "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
+    "pending": "Final compiler source freeze afterqualifiedcommonprovider; actualnewdatumtestownership/source/native/install/compositiongates. Runtimevi0 unchanged."
   }
 }
