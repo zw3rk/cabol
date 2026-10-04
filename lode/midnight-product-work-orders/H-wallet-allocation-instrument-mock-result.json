@@ -3,7 +3,7 @@
   "version": 1,
   "date": "2026-10-04",
   "task": "H-wallet-allocation-instrument-mock",
-  "decision": "MOCK_IMPLEMENTATION_PENDING_TEST_AND_REVIEW",
+  "decision": "MOCK_GATE_PASSED_PENDING_INDEPENDENT_IMPLEMENTATION_REVIEW",
   "author": {
     "agent": "/root/implement_wallet_allocation_mock",
     "requestedProvider": "gpt-6-astra",
@@ -47,10 +47,36 @@
     "Strict 0.5 equality, unknown upper-bound ambiguity and other/observer denominator dominance."
   ],
   "verification": {
-    "testsRun": [],
-    "testStatus": "Pending controller serial grant and named public Node executable; no test/build or Node process has run in this task.",
-    "staticInspection": "Reviewed only allowlisted public work-order/design/helper content and the new files. git diff --check --no-index /dev/null on the new helper printed no whitespace diagnostic and returned 1 because the files differ; this is not a test pass.",
-    "independentReview": "Pending. This author grants no ACCEPT verdict."
+    "testsRun": [
+      {
+        "command": "env -i PATH=$PATH timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
+        "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-20261004",
+        "authorization": "Parent serial grant after previous heavy gate terminated and owned group absence was confirmed. Rechecked five-minute load below 40 immediately before launch.",
+        "wrapper": "python3 subprocess.Popen(command, start_new_session=True), wait(), os.killpg(pid, 0) absence check. Node child receives env -i PATH only.",
+        "prejobLoadAverage": [
+          19.9755859375,
+          24.30078125,
+          25.75732421875
+        ],
+        "ownedProcessGroup": 85535,
+        "exit": 0,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "durationMs": 227.481375,
+        "ownedGroupAbsent": true,
+        "groupEvidence": "os.killpg(85535, 0) raised ProcessLookupError after terminal exit.",
+        "outputSummary": "tests 15; suites 0; pass 15; fail 0; cancelled 0; skipped 0; todo 0; duration_ms 227.481375; terminal_exit=0; owned_group_absent=1",
+        "failedAttempts": []
+      }
+    ],
+    "testStatus": "The single authorized new-file synthetic gate passed. No other test, build, runtime, inspector or wallet operation ran.",
+    "staticInspection": "Reviewed only allowlisted public work-order/design/helper content and the new files. git diff --check --no-index /dev/null on the new helper printed no whitespace diagnostic and returned 1 because the files differ; this is not a test pass. git diff --cached --check passed before the implementation commit.",
+    "independentReview": "Pending. This author grants no ACCEPT verdict.",
+    "independentDesignReview": "Parent reported separate design ACCEPT at d985b282; this task does not independently attest or replace that review."
   },
   "deferred": [
     "Make/CLI fifth-path transport, canonical private sink/path prerequisites, NODE_OPTIONS rejection and reused transactional sink integration.",
@@ -73,5 +99,6 @@
     "optimizationJustified": false,
     "walletReadinessEstablished": false,
     "pushed": false
-  }
+  },
+  "implementationCommitBeforeGate": "b078da3e0"
 }
