@@ -4089,12 +4089,40 @@ and transform_call_stmt ctx call =
   | CallLiteral name ->
       (match resolve_name name with
        | Some builder -> builder ctx call
-       | None ->
-           (* L13: unknown static CALL refused at compile time with a
-              typed, located error instead of a runtime TError artifact. *)
-           Error.raise
-             (InvalidCallUsage
-                (Printf.sprintf "Unknown function: %s" name)))
+       | None -> (
+           (* D-S (gap-closure 2026-10-03): the datum-schema product
+              family rides the CALL surface. A "datum-schema-<module>"
+              literal resolves against the mined corpus datum library at
+              check time and yields the module's declared primary Constr
+              tag as an integer constant; unknown family names fail with
+              a located diagnostic. Additive: names outside the family
+              keep the pre-existing behavior below. *)
+           match Datum_schema.resolve name with
+           | Some r -> (
+               match call.using_params, call.returning with
+               | [], Some result -> (
+                   match Datum_schema.primary_tag r with
+                   | Some tag ->
+                       TLet (result, mk_value (VInt tag), mk_value VUnit)
+                   | None ->
+                       Error.raise_located !Utils.current_stmt_loc
+                         (Datum_schema.unrecorded_shape_message r))
+               | _ :: _, _ ->
+                   Error.raise_located !Utils.current_stmt_loc
+                     (Datum_schema.using_params_message r)
+               | [], None ->
+                   Error.raise_located !Utils.current_stmt_loc
+                     (Datum_schema.missing_returning_message r))
+           | None ->
+               if Datum_schema.is_family_spelling name then
+                 Error.raise_located !Utils.current_stmt_loc
+                   (Datum_schema.unknown_module_message name)
+               else
+                 (* L13: unknown static CALL refused at compile time with a
+                    typed, located error instead of a runtime TError artifact. *)
+                 Error.raise
+                   (InvalidCallUsage
+                      (Printf.sprintf "Unknown function: %s" name))))
   | CallIdentifier id ->
       (* Dynamic CALL: compile-time dispatch via string comparison chain.
          The identifier variable holds a bytestring at runtime; we compare
