@@ -45152,8 +45152,10 @@ let test_midnight_exec_schema_invariants _ =
    their candidates are refused, so no lock applies. *)
 let midnight_exec_crosscheck_skipped =
   [
+    (* map_insert_abi/update_balance removed 2026-10-04 (Lane M1/E1): exec
+       cells are now available for the map surface, so the cross-check lock
+       legitimately applies. *)
     ("field_public_return", "run");
-    ("map_insert_abi", "update_balance");
     ("pure_hash_commitment", "commit");
     ("r7_dyn_if_defer", "run");
     ("r7_dyn_until", "run");

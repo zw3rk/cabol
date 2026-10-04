@@ -88,6 +88,9 @@ type expr_row = {
   else_id : string option;
   slice_offset : int option;
   slice_width : int option;
+  (* map-lookup payload (direct_zkir_draft.ml:600-606). *)
+  map_wire : string option;
+  key_wire : string option;
   input_wires : string list;
   output_wires : string list;
 }
@@ -109,6 +112,8 @@ let expr_row_of_json json =
     else_id = assoc_string "elseExpressionId" si;
     slice_offset = assoc_int "sliceOffset" si;
     slice_width = assoc_int "sliceWidth" si;
+    map_wire = assoc_string "mapInputWireId" si;
+    key_wire = assoc_string "keyInputWireId" si;
     input_wires = assoc_string_list "inputWireIds" json;
     output_wires = assoc_string_list "outputWireIds" json;
   }
@@ -135,6 +140,19 @@ type op_row = {
   host_return_type : string option;
   return_wire : string option;
   return_type : string option;
+  (* map-insert payload (direct_zkir_draft.ml:759-777). *)
+  map_name : string option;
+  map_value_type : string option;
+  map_key_expr : string option;
+  map_key_wire : string option;
+  map_value_expr : string option;
+  map_value_wire : string option;
+  map_write_operation : string option;
+  map_write_source_operation : string option;
+  map_write_semantics : string option;
+  map_read_modify_write : bool option;
+  map_read_modify_operator : string option;
+  map_disclosure : bool;
 }
 
 let op_row_of_json json =
@@ -164,6 +182,18 @@ let op_row_of_json json =
     host_return_type = assoc_string "type" returning;
     return_wire = assoc_string "returnExpressionInputWireId" si;
     return_type = assoc_string "returnType" si;
+    map_name = assoc_string "mapName" si;
+    map_value_type = assoc_string "mapValueType" si;
+    map_key_expr = assoc_string "keyExpressionId" si;
+    map_key_wire = assoc_string "keyExpressionInputWireId" si;
+    map_value_expr = assoc_string "valueExpressionId" si;
+    map_value_wire = assoc_string "valueExpressionInputWireId" si;
+    map_write_operation = assoc_string "mapWriteOperation" si;
+    map_write_source_operation = assoc_string "mapWriteSourceOperation" si;
+    map_write_semantics = assoc_string "mapWriteSemantics" si;
+    map_read_modify_write = assoc_bool "mapReadModifyWrite" si;
+    map_read_modify_operator = assoc_string "mapReadModifyOperator" si;
+    map_disclosure = Option.value (assoc_bool "disclosure" si) ~default:false;
   }
 
 (* ---------- resolved values (no string-embedded code in output) ---------- *)
@@ -172,11 +202,13 @@ type value =
   | VUint of string
   | VBool of bool
   | VBytes of string (* lowercase hex *)
+  | VMapInitial (* E1 item 3: empty-map constructor marker for map cells *)
 
 let value_json = function
   | VUint decimal -> `Assoc [ ("kind", `String "uint"); ("value", `String decimal) ]
   | VBool boolean -> `Assoc [ ("kind", `String "boolean"); ("value", `Bool boolean) ]
   | VBytes hex -> `Assoc [ ("kind", `String "bytes"); ("hex", `String hex) ]
+  | VMapInitial -> `Assoc [ ("kind", `String "map-initial") ]
 
 let is_ascii_digit = function
   | '0' .. '9' -> true
@@ -269,15 +301,68 @@ type descriptor = {
   desc_length : int option;
   desc_compact : string;
   desc_synthetic : bool;
+  (* E1: Map<K,V> descriptors carry their interned key/value
+     sub-descriptors (None for scalar kinds). *)
+  desc_key : descriptor option;
+  desc_value : descriptor option;
 }
 
 let uint_max_decimal bits = Z.(to_string (pred (shift_left one bits)))
+
+let string_has_prefix prefix text =
+  String.length text >= String.length prefix
+  && String.sub text 0 (String.length prefix) = prefix
+
+(* Split at the top-level '<'-'>' depth-0 comma (shape mirror of
+   Direct_zkir_emit.top_level_comma, direct_zkir_emit.ml:2413-2424). *)
+let top_level_comma text =
+  let len = String.length text in
+  let rec loop index depth =
+    if index >= len then None
+    else
+      match text.[index] with
+      | '<' -> loop (index + 1) (depth + 1)
+      | '>' -> loop (index + 1) (max 0 (depth - 1))
+      | ',' when depth = 0 -> Some index
+      | _ -> loop (index + 1) depth
+  in
+  loop 0 0
+
+(* Map<K,V> wire-type splitting, mirroring
+   Direct_zkir_emit.map_type_parts (direct_zkir_emit.ml:2426-2442): the
+   top-level comma keeps nested Map values intact for recursion. *)
+let map_type_parts compact =
+  if
+    string_has_prefix "Map<" compact
+    && String.length compact >= String.length "Map<" + 1
+    && compact.[String.length compact - 1] = '>'
+  then
+    let prefix_len = String.length "Map<" in
+    let inner =
+      String.sub compact prefix_len (String.length compact - prefix_len - 1)
+    in
+    match top_level_comma inner with
+    | None -> None
+    | Some comma ->
+        let key_type = String.sub inner 0 comma |> String.trim in
+        let value_type =
+          String.sub inner (comma + 1) (String.length inner - comma - 1)
+          |> String.trim
+        in
+        if key_type = "" || value_type = "" then None
+        else Some (key_type, value_type)
+  else None
 
 let parse_compact_type compact =
   let compact = String.trim compact in
   if compact = "Boolean" then
     Some ("boolean", None, None, None)
   else if compact = "Field" then Some ("field", None, None, None)
+  else if map_type_parts compact <> None then
+    (* E1: Map<K,V> ledger type. The parse shape is just the kind; the
+       key/value sub-descriptors are interned by [intern_descriptor]
+       through the same table (see its recursive map arm). *)
+    Some ("map", None, None, None)
   else
     let parse_param prefix =
       let plen = String.length prefix in
@@ -326,6 +411,33 @@ let descriptor_json desc =
     | Some len -> ("length", `Int len) :: fields
     | None -> fields
   in
+  (* E1 item 2: map descriptors mirror compactc's contract-info ledger
+     entry storage:"Map" + key/value objects (info-diff.md :43-54) as
+     key/value sub-descriptor refs. *)
+  let fields =
+    match desc.desc_key with
+    | Some key ->
+        ( "key",
+          `Assoc
+            [
+              ("descriptor", `String key.desc_id);
+              ("compactType", `String key.desc_compact);
+            ] )
+        :: fields
+    | None -> fields
+  in
+  let fields =
+    match desc.desc_value with
+    | Some value ->
+        ( "value",
+          `Assoc
+            [
+              ("descriptor", `String value.desc_id);
+              ("compactType", `String value.desc_compact);
+            ] )
+        :: fields
+    | None -> fields
+  in
   let fields =
     if desc.desc_synthetic then
       ("synthetic", `Bool true)
@@ -344,29 +456,66 @@ type desc_table = {
 let make_desc_table () =
   { next_id = 0; entries = []; by_compact = Hashtbl.create 16 }
 
-let intern_descriptor table compact =
+let rec intern_descriptor table compact =
   match Hashtbl.find_opt table.by_compact compact with
   | Some desc -> Ok desc
   | None -> (
       match parse_compact_type compact with
       | None -> error ("unknown-compact-type", compact)
-      | Some (kind, bits, max, length) ->
-          let id = Printf.sprintf "d%d" table.next_id in
-          table.next_id <- table.next_id + 1;
-          let desc =
-            {
-              desc_id = id;
-              desc_kind = kind;
-              desc_bits = bits;
-              desc_max = max;
-              desc_length = length;
-              desc_compact = compact;
-              desc_synthetic = false;
-            }
-          in
-          Hashtbl.add table.by_compact compact desc;
-          table.entries <- table.entries @ [ desc ];
-          Ok desc)
+      | Some (kind, bits, max, length) -> (
+          match kind with
+          | "map" -> (
+              (* E1 item 1: recursive Map<K,V> arm — key/value
+                 sub-descriptors interned through the same table, then the
+                 map descriptor itself (kind "map", key/value refs). *)
+              match map_type_parts compact with
+              | Some (key_compact, value_compact) -> (
+                  match intern_descriptor table key_compact with
+                  | Result.Error _ as problem -> problem
+                  | Ok key_desc -> (
+                      match intern_descriptor table value_compact with
+                      | Result.Error _ as problem -> problem
+                      | Ok value_desc ->
+                          let id = Printf.sprintf "d%d" table.next_id in
+                          table.next_id <- table.next_id + 1;
+                          let desc =
+                            {
+                              desc_id = id;
+                              desc_kind = kind;
+                              desc_bits = bits;
+                              desc_max = max;
+                              desc_length = length;
+                              desc_compact = compact;
+                              desc_synthetic = false;
+                              desc_key = Some key_desc;
+                              desc_value = Some value_desc;
+                            }
+                          in
+                          Hashtbl.add table.by_compact compact desc;
+                          table.entries <- table.entries @ [ desc ];
+                          Ok desc))
+              (* Unreachable: parse_compact_type only yields kind "map"
+                 when map_type_parts splits. Kept for totality. *)
+              | None -> error ("unknown-compact-type", compact))
+          | _ ->
+              let id = Printf.sprintf "d%d" table.next_id in
+              table.next_id <- table.next_id + 1;
+              let desc =
+                {
+                  desc_id = id;
+                  desc_kind = kind;
+                  desc_bits = bits;
+                  desc_max = max;
+                  desc_length = length;
+                  desc_compact = compact;
+                  desc_synthetic = false;
+                  desc_key = None;
+                  desc_value = None;
+                }
+              in
+              Hashtbl.add table.by_compact compact desc;
+              table.entries <- table.entries @ [ desc ];
+              Ok desc))
 
 let cell_index_descriptor table =
   match Hashtbl.find_opt table.by_compact "Uint<8>" with
@@ -382,6 +531,8 @@ let cell_index_descriptor table =
           desc_length = None;
           desc_compact = "Uint<8>";
           desc_synthetic = true;
+          desc_key = None;
+          desc_value = None;
         }
       in
       Hashtbl.add table.by_compact "Uint<8>" desc;
@@ -415,9 +566,15 @@ let bytes_of_literal ~width text =
 let resolve_initial ~compact_type operand_opt =
   match operand_opt with
   | None -> (
-      match zero_value_for_type compact_type with
-      | Some value -> Ok value
-      | None -> error ("initial-zero-for-unknown-type", compact_type))
+      (* E1 item 3: a map field's initial is the empty-map constructor op
+         (op-tables.md "Map field": push key; push newMap; ins), not a
+         scalar zero — the cell carries the map-initial marker, consumed
+         by the JS constructor's init pass (midnight_js_package.ml). *)
+      if Option.is_some (map_type_parts compact_type) then Ok VMapInitial
+      else
+        match zero_value_for_type compact_type with
+        | Some value -> Ok value
+        | None -> error ("initial-zero-for-unknown-type", compact_type))
   | Some operand -> (
       let open Cabol_common.Ast in
       match operand with
@@ -492,6 +649,19 @@ let descriptor_for_type ctx typ what =
 let subst_wire subst wire =
   Option.value (Hashtbl.find_opt subst wire) ~default:wire
 
+(* Resolve the ledger map cell behind a map-lookup's map wire (E1 item 5). *)
+let map_cell_for_wire ctx wire_id =
+  match Hashtbl.find_opt ctx.wires wire_id with
+  | None -> error ("exec-ir-map-read-no-cell", wire_id)
+  | Some wire -> (
+      match wire.name with
+      | None -> error ("exec-ir-ledger-wire-nameless", wire_id)
+      | Some name -> (
+          match Hashtbl.find_opt ctx.cells_by_name name with
+          | Some cell when Option.is_some cell.cell_desc.desc_key -> Ok cell
+          | Some _ -> error ("exec-ir-map-read-not-map", name)
+          | None -> error ("exec-ir-ledger-wire-no-cell", name)))
+
 (* Emit one expression row as an eval (or query-read) step.
    Dynamically resolved child wires (conditional arms) are rewritten
    through [stale_subst] only: staleness dups propagate, ledger dups keep
@@ -518,6 +688,24 @@ let emit_eval_row ctx ~stale_subst row =
                   | Some name -> (
                       match Hashtbl.find_opt ctx.cells_by_name name with
                       | None -> error ("exec-ir-ledger-wire-no-cell", name)
+                      | Some cell when Option.is_some cell.cell_desc.desc_key ->
+                          (* E1: a map cell has no scalar read op — the
+                             field Idx is folded into the consuming
+                             query-map-read step (ANALYSIS 2.1 C1 read).
+                             Bind the wire without a transcript query so
+                             the map cell's only touch is that step. *)
+                          Ok
+                            (`Assoc
+                              [
+                                ("step", `String "eval");
+                                ("into", `String into);
+                                ( "expr",
+                                  `Assoc
+                                    [
+                                      ("kind", `String "reference");
+                                      ("wire", `String source);
+                                    ] );
+                              ])
                       | Some cell ->
                           Ok
                             (`Assoc
@@ -783,6 +971,27 @@ let emit_eval_row ctx ~stale_subst row =
                         ] );
                   ])
           | Ok _ -> error ("exec-ir-empty-hash-inputs", row.instr_id))
+      | Some "map-lookup" -> (
+          (* E1 item 5 (ANALYSIS 2.1 C1 read): dup; idx{path:[field]};
+             idx{path:[key]}; popeq — one query-map-read step carrying the
+             map cell and the key wire; the key rides the Idx path as the
+             disclosed gather-time value (M2 builds the op program). *)
+          match (row.map_wire, row.key_wire) with
+          | Some map_wire, Some key_wire -> (
+              let key_wire = subst_wire stale_subst key_wire in
+              match map_cell_for_wire ctx map_wire with
+              | Result.Error problem -> Result.Error problem
+              | Ok cell ->
+                  Ok
+                    (`Assoc
+                      [
+                        ("step", `String "query-map-read");
+                        ("cell", `Int cell.cell_index);
+                        ("descriptor", `String cell.cell_desc.desc_id);
+                        ("keyWire", `String key_wire);
+                        ("into", `String into);
+                      ]))
+          | _ -> error ("exec-ir-bad-map-lookup", row.instr_id))
       | Some other -> error ("exec-ir-unknown-expr-kind", other)
       | None -> error ("exec-ir-expr-kind-missing", row.instr_id))
 
@@ -1129,6 +1338,59 @@ let emit_op_step ctx row =
       | _ -> error ("exec-ir-bad-return", row.op_instr_id))
   | Some "return-unit" ->
       Ok [ `Assoc [ ("step", `String "return"); ("wire", `Null) ] ]
+  | Some "map-insert" -> (
+      (* E1 item 4 (ANALYSIS 2.1 insert row): idx{pushPath}; push key;
+         push value; ins{cached:false}; ins{cached:true} — one
+         query-map-insert step carrying the map cell, the key/value wires,
+         and the draft row's mapWrite metadata (M2 builds the op program
+         and the JS constructor replays it). *)
+      let* closure, subst = emit_eval_closure ctx row.expr_roots in
+      match (row.map_name, row.map_key_wire, row.map_value_wire) with
+      | Some map_name, Some raw_key_wire, Some raw_value_wire -> (
+          let key_wire = subst_wire subst raw_key_wire in
+          let value_wire = subst_wire subst raw_value_wire in
+          match Hashtbl.find_opt ctx.cells_by_name map_name with
+          | None -> error ("exec-ir-map-insert-no-cell", map_name)
+          | Some cell -> (
+              match
+                ( row.map_write_operation,
+                  row.map_write_source_operation,
+                  row.map_write_semantics,
+                  row.map_read_modify_write )
+              with
+              | Some operation, Some source_operation, Some semantics,
+                Some read_modify_write -> (
+                  (* Same field vocabulary as
+                     Midnight_ir.map_write_operation_json_fields. *)
+                  let map_write =
+                    [
+                      ("operation", `String operation);
+                      ("sourceOperation", `String source_operation);
+                      ("operationSemantics", `String semantics);
+                      ("readModifyWrite", `Bool read_modify_write);
+                    ]
+                    @ Option.to_list
+                        (Option.map
+                           (fun operator ->
+                             ("readModifyOperator", `String operator))
+                           row.map_read_modify_operator)
+                  in
+                  Ok
+                    (closure
+                    @ [
+                        `Assoc
+                          [
+                            ("step", `String "query-map-insert");
+                            ("cell", `Int cell.cell_index);
+                            ("descriptor", `String cell.cell_desc.desc_id);
+                            ("keyWire", `String key_wire);
+                            ("valueWire", `String value_wire);
+                            ("mapWrite", `Assoc map_write);
+                            ("disclosure", `Bool row.map_disclosure);
+                          ];
+                      ]))
+              | _ -> error ("exec-ir-bad-map-insert", row.op_instr_id)))
+      | _ -> error ("exec-ir-bad-map-insert", row.op_instr_id))
   | Some other -> error ("exec-ir-unknown-op-kind", other)
   | None -> error ("exec-ir-op-kind-missing", row.op_instr_id)
 
@@ -1240,7 +1502,23 @@ let rec emit_stmts ctx ir_return_type stmts rows =
           let* more, rows = emit_stmts ctx ir_return_type rest rows in
           Ok (steps @ more, rows))
       | Display _ -> error ("exec-ir-display-unmapped", ctx.circuit_name)
-      | MapInsert _ -> error ("exec-ir-map-unmapped", ctx.circuit_name))
+      | MapInsert { map_name; _ } -> (
+          (* E1 item 4: map-insert rows now consume (LANES wire-row table);
+             the lockstep target check mirrors the assign arm. *)
+          let* row, rows = expect_row ctx rows "map-insert" in
+          let* () = expect_kind row "map-insert" "map-insert" in
+          (match row.map_name with
+          | Some actual when actual = map_name -> Ok ()
+          | _ ->
+              error
+                ( "exec-ir-map-insert-target-mismatch",
+                  Printf.sprintf "ir=%s wire=%s" map_name
+                    (Option.value row.map_name ~default:"<missing>") ))
+          |> fun check ->
+          let* () = check in
+          let* steps = emit_op_step ctx row in
+          let* more, rows = emit_stmts ctx ir_return_type rest rows in
+          Ok (steps @ more, rows)))
 
 (* ---------- transcript order ---------- *)
 
@@ -1275,6 +1553,20 @@ let transcript_entries public_inputs steps =
         push
           [
             ("kind", `String "query-write");
+            ("cell", field_or_null "cell" step);
+            ("stepIndex", `String path);
+          ]
+    | Some "query-map-read" ->
+        push
+          [
+            ("kind", `String "query-map-read");
+            ("cell", field_or_null "cell" step);
+            ("stepIndex", `String path);
+          ]
+    | Some "query-map-insert" ->
+        push
+          [
+            ("kind", `String "query-map-insert");
             ("cell", field_or_null "cell" step);
             ("stepIndex", `String path);
           ]
