@@ -31,7 +31,7 @@
   ],
   "additionalSourceReadAllowlist": [
     "src/cabol.ml",
-    "src/cli_summary.ml",
+    "src/midnight/cli_summary.ml",
     "src/midnight/backend.ml",
     "src/midnight/phase_timings.ml",
     "src/midnight/phase_timings.mli",
