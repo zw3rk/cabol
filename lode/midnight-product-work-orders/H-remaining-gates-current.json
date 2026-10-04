@@ -46,18 +46,16 @@
     "fourStreamObservation": "H-wallet-replay-first-numeric-observation.json:260rows58matchedsamples57adjacentintervals/lane; no terminalrows or completedwalletgate"
   },
   "closeout": [
-    "Source/evidence/documentation/17guard/actualunion independently accepted. Safely integrate the original checkout after exact metadata/collision recheck.",
-    "Preprod/mainnet/visual qualification remains conditional and unqualified. Do not push."
+    "Required core implementation, source/install/proof/devnet/documentation reviews and original integration complete at exact qualified scopes. No source/Make/test/assertion changes in closeout metadata.",
+    "Preprod/mainnet/visual qualification remains conditional and unqualified. Wallet profiling is optional. No push."
   ],
   "currentSourceExecutionHead": "0658ea07d09765223710ef8566ba1141732f1408",
   "latestSourceIntegration": {
     "merge": "3ffb48abbacccfbea7971b4ba0a7125098249a0a",
     "capture": "72038faa75f93dec2097ceb8f50521ab790bc123",
-    "qualification": "Complete controller/original union independently ACCEPT4c17118a7;14newlodeupdates; all protected modes/blobs exact unchanged. Final documentation and17guard evidence ACCEPTe0b36c60f; originalcheckout untouched pending safe ff."
+    "qualification": "Actual complete controller/original union accepted4c17118a7; docs/17guard acceptede0b36c60f. Original branch safely fast-forwarded953bf4984 with clean tracked/index, four unknowns preserved, exact protected inputs and no push."
   },
-  "pendingCombinedSourceGates": [
-    "safe-original-checkout-fast-forward"
-  ],
+  "pendingCombinedSourceGates": [],
   "previousScheduleIdentifiers": {
     "sourceBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
     "capturedCompilerFileset": "a83b9c44c56d29d066a990a78eb09779717add77",
@@ -162,7 +160,7 @@
     "controllerChangedPathsPreservedOutsideOverlap": 514,
     "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
-    "pending": "Safe original-checkout fast-forward only. Conditional preprod readiness/funding unverified.",
+    "pending": "No required core implementation or integration work remains. Preprod/mainnet/visual qualification remains conditional and unqualified.",
     "controllerIntegration": "fe0320086",
     "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
     "pendingTestConfigurationApproval": {
@@ -501,5 +499,18 @@
     "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINAL-WALKTHROUGH-CLOSEOUT-2.json",
     "scope": "Current documentation plus preserved17-method guard evidence only; no new recipe/visual/preprod/mainnet claim."
   },
-  "status": "core-qualified-reviewed-ready-for-original-integration"
+  "status": "core-workflow-implemented-qualified-local-devnet-integrated",
+  "originalIntegration": {
+    "status": "pass",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol",
+    "branch": "integration/corpus-idiomatic-translation-20260917",
+    "headBefore": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "headAfter": "953bf498435f26fa5576f35821ff39c70e4f457a",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-original-fast-forward-qualification.json",
+    "trackedIndexClean": true,
+    "unknownNamesPreserved": 4,
+    "protectedInputsUnchanged": true,
+    "push": false,
+    "scope": "Actual reviewed original-checkout fast-forward. Follow-up closure metadata does not change tested production inputs."
+  }
 }

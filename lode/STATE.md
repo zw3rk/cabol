@@ -62,7 +62,8 @@
 
 ## Midnight product integration (2026-10-04)
 
-The core product workflow is implemented on `midnight/product-controller-20261003`.
+The core product workflow is implemented and integrated into
+`integration/corpus-idiomatic-translation-20260917`.
 The default backend is `direct-zkir`; the previous selector and serializer flag
 are deprecated input aliases. Ordinary compilation publishes a checked immutable
 bundle with `proofVerified: not-requested`. Explicit replay keeps proof verification
@@ -120,10 +121,12 @@ The detailed current schedule and immutable evidence references are in
 `lode/midnight-product-work-orders/H-remaining-gates-current.json`.
 Archived raw reports, external reviews and earlier results are preserved under
 `lode/critical-review/midnight-product-implementation-2026-10-03/` and Git history.
-Final source/evidence/documentation reviews are accepted. Original-checkout
-integration remains pending. Controller merge `3ffb48abb` preserves original `72038faa` and all 14
-outstanding path updates with exact compiler/runtime/test/Make/Nix inputs.
-Preserve all unknown untracked files; do not push.
+Final source/evidence/documentation reviews are accepted. The original checkout
+was safely fast-forwarded to `953bf4984`. Controller merge `3ffb48abb` preserves
+original `72038faa` and all 14 outstanding path updates with exact protected inputs.
+Tracked files and the index are clean; all four unknown untracked files remain.
+No required core implementation work remains. Preprod/mainnet/visual qualification
+remains conditional. Nothing was pushed.
 
 ## Blaster dual-path vocabulary and registry
 

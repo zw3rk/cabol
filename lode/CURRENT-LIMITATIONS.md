@@ -53,12 +53,14 @@ privacy graph, and four-step installed CLI workflow. Its 17 source/static checks
 passed; desktop/mobile visual QA was unavailable. Static checks do not establish
 rendered layout quality.
 
-Final source/evidence/documentation reviews are accepted. Original-checkout
-integration remains pending. Controller merge `3ffb48abb` preserves newer original `72038faa`
-with exact compiler/runtime/test/Make/Nix inputs. See
+Final source/evidence/documentation reviews are accepted. The original checkout
+was safely fast-forwarded to `953bf4984`, with a clean tracked/index state and
+all four unknown untracked files preserved. Controller merge `3ffb48abb` preserves
+newer original `72038faa` with exact protected inputs. No required core
+implementation work remains; preprod/mainnet/visual qualification remains conditional. See
 `lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json` and
 `lode/midnight-product-work-orders/H-remaining-gates-current.json` for current
-receipts and remaining work. Preserve unknown untracked files; do not push.
+receipts and conditional qualification work. Nothing was pushed.
 
 ## Historical spike limitations and evidence
 

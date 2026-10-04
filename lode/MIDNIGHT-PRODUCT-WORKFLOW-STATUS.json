@@ -2,7 +2,7 @@
   "format": "cabol-midnight-product-status",
   "version": 1,
   "goal": "fully implement lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
-  "status": "active",
+  "status": "core-workflow-implemented-qualified-local-devnet-integrated",
   "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
   "controllerBranch": "midnight/product-controller-20261003",
   "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
@@ -103,8 +103,7 @@
     "mainnet": "rejected-by-supported-profiles-and-unqualified"
   },
   "next": [
-    "Safely fast-forward the original720 branch to the reviewed current controller descendant after exact HEAD/index/collision checks. Preserve all unrelated and unknown files; no push.",
-    "Preprod smoke remains conditional on separate live scope, verified all-three readiness/spendable funding and fresh matching prerequisites. Mainnet and desktop/mobile visual QA remain unqualified. Wallet allocation profiling is optional."
+    "No required core implementation work remains. Preprod smoke needs separately authorized scope, all-three wallet readiness/spendable funding and matching prerequisites. Mainnet and visual qualification need their own conditions; no claim is inferred. Wallet allocation profiling is optional."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -113,8 +112,8 @@
     "no pushes"
   ],
   "controller": {
-    "status": "core-workflow-qualified-reviewed-ready-for-original-integration",
-    "evidence": "Final source/affected/all21/installed-common/native/currentinstalled/offline/SDK/localproof/devnet gates passed at exact source065/current1bg/runtimevi0 scopes. Independent source, installed, native/proof/devnet, documentation/guard and actual union reviews accepted. Original-checkout safe fast-forward remains; conditional preprod/mainnet/visual unqualified.",
+    "status": "core-workflow-qualified-reviewed-integrated",
+    "evidence": "All required core source/affected/all21/installed-common/native/installed/offline/SDK/proof/devnet/documentation/guard/preservation scopes passed and independently accepted at exact source065/current1bg/runtimevi0 identities. Reviewed original branch safely fast-forwarded953bf4984; tracked/index clean, four unknowns preserved, no push. Preprod/mainnet/visual remain conditional and unqualified.",
     "previousEvidence": "REVIEW-SOURCE-ELIGIBILITY-1 ACCEPT:6source tests,publicCLI,15independent commands; REVIEW-LOCAL-OUTCOME-1 ACCEPT:93Node,16bridge and paired receiptidentity probe,zero skips. Both at865ffbd99. New controller compatibility/Make privacy and signal helper changes require fresh combined review; no installed/proof/live qualification."
   },
   "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
@@ -2429,7 +2428,7 @@
     "controllerChangedPathsPreservedOutsideOverlap": 514,
     "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
     "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
-    "pending": "Safe original-checkout fast-forward after final clean-head/index/unknown-name checks. No source, proof, devnet or documentation gate pending. Conditional preprod readiness/funding unverified.",
+    "pending": "No required core implementation or integration work remains. Preprod/mainnet/visual qualification remains conditional and unqualified.",
     "controllerIntegration": "fe0320086",
     "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
     "pendingTestConfigurationApproval": {
@@ -2612,7 +2611,7 @@
   "originalPreservation": {
     "capturedOriginal": "72038faa75f93dec2097ceb8f50521ab790bc123",
     "controllerMerge": "3ffb48abbacccfbea7971b4ba0a7125098249a0a",
-    "status": "controller-full-union-independently-accepted-original-checkout-unchanged",
+    "status": "actual-union-independently-accepted-original-integration-passed",
     "additionalPaths": 14,
     "productionInputsUnchanged": true,
     "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-original-controller-union-qualification.json",
@@ -2649,5 +2648,18 @@
     "commit": "e0b36c60f882665a70c6e820cb3d3f6d35335216",
     "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINAL-WALKTHROUGH-CLOSEOUT-2.json",
     "scope": "Current documentation plus preserved17-method guard evidence only; no new recipe/visual/preprod/mainnet claim."
+  },
+  "originalIntegration": {
+    "status": "pass",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol",
+    "branch": "integration/corpus-idiomatic-translation-20260917",
+    "headBefore": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "headAfter": "953bf498435f26fa5576f35821ff39c70e4f457a",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-original-fast-forward-qualification.json",
+    "trackedIndexClean": true,
+    "unknownNamesPreserved": 4,
+    "protectedInputsUnchanged": true,
+    "push": false,
+    "scope": "Actual reviewed original-checkout fast-forward. Follow-up closure metadata does not change tested production inputs."
   }
 }
