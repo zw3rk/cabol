@@ -1,0 +1,28 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Apply explicitly approved one-field replay fixture correction and qualify final63 guards",
+  "provider": "gpt-6-astra",
+  "reasoning": "high",
+  "base": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-final-fixture-20261004",
+  "branch": "midnight/wallet-replay-final-fixture-20261004",
+  "acl": [
+    "test/midnight_product/metrics/test_wallet_replay_observation.py",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-final-fixture-result.json"
+  ],
+  "approval": {
+    "answer": "Approve all three corrections",
+    "questionItemId": "[\"request_user_input_async\",\"call_tulMSDdqDXyqKz1yn8ZUDw6h\",0]",
+    "scope": "All three exact listed SHA256-pinned patches, no broader existing-test change permission."
+  },
+  "patch": "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
+  "patchSha256": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
+  "rules": [
+    "Only add replayBatches=count to existing sharedfixture. Preserve everyassertion/otherfield and all other source/test/Make bytes.",
+    "Controller grants one serial gate: fresh five-minute load<40, make test-midnight-wallet-replay-observation bounded60+10. Actual full63 must pass, no skip/filter/timeoutsrelaxed. No other heavyjob starts concurrently.",
+    "Record exact result/red-green/preservation; newfixture SHA256, source/helper/prior wrapper hashes unchanged. No actual SDK/wallet/privateprofile/seed/capture or outsidewrite.",
+    "Commit fixture+result as meaningful changes with no attributionfooter/push. Fresh independent finalfixture/source review required before rootintegration/actualmeasurement."
+  ]
+}

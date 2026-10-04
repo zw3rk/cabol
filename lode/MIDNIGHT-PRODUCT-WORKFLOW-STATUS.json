@@ -1368,7 +1368,7 @@
       "checks": "34new+13unchangedMake+3applyMake;69independent schema controls+2synthetic signal probes. All old38files81methods/helper4/priorwrapper preserved."
     },
     "fixtureCorrection": {
-      "status": "consolidated-three-patch-approval-requested-pending-user-reply",
+      "status": "explicitly-approved-exact-one-field-awaiting-apply63-and-final-review",
       "path": "test/midnight_product/metrics/test_wallet_replay_observation.py",
       "change": "Append replayBatches=count in shared pipeline fixture; currently0 despite positivehelper/innercalls. Assertions and all other fields unchanged. Explicit user approval required before applying.",
       "next": "Wait for explicit user approval before editing existing fixture. Source review proceeds independently; no integration or measurement before reviewed final source/fixture gates.",
@@ -1527,7 +1527,7 @@
     "currentTurnClassification": "progress",
     "consecutiveNoProgressTurns": 0,
     "observedUtc": "2026-10-04T00:03:31.859124+00:00",
-    "blocker": "Required human approval for three concrete existing-test corrections remains pending. Source OCaml/compatibility/property and configured native source compile succeeded; all available review/implementation lanes terminal; no heavy jobs running.",
+    "blocker": "Test approval received; correction implementation/qualification now proceeding. All3sourcegates passed; no current heavyjob.",
     "evidence": {
       "fiveMinuteLoad": 67.087890625,
       "threshold": 40,
@@ -1537,7 +1537,7 @@
       "controllerHeadAtObservation": "419b515e9f824f60b8b2bca871f6dd9327eed36d",
       "fixtureApprovalReceived": false
     },
-    "nextSafeAction": "On explicit approval, apply only named approved patches, qualify63 replay guards/fresh fixture review and six new coverage guards plus CLI/unlowered gates. Then reviewed final diagnostic integration/aggregate, fourstream measurement and remaining preprod/final integration. Mainnet/visual qualification remains conditional.",
+    "nextSafeAction": "Apply exact approved fixture in isolatedtask and qualify63; apply approvedCLI/unlowered patches with isolated6pairedguards then actualserializedgates. Fresh final fixture review before diagnostic integration and measurement.",
     "goalStatus": "active",
     "scope": "Administrative hold record is not product progress, a running-job wait, gate success or completion claim.",
     "observations": [
@@ -1610,7 +1610,7 @@
         }
       ],
       "applied": false,
-      "humanApprovalReceived": false,
+      "humanApprovalReceived": true,
       "scope": "Proposal review only; no corrected test or legacy board real replay qualification. Misplaced original patch retained as historical partial.",
       "freshReview": {
         "verdict": "ACCEPT",
@@ -1658,7 +1658,7 @@
     "scope": "Actual current-source Make generated schema, replay-file validation and CLI replay consumers in a previously absent output directory. 59/9/56 generation windows are not test/file counts; first profile also emits static-readiness control. Replays encode success and intended failure outcomes; valid replay records do not claim invalid inputs accepted. No real proof/server/SDK/chain or wallet qualification. Existing tests/assertions unchanged."
   },
   "pendingTestCorrectionPacket": {
-    "status": "consolidated-approval-requested-pending-user-reply",
+    "status": "explicit-user-approved-all-three-not-yet-applied",
     "scope": "Three exact existing-test changes only; earlier five outcome/PID approvals remain in force. This consolidated question includes the still-pending replay fixture correction. No patch has been applied.",
     "rule": "/Users/angerman/.config/ai/AGENTS.md:111-113; If tests seem wrong, ask first with a clear rationale.",
     "patches": [
@@ -1666,19 +1666,19 @@
         "path": "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
         "sha256": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
         "change": "Only add replayBatches=count; preserve all assertions/other fields.",
-        "approvalReceived": false
+        "approvalReceived": true
       },
       {
         "path": "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
         "sha256": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9",
         "change": "Isolated unconfigured legacy summary requires exit1 and failuretoken; all navigation checks preserved.",
-        "approvalReceived": false
+        "approvalReceived": true
       },
       {
         "path": "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
         "sha256": "214beb844dd5a4c8df9980652f873a1cc8163d63dead287b686380119e50d8c6",
         "change": "Explicit frozen legacy artifact route, unique sourceoutput dirs, require fresh nonempty IR for every source and nonempty corpus. Keep producer/token sweeps and intended nonzero compiler exits.",
-        "approvalReceived": false
+        "approvalReceived": true
       }
     ],
     "newGuards": {
@@ -1768,7 +1768,9 @@
         "errors": 0,
         "exitCode": 1,
         "seconds": 2.058,
-        "scope": "NEW characterization guards only, expected RED on unchanged script. No approved correction or successful corrected gate."
+        "scope": "NEW characterization guards only, expected RED on unchanged script. No approved correction or successful corrected gate.",
+        "sha256": "000d4b467e22d85bd3cca657f6a70571b51b17d28d2ec7c533fa2cfeac738529",
+        "integratedCommit": "1050558d2"
       }
     },
     "afterApproval": [
@@ -1776,7 +1778,12 @@
       "Run all63 replay-wrapper guards and final independent fixture/source review before diagnostic integration or actual measurement.",
       "Run corrected six-leg CLI and complete21-source unlowered gates serially with new paired guards and exact source identities.",
       "Qualify final affected aggregation after reviewed diagnostic/source integration; continue preprod strict-sync/funding/proof/live and safe original integration."
-    ]
+    ],
+    "approval": {
+      "answer": "Approve all three corrections",
+      "questionItemId": "[\"request_user_input_async\",\"call_tulMSDdqDXyqKz1yn8ZUDw6h\",0]",
+      "scope": "All three exact listed SHA256-pinned patches, no broader existing-test change permission."
+    }
   },
   "controllerPreservationSinceResume": {
     "baseline": "d5a69a41913255933f5f118742cf247fef874ab4",
