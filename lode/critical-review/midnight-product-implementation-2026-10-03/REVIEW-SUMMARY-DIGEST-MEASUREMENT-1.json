@@ -1,0 +1,169 @@
+{
+  "format": "cabol-midnight-independent-measurement-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-summary-digest-measurement-review",
+  "verdict": "ACCEPT",
+  "status": "PUBLIC_MEASUREMENT_INTERPRETATION_AND_BOUNDED_SCHEDULING_CORRECTION_ACCEPTED",
+  "summary": "The pinned public raw rows and measurement record agree. Command elapsed is 288.603641 seconds, including compile 240.586335 and the subsequent legacy summary 47.448268. Digest scopes are nested costs, not additional command costs. The ac4 scheduling correction resolves CSR-01 by requiring focused Make/helper validation while keeping actual native profiler investigation optional. No optimization, cause, performance improvement or product qualification is established.",
+  "reviewer": {
+    "agent": "/root/review_summary_digest_measurement",
+    "independent": true,
+    "authorOfInstrumentationOrMeasurementOrSchedulingCorrection": false,
+    "freshContext": true,
+    "controllerSelectedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "fork_turns": "none"
+    },
+    "provenance": "Controller-selected dispatch configuration supplied in the assignment; no independent backend attestation is available or claimed.",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "scope": {
+    "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "workOrder": "lode/midnight-product-work-orders/H-summary-digest-measurement-review.json",
+    "factPin": "bdfd9e19a20d55cf78be5ce540b687b78960a165",
+    "sourcePin": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+    "sourceWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
+    "schedulingCorrectionPin": "ac4b55098965e98bf4fe674db35e6e7ac2c1529c",
+    "priorStatusReviewPin": "f4b5c60699e511e8f7625b92358e90382924b0d8",
+    "readExpansion": "The controller explicitly authorized the actual src/midnight/cli_summary.ml at fb14; src/cli_summary.ml in the initial work order was a location error. This did not grant execution.",
+    "method": "Pinned Git reads and standard-library parsing, exact decimal arithmetic and hashing of the allowlisted public logs/records. Root AGENTS.md resolves to CLAUDE.md in both worktrees. No CONTEXT.md or deeper AGENTS.md was present along the checked working paths. Source HEAD is fb14 and the named source paths have no working diff against it. Source/controller CLAUDE.md bytes agree.",
+    "movingControllerHead": "The controller advanced during review. Measurement conclusions remain pinned to bdfd9e19a, source conclusions to fb14, and the bounded scheduling decision to ac4. Other later work is not reviewed here.",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SUMMARY-DIGEST-MEASUREMENT-1.json"
+    ]
+  },
+  "blockingFindings": [],
+  "measurementFidelity": {
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-summary-digest-fb14-large-public-measurement.json",
+    "recordSha256": "9f013ec4047e83f22668ff9b4acd4de6121be0ed926212c432bb6360e03e3cb9",
+    "measurementWorkOrderSha256": "a54da5bdca8a83e37932b797fb82251d5f7f9c6a38a74905d46af548af87442c",
+    "source": "examples/midnight/r7_dyn_if_defer.cabol",
+    "sourceSha256": "e52d28f26e13fe78f37bf2132bcf0a1bba4c68adac9148879e68568fece6471a",
+    "compiler": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004/_build/default/src/cabol.exe",
+    "compilerSha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+    "compilerBytesFromWorkOrder": 17570216,
+    "identityAssessment": "The measurement sourceHead, fixture SHA256 and compiler SHA256 exactly match the pinned measurement work order. Recorded argv names that compiler and fixture, compile --midnight-summary-json, the fresh public output directory, exact CABOL_MIDNIGHT_PHASE_TIMINGS=1, and timeout 900 with kill-after 30 seconds under the public environment wrapper. Source identity was checked through Git. Binary/fixture hashes and binary size are controller-recorded identities, not new reviewer file hashes or compiler executions.",
+    "rawTimingRows": 220,
+    "sourceAllowedFixedLabels": 49,
+    "observedDistinctFixedLabels": 48,
+    "unobservedLabel": "proof-index-provisional",
+    "allOrderedRowsExactlyMatchRecord": true,
+    "allRowsHaveFixedLabelsAndNonnegativeSixDecimalDurations": true,
+    "statuses": { "ok": 220, "error": 0 },
+    "stdoutBytes": 139922,
+    "stdoutSha256": "b40f51c0c29e353cc06794a48874698b4c75a141fdd3867f1f88b8e843450b61",
+    "stderrBytes": 9768,
+    "stderrSha256": "52b6a1df88aa2c949e6c83c8e9b483a2dcf2fcb5c6eb8a5e8b49e64dad8365fc",
+    "stderrWithoutTimingsSha256": "f482717601b74d529a220991498ffa9025f20b537f34d4f822acf3209427b2a4",
+    "recordedStdoutAndNonTimingStderrHashesIndependentlyReproduced": true,
+    "artifactInventoryCount": 33,
+    "artifactInventoryBytes": 782989842,
+    "inventoryLimit": "Count and byte sum were independently recomputed from the pinned metadata. Large output artifacts were not opened or rehashed; their recorded hashes are controller evidence.",
+    "startedUtc": "2026-10-04T04:47:12.738744+00:00",
+    "fiveMinuteLoadAtStart": 35.07666015625,
+    "fiveMinuteLoadAtEnd": 23.63623046875,
+    "loadAssessment": "Recorded admission load is below the exclusive 40 limit. It does not establish a quiet or controlled host, or comparable cache/warm state."
+  },
+  "lifecycleAndResult": {
+    "exitCode": 1,
+    "status": "completed-failclosed",
+    "ownedPidAndGroup": 25828,
+    "ownedGroupAbsent": true,
+    "independentGroupAbsent": true,
+    "provenance": "The controller explicitly supplied terminal completion and group25828 absence before parsing, followed by a separate after-terminal absence check. The pinned record retains exit1, ownedPid25828 and both absence flags. These are accepted controller lifecycle facts; this reviewer did not execute or signal the process, re-probe its group, or independently witness the publication order.",
+    "walltimeBoundary": "The controller-recorded monotonic command duration excludes subsequent artifact inventory hashing. It includes process/wrapper work outside the compiler scopes. No post-command inventory cost is assigned to compile or summary.",
+    "failClosedEvidence": "Public stderr contains MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED and says the serializer/key/proof-runner chain did not fully pass. Parsed stdout retains officialZkir=false, rawZkirEmitted=false, backendMode=official-direct-zkir and proofSurface=pure-runtime. This is an expected completed fail-closed measurement, not trusted official compilation or proof success.",
+    "okMeaning": "Each .ok reports normal return of its timed body. The legacy command checks Backend.has_errors after summary printing and exits1. Successful timing returns therefore coexist correctly with the fail-closed command result."
+  },
+  "elapsedAccounting": {
+    "commandSeconds": 288.603641,
+    "compileSeconds": 240.586335,
+    "compileIrSeconds": 240.576577,
+    "legacySummarySeconds": 47.448268,
+    "commandMinusCompileSeconds": 48.017306,
+    "commandMinusCompileAndSummarySeconds": 0.569038,
+    "fileSha256All": { "calls": 22, "readSeconds": 2.253281, "hashSeconds": 45.325077 },
+    "fileSha256WithinCompile": { "calls": 2, "readSeconds": 0.029216, "hashSeconds": 0.138346 },
+    "fileSha256WithinSummary": { "calls": 20, "readSeconds": 2.224065, "hashSeconds": 45.186731 },
+    "summaryReadAndHashSeconds": 47.410796,
+    "summaryMinusReadAndHashSeconds": 0.037472,
+    "artifactMd5WithinCompile": { "calls": 119, "seconds": 12.936485 },
+    "artifactMd5WithinSummary": { "calls": 0, "seconds": 0 },
+    "otherRepeatedScopes": {
+      "artifact-parse": { "calls": 12, "seconds": 8.522458 },
+      "package-executor-sha256": { "calls": 2, "seconds": 0.004186 }
+    },
+    "inclusiveAssessment": "Compile contains compile-ir and its child phases. Legacy-summary follows compile and contains summary construction, serialization, printing and flushing. Every file-sha256-read row is immediately followed by its sibling file-sha256-hash; both are already inside a compile phase or legacy-summary. All 119 artifact-md5 records precede compile completion and are also inclusive parent costs. Repeated labels identify distinct invocations. Never add these digest totals to compile, summary, manifest or proof-index totals. Package and package-prepare likewise include their instrumented descendants.",
+    "sourceEvidence": [
+      "fb14:src/cabol.ml:194 through summary/exit handling at 206",
+      "fb14:src/midnight/cli_summary.ml:15 artifact_statuses and final to_string",
+      "fb14:src/midnight/backend.ml:623 artifact_digest, 636 file_sha256_digest, 16880 Manifest, 16890 Proof_index, 16993 Compile",
+      "fb14:src/midnight/midnight_js_package.ml:733 and 857 onward",
+      "fb14:src/midnight/phase_timings.ml:107 and src/midnight/phase_timings.mli inclusive-scope contract"
+    ],
+    "precisionLimit": "Per-phase times use Unix.gettimeofday and six-decimal output, not monotonic or CPU time; negative deltas clamp to zero. Differences and sums above are exact arithmetic on the printed values, not sub-microsecond accuracy claims. The 0.569038 command remainder and 0.037472 summary remainder are not assigned to a cause."
+  },
+  "interpretation": {
+    "measuredOpportunity": "For this completed public run, the separate legacy summary takes 47.448268 elapsed seconds. Its 20 existing file SHA256 hash scopes account for 45.186731 of those seconds, and their sibling reads account for 2.224065. This identifies a bounded scope for further investigation. It does not identify the CPU, allocation, GC, scheduling or cryptographic cause, nor the achievable saving.",
+    "remainingCompileCosts": "Proof-index 47.072085 and manifest 23.944608 are separate inclusive compile scopes. The summary finding does not explain their costs or partition their remaining uninstrumented work. The global 119-call MD5 aggregate must not be assigned wholesale to either parent or counted again alongside it.",
+    "comparisonLimit": "The older H-combined-b5-timers-legacy-phase-measurement record uses source123a, a different compiler hash and different recorded loads (23.5341796875 to 18.89892578125). Cache/warm state is not controlled. Although the public fixture hash agrees, the older 289.912389 command duration and newer 288.603641 duration are not an optimization comparison or speedup finding.",
+    "optionalNextMinimumInvestigationSeam": "A separate bounded instrumentation work order could add default-off process user/system CPU and GC allocation deltas around the unchanged File_sha256_hash body in Backend.file_sha256_digest, then measure the same public fixture with exact pins and recorded host/warm conditions. Preserve existing digest operations, fixed metadata boundaries and byte/exit equivalence. This would distinguish elapsed time from process CPU/allocation evidence before any optimization hypothesis; it is a suggestion, not an implementation or execution grant."
+  },
+  "schedulingCorrection": {
+    "verdict": "ACCEPT",
+    "finding": "CSR-01",
+    "parentFinding": "MRG-03",
+    "assessment": "At ac4, H-remaining-gates-current adds required-focused-phaseCLI-Make-helper-affected-metrics-validation to pendingCombinedSourceGates and moves H-current-focused-make-execution.json into requiredFocusedExecutionGrants. Only H-wallet-allocation-runtime-capability-execution.json remains under optionalSeparateGates. STATUS.next[4] explicitly separates required integrated phase CLI/Make/helper/metrics validation from optional native allocation/profiler investigation. This addresses the exact f4b scheduling finding.",
+    "statusSha256AtAc4": "175810d018ab7117702d82f1122708fdfacb25f4201da6d4035dcfa11f304e52",
+    "remainingGatesSha256AtAc4": "4ae800cff8cca63ecc7c37b2a7d8aeff2b150a1becc93c4493cc1a5cd12851c9",
+    "priorReviewPreserved": true,
+    "priorReviewVerdict": "REVISE",
+    "priorReviewSha256": "cfca5902de2f7d04e6f0ee6fba4afd3866c1d6d95cc2ceb4ce52d097496e8c26",
+    "preservationCheck": "The complete REVIEW-CURRENT-STATUS-RECONCILIATION-1.json bytes at f4b and bdf are identical. The original REVISE is preserved; this is a new acceptance of its bounded correction.",
+    "limit": "This closes the named scheduling ambiguity only. It does not pass the required focused gate, review its concurrent separate execution, authorize profiler work, or re-review other status-audit findings or product source. Controller-owned current status reconciliation remains separate."
+  },
+  "verification": {
+    "staticOnly": true,
+    "commandsAndOutcomes": [
+      {
+        "command": "git show <fact/source/ac4/f4b pin>:<allowlisted path>; git show --format= --no-ext-diff ac4b55098 -- lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json lode/midnight-product-work-orders/H-remaining-gates-current.json",
+        "outcome": "Read the pinned public records, raw compiler logs, allowed source scopes, prior reviews and exact two-file scheduling correction. Inspected only relevant STATE passages; unrelated qualification assertions were not re-reviewed."
+      },
+      {
+        "command": "git rev-parse HEAD; git diff --quiet fb14e86a0f87a29034f584caa3a26c9785d353f3 -- src/cabol.ml src/cli_summary.ml src/midnight/backend.ml src/midnight/phase_timings.ml src/midnight/phase_timings.mli src/midnight/midnight_js_package.ml",
+        "outcome": "Source worktree HEAD exactly fb14, with no diff in initially named paths. Actual src/midnight/cli_summary.ml was subsequently read directly from fb14 under the controller's explicit path correction."
+      },
+      {
+        "command": "python3 -I -B - (inline standard-library Git-blob, JSON, regex, SHA256 and Decimal checks)",
+        "outcome": "Exit0. Every ordered timing row matches the record; all 220 rows use allowed fixed labels/statuses and nonnegative six-decimal durations. Hashes, pins, 33-file byte sum, digest scope counts/totals and exact decimal remainders verified. Prior REVISE byte preservation verified. No project module imported or executed."
+      }
+    ],
+    "testsRun": 0,
+    "buildsRun": 0,
+    "compilerRuns": 0,
+    "runtimeOrProfilerExecutions": 0,
+    "networkCalls": 0,
+    "signals": 0,
+    "excludedReads": "No private profiles/seeds/state, installed SDK/compiler files, wallet/native-wallet stderr, private/raw captures, caches or large generated artifact contents were read. Only the explicitly allowlisted new public compiler stdout/stderr and metadata were parsed.",
+    "checksSkippedReason": "The work order is read-only except for this report and explicitly grants no tests/builds/profilers or application execution. The separately scheduled focused Make gate is outside this reviewer assignment."
+  },
+  "promotion": {
+    "measurementInterpretationAccepted": true,
+    "CSR01SchedulingCorrectionAccepted": true,
+    "optimizationSelectedOrImplemented": false,
+    "cpuAllocationOrCryptoCauseEstablished": false,
+    "speedupEstablished": false,
+    "focusedMakeGatePassedByThisReview": false,
+    "all21SourceGuardPassed": false,
+    "currentCompilerQualified": false,
+    "proofOrTrustedOfficialCompilationSucceeded": false,
+    "nativeProfilerQualified": false,
+    "productOrLiveReadinessEstablished": false,
+    "executionAuthorizedByThisReview": false,
+    "goalComplete": false,
+    "pushAuthorized": false
+  }
+}
