@@ -2,10 +2,10 @@
   "format": "cabol-midnight-implementation-review",
   "version": 1,
   "date": "2026-10-04",
-  "verdict": "REVISE",
-  "status": "PENDING_REQUIRED_GATES",
-  "scope": "Static fresh independent review of AM-1 correction at 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff. Only the synthetic helper and its tests are assessed. No revised executable gate has run in this review.",
-  "summary": "The AM-1 correction remains statically sound and the original 15-test byte prefix is unchanged. Controller RED/GREEN reports the expected three cancellation failures with the original helper and all 19 tests passing with the correction. Independent acceptance remains pending: after one capacity nonadmission, a renewed wrapper attempt reached summary parsing but failed before emitting child terminal metadata. Its expected summary-line match was absent. Child launch status, exit, counts and owned-group absence are not established by that failed record. No source or test correction is requested.",
+  "verdict": "ACCEPT",
+  "status": "ACCEPTED_SYNTHETIC_MOCK_CORRECTION",
+  "scope": "AM-1 correction at source pin 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff: fresh independent static review and an authorized single-file synthetic 19-test gate. Acceptance covers this mock helper and its guards only. It does not qualify a real profiler, installed runtime, SDK integration, source registry, live wallet or performance claim.",
+  "summary": "AM-1 is corrected: cancellation faults remain sticky across reduction and final projection, and failed cancellation retains timer ownership for bounded cleanup or one-shot expiry. All 18,384 original test bytes remain an exact prefix, with four cancellation cases appended. Controller RED/GREEN reports the three expected failures with the old helper and 19 PASS with the fixed helper. The independent renewed TAP gate passed all 19 tests with child exit 0 and verified owned-group absence. No source defect or required correction remains. The prior capacity nonadmission and wrapper failure remain recorded; the failed wrapper is still inconclusive and is not retroactively qualified.",
   "reviewer": {
     "agent": "/root/review_wallet_allocation_mock_correction",
     "role": "Fresh independent reviewer; neither implementation author nor prior reviewer",
@@ -27,8 +27,10 @@
     "sourcePinMatched": true,
     "instructions": "Read the exact work order, root CLAUDE.md and its AGENTS.md symlink. Root-to-working-path checks found no applicable CONTEXT.md or deeper instruction file. Public reads stayed within the explicit allowlists and Git metadata.",
     "onlyPersistentContentWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json",
-    "independentGateResumeHead": "88e88293469b0cc8b01fe077b57c7d984f386834",
-    "resumedInstructions": "Read the updated controller work order with explicit single-gate grant and its added RED/GREEN qualification and acceptance-helper read allowlist. The controller authorized importing only the public termination_guard/stop_owned_process helper for bounded process ownership. Source/test bytes still exactly match 7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff; clean preflight passed."
+    "independentGateResumeHead": "4ea86fa113ebab8fd86d438c7803bde7aa72f102",
+    "resumedInstructions": "Read the renewed exact work order at 538a238e0. The controller authorized one 60-second plus 5-second kill-grace single-file run with --test-reporter=tap, immediate PID/PGID and terminal metadata publication before inspecting public stdout, a fresh five-minute load below 40, the accepted termination guard and owned cleanup, and outer wait no more than 80 seconds. No broader execution was permitted. The original failed attempt remains unknown; the controller separately reported no matching task process before granting the repeat.",
+    "renewedGrantCommit": "538a238e0c07318b8add4bd27d926c506d243c48",
+    "renewedGrantMatchesExactCommitBytes": true
   },
   "reviewedArtifacts": [
     {
@@ -82,7 +84,7 @@
   "sourceFindings": [],
   "requiredSourceCorrections": [],
   "am1Assessment": {
-    "result": "STATIC_CORRECTION_CONFIRMED_GATES_PENDING",
+    "result": "PASS_STATIC_AND_INDEPENDENT_MOCK_GATE",
     "stickyFault": {
       "path": "scripts/test/midnight_wallet_allocation_metrics.mjs",
       "lines": [
@@ -144,7 +146,7 @@
     "evidence": "A standard-library byte comparison against git show b078da3e0410cf724746938428943802f67125ff:test/midnight_product/metrics/allocation-metrics.test.mjs passed. Every original byte, including all assertions, remains unchanged. Lines 314-353 append a separate harness; 355-364 add a normal control; 366-391 instantiate three phase cases.",
     "pairedAdequacy": "The control reaches a complete profile and qualification with zero error, no pending timer, two writes and one disconnect/close. Each enable/startSampling/stopSampling fault case runs both throw-before-removal and throw-after-removal. It requires profileComplete 1, sessionClosed 1, errorCode 8 in done and the emitted aggregate, qualification 0, no pending timer and no synthetic secret in output. Stop additionally requires at least two cancellation attempts. Repeated settlement and a late response followed by advancing beyond all deadlines must not republish or repeat cleanup.",
     "staticFailureSensitivity": "The original helper loses errorCode 8 across successful reduction; the controller RED record reports the three phase cases failed with 0 instead of 8 while the original 15 plus new success control passed. The fixed helper GREEN reports all 19 passed. This reviewer validated the qualification document and source/test identities, not the archived controller test logs. Static analysis also shows that applying only the error-preservation hunk would leave the stop watchdog pending when cancellation throws before removal; its pending-size assertion would detect that ownership regression. That isolated-hunk prediction has not been executed.",
-    "executionStatus": "INDEPENDENT_WRAPPER_RESULT_INCONCLUSIVE"
+    "executionStatus": "PASS_19_INDEPENDENT_SYNTHETIC_TESTS"
   },
   "preservedInvariants": [
     {
@@ -168,19 +170,6 @@
       "evidence": "Frozen registry verification, matched-stream pairing and whole-run facts remain injected trust assertions. No real SDK identity or four-stream byte-preservation check is claimed. Future CLI/Make/sink-path integration and exact-runtime/profile/resource qualification remain deferred."
     }
   ],
-  "pendingRequiredGates": {
-    "reason": "The renewed wrapper attempt failed before emitting terminal evidence: its summary regex returned no match. The wrapper itself terminated with exit 1. Its in-memory child output and process metadata were not published; there is no independent PASS or recorded owned-group absence. No automatic rerun was attempted.",
-    "authorRedGreen": "Satisfied by the exact b34cc599a controller qualification: RED 16 PASS/3 expected FAIL, child exit 1; GREEN 19 PASS/0 FAIL, child exit 0; both groups recorded absent. This is attributed controller evidence, not a reviewer execution.",
-    "independentGateRequested": true,
-    "independentGateGranted": true,
-    "independentGateExecuted": null,
-    "requestedCommand": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
-    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-rereview-20261004",
-    "requirements": "On a new explicit controller grant, recheck exact source/test bytes and clean tracked tree, then fresh five-minute load below 40 immediately before launch. Use the already requested isolated public environment, 60-second timeout plus 5-second kill grace, accepted termination guard and owned-process cleanup, and outer wait no more than 80 seconds. Retain terminal exit/counts and owned-group absence evidence. No broader suite, SDK, profiler or live run is authorized.",
-    "resume": "Resolve owned-process cleanup evidence with the controller and obtain a renewed serial grant. On the unchanged source/test bytes, emit terminal child metadata before any summary parsing and inspect the actual authorized public test output. Do not silently repeat or call this failed wrapper a test PASS.",
-    "expectedNextUsefulCheck": "The requested single-file 60-second plus 5-second kill-grace synthetic Node gate; expected registration is 19 tests, with no skipped/cancelled/todo cases.",
-    "grantDisposition": "INCONCLUSIVE_WRAPPER_FAILURE; renewed authorization and ownership resolution required before any repeat."
-  },
   "verification": [
     {
       "command": "pwd && git status --short && git rev-parse HEAD && git branch --show-current",
@@ -208,6 +197,17 @@
       "input": "Check exact review HEAD and completely clean tree; compare helper/test bytes with pin 7d9 and recorded SHA256; compare allowed RED/GREEN qualification with exact b34cc599a blob and reject duplicate keys; import explicitly allowed public termination helper with bytecode writes disabled; read fresh os.getloadavg immediately before the contemplated test launch.",
       "exit": 0,
       "outcome": "Source and qualification preflight passed. Five-minute load 45.6943359375 failed admission. No Node subprocess or persistent log created. This was one admission attempt, not an executed test gate."
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-reporter=tap --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
+      "exit": 0,
+      "outcome": "Independent synthetic gate: 19 tests, 19 PASS, 0 FAIL/cancelled/skipped/todo; owned group 59546 absent. Preflight PID/PGID and terminal metadata were emitted before public TAP inspection. Fresh five-minute load 24.0009765625; no stderr read, persistent log or cleanup signal."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "After the terminal gate, verify clean worktree; recompare helper and test bytes and SHA256 to 7d9; confirm exact original b078da3e test prefix; compare renewed work-order bytes to 538a238e0.",
+      "exit": 0,
+      "outcome": "All static identity checks passed. No additional application or test execution."
     }
   ],
   "preservedLimits": [
@@ -220,11 +220,11 @@
   "scopeDecision": {
     "am1StaticallyCorrected": true,
     "requiredSourceCorrections": 0,
-    "mockImplementationAccepted": false,
+    "mockImplementationAccepted": true,
     "revisedAuthorRedGreenPassed": true,
-    "independent19TestGatePassed": false,
+    "independent19TestGatePassed": true,
     "sourceOrTestChangedByReviewer": false,
-    "nodeOrProjectTestsExecutedByReviewer": null,
+    "nodeOrProjectTestsExecutedByReviewer": true,
     "inspectorOrSdkImportedOrExecuted": false,
     "privateInputsAccessed": false,
     "nativeStderrOrRawCaptureAccessed": false,
@@ -241,8 +241,9 @@
     "pushed": false,
     "revisedAuthorRedGreenProvenance": "Controller-executed and recorded at b34cc599a; reviewer verified public record/identity only.",
     "publicTerminationHelperImported": true,
-    "independentGateNotAdmittedForCapacity": true,
-    "independentWrapperAttemptInconclusive": true
+    "priorIndependentGateNotAdmittedForCapacity": true,
+    "priorIndependentWrapperAttemptInconclusivePreserved": true,
+    "requiredMockGatesRemaining": 0
   },
   "controllerRedGreenEvidence": {
     "pathRead": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-mock-red-green-qualification.json",
@@ -328,6 +329,90 @@
       "automaticRetry": false,
       "interpretation": "The wrapper checks fresh load below 40 before its Popen path, catches execution exceptions, runs owned cleanup when a Popen handle exists, then parses captured output. Metadata was printed only after parsing. Reaching the parser does not establish successful child launch, completion, exit or absence. The failed script reported no child identifiers or output. The exact missing summary line and underlying child result remain unknown.",
       "controllerNotified": "Immediately reported wrapper failure; then clarified that without metadata neither successful launch nor terminal group absence was independently established. Requested exact-command process-census authorization if needed and a renewed single-file grant after ownership is resolved."
+    },
+    {
+      "status": "PASS",
+      "preflightHead": "4ea86fa113ebab8fd86d438c7803bde7aa72f102",
+      "startedUtc": "2026-10-04T04:03:57.101503+00:00",
+      "prelaunchLoadAverage": [
+        26.71240234375,
+        24.0009765625,
+        32.5556640625
+      ],
+      "pid": 59546,
+      "pgid": 59546,
+      "childExitCode": 0,
+      "wrapperExit": 0,
+      "ownedGroupAbsent": true,
+      "tests": 19,
+      "pass": 19,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "details": "See independentGate. This newly authorized result stands alone; it does not resolve missing data from the earlier wrapper attempt."
     }
-  ]
+  ],
+  "gateResolution": {
+    "status": "SATISFIED_FOR_SYNTHETIC_MOCK_SCOPE",
+    "controllerRedGreenSatisfied": true,
+    "independentGateGranted": true,
+    "independentGateExecuted": true,
+    "independentGatePassed": true,
+    "originalRequestedCommand": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
+    "renewedReporterOnlyChange": "The controller explicitly added --test-reporter=tap after the inconclusive wrapper attempt. The test file, all assertions, source bytes, 60+5 timeout budget and serial concurrency remain unchanged.",
+    "remainingRequiredMockGates": [],
+    "separateFutureWork": "Exact runtime/source identity, actual profiler behavior and resource bounds, opt-in integration, real four-stream transport, independently acquired whole-run facts and any live observation require their own scope and gates. None is accepted by this mock review."
+  },
+  "priorAttemptOwnershipResolution": {
+    "controllerReportedUtc": "2026-10-04T04:00:48.424591Z",
+    "controllerCommand": "pgrep pattern '[n]ode[^\\n]*test/midnight_product/metrics/allocation-metrics[.]test[.]mjs'",
+    "controllerReportedExit": 1,
+    "controllerReportedMatchingPids": 0,
+    "signalsSent": false,
+    "provenance": "Primary controller message; reviewer did not execute the census or inspect the process table.",
+    "limit": "No matching current task process does not recover the failed attempt original PGID, child exit or test counts. All remain unknown; that attempt is not a PASS or retroactively qualified."
+  },
+  "independentGate": {
+    "status": "PASS",
+    "authorizationCommit": "538a238e0c07318b8add4bd27d926c506d243c48",
+    "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/usr/bin:/bin timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-reporter=tap --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-rereview-20261004",
+    "preflightHead": "4ea86fa113ebab8fd86d438c7803bde7aa72f102",
+    "cleanTrackedAndUntrackedPreflight": true,
+    "sourceAndTestBytesEqual7d9BeforeAndAfter": true,
+    "startedUtc": "2026-10-04T04:03:57.101503+00:00",
+    "prelaunchLoadAverage": [
+      26.71240234375,
+      24.0009765625,
+      32.5556640625
+    ],
+    "fiveMinuteLoadLimitExclusive": 40,
+    "pid": 59546,
+    "pgid": 59546,
+    "childExitCode": 0,
+    "controllerFailure": false,
+    "failureKinds": [],
+    "ownedGroupAbsent": true,
+    "cleanupHelperUsed": false,
+    "signalsNeeded": false,
+    "groupEvidence": "Both post-communication os.killpg(59546, 0) probes raised ProcessLookupError. The wrapper emitted ownedGroupAbsent true before publishing public TAP stdout and before any count interpretation.",
+    "wrapper": "Python -B imported the explicitly allowed public acceptance termination_guard/stop_owned_process helper. Popen(start_new_session=True) received only the fixed public PATH; env -i scrubbed the Node environment. The wrapper polled communicate in at most 0.5-second intervals with a 70-second outer execution wait, leaving accepted cleanup within the 80-second cap. PID/PGID and terminal metadata were printed before public stdout; no count parser ran in the wrapper.",
+    "wrapperExitCode": 0,
+    "wrapperElapsedSeconds": 2.532676,
+    "tests": 19,
+    "suites": 0,
+    "pass": 19,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "nodeDurationMs": 1390.009791,
+    "publicStdoutBytes": 4473,
+    "stdoutEvidence": "TAP version 13, ok 1 through ok 19, plan 1..19, and exact terminal counts were inspected from this tool response. Cases 16-19 are the successful control plus enable/startSampling/stopSampling cancellation fault cases.",
+    "stderrRead": false,
+    "persistentLogCreated": false,
+    "schedulerReleasedImmediately": true,
+    "meaning": "One independent single-file synthetic gate passed at unchanged reviewed source/test bytes. No actual profiler or SDK operation ran. The elapsed figures describe this mock command only and do not measure profiler overhead or wallet performance."
+  }
 }
