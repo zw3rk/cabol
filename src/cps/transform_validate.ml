@@ -610,6 +610,120 @@ let validate_time_at_or_before_fence ctx bound_op =
                                       not there — FALSE, fail closed. *)
                                    TError "Transaction expired"))))))))))))))))
 
+(** [validate-time-at-or-after bound] — the inclusive lower-bound
+    fence (QR gap-closure 2026-10-03, WO-QR-cabol route landing).
+    Accepts iff the tx validity range's effective inclusive lower
+    endpoint is >= the bound operand; a non-finite (NegInf / PosInf)
+    lower bound FAILS CLOSED (TError at the statement location). This
+    is the mirror of [validate_time_at_or_before_fence] on the
+    interval's LowerBound arm, and the inclusive sibling of
+    [ValidateTimeAfter] (deadline < effective start) — here
+    `bound <= effective start`, per the register's helper-pinned
+    readings (CBL-27: `IS AT OR AFTER` is the opshin-contains
+    inclusive spelling; vodka-templated units keep spelling the strict
+    reading as `IS AFTER`). The parser desugars the locked qualified
+    spelling `VALIDATE TIME-RANGE [OF TX-INFO [OF SCRIPT-CONTEXT]] IS
+    AT OR AFTER <operand>` into the [validate-time-at-or-after] CALL
+    registry entry because the shared [validate_type] ADT is outside
+    the lane ACL — the exact pattern the T-C lane used for the
+    inclusive upper-bound mirror. *)
+let validate_time_at_or_after_fence ctx bound_op =
+  let module P = Cabol_common.Plutus_v3 in
+  let vr_idx = P.TxInfo.valid_range in
+  (* The bound must be an integer: reject obvious non-integers at
+     compile time with the statement's source location. *)
+  (match bound_op with
+   | OpLiteral _ | OpBool _ ->
+       Error.raise_located !Utils.current_stmt_loc
+         "VALIDATE TIME-RANGE ... IS AT OR AFTER requires an integer \
+          bound (POSIX milliseconds): datum field, variable, or \
+          integer literal"
+   | _ -> ());
+  let bound_raw = Transform_expr.transform_operand ctx bound_op in
+  (* LINKAGE fields arrive Data-wrapped ([I n]); unwrap to the raw
+     integer the [PLte] comparison needs. Same rule as the inclusive
+     upper-bound fence above. *)
+  let bound_node =
+    { loc = (match !Utils.current_stmt_loc with
+             | Some loc -> loc
+             | None ->
+                 { filename = ""; line_start = 0; col_start = 0;
+                   line_end = 0; col_end = 0 });
+      node = AEOperand bound_op }
+  in
+  let bound_is_data =
+    match bound_op with
+    | OpIdentifier id ->
+        Field_resolver.find_field_hierarchical
+          ctx.linkage_records ctx.linkage_param_names id <> None
+    | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+    | OpQualifiedArray _ ->
+        Transform_expr.is_linkage_field_expr ctx bound_node
+    | _ -> false
+  in
+  let context_param = find_txinfo_var ctx in
+  let bound_var = fresh_var "ta_bound" in
+  let ctx_pair = fresh_var "ta_ctx_pair" in
+  let ctx_fields = fresh_var "ta_ctx_fields" in
+  let vr_data = fresh_var "ta_vr_data" in
+  let vr_pair = fresh_var "ta_vr_pair" in
+  let vr_fields = fresh_var "ta_vr_fields" in
+  let lb_data = fresh_var "ta_lb_data" in
+  let lb_pair = fresh_var "ta_lb_pair" in
+  let lb_fields = fresh_var "ta_lb_fields" in
+  let ext_data = fresh_var "ta_ext_data" in
+  let ext_pair = fresh_var "ta_ext_pair" in
+  let ext_tag = fresh_var "ta_ext_tag" in
+  let ext_fields = fresh_var "ta_ext_fields" in
+  let val_data = fresh_var "ta_val_data" in
+  let range_start = fresh_var "ta_range_start" in
+  let is_finite = fresh_var "ta_is_finite" in
+  let k_cmp = fresh_cont "ta_cmp" in
+  let fence_ok = fresh_var "ta_ok" in
+  TLet (bound_var, bound_raw,
+    Transform_expr.maybe_unwrap_int bound_is_data bound_var (fun bound_ref ->
+      (* txInfo.valid_range → LowerBound (head of the Interval fields)
+         → Extended → its constructor tag. The tag gates the whole
+         fence: only Finite (tag 1) admits a comparison. *)
+      bind_primop PUnConstrData [TVar context_param] ctx_pair (
+        bind_primop PSndPair [TVar ctx_pair] ctx_fields (
+          access_field_at ctx_fields vr_idx vr_data (
+            bind_primop PUnConstrData [TVar vr_data] vr_pair (
+              bind_primop PSndPair [TVar vr_pair] vr_fields (
+                bind_primop PHeadList [TVar vr_fields] lb_data (
+                  bind_primop PUnConstrData [TVar lb_data] lb_pair (
+                    bind_primop PSndPair [TVar lb_pair] lb_fields (
+                      bind_primop PHeadList [TVar lb_fields] ext_data (
+                        bind_primop PUnConstrData [TVar ext_data] ext_pair (
+                          bind_primop PFstPair [TVar ext_pair] ext_tag (
+                            bind_primop PEq
+                              [ TVar ext_tag; mk_value (VInt P.Interval.Extended.finite_tag) ]
+                              is_finite
+                              (TIf (TVar is_finite,
+                                 (* Finite v: decode the closure boolean
+                                    and compare the effective inclusive
+                                    endpoint against the bound. *)
+                                 bind_primop PSndPair [TVar ext_pair] ext_fields (
+                                   bind_primop PHeadList [TVar ext_fields] val_data (
+                                     bind_primop PUnIData [TVar val_data] range_start (
+                                       bound_effective_endpoint
+                                         ~bound_fields:lb_fields
+                                         ~prefix:"ta_lb"
+                                         ~value_var:range_start
+                                         ~dir:1
+                                         (fun eff ->
+                                           TLetCont (k_cmp, [fence_ok],
+                                             TIf (TVar fence_ok,
+                                               mk_value VUnit,
+                                               TError "Transaction not valid yet"),
+                                             TPrimApp (PLte,
+                                               [TVar bound_ref; TVar eff],
+                                               k_cmp)))))),
+                                 (* NegInf / PosInf lower bound: the fence
+                                    demands a finite lower bound and it is
+                                    not there — FALSE, fail closed. *)
+                                 TError "Transaction not valid yet")))))))))))))))
+
 (** {2 ASSERT statement transforms}
 
     Assertions destructure V3 ScriptContext to validate transaction
