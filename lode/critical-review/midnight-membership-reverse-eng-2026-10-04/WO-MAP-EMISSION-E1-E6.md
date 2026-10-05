@@ -149,3 +149,62 @@ Lane briefs are generated from LANES.md sections, not from the prose above.
   Process rule adopted: before ANY git commit in this shared checkout,
   verify no MERGE_HEAD and no foreign staged paths; M2a+ commits
   (`ec5544a48`, `fd58a2c36`) are clean single-parent and scoped.
+
+## Controller rulings before M2b/M3 (2026-10-05)
+
+1. **Member vocabulary (M2b):** CABOL's source surface has no member-check
+   construct today (Midnight_ir.stmt has MapInsert only; MAP-NAME(KEY) is the
+   only map read). Ruling: M2b lands (a) the JS-side ledger() map accessors
+   (member/size/isEmpty — compactc emits them as gather-side transcript-op
+   accessors, op-tables rows), and (b) the mandatory absent-read fail-closed
+   rule (already in the M2a executor). A NEW CABOL surface construct for
+   member checks is a language-design decision for the user — NOT snuck in
+   via a lane; recorded here as deferred.
+2. **M3 scope (E4):** no Rust toolchain on this host (cargo/rustc absent,
+   direnv flake either) — the audit-only proof_adapter crate cannot be
+   built/tested here, and untested Rust will not land. M3 therefore lands
+   the TESTABLE core: the OCaml field_repr opcode encoder (validated as
+   golden tests against the M2 spike's real preimage artifacts under
+   SCRATCH/.../smoke/ and scenarios/) + replay-bundle map fields in
+   replay_file.ml. The Rust adapter extension is specced in LANES.md E4 and
+   stays deferred until a Rust toolchain is available (or the user directs
+   otherwise).
+
+## Lane booking: M2b LANDED + routing deviation (2026-10-06)
+
+- **Lane M2b LANDED** (commit `55e653e33`; review ACCEPT at
+  `SCRATCH/.../lanes/M2b/REVIEW.md` — op fidelity group-for-group vs the
+  decoded C1 reference, 24/24 deletion hunks accounted, digests recomputed,
+  22 targeted cases; controller full-suite 764/764 green). Review minors
+  deferred: .mli sweep of dead phantom exports; DEMO REPORT invariant-key
+  leg; transcriptBound naming; reconstructed-report numeric fix (43 instrs/
+  num_inputs 3). Provider incidents recorded: Flash stream stalls on the
+  big wirer cell (twice), GLM-5.3 workflow-subagent stalls (twice incl. a
+  4.5h zero-progress wedge); recoveries via AmendWorkflow (cache replays),
+  a settings-only model switch, a split-into-smaller-cells amendment, and
+  one controller-approved ACL exception for the digest pins
+  (`dwfq-398dbec1-1`).
+- **Routing deviation for M3:** the workflow-subagent path is provider-
+  wedged (documented above) while the direct fresh-context Agent path on
+  the same model completes reliably; M3's two sequential cells therefore
+  dispatch directly with the gate-reviewed briefs from
+  runM3-repr.workflow.ts. Same law otherwise: fresh context, reviewer
+  never author, controller gates + review before commit.
+
+## Lane booking: M3 LANDED (2026-10-06)
+
+- **Lane M3 (E4 testable scope) LANDED** (commit `16fc4ec4d`; review
+  REVISE→fix→ACCEPT at `SCRATCH/.../lanes/M3/REVIEW.md`). transcript_repr
+  encoder (constants derived + pinned: C1 multisets exact, claims
+  corroborate against the spike preimage bytes at magnitude<<2) + replay
+  transcriptOps (validate-not-trust, new mismatch error code, absent =
+  byte-identical fail-closed). Both majors from review fixed in-session
+  (63-bit skip → full-width Z parse with charset-totality argument; single-
+  byte leaf → Z-based byte-identical twins) + the wide/multi-byte
+  round-trip test. Gates: FULL 773/773 sequential green. Dispatched via
+  the direct-agent fallback per the recorded routing deviation (workflow
+  path provider-wedged). Non-blocking minors booked: builder-leg wide
+  case before E5; optional unconvertible→failure defense. Rust
+  proof_adapter extension remains deferred (no toolchain; LANES.md E4
+  spec). Remaining lanes: M4 (E5 replay bundles/goldens) and M5 (E6
+  un-gating + opt-in flag).
