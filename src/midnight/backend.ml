@@ -10039,6 +10039,315 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
       ("payloadRedacted", `Bool true);
     ]
 
+(* Lane M3/replay (2026-10-05): the transcriptOps replay section. A map
+   replay input may carry the claimed queryLedgerState op program (the
+   gathered-transcript JSON form parsed by Transcript_repr.of_json) so the
+   claimed popeq value is validated against what the emitter actually
+   binds — the entryArguments key and the ledgerSnapshots selected entry —
+   instead of trusted. Absent transcriptOps keeps the standing behavior
+   exactly (the map path stays fail-closed at proof semantics: the
+   promotion statuses below stay blocked); the section never unlocks
+   anything on its own. The programs are validated per mapLookupEvidence
+   row, in evidence order: one claimed program per circuit map lookup. *)
+
+let transcript_ops_section = "transcriptOps"
+
+let replay_transcript_hex_bytes hex =
+  let length = String.length hex in
+  if length mod 2 <> 0 then None
+  else
+    let digit char =
+      match char with
+      | '0' .. '9' -> Some (Char.code char - Char.code '0')
+      | 'a' .. 'f' -> Some (Char.code char - Char.code 'a' + 10)
+      | 'A' .. 'F' -> Some (Char.code char - Char.code 'A' + 10)
+      | _ -> None
+    in
+    (* Walk pairs from the end, prepending: the high nibble is the FIRST
+       character of each pair (hex.[index - 1]), the low the second
+       (hex.[index]); prepending earlier bytes leaves the list in order. *)
+    let rec loop index acc =
+      if index < 0 then Some acc
+      else
+        match (digit hex.[index - 1], digit hex.[index]) with
+        | Some high, Some low -> loop (index - 2) ((high * 16 + low) :: acc)
+        | _ -> None
+    in
+    if length = 0 then Some [] else loop (length - 1) []
+
+(* Minimal big-endian byte leaf of a magnitude (the gathered-transcript
+   form: leading zero bytes stripped, [[]] for zero). *)
+let replay_transcript_minimal_leaf (magnitude : Z.t) =
+  if Z.sign magnitude <= 0 then []
+  else
+    let rec loop rest acc =
+      let q, r = Z.div_rem rest (Z.of_int 256) in
+      let acc' = Z.to_int r :: acc in
+      if Z.sign q > 0 then loop q acc' else acc'
+    in
+    loop magnitude []
+
+(* The alignment atom width of one boundary row: exactByteLength when the
+   boundary pins it, else the compact type (Bytes<N> / Uint<N> / Boolean /
+   Field). This is the same width the emitter's transcript prologue pins
+   per query (transcript_query_widths). *)
+let replay_transcript_boundary_width boundary =
+  match json_int_opt "exactByteLength" boundary with
+  | Some width when width > 0 -> Some width
+  | _ -> (
+      match assoc_string "compactType" boundary with
+      | Some compact_type -> (
+          match bytes_length_of_compact_type compact_type with
+          | Some width -> Some width
+          | None -> (
+              match uint_bits_of_compact_type compact_type with
+              | Some bits when bits mod 8 = 0 -> Some (bits / 8)
+              | _ ->
+                  if String.equal compact_type "Boolean" then Some 1
+                  else if String.equal compact_type "Field" then Some 32
+                  else None))
+      | None -> None)
+
+(* AlignedValue of a replay value payload under its ABI boundary — the
+   replay wire data converted to the transcript alignment the encoder
+   consumes. Returns None when the payload/boundary pair has no transcript
+   alignment (wrong domain, unknown width). *)
+let replay_transcript_aligned_value boundary payload =
+  let width () = replay_transcript_boundary_width boundary in
+  match replay_boundary_kind boundary with
+  | "bytes" -> (
+      match (assoc "bytesHex" payload, width ()) with
+      | Some (`String hex), Some width -> (
+          match replay_transcript_hex_bytes hex with
+          | Some bytes when List.length bytes = width ->
+              Some { Transcript_repr.leaves = [ bytes ]; atoms = [ Bytes width ] }
+          | _ -> None)
+      | _ -> None)
+  | "uint" | "field" -> (
+      match (assoc "integer" payload, width ()) with
+      | Some (`String integer), Some width -> (
+          (* Full-width Z parse: OCaml ints are 63-bit, and an
+             int_of_string failure here would silently SKIP the
+             claimed-value check for large snapshots (M3 review F1). A
+             well-formed integer string (guaranteed when the standing
+             evidence checks are clean) always parses as Z. *)
+          match (try Some (Z.of_string integer) with _ -> None) with
+          | Some value when Z.sign value >= 0 ->
+              Some
+                {
+                  Transcript_repr.leaves =
+                    [ replay_transcript_minimal_leaf value ];
+                  atoms = [ Bytes width ];
+                }
+          | _ -> None)
+      | _ -> None)
+  | "boolean" -> (
+      match assoc "boolean" payload with
+      | Some (`Bool value) ->
+          Some
+            {
+              Transcript_repr.leaves = [ if value then [ 1 ] else [] ];
+              atoms = [ Bytes 1 ];
+            }
+      | _ -> None)
+  | _ -> None
+
+(* Structural classification of a claimed program against the exec-IR step
+   vocabulary (SCHEMA §3.1 / ANALYSIS §2.1 builders). The read shape's
+   second Idx — the key disclosed as a path Value — is the defining map
+   property; a scalar read carries exactly one Idx. *)
+type replay_transcript_program_shape =
+  | Transcript_map_read of {
+      cell : Transcript_repr.aligned_value;
+      key : Transcript_repr.aligned_value;
+      claimed : Transcript_repr.aligned_value;
+    }
+  | Transcript_member of {
+      cell : Transcript_repr.aligned_value;
+      key : Transcript_repr.aligned_value;
+      claimed : Transcript_repr.aligned_value;
+    }
+  | Transcript_map_insert of {
+      cell : Transcript_repr.aligned_value;
+      key : Transcript_repr.aligned_value;
+      value : Transcript_repr.aligned_value;
+    }
+  | Transcript_scalar_read
+  | Transcript_map_init
+  | Transcript_unrecognized
+
+let replay_transcript_single_value_path path =
+  match path with
+  | [ Transcript_repr.Value value ] -> Some value
+  | _ -> None
+
+let replay_transcript_program_shape ops =
+  match ops with
+  | [
+      Transcript_repr.Dup 0;
+      Idx { cached = false; push_path = false; path = field_path };
+      Idx { cached = false; push_path = false; path = key_path };
+      Popeq { cached = false; result = claimed };
+    ] -> (
+      match
+        (replay_transcript_single_value_path field_path,
+         replay_transcript_single_value_path key_path)
+      with
+      | Some cell, Some key -> Transcript_map_read { cell; key; claimed }
+      | _ -> Transcript_unrecognized)
+  | [
+      Dup 0;
+      Idx { cached = false; push_path = false; path = field_path };
+      Push { storage = false; value = key };
+      Member;
+      Popeq { cached = true; result = claimed };
+    ] -> (
+      match replay_transcript_single_value_path field_path with
+      | Some cell -> Transcript_member { cell; key; claimed }
+      | None -> Transcript_unrecognized)
+  | [
+      Idx { cached = false; push_path = true; path = field_path };
+      Push { storage = false; value = key };
+      Push { storage = true; value };
+      Ins { cached = false; n = 1 };
+      Ins { cached = true; n = 1 };
+    ] -> (
+      match replay_transcript_single_value_path field_path with
+      | Some cell -> Transcript_map_insert { cell; key; value }
+      | None -> Transcript_unrecognized)
+  | [
+      Dup 0;
+      Idx { cached = false; push_path = false; path = _ };
+      Popeq { cached = false; result = _ };
+    ] ->
+      Transcript_scalar_read
+  | [
+      Push { storage = false; value = _ };
+      Push { storage = true; value = { leaves = []; atoms = [] } };
+      Ins { cached = false; n = 1 };
+    ] ->
+      Transcript_map_init
+  | _ -> Transcript_unrecognized
+
+(* Parse the top-level transcriptOps section: one op program per map
+   lookup. Returns (programs, failures): [None] means the section is
+   absent (standing behavior, no failures); a non-list section or a
+   program count different from the evidence-row count fails every
+   evidence row's name (unique_strings dedups). *)
+let replay_transcript_programs ~(fail : string -> string -> string)
+    ~(row_names : string list) (replay_json : Yojson.Safe.t) :
+    (Transcript_repr.op list, string) result list option * string list =
+  let fail_all code = row_names |> List.map (fun name -> fail name code) in
+  match assoc transcript_ops_section replay_json with
+  | None -> (None, [])
+  | Some (`List programs) -> (
+      let parsed =
+        programs
+        |> List.map (fun program ->
+               (program, Transcript_repr.of_json program))
+      in
+      let malformed =
+        parsed
+        |> List.filter_map (fun (_, result) ->
+               match result with Error _ -> Some () | Ok _ -> None)
+        |> List.length
+      in
+      if malformed > 0 then
+        (None, fail_all "official-proof-runner-replay-transcript-ops-malformed")
+      else if List.length programs <> List.length row_names then
+        ( None,
+          fail_all
+            "official-proof-runner-replay-transcript-ops-lookup-count-mismatch"
+        )
+      else (Some (List.map (fun (_, result) -> result) parsed), []))
+  | Some _ ->
+      ( None,
+        fail_all "official-proof-runner-replay-transcript-ops-not-array" )
+
+(* Field-list equality through the encoder (Transcript_repr.value_fields):
+   comparing encoded fields canonicalizes minimal-vs-padded leaves — the
+   encoder pads to the atom width — so the claimed program and the
+   replay's own wire data are compared at exactly the granularity the
+   circuit's transcript constants bind. *)
+let replay_transcript_value_fields_equal left right =
+  match
+    (try
+       Some (Transcript_repr.value_fields left, Transcript_repr.value_fields right)
+     with Invalid_argument _ -> None)
+  with
+  | Some (left_fields, right_fields) ->
+      List.length left_fields = List.length right_fields
+      && List.for_all2 Z.equal left_fields right_fields
+  | None -> false
+
+(* Per-evidence-row validation of one claimed program. The expected key is
+   the replay's own entryArguments selected-key row; the expected claimed
+   value is the replay's own ledgerSnapshots matched-entry value under the
+   evidence's selected-value boundary. Prerequisite failures (missing key
+   row, no matched entry) skip the corresponding check — those already
+   fail the input through the standing evidence validation — and the
+   returned flags record which semantic checks actually ran. *)
+let replay_transcript_program_failures ~(fail : string -> string -> string)
+    ~map_name (program : (Transcript_repr.op list, string) result)
+    ~expected_key:(expected_key : Transcript_repr.aligned_value option)
+    ~expected_claimed :
+    (Transcript_repr.aligned_value option * bool * bool) * string list =
+  match program with
+  | Error _ ->
+      ( (None, false, false),
+        [
+          fail map_name
+            "official-proof-runner-replay-transcript-ops-malformed";
+        ] )
+  | Ok ops -> (
+      (* Encodability first: the claimed opcode sequence must be encodable
+         by the field_repr table (ranges, path lengths, byte domains). *)
+      match
+        (try Some (Transcript_repr.encode ops) with Invalid_argument _ -> None)
+      with
+      | None ->
+          ( (None, false, false),
+            [
+              fail map_name
+                "official-proof-runner-replay-transcript-ops-vocabulary-mismatch";
+            ] )
+      | Some _encoded -> (
+          match replay_transcript_program_shape ops with
+          | Transcript_map_read { cell = _; key; claimed } -> (
+              let key_checked = Option.is_some expected_key in
+              let key_failures =
+                match expected_key with
+                | Some expected
+                  when not (replay_transcript_value_fields_equal key expected) ->
+                    [
+                      fail map_name
+                        "official-proof-runner-replay-transcript-ops-key-mismatch";
+                    ]
+                | _ -> []
+              in
+              let claim_checked = Option.is_some expected_claimed in
+              let claimed_failures =
+                match expected_claimed with
+                | Some expected
+                  when not (replay_transcript_value_fields_equal claimed expected)
+                  ->
+                    [
+                      fail map_name
+                        "official-proof-runner-replay-transcript-ops-claimed-value-mismatch";
+                    ]
+                | _ -> []
+              in
+              ( (Some claimed, key_checked, claim_checked),
+                key_failures @ claimed_failures ))
+          | _ ->
+              (* A member/insert/init/scalar program in a ledger-map-lookup
+                 evidence row is outside this circuit's op vocabulary. *)
+              ( (None, false, false),
+                [
+                  fail map_name
+                    "official-proof-runner-replay-transcript-ops-vocabulary-mismatch";
+                ] )))
+
 let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
     (adapter_row : Yojson.Safe.t) (replay_json : Yojson.Safe.t) =
   let section = "mapLookupEvidence" in
@@ -10047,10 +10356,28 @@ let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
   let ledger_rows = assoc_list "ledgerSnapshots" replay_json in
   let ledger_boundaries = assoc_list "ledgerSnapshots" adapter_row in
   let evidence_rows = assoc_list "mapLookupEvidence" adapter_row in
-  evidence_rows
-  |> List.map (fun evidence ->
+  let evidence_row_names =
+    evidence_rows
+    |> List.map (fun evidence ->
+           Option.value (map_lookup_evidence_name evidence)
+             ~default:"<unnamed-map>")
+  in
+  (* Lane M3/replay: parse the claimed transcriptOps programs once; the
+     count must match the evidence rows (one program per map lookup). *)
+  let transcript_programs, transcript_section_failures =
+    replay_transcript_programs ~fail ~row_names:evidence_row_names replay_json
+  in
+  List.mapi
+    (fun evidence_index evidence ->
          let map_name =
            Option.value (map_lookup_evidence_name evidence) ~default:"<unnamed-map>"
+         in
+         (* None = section absent (or section-level failure already
+            recorded): no per-row semantic checks, standing behavior. *)
+         let claimed_program =
+           match (transcript_section_failures, transcript_programs) with
+           | _ :: _, _ | _, None -> None
+           | [], Some programs -> List.nth_opt programs evidence_index
          in
          let proof_contract_failures =
            map_lookup_evidence_contract_failures ~map_name evidence
@@ -10349,27 +10676,102 @@ let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
                ]
            | _ -> []
          in
+         (* Lane M3/replay: validate the claimed transcript op program
+            against the replay's own wire data (never trust the claim).
+            The expected key/claimed-value alignments are only computable
+            when the standing evidence checks are clean; otherwise those
+            failures already fail the input and the checks are skipped. *)
+         let expected_transcript_key =
+           match
+             (selected_key_row, selected_key_boundary, selected_key_failures)
+           with
+           | Some row, Some boundary, [] -> (
+               match assoc "value" row with
+               | Some payload ->
+                   replay_transcript_aligned_value boundary payload
+               | None -> None)
+           | _ -> None
+         in
+         let expected_transcript_claimed =
+           match
+             ( selected_value_boundary,
+               selected_value_payload,
+               selected_value_failures )
+           with
+           | Some boundary, Some payload, [] ->
+               replay_transcript_aligned_value boundary payload
+           | _ -> None
+         in
+         let transcript_row_failures, transcript_ops_status =
+           match claimed_program with
+           | None -> ([], "absent")
+           | Some program -> (
+               let (_claimed, key_checked, claim_checked), failures =
+                 replay_transcript_program_failures ~fail ~map_name program
+                   ~expected_key:expected_transcript_key
+                   ~expected_claimed:expected_transcript_claimed
+               in
+               let status =
+                 match failures with
+                 | [] ->
+                     if key_checked && claim_checked then "validated-map-read"
+                     else if key_checked then
+                       "map-read-key-checked-claim-unchecked"
+                     else if claim_checked then
+                       "map-read-claim-checked-key-unchecked"
+                     else "map-read-shape-unchecked"
+                 | _ -> (
+                     let code_of failure =
+                       match String.index_opt failure ':' with
+                       | Some i -> String.sub failure 0 i
+                       | None -> failure
+                     in
+                     let prefix = "official-proof-runner-replay-transcript-ops-" in
+                     match
+                       List.map code_of failures
+                       |> List.find_opt (fun code ->
+                              String.length code > String.length prefix
+                              && String.sub code 0 (String.length prefix) = prefix)
+                     with
+                     | Some code ->
+                         String.sub code (String.length prefix)
+                           (String.length code - String.length prefix)
+                     | None -> "invalid")
+               in
+               (failures, status))
+         in
          let evidence_row =
-           redacted_map_lookup_evidence_row_json evidence ~map_name
-             ~selected_key_compact
-             ~map_snapshot_present:(Option.is_some map_snapshot)
-             ~selected_key_present:(Option.is_some selected_key_row)
-             ~membership_matched:(Option.is_some matched_entry)
-             ~selected_value_present
-             ~blocked_by_map_validation:(map_validation_failures <> [])
-             ~blocked_by_selected_key_validation:(selected_key_failures <> [])
-             ~selected_value_boundary_status ~proof_semantic_spoofed
-             ~map_snapshot_commitment
-             ~selected_entry_commitment_material
+           (* Lane M3/replay: the transcriptOps status is appended at the
+              call site so the exported row builder keeps its frozen
+              signature (backend.mli is not touched by this change). *)
+           match
+             redacted_map_lookup_evidence_row_json evidence ~map_name
+               ~selected_key_compact
+               ~map_snapshot_present:(Option.is_some map_snapshot)
+               ~selected_key_present:(Option.is_some selected_key_row)
+               ~membership_matched:(Option.is_some matched_entry)
+               ~selected_value_present
+               ~blocked_by_map_validation:(map_validation_failures <> [])
+               ~blocked_by_selected_key_validation:(selected_key_failures <> [])
+               ~selected_value_boundary_status ~proof_semantic_spoofed
+               ~map_snapshot_commitment
+               ~selected_entry_commitment_material
+           with
+           | `Assoc fields ->
+               `Assoc
+                 (fields @ [ ("transcriptOpsStatus", `String transcript_ops_status) ])
+           | row -> row
          in
          ( selected_key_failures @ map_validation_failures @ map_lookup_failures
            @ key_fingerprint_failure @ membership_failures
            @ selected_value_failures @ selected_entry_material_mismatch_failures
-           @ proof_contract_failures,
+           @ proof_contract_failures @ transcript_section_failures
+           @ transcript_row_failures,
            [ evidence_row ] @ snapshot_proof_input_rows
            @ selected_entry_proof_input_rows @ membership_proof_input_rows
            @ selected_value_proof_input_rows
            @ selected_value_membership_binding_input_rows ))
+    evidence_rows
   |> List.split
   |> fun (failures, rows) -> (List.concat failures, List.concat rows)
 

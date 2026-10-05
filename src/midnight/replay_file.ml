@@ -611,6 +611,40 @@ ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
 END CONTRACT LEDGER-MAP-LOOKUP.
 |}
 
+(* Lane M3/replay (2026-10-05): the map-read-js positive-transcript
+   fixture, verbatim from test/golden/midnight/map_read_js/map_read_js.cabol
+   (the Lane M2a/M2b read_balance circuit — the transcript-bound
+   dup/idx/idx/popeq map read). *)
+let map_read_js_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-READ-JS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+    05  NEW-BALANCE PIC 9.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT INSERT-AND-READ USING ACCOUNT-KEY NEW-BALANCE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING BALANCES(ACCOUNT-KEY).
+
+ENTRY-POINT READ-BALANCE USING ACCOUNT-KEY.
+    GOBACK RETURNING BALANCES(ACCOUNT-KEY).
+
+END CONTRACT MAP-READ-JS.
+|}
+
 let privacy_bulletin_board_source =
   {|
 IDENTIFICATION DIVISION.
@@ -777,6 +811,18 @@ let midnight_abi_of_ir ir =
 
 let ledger_map_lookup_artifacts () =
   match ledger_map_lookup_ir () with
+  | Error errors -> Error errors
+  | Ok ir ->
+      let midnight_abi = midnight_abi_of_ir ir in
+      let official_text = Direct_zkir_emit.render_official_text ir in
+      Ok (midnight_abi, official_text)
+
+let map_read_js_ir () =
+  replay_fixture_ir ~fixture_name:"map-read-js"
+    ~filename:"map_read_js.generated.cabol" map_read_js_source
+
+let map_read_js_artifacts () =
+  match map_read_js_ir () with
   | Error errors -> Error errors
   | Ok ir ->
       let midnight_abi = midnight_abi_of_ir ir in
@@ -1109,6 +1155,318 @@ let map_lookup_fail_closed_replay_input_for ?(include_ledger_snapshot = true)
                       @ extra_top_level_fields)
                   in
                   Ok (Yojson.Safe.pretty_to_string replay_json ^ "\n"))))
+
+(* ------------------------------------------------------------------ *)
+(* Lane M3/replay (2026-10-05): positive transcriptOps builder. The    *)
+(* claimed op program is rendered from Transcript_repr.map_read_program*)
+(* over the SAME wire data the replay legs carry (the entryArguments   *)
+(* selected key and the ledgerSnapshots selected entry built by        *)
+(* replay_value_for_abi_boundary), so the claim can never drift from   *)
+(* the payload the emitter binds. Validation-side conversion lives in  *)
+(* Backend (replay_transcript_aligned_value); the two must stay in     *)
+(* sync — the doctored-claim test in test_midnight.ml fails if they    *)
+(* drift apart.                                                       *)
+(* ------------------------------------------------------------------ *)
+
+let transcript_hex_bytes hex =
+  let length = String.length hex in
+  if length mod 2 <> 0 then None
+  else
+    let digit char =
+      match char with
+      | '0' .. '9' -> Some (Char.code char - Char.code '0')
+      | 'a' .. 'f' -> Some (Char.code char - Char.code 'a' + 10)
+      | 'A' .. 'F' -> Some (Char.code char - Char.code 'A' + 10)
+      | _ -> None
+    in
+    (* Walk pairs from the end, prepending: the high nibble is the FIRST
+       character of each pair (hex.[index - 1]), the low the second
+       (hex.[index]); prepending earlier bytes leaves the list in order. *)
+    let rec loop index acc =
+      if index < 0 then Some acc
+      else
+        match (digit hex.[index - 1], digit hex.[index]) with
+        | Some high, Some low -> loop (index - 2) ((high * 16 + low) :: acc)
+        | _ -> None
+    in
+    if length = 0 then Some [] else loop (length - 1) []
+
+(* Minimal big-endian magnitude leaf (leading zero bytes stripped, the
+   gathered-transcript form: [[]] for zero). *)
+let transcript_minimal_leaf bytes =
+  let rec strip = function
+    | 0 :: rest -> strip rest
+    | leaf -> leaf
+  in
+  strip bytes
+
+(* Minimal big-endian byte leaf of a non-negative magnitude — the Z-based
+   twin of Backend.replay_transcript_minimal_leaf (M3 review F2: the old
+   [ value ] single-byte path was wrong for integers >= 256; the two twins
+   must stay byte-identical and the round-trip test pins it). *)
+let transcript_minimal_leaf_of_z (magnitude : Z.t) =
+  if Z.sign magnitude <= 0 then []
+  else
+    let rec loop rest acc =
+      let q, r = Z.div_rem rest (Z.of_int 256) in
+      let acc' = Z.to_int r :: acc in
+      if Z.sign q > 0 then loop q acc' else acc'
+    in
+    loop magnitude []
+
+let transcript_boundary_atom_width boundary =
+  match int_path boundary [ "exactByteLength" ] with
+  | Some width when width > 0 -> Some width
+  | _ -> (
+      match string_path boundary [ "compactType" ] with
+      | Some compact_type -> (
+          match Backend.bytes_length_of_compact_type compact_type with
+          | Some width -> Some width
+          | None -> (
+              match Backend.uint_bits_of_compact_type compact_type with
+              | Some bits when bits mod 8 = 0 -> Some (bits / 8)
+              | _ ->
+                  if String.equal compact_type "Boolean" then Some 1
+                  else if String.equal compact_type "Field" then Some 32
+                  else None))
+      | None -> None)
+
+let transcript_aligned_value_of_payload label boundary payload =
+  match string_path boundary [ "boundaryKind" ] with
+  | None -> Error [ label ^ " transcript boundary missing boundaryKind" ]
+  | Some "bytes" -> (
+      match
+        ( string_path payload [ "bytesHex" ],
+          transcript_boundary_atom_width boundary )
+      with
+      | Some hex, Some width -> (
+          match transcript_hex_bytes hex with
+          | Some bytes when List.length bytes = width ->
+              (* Minimal leaf (gathered form); the encoder pads back to the
+                 atom width, so encode-level comparison is unchanged. *)
+              Ok
+                {
+                  Transcript_repr.leaves = [ transcript_minimal_leaf bytes ];
+                  atoms = [ Transcript_repr.Bytes width ];
+                }
+          | _ -> Error [ label ^ " transcript bytes payload wrong width" ])
+      | _ -> Error [ label ^ " transcript bytes payload malformed" ])
+  | Some ("uint" | "field") -> (
+      match
+        ( string_path payload [ "integer" ],
+          transcript_boundary_atom_width boundary )
+      with
+      | Some integer, Some width -> (
+          (* Full-width Z parse + Z-based leaf (M3 review F2): integers
+             >= 256 must produce multi-byte leaves, and huge magnitudes
+             must not fail the int parse and error out. *)
+          match (try Some (Z.of_string integer) with _ -> None) with
+          | Some value when Z.sign value >= 0 ->
+              Ok
+                {
+                  Transcript_repr.leaves =
+                    [ transcript_minimal_leaf_of_z value ];
+                  atoms = [ Transcript_repr.Bytes width ];
+                }
+          | _ -> Error [ label ^ " transcript integer payload malformed" ])
+      | _ -> Error [ label ^ " transcript integer payload malformed" ])
+  | Some "boolean" -> (
+      match json_path payload [ "boolean" ] with
+      | Some (`Bool value) ->
+          Ok
+            {
+              Transcript_repr.leaves = [ if value then [ 1 ] else [] ];
+              atoms = [ Transcript_repr.Bytes 1 ];
+            }
+      | _ -> Error [ label ^ " transcript boolean payload malformed" ])
+  | Some kind ->
+      Error [ label ^ " transcript boundary kind unsupported: " ^ kind ]
+
+(* Gathered-transcript JSON rendering (the form Transcript_repr.of_json
+   parses — the M2 scenario dump shape). *)
+let transcript_atom_json (atom : Transcript_repr.shape_atom) =
+  match atom with
+  | Transcript_repr.Bytes width ->
+      `Assoc
+        [
+          ("tag", `String "atom");
+          ("value", `Assoc [ ("tag", `String "bytes"); ("length", `Int width) ]);
+        ]
+
+let transcript_aligned_value_json (v : Transcript_repr.aligned_value) =
+  `Assoc
+    [
+      ( "value",
+        `List
+          (List.map
+             (fun leaf -> `List (List.map (fun b -> `Int b) leaf))
+             v.Transcript_repr.leaves) );
+      ("alignment", `List (List.map transcript_atom_json v.Transcript_repr.atoms));
+    ]
+
+let transcript_path_entry_json (entry : Transcript_repr.path_entry) =
+  match entry with
+  | Transcript_repr.Value v ->
+      `Assoc
+        [ ("tag", `String "value"); ("value", transcript_aligned_value_json v) ]
+  | Transcript_repr.Stack -> `Assoc [ ("tag", `String "stack") ]
+
+let transcript_op_json (op : Transcript_repr.op) =
+  match op with
+  | Transcript_repr.Dup n -> `Assoc [ ("dup", `Assoc [ ("n", `Int n) ]) ]
+  | Transcript_repr.Idx { cached; push_path; path } ->
+      `Assoc
+        [
+          ( "idx",
+            `Assoc
+              [
+                ("cached", `Bool cached);
+                ("pushPath", `Bool push_path);
+                ( "path",
+                  `List (List.map transcript_path_entry_json path) );
+              ] );
+        ]
+  | Transcript_repr.Push { storage; value } ->
+      `Assoc
+        [
+          ( "push",
+            `Assoc
+              [
+                ("storage", `Bool storage);
+                ( "value",
+                  `Assoc
+                    [
+                      ("tag", `String "cell");
+                      ("content", transcript_aligned_value_json value);
+                    ] );
+              ] );
+        ]
+  | Transcript_repr.Popeq { cached; result } ->
+      `Assoc
+        [
+          ( "popeq",
+            `Assoc
+              [
+                ("cached", `Bool cached);
+                ("result", transcript_aligned_value_json result);
+              ] );
+        ]
+  | Transcript_repr.Member -> `String "member"
+  | Transcript_repr.Ins { cached; n } ->
+      `Assoc [ ("ins", `Assoc [ ("cached", `Bool cached); ("n", `Int n) ]) ]
+  | Transcript_repr.Size -> `String "size"
+  | Transcript_repr.Eq -> `String "eq"
+
+let map_lookup_transcript_replay_input_for
+    ?(selected_key_hex = map_lookup_selected_key_hex) ?(claimed_integer = "10")
+    ?(cell = 0) ~contract_name ~circuit_name ~map_name abi =
+  let label = "map lookup transcript replay input " ^ circuit_name in
+  match replay_find_circuit_row label abi circuit_name with
+  | Error errors -> Error errors
+  | Ok circuit -> (
+      match replay_map_lookup_selected_key_name label circuit with
+      | Error errors -> Error errors
+      | Ok selected_key_name -> (
+          match
+            ( replay_find_section_row label "entryArguments" selected_key_name
+                circuit,
+              replay_find_section_row label "ledgerSnapshots" map_name circuit )
+          with
+          | Error errors, _ | _, Error errors -> Error errors
+          | Ok selected_key_boundary, Ok map_boundary -> (
+              match json_path map_boundary [ "mapBoundary"; "key" ] with
+              | None ->
+                  Error [ label ^ " ABI map boundary missing mapBoundary.key" ]
+              | Some map_key_boundary -> (
+                  match
+                    ( replay_value_for_abi_boundary label
+                        ~bytes_hex:selected_key_hex ~integer:"7"
+                        selected_key_boundary,
+                      replay_value_for_abi_boundary label
+                        ~bytes_hex:selected_key_hex ~integer:claimed_integer
+                        map_boundary )
+                  with
+                  | Error errors, _ | _, Error errors -> Error errors
+                  | Ok selected_key_value, Ok map_value -> (
+                      (* The claimed program rides the SAME wire data as
+                         the payload: the selected entry's key and value
+                         are extracted from the built snapshot json
+                         itself, never re-derived. *)
+                      let selected_entry_value =
+                        match map_value with
+                        | `Assoc fields -> (
+                            match List.assoc_opt "mapEntries" fields with
+                            | Some (`List (`Assoc entry :: _)) ->
+                                List.assoc_opt "value" entry
+                            | _ -> None)
+                        | _ -> None
+                      in
+                      match json_path map_boundary [ "mapBoundary"; "value" ] with
+                      | None ->
+                          Error
+                            [ label ^ " ABI map boundary missing mapBoundary.value" ]
+                      | Some map_value_boundary -> (
+                          let key_result =
+                            transcript_aligned_value_of_payload label
+                              map_key_boundary selected_key_value
+                          in
+                          let claimed_result =
+                            match selected_entry_value with
+                            | None ->
+                                Error
+                                  [
+                                    label
+                                    ^ " transcript selected entry has no value";
+                                  ]
+                            | Some value ->
+                                transcript_aligned_value_of_payload label
+                                  map_value_boundary value
+                          in
+                          match (key_result, claimed_result) with
+                          | Error errors, _ | _, Error errors -> Error errors
+                          | Ok key, Ok claimed ->
+                          let program =
+                            Transcript_repr.map_read_program ~cell ~key ~claimed
+                          in
+                          let replay_json =
+                            `Assoc
+                              ([
+                                  ("format", `String "cabol-midnight-replay-input");
+                                  ("version", `Int 1);
+                                  ("target", `String "MIDNIGHT-ZKIR-V1");
+                                  ("contract", `String contract_name);
+                                  ("backendMode", `String "official-direct-zkir");
+                                  ("circuit", `String circuit_name);
+                                  ( "entryArguments",
+                                    `List
+                                      [
+                                        `Assoc
+                                          [
+                                            ("compactName", `String selected_key_name);
+                                            ("value", selected_key_value);
+                                          ];
+                                      ] );
+                                  ( "ledgerSnapshots",
+                                    `List
+                                      [
+                                        `Assoc
+                                          [
+                                            ("compactName", `String map_name);
+                                            ("value", map_value);
+                                          ];
+                                      ] );
+                                  ("witnessReturns", `List []);
+                                  ( "transcriptOps",
+                                    `List
+                                      [
+                                        `List
+                                          (List.map transcript_op_json program);
+                                      ] );
+                                ]
+                                @ [])
+                          in
+                          Ok
+                            (Yojson.Safe.pretty_to_string replay_json ^ "\n")))))))
 
 let map_abi_contract_machine_diagnostics json payload =
   match
@@ -3224,6 +3582,137 @@ let map_proof_output_expected_source_construct = function
       Some "proofOutput.mapLedgerWrites.balances"
   | _ -> None
 
+(* Lane M3/replay: digest binding of the map-read-js artifacts — the same
+   law as ledger_map_lookup_artifact_digest_errors, scoped to the
+   map-read-js fixture artifacts. *)
+let map_read_js_artifact_digest_errors midnight_abi official_text json =
+  compare_json "artifactDigests.midnightAbi"
+    (json_sha256_status_json ~name:"map-read-js.midnight-abi.json" midnight_abi)
+    (Option.value
+       (json_path json [ "artifactDigests"; "midnightAbi" ])
+       ~default:`Null)
+  @ compare_json "artifactDigests.officialDirectMapLookupEvidence"
+      (sha256_status_json
+         ~name:"map-read-js.official-direct-map-evidence.json"
+         official_text)
+      (Option.value
+         (json_path json
+            [ "artifactDigests"; "officialDirectMapLookupEvidence" ])
+         ~default:`Null)
+
+(* Lane M3/replay: positive exact-replay leg. The claimed transcriptOps
+   program is built from the live map-read-js ABI wire data, digest-bound
+   to the caller's golden (validTranscriptReplayInputArtifact — the sha256
+   status of test/golden/midnight/map_read_js/replay.valid.json), then
+   validated through the official replay-input validation against the
+   intact ABI. A doctored claim can only pass here if builder, golden and
+   validator all agree by construction. *)
+let generated_map_read_transcript_replay json payload =
+  let persisted =
+    match list_path json [ "machineDiagnostics" ] with
+    | Some rows -> Ok rows
+    | None -> Error (missing_required_list [ "machineDiagnostics" ])
+  in
+  let exact_metadata =
+    match
+      ( string_path payload [ "abiFixture" ],
+        string_path payload [ "contractName" ],
+        string_path payload [ "circuitName" ],
+        string_path payload [ "mapName" ],
+        string_path json [ "expectedFailure"; "phase" ],
+        string_path json [ "expectedFailure"; "code" ] )
+    with
+    | ( Some "map-read-js",
+        Some contract_name,
+        Some circuit_name,
+        Some map_name,
+        Some "input-adapter",
+        Some "none" ) ->
+        Ok (contract_name, circuit_name, map_name)
+    | _ ->
+        Error
+          [
+            "map read transcript exact replay supports map-read-js input-adapter fixtures only";
+          ]
+  in
+  match (persisted, exact_metadata, map_read_js_artifacts ()) with
+  | Error err, _, _ -> (false, [ err ])
+  | _, Error errors, _ | _, _, Error errors -> (false, errors)
+  | ( Ok persisted,
+      Ok (contract_name, circuit_name, map_name),
+      Ok (midnight_abi, official_text) ) -> (
+      match
+        map_lookup_transcript_replay_input_for ~contract_name ~circuit_name
+          ~map_name midnight_abi
+      with
+      | Error errors -> (false, errors)
+      | Ok replay_input -> (
+          let digest_errors =
+            (match json_path payload [ "validTranscriptReplayInputArtifact" ] with
+             | Some golden_digest ->
+                 compare_json "payload.validTranscriptReplayInputArtifact"
+                   (sha256_status_json
+                      ~name:"map-read-transcript-replay-input" replay_input)
+                   golden_digest
+             | None ->
+                 (* Optional pin, the backend digest-binding pattern: bind
+                    the golden only when the caller supplies its digest. *)
+                 [])
+            @ map_read_js_artifact_digest_errors midnight_abi official_text
+                json
+          in
+          let machine_errors =
+            match persisted with
+            | [] -> []
+            | rows ->
+                [
+                  Printf.sprintf
+                    "map read transcript exact replay expects no machine \
+                     diagnostics for the positive case, got %d rows"
+                    (List.length rows);
+                ]
+          in
+          let adapter_errors =
+            with_temp_replay_dir (fun dir ->
+                let proof_artifacts_file =
+                  write_temp_text_file dir "contract.proof-artifacts.json" "{}\n"
+                in
+                let replay_input_path =
+                  write_temp_text_file dir
+                    "contract.midnight-map-read-transcript-input.json"
+                    replay_input
+                in
+                let validation =
+                  Backend.official_replay_input_validation_json
+                    ~requested_official:true ~output_dir:dir ~midnight_abi
+                    ~proof_artifacts_file
+                    ~replay_input_path:(Some replay_input_path)
+                in
+                if not validation.Backend.replay_input_valid then
+                  [
+                    Printf.sprintf
+                      "map read transcript exact replay unexpectedly failed: %s"
+                      (String.concat "\n"
+                         validation.Backend.replay_input_failures);
+                  ]
+                else
+                  let validation_json = validation.Backend.replay_input_json in
+                  []
+                  |> require_json_contains "map read transcript"
+                       {|"status":"replay-input-valid"|} validation_json
+                  |> require_json_contains "map read transcript"
+                       {|"transcriptOpsStatus":"validated-map-read"|}
+                       validation_json
+                  |> require_json_contains "map read transcript"
+                       {|"payloadRedacted":true|} validation_json
+                  |> require_json_contains "map read transcript"
+                       {|"section":"mapLookupEvidence"|} validation_json
+                  |> require_json_not_contains "map read transcript"
+                       map_lookup_selected_key_hex validation_json)
+          in
+          let errors = digest_errors @ machine_errors @ adapter_errors in
+          (errors = [], errors)))
+
 let generated_map_proof_output_replay json payload =
   let persisted =
     match list_path json [ "machineDiagnostics" ] with
@@ -4150,6 +4639,16 @@ let validate_generated_invalid json =
       ( false,
         add_error errors
           "payload expected value for exact map lookup fail-closed replay" )
+  | Some "map-read-transcript", Some payload ->
+      let exact_replay, exact_errors =
+        generated_map_read_transcript_replay json payload
+      in
+      let errors = errors @ exact_errors in
+      (exact_replay && errors = [], errors)
+  | Some "map-read-transcript", None ->
+      ( false,
+        add_error errors
+          "payload expected value for exact map read transcript replay" )
   | Some "map-proof-output", Some payload ->
       let exact_replay, exact_errors =
         generated_map_proof_output_replay json payload

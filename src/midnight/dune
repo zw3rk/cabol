@@ -29,6 +29,7 @@
   backend
   input_adapter
   replay_file
+  transcript_repr
   lowerer_shape_inventory
   failure_surface_inventory
   mzkp_gap_inventory

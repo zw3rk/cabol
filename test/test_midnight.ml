@@ -73774,6 +73774,665 @@ let test_midnight_zkir_binary_serializer_fails_closed _ =
         ^ Cabol_midnight.Zkir_binary_emit.error_to_string err))
 
 
+(* ------------------------------------------------------------------ *)
+(* Lane M3 (2026-10-05): transcript_repr — field_repr encoding of the  *)
+(* transcript-VM op programs (ANALYSIS §2.1/§2.2, op-tables.json, the  *)
+(* C1 read/insert ZKIR load_imm multisets, the s1/s2/s3 gathered      *)
+(* transcripts). Every constant is derived in                          *)
+(* SCRATCH/midnight-membership-re-2026-10-04/lanes/M3/encoder/REPORT.md. *)
+(* ------------------------------------------------------------------ *)
+
+module Tr = Cabol_midnight.Transcript_repr
+
+let tr_z_be bytes =
+  List.fold_left
+    (fun a b -> Z.add (Z.mul a (Z.of_int 256)) (Z.of_int b))
+    Z.zero bytes
+
+let tr_zi n = Z.of_int n
+
+let tr_field_list_printer fields =
+  "[" ^ String.concat ";" (List.map Z.to_string fields) ^ "]"
+
+let tr_field_list_equal a b =
+  List.length a = List.length b && List.for_all2 Z.equal a b
+
+let tr_assert_fields ~msg expected actual =
+  assert_equal ~cmp:tr_field_list_equal ~printer:tr_field_list_printer ~msg
+    expected actual
+
+let tr_count_field z fields =
+  List.fold_left (fun n f -> if Z.equal f z then n + 1 else n) 0 fields
+
+(* multiset containment: every element of [subset] occurs in [whole] at
+   least as often (the IR CSEs repeated constants down to one load_imm,
+   so the circuit's multiset is a sub-multiset of the encoder output) *)
+let tr_submultiset subset whole =
+  List.for_all
+    (fun z -> tr_count_field z subset <= tr_count_field z whole)
+    subset
+
+let tr_key32 : Tr.aligned_value =
+  { leaves = [ List.init 32 (fun _ -> 171) ]; atoms = [ Tr.Bytes 32 ] }
+
+let tr_claimed42 : Tr.aligned_value =
+  { leaves = [ [ 42 ] ]; atoms = [ Tr.Bytes 8 ] }
+
+let tr_bool claimed : Tr.aligned_value =
+  { leaves = [ if claimed then [ 1 ] else [] ]; atoms = [ Tr.Bytes 1 ] }
+
+(* the C1 map read program pins TWO Idx ops (field index + key in the
+   path as a disclosed Value) — an encoder emitting the scalar
+   single-Idx shape for a map read must fail this test *)
+let test_midnight_transcript_repr_map_read_program _ =
+  let program =
+    Tr.map_read_program ~cell:0 ~key:tr_key32 ~claimed:tr_claimed42
+  in
+  let fields = Tr.encode program in
+  (* key magnitude chunking: 32 bytes = 1-byte high chunk + 31-byte
+     chunk (the IR's 8-bit var0 + 248-bit var1 pair, in that order) *)
+  let key_hi = tr_zi 171
+  and key_lo = tr_z_be (List.init 31 (fun _ -> 171)) in
+  tr_assert_fields
+    ~msg:"C1 map read field_repr"
+    [
+      tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00; (* Dup; Idx field *)
+      tr_zi 0x50; tr_zi 0x20; key_hi; key_lo; (* Idx key (Bytes<32> width tag) *)
+      tr_zi 0x0c; tr_zi 0x08; tr_zi 42; (* Popeq + Bytes<8> width + claim *)
+    ]
+    fields;
+  (* BOTH Idx opcodes present — the defining map property *)
+  assert_equal ~msg:"map read emits two Idx opcodes (0x50)" 2
+    (tr_count_field (tr_zi 0x50) fields);
+  assert_equal ~msg:"map read emits the key width tag 0x20" 1
+    (tr_count_field (tr_zi 0x20) fields);
+  (* the scalar control (C0) is the single-Idx shape: exactly one 0x50
+     and NO key width tag — pinning the two programs apart *)
+  let scalar =
+    Tr.encode
+      (Tr.scalar_read_program ~cell:0
+         ~claimed:{ leaves = [ [ 7 ] ]; atoms = [ Tr.Bytes 8 ] })
+  in
+  tr_assert_fields ~msg:"C0 scalar read field_repr"
+    [ tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00; tr_zi 0x0c; tr_zi 0x08; tr_zi 7 ]
+    scalar;
+  assert_equal ~msg:"scalar read emits exactly one Idx opcode" 1
+    (tr_count_field (tr_zi 0x50) scalar);
+  assert_equal ~msg:"scalar read carries no key width tag" 0
+    (tr_count_field (tr_zi 0x20) scalar);
+  (* IR pin: the C1 read.zkir load_imm multiset {01,30,50,00,20,08,0C}
+     (the IR CSEs the second 0x50 away) is a sub-multiset of the
+     encoder output, and the opcode bytes 30/50/0C all occur *)
+  assert_bool "read.zkir load_imm multiset is a sub-multiset"
+    (tr_submultiset
+       (List.map tr_zi [ 0x01; 0x30; 0x50; 0x00; 0x20; 0x08; 0x0c ])
+       fields);
+  assert_bool "read opcode bytes 30/50/0C occur in the encoder output"
+    (tr_submultiset (List.map tr_zi [ 0x30; 0x50; 0x0c ]) fields)
+
+let test_midnight_transcript_repr_insert_and_init _ =
+  let insert =
+    Tr.encode (Tr.map_insert_program ~cell:0 ~key:tr_key32 ~value:tr_claimed42)
+  in
+  let key_hi = tr_zi 171
+  and key_lo = tr_z_be (List.init 31 (fun _ -> 171)) in
+  tr_assert_fields
+    ~msg:"C1 map insert field_repr"
+    [
+      tr_zi 0x70; tr_zi 0x01; tr_zi 0x00; (* Idx pushPath + field entry *)
+      tr_zi 0x10; tr_zi 0x20; key_hi; key_lo; (* Push key *)
+      tr_zi 0x11; tr_zi 0x08; tr_zi 42; (* Push value (storage) *)
+      tr_zi 0x91; (* Ins cached=false n=1 *)
+      tr_zi 0xa1; (* Ins cached=true n=1 *)
+    ]
+    insert;
+  (* IR pin: insert.zkir load_imm multiset {01,70,00,10,20,11,08,91,A1} *)
+  assert_bool "insert.zkir load_imm multiset is a sub-multiset"
+    (tr_submultiset
+       (List.map tr_zi [ 0x01; 0x70; 0x00; 0x10; 0x20; 0x11; 0x08; 0x91; 0xa1 ])
+       insert);
+  (* constructor map init: push fieldIdx / push empty map / ins; the
+     empty map has no atoms so its push emits the opcode alone *)
+  tr_assert_fields ~msg:"C1 initialState map-init field_repr"
+    [ tr_zi 0x10; tr_zi 0x01; tr_zi 0x00; tr_zi 0x11; tr_zi 0x91 ]
+    (Tr.encode (Tr.map_init_program ~cell:0))
+
+let test_midnight_transcript_repr_member_program _ =
+  let key_hi = tr_zi 171
+  and key_lo = tr_z_be (List.init 31 (fun _ -> 171)) in
+  (* member guard claims its boolean through a CACHED popeq (0x0d);
+     the s3 capture claims false ([[]] leaf) *)
+  let member claimed =
+    Tr.encode (Tr.member_program ~cell:0 ~key:tr_key32 ~claimed:(tr_bool claimed))
+  in
+  tr_assert_fields
+    ~msg:"C2 member (claim true) field_repr"
+    [
+      tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00;
+      tr_zi 0x10; tr_zi 0x20; key_hi; key_lo; (* key pushed as a cell *)
+      tr_zi 0x18; (* Member *)
+      tr_zi 0x0d; tr_zi 0x01; tr_zi 1; (* cached Popeq + Bytes<1> claim *)
+    ]
+    (member true);
+  tr_assert_fields
+    ~msg:"C2 member (claim false, the s3 capture) field_repr"
+    [
+      tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00;
+      tr_zi 0x10; tr_zi 0x20; key_hi; key_lo;
+      tr_zi 0x18; tr_zi 0x0d; tr_zi 0x01; tr_zi 0;
+    ]
+    (member false);
+  assert_bool "member booleans ride a cached popeq (0x0d present)"
+    (tr_count_field (tr_zi 0x0d) (member true) = 1);
+  assert_bool "member never emits an uncached popeq (0x0c)"
+    (tr_count_field (tr_zi 0x0c) (member true) = 0)
+
+let test_midnight_transcript_repr_edge_cases _ =
+  tr_assert_fields ~msg:"Dup 0 is 0x30" [ tr_zi 0x30 ] (Tr.encode_op (Tr.Dup 0));
+  tr_assert_fields ~msg:"Dup 7 is 0x37" [ tr_zi 0x37 ] (Tr.encode_op (Tr.Dup 7));
+  tr_assert_fields ~msg:"Ins cached n=1 is 0xA1"
+    [ tr_zi 0xa1 ]
+    (Tr.encode_op (Tr.Ins { cached = true; n = 1 }));
+  tr_assert_fields ~msg:"Ins uncached n=1 is 0x91"
+    [ tr_zi 0x91 ]
+    (Tr.encode_op (Tr.Ins { cached = false; n = 1 }));
+  tr_assert_fields ~msg:"Idx cached is the 0x60 arm"
+    [ tr_zi 0x60 ]
+    (Tr.encode_op
+       (Tr.Idx { cached = true; push_path = false; path = [ Tr.Stack ] }));
+  tr_assert_fields ~msg:"Idx cached+pushPath is the 0x80 arm"
+    [ tr_zi 0x80 ]
+    (Tr.encode_op
+       (Tr.Idx { cached = true; push_path = true; path = [ Tr.Stack ] }));
+  (* Stack path entries contribute nothing extra (ANALYSIS §2.2) *)
+  tr_assert_fields ~msg:"16 Stack entries reach the (len-1)=0xf cap"
+    [ tr_zi 0x5f ]
+    (Tr.encode_op
+       (Tr.Idx
+          {
+            cached = false;
+            push_path = false;
+            path = List.init 16 (fun _ -> Tr.Stack);
+          }));
+  tr_assert_fields ~msg:"Size op" [ tr_zi 0x04 ] (Tr.encode_op Tr.Size);
+  tr_assert_fields ~msg:"Eq op" [ tr_zi 0x02 ] (Tr.encode_op Tr.Eq);
+  let expect_invalid ~contains f =
+    try
+      ignore (f ());
+      assert_failure ("expected Invalid_argument containing " ^ contains)
+    with Invalid_argument m ->
+      assert_bool
+        ("Invalid_argument '" ^ m ^ "' mentions " ^ contains)
+        (let re = Str.regexp_string contains in Str.search_forward re m 0 >= 0)
+  in
+  expect_invalid ~contains:"dup n" (fun () -> Tr.encode_op (Tr.Dup 16));
+  expect_invalid ~contains:"ins n"
+    (fun () -> Tr.encode_op (Tr.Ins { cached = false; n = 16 }));
+  expect_invalid ~contains:"idx path length"
+    (fun () ->
+       Tr.encode_op
+         (Tr.Idx
+            {
+              cached = false;
+              push_path = false;
+              path = List.init 17 (fun _ -> Tr.Stack);
+            }));
+  expect_invalid ~contains:"leaves"
+    (fun () ->
+       Tr.value_fields
+         { Tr.leaves = [ [ 1 ] ]; atoms = ([] : Tr.shape_atom list) });
+  expect_invalid ~contains:"byte range"
+    (fun () ->
+       Tr.value_fields
+         { Tr.leaves = [ [ 256 ] ]; atoms = [ Tr.Bytes 2 ] });
+  expect_invalid ~contains:"does not fit"
+    (fun () ->
+       Tr.value_fields { Tr.leaves = [ [ 1 ] ]; atoms = [ Tr.Bytes 0 ] })
+
+(* gathered-transcript JSON: the s2 C1 read capture (verbatim op shapes)
+   and the s3 C2 guarded_insert capture (member guard + insert tail) *)
+let test_midnight_transcript_repr_of_json _ =
+  let key_bytes_json =
+    "[" ^ String.concat "," (List.init 32 (fun _ -> "171")) ^ "]"
+  in
+  let c1_read_json =
+    Printf.sprintf
+      {|[{"dup":{"n":0}},{"idx":{"cached":false,"pushPath":false,"path":[{"tag":"value","value":{"value":[[]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":1}}]}}]}},{"idx":{"cached":false,"pushPath":false,"path":[{"tag":"value","value":{"value":[%s],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":32}}]}}]}},{"popeq":{"cached":false,"result":{"value":[[42]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":8}}]}}}]|}
+      key_bytes_json
+  in
+  (match Tr.of_json (Yojson.Safe.from_string c1_read_json) with
+  | Ok ops ->
+      tr_assert_fields ~msg:"of_json C1 read matches the builder"
+        (Tr.encode (Tr.map_read_program ~cell:0 ~key:tr_key32 ~claimed:tr_claimed42))
+        (Tr.encode ops);
+      assert_equal ~msg:"of_json C1 read is a 4-op program" 4 (List.length ops)
+  | Error e ->
+      assert_failure ("of_json C1 read failed: " ^ e));
+  let cd_bytes_json =
+    "[" ^ String.concat "," (List.init 32 (fun _ -> "205")) ^ "]"
+  in
+  let c2_guarded_json =
+    (* byte-exact compaction of the s3 capture (transcript.json
+       guarded_insert; the two 205-byte key arrays substituted) *)
+    Printf.sprintf
+      {|[{"dup":{"n":0}},{"idx":{"cached":false,"pushPath":false,"path":[{"tag":"value","value":{"value":[[]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":1}}]}}]}},{"push":{"storage":false,"value":{"tag":"cell","content":{"value":[%s],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":32}}]}}}},"member",{"popeq":{"cached":true,"result":{"value":[[]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":1}}]}}},{"idx":{"cached":false,"pushPath":true,"path":[{"tag":"value","value":{"value":[[]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":1}}]}}]}},{"push":{"storage":false,"value":{"tag":"cell","content":{"value":[%s],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":32}}]}}}},{"push":{"storage":true,"value":{"tag":"cell","content":{"value":[[9]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":8}}]}}}},{"ins":{"cached":false,"n":1}},{"ins":{"cached":true,"n":1}}]|}
+      cd_bytes_json cd_bytes_json
+  in
+  let key205 : Tr.aligned_value =
+    { leaves = [ List.init 32 (fun _ -> 205) ]; atoms = [ Tr.Bytes 32 ] }
+  in
+  (match Tr.of_json (Yojson.Safe.from_string c2_guarded_json) with
+  | Ok ops ->
+      assert_equal ~msg:"of_json C2 guarded program has 10 ops" 10
+        (List.length ops);
+      tr_assert_fields ~msg:"of_json C2 guarded matches member + insert"
+        (Tr.encode
+           (Tr.member_program ~cell:0 ~key:key205 ~claimed:(tr_bool false)
+           @ Tr.map_insert_program ~cell:0 ~key:key205
+                 ~value:{ leaves = [ [ 9 ] ]; atoms = [ Tr.Bytes 8 ] }))
+        (Tr.encode ops)
+  | Error e ->
+      assert_failure ("of_json C2 guarded failed: " ^ e));
+  (* ckpt is explicitly rejected (upstream FieldRepr 0xff exists but is
+     not modeled by this module); other unknown ops are named in the
+     error *)
+  (match Tr.of_json (Yojson.Safe.from_string {|["ckpt"]|}) with
+  | Ok _ -> assert_failure "of_json must reject the ckpt string op"
+  | Error e ->
+      assert_bool ("ckpt rejection names ckpt: " ^ e)
+        (Str.search_forward (Str.regexp_string "ckpt") e 0 >= 0));
+  (match
+    Tr.of_json (Yojson.Safe.from_string {|[{"ckpt":{"n":0}}]|})
+  with
+  | Ok _ -> assert_failure "of_json must reject the ckpt object op"
+  | Error e ->
+      assert_bool ("ckpt object rejection names ckpt: " ^ e)
+        (Str.search_forward (Str.regexp_string "ckpt") e 0 >= 0));
+  (match Tr.of_json (Yojson.Safe.from_string {|["frobnicate"]|}) with
+  | Ok _ -> assert_failure "of_json must reject unknown string ops"
+  | Error e ->
+      assert_bool ("unknown op rejection names the op: " ^ e)
+        (Str.search_forward (Str.regexp_string "frobnicate") e 0 >= 0));
+  (match
+    Tr.of_json (Yojson.Safe.from_string {|[{"popeq":{"cached":false,"result":null}}]|})
+  with
+  | Ok _ -> assert_failure "of_json must reject an unclaimed popeq result"
+  | Error e ->
+      assert_bool ("unclaimed popeq error explains itself: " ^ e)
+        (Str.search_forward (Str.regexp_string "unclaimed") e 0 >= 0));
+  (* the accessor string ops parse to their typed arms *)
+  (match Tr.of_json (Yojson.Safe.from_string {|["size","eq"]|}) with
+  | Ok [ Tr.Size; Tr.Eq ] -> ()
+  | Ok _ -> assert_failure "size/eq parse to Size/Eq"
+  | Error e -> assert_failure ("size/eq must parse: " ^ e))
+
+(* ------------------------------------------------------------------ *)
+(* Lane M3/replay (2026-10-05): transcriptOps on the map replay path.  *)
+(* The claimed op program (read shape: dup; idx field; idx key; popeq  *)
+(* with the claimed value) is carried by the golden positive bundle    *)
+(* test/golden/midnight/map_read_js/replay.valid.json, built from the  *)
+(* SAME wire data the emitter binds, and validated — never trusted.    *)
+(* ------------------------------------------------------------------ *)
+
+let map_read_transcript_fixture () =
+  (* Parse the golden .cabol content under the builder-side fixture
+     filename and leading newline (the replay_file inline-fixture shape;
+     locations enter the ABI json, so identical content + filename +
+     first-line offset ⇒ identical ABI digest — any content drift between
+     the golden and the replay_file inline fixture fails the digest
+     binding below). *)
+  let source =
+    "\n"
+    ^ read_file
+        (project_file
+           (Filename.concat (midnight_golden_dir "map_read_js")
+              "map_read_js.cabol"))
+  in
+  let program = parse_source ~filename:"map_read_js.generated.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  (ir, Cabol_midnight.Backend.midnight_abi_json
+        ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir)
+
+let map_read_transcript_golden_path () =
+  project_file
+    (Filename.concat (midnight_golden_dir "map_read_js") "replay.valid.json")
+
+let map_read_transcript_validate ~dir ~midnight_abi path =
+  let proof_artifacts_file =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  Cabol_midnight.Backend.official_replay_input_validation_json
+    ~requested_official:true ~output_dir:dir ~midnight_abi
+    ~proof_artifacts_file ~replay_input_path:(Some path)
+
+(* positive bundle: the golden replay input validates against the live
+   map_read_js ABI, and the generated-transcript exact-replay leg binds
+   the builder output byte-for-byte to the golden (sha256 status of the
+   golden file) plus the live ABI/official-text digests *)
+let test_midnight_map_read_transcript_positive_bundle _ =
+  let ir, midnight_abi = map_read_transcript_fixture () in
+  let dir = make_temp_dir "cabol_midnight_map_read_transcript_positive" in
+  let golden_path = map_read_transcript_golden_path () in
+  (* builder leg first: the generated exact replay drives the private
+     builder through the exported validate_generated_invalid entry; the
+     digest pins the golden file bytes *)
+  let golden_text = read_file golden_path in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  let payload =
+    `Assoc
+      [
+        ("payloadKind", `String "map-read-transcript");
+        ("abiFixture", `String "map-read-js");
+        ("contractName", `String "MAP-READ-JS");
+        ("circuitName", `String "read_balance");
+        ("mapName", `String "balances");
+        ( "validTranscriptReplayInputArtifact",
+          Cabol_midnight.Replay_file.sha256_status_json
+            ~name:"map-read-transcript-replay-input" golden_text );
+      ]
+  in
+  let artifact =
+    `Assoc
+      [
+        ("format", `String "cabol-generated-invalid-profile-replay");
+        ("version", `Int 1);
+        ("requiresRandomGenerator", `Bool false);
+        ("payloadKind", `String "map-read-transcript");
+        ( "redaction",
+          `Assoc [ ("privatePayloadsRedacted", `Bool true) ];
+        );
+        ( "expectedFailure",
+          `Assoc
+            [ ("phase", `String "input-adapter"); ("code", `String "none") ] );
+        ("payload", payload);
+        ( "artifactDigests",
+          `Assoc
+            [
+              ( "replayPayload",
+                `Assoc
+                  [
+                    ("digestAlgorithm", `String "sha256");
+                    ( "contentDigest",
+                      `String
+                        (Cabol_midnight.Backend.sha256_hex
+                           (Yojson.Safe.to_string payload)) );
+                  ] );
+              ( "midnightAbi",
+                Cabol_midnight.Replay_file.json_sha256_status_json
+                  ~name:"map-read-js.midnight-abi.json" midnight_abi );
+              ( "officialDirectMapLookupEvidence",
+                Cabol_midnight.Replay_file.sha256_status_json
+                  ~name:"map-read-js.official-direct-map-evidence.json"
+                  official_text );
+            ] );
+        ("machineDiagnostics", `List []);
+        ( "diagnosticRoundtrip",
+          `Assoc [ ("observedDiagnosticCount", `Int 0) ] );
+      ]
+  in
+  let exact_replay, errors =
+    Cabol_midnight.Replay_file.validate_generated_invalid artifact
+  in
+  assert_bool
+    ("map read transcript exact replay binds golden to live artifacts: "
+    ^ String.concat "\n" errors)
+    exact_replay;
+  (* direct golden validation: the frozen positive bundle validates
+     against the live ABI *)
+  let validation =
+    map_read_transcript_validate ~dir ~midnight_abi golden_path
+  in
+  assert_bool
+    ("positive map transcript bundle validates: "
+    ^ String.concat "\n"
+        validation.Cabol_midnight.Backend.replay_input_failures)
+    validation.Cabol_midnight.Backend.replay_input_valid;
+  assert_equal ~msg:"positive map transcript bundle status"
+    "replay-input-valid"
+    validation.Cabol_midnight.Backend.replay_input_status;
+  assert_equal ~msg:"positive map transcript bundle has no failures" []
+    validation.Cabol_midnight.Backend.replay_input_failures;
+  let validation_json =
+    Yojson.Safe.to_string validation.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains "map transcript validation validates the read program"
+    {|"transcriptOpsStatus":"validated-map-read"|} validation_json;
+  assert_contains "map transcript validation redacts payload"
+    {|"payloadRedacted":true|} validation_json
+
+(* doctored claimed value: the popeq result in transcriptOps lies about
+   the ledgerSnapshots selected value — must fail with the new error
+   code (claim 43 vs payload 10) *)
+let test_midnight_map_read_transcript_doctored_claimed_value _ =
+  let _, midnight_abi = map_read_transcript_fixture () in
+  let dir = make_temp_dir "cabol_midnight_map_read_transcript_doctored" in
+  let golden = Yojson.Safe.from_string (read_file (map_read_transcript_golden_path ())) in
+  let doctor_popeq_claim json =
+    let doctored_leaf : Yojson.Safe.t = `List [ `List [ `Int 43 ] ] in
+    let rec rewrite_value (json : Yojson.Safe.t) : Yojson.Safe.t =
+      match json with
+      | `Assoc fields when List.mem_assoc "popeq" fields -> (
+          match List.assoc "popeq" fields with
+          | `Assoc popeq_fields when List.mem_assoc "result" popeq_fields -> (
+              match List.assoc "result" popeq_fields with
+              | `Assoc result_fields when List.mem_assoc "value" result_fields
+                -> (
+                  let doctored_result =
+                    `Assoc
+                      (("value", doctored_leaf)
+                       :: List.remove_assoc "value" result_fields)
+                  in
+                  let doctored_popeq =
+                    `Assoc
+                      (("result", doctored_result)
+                       :: List.remove_assoc "result" popeq_fields)
+                  in
+                  `Assoc
+                    (("popeq", doctored_popeq) :: List.remove_assoc "popeq" fields))
+              | _ -> `Assoc fields)
+          | _ -> `Assoc fields)
+      | `Assoc fields ->
+          `Assoc
+            (List.map (fun (name, value) -> (name, rewrite_value value)) fields)
+      | `List values -> `List (List.map rewrite_value values)
+      | other -> other
+    in
+    rewrite_value json
+  in
+  let doctored_path =
+    Filename.concat dir "contract.midnight-map-read-doctored-replay-input.json"
+  in
+  write_text_file doctored_path
+    (Yojson.Safe.to_string (doctor_popeq_claim golden));
+  let validation =
+    map_read_transcript_validate ~dir ~midnight_abi doctored_path
+  in
+  assert_bool "doctored transcript claim fails validation"
+    (not validation.Cabol_midnight.Backend.replay_input_valid);
+  assert_contains "doctored transcript claim records the new error code"
+    "official-proof-runner-replay-transcript-ops-claimed-value-mismatch:input-adapter:mapLookupEvidence:balances"
+    (String.concat "\n"
+       validation.Cabol_midnight.Backend.replay_input_failures);
+  let validation_json =
+    Yojson.Safe.to_string validation.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains "doctored transcript claim records claimed-value status"
+    {|"transcriptOpsStatus":"claimed-value-mismatch"|} validation_json
+
+(* M3 review F1/F2 round-trip: full-width and multi-byte claimed values
+   must compare correctly. The old paths were int_of_string (63-bit: a
+   snapshot >= 2^62 silently SKIPPED the claimed-value check) and a
+   single-byte leaf (wrong for integers >= 256). A CONSISTENT huge pair
+   (snapshot 2^64-1, claim leaf 8x255) must validate; the same magnitude
+   off by one must reject with the claimed-value code. *)
+let test_midnight_map_read_transcript_wide_values _ =
+  let _, midnight_abi = map_read_transcript_fixture () in
+  let dir = make_temp_dir "cabol_midnight_map_read_transcript_wide" in
+  let golden = Yojson.Safe.from_string (read_file (map_read_transcript_golden_path ())) in
+  let rewrite (snapshot_integer : string) (claim_leaf : int list) :
+      Yojson.Safe.t =
+    let wide_leaf : Yojson.Safe.t =
+      `List [ `List (List.map (fun b -> `Int b) claim_leaf) ]
+    in
+    let rec walk (json : Yojson.Safe.t) : Yojson.Safe.t =
+      match json with
+      | `Assoc fields when List.mem_assoc "mapEntries" fields -> (
+          match List.assoc "mapEntries" fields with
+          | `List (entry :: rest) -> (
+              match entry with
+              | `Assoc entry_fields when List.mem_assoc "value" entry_fields
+                -> (
+                  match List.assoc "value" entry_fields with
+                  | `Assoc value_fields -> (
+                      let value =
+                        `Assoc
+                          (("integer", `String snapshot_integer)
+                          :: List.remove_assoc "integer" value_fields)
+                      in
+                      let entry' =
+                        `Assoc
+                          (("value", value)
+                           :: List.remove_assoc "value" entry_fields)
+                      in
+                      `Assoc
+                        (("mapEntries", `List (entry' :: rest))
+                        :: List.remove_assoc "mapEntries" fields))
+                  | _ -> `Assoc fields)
+              | _ -> `Assoc fields)
+          | _ -> `Assoc fields)
+      | `Assoc fields when List.mem_assoc "popeq" fields -> (
+          match List.assoc "popeq" fields with
+          | `Assoc popeq_fields when List.mem_assoc "result" popeq_fields -> (
+              match List.assoc "result" popeq_fields with
+              | `Assoc result_fields when List.mem_assoc "value" result_fields
+                -> (
+                  `Assoc
+                    (("popeq",
+                      `Assoc
+                        (("result",
+                          `Assoc
+                            (("value", wide_leaf)
+                            :: List.remove_assoc "value" result_fields))
+                        :: List.remove_assoc "result" popeq_fields))
+                    :: List.remove_assoc "popeq" fields))
+              | _ -> `Assoc fields)
+          | _ -> `Assoc fields)
+      | `Assoc fields ->
+          `Assoc
+            (List.map (fun (name, value) -> (name, walk value)) fields)
+      | `List values -> `List (List.map walk values)
+      | other -> other
+    in
+    walk golden
+  in
+  let write suffix json =
+    let path = Filename.concat dir ("wide-" ^ suffix ^ ".json") in
+    write_text_file path (Yojson.Safe.to_string json);
+    path
+  in
+  let full_width = List.init 8 (fun _ -> 255) in
+  let consistent =
+    map_read_transcript_validate ~dir ~midnight_abi
+      (write "consistent" (rewrite "18446744073709551615" full_width))
+  in
+  assert_bool "consistent full-width claimed value validates"
+    consistent.Cabol_midnight.Backend.replay_input_valid;
+  let mismatched =
+    map_read_transcript_validate ~dir ~midnight_abi
+      (write "mismatched" (rewrite "18446744073709551614" full_width))
+  in
+  assert_bool "off-by-one full-width claimed value rejected"
+    (not mismatched.Cabol_midnight.Backend.replay_input_valid);
+  assert_contains "full-width mismatch records the claimed-value code"
+    "official-proof-runner-replay-transcript-ops-claimed-value-mismatch:input-adapter:mapLookupEvidence:balances"
+    (String.concat "\n"
+       mismatched.Cabol_midnight.Backend.replay_input_failures);
+  let multi_byte =
+    map_read_transcript_validate ~dir ~midnight_abi
+      (write "multibyte" (rewrite "171205" [ 2; 156; 197 ]))
+  in
+  assert_bool "multi-byte (>= 256) claimed value validates when consistent"
+    multi_byte.Cabol_midnight.Backend.replay_input_valid
+
+(* absent transcriptOps keeps today's behavior: no transcript failure
+   codes appear, and the map path stays fail-closed at proof semantics —
+   the promotion stays blocked exactly as the standing suite (:288
+   official replay validates map ledger snapshots) pins it *)
+let test_midnight_map_read_transcript_absent_fails_closed _ =
+  let _, midnight_abi = map_read_transcript_fixture () in
+  let dir = make_temp_dir "cabol_midnight_map_read_transcript_absent" in
+  let golden = Yojson.Safe.from_string (read_file (map_read_transcript_golden_path ())) in
+  let strip_transcript_ops json =
+    match json with
+    | `Assoc fields ->
+        `Assoc
+          (List.filter (fun (name, _) ->
+               not (String.equal name "transcriptOps")) fields)
+    | other -> other
+  in
+  let absent_path =
+    Filename.concat dir "contract.midnight-map-read-absent-replay-input.json"
+  in
+  write_text_file absent_path
+    (Yojson.Safe.to_string (strip_transcript_ops golden));
+  let validation =
+    map_read_transcript_validate ~dir ~midnight_abi absent_path
+  in
+  let failures =
+    validation.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_bool
+    ("absent transcriptOps introduces no transcript failure codes: "
+    ^ String.concat "\n" failures)
+    (List.for_all
+       (fun failure ->
+          not
+            (String.length failure
+             > String.length "official-proof-runner-replay-transcript-ops-"
+             && String.sub failure 0
+                  (String.length
+                     "official-proof-runner-replay-transcript-ops-")
+                  = "official-proof-runner-replay-transcript-ops-"))
+       failures);
+  let validation_json =
+    Yojson.Safe.to_string validation.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains "absent transcriptOps records absent status"
+    {|"transcriptOpsStatus":"absent"|} validation_json;
+  assert_contains
+    "absent transcriptOps keeps the map promotion fail-closed"
+    {|"readOnlyLookupEvidencePromotionStatus":"blocked-official-map-membership-proof-not-lowered"|}
+    validation_json
+
+let midnight_transcript_repr_tests =
+  [
+    "M3 transcript map read pins two idx ops (Lane M3)"
+    >:: test_midnight_transcript_repr_map_read_program;
+    "M3 transcript insert and init programs (Lane M3)"
+    >:: test_midnight_transcript_repr_insert_and_init;
+    "M3 transcript member program cached popeq (Lane M3)"
+    >:: test_midnight_transcript_repr_member_program;
+    "M3 transcript edge cases and bounds (Lane M3)"
+    >:: test_midnight_transcript_repr_edge_cases;
+    "M3 transcript of_json gathers and rejects ckpt (Lane M3)"
+    >:: test_midnight_transcript_repr_of_json;
+  ]
+
+let midnight_map_read_transcript_tests =
+  [
+    "M3/replay map read transcript positive bundle (Lane M3)"
+    >:: test_midnight_map_read_transcript_positive_bundle;
+    "M3/replay doctored transcript claim rejected (Lane M3)"
+    >:: test_midnight_map_read_transcript_doctored_claimed_value;
+    "M3/replay wide/multi-byte values round-trip (Lane M3)"
+    >:: test_midnight_map_read_transcript_wide_values;
+    "M3/replay absent transcript ops fail closed (Lane M3)"
+    >:: test_midnight_map_read_transcript_absent_fails_closed;
+  ]
+
+
 let suite =
   "Midnight backend"
   >::: [
@@ -75104,6 +75763,10 @@ let suite =
          >:: test_midnight_js_package_official_populates_proof_bundle;
          "managed route pure circuit compactc parity"
          >:: test_midnight_managed_route_pure_circuit_compactc_parity;
+         "transcript repr encoder (Lane M3)"
+         >::: midnight_transcript_repr_tests;
+         "map read transcript replay (Lane M3)"
+         >::: midnight_map_read_transcript_tests;
        ]
 
 let () = run_test_tt_main suite
