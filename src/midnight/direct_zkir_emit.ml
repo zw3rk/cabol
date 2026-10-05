@@ -4984,9 +4984,10 @@ let wire_proof_input_plan ~public circuit (wire : wire) : wire_proof_input_plan 
     | Error reason -> Wire_blocked reason
     | Ok widths -> Wire_widths (widths, None))
   else if map_shaped_type wire.typ then
-    (* MAP-OF boundaries are non-scalar proof objects. They must be
-       handled by map-lookup evidence lowering, not by scalar public-input
-       slots. *)
+    (* MAP-OF boundaries are non-scalar proof objects. They never take
+       scalar public-input slots: map reads/inserts wire through the
+       transcript op programs (Lane M2b/E3), which address the map by
+       ledger cell index. *)
     Wire_no_slots
   else if public && field_public_input_native_only circuit wire.wire_id then
     Wire_widths (native_field_identity_byte_widths, None)
@@ -5040,75 +5041,12 @@ let initialize_proof_inputs ctx circuit =
     initialize_wire ~binding_kind:"witness-callback-return-private-input"
       ~public:false output_wire_id
   in
-  let initialize_map_lookup_selected_value
-      (_instruction_id, output_wire_id, _value_type, widths) =
-    let indices = allocate_input_indices widths in
-    set_wire_memory ctx ~binding_kind:"map-lookup-selected-value-proof-input"
-      circuit output_wire_id widths indices;
-    List.iter2
-      (fun index width -> emit_constrain_bits ctx index (width * 8))
-      indices widths;
-    public_input_indices := !public_input_indices @ indices
-  in
   let initialize_data_constr_extraction
       (_instruction_id, _function_name, output_wire_id, _result_type, widths)
       =
     let indices = allocate_input_indices widths in
     set_wire_memory ctx ~binding_kind:data_constr_extraction_binding_kind
       circuit output_wire_id widths indices;
-    List.iter2
-      (fun index width -> emit_constrain_bits ctx index (width * 8))
-      indices widths
-  in
-  let initialize_map_lookup_snapshot_commitment
-      (_instruction_id, _map_wire_id, widths) =
-    let indices = allocate_input_indices widths in
-    List.iter2
-      (fun index width -> emit_constrain_bits ctx index (width * 8))
-      indices widths;
-    public_input_indices := !public_input_indices @ indices
-  in
-  let initialize_map_lookup_selected_entry_commitment
-      ( instruction_id,
-        _map_wire_id,
-        _key_wire_id,
-        _output_wire_id,
-        _key_type,
-        _value_type,
-        _key_widths,
-        _value_widths,
-        widths ) =
-    let indices = allocate_input_indices widths in
-    Hashtbl.replace ctx.map_lookup_selected_entry_commitment_indices
-      instruction_id indices;
-    List.iter2
-      (fun index width -> emit_constrain_bits ctx index (width * 8))
-      indices widths;
-    public_input_indices := !public_input_indices @ indices
-  in
-  let initialize_map_lookup_membership_proof
-      ( instruction_id,
-        _map_wire_id,
-        _key_wire_id,
-        _output_wire_id,
-        widths ) =
-    let indices = allocate_input_indices widths in
-    Hashtbl.replace ctx.map_lookup_membership_proof_indices instruction_id
-      indices;
-    List.iter2
-      (fun index width -> emit_constrain_bits ctx index (width * 8))
-      indices widths
-  in
-  let initialize_map_lookup_selected_value_membership_binding
-      ( instruction_id,
-        _map_wire_id,
-        _key_wire_id,
-        _output_wire_id,
-        widths ) =
-    let indices = allocate_input_indices widths in
-    Hashtbl.replace
-      ctx.map_lookup_selected_value_membership_binding_indices
-      instruction_id indices;
     List.iter2
       (fun index width -> emit_constrain_bits ctx index (width * 8))
       indices widths
@@ -5128,16 +5066,6 @@ let initialize_proof_inputs ctx circuit =
       (witness_callback_return_inputs circuit));
   List.iter initialize_data_constr_extraction
     (data_constr_extraction_inputs circuit);
-  List.iter initialize_map_lookup_selected_value
-    (map_lookup_selected_value_inputs circuit);
-  List.iter initialize_map_lookup_snapshot_commitment
-    (map_lookup_snapshot_commitment_inputs circuit);
-  List.iter initialize_map_lookup_selected_entry_commitment
-    (map_lookup_selected_entry_commitment_inputs circuit);
-  List.iter initialize_map_lookup_membership_proof
-    (map_lookup_membership_proof_inputs circuit);
-  List.iter initialize_map_lookup_selected_value_membership_binding
-    (map_lookup_selected_value_membership_binding_inputs circuit);
   (* Lane S: the legacy snapshot declare block is replaced by the
      transcript skeleton (prologue + epilogue) under transcript binding. *)
   if (not ctx.transcript_binding_model) && !public_input_indices <> [] then (
@@ -5282,6 +5210,14 @@ let lower_reference_instruction ctx circuit instruction =
       in
       match (source_wire_id, output_wire_id) with
       | Some source_wire_id, Some output_wire_id -> (
+          (* Lane M2b/E3: a reference to a map-shaped wire aliases the
+             ledger map for a map read/insert. Maps carry no scalar
+             memory (Wire_no_slots) — the transcript op programs address
+             the map by ledger cell index — so there is nothing to
+             copy; skipping keeps the alias wire unbound by design. *)
+          match wire_by_id_tables (dependency_tables circuit) source_wire_id with
+          | Some wire when map_shaped_type wire.typ -> ()
+          | _ -> (
           match
             ( wire_memory ctx source_wire_id,
               wire_widths ctx circuit source_wire_id )
@@ -5304,7 +5240,7 @@ let lower_reference_instruction ctx circuit instruction =
           | Error reason, _ | _, Error reason -> (
               match vector_public_input_return_blocker circuit source_wire_id with
               | Some blocker -> add_ir_source_blocker ctx blocker
-              | None -> add_ir_source_blocker_or_defer ctx reason))
+              | None -> add_ir_source_blocker_or_defer ctx reason)))
       | _ -> add_ir_source_blocker ctx "official-irsource-reference-payload-missing")
   | None -> add_ir_source_blocker ctx "official-irsource-reference-payload-missing"
 
@@ -8307,12 +8243,18 @@ let map_lookup_duplicate_key_policy =
 let map_lookup_duplicate_key_policy_status =
   "adapter-rejects-duplicate-normalized-map-keys-before-proof-runner"
 
+(* Lane M2b/E3: a map lookup that is not wired through the transcript
+   op program (undisclosed key, unsupported map/value type, or the legacy
+   non-transcript path) fails closed on this token — never silently prove
+   an unbound read. *)
+let map_lookup_transcript_unbound_blocker =
+  "official-irsource-map-lookup-transcript-unbound"
+
 let map_lookup_required_evidence =
   [
-    "map-root-or-snapshot-commitment";
-    "membership-evidence";
+    "disclosed-key";
+    "claimed-value-public-input";
     "duplicate-key-rejection";
-    "selected-value-binding";
   ]
 
 let map_lookup_wire_role_supported = function
@@ -8532,6 +8474,12 @@ let map_lookup_selected_value_membership_binding_input_bound circuit
       && String.equal candidate_output_wire_id output_wire_id)
     (map_lookup_selected_value_membership_binding_inputs circuit)
 
+(* RETIRED by Lane M2b/E3: the phantom commitment/membership assertions
+   below are no longer called from any emission path — map reads bind
+   through the transcript op program (emit_transcript_map_read_block).
+   The bodies remain ONLY because the hand-written .mli still exports
+   them; the follow-up cell should drop both the .mli declarations and
+   these bodies. They read ctx hashtables nothing fills anymore. *)
 let emit_map_lookup_selected_entry_commitment_assertion ctx
     (instruction : instruction) ~key_wire_id ~output_wire_id ~key_type
     ~value_type =
@@ -8656,6 +8604,14 @@ let emit_map_lookup_selected_value_membership_binding_assertion ctx
         "official-irsource-map-lookup-selected-value-membership-binding-hash-alignment-unsupported";
       false
 
+(* Lane M2b/E3: the map lookup lowers as a transcript-bound read. The
+   skeleton prologue binds the claimed result as a public input and
+   declares the dup/idx/idx/popeq op program (C1 read capture:
+   ANALYSIS §2.1/2.2 — the disclosed key rides the second Idx path as a
+   Value, the popeq claims the result fields). This lowering only
+   validates shape; a lookup whose output wire is not transcript-bound
+   (undisclosed key, unsupported type, legacy path) fails closed instead
+   of proving an unbound value. *)
 let lower_map_lookup_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None ->
@@ -8698,7 +8654,7 @@ let lower_map_lookup_instruction ctx circuit instruction =
             match key_type with
             | None -> [ "official-irsource-map-lookup-key-type-missing" ]
             | Some typ -> (
-                match field_byte_widths_for_type (Some typ) with
+                match field_byte_widths_for_identity_type (Some typ) with
                 | Ok _ -> []
                 | Error _ -> [ "official-irsource-map-lookup-key-type-unsupported" ])
           in
@@ -8706,79 +8662,25 @@ let lower_map_lookup_instruction ctx circuit instruction =
             match expression_type with
             | None -> [ "official-irsource-map-lookup-value-type-missing" ]
             | Some typ -> (
-                match field_byte_widths_for_type (Some typ) with
+                match field_byte_widths_for_identity_type (Some typ) with
                 | Ok _ -> []
                 | Error _ ->
                     [ "official-irsource-map-lookup-value-type-unsupported" ])
           in
-          let memory_blockers =
-            match wire_memory ctx key_wire_id with
-            | Ok _ -> []
-            | Error "official-irsource-wire-memory-unbound" ->
-                raise Ir_source_deferred
-            | Error reason -> [ reason ]
-          in
-          let output_memory_blockers =
+          (* The prologue binds the output wire (public-input result vars
+             + op program) before lowering runs; an unbound output means
+             this read is NOT transcript-wired — fail closed. *)
+          let transcript_bound =
             match wire_memory ctx output_wire_id with
-            | Ok _ -> []
-            | Error _ ->
-                [ "official-irsource-map-lookup-selected-value-proof-input-unbound" ]
+            | Ok _ -> true
+            | Error _ -> false
           in
-          let selected_entry_commitment_blockers =
-            match
-              Hashtbl.find_opt ctx.map_lookup_selected_entry_commitment_indices
-                instruction.instruction_id
-            with
-            | Some (_ :: _) -> []
-            | Some [] ->
-                [
-                  "official-irsource-map-lookup-selected-entry-commitment-proof-input-empty";
-                ]
-            | None ->
-                [
-                  "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound";
-                ]
-          in
-          let snapshot_commitment_bound =
-            map_lookup_snapshot_commitment_bound circuit
-              ~instruction_id:instruction.instruction_id ~map_wire_id
-          in
-          let membership_proof_input_bound =
-            map_lookup_membership_proof_bound circuit
-              ~instruction_id:instruction.instruction_id ~map_wire_id
-              ~key_wire_id ~output_wire_id
-          in
-          let selected_value_membership_binding_input_bound =
-            map_lookup_selected_value_membership_binding_input_bound circuit
-              ~instruction_id:instruction.instruction_id ~map_wire_id
-              ~key_wire_id ~output_wire_id
-          in
-          let presemantic_blockers =
-            unique_strings
-              (map_type_blockers @ map_wire_blockers @ key_width_blockers
-             @ output_width_blockers @ memory_blockers @ output_memory_blockers
-             @ selected_entry_commitment_blockers)
-          in
-          if presemantic_blockers = [] then
-            emit_map_lookup_selected_entry_commitment_assertion ctx instruction
-              ~key_wire_id ~output_wire_id ~key_type ~value_type:expression_type;
-          let selected_value_membership_binding_hash_asserted =
-            presemantic_blockers = [] && membership_proof_input_bound
-            && selected_value_membership_binding_input_bound
-            &&
-            match expression_type with
-            | None -> false
-            | Some _ ->
-                emit_map_lookup_selected_value_membership_binding_assertion ctx
-                  instruction ~output_wire_id ~value_type:expression_type
-          in
-          ignore selected_value_membership_binding_hash_asserted;
           List.iter (add_ir_source_blocker ctx)
             (unique_strings
-               (presemantic_blockers
-               @ (map_lookup_semantic_blockers ~snapshot_commitment_bound
-                    ~membership_proof_input_bound
-                    ~selected_value_membership_binding_input_bound))))
+               (map_type_blockers @ map_wire_blockers @ key_width_blockers
+               @ output_width_blockers
+               @ (if transcript_bound then []
+                  else [ map_lookup_transcript_unbound_blocker ]))))
 
 let map_insert_promoted_status = "promoted-map-output-insert-v1"
 
@@ -8833,10 +8735,15 @@ let map_insert_declared_types circuit instruction payload ~map_name
       ( wire_type circuit key_wire_id,
         map_insert_payload_value_type payload circuit value_wire_id )
 
+(* M2b BUG-2 (official-irsource-map-insert-value-type-unsupported):
+   DATA-valued maps lower their value boundary to "Field"
+   (compact_type_of_map_type, backend.ml), so map-insert widths go
+   through the Field identity path instead of the Bytes/Uint/Boolean
+   scalar table. *)
 let map_insert_type_width_blocker ~field = function
   | None -> [ "official-irsource-map-insert-" ^ field ^ "-type-missing" ]
   | Some typ -> (
-      match field_byte_widths_for_type (Some typ) with
+      match field_byte_widths_for_identity_type (Some typ) with
       | Ok _ -> []
       | Error _ ->
           [ "official-irsource-map-insert-" ^ field ^ "-type-unsupported" ])
@@ -8844,7 +8751,7 @@ let map_insert_type_width_blocker ~field = function
 let map_insert_type_widths ~field = function
   | None -> Error ("official-irsource-map-insert-" ^ field ^ "-type-missing")
   | Some typ -> (
-      match field_byte_widths_for_type (Some typ) with
+      match field_byte_widths_for_identity_type (Some typ) with
       | Ok widths -> Ok widths
       | Error _ ->
           Error ("official-irsource-map-insert-" ^ field ^ "-type-unsupported"))
@@ -8992,16 +8899,23 @@ let lower_map_insert_instruction ctx circuit instruction =
                 if value_widths <> value_memory_widths then
                   add_ir_source_blocker ctx
                     "official-irsource-map-insert-value-width-mismatch";
-                if key_widths = key_memory_widths then
-                  emit_map_insert_field_outputs ctx instruction ~map_name
-                    ~wire_id:key_wire_id ~typ:key_type ~field:"key"
-                    ~operation ~source_operation ~semantics ~widths:key_widths
-                    ~indices:key_indices;
-                if value_widths = value_memory_widths then
-                  emit_map_insert_field_outputs ctx instruction ~map_name
-                    ~wire_id:value_wire_id ~typ:value_type ~field:"value"
-                    ~operation ~source_operation ~semantics
-                    ~widths:value_widths ~indices:value_indices)
+                (* Lane M2b/E3: under transcript binding the insert's
+                   key/value ride the transcript push ops as public
+                   inputs and the state write-back through the ins/ins
+                   pair (C1 insert capture) — the circuit has NO
+                   structured proof outputs. The legacy adapter-grouped
+                   output story stays for non-transcript circuits. *)
+                if not ctx.transcript_binding_model then (
+                  if key_widths = key_memory_widths then
+                    emit_map_insert_field_outputs ctx instruction ~map_name
+                      ~wire_id:key_wire_id ~typ:key_type ~field:"key"
+                      ~operation ~source_operation ~semantics ~widths:key_widths
+                      ~indices:key_indices;
+                  if value_widths = value_memory_widths then
+                    emit_map_insert_field_outputs ctx instruction ~map_name
+                      ~wire_id:value_wire_id ~typ:value_type ~field:"value"
+                      ~operation ~source_operation ~semantics
+                      ~widths:value_widths ~indices:value_indices))
         | _ ->
             add_ir_source_blocker ctx
               "official-irsource-map-insert-payload-incomplete")
@@ -11275,6 +11189,58 @@ let role_json = function
   | None -> `Null
   | Some role -> `String (role_to_string role)
 
+(* Lane M2b/E3: transcript-bound map access eligibility. A map read is
+   transcript-wirable when the map wire is ledger-backed (role
+   resolution over equivalent reference wires), the key is disclosed
+   (public-input/linkage role on the key wire or an equivalent
+   reference), and the key/value types carry field widths — the gather
+   side fixes a disclosed key at query time (ANALYSIS §2.1), which is
+   what makes the key-as-Value Idx path expressible. *)
+let wire_role_is_disclosed = function
+  | Some (Public_input | Public_argument | Linkage) -> true
+  | _ -> false
+
+let map_lookup_key_wire_disclosed circuit key_wire_id =
+  List.mem key_wire_id circuit.public_input_wire_ids
+  || equivalent_reference_wire_ids circuit key_wire_id
+     |> List.exists (fun wire_id ->
+            match wire_by_id_tables (dependency_tables circuit) wire_id with
+            | Some wire -> wire_role_is_disclosed wire.role
+            | None -> false)
+
+let map_lookup_transcript_eligible circuit ~map_wire_id ~key_wire_id ~key_type
+    ~value_type =
+  (match map_lookup_wire_role_resolution circuit map_wire_id with
+  | Map_lookup_wire_role_supported _ -> true
+  | _ -> false)
+  && map_lookup_key_wire_disclosed circuit key_wire_id
+  && (match field_byte_widths_for_identity_type key_type with
+     | Ok _ -> true
+     | Error _ -> false)
+  && (match field_byte_widths_for_identity_type value_type with
+     | Ok _ -> true
+     | Error _ -> false)
+
+(* Lane M2b/E3: ledger cell of a map wire. Map references alias the
+   declared ledger map wire (which carries the storage value_name), and
+   the M2b/bugs per-generation wires carry the versioned <name>@v<N>
+   spelling — both resolve to the base storage name's cell. *)
+let storage_base_name name =
+  match String.index_opt name '@' with
+  | None -> name
+  | Some index -> String.sub name 0 index
+
+let ledger_cell_of_map_wire circuit ledger_cells map_wire_id =
+  let candidate_names =
+    (map_wire_id :: equivalent_reference_wire_ids circuit map_wire_id)
+    |> List.filter_map (fun candidate_wire_id ->
+           wire_by_id_tables (dependency_tables circuit) candidate_wire_id)
+    |> List.filter_map (fun (wire : wire) -> wire.value_name)
+  in
+  candidate_names
+  @ List.map storage_base_name candidate_names
+  |> List.find_map (fun name -> List.assoc_opt name ledger_cells)
+
 let map_lookup_static_blockers circuit instruction =
   match instruction.encoder_payload with
   | None -> [ "official-irsource-map-lookup-payload-missing" ]
@@ -11313,7 +11279,7 @@ let map_lookup_static_blockers circuit instruction =
             match key_type with
             | None -> [ "official-irsource-map-lookup-key-type-missing" ]
             | Some typ -> (
-                match field_byte_widths_for_type (Some typ) with
+                match field_byte_widths_for_identity_type (Some typ) with
                 | Ok _ -> []
                 | Error _ -> [ "official-irsource-map-lookup-key-type-unsupported" ])
           in
@@ -11321,74 +11287,37 @@ let map_lookup_static_blockers circuit instruction =
             match expression_type with
             | None -> [ "official-irsource-map-lookup-value-type-missing" ]
             | Some typ -> (
-                match field_byte_widths_for_type (Some typ) with
+                match field_byte_widths_for_identity_type (Some typ) with
                 | Ok _ -> []
                 | Error _ ->
                     [ "official-irsource-map-lookup-value-type-unsupported" ])
           in
-          let selected_value_input_blockers =
-            if
-              List.exists
-                (fun (instruction_id, selected_output_wire_id, _value_type, _widths) ->
-                  String.equal instruction_id instruction.instruction_id
-                  && String.equal selected_output_wire_id output_wire_id)
-                (map_lookup_selected_value_inputs circuit)
-            then []
-            else
-              [ "official-irsource-map-lookup-selected-value-proof-input-unbound" ]
-          in
-          let selected_entry_commitment_input_blockers =
-            if
-              List.exists
-                (fun
-                  ( instruction_id,
-                    selected_map_wire_id,
-                    selected_key_wire_id,
-                    selected_output_wire_id,
-                    _key_type,
-                    _value_type,
-                    _key_widths,
-                    _value_widths,
-                    _widths )
-                ->
-                  String.equal instruction_id instruction.instruction_id
-                  && String.equal selected_map_wire_id map_wire_id
-                  && String.equal selected_key_wire_id key_wire_id
-                  && String.equal selected_output_wire_id output_wire_id)
-                (map_lookup_selected_entry_commitment_inputs circuit)
-            then []
-            else
-              [
-                "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound";
-              ]
-          in
-          let snapshot_commitment_bound =
-            map_lookup_snapshot_commitment_bound circuit
-              ~instruction_id:instruction.instruction_id ~map_wire_id
-          in
-          let membership_proof_input_bound =
-            map_lookup_membership_proof_bound circuit
-              ~instruction_id:instruction.instruction_id ~map_wire_id
-              ~key_wire_id ~output_wire_id
-          in
-          let selected_value_membership_binding_input_bound =
-            map_lookup_selected_value_membership_binding_input_bound circuit
-              ~instruction_id:instruction.instruction_id ~map_wire_id
-              ~key_wire_id ~output_wire_id
+          (* Lane M2b/E3: transcript eligibility replaces the phantom
+             selected-value/commitment/membership input blockers. *)
+          let transcript_eligible =
+            map_lookup_transcript_eligible circuit ~map_wire_id ~key_wire_id
+              ~key_type ~value_type:expression_type
           in
           unique_strings
             (map_type_blockers @ map_wire_blockers @ key_width_blockers
-           @ output_width_blockers @ selected_value_input_blockers
-           @ selected_entry_commitment_input_blockers
-           @ (map_lookup_semantic_blockers ~snapshot_commitment_bound
-                ~membership_proof_input_bound
-                ~selected_value_membership_binding_input_bound)))
+           @ output_width_blockers
+           @ (if transcript_eligible then []
+              else [ map_lookup_transcript_unbound_blocker ])))
 
 let field_widths_json typ =
   match field_byte_widths_for_type typ with
   | Ok widths -> json_int_list widths
   | Error _ -> `Null
 
+(* Lane M2b/E3: map-lookup lowering evidence reports the REAL transcript
+   wiring state (the phantom snapshot/commitment/membership/binding
+   fields are retired). A transcript-bound read wires its disclosed key
+   and claimed result through the transcript op program
+   (dup/idx/idx/popeq — C1 read capture, ANALYSIS §2.1/2.2) with the
+   key fields declared before the claimed-result fields in preimage
+   order; emission-time failures (e.g. an undisclosed key that cannot
+   be bound) surface in the candidate validation's blockers list, not
+   here. *)
 let map_lookup_lowering_evidence_json circuit =
   circuit.instructions
   |> List.filter_map (fun (instruction : instruction) ->
@@ -11438,94 +11367,24 @@ let map_lookup_lowering_evidence_json circuit =
                | None -> None
                | Some wire_id -> wire_role circuit wire_id
              in
-             let selected_value_proof_input_bound =
-               match output_wire_id with
+             let key_disclosed =
+               match key_wire_id with
                | None -> false
-               | Some output_wire_id ->
-                   List.exists
-                     (fun
-                       ( instruction_id,
-                         selected_output_wire_id,
-                         _value_type,
-                         _widths )
-                     ->
-                     String.equal instruction_id instruction.instruction_id
-                     && String.equal selected_output_wire_id output_wire_id)
-                    (map_lookup_selected_value_inputs circuit)
+               | Some wire_id ->
+                   map_lookup_key_wire_disclosed circuit wire_id
              in
-             let snapshot_commitment_proof_input_bound =
+             let map_wire_ledger_backed =
                match map_wire_id with
                | None -> false
-               | Some map_wire_id ->
-                   map_lookup_snapshot_commitment_bound circuit
-                     ~instruction_id:instruction.instruction_id ~map_wire_id
+               | Some wire_id -> (
+                   match map_lookup_wire_role_resolution circuit wire_id with
+                   | Map_lookup_wire_role_supported _ -> true
+                   | _ -> false)
              in
-             let selected_entry_commitment_proof_input_bound =
-               match (map_wire_id, key_wire_id, output_wire_id) with
-               | Some map_wire_id, Some key_wire_id, Some output_wire_id ->
-                   List.exists
-                     (fun
-                       ( instruction_id,
-                         selected_map_wire_id,
-                         selected_key_wire_id,
-                         selected_output_wire_id,
-                         _key_type,
-                         _value_type,
-                         _key_widths,
-                         _value_widths,
-                         _widths )
-                     ->
-                       String.equal instruction_id instruction.instruction_id
-                       && String.equal selected_map_wire_id map_wire_id
-                       && String.equal selected_key_wire_id key_wire_id
-                       && String.equal selected_output_wire_id output_wire_id)
-                     (map_lookup_selected_entry_commitment_inputs circuit)
-               | _ -> false
+             let static_blockers =
+               map_lookup_static_blockers circuit instruction
              in
-             let membership_proof_input_bound =
-               match (map_wire_id, key_wire_id, output_wire_id) with
-               | Some map_wire_id, Some key_wire_id, Some output_wire_id ->
-                   map_lookup_membership_proof_input_bound circuit
-                     ~instruction_id:instruction.instruction_id ~map_wire_id
-                     ~key_wire_id ~output_wire_id
-               | _ -> false
-             in
-             let membership_proof_input_materialized =
-               snapshot_commitment_proof_input_bound
-               && selected_entry_commitment_proof_input_bound
-               && membership_proof_input_bound
-             in
-             let selected_value_membership_binding_input_bound =
-               match (map_wire_id, key_wire_id, output_wire_id) with
-               | Some map_wire_id, Some key_wire_id, Some output_wire_id ->
-                   map_lookup_selected_value_membership_binding_input_bound
-                     circuit ~instruction_id:instruction.instruction_id
-                     ~map_wire_id ~key_wire_id ~output_wire_id
-               | _ -> false
-             in
-             let selected_value_membership_binding_input_materialized =
-               selected_value_proof_input_bound
-               && selected_entry_commitment_proof_input_bound
-               && membership_proof_input_bound
-               && selected_value_membership_binding_input_bound
-             in
-             let selected_value_membership_binding_hash_alignment_supported =
-               match
-                 ( hash_alignment_json_for_type value_type,
-                   hash_alignment_json_for_type
-                     (Some map_selected_entry_commitment_type),
-                   hash_alignment_json_for_type
-                     (Some map_membership_proof_type) )
-               with
-               | Ok _, Ok _, Ok _ -> true
-               | _ -> false
-             in
-             let selected_value_membership_binding_hash_assertion_bound =
-               selected_value_membership_binding_input_materialized
-               && selected_value_membership_binding_hash_alignment_supported
-             in
-             let membership_proof_bound = false in
-             let selected_value_membership_binding_bound = false in
+             let transcript_bound = static_blockers = [] in
              Some
                (`Assoc
                  [
@@ -11535,151 +11394,20 @@ let map_lookup_lowering_evidence_json circuit =
                    ("wireOpcode", `String (opcode_to_string instruction.opcode));
                    ("loweringKind", `String "map-lookup-evidence");
                    ( "loweringStatus",
-                     `String "blocked-map-proof-semantics-not-lowered" );
-                   ("scalarMapInput", `Bool false);
-                   ("mapBoundaryIsScalarized", `Bool false);
+                     `String
+                       (if transcript_bound then "transcript-bound-map-read"
+                        else "blocked-map-read-not-transcript-bound") );
+                   ("transcriptBound", `Bool transcript_bound);
+                   ( "transcriptBindingMechanism",
+                     `String "ledger-transcript-op-program" );
+                   ( "mapReadOpProgram",
+                     `String "dup;idx(field);idx(key-as-value);popeq" );
+                   ( "mapReadPublicInputOrder",
+                     `String "key-fields-then-claimed-result-fields" );
+                   ("mapReadKeyDisclosed", `Bool key_disclosed);
+                   ("mapWireLedgerBacked", `Bool map_wire_ledger_backed);
                    ( "proofInputPolicy",
-                     `String "map-boundary-is-non-scalar-evidence" );
-                   ( "mapSnapshotCommitmentSource",
-                     `String "replay-adapter-map-snapshot-commitment" );
-                   ( "mapSnapshotCommitmentProofInputBound",
-                     `Bool snapshot_commitment_proof_input_bound );
-                   ( "mapSnapshotCommitmentProofInputBindingKind",
-                     if snapshot_commitment_proof_input_bound then
-                       `String map_snapshot_commitment_binding_kind
-                     else `Null );
-                   ( "mapSnapshotCommitmentProofInputType",
-                     if snapshot_commitment_proof_input_bound then
-                       `String map_snapshot_commitment_type
-                     else `Null );
-                   ( "mapSnapshotCommitmentProofInputFieldByteWidths",
-                     if snapshot_commitment_proof_input_bound then
-                       json_int_list map_snapshot_commitment_widths
-                     else `Null );
-                   ( "mapSnapshotCommitmentDigestAlgorithm",
-                     if snapshot_commitment_proof_input_bound then
-                       `String map_snapshot_commitment_digest_algorithm
-                     else `Null );
-                   ( "mapSnapshotCommitmentReplayMaterializationStatus",
-                     `String
-                       (if snapshot_commitment_proof_input_bound then
-                          "replay-adapter-materializes-redacted-proof-input-row-when-map-snapshot-valid"
-                        else "blocked-map-snapshot-commitment-proof-input-not-lowered")
-                   );
-                   ( "selectedEntryCommitmentSource",
-                     `String "selected-key-value-proof-inputs" );
-                   ( "selectedEntryCommitmentProofInputBound",
-                     `Bool selected_entry_commitment_proof_input_bound );
-                   ( "selectedEntryCommitmentProofInputBindingKind",
-                     if selected_entry_commitment_proof_input_bound then
-                       `String map_selected_entry_commitment_binding_kind
-                     else `Null );
-                   ( "selectedEntryCommitmentProofInputType",
-                     if selected_entry_commitment_proof_input_bound then
-                       `String map_selected_entry_commitment_type
-                     else `Null );
-                   ( "selectedEntryCommitmentProofInputFieldByteWidths",
-                     if selected_entry_commitment_proof_input_bound then
-                       json_int_list map_selected_entry_commitment_widths
-                     else `Null );
-                   ( "selectedEntryCommitmentDigestAlgorithm",
-                     if selected_entry_commitment_proof_input_bound then
-                       `String map_selected_entry_commitment_digest_algorithm
-                     else `Null );
-                   ( "selectedEntryCommitmentHashBindingStatus",
-                     `String
-                       (if selected_entry_commitment_proof_input_bound then
-                          "selected-key-value-hash-asserted-against-selected-entry-commitment"
-                        else
-                          "blocked-selected-entry-commitment-proof-input-not-lowered")
-                   );
-                   ( "selectedEntryCommitmentAssertionBound",
-                     `Bool selected_entry_commitment_proof_input_bound );
-                   ( "selectedEntryCommitmentAssertionOpcode",
-                     if selected_entry_commitment_proof_input_bound then
-                       `String "assert"
-                     else `Null );
-                   ( "selectedEntryCommitmentAssertionFailureCode",
-                     if selected_entry_commitment_proof_input_bound then
-                       `String
-                         "official-irsource-map-lookup-selected-entry-commitment-assertion-failed"
-                     else `Null );
-                   ( "selectedEntryCommitmentAssertionInputPolicy",
-                     if selected_entry_commitment_proof_input_bound then
-                       `String
-                         "persistent-hash-selected-key-value-compared-to-selected-entry-commitment"
-                     else `Null );
-                   ( "selectedEntryCommitmentReplayMaterializationStatus",
-                     `String
-                       (if selected_entry_commitment_proof_input_bound then
-                          "replay-adapter-materializes-redacted-proof-input-row-when-membership-matches"
-                        else
-                          "blocked-selected-entry-commitment-proof-input-not-lowered")
-                   );
-                   ( "mapRootProofInputBound",
-                     `Bool snapshot_commitment_proof_input_bound );
-                   ( "mapRootProofInputBindingKind",
-                     if snapshot_commitment_proof_input_bound then
-                       `String map_snapshot_commitment_binding_kind
-                     else `Null );
-                   ( "mapRootProofInputType",
-                     if snapshot_commitment_proof_input_bound then
-                       `String map_snapshot_commitment_type
-                     else `Null );
-                   ( "mapRootProofInputFieldByteWidths",
-                     if snapshot_commitment_proof_input_bound then
-                       json_int_list map_snapshot_commitment_widths
-                     else `Null );
-                   ( "mapRootDigestAlgorithm",
-                     if snapshot_commitment_proof_input_bound then
-                       `String map_snapshot_commitment_digest_algorithm
-                     else `Null );
-                   ( "mapRootBindingStatus",
-                     `String
-                       (if snapshot_commitment_proof_input_bound then
-                          "snapshot-root-proof-input-bound"
-                        else "blocked-map-root-proof-input-not-lowered") );
-                   ( "membershipProofInputBound",
-                     `Bool membership_proof_input_bound );
-                   ( "membershipProofWitnessInputMaterialized",
-                     `Bool membership_proof_input_materialized );
-                   ("membershipProofBound", `Bool membership_proof_bound);
-                   ( "membershipProofBindingKind",
-                     `String map_membership_proof_binding_kind );
-                   ( "membershipProofRootBindingKind",
-                     `String map_snapshot_commitment_binding_kind );
-                   ( "membershipProofSelectedEntryBindingKind",
-                     `String map_selected_entry_commitment_binding_kind );
-                   ( "membershipProofInputType",
-                     if membership_proof_input_materialized then
-                       `String map_membership_proof_type
-                     else `Null );
-                   ( "membershipProofInputFieldByteWidths",
-                     if membership_proof_input_materialized then
-                       json_int_list map_membership_proof_widths
-                     else `Null );
-                   ( "membershipProofContractMaterializationStatus",
-                     `String map_membership_proof_contract_status );
-                   ( "membershipProofReplayMaterializationStatus",
-                     `String
-                       (if membership_proof_input_materialized then
-                          "replay-adapter-materializes-redacted-proof-witness-row-when-map-membership-matches"
-                        else
-                          "blocked-map-membership-proof-witness-not-lowered")
-                   );
-                   ( "membershipProofSemanticBindingStatus",
-                     `String map_membership_proof_semantic_status );
-                   ( "membershipProofStatus",
-                     `String
-                       (if membership_proof_input_materialized then
-                          map_membership_proof_status
-                        else map_membership_proof_contract_status) );
-                   ( "membershipProofFailureCode",
-                     if membership_proof_input_materialized then
-                       `String map_membership_proof_semantic_blocker
-                     else
-                       `String
-                         "official-irsource-map-lookup-membership-proof-missing" );
+                     `String "transcript-op-public-inputs" );
                    ("mapInputWireId", opt_string_json map_wire_id);
                    ("mapWireRole", role_json map_role);
                    ("mapType", opt_string_json map_type);
@@ -11693,146 +11421,19 @@ let map_lookup_lowering_evidence_json circuit =
                    ("outputWireRole", role_json output_role);
                    ("valueType", opt_string_json value_type);
                    ("valueFieldByteWidths", field_widths_json value_type);
-                   ( "selectedValueProofInputBound",
-                     `Bool selected_value_proof_input_bound );
-                   ( "selectedValueProofInputBindingKind",
-                     if selected_value_proof_input_bound then
-                       `String "map-lookup-selected-value-proof-input"
-                     else `Null );
-                   ( "selectedValueMembershipBindingKind",
-                     `String map_selected_value_membership_binding_kind );
-                   ( "selectedValueMembershipBindingInputBound",
-                     `Bool selected_value_membership_binding_input_bound );
-                   ( "selectedValueMembershipBindingWitnessInputMaterialized",
-                     `Bool
-                       selected_value_membership_binding_input_materialized );
-                   ( "selectedValueMembershipBindingBound",
-                     `Bool selected_value_membership_binding_bound );
-                   ( "selectedValueMembershipBindingInputType",
-                     if
-                       selected_value_membership_binding_input_materialized
-                     then
-                       `String map_selected_value_membership_binding_type
-                     else `Null );
-                   ( "selectedValueMembershipBindingInputFieldByteWidths",
-                     if
-                       selected_value_membership_binding_input_materialized
-                     then
-                       json_int_list
-                         map_selected_value_membership_binding_widths
-                     else `Null );
-                   ( "selectedValueMembershipBindingContractMaterializationStatus",
-                     `String
-                       map_selected_value_membership_binding_contract_status );
-                   ( "selectedValueMembershipBindingReplayMaterializationStatus",
-                     `String
-                       (if
-                          selected_value_membership_binding_input_materialized
-                        then
-                          "replay-adapter-materializes-redacted-selected-value-membership-binding-witness-row-when-map-membership-matches"
-                        else
-                          "blocked-map-selected-value-membership-binding-witness-not-lowered")
-                   );
-                   ( "selectedValueMembershipBindingSemanticBindingStatus",
-                     `String
-                       map_selected_value_membership_binding_semantic_status
-                   );
-                   ( "selectedValueMembershipBindingDependsOn",
-                     string_list_json
-                       [
-                         "map-root-or-snapshot-commitment";
-                         "selected-entry-commitment";
-                         "membership-proof";
-                       ] );
-                   ( "selectedValueMembershipBindingHashAssertionBound",
-                     `Bool
-                       selected_value_membership_binding_hash_assertion_bound
-                   );
-                   ( "selectedValueMembershipBindingHashAssertionOpcode",
-                     if
-                       selected_value_membership_binding_hash_assertion_bound
-                     then `String "assert"
-                     else `Null );
-                   ( "selectedValueMembershipBindingHashAlgorithm",
-                     if
-                       selected_value_membership_binding_hash_assertion_bound
-                     then
-                       `String
-                         map_selected_value_membership_binding_hash_algorithm
-                     else `Null );
-                   ( "selectedValueMembershipBindingHashBindingStatus",
-                     `String
-                       (if
-                          selected_value_membership_binding_hash_assertion_bound
-                        then
-                          map_selected_value_membership_binding_hash_status
-                        else
-                          "blocked-selected-value-membership-binding-hash-assertion-not-lowered")
-                   );
-                   ( "selectedValueMembershipBindingHashAlignmentStatus",
-                     `String
-                       (if
-                          selected_value_membership_binding_hash_alignment_supported
-                        then
-                          "selected-value-entry-membership-hash-alignment-supported"
-                        else
-                          "blocked-selected-value-membership-binding-hash-alignment-unsupported")
-                   );
-                   ( "selectedValueMembershipBindingHashDependsOn",
-                     string_list_json
-                       [
-                         "selected-value-proof-input";
-                         "selected-entry-commitment";
-                         "membership-proof";
-                       ] );
-                   ( "selectedValueMembershipBindingAssertionFailureCode",
-                     if
-                       selected_value_membership_binding_hash_assertion_bound
-                     then
-                       `String
-                         map_selected_value_membership_binding_assertion_failure_code
-                     else `Null );
-                   ( "selectedValueMembershipBindingStatus",
-                     `String
-                       (if
-                          selected_value_membership_binding_input_materialized
-                        then map_selected_value_membership_binding_status
-                        else
-                          map_selected_value_membership_binding_contract_status)
-                   );
-                   ( "selectedValueMembershipBindingFailureCode",
-                     if
-                       selected_value_membership_binding_input_materialized
-                     then
-                       `String
-                         map_selected_value_membership_binding_semantic_blocker
-                     else
-                       `String
-                         "official-irsource-map-lookup-selected-value-membership-binding-missing"
-                   );
                    ("duplicateKeyPolicyBound", `Bool true);
                    ( "duplicateKeyPolicy",
                      `String map_lookup_duplicate_key_policy );
-                   ( "duplicateKeyPolicyPhase",
-                     `String "input-adapter" );
+                   ("duplicateKeyPolicyPhase", `String "input-adapter");
                    ( "duplicateKeyPolicyStatus",
                      `String map_lookup_duplicate_key_policy_status );
                    ( "duplicateKeyPolicyFailureCode",
                      `String "official-proof-runner-replay-duplicate-map-key" );
                    ( "adapterBoundEvidence",
-                     string_list_json
-                       (if membership_proof_input_materialized then
-                          [
-                            "duplicate-key-rejection";
-                            "membership-evidence";
-                            "selected-value-membership-binding-boundary";
-                          ]
-                        else [ "duplicate-key-rejection" ]) );
+                     string_list_json [ "duplicate-key-rejection" ] );
                    ( "requiredEvidence",
                      string_list_json map_lookup_required_evidence );
-                   ( "candidateBlockers",
-                     string_list_json
-                       (map_lookup_static_blockers circuit instruction) );
+                   ("candidateBlockers", string_list_json static_blockers);
                  ])
          | _ -> None)
 
@@ -12126,6 +11727,19 @@ type transcript_query =
       cell : int;
       typ : string option;
     }
+  (* Lane M2b/E3: map read from a map-lookup expression row. [cell] is
+     the ledger cell of the (reference-aliased, possibly versioned) map
+     wire; the disclosed key rides the second Idx path as a Value and
+     the claimed result binds as public-input result vars. *)
+  | Q_map_read of {
+      ref_instruction : instruction;
+      map_wire_id : string;
+      key_wire_id : string;
+      key_type : string option;
+      output_wire_id : string;
+      value_type : string option;
+      cell : int;
+    }
   | Q_write of {
       assign_instruction : instruction;
       ledger_wire_id : string;
@@ -12138,6 +11752,18 @@ type transcript_query =
          binding at epilogue time); [None] is a plain sequential write
          (value vars recorded at assign-lowering time). *)
       selected_branch : instruction option;
+    }
+  (* Lane M2b/E3: map insert from a map-insert op row. Key/value fields
+     are declared as public inputs through the transcript push ops and
+     the state write-back rides the ins/ins pair (C1 insert capture). *)
+  | Q_map_insert of {
+      insert_instruction : instruction;
+      map_wire_id : string;
+      key_wire_id : string;
+      value_wire_id : string;
+      key_type : string option;
+      value_type : string option;
+      cell : int;
     }
   | Q_witness of {
       host_instruction : instruction;
@@ -12303,7 +11929,12 @@ let collect_transcript_queries circuit ledger_cells =
         match (source_wire_id, output_wire_id) with
         | Some source_wire_id, Some output_wire_id -> (
             match wire_by_id_tables (dependency_tables circuit) source_wire_id with
-            | Some wire when wire.role = Some Ledger -> (
+            (* Lane M2b/E3: map-shaped ledger wires are NOT scalar reads;
+               they feed map-lookup/map-insert rows, which pull their own
+               transcript queries (map_lookup_pull / map_insert_pull). *)
+            | Some wire
+              when wire.role = Some Ledger && not (map_shaped_type wire.typ)
+              -> (
                 match ledger_cell_of_wire circuit ledger_cells source_wire_id with
                 | Some cell ->
                     Some
@@ -12365,6 +11996,95 @@ let collect_transcript_queries circuit ledger_cells =
                  })
         | _ -> None)
   in
+  (* Lane M2b/E3: map-read query from a map-lookup expression row. The
+     map wire must be ledger-backed (role resolution over equivalent
+     reference wires) and resolve to a ledger cell; key/value widths and
+     key disclosure are enforced at emission (prologue) and lowering. *)
+  let map_lookup_pull instruction =
+    match (instruction.opcode, instruction.encoder_payload) with
+    | Expr_map_lookup, Some payload -> (
+        match
+          ( json_string_value "mapInputWireId" payload,
+            json_string_value "keyInputWireId" payload,
+            json_string_value "outputExpressionWireId" payload )
+        with
+        | Some map_wire_id, Some key_wire_id, Some output_wire_id -> (
+            match map_lookup_wire_role_resolution circuit map_wire_id with
+            | Map_lookup_wire_role_supported _ -> (
+                match
+                  ledger_cell_of_map_wire circuit ledger_cells map_wire_id
+                with
+                | None ->
+                    incr unresolved_cells;
+                    None
+                | Some cell ->
+                    Some
+                      (Q_map_read
+                         {
+                           ref_instruction = instruction;
+                           map_wire_id;
+                           key_wire_id;
+                           key_type =
+                             payload_type_or_wire_type payload "keyType"
+                               circuit key_wire_id;
+                           output_wire_id;
+                           value_type =
+                             payload_type_or_wire_type payload "expressionType"
+                               circuit output_wire_id;
+                           cell;
+                         }))
+            | _ -> None)
+        | _ -> None)
+    | _ -> None
+  in
+  (* Lane M2b/E3: map-insert query from a map-insert op row. Requires a
+     disclosed insert (the gather side must fix key and value at query
+     time) and a ledger-write-backed map wire; undisclosed or
+     read-modify-write shapes keep their legacy fail-closed blockers in
+     map_insert_supported_shape_blockers. *)
+  let map_insert_pull instruction =
+    match (instruction.opcode, instruction.encoder_payload) with
+    | Wire_map_insert, Some payload -> (
+        match
+          ( json_string_value "mapName" payload,
+            json_bool_value "disclosure" payload )
+        with
+        | Some map_name, Some true -> (
+            match
+              ( json_string_value "keyExpressionInputWireId" payload,
+                json_string_value "valueExpressionInputWireId" payload,
+                map_insert_map_wire_id circuit instruction map_name )
+            with
+            | ( Some key_wire_id,
+                Some value_wire_id,
+                Some map_wire_id )
+              when map_insert_map_wire_ledger_write circuit map_wire_id -> (
+                match
+                  ledger_cell_of_map_wire circuit ledger_cells map_wire_id
+                with
+                | None ->
+                    incr unresolved_cells;
+                    None
+                | Some cell ->
+                    let key_type, value_type =
+                      map_insert_declared_types circuit instruction payload
+                        ~map_name ~key_wire_id ~value_wire_id
+                    in
+                    Some
+                      (Q_map_insert
+                         {
+                           insert_instruction = instruction;
+                           map_wire_id;
+                           key_wire_id;
+                           value_wire_id;
+                           key_type;
+                           value_type;
+                           cell;
+                         }))
+            | _ -> None)
+        | _ -> None)
+    | _ -> None
+  in
   let order_ok = ref true in
   let shared_ok = ref true in
   let seen_write = ref false in
@@ -12378,7 +12098,6 @@ let collect_transcript_queries circuit ledger_cells =
         let pulled_in_closure = Hashtbl.create 8 in
         let pull_reference ref_instruction =
           match reference_pull ref_instruction with
-          | None -> ()
           | Some query ->
               if !seen_write then order_ok := false;
               if Hashtbl.mem pulled_in_closure ref_instruction.instruction_id
@@ -12387,6 +12106,23 @@ let collect_transcript_queries circuit ledger_cells =
                 Hashtbl.replace pulled_in_closure ref_instruction.instruction_id
                   ();
                 pull query)
+          | None -> (
+              (* Lane M2b/E3: map lookups ride the same closure walk as
+                 scalar reads. Read programs emit in the prologue and
+                 write programs in the epilogue, so map reads obey the
+                 same reads-before-writes discipline (a read pulled after
+                 any write would emit misordered vs gather op order). *)
+              match map_lookup_pull ref_instruction with
+              | None -> ()
+              | Some query ->
+                  if !seen_write then order_ok := false;
+                  if
+                    Hashtbl.mem pulled_in_closure ref_instruction.instruction_id
+                  then shared_ok := false
+                  else (
+                    Hashtbl.replace pulled_in_closure
+                      ref_instruction.instruction_id ();
+                    pull query))
         in
         List.iter pull_reference (closure_of instruction.input_wire_ids);
         (match instruction.opcode with
@@ -12448,7 +12184,16 @@ let collect_transcript_queries circuit ledger_cells =
                                  typ = wire_type_opt circuit target;
                                  selected_branch = Some instruction;
                                })))
-                  targets)
+                          targets)
+        | Wire_map_insert -> (
+            (* Lane M2b/E3: map inserts are transcript writes — the
+               push/push/ins/ins program emits in the epilogue, so they
+               set the same seen_write order flag as scalar writes. *)
+            match map_insert_pull instruction with
+            | None -> ()
+            | Some query ->
+                seen_write := true;
+                pull query)
         | _ -> ())))
     circuit.instructions;
   ( List.rev !queries,
@@ -12539,6 +12284,81 @@ let emit_transcript_write_block ctx ~guard ~cell ~byte_length value_vars =
     (one_d :: one_e :: len_var :: value_vars);
   emit_transcript_op ctx ~guard ~opcode:0x91 []
 
+(* Lane M2b/E3: dup/idx/idx/popeq program for one map read (C1 read
+   capture, ANALYSIS §2.1/2.2). The KEY enters the second Idx path as a
+   Value (a disclosed key is fixed at gather time), so its field vars
+   ride that op's value vars; the popeq claims the result fields. Field
+   encodings per onchain-vm ops.rs [Op::field_repr]:
+   dup -> [0x30]; idx(path=[Value(v)]) -> [0x50, 1, byteLen(v),
+   fields(v)...]; popeq(u8 result) -> [0x0c, 1, byteLen(result),
+   result...]. Public inputs enter the preimage in op order: key fields
+   (second idx) then claimed-result fields (popeq). *)
+let emit_transcript_map_read_block ctx ~guard ~cell ~key_byte_length
+    ~value_byte_length key_vars result_vars =
+  emit_transcript_op ctx ~guard ~opcode:0x30 [];
+  let cell_var = emit_transcript_imm ctx (hex_of_small_int cell) in
+  let one_a = emit_transcript_imm ctx "01" in
+  let one_b = emit_transcript_imm ctx "01" in
+  emit_transcript_op ctx ~guard ~opcode:0x50 [ one_a; one_b; cell_var ];
+  let one_c = emit_transcript_imm ctx "01" in
+  let key_len_var =
+    emit_transcript_imm ctx (hex_of_small_int key_byte_length)
+  in
+  emit_transcript_op ctx ~guard ~opcode:0x50 (one_c :: key_len_var :: key_vars);
+  let one_d = emit_transcript_imm ctx "01" in
+  let value_len_var =
+    emit_transcript_imm ctx (hex_of_small_int value_byte_length)
+  in
+  emit_transcript_op ctx ~guard ~opcode:0x0C
+    (one_d :: value_len_var :: result_vars)
+
+(* Lane M2b/E3: idx(pushPath)/push/push/ins/ins program for one map
+   insert (C1 insert capture, ANALYSIS §2.1): idx{pushPath} -> [0x70, 1,
+   1, cell]; push{storage:false} (key) -> [0x10, 1, 1, byteLen(key),
+   key fields...]; push{storage:true} (value) -> [0x11, 1, 1,
+   byteLen(value), value fields...]; ins -> [0x91]; ins{cached} ->
+   [0xa1]. Key and value fields are declared as public inputs. *)
+let emit_transcript_map_insert_block ctx ~guard ~cell ~key_byte_length
+    ~value_byte_length key_vars value_vars =
+  let cell_var = emit_transcript_imm ctx (hex_of_small_int cell) in
+  let one_a = emit_transcript_imm ctx "01" in
+  let one_b = emit_transcript_imm ctx "01" in
+  emit_transcript_op ctx ~guard ~opcode:0x70 [ one_a; one_b; cell_var ];
+  let one_c = emit_transcript_imm ctx "01" in
+  let one_d = emit_transcript_imm ctx "01" in
+  let key_len_var =
+    emit_transcript_imm ctx (hex_of_small_int key_byte_length)
+  in
+  emit_transcript_op ctx ~guard ~opcode:0x10
+    (one_c :: one_d :: key_len_var :: key_vars);
+  let one_e = emit_transcript_imm ctx "01" in
+  let one_f = emit_transcript_imm ctx "01" in
+  let value_len_var =
+    emit_transcript_imm ctx (hex_of_small_int value_byte_length)
+  in
+  emit_transcript_op ctx ~guard ~opcode:0x11
+    (one_e :: one_f :: value_len_var :: value_vars);
+  emit_transcript_op ctx ~guard ~opcode:0x91 [];
+  emit_transcript_op ctx ~guard ~opcode:0xA1 []
+
+(* Lane M2b/E3: memory backing for a transcript value wire. A disclosed
+   map key aliases the public-input wire through Expr_reference rows;
+   at prologue time the alias itself is not yet lowered, so fall back
+   to an equivalent reference wire's binding (the input leg). *)
+let transcript_bound_memory ctx circuit wire_id =
+  match wire_memory ctx wire_id with
+  | Ok indices -> Ok indices
+  | Error _ -> (
+      match
+        equivalent_reference_wire_ids circuit wire_id
+        |> List.find_map (fun candidate ->
+               match wire_memory ctx candidate with
+               | Ok indices -> Some indices
+               | Error _ -> None)
+      with
+      | Some indices -> Ok indices
+      | None -> Error "official-irsource-map-transcript-value-unbound")
+
 (* Lane S: skeleton prologue — bind ledger reads via PublicInput ops and
    witness returns via PrivateInput ops (in query order), constrain them,
    and declare every read program. Write programs wait for the epilogue
@@ -12573,6 +12393,35 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
               emit_transcript_read_block ctx ~guard ~cell
                 ~byte_length:(transcript_alignment_length widths)
                 result_vars)
+      | Q_map_read
+          { key_wire_id; key_type; output_wire_id; value_type; cell; _ } -> (
+          match
+            (widths_or_blocker key_wire_id key_type,
+             widths_or_blocker output_wire_id value_type)
+          with
+          | Some key_widths, Some value_widths -> (
+              match transcript_bound_memory ctx circuit key_wire_id with
+              | Error reason -> add_ir_source_blocker ctx reason
+              | Ok key_vars
+                when List.length key_vars
+                     <> transcript_field_count key_widths ->
+                  add_ir_source_blocker ctx
+                    "official-irsource-map-read-key-width-mismatch"
+              | Ok key_vars ->
+                  let result_vars =
+                    List.map
+                      (fun _ -> emit_public_input ctx None)
+                      value_widths
+                  in
+                  constrain_all result_vars value_widths;
+                  set_wire_memory ctx ~binding_kind:"ledger-read-public-input"
+                    circuit output_wire_id value_widths result_vars;
+                  emit_transcript_map_read_block ctx ~guard ~cell
+                    ~key_byte_length:(transcript_alignment_length key_widths)
+                    ~value_byte_length:
+                      (transcript_alignment_length value_widths)
+                    key_vars result_vars)
+          | _ -> ())
       | Q_witness { wire_id; typ; _ } -> (
           match widths_or_blocker wire_id typ with
           | None -> ()
@@ -12586,7 +12435,7 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
               set_wire_memory ctx
                 ~binding_kind:"witness-callback-return-private-input" circuit
                 wire_id widths result_vars)
-      | Q_write _ -> ())
+      | Q_write _ | Q_map_insert _ -> ())
     queries;
   guard
 
@@ -12595,6 +12444,13 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
    wires are bound; declares follow walk order regardless of lowering
    order. *)
 let emit_transcript_skeleton_epilogue ctx circuit guard queries =
+  let widths_or_insert_blocker wire_id typ =
+    match transcript_query_widths_for_wire circuit wire_id typ with
+    | Error reason ->
+        add_ir_source_blocker ctx reason;
+        None
+    | Ok widths -> Some widths
+  in
   List.iter
     (function
       | Q_write
@@ -12639,17 +12495,52 @@ let emit_transcript_skeleton_epilogue ctx circuit guard queries =
                   emit_transcript_write_block ctx ~guard ~cell
                     ~byte_length:(transcript_alignment_length widths)
                     value_vars))
+      | Q_map_insert
+          {
+            key_wire_id;
+            value_wire_id;
+            key_type;
+            value_type;
+            cell;
+            _;
+          } -> (
+          match
+            (widths_or_insert_blocker key_wire_id key_type,
+             widths_or_insert_blocker value_wire_id value_type)
+          with
+          | Some key_widths, Some value_widths -> (
+              match
+                ( transcript_bound_memory ctx circuit key_wire_id,
+                  transcript_bound_memory ctx circuit value_wire_id )
+              with
+              | Error reason, _ | _, Error reason ->
+                  add_ir_source_blocker ctx reason
+              | Ok key_vars, Ok value_vars ->
+                  if
+                    List.length key_vars
+                    <> transcript_field_count key_widths
+                  then
+                    add_ir_source_blocker ctx
+                      "official-irsource-map-insert-key-width-mismatch";
+                  if
+                    List.length value_vars
+                    <> transcript_field_count value_widths
+                  then
+                    add_ir_source_blocker ctx
+                      "official-irsource-map-insert-value-width-mismatch";
+                  if
+                    List.length key_vars = transcript_field_count key_widths
+                    && List.length value_vars
+                       = transcript_field_count value_widths
+                  then
+                    emit_transcript_map_insert_block ctx ~guard ~cell
+                      ~key_byte_length:(transcript_alignment_length key_widths)
+                      ~value_byte_length:
+                        (transcript_alignment_length value_widths)
+                      key_vars value_vars)
+          | _ -> ())
       | _ -> ())
     queries
-
-(* Lane S: map inserts lower through the legacy adapter-grouped output
-   story, which the transcript walk does not model; any circuit containing
-   one stays on legacy (a mixed transcript/map output leg would be
-   incoherent). *)
-let map_insert_present circuit =
-  List.exists
-    (fun (instruction : instruction) -> instruction.opcode = Wire_map_insert)
-    circuit.instructions
 
 (* Lane S: index-access over a transcript-bound value (ledger read or
    witness return) consumes the per-byte split binding, which only the
@@ -12689,7 +12580,11 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
   let name = circuit_name circuit in
   (* Lane S: transcript-binding model trigger. Ledger/witness circuits
      bind per proof-server 8.0.3 rules; pure circuits and exotic-input
-     (data_constr/map) circuits keep legacy behavior bit-identically. *)
+     (data_constr) circuits keep legacy behavior bit-identically.
+     Lane M2b/E3: map circuits are NO LONGER forced legacy — map reads
+     and disclosed map inserts bind through their own transcript query
+     programs, and a map shape that cannot be transcript-bound fails
+     closed in lowering instead of silently staying legacy. *)
   let ( transcript_queries,
         queries_order_ok,
         queries_shared_ok,
@@ -12703,13 +12598,7 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
   let uses_witness_inputs = witness_callback_return_inputs circuit <> [] in
   let uses_exotic_inputs =
     data_constr_extraction_inputs circuit <> []
-    || map_lookup_selected_value_inputs circuit <> []
-    || map_lookup_snapshot_commitment_inputs circuit <> []
-    || map_lookup_selected_entry_commitment_inputs circuit <> []
-    || map_lookup_membership_proof_inputs circuit <> []
-    || map_lookup_selected_value_membership_binding_inputs circuit <> []
     || index_access_over_transcript_bound_value circuit
-    || map_insert_present circuit
   in
   let transcript_binding =
     (uses_ledger_wires || uses_witness_inputs) && not uses_exotic_inputs
@@ -12731,7 +12620,9 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
             let instruction =
               match query with
               | Q_read { ref_instruction; _ } -> ref_instruction
+              | Q_map_read { ref_instruction; _ } -> ref_instruction
               | Q_write { assign_instruction; _ } -> assign_instruction
+              | Q_map_insert { insert_instruction; _ } -> insert_instruction
               | Q_witness { host_instruction; _ } -> host_instruction
             in
             instruction_is_branch_arm circuit instruction)
@@ -12781,48 +12672,16 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
     in
     (* Lane S: under transcript binding, num_inputs covers the input leg
        only (preimage.inputs); ledger/witness values arrive via transcript
-       vectors. Legacy concatenation is preserved bit-identically below. *)
+       vectors. Legacy concatenation is preserved bit-identically below.
+       Lane M2b/E3: the phantom map-lookup exotic legs are gone — map
+       reads/inserts that bind arrive via transcript vectors, and the
+       legacy fallback fails closed in lowering instead of padding
+       num_inputs with phantom widths. *)
     let exotic_widths =
       (data_constr_extraction_inputs circuit
         |> List.map
              (fun (_instruction_id, _function_name, _wire_id, _result_type, widths) ->
                widths))
-      @ (map_lookup_selected_value_inputs circuit
-        |> List.map (fun (_instruction_id, _wire_id, _value_type, widths) ->
-               widths))
-      @ (map_lookup_snapshot_commitment_inputs circuit
-        |> List.map (fun (_instruction_id, _wire_id, widths) -> widths))
-      @ (map_lookup_selected_entry_commitment_inputs circuit
-        |> List.map
-             (fun
-               ( _instruction_id,
-                 _map_wire_id,
-                 _key_wire_id,
-                 _output_wire_id,
-                 _key_type,
-                 _value_type,
-                 _key_widths,
-                 _value_widths,
-                 widths )
-             -> widths))
-      @ (map_lookup_membership_proof_inputs circuit
-        |> List.map
-             (fun
-               ( _instruction_id,
-                 _map_wire_id,
-                 _key_wire_id,
-                 _output_wire_id,
-                 widths )
-             -> widths))
-      @ (map_lookup_selected_value_membership_binding_inputs circuit
-        |> List.map
-             (fun
-               ( _instruction_id,
-                 _map_wire_id,
-                 _key_wire_id,
-                 _output_wire_id,
-                 widths )
-             -> widths))
     in
     let proof_input_widths =
       if transcript_binding then public_input_widths
@@ -13960,66 +13819,20 @@ let map_lookup_evidence_lowering_summary_json text =
         ("loweringKind", field_or_null "loweringKind" row);
         ("loweringStatus", field_or_null "loweringStatus" row);
         ("proofInputPolicy", field_or_null "proofInputPolicy" row);
+        ("transcriptBound", field_or_null "transcriptBound" row);
+        ( "transcriptBindingMechanism",
+          field_or_null "transcriptBindingMechanism" row );
+        ("mapReadOpProgram", field_or_null "mapReadOpProgram" row);
+        ( "mapReadPublicInputOrder",
+          field_or_null "mapReadPublicInputOrder" row );
+        ("mapReadKeyDisclosed", field_or_null "mapReadKeyDisclosed" row);
+        ("mapWireLedgerBacked", field_or_null "mapWireLedgerBacked" row);
         ("mapType", field_or_null "mapType" row);
         ("declaredKeyType", field_or_null "declaredKeyType" row);
         ("declaredValueType", field_or_null "declaredValueType" row);
-        ("scalarMapInput", field_or_null "scalarMapInput" row);
-        ( "selectedValueProofInputBound",
-          field_or_null "selectedValueProofInputBound" row );
-        ( "mapSnapshotCommitmentProofInputBound",
-          field_or_null "mapSnapshotCommitmentProofInputBound" row );
-        ( "selectedEntryCommitmentProofInputBound",
-          field_or_null "selectedEntryCommitmentProofInputBound" row );
-        ( "selectedEntryCommitmentAssertionBound",
-          field_or_null "selectedEntryCommitmentAssertionBound" row );
-        ("mapRootProofInputBound", field_or_null "mapRootProofInputBound" row);
-        ("membershipProofInputBound", field_or_null "membershipProofInputBound" row);
-        ( "membershipProofWitnessInputMaterialized",
-          field_or_null "membershipProofWitnessInputMaterialized" row );
-        ("membershipProofBound", field_or_null "membershipProofBound" row);
-        ("membershipProofInputType", field_or_null "membershipProofInputType" row);
-        ( "membershipProofInputFieldByteWidths",
-          field_or_null "membershipProofInputFieldByteWidths" row );
-        ("membershipProofStatus", field_or_null "membershipProofStatus" row);
-        ( "membershipProofSemanticBindingStatus",
-          field_or_null "membershipProofSemanticBindingStatus" row );
-        ( "membershipProofReplayMaterializationStatus",
-          field_or_null "membershipProofReplayMaterializationStatus" row );
-        ( "membershipProofFailureCode",
-          field_or_null "membershipProofFailureCode" row );
-        ( "selectedValueMembershipBindingStatus",
-          field_or_null "selectedValueMembershipBindingStatus" row );
-        ( "selectedValueMembershipBindingInputBound",
-          field_or_null "selectedValueMembershipBindingInputBound" row );
-        ( "selectedValueMembershipBindingWitnessInputMaterialized",
-          field_or_null "selectedValueMembershipBindingWitnessInputMaterialized"
-            row );
-        ( "selectedValueMembershipBindingBound",
-          field_or_null "selectedValueMembershipBindingBound" row );
-        ( "selectedValueMembershipBindingSemanticBindingStatus",
-          field_or_null "selectedValueMembershipBindingSemanticBindingStatus"
-            row );
-        ( "selectedValueMembershipBindingReplayMaterializationStatus",
-          field_or_null "selectedValueMembershipBindingReplayMaterializationStatus"
-            row );
-        ( "selectedValueMembershipBindingHashAssertionBound",
-          field_or_null "selectedValueMembershipBindingHashAssertionBound" row );
-        ( "selectedValueMembershipBindingHashAssertionOpcode",
-          field_or_null "selectedValueMembershipBindingHashAssertionOpcode" row );
-        ( "selectedValueMembershipBindingHashAlgorithm",
-          field_or_null "selectedValueMembershipBindingHashAlgorithm" row );
-        ( "selectedValueMembershipBindingHashBindingStatus",
-          field_or_null "selectedValueMembershipBindingHashBindingStatus" row );
-        ( "selectedValueMembershipBindingHashAlignmentStatus",
-          field_or_null "selectedValueMembershipBindingHashAlignmentStatus" row );
-        ( "selectedValueMembershipBindingHashDependsOn",
-          field_or_null "selectedValueMembershipBindingHashDependsOn" row );
-        ( "selectedValueMembershipBindingAssertionFailureCode",
-          field_or_null "selectedValueMembershipBindingAssertionFailureCode" row );
-        ( "selectedValueMembershipBindingFailureCode",
-          field_or_null "selectedValueMembershipBindingFailureCode" row );
-        ("duplicateKeyPolicyBound", field_or_null "duplicateKeyPolicyBound" row);
-        ( "duplicateKeyPolicyStatus",
+        ("keyType", field_or_null "keyType" row);
+        ("valueType", field_or_null "valueType" row);
+        ("duplicateKeyPolicyStatus",
           field_or_null "duplicateKeyPolicyStatus" row );
         ("adapterBoundEvidence", field_or_null "adapterBoundEvidence" row);
         ("requiredEvidence", field_or_null "requiredEvidence" row);

@@ -23,10 +23,11 @@ let executor_name = "cabol-compact-executor"
 let executor_version = "0.1.0"
 
 (* Byte-exact Lane E sources. Pinned digests (sha256), updated for Lane
-   M2a (map op programs; 2026-10-04):
-   - descriptors.mjs: dcecf81beeaff18b90b3b911c44053674ad8e355f2a741abb47b7e01e26ef405
-   - runner.mjs:      3424a2037e554741a49253898df3818951691adc0d155d80ade7c9bcb3698987
-   - contract.mjs:    21cc95c989de84507b652169e2a72fe3121b8ab44f4ada8b81c8fea07fe9f6d8
+   M2b (ledger() map accessors: member/size/isEmpty/[Symbol.iterator];
+   2026-10-05):
+   - descriptors.mjs: 5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9
+   - runner.mjs:      af4e9e7849bf2322a4f30516f410b78be0dd01f0ec8d8bf653bf0409dcf45ed4
+   - contract.mjs:    e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de
 *)
 let executor_descriptors_source = {|// cabol-compact-executor: descriptor construction (SCHEMA §1).
 // uint -> CompactTypeUnsignedInteger(BigInt(max), bits/8); bytes ->
@@ -48,10 +49,11 @@ export function buildDescriptor(def) {
       // SCHEMA §1 (Lane M1/E1): a map descriptor is a schema-level
       // composite (kind 'map' + key/value sub-descriptor refs), never a
       // runtime CompactType. Ledger map cells are touched ONLY through the
-      // query-map-read/query-map-insert op programs (Lane M2a), whose
-      // builders resolve def.key.descriptor / def.value.descriptor through
-      // the same table; using the map descriptor itself as a value codec
-      // fails closed here (a StateMap has no scalar encoding).
+      // query-map-read/query-map-insert op programs (Lane M2a) and the
+      // ledger() map accessors (Lane M2b), whose builders resolve
+      // def.key.descriptor / def.value.descriptor through the same table;
+      // using the map descriptor itself as a value codec fails closed here
+      // (a StateMap has no scalar encoding).
       const codecError = () => {
         throw new RT.CompactError(
           `cabol-compact-executor: map descriptor '${def.id}' has no scalar value codec (ledger map cells are read/written via query-map-read/query-map-insert op programs)`
@@ -404,6 +406,87 @@ export function mapInsertProgram(cell, key, value, dkey, dvalue, dcell) {
   ];
 }
 
+// Auto-generated ledger() map accessors (Lane M2b): compactc's exact
+// accessor op programs (op-tables "Accessors for map m" :115-154; C1
+// index.js:251-314). Every accessor ends popeq{cached:true} — the
+// cached:true-for-boolean/accessor-results invariant (op-tables :242-248).
+//
+// Canonical codecs for the accessor results: compactc bakes one descriptor
+// per returned/compared type. The size count and isEmpty's compared zero
+// are Uint<64>-coded and member/isEmpty results are Boolean-coded (the C1
+// capture's _descriptor_1/_descriptor_2) — a count and a boolean are never
+// the map's value type, so they do not ride dvalue (_descriptor_1 doubles
+// as C1's value descriptor only because that fixture's value type is
+// Uint<64>).
+export const mapCountType = new RT.CompactTypeUnsignedInteger(18446744073709551615n, 8);
+export const mapPredicateType = RT.CompactTypeBoolean;
+
+// member: dup{n:0}; idx{cached:false,pushPath:false,path:[value field]};
+// push{storage:false,Cell(key)}; 'member'; popeq{cached:true} (C1 member).
+export function mapMemberProgram(cell, key, dkey, dcell) {
+  return [
+    { dup: { n: 0 } },
+    {
+      idx: {
+        cached: false,
+        pushPath: false,
+        path: [{ tag: 'value', value: cellPathEntry(dcell, cell) }],
+      },
+    },
+    {
+      push: {
+        storage: false,
+        value: RT.StateValue.newCell(valuePathEntry(dkey, key)).encode(),
+      },
+    },
+    'member',
+    { popeq: { cached: true, result: undefined } },
+  ];
+}
+
+// size: dup{n:0}; idx{cached:false,pushPath:false,path:[value field]};
+// 'size'; popeq{cached:true} (C1 size).
+export function mapSizeProgram(cell, dcell) {
+  return [
+    { dup: { n: 0 } },
+    {
+      idx: {
+        cached: false,
+        pushPath: false,
+        path: [{ tag: 'value', value: cellPathEntry(dcell, cell) }],
+      },
+    },
+    'size',
+    { popeq: { cached: true, result: undefined } },
+  ];
+}
+
+// isEmpty: size's program with push{storage:false, Cell(Uint<64> 0n)} and
+// 'eq' inserted before the popeq (C1 isEmpty). The compared zero is the
+// SIZE zero (count 0), Uint<64>-coded — exactly the captured
+// _descriptor_1.toValue(0n) cell.
+export function mapIsEmptyProgram(cell, dcell) {
+  return [
+    { dup: { n: 0 } },
+    {
+      idx: {
+        cached: false,
+        pushPath: false,
+        path: [{ tag: 'value', value: cellPathEntry(dcell, cell) }],
+      },
+    },
+    'size',
+    {
+      push: {
+        storage: false,
+        value: RT.StateValue.newCell({ value: mapCountType.toValue(0n), alignment: mapCountType.alignment() }).encode(),
+      },
+    },
+    'eq',
+    { popeq: { cached: true, result: undefined } },
+  ];
+}
+
 // Execute a step list. Returns { returned, value } — a `return` step stops
 // the sequence (returns may sit in `if` arms; read_status proves it).
 export function runSteps(steps, cx) {
@@ -557,7 +640,7 @@ let executor_contract_source = {|// cabol-compact-executor: generic Contract mod
 // exposes — one interpreter, all contracts.
 import * as RT from '@midnight-ntwrk/compact-runtime';
 import { buildDescriptorMap, checkValue, constantValue, lookupDescriptor, zeroValue } from './descriptors.mjs';
-import { mapInitProgram, readProgram, runCircuitBody, writeProgram } from './runner.mjs';
+import { mapCountType, mapInitProgram, mapIsEmptyProgram, mapMemberProgram, mapPredicateType, mapSizeProgram, readProgram, runCircuitBody, writeProgram } from './runner.mjs';
 
 const freshProofData = () => ({
   input: { value: [], alignment: [] },
@@ -623,6 +706,66 @@ export function loadExecIr(ir) {
     const getters = {};
     for (const cell of cells) {
       const desc = lookupDescriptor(descs, cell.descriptor, `ledger cell ${cell.index}`);
+      if (desc.def.kind === 'map') {
+        // Auto-generated map accessors (Lane M2b; op-tables "Accessors for
+        // map m" :115-154): member/size/isEmpty run compactc's exact
+        // accessor programs; [Symbol.iterator] (compactc's iter) reads the
+        // state DIRECTLY with no transcript ops. The scalar fromValue codec
+        // below is never applied to a map cell (M2a REVIEW L2). The
+        // accessor object is built once per ledger() call, like compactc's
+        // emitted `{ m: { ... } }` surface.
+        const where = `ledger cell ${cell.index}`;
+        const dkey = lookupDescriptor(descs, desc.def.key.descriptor, `${where}: map key descriptor`);
+        const dvalue = lookupDescriptor(descs, desc.def.value.descriptor, `${where}: map value descriptor`);
+        const accessors = {
+          isEmpty(...args) {
+            if (args.length !== 0) {
+              throw new RT.CompactError(`isEmpty: expected 0 arguments, received ${args.length}`);
+            }
+            return mapPredicateType.fromValue(
+              RT.queryLedgerState(context, partialProofData, mapIsEmptyProgram(cell.index, dcell)).value
+            );
+          },
+          size(...args) {
+            if (args.length !== 0) {
+              throw new RT.CompactError(`size: expected 0 arguments, received ${args.length}`);
+            }
+            return mapCountType.fromValue(
+              RT.queryLedgerState(context, partialProofData, mapSizeProgram(cell.index, dcell)).value
+            );
+          },
+          member(...args) {
+            if (args.length !== 1) {
+              throw new RT.CompactError(`member: expected 1 argument, received ${args.length}`);
+            }
+            // compactc checks the accessor argument through the key type
+            // (captured typeError('member', 'argument 1', …)); the exec-IR
+            // `where` replaces the .compact line number (no source lines).
+            const key = checkValue(dkey, args[0], 'member', 'argument 1', where);
+            return mapPredicateType.fromValue(
+              RT.queryLedgerState(context, partialProofData, mapMemberProgram(cell.index, key, dkey, dcell)).value
+            );
+          },
+          [Symbol.iterator](...args) {
+            if (args.length !== 0) {
+              throw new RT.CompactError(`iter: expected 0 arguments, received ${args.length}`);
+            }
+            // compactc's iter verbatim (C1 index.js:347-353): direct state
+            // read, zero transcript ops; asMap().keys() is an AlignedValue
+            // array, get(key).asCell() the value cell.
+            const self = state.asArray()[cell.index];
+            return self.asMap().keys().map((key) => {
+              const value = self.asMap().get(key).asCell();
+              return [dkey.rt.fromValue(key.value), dvalue.rt.fromValue(value.value)];
+            })[Symbol.iterator]();
+          },
+        };
+        Object.defineProperty(getters, cell.compactName, {
+          enumerable: true,
+          get: () => accessors,
+        });
+        continue;
+      }
       Object.defineProperty(getters, cell.compactName, {
         enumerable: true,
         get: () =>
@@ -823,11 +966,11 @@ export function loadExecIr(ir) {
 let executor_source_digests =
   [
     ( "descriptors.mjs",
-      "dcecf81beeaff18b90b3b911c44053674ad8e355f2a741abb47b7e01e26ef405" );
+      "5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9" );
     ( "runner.mjs",
-      "3424a2037e554741a49253898df3818951691adc0d155d80ade7c9bcb3698987" );
+      "af4e9e7849bf2322a4f30516f410b78be0dd01f0ec8d8bf653bf0409dcf45ed4" );
     ( "contract.mjs",
-      "21cc95c989de84507b652169e2a72fe3121b8ab44f4ada8b81c8fea07fe9f6d8" );
+      "e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de" );
   ]
 
 let executor_sources =

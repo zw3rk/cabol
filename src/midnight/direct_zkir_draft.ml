@@ -177,11 +177,15 @@ let opcode_for_expression_kind = function
    value wire is defined exactly once — v0 wires by declaration (they
    never appear in any instruction's valueOutputWireIds), v>=1 wires
    by exactly one instruction. Versioning applies to straight-line
-   writes only; branch-nested writes, public inputs, map handles,
-   non-Working storage, and undeclared names stay collapsed with an
-   explicit blocked reason (fail-closed, never silent φ). Circuits
-   without multi-assigned names take none of this path: no version
-   rows, no rewritten refs, no marker field — byte-identical. *)
+   writes only; branch-nested writes, public inputs, non-Working
+   assign targets, and undeclared names stay collapsed with an
+   explicit blocked reason (fail-closed, never silent φ). M2b BUG-1
+   (official-duplicate-output-wire): top-level map-insert targets
+   version like assigns on their ledger row, so unrolled inserts each
+   get their own output wire; branch-nested map-inserts stay
+   collapsed. Circuits without multi-assigned names take none of this
+   path: no version rows, no rewritten refs, no marker field —
+   byte-identical. *)
 let versioned_value_name base version =
   base ^ "@v" ^ string_of_int version
 
@@ -217,8 +221,9 @@ let bump_count table name =
     (1 + (Hashtbl.find_opt table name |> Option.value ~default:0))
 
 (* Walk the nested operations tree, counting top-level (depth 0) writes
-   per name, branch-nested writes, and map-handle writes (map-insert
-   targets are handles, never SSA values). *)
+   per name and branch-nested writes. Top-level map-insert targets are
+   tracked separately (M2b BUG-1: they version per generation like
+   assigns); branch-nested map-insert writes count as branch writes. *)
 let collect_write_inventory operations =
   let top_writes = Hashtbl.create 32 in
   let nested_writes = Hashtbl.create 16 in
@@ -227,7 +232,11 @@ let collect_write_inventory operations =
     let kind = Option.value (assoc_string "op" op) ~default:"" in
     let writes = assoc_string_list "valueWrites" op in
     if String.equal kind "map-insert" then
-      List.iter (bump_count map_handles) writes
+      List.iter
+        (fun w ->
+          if depth = 0 then bump_count map_handles w
+          else bump_count nested_writes w)
+        writes
     else
       List.iter
         (fun w ->
@@ -282,7 +291,24 @@ let version_inventory_of_circuit circuit values =
         Hashtbl.find_opt map_handles name |> Option.value ~default:0
       in
       if top + nested + map_count >= 2 then
-        if map_count > 0 then block name "map-handle"
+        if map_count > 0 then (
+          (* M2b BUG-1 (official-duplicate-output-wire): a map-insert
+             target written only by top-level inserts versions like an
+             assign — the ledger map row seeds version 0 and each
+             insert mints its own <name>@v<N> output wire, so unrolled
+             inserts stop sharing one collapsed wire. Branch-nested or
+             mixed write shapes stay collapsed (fail-closed). Same-key
+             repeats remain guarded by the key-sensitive duplicate-KEY
+             policy (reject-duplicate-normalized-map-output-keys-v1),
+             not by wire identity. *)
+          if nested > 0 || top > 0 then block name "branch-write"
+          else
+            match Hashtbl.find_opt base_rows name with
+            | None -> block name "undeclared-value"
+            | Some base_row ->
+                if storage_of_value_row base_row = "ledger" then
+                  Hashtbl.replace versionable name map_count
+                else block name "non-working-storage")
         else if Hashtbl.mem public_names name then block name "public-input"
         else if nested > 0 then block name "branch-write"
         else

@@ -2543,6 +2543,10 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
   assert_json_bool_path "CLI summary official text artifact is present"
     [ "artifactStatus"; "officialDirectText"; "present" ]
     true summary;
+  (* Lane M2b (2026-10-05): the ledger map read now lowers
+     transcript-bound, so the evidence summary reports zero blocked
+     rows/blockers and the row carries the transcript wiring fields
+     (the phantom membership/selected-value projection is retired). *)
   assert_json_string_path "CLI summary map evidence summary format"
     [ "officialDirectText"; "mapLookupEvidenceLoweringSummary"; "format" ]
     "cabol-map-lookup-evidence-lowering-summary" summary;
@@ -2565,14 +2569,14 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
       "mapLookupEvidenceLoweringSummary";
       "blockedRowCount";
     ]
-    1 summary;
+    0 summary;
   assert_json_int_path "CLI summary map evidence blocker count"
     [
       "officialDirectText";
       "mapLookupEvidenceLoweringSummary";
       "candidateBlockerCount";
     ]
-    2 summary;
+    0 summary;
   assert_json_string_path "CLI summary map evidence promotion policy"
     [
       "officialDirectText";
@@ -2584,24 +2588,6 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
     "CLI summary map evidence circuit"
     [ "officialDirectText"; "mapLookupEvidenceLoweringSummary"; "circuits" ]
     "lookup_balance" summary;
-  assert_json_string_list_contains_path
-    "CLI summary map evidence membership-constraints blockers"
-    [
-      "officialDirectText";
-      "mapLookupEvidenceLoweringSummary";
-      "candidateBlockers";
-    ]
-    "official-irsource-map-lookup-membership-proof-constraints-not-lowered"
-    summary;
-  assert_json_string_list_contains_path
-    "CLI summary map evidence selected-value blockers"
-    [
-      "officialDirectText";
-      "mapLookupEvidenceLoweringSummary";
-      "candidateBlockers";
-    ]
-    "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
-    summary;
   let candidate_blockers =
     json_path
       [
@@ -2615,20 +2601,26 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
     | value ->
         assert_failure
           ("CLI summary map evidence candidateBlockers expected list, got "
-         ^ Yojson.Safe.to_string value)
+           ^ Yojson.Safe.to_string value)
   in
-  assert_bool "CLI summary map evidence no longer has map-role blocker"
+  assert_bool "CLI summary map evidence has no map-role blocker"
     (not
        (List.exists
           (( = )
              (`String
                "official-irsource-map-lookup-map-wire-role-unsupported"))
           candidate_blockers));
-  assert_bool "CLI summary map evidence no longer has membership blocker"
+  assert_bool "CLI summary map evidence has no membership blocker"
     (not
        (List.exists
           (( = )
              (`String "official-irsource-map-lookup-membership-proof-missing"))
+          candidate_blockers));
+  assert_bool "CLI summary map evidence has no transcript-unbound blocker"
+    (not
+       (List.exists
+          (( = )
+             (`String "official-irsource-map-lookup-transcript-unbound"))
           candidate_blockers));
   let map_evidence_row =
     json_path
@@ -2639,89 +2631,50 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
          | value ->
              assert_failure
                ("CLI summary map evidence rows expected list, got "
-              ^ Yojson.Safe.to_string value))
+                ^ Yojson.Safe.to_string value))
   in
   assert_json_string_path "CLI summary map evidence row status"
-    [ "loweringStatus" ] "blocked-map-proof-semantics-not-lowered"
+    [ "loweringStatus" ] "transcript-bound-map-read" map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence row transcript bound"
+    [ "transcriptBound" ] true map_evidence_row;
+  assert_json_string_path "CLI summary map evidence row binding mechanism"
+    [ "transcriptBindingMechanism" ] "ledger-transcript-op-program"
     map_evidence_row;
-  assert_json_string_path "CLI summary map evidence membership status"
-    [ "membershipProofStatus" ]
-    "adapter-membership-proof-witness-input-materialized" map_evidence_row;
-  assert_json_string_path "CLI summary map evidence membership semantics"
-    [ "membershipProofSemanticBindingStatus" ]
-    "blocked-official-map-membership-proof-constraints-not-lowered"
+  assert_json_string_path "CLI summary map evidence row read op program"
+    [ "mapReadOpProgram" ] "dup;idx(field);idx(key-as-value);popeq"
     map_evidence_row;
-  assert_json_string_path "CLI summary map evidence selected-value status"
-    [ "selectedValueMembershipBindingStatus" ]
-    "adapter-selected-value-membership-binding-witness-input-materialized"
+  assert_json_string_path "CLI summary map evidence row public input order"
+    [ "mapReadPublicInputOrder" ] "key-fields-then-claimed-result-fields"
     map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence selected-value input bound"
-    [ "selectedValueMembershipBindingInputBound" ] true map_evidence_row;
-  assert_json_bool_path
-    "CLI summary map evidence selected-value witness materialized"
-    [ "selectedValueMembershipBindingWitnessInputMaterialized" ] true
-    map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence selected-value semantics unbound"
-    [ "selectedValueMembershipBindingBound" ] false map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence selected-value hash asserted"
-    [ "selectedValueMembershipBindingHashAssertionBound" ] true
-    map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence row key disclosed"
+    [ "mapReadKeyDisclosed" ] true map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence row map ledger backed"
+    [ "mapWireLedgerBacked" ] true map_evidence_row;
+  assert_json_string_path "CLI summary map evidence row proof input policy"
+    [ "proofInputPolicy" ] "transcript-op-public-inputs" map_evidence_row;
+  assert_json_string_path "CLI summary map evidence row map type"
+    [ "mapType" ] "Map<Bytes<32>, Uint<64>>" map_evidence_row;
+  assert_json_string_path "CLI summary map evidence row key type"
+    [ "keyType" ] "Bytes<32>" map_evidence_row;
+  assert_json_string_path "CLI summary map evidence row value type"
+    [ "valueType" ] "Uint<64>" map_evidence_row;
   assert_json_string_path
-    "CLI summary map evidence selected-value hash assertion opcode"
-    [ "selectedValueMembershipBindingHashAssertionOpcode" ] "assert"
-    map_evidence_row;
-  assert_json_string_path
-    "CLI summary map evidence selected-value hash binding status"
-    [ "selectedValueMembershipBindingHashBindingStatus" ]
-    "selected-value-entry-membership-hash-asserted-against-binding-witness"
-    map_evidence_row;
-  assert_json_string_path
-    "CLI summary map evidence selected-value hash algorithm"
-    [ "selectedValueMembershipBindingHashAlgorithm" ]
-    "persistent-hash-selected-value-entry-membership-v1" map_evidence_row;
-  assert_json_string_path
-    "CLI summary map evidence selected-value hash alignment status"
-    [ "selectedValueMembershipBindingHashAlignmentStatus" ]
-    "selected-value-entry-membership-hash-alignment-supported"
+    "CLI summary map evidence row duplicate key policy status"
+    [ "duplicateKeyPolicyStatus" ]
+    "adapter-rejects-duplicate-normalized-map-keys-before-proof-runner"
     map_evidence_row;
   assert_json_string_list_contains_path
-    "CLI summary map evidence selected-value hash selected-value dependency"
-    [ "selectedValueMembershipBindingHashDependsOn" ]
-    "selected-value-proof-input" map_evidence_row;
+    "CLI summary map evidence row adapter-bound evidence"
+    [ "adapterBoundEvidence" ] "duplicate-key-rejection" map_evidence_row;
   assert_json_string_list_contains_path
-    "CLI summary map evidence selected-value hash selected-entry dependency"
-    [ "selectedValueMembershipBindingHashDependsOn" ]
-    "selected-entry-commitment" map_evidence_row;
+    "CLI summary map evidence row requires disclosed key"
+    [ "requiredEvidence" ] "disclosed-key" map_evidence_row;
   assert_json_string_list_contains_path
-    "CLI summary map evidence selected-value hash membership dependency"
-    [ "selectedValueMembershipBindingHashDependsOn" ] "membership-proof"
-    map_evidence_row;
-  assert_json_string_path
-    "CLI summary map evidence selected-value assertion failure code"
-    [ "selectedValueMembershipBindingAssertionFailureCode" ]
-    "official-irsource-map-lookup-selected-value-membership-binding-assertion-failed"
-    map_evidence_row;
-  assert_json_string_path
-    "CLI summary map evidence selected-value failure code"
-    [ "selectedValueMembershipBindingFailureCode" ]
-    "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
-    map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence selected value bound"
-    [ "selectedValueProofInputBound" ] true map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence snapshot root bound"
-    [ "mapRootProofInputBound" ] true map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence selected entry bound"
-    [ "selectedEntryCommitmentProofInputBound" ] true map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence selected entry asserted"
-    [ "selectedEntryCommitmentAssertionBound" ] true map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence duplicate policy bound"
-    [ "duplicateKeyPolicyBound" ] true map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence membership input bound"
-    [ "membershipProofInputBound" ] true map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence membership witness materialized"
-    [ "membershipProofWitnessInputMaterialized" ] true map_evidence_row;
-  assert_json_bool_path "CLI summary map evidence membership semantics unbound"
-    [ "membershipProofBound" ] false map_evidence_row
+    "CLI summary map evidence row requires claimed-value input"
+    [ "requiredEvidence" ] "claimed-value-public-input" map_evidence_row;
+  assert_json_string_list_contains_path
+    "CLI summary map evidence row requires duplicate-key rejection"
+    [ "requiredEvidence" ] "duplicate-key-rejection" map_evidence_row
 
 (* MZK-Q Item 2: the CLI summary carries the artifact-staleness shape
    (same pin pattern as assert_artifact_staleness_summary) and its
@@ -32761,16 +32714,24 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
     {|"officialIrSourceJsonCandidateReady": true|} official_text;
   assert_contains "disclosed map IrSource has no blockers"
     {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
-  assert_contains "disclosed map IrSource emits key output fields"
-    {|"outputKind": "map-ledger-write-key"|} official_text;
-  assert_contains "disclosed map IrSource emits value output fields"
-    {|"outputKind": "map-ledger-write-value"|} official_text;
-  assert_contains "disclosed map IrSource groups map write outputs"
-    {|"mapStructuredOutputPolicy": "adapter-groups-key-value-output-fields-by-map-write-instruction-v1"|}
-    official_text;
-  assert_contains "disclosed map IrSource records promoted map output"
-    {|"mapOutputSemanticsStatus": "promoted-map-output-insert-v1"|}
-    official_text;
+  (* Lane M2b (2026-10-05): under transcript binding the insert's
+     key/value ride the transcript push ops as public inputs and the
+     state write-back through the ins/ins pair — the circuit has NO
+     structured key/value proof outputs (the legacy
+     adapter-grouped-output story stays for non-transcript circuits),
+     and num_inputs covers the input leg only. *)
+  assert_contains "disclosed map IrSource num_inputs is the input leg only"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "disclosed map IrSource carries the insert idx program"
+    {|"imm": "70"|} official_text;
+  assert_contains "disclosed map IrSource carries the key push program"
+    {|"imm": "10"|} official_text;
+  assert_contains "disclosed map IrSource carries the value push program"
+    {|"imm": "11"|} official_text;
+  assert_contains "disclosed map IrSource carries the state ins program"
+    {|"imm": "91"|} official_text;
+  assert_contains "disclosed map IrSource carries the cached ins program"
+    {|"imm": "A1"|} official_text;
   assert_not_contains "disclosed map no longer names IrSource blocker"
     "official-irsource-map-insert-semantics-not-lowered" official_text;
   assert_not_contains "disclosed map does not use read-modify blocker"
@@ -44957,6 +44918,19 @@ let test_midnight_ledger_read_abi_matches_golden _ =
 let test_midnight_map_insert_abi_matches_golden _ =
   assert_midnight_abi_golden_matches "map_insert_abi" "map_insert_abi.cabol"
 
+(* Lane M2b (2026-10-05): two top-level disclosed inserts to distinct
+   keys — the ABI side of the per-generation-wire family (the exec-IR
+   side asserts the wires themselves; here the frozen ABI bytes for the
+   two-key linkage shape are pinned). *)
+let test_midnight_map_insert_twice_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "map_insert_twice" "map_insert_twice.cabol"
+
+(* Lane M2b (2026-10-05): MAP-OF BYTESTRING TO DATA with a USAGE DATA
+   linkage value — the ABI side of the Field-widening family (value
+   boundary lowers to Field). *)
+let test_midnight_map_data_insert_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "map_data_insert" "map_data_insert.cabol"
+
 let test_midnight_scalar_public_return_abi_matches_golden _ =
   assert_midnight_abi_golden_matches "scalar_public_return"
     "scalar_public_return.cabol"
@@ -44997,6 +44971,13 @@ let midnight_exec_families =
     (* Lane M2a (2026-10-04): insert-then-read map surface at the exec
        layer — exercises query-map-read + the map-reference eval bind. *)
     "map_read_js";
+    (* Lane M2b (2026-10-05): per-generation insert wires + DATA-valued
+       map insert. map_insert_twice pins two top-level disclosed inserts
+       to distinct keys lowering with per-generation map output wires
+       (no official-duplicate-output-wire); map_data_insert exercises
+       the Field identity widening for MAP-OF BYTESTRING TO DATA. *)
+    "map_insert_twice";
+    "map_data_insert";
   ]
 
 let midnight_exec_render name =
@@ -45159,12 +45140,24 @@ let midnight_exec_crosscheck_skipped =
     (* map_insert_abi/update_balance removed 2026-10-04 (Lane M1/E1): exec
        cells are now available for the map surface, so the cross-check lock
        legitimately applies. *)
-    (* map_read_js (Lane M2a, 2026-10-04): both circuits carry a map-lookup,
-       whose IrSource lowering still blocks unconditionally (E6 semantic
-       blockers) — the exec side is ready and executor-tested (Lane M2a),
-       the ZKIR candidate is not, so the lock legitimately skips. *)
+    (* map_read_js/read_balance removed 2026-10-05 (Lane M2b): the map
+       read now lowers transcript-bound (dup/idx/idx/popeq program), so
+       the ZKIR candidate is Ready and the lock applies. *)
+    (* map_read_js (Lane M2a, 2026-10-04; M2b note): insert_and_read
+       interleaves a disclosed insert (write) before the read, and the
+       transcript walk fail-closes read-after-write order — the exec side
+       is ready and executor-tested (Lane M2a), the ZKIR candidate is
+       blocked on official-irsource-query-order-interleaved, so the lock
+       legitimately skips. *)
     ("map_read_js", "insert_and_read");
-    ("map_read_js", "read_balance");
+    (* map_data_insert (Lane M2b, 2026-10-05): the Field widening closed
+       the value-type blocker, but the DATA value wire is a raw-data wire
+       with no transcript binding — the candidate fail-closes on
+       official-irsource-data-boundary-semantics-not-lowered (+
+       official-irsource-type-unsupported and
+       official-irsource-map-transcript-value-unbound on that wire), the
+       open DATA-identity item, so the lock legitimately skips. *)
+    ("map_data_insert", "update_registry");
     ("field_public_return", "run");
     ("pure_hash_commitment", "commit");
     ("r7_dyn_if_defer", "run");
@@ -45278,6 +45271,114 @@ let test_midnight_exec_zkir_crosscheck _ =
   assert_equal ~msg:"exec/zkir skip set"
     (List.sort compare midnight_exec_crosscheck_skipped)
     (List.sort compare !skipped)
+
+(* Lane M2b (2026-10-05): per-generation output wires for unrolled map
+   inserts (M2b/bugs BUG-1). Two top-level disclosed inserts to distinct
+   keys mint balances@v1/balances@v2 on top of the ledger map row
+   (version 0); the collapsed base-wire shape that fired
+   official-duplicate-output-wire is retired, and the ir-source candidate
+   is Ready with one full transcript insert program per generation
+   (idx{pushPath}/push/push/ins/ins). *)
+let test_midnight_map_insert_twice_versions_per_generation _ =
+  let program = parse_midnight_golden "map_insert_twice" "map_insert_twice.cabol" in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"map_insert_twice lowers without diagnostics" []
+    ir.diagnostics;
+  let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
+  let circuit =
+    match Yojson.Safe.from_string draft_string with
+    | `Assoc fields -> (
+        match List.assoc_opt "circuits" fields with
+        | Some (`List (circuit :: _)) -> circuit
+        | _ -> assert_failure "map_insert_twice: draft circuits missing")
+    | _ -> assert_failure "map_insert_twice: draft not an object"
+  in
+  let marker =
+    match exec_json_field "valueVersioning" circuit with
+    | Some marker -> marker
+    | None -> assert_failure "map_insert_twice lacks valueVersioning marker"
+  in
+  let versioned =
+    exec_json_list "versioned" marker
+    |> List.map (fun entry ->
+           ( Option.value (exec_json_string "name" entry) ~default:"",
+             Option.value (exec_json_int "versions" entry) ~default:(-1) ))
+  in
+  assert_equal ~msg:"balances versioned per generation" [ ("balances", 2) ]
+    versioned;
+  assert_equal ~msg:"map handle no longer blocked" []
+    (exec_json_list "blocked" marker);
+  let value_names =
+    exec_json_list "wireTable" circuit
+    |> List.filter (fun wire ->
+           exec_json_string "sourceKind" wire = Some "value")
+    |> List.map (fun wire ->
+           Option.value (exec_json_string "valueName" wire) ~default:"")
+  in
+  List.iter
+    (fun want ->
+      assert_bool
+        (Printf.sprintf "map_insert_twice draft carries wire %s" want)
+        (List.mem want value_names))
+    [ "balances"; "balances@v1"; "balances@v2" ];
+  assert_not_contains "no duplicate-output-wire failure mode (draft)"
+    "official-duplicate-output-wire" draft_string;
+  let official = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "map_insert_twice ir source ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official;
+  assert_contains "map_insert_twice ir source blockers empty"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official;
+  assert_not_contains "no duplicate-output-wire failure mode (official)"
+    "official-duplicate-output-wire" official;
+  let candidate =
+    match Yojson.Safe.from_string official with
+    | `Assoc fields -> (
+        match List.assoc_opt "circuits" fields with
+        | Some (`List (circuit :: _)) -> (
+            match exec_json_field "officialIrSourceJsonCandidate" circuit with
+            | Some candidate -> candidate
+            | None ->
+                assert_failure "map_insert_twice: ir source candidate missing")
+        | _ -> assert_failure "map_insert_twice: official circuits not a list")
+    | _ -> assert_failure "map_insert_twice: official text not an object"
+  in
+  let imm_count hex =
+    List.fold_left
+      (fun count instruction ->
+        if
+          exec_json_string "op" instruction = Some "load_imm"
+          && exec_json_string "imm" instruction = Some hex
+        then count + 1
+        else count)
+      0 (exec_json_list "instructions" candidate)
+  in
+  assert_equal ~msg:"one ins op per insert generation" 2 (imm_count "91");
+  assert_equal ~msg:"one cached ins op per insert generation" 2 (imm_count "A1")
+
+(* Lane M2b (2026-10-05): DATA-valued map insert (M2b/bugs BUG-2). The
+   Field identity widening takes MAP-OF BYTESTRING TO DATA inserts
+   through the Field identity width path, so the insert's value boundary
+   (compact type Field) no longer fails the width check. The raw-data
+   value wire keeps the open DATA-identity blockers — pinned here so the
+   residual gap stays explicit and does not silently regress. *)
+let test_midnight_map_data_insert_field_widening _ =
+  let program = parse_midnight_golden "map_data_insert" "map_data_insert.cabol" in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"map_data_insert lowers without diagnostics" []
+    ir.diagnostics;
+  let official = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  (* BUG-2 fixed: the Field-widened value no longer blocks on width. *)
+  assert_not_contains "value-type blocker retired by Field widening"
+    "official-irsource-map-insert-value-type-unsupported" official;
+  assert_not_contains "key widths fine (Bytes<32> key)"
+    "official-irsource-map-insert-key-type-unsupported" official;
+  (* The candidate honestly fail-closes on the DATA value wire. *)
+  assert_contains "data boundary semantics still not lowered"
+    "official-irsource-data-boundary-semantics-not-lowered" official;
+  assert_contains "raw-data value wire has no transcript binding"
+    "official-irsource-map-transcript-value-unbound" official;
+  assert_contains "map_data_insert candidate not ready"
+    {|"officialIrSourceJsonCandidateReady": false|} official
 
 (* Lane M2a: the map_read_js exec-IR runs end-to-end through the embedded
    M2a executor. The executor sources are materialized from the PINNED
@@ -48733,24 +48834,36 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "proof runner input contract keeps replay input count"
     {|"requiredReplayInputCount": 2|} proof_runner_input_contract_text;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  (* Lane M2b (2026-10-05): the ledger map read lowers transcript-bound
+     (dup/idx/idx/popeq op program) — the phantom commitment/membership
+     evidence projection is retired, the candidate is Ready with zero
+     blockers, and num_inputs covers the input leg only (the old
+     candidate padded it to 11 with phantom widths). The duplicate-KEY
+     replay policy surface is unchanged. *)
   assert_contains "ledger map IrSource records lookup evidence lowering"
     {|"mapLookupEvidenceLowering": [|} official_text;
-  assert_contains "ledger map IrSource counts selected-entry commitment proof input"
-    {|"officialIrSourceJsonCandidateNumInputs": 11|} official_text;
-  assert_contains "ledger map IrSource keeps map input non-scalar"
-    {|"scalarMapInput": false|} official_text;
+  assert_contains "ledger map IrSource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "ledger map IrSource candidate blockers empty"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
+  assert_contains "ledger map IrSource num_inputs is the input leg only"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
   assert_contains "ledger map IrSource records map type"
     {|"mapType": "Map<Bytes<32>, Uint<64>>"|} official_text;
+  assert_contains "ledger map IrSource records key widths"
+    {|"keyFieldByteWidths": [ 1, 31 ]|} official_text;
   assert_contains "ledger map IrSource records value widths"
     {|"valueFieldByteWidths": [ 8 ]|} official_text;
-  assert_contains "ledger map IrSource binds selected value proof input"
-    {|"selectedValueProofInputBound": true|} official_text;
-  assert_contains "ledger map IrSource records selected value binding kind"
-    {|"selectedValueProofInputBindingKind": "map-lookup-selected-value-proof-input"|}
+  assert_contains "ledger map IrSource records the read op program"
+    {|"mapReadOpProgram": "dup;idx(field);idx(key-as-value);popeq"|}
     official_text;
-  assert_contains "ledger map IrSource records selected value membership gap"
-    {|"selectedValueMembershipBindingStatus": "adapter-selected-value-membership-binding-witness-input-materialized"|}
+  assert_contains "ledger map IrSource records the public input order"
+    {|"mapReadPublicInputOrder": "key-fields-then-claimed-result-fields"|}
     official_text;
+  assert_contains "ledger map IrSource records the disclosed key"
+    {|"mapReadKeyDisclosed": true|} official_text;
+  assert_contains "ledger map IrSource records the ledger-backed map"
+    {|"mapWireLedgerBacked": true|} official_text;
   assert_contains "ledger map IrSource binds duplicate key policy"
     {|"duplicateKeyPolicyBound": true|} official_text;
   assert_contains "ledger map IrSource records duplicate key policy"
@@ -48765,191 +48878,24 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     {|"adapterBoundEvidence": [|} official_text;
   assert_contains "ledger map IrSource records duplicate-key adapter evidence"
     {|"duplicate-key-rejection"|} official_text;
-  assert_contains "ledger map IrSource records membership adapter evidence"
-    {|"membership-evidence"|} official_text;
-  assert_contains "ledger map IrSource records map commitment source"
-    {|"mapSnapshotCommitmentSource": "replay-adapter-map-snapshot-commitment"|}
-    official_text;
-  assert_contains "ledger map IrSource binds map commitment proof input"
-    {|"mapSnapshotCommitmentProofInputBound": true|} official_text;
-  assert_contains "ledger map IrSource records commitment proof input kind"
-    {|"mapSnapshotCommitmentProofInputBindingKind": "map-lookup-snapshot-commitment-proof-input"|}
-    official_text;
-  assert_contains "ledger map IrSource records commitment proof input type"
-    {|"mapSnapshotCommitmentProofInputType": "Bytes<32>"|} official_text;
-  assert_contains "ledger map IrSource records commitment proof input widths"
-    {|"mapSnapshotCommitmentProofInputFieldByteWidths": [ 1, 31 ]|}
-    official_text;
-  assert_contains "ledger map IrSource records commitment digest algorithm"
-    {|"mapSnapshotCommitmentDigestAlgorithm": "sha256-adapter-map-snapshot-commitment-v1"|}
-    official_text;
-  assert_contains "ledger map IrSource records snapshot replay materialization bridge"
-    {|"mapSnapshotCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-map-snapshot-valid"|}
-    official_text;
-  assert_contains "ledger map IrSource records selected entry source"
-    {|"selectedEntryCommitmentSource": "selected-key-value-proof-inputs"|}
-    official_text;
-  assert_contains "ledger map IrSource binds selected entry commitment proof input"
-    {|"selectedEntryCommitmentProofInputBound": true|} official_text;
-  assert_contains "ledger map IrSource records selected entry proof input kind"
-    {|"selectedEntryCommitmentProofInputBindingKind": "map-lookup-selected-entry-commitment-proof-input"|}
-    official_text;
-  assert_contains "ledger map IrSource records selected entry proof input type"
-    {|"selectedEntryCommitmentProofInputType": "Bytes<32>"|} official_text;
-  assert_contains "ledger map IrSource records selected entry proof input widths"
-    {|"selectedEntryCommitmentProofInputFieldByteWidths": [ 1, 31 ]|}
-    official_text;
-  assert_contains "ledger map IrSource records selected entry digest algorithm"
-    {|"selectedEntryCommitmentDigestAlgorithm": "persistent-hash-selected-key-value-v1"|}
-    official_text;
-  assert_contains "ledger map IrSource records selected entry hash assertion"
-    {|"selectedEntryCommitmentHashBindingStatus": "selected-key-value-hash-asserted-against-selected-entry-commitment"|}
-    official_text;
-  assert_contains "ledger map IrSource binds selected entry assertion"
-    {|"selectedEntryCommitmentAssertionBound": true|} official_text;
-  assert_contains "ledger map IrSource records selected entry assertion opcode"
-    {|"selectedEntryCommitmentAssertionOpcode": "assert"|} official_text;
-  assert_contains "ledger map IrSource records selected entry assertion failure code"
-    {|"selectedEntryCommitmentAssertionFailureCode": "official-irsource-map-lookup-selected-entry-commitment-assertion-failed"|}
-    official_text;
-  assert_contains "ledger map IrSource records selected entry assertion input policy"
-    {|"selectedEntryCommitmentAssertionInputPolicy": "persistent-hash-selected-key-value-compared-to-selected-entry-commitment"|}
-    official_text;
-  assert_contains "ledger map IrSource records replay materialization bridge"
-    {|"selectedEntryCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-membership-matches"|}
-    official_text;
-  assert_contains "ledger map IrSource root proof input is bound by snapshot root"
-    {|"mapRootProofInputBound": true|} official_text;
-  assert_contains "ledger map IrSource records map root binding kind"
-    {|"mapRootProofInputBindingKind": "map-lookup-snapshot-commitment-proof-input"|}
-    official_text;
-  assert_contains "ledger map IrSource records map root proof type"
-    {|"mapRootProofInputType": "Bytes<32>"|} official_text;
-  assert_contains "ledger map IrSource records map root proof widths"
-    {|"mapRootProofInputFieldByteWidths": [ 1, 31 ]|} official_text;
-  assert_contains "ledger map IrSource records map root digest algorithm"
-    {|"mapRootDigestAlgorithm": "sha256-adapter-map-snapshot-commitment-v1"|}
-    official_text;
-  assert_contains "ledger map IrSource records map root binding status"
-    {|"mapRootBindingStatus": "snapshot-root-proof-input-bound"|}
-    official_text;
-  assert_contains "ledger map IrSource records membership proof input bound"
-    {|"membershipProofInputBound": true|} official_text;
-  assert_contains "ledger map IrSource records membership witness materialized"
-    {|"membershipProofWitnessInputMaterialized": true|} official_text;
-  assert_contains "ledger map IrSource records membership proof semantics unbound"
-    {|"membershipProofBound": false|} official_text;
-  assert_contains "ledger map IrSource records membership proof binding kind"
-    {|"membershipProofBindingKind": "map-lookup-membership-proof"|}
-    official_text;
-  assert_contains "ledger map IrSource records membership proof root binding"
-    {|"membershipProofRootBindingKind": "map-lookup-snapshot-commitment-proof-input"|}
-    official_text;
-  assert_contains "ledger map IrSource records membership proof selected entry binding"
-    {|"membershipProofSelectedEntryBindingKind": "map-lookup-selected-entry-commitment-proof-input"|}
-    official_text;
-  assert_contains "ledger map IrSource records membership proof input type"
-    {|"membershipProofInputType": "Bytes<32>"|} official_text;
-  assert_contains "ledger map IrSource records membership proof input widths"
-    {|"membershipProofInputFieldByteWidths": [ 1, 31 ]|} official_text;
-  assert_contains "ledger map IrSource records membership proof replay bridge"
-    {|"membershipProofReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-witness-row-when-map-membership-matches"|}
-    official_text;
-  assert_contains "ledger map IrSource records membership proof materialized status"
-    {|"membershipProofStatus": "adapter-membership-proof-witness-input-materialized"|}
-    official_text;
-  assert_contains "ledger map IrSource records membership proof semantic status"
-    {|"membershipProofSemanticBindingStatus": "blocked-official-map-membership-proof-constraints-not-lowered"|}
-    official_text;
-  assert_contains "ledger map IrSource records membership proof semantic failure code"
-    {|"membershipProofFailureCode": "official-irsource-map-lookup-membership-proof-constraints-not-lowered"|}
-    official_text;
-  assert_contains "ledger map IrSource records selected value membership kind"
-    {|"selectedValueMembershipBindingKind": "map-lookup-selected-value-membership-binding"|}
-    official_text;
-  assert_contains "ledger map IrSource records selected value membership input bound"
-    {|"selectedValueMembershipBindingInputBound": true|} official_text;
-  assert_contains
-    "ledger map IrSource records selected value membership witness materialized"
-    {|"selectedValueMembershipBindingWitnessInputMaterialized": true|}
-    official_text;
-  assert_contains
-    "ledger map IrSource records selected value membership semantics unbound"
-    {|"selectedValueMembershipBindingBound": false|} official_text;
-  assert_contains "ledger map IrSource asserts selected value membership hash"
-    {|"selectedValueMembershipBindingHashAssertionBound": true|}
-    official_text;
-  assert_contains
-    "ledger map IrSource records selected value membership hash opcode"
-    {|"selectedValueMembershipBindingHashAssertionOpcode": "assert"|}
-    official_text;
-  assert_contains
-    "ledger map IrSource records selected value membership hash algorithm"
-    {|"selectedValueMembershipBindingHashAlgorithm": "persistent-hash-selected-value-entry-membership-v1"|}
-    official_text;
-  assert_contains
-    "ledger map IrSource records selected value membership hash status"
-    {|"selectedValueMembershipBindingHashBindingStatus": "selected-value-entry-membership-hash-asserted-against-binding-witness"|}
-    official_text;
-  assert_contains
-    "ledger map IrSource records selected value membership hash failure code"
-    {|"selectedValueMembershipBindingAssertionFailureCode": "official-irsource-map-lookup-selected-value-membership-binding-assertion-failed"|}
-    official_text;
-  assert_contains "ledger map IrSource records selected value membership input type"
-    {|"selectedValueMembershipBindingInputType": "Bytes<32>"|}
-    official_text;
-  assert_contains "ledger map IrSource records selected value membership input widths"
-    {|"selectedValueMembershipBindingInputFieldByteWidths": [ 1, 31 ]|}
-    official_text;
-  assert_contains
-    "ledger map IrSource records selected value membership contract status"
-    {|"selectedValueMembershipBindingContractMaterializationStatus": "adapter-derived-selected-value-membership-binding-witness-awaiting-replay"|}
-    official_text;
-  assert_contains
-    "ledger map IrSource records selected value membership replay bridge"
-    {|"selectedValueMembershipBindingReplayMaterializationStatus": "replay-adapter-materializes-redacted-selected-value-membership-binding-witness-row-when-map-membership-matches"|}
-    official_text;
-  assert_contains
-    "ledger map IrSource records selected value membership semantic status"
-    {|"selectedValueMembershipBindingSemanticBindingStatus": "blocked-official-selected-value-membership-binding-constraints-not-lowered"|}
-    official_text;
-  assert_contains "ledger map IrSource records selected value membership dependencies"
-    {|"selectedValueMembershipBindingDependsOn": [|} official_text;
-  assert_contains "ledger map IrSource records selected value root dependency"
-    {|"map-root-or-snapshot-commitment"|} official_text;
-  assert_contains "ledger map IrSource records selected value entry dependency"
-    {|"selected-entry-commitment"|} official_text;
-  assert_contains "ledger map IrSource records selected value membership dependency"
-    {|"membership-proof"|} official_text;
-  assert_contains "ledger map IrSource records selected value membership failure code"
-    {|"selectedValueMembershipBindingFailureCode": "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"|}
-    official_text;
+  assert_contains "ledger map IrSource records required evidence"
+    {|"requiredEvidence": [|} official_text;
+  assert_contains "ledger map IrSource requires the disclosed key"
+    {|"disclosed-key"|} official_text;
+  assert_contains "ledger map IrSource requires the claimed-value input"
+    {|"claimed-value-public-input"|} official_text;
+  assert_contains "ledger map IrSource requires duplicate-key rejection"
+    {|"duplicate-key-rejection"|} official_text;
   assert_not_contains "ledger map IrSource no longer blocks map root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;
   assert_not_contains "ledger map IrSource no longer blocks membership proof"
     "official-irsource-map-lookup-membership-proof-missing" official_text;
-  assert_contains "ledger map IrSource blocks membership proof constraints"
-    "official-irsource-map-lookup-membership-proof-constraints-not-lowered"
-    official_text;
   assert_not_contains "ledger map IrSource resolves map wire role"
     "official-irsource-map-lookup-map-wire-role-unsupported" official_text;
   assert_not_contains "ledger map IrSource duplicate policy is bound"
     "official-irsource-map-lookup-duplicate-key-policy-missing" official_text;
-  assert_not_contains
-    "ledger map IrSource no longer blocks missing selected value membership binding"
-    "official-irsource-map-lookup-selected-value-membership-binding-missing"
-    official_text;
-  assert_contains "ledger map IrSource blocks selected value membership constraints"
-    "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
-    official_text;
-  assert_not_contains "ledger map IrSource output is not unbound"
-    "official-irsource-map-lookup-output-unbound" official_text;
-  assert_not_contains "ledger map IrSource selected value proof input is bound"
-    "official-irsource-map-lookup-selected-value-proof-input-unbound"
-    official_text;
-  assert_not_contains "ledger map IrSource selected entry proof input is bound"
-    "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound"
-    official_text;
+  assert_not_contains "ledger map IrSource read is transcript bound"
+    "official-irsource-map-lookup-transcript-unbound" official_text;
   assert_not_contains "ledger map IrSource has no scalar map type blocker"
     "official-irsource-type-unsupported" official_text;
   assert_not_contains "ledger map IrSource has no generic unsupported map lookup"
@@ -49691,31 +49637,35 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
     {|"mapType": "Map<Bytes<32>, Uint<64>>"|} official_text;
   assert_contains "linkage map official text carries key type"
     {|"keyType": "Bytes<32>"|} official_text;
+  (* Lane M2b (2026-10-05): the phantom selected-value/commitment/
+     membership evidence legs are retired with the transcript wiring.
+     A LINKAGE map is a public circuit argument, not ledger state, so
+     the pure circuit never activates transcript binding and the map
+     read fail-closes in lowering on the transcript-unbound token (the
+     designed fail-closed path — never silently prove an unbound read).
+     num_inputs covers the input leg only (the old candidate padded it
+     to 11 with phantom commitment/membership widths). *)
   assert_contains "linkage map IrSource candidate stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "linkage map IrSource counts selected-entry commitment proof input"
-    {|"officialIrSourceJsonCandidateNumInputs": 11|} official_text;
+  assert_contains "linkage map IrSource names the fail-closed token"
+    "official-irsource-map-lookup-transcript-unbound" official_text;
+  assert_contains "linkage map IrSource names the unbound map memory"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "linkage map IrSource num_inputs is the input leg only"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
   assert_contains "linkage map IrSource records map lookup evidence lowering"
     {|"mapLookupEvidenceLowering": [|} official_text;
   assert_contains "linkage map IrSource records evidence lowering kind"
     {|"loweringKind": "map-lookup-evidence"|} official_text;
-  assert_contains "linkage map IrSource records non-scalar map policy"
-    {|"proofInputPolicy": "map-boundary-is-non-scalar-evidence"|}
+  assert_contains "linkage map IrSource records the read op program"
+    {|"mapReadOpProgram": "dup;idx(field);idx(key-as-value);popeq"|}
     official_text;
-  assert_contains "linkage map IrSource does not scalarize map boundary"
-    {|"mapBoundaryIsScalarized": false|} official_text;
   assert_contains "linkage map IrSource records declared key type"
     {|"declaredKeyType": "Bytes<32>"|} official_text;
   assert_contains "linkage map IrSource records declared value type"
     {|"declaredValueType": "Uint<64>"|} official_text;
-  assert_contains "linkage map IrSource binds selected value proof input"
-    {|"selectedValueProofInputBound": true|} official_text;
-  assert_contains "linkage map IrSource records selected value binding kind"
-    {|"selectedValueProofInputBindingKind": "map-lookup-selected-value-proof-input"|}
-    official_text;
-  assert_contains "linkage map IrSource records selected value membership gap"
-    {|"selectedValueMembershipBindingStatus": "adapter-selected-value-membership-binding-witness-input-materialized"|}
-    official_text;
+  assert_contains "linkage map IrSource records the disclosed key"
+    {|"mapReadKeyDisclosed": true|} official_text;
   assert_contains "linkage map IrSource binds duplicate key policy"
     {|"duplicateKeyPolicyBound": true|} official_text;
   assert_contains "linkage map IrSource records duplicate key policy"
@@ -49726,193 +49676,19 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains "linkage map IrSource records duplicate key policy status"
     {|"duplicateKeyPolicyStatus": "adapter-rejects-duplicate-normalized-map-keys-before-proof-runner"|}
     official_text;
+  assert_contains "linkage map IrSource records duplicate key failure code"
+    {|"duplicateKeyPolicyFailureCode": "official-proof-runner-replay-duplicate-map-key"|}
+    official_text;
   assert_contains "linkage map IrSource records adapter-bound evidence"
     {|"adapterBoundEvidence": [|} official_text;
   assert_contains "linkage map IrSource records duplicate-key adapter evidence"
     {|"duplicate-key-rejection"|} official_text;
-  assert_contains "linkage map IrSource records membership adapter evidence"
-    {|"membership-evidence"|} official_text;
-  assert_contains "linkage map IrSource records map commitment source"
-    {|"mapSnapshotCommitmentSource": "replay-adapter-map-snapshot-commitment"|}
-    official_text;
-  assert_contains "linkage map IrSource binds map commitment proof input"
-    {|"mapSnapshotCommitmentProofInputBound": true|} official_text;
-  assert_contains "linkage map IrSource records commitment proof input kind"
-    {|"mapSnapshotCommitmentProofInputBindingKind": "map-lookup-snapshot-commitment-proof-input"|}
-    official_text;
-  assert_contains "linkage map IrSource records commitment proof input type"
-    {|"mapSnapshotCommitmentProofInputType": "Bytes<32>"|} official_text;
-  assert_contains "linkage map IrSource records commitment proof input widths"
-    {|"mapSnapshotCommitmentProofInputFieldByteWidths": [ 1, 31 ]|}
-    official_text;
-  assert_contains "linkage map IrSource records commitment digest algorithm"
-    {|"mapSnapshotCommitmentDigestAlgorithm": "sha256-adapter-map-snapshot-commitment-v1"|}
-    official_text;
-  assert_contains "linkage map IrSource records snapshot replay materialization bridge"
-    {|"mapSnapshotCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-map-snapshot-valid"|}
-    official_text;
-  assert_contains "linkage map IrSource records selected entry source"
-    {|"selectedEntryCommitmentSource": "selected-key-value-proof-inputs"|}
-    official_text;
-  assert_contains "linkage map IrSource binds selected entry commitment proof input"
-    {|"selectedEntryCommitmentProofInputBound": true|} official_text;
-  assert_contains "linkage map IrSource records selected entry proof input kind"
-    {|"selectedEntryCommitmentProofInputBindingKind": "map-lookup-selected-entry-commitment-proof-input"|}
-    official_text;
-  assert_contains "linkage map IrSource records selected entry proof input type"
-    {|"selectedEntryCommitmentProofInputType": "Bytes<32>"|} official_text;
-  assert_contains "linkage map IrSource records selected entry proof input widths"
-    {|"selectedEntryCommitmentProofInputFieldByteWidths": [ 1, 31 ]|}
-    official_text;
-  assert_contains "linkage map IrSource records selected entry digest algorithm"
-    {|"selectedEntryCommitmentDigestAlgorithm": "persistent-hash-selected-key-value-v1"|}
-    official_text;
-  assert_contains "linkage map IrSource records selected entry hash assertion"
-    {|"selectedEntryCommitmentHashBindingStatus": "selected-key-value-hash-asserted-against-selected-entry-commitment"|}
-    official_text;
-  assert_contains "linkage map IrSource binds selected entry assertion"
-    {|"selectedEntryCommitmentAssertionBound": true|} official_text;
-  assert_contains "linkage map IrSource records selected entry assertion opcode"
-    {|"selectedEntryCommitmentAssertionOpcode": "assert"|} official_text;
-  assert_contains "linkage map IrSource records selected entry assertion failure code"
-    {|"selectedEntryCommitmentAssertionFailureCode": "official-irsource-map-lookup-selected-entry-commitment-assertion-failed"|}
-    official_text;
-  assert_contains "linkage map IrSource records selected entry assertion input policy"
-    {|"selectedEntryCommitmentAssertionInputPolicy": "persistent-hash-selected-key-value-compared-to-selected-entry-commitment"|}
-    official_text;
-  assert_contains "linkage map IrSource records replay materialization bridge"
-    {|"selectedEntryCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-membership-matches"|}
-    official_text;
-  assert_contains "linkage map IrSource root proof input is bound by snapshot root"
-    {|"mapRootProofInputBound": true|} official_text;
-  assert_contains "linkage map IrSource records map root binding kind"
-    {|"mapRootProofInputBindingKind": "map-lookup-snapshot-commitment-proof-input"|}
-    official_text;
-  assert_contains "linkage map IrSource records map root proof type"
-    {|"mapRootProofInputType": "Bytes<32>"|} official_text;
-  assert_contains "linkage map IrSource records map root proof widths"
-    {|"mapRootProofInputFieldByteWidths": [ 1, 31 ]|} official_text;
-  assert_contains "linkage map IrSource records map root digest algorithm"
-    {|"mapRootDigestAlgorithm": "sha256-adapter-map-snapshot-commitment-v1"|}
-    official_text;
-  assert_contains "linkage map IrSource records map root binding status"
-    {|"mapRootBindingStatus": "snapshot-root-proof-input-bound"|}
-    official_text;
-  assert_contains "linkage map IrSource records membership proof input bound"
-    {|"membershipProofInputBound": true|} official_text;
-  assert_contains "linkage map IrSource records membership witness materialized"
-    {|"membershipProofWitnessInputMaterialized": true|} official_text;
-  assert_contains "linkage map IrSource records membership proof semantics unbound"
-    {|"membershipProofBound": false|} official_text;
-  assert_contains "linkage map IrSource records membership proof binding kind"
-    {|"membershipProofBindingKind": "map-lookup-membership-proof"|}
-    official_text;
-  assert_contains "linkage map IrSource records membership proof root binding"
-    {|"membershipProofRootBindingKind": "map-lookup-snapshot-commitment-proof-input"|}
-    official_text;
-  assert_contains "linkage map IrSource records membership proof selected entry binding"
-    {|"membershipProofSelectedEntryBindingKind": "map-lookup-selected-entry-commitment-proof-input"|}
-    official_text;
-  assert_contains "linkage map IrSource records membership proof input type"
-    {|"membershipProofInputType": "Bytes<32>"|} official_text;
-  assert_contains "linkage map IrSource records membership proof input widths"
-    {|"membershipProofInputFieldByteWidths": [ 1, 31 ]|} official_text;
-  assert_contains "linkage map IrSource records membership proof replay bridge"
-    {|"membershipProofReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-witness-row-when-map-membership-matches"|}
-    official_text;
-  assert_contains "linkage map IrSource records membership proof materialized status"
-    {|"membershipProofStatus": "adapter-membership-proof-witness-input-materialized"|}
-    official_text;
-  assert_contains "linkage map IrSource records membership proof semantic status"
-    {|"membershipProofSemanticBindingStatus": "blocked-official-map-membership-proof-constraints-not-lowered"|}
-    official_text;
-  assert_contains "linkage map IrSource records membership proof semantic failure code"
-    {|"membershipProofFailureCode": "official-irsource-map-lookup-membership-proof-constraints-not-lowered"|}
-    official_text;
-  assert_contains "linkage map IrSource records selected value membership kind"
-    {|"selectedValueMembershipBindingKind": "map-lookup-selected-value-membership-binding"|}
-    official_text;
-  assert_contains "linkage map IrSource records selected value membership input bound"
-    {|"selectedValueMembershipBindingInputBound": true|} official_text;
-  assert_contains
-    "linkage map IrSource records selected value membership witness materialized"
-    {|"selectedValueMembershipBindingWitnessInputMaterialized": true|}
-    official_text;
-  assert_contains
-    "linkage map IrSource records selected value membership semantics unbound"
-    {|"selectedValueMembershipBindingBound": false|} official_text;
-  assert_contains "linkage map IrSource asserts selected value membership hash"
-    {|"selectedValueMembershipBindingHashAssertionBound": true|}
-    official_text;
-  assert_contains
-    "linkage map IrSource records selected value membership hash opcode"
-    {|"selectedValueMembershipBindingHashAssertionOpcode": "assert"|}
-    official_text;
-  assert_contains
-    "linkage map IrSource records selected value membership hash algorithm"
-    {|"selectedValueMembershipBindingHashAlgorithm": "persistent-hash-selected-value-entry-membership-v1"|}
-    official_text;
-  assert_contains
-    "linkage map IrSource records selected value membership hash status"
-    {|"selectedValueMembershipBindingHashBindingStatus": "selected-value-entry-membership-hash-asserted-against-binding-witness"|}
-    official_text;
-  assert_contains
-    "linkage map IrSource records selected value membership hash failure code"
-    {|"selectedValueMembershipBindingAssertionFailureCode": "official-irsource-map-lookup-selected-value-membership-binding-assertion-failed"|}
-    official_text;
-  assert_contains "linkage map IrSource records selected value membership input type"
-    {|"selectedValueMembershipBindingInputType": "Bytes<32>"|}
-    official_text;
-  assert_contains "linkage map IrSource records selected value membership input widths"
-    {|"selectedValueMembershipBindingInputFieldByteWidths": [ 1, 31 ]|}
-    official_text;
-  assert_contains
-    "linkage map IrSource records selected value membership contract status"
-    {|"selectedValueMembershipBindingContractMaterializationStatus": "adapter-derived-selected-value-membership-binding-witness-awaiting-replay"|}
-    official_text;
-  assert_contains
-    "linkage map IrSource records selected value membership replay bridge"
-    {|"selectedValueMembershipBindingReplayMaterializationStatus": "replay-adapter-materializes-redacted-selected-value-membership-binding-witness-row-when-map-membership-matches"|}
-    official_text;
-  assert_contains
-    "linkage map IrSource records selected value membership semantic status"
-    {|"selectedValueMembershipBindingSemanticBindingStatus": "blocked-official-selected-value-membership-binding-constraints-not-lowered"|}
-    official_text;
-  assert_contains "linkage map IrSource records selected value membership dependencies"
-    {|"selectedValueMembershipBindingDependsOn": [|} official_text;
-  assert_contains "linkage map IrSource records selected value root dependency"
-    {|"map-root-or-snapshot-commitment"|} official_text;
-  assert_contains "linkage map IrSource records selected value entry dependency"
-    {|"selected-entry-commitment"|} official_text;
-  assert_contains "linkage map IrSource records selected value membership dependency"
-    {|"membership-proof"|} official_text;
-  assert_contains "linkage map IrSource records selected value membership failure code"
-    {|"selectedValueMembershipBindingFailureCode": "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"|}
-    official_text;
-  assert_not_contains "linkage map IrSource no longer blocks missing root binding"
-    "official-irsource-map-lookup-root-binding-missing" official_text;
-  assert_not_contains "linkage map IrSource no longer blocks missing membership proof"
-    "official-irsource-map-lookup-membership-proof-missing" official_text;
-  assert_contains "linkage map IrSource blocks membership proof constraints"
-    "official-irsource-map-lookup-membership-proof-constraints-not-lowered"
-    official_text;
-  assert_not_contains "linkage map IrSource duplicate policy is bound"
-    "official-irsource-map-lookup-duplicate-key-policy-missing" official_text;
-  assert_not_contains
-    "linkage map IrSource no longer blocks missing selected value membership binding"
-    "official-irsource-map-lookup-selected-value-membership-binding-missing"
-    official_text;
-  assert_contains "linkage map IrSource blocks selected value membership constraints"
-    "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
-    official_text;
-  assert_not_contains "linkage map IrSource output is not unbound"
-    "official-irsource-map-lookup-output-unbound" official_text;
-  assert_not_contains "linkage map IrSource selected value proof input is bound"
-    "official-irsource-map-lookup-selected-value-proof-input-unbound"
-    official_text;
-  assert_not_contains "linkage map IrSource selected entry proof input is bound"
-    "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound"
-    official_text;
+  assert_contains "linkage map IrSource records required evidence"
+    {|"requiredEvidence": [|} official_text;
+  assert_contains "linkage map IrSource requires the disclosed key"
+    {|"disclosed-key"|} official_text;
+  assert_contains "linkage map IrSource requires the claimed-value input"
+    {|"claimed-value-public-input"|} official_text;
   assert_not_contains "linkage map IrSource has no generic unsupported map lookup"
     "official-irsource-opcode-unsupported:wire.expr.map-lookup" official_text;
   let official_text_files =
@@ -67208,21 +66984,37 @@ let test_midnight_s3_inspect_no_temps_at_head _ =
    schema upstream, every map-lookup path that could reach proof
    semantics stays fail-closed behind named diagnostics. *)
 
-let test_midnight_map_lookup_emitter_stays_not_ready _ =
+(* Lane M2b (2026-10-05): the MZK-K "map lookup emitter stays not ready"
+   era ended — a ledger-backed map read with a disclosed key now lowers
+   transcript-bound (dup/idx/idx/popeq op program; the phantom
+   snapshot/commitment/membership evidence legs were retired with the
+   wiring). The emitter pin flips to the new truth: candidate Ready, the
+   transcript evidence named, the single-instruction (no per-entry
+   unroll) shape kept, and the duplicate-KEY policy surface (input
+   adapter) still pinned — that policy is what the replay/runner tests
+   below enforce. *)
+let test_midnight_map_lookup_emitter_binds_transcript_read _ =
   let program = parse_ledger_map_lookup_program () in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "good map lookup keeps irsource not ready"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "good map lookup emits no irsource json"
-    {|"officialIrSourceJsonCandidate": null|} official_text;
-  assert_contains "good map lookup names membership blocker"
-    "official-irsource-map-lookup-membership-proof-constraints-not-lowered"
+  assert_contains "map lookup irsource now ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "map lookup emits irsource json"
+    {|"officialIrSourceJsonCandidate": {|} official_text;
+  assert_contains "map lookup lowering is transcript bound"
+    {|"loweringStatus": "transcript-bound-map-read"|} official_text;
+  assert_contains "map lookup read op program named"
+    {|"mapReadOpProgram": "dup;idx(field);idx(key-as-value);popeq"|}
     official_text;
-  assert_contains "good map lookup names binding blocker"
-    "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
-    official_text;
+  assert_contains "map lookup key disclosed"
+    {|"mapReadKeyDisclosed": true|} official_text;
+  assert_contains "map wire ledger backed"
+    {|"mapWireLedgerBacked": true|} official_text;
+  assert_contains "map lookup still pins duplicate-key policy"
+    {|"duplicateKeyPolicyBound": true|} official_text;
+  assert_contains "duplicate-key failure code pinned"
+    "official-proof-runner-replay-duplicate-map-key" official_text;
   let official_text_json = Yojson.Safe.from_string official_text in
   let map_lookup_instruction_count =
     match official_text_json with
@@ -70344,9 +70136,16 @@ ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY NEW-BALANCE.
 END CONTRACT FU1-DOUBLE-INSERT.
 |}
 
-(* Map handles are identities, not SSA values: two inserts to one map
-   block with map-handle and mint no versions. *)
-let test_fu1_map_handle_blocked _ =
+(* Lane M2b (2026-10-05, M2b/bugs BUG-1): map inserts version per
+   generation. A map-insert target written only by top-level inserts
+   becomes a versionable handle — the ledger map row seeds version 0 and
+   each insert mints its own output wire (balances@v1/balances@v2), so
+   unrolled inserts no longer collapse onto the base map wire (the shape
+   that used to fire official-duplicate-output-wire). Branch-nested or
+   mixed map-write shapes stay collapsed as branch-write (fail-closed
+   rule unchanged; see test_fu1_branch_write_blocked for the scalar
+   analog). *)
+let test_fu1_map_inserts_version_per_generation _ =
   let program =
     parse_source ~filename:"fu1_double_insert.cabol" fu1_double_insert_source
   in
@@ -70356,15 +70155,25 @@ let test_fu1_map_handle_blocked _ =
   let draft_string = Cabol_midnight.Direct_zkir_draft.render ir in
   let circuit = fu1_single_draft_circuit "fu1_double_insert" draft_string in
   let marker = fu1_version_marker "fu1_double_insert" circuit in
-  assert_equal ~msg:"nothing versioned" [] (fu1_jlist "versioned" marker);
-  let blocked =
-    fu1_jlist "blocked" marker
+  let versioned =
+    fu1_jlist "versioned" marker
     |> List.map (fun entry ->
-           (fu1_jstr "name" entry, fu1_jstr "reason" entry))
+           (fu1_jstr "name" entry, fu1_jint "versions" entry))
   in
-  assert_equal ~msg:"balances map-handle" [ ("balances", "map-handle") ]
-    blocked;
-  assert_not_contains "no versioned names" "@v" draft_string
+  assert_equal ~msg:"balances versions per insert" [ ("balances", 2) ]
+    versioned;
+  assert_equal ~msg:"map handle no longer blocked" [] (fu1_jlist "blocked" marker);
+  let wires = fu1_jlist "wireTable" circuit in
+  let value_names =
+    wires
+    |> List.filter (fun wire -> fu1_jstr "sourceKind" wire = "value")
+    |> List.map (fu1_jstr "valueName")
+  in
+  List.iter
+    (fun want ->
+      assert_bool ("has wire " ^ want) (List.mem want value_names))
+    [ "balances"; "balances@v1"; "balances@v2" ];
+  assert_not_contains "no dangling wires" "wire-unknown:" draft_string
 
 (* R7 GUARD-RANGE (was: FU1 M3 kept refusal): the source-shape layer
    still pins exactly the guard code (fail-closed default, never
@@ -70495,7 +70304,8 @@ let midnight_fu1_value_wires_tests =
     "FU1 zero churn structural" >:: test_fu1_zero_churn_structural;
     "FU1 zero churn bytes" >:: test_fu1_zero_churn_bytes;
     "FU1 branch write blocked" >:: test_fu1_branch_write_blocked;
-    "FU1 map handle blocked" >:: test_fu1_map_handle_blocked;
+    "FU1 map inserts version per generation"
+    >:: test_fu1_map_inserts_version_per_generation;
     "FU1 emission varying" >:: test_fu1_refusal_varying;
     "FU1 emission until" >:: test_fu1_refusal_until;
     "FU1 emission if-defer" >:: test_fu1_refusal_if_defer;
@@ -72563,8 +72373,14 @@ let test_midnight_mzk_n_serializer_text_gating _ =
 
 let test_midnight_mzk_n_serializer_blocked_candidates _ =
   (* A map-blocked program never produces a ready official-text candidate;
-     the fake-serializer lifecycle records the invalid candidate report. *)
-  let program = parse_ledger_map_lookup_program () in
+     the fake-serializer lifecycle records the invalid candidate report.
+     Lane M2b (2026-10-05): the LEDGER map lookup became transcript-bound
+     and Ready, so the blocked-candidate leg pins the LINKAGE map lookup
+     instead — a public-argument map never activates transcript binding
+     and the read fail-closes (official-irsource-map-lookup-transcript-
+     unbound), preserving this test's subject: serializer candidate-input
+     validation of a blocked candidate. *)
+  let program = parse_linkage_map_lookup_program () in
   let dir = make_temp_dir "cabol_midnight_mzk_n_serializer_blocked" in
   let fake_serializer = Filename.concat dir "fake-midnight-zkir-serializer" in
   write_executable fake_serializer
@@ -73334,8 +73150,14 @@ let midnight_unlowered_token_tests =
 
 let midnight_map_blocked_state_tests =
   [
-    "MZK-K map lookup emitter stays not ready"
-    >:: test_midnight_map_lookup_emitter_stays_not_ready;
+    (* Lane M2b (2026-10-05): suite renamed from "map membership stays
+       blocked (MZK-K)" — the emit side now binds disclosed ledger map
+       reads transcript-bound, so "stays blocked" misstates the live
+       truth. The MZK-K replay policy core is unchanged: duplicate-key
+       rejection, runner-blocking, iteration scoping, undeclared-base
+       rejection. *)
+    "MZK-K map lookup emitter binds transcript read (M2b)"
+    >:: test_midnight_map_lookup_emitter_binds_transcript_read;
     "MZK-K map replay rejects duplicate keys"
     >:: test_midnight_map_replay_rejects_duplicate_keys;
     "MZK-K map replay failure blocks runner invocation"
@@ -73446,8 +73268,12 @@ let midnight_bzkir_pinned_digests =
     );
     ( "map_insert_abi",
       "update_balance",
-      "2a44191f30d1b63b00f41c3efba5beb189ff3307e69fc8f4475284503d1673f4",
-      "17c666988cf9ff05089f61e68a90a47f7b07f86c1c14bb4359bb21d50393ac6b"
+      (* Lane M2b (2026-10-05): map inserts lower transcript-bound
+         (idx{pushPath}/push/push/ins/ins program, public-input key/value
+         fields) — candidate bytes re-pinned from the regenerated
+         goldens. *)
+      "3bae38a3a8a04c23751d8d49f71ab3b3c61d9e27da1e813af35a4491cdb23608",
+      "aa22c13323e5f90589d06d3484c394472e71d78f6836ef5e8f8d56f63531ffd5"
     );
   ]
 
@@ -73505,13 +73331,16 @@ let midnight_bzkir_row_ready row =
 
 let midnight_package_executor_pins =
   [
-    (* Lane M2a (2026-10-04): map op programs in the embedded executor. *)
+    (* Lane M2b (2026-10-05): ledger() map accessors
+       (member/size/isEmpty/[Symbol.iterator]) in the embedded executor;
+       digests applied from the M2b/accessors cell, each recomputed over
+       the embedded literals (OCaml sha256 oracle) by the finisher cell. *)
     ( "descriptors.mjs",
-      "dcecf81beeaff18b90b3b911c44053674ad8e355f2a741abb47b7e01e26ef405" );
+      "5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9" );
     ( "runner.mjs",
-      "3424a2037e554741a49253898df3818951691adc0d155d80ade7c9bcb3698987" );
+      "af4e9e7849bf2322a4f30516f410b78be0dd01f0ec8d8bf653bf0409dcf45ed4" );
     ( "contract.mjs",
-      "21cc95c989de84507b652169e2a72fe3121b8ab44f4ada8b81c8fea07fe9f6d8" );
+      "e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de" );
   ]
 
 let test_midnight_lane_x_digest_probe _ =
@@ -73958,7 +73787,7 @@ let suite =
          >::: midnight_undeclared_reference_tests;
          "unlowered tokens replace generic fallbacks (MZK-O SITE-2..5)"
          >::: midnight_unlowered_token_tests;
-         "map membership stays blocked (MZK-K)"
+         "map membership replay policy (MZK-K)"
          >::: midnight_map_blocked_state_tests;
          "machine failure surface inventory (MZK-N)"
          >::: midnight_failure_surface_inventory_tests;
@@ -74539,10 +74368,18 @@ let suite =
          >:: test_midnight_exec_zkir_crosscheck;
          "map-read-js executor (Lane M2a)"
          >:: test_midnight_map_read_js_executor;
+         "map insert twice versions per generation (Lane M2b)"
+         >:: test_midnight_map_insert_twice_versions_per_generation;
+         "map data insert Field widening (Lane M2b)"
+         >:: test_midnight_map_data_insert_field_widening;
          "ledger read ABI matches golden"
          >:: test_midnight_ledger_read_abi_matches_golden;
          "map insert ABI matches golden"
          >:: test_midnight_map_insert_abi_matches_golden;
+         "map insert twice ABI matches golden (Lane M2b)"
+         >:: test_midnight_map_insert_twice_abi_matches_golden;
+         "map data insert ABI matches golden (Lane M2b)"
+         >:: test_midnight_map_data_insert_abi_matches_golden;
          "scalar public return ABI matches golden"
          >:: test_midnight_scalar_public_return_abi_matches_golden;
          "field public return ABI matches golden"

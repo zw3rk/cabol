@@ -207,7 +207,9 @@ let state_data =
           "golden:field_public_return";
           "golden:ledger_group_leaf_read";
           "golden:ledger_read_abi";
+          "golden:map_data_insert";
           "golden:map_insert_abi";
+          "golden:map_insert_twice";
           "golden:map_read_js";
           "golden:privacy_bulletin_board";
           "golden:pure_hash_commitment";
