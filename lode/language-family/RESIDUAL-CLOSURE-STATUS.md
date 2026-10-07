@@ -29,9 +29,17 @@ commit). Campaign dir: `lode/language-family/residual-closure-2026-10-05/`.
 
 ## Stage R1 (residuals) — IN FLIGHT
 
-12 lanes dispatched per the R1 authoring workflow (Flash workers, GLM-5.3
-reviews afterwards, serial merges via lane-merge.sh, ledger flips
-controller-scripted from `<SLUG>-dispositions.json` at stage exit).
+12 lanes dispatched 2026-10-07 via the R1 authoring workflow
+(`workflows/r1-authoring.dwf.ts`, run dwfrun-f472aec1, Flash workers via
+`account:zai-individual-coding-plan/GLM-5.3-Flash`), worktrees
+`../cabol-<slug>-res01` all forked at the R0 commit c28eeb4ee and
+direnv-allowed. Reviews afterwards: `workflows/r1-review.dwf.ts` (12
+fresh-context GLM-5.3 reviewers, dossier gate; script-review gate run
+before submission). Serial merges via lane-merge.sh (slug map covers all
+12 R1 slugs + R2 cl/co/ad). Ledger flips at stage exit:
+`apply-dispositions.py` (terminal-state validation, --verify route gate,
+atomic write, per-lane reasoned commits). R2 WOs staged (WO-R2-CL/CO/AD,
+347ebaee2) for dispatch at the R1 merge drain.
 
 | Lane | Class(es) | Rows | State |
 |------|-----------|------|-------|
