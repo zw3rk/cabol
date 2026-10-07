@@ -335,19 +335,23 @@ let test_purpose_context_line _ =
     ~filename:"purpose.abas" ~line:4 ~column:3 ~code:"ABAS-E2101"
     "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
 
-(* ABA-20: only SPENDING CONTEXT is sanctioned; a non-spending purpose line
-   rejects with the dedicated ABAS-E2280, never accepted by analogy. *)
+(* ABA-20 (amended by the residual-closure R3 minting wave, lane MA): the
+   sanctioned purpose lines are SPENDING CONTEXT, MINTING CONTEXT, and
+   REWARDING CONTEXT; CERTIFYING/VOTING/PROPOSING still reject with the
+   dedicated ABAS-E2280, never accepted by analogy. (The MINTING pin this
+   test carried at the QR route landing was superseded by WO-R3-MA — the
+   minting boundary's value-level suite is test_ma_minting.) *)
 let test_purpose_line_spending_only _ =
-  let minting =
-    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  MINTING CONTEXT Ctx\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  let certifying =
+    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  CERTIFYING CONTEXT Ctx\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
   in
-  let error = parse_error ~filename:"mint.abas" minting in
-  assert_equal ~msg:"MINTING CONTEXT: code" "ABAS-E2280" error.code;
-  assert_equal ~msg:"MINTING CONTEXT: line" 4 error.span.start.line;
-  assert_equal ~msg:"MINTING CONTEXT: column" 3 error.span.start.column;
+  let error = parse_error ~filename:"mint.abas" certifying in
+  assert_equal ~msg:"CERTIFYING CONTEXT: code" "ABAS-E2280" error.code;
+  assert_equal ~msg:"CERTIFYING CONTEXT: line" 4 error.span.start.line;
+  assert_equal ~msg:"CERTIFYING CONTEXT: column" 3 error.span.start.column;
   assert_bool
-    ("MINTING CONTEXT names the purpose: " ^ error.message)
-    (contains ~needle:"MINTING" error.message);
+    ("CERTIFYING CONTEXT names the purpose: " ^ error.message)
+    (contains ~needle:"CERTIFYING" error.message);
   expect_located_parse_error ~label:"VOTING CONTEXT" ~filename:"mint.abas"
     ~line:4 ~column:3 ~code:"ABAS-E2280"
     "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  VOTING CONTEXT Ctx\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
