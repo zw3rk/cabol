@@ -380,6 +380,27 @@ let test_form_threshold_count _ =
          "  signed:(datum`signatories) in tx`signatories;\n  count:+/signed;\n  enough:count>=datum`minNumSignatures;\n  require[\"not enough signatures\";enough];\n  1b\n"
        ())
 
+let multisig_v1_source =
+  (* CU-061's spelling: the module set carries TWO case-colliding CamelCase
+     siblings mined from different units — MultiSigDatumV1 (CU-144:
+     signatories/minNumSignatures) and MultisigDatumV1 (CU-061: signers/
+     threshold/fund_policy_id/fund_asset_name/spending_limit).  The exact
+     canonical spelling resolves to ITS OWN schema (residual-closure K3):
+     the either-spelling fallback previously returned the data-order first
+     match (MultiSigDatumV1) and refused MultisigDatum (KARD-E2830). *)
+  locked_source
+    ~imports:"imports:`PlutusV3`MultisigDatumV1;"
+    ~combinator:"compiledValidator:PlutusV3.spendingValidator[\n  MultisigDatumV1.MultisigDatum;\n  claimLogic\n ];"
+    ~body:
+      "  signed:(datum`signers) in tx`signatories;\n  count:+/signed;\n  enough:count>=datum`threshold;\n  require[\"not enough signatures\";enough];\n  1b\n"
+    ()
+
+let test_form_module_case_collision_resolves _ =
+  (* the CU-061 shape checks through its own canonical spelling: the
+     declared record fixes tag 0 / arity 5 and the guard reads its
+     declared fields *)
+  assert_check_positive_aux "form-module-case-collision" multisig_v1_source
+
 let test_form_helper_record _ =
   (* CU-043's "contract records, not entries": an uncalled helper lambda
      checks as a record (closed names); the exported policy stays
@@ -466,6 +487,38 @@ let test_diag_bool_datum_field_equality _ =
 let test_diag_unknown_module _ =
   assert_refusal_at ~label:"diag-module" ~code:"KARD-E2810" ~line:2
     (locked_source ~imports:"imports:`PlutusV3`NoSuchModuleV1;" ())
+
+let test_diag_collision_sibling_type_refuses_located _ =
+  (* the resolution fix does not smear the other way: under the canonical
+     MultisigDatumV1 spelling the sibling's constructor MultiSigDatum is
+     still undeclared — refused located at the combinator's type span
+     (KARD-E2830), naming the module's own declared record *)
+  match compile_auto ~path:"diag-collision-sibling.karda" (locked_source
+          ~imports:"imports:`PlutusV3`MultisigDatumV1;"
+          ~combinator:"compiledValidator:PlutusV3.spendingValidator[\n  MultisigDatumV1.MultiSigDatum;\n  claimLogic\n ];"
+          ()) with
+  | Ok _ -> assert_failure "diag-collision-sibling: expected refusal"
+  | Error message ->
+      assert_bool
+        ("diag-collision-sibling: expected KARD-E2830 in: " ^ message)
+        (contains_sub ~sub:"KARD-E2830" message);
+      assert_bool
+        ("diag-collision-sibling: expected the sibling type named: " ^ message)
+        (contains_sub ~sub:"type MultiSigDatum is not declared" message);
+      assert_bool
+        ("diag-collision-sibling: expected the canonical module named: "
+       ^ message)
+        (contains_sub
+           ~sub:"the imported module MultisigDatumV1 (MultisigDatumV1)"
+           message);
+      assert_bool
+        ("diag-collision-sibling: expected the declared record named: "
+       ^ message)
+        (contains_sub ~sub:"declare MultisigDatum" message);
+      assert_bool
+        ("diag-collision-sibling: expected located span at line 10, in: "
+       ^ message)
+        (contains_sub ~sub:"line 10," message)
 
 let test_diag_user_lambda_call _ =
   assert_refusal_at ~label:"diag-call" ~code:"KARD-E2829" ~line:4
@@ -692,6 +745,55 @@ let test_eval_threshold_count _ =
   assert_accept ~label:(label ^ "-3-of-3") arts
     (ctx ~min:3 ~signers:[ fb pkh_a; fb pkh_b; fb pkh_c ]);
   assert_reject ~label:(label ^ "-0-of-3") arts (ctx ~min:1 ~signers:[])
+
+let test_eval_module_case_collision_threshold _ =
+  (* value level (residual-closure K3): the CU-061 MultisigDatumV1 record
+     — Constr 0, arity 5: signers (byte list), threshold, fund_policy_id,
+     fund_asset_name, spending_limit — is the shape the resolved schema
+     fixes: the threshold idiom accepts/rejects on the SIGNED COUNT, and
+     the decode fails closed on a wrong tag or a short field list.  The
+     sibling direction keeps its own record (test_eval_threshold_count:
+     MultiSigDatumV1's signatories/minNumSignatures, arity 2). *)
+  let label = "eval-multisig-v1-threshold" in
+  let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") multisig_v1_source) in
+  let ms1_datum ~min =
+    constr 0
+      [ dlist (List.map fb [ pkh_a; pkh_b; pkh_c ]);
+        i min;
+        fb (String.concat "" (List.init 28 (fun _ -> "cc")));
+        b "fund-asset";
+        i 1000 ]
+  in
+  let ctx ~(datum : U.data) ~(signers : U.data list) =
+    spending_ctx ~datum:(Some datum) ~tag_override:None ~signatories:signers
+      ~lower_closed:true (Finite 2000) ()
+  in
+  (* two of the datum's three signers signed, threshold 2: accept *)
+  assert_accept ~label:(label ^ "-2-of-3") arts
+    (ctx ~datum:(ms1_datum ~min:2) ~signers:[ fb pkh_a; fb pkh_b ]);
+  (* one of three, threshold 2: the require fires on the VALUE *)
+  assert_reject ~label:(label ^ "-1-of-3") arts
+    (ctx ~datum:(ms1_datum ~min:2) ~signers:[ fb pkh_a ]);
+  (* zero signed, threshold 1: reject *)
+  assert_reject ~label:(label ^ "-0-of-3") arts
+    (ctx ~datum:(ms1_datum ~min:1) ~signers:[]);
+  (* wrong datum arity (field list short of the declared 5): reject at the
+     combinator's tag+arity decode *)
+  assert_reject ~label:(label ^ "-wrong-arity") arts
+    (ctx
+       ~datum:(constr 0 [ dlist (List.map fb [ pkh_a; pkh_b; pkh_c ]); i 2 ])
+       ~signers:[ fb pkh_a; fb pkh_b ]);
+  (* wrong datum tag (the declared record is tag 0): reject at the decode *)
+  assert_reject ~label:(label ^ "-wrong-tag") arts
+    (ctx
+       ~datum:
+         (constr 1
+            [ dlist (List.map fb [ pkh_a; pkh_b; pkh_c ]);
+              i 2;
+              fb (String.concat "" (List.init 28 (fun _ -> "cc")));
+              b "fund-asset";
+              i 1000 ])
+       ~signers:[ fb pkh_a; fb pkh_b ])
 
 (* ------------------------------------------------------------------ *)
 (* (f) Round-2 revise — the review dossier's fixes, value-level         *)
@@ -969,6 +1071,8 @@ let () =
              "boolean-atoms" >:: test_form_boolean_atoms;
              "integer-addition-fence" >:: test_form_integer_addition_fence;
              "threshold-count" >:: test_form_threshold_count;
+             "module-case-collision" >::
+             test_form_module_case_collision_resolves;
              "helper-record" >:: test_form_helper_record;
              "backtick-symbols" >:: test_form_backtick_symbols ];
          TestList
@@ -982,6 +1086,8 @@ let () =
              "cross-unit-comparison" >:: test_diag_cross_unit_comparison;
              "bool-datum-field-equality" >:: test_diag_bool_datum_field_equality;
              "unknown-module" >:: test_diag_unknown_module;
+             "collision-sibling-type" >::
+             test_diag_collision_sibling_type_refuses_located;
              "user-lambda-call" >:: test_diag_user_lambda_call;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
@@ -997,6 +1103,8 @@ let () =
              test_eval_datum_presence_failclosed;
              "boolean-boundary" >:: test_eval_boolean_boundary;
              "threshold-count" >:: test_eval_threshold_count;
+             "module-case-collision-threshold" >::
+             test_eval_module_case_collision_threshold;
              "bound-datum-field-decodes" >:: test_eval_bound_datum_field_decodes;
              "doubly-aliased-vector-fuses" >::
              test_eval_doubly_aliased_vector_fuses;
