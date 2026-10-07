@@ -214,7 +214,79 @@ let find_pic ctx name =
     2. REDEFINES — generate a substring/extraction over the base field.
     3. LINKAGE hierarchical field resolution.
     4. [ctx.vars] / raw identifier fallback. *)
+(** {2 MC per-purpose gate on the ScriptInfo identity names (R3 minting wave)}
+
+    The V3 preamble binds each purpose's ScriptInfo identity name —
+    [generate_v3_preamble]'s [with_scriptinfo] arms: CURRENT-POLICY-ID
+    under Minting, CURRENT-SPENDING-UTXO under Spending,
+    CURRENT-STAKE-CRED under Rewarding, CURRENT-CERTIFICATE /
+    CURRENT-CERT-INDEX under Certifying, CURRENT-VOTER under Voting,
+    CURRENT-PROPOSAL / CURRENT-PROPOSAL-INDEX under Proposing. The
+    declared purpose decides which of the names exist.
+
+    A bare reference to a name another purpose owns used to fall
+    through [lookup_var]'s identity fallback into a free CPS variable
+    and die in the backend as "[BE-CPS-WF] Free variable in CPS
+    (compiler bug)" — fail-closed, but a diagnostic that told the user
+    the program was fine and the compiler broken. The gate refuses the
+    spelling at the identifier itself, located at the referencing
+    statement and naming the owning purpose — the same law the CALL
+    layer enforces for reward-credential (xr_require_rewarding) and the
+    I-C own-identity forms (ic_require_own_identity_purpose): identity
+    is context-derived only (FAM-2), and a wrong-purpose identity read
+    is a compile-time located reject, never a substitution. *)
+
+let purpose_spelling = function
+  | Spending -> "SPENDING"
+  | Minting -> "MINTING"
+  | Certifying -> "CERTIFYING"
+  | Rewarding -> "REWARDING"
+  | Voting -> "VOTING"
+  | Proposing -> "PROPOSING"
+
+(* Title-case owner spelling in the parenthetical, matching the
+   xr_require_rewarding diagnostic convention ("… exists only in
+   Rewarding ScriptInfo"). *)
+let purpose_spelling_title = function
+  | Spending -> "Spending"
+  | Minting -> "Minting"
+  | Certifying -> "Certifying"
+  | Rewarding -> "Rewarding"
+  | Voting -> "Voting"
+  | Proposing -> "Proposing"
+
+(* Canonical spelling (the preamble binds these uppercased), owning
+   purpose, and the short description the diagnostic carries. *)
+let scriptinfo_name_purposes : (string * script_purpose * string) list =
+  [ ("CURRENT-POLICY-ID", Minting, "policy id");
+    ("CURRENT-SPENDING-UTXO", Spending, "spent UTXO reference");
+    ("CURRENT-STAKE-CRED", Rewarding, "stake credential");
+    ("CURRENT-CERTIFICATE", Certifying, "governed certificate");
+    ("CURRENT-CERT-INDEX", Certifying, "certificate index");
+    ("CURRENT-VOTER", Voting, "voter");
+    ("CURRENT-PROPOSAL", Proposing, "governance proposal");
+    ("CURRENT-PROPOSAL-INDEX", Proposing, "proposal index"); ]
+
+let require_scriptinfo_name_purpose ctx id =
+  let want = String.uppercase_ascii id in
+  match
+    List.find_map
+      (fun (name, owner, desc) ->
+         if want = name then Some (owner, desc) else None)
+      scriptinfo_name_purposes
+  with
+  | Some (owner, desc) when owner <> ctx.script_purpose ->
+      Error.raise_located !Utils.current_stmt_loc
+        (Printf.sprintf
+           "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+            ScriptInfo); %s ScriptInfo carries no %s"
+           want (purpose_spelling owner) desc
+           (purpose_spelling_title owner)
+           (purpose_spelling ctx.script_purpose) desc)
+  | _ -> ()
+
 let rec transform_identifier ctx id =
+  require_scriptinfo_name_purpose ctx id;
   match List.assoc_opt id ctx.local_overrides with
   | Some local -> mk_var local
   | None ->
