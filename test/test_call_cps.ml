@@ -11197,6 +11197,526 @@ END CONTRACT test-xr-malformed.
     (malformed_call
        "        CALL \"withdrawal-lovelace-at-credential\" USING WS-A.")
 
+(* MC lane (R3 minting wave): the MINTING purpose boundary on concrete
+   V3 fixtures — value-level accept/reject through the full pipeline
+   and the reference CEK, the fail-closed wrong-purpose law on both
+   sides (runtime S-02A preamble gates, compile-time located identity
+   gate), and the FAM-2 identity leg (policy id read from ScriptInfo
+   only, never fabricated).
+
+   MintingScript = Constr 0 [B currency-symbol] (transform.ml
+   with_scriptinfo Minting arm: tag gate, exact-list arity gate,
+   UnBData+PBData roundtrip gate, binds CURRENT-POLICY-ID).
+   txInfo.mint = Map CurrencySymbol (Map TokenName Integer): the
+   value-of-mint-asset / count-mint-assets probes fold it; a burn
+   reads as a negative quantity, an absent key as 0. *)
+let mcm_policy_id = "mcpolicyidhash"
+let mcm_asset_name = "mcasset"
+
+let mcm_mint ~entries =
+  Cabol_uplc.Uplc_ast.Map entries
+
+let mcm_txinfo ~mint =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ Cabol_uplc.Uplc_ast.DataList [];          (*  0 inputs *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  1 referenceInputs *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  2 outputs *)
+       xr_lovelace 0;                            (*  3 fee *)
+       mint;                                     (*  4 mint — the view under test *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  5 certificates *)
+       Cabol_uplc.Uplc_ast.Map [];               (*  6 wdrl *)
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.Constr
+                   (Z.one, [ xr_lovelace 0 ]); tc_closed_cl ]);
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero, [ tc_pos_inf_ext; tc_closed_cl ]) ]); (* 7 valid_range *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  8 signatories *)
+       Cabol_uplc.Uplc_ast.Map [];               (*  9 redeemers *)
+       Cabol_uplc.Uplc_ast.Map [];               (* 10 datums *)
+       Cabol_uplc.Uplc_ast.B Bytes.empty;        (* 11 txId *)
+       Cabol_uplc.Uplc_ast.Map [];               (* 12 votes *)
+       Cabol_uplc.Uplc_ast.DataList [];          (* 13 proposalProcedures *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []);   (* 14 treasury (Nothing) *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]) (* 15 donation (Nothing) *)
+
+let mcm_ctx_data ~redeemer ~scriptinfo ~mint =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ mcm_txinfo ~mint;
+       redeemer;
+       scriptinfo ])
+
+(* The minting fixture: ScriptInfo = Constr 0 [B policy id], the mint
+   map minting one asset under that policy, the redeemer naming the
+   expected asset. *)
+let mcm_minting_ctx ~asset_name ~mint ~policy_payload =
+  mcm_ctx_data
+    ~redeemer:
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string asset_name) ]))
+    ~scriptinfo:
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string policy_payload) ]))
+    ~mint
+
+let mcm_one_asset_mint ~policy ~name ~qty =
+  mcm_mint
+    ~entries:[
+      ( Cabol_uplc.Uplc_ast.B (Bytes.of_string policy),
+        Cabol_uplc.Uplc_ast.Map
+          [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string name),
+              xr_lovelace qty ) ] ) ]
+
+(* The one-shot minting policy the value tests run: the minted
+   quantity of (own policy id, redeemer-named asset) must equal the
+   policy floor exactly, and the mint must carry exactly one asset
+   class. CURRENT-POLICY-ID is read bare — the context is the only
+   source of the policy id (FAM-2). *)
+let mcm_policy_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MC-MINT-POLICY.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-ASSET-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 MINT-TRANSACTION.
+   10 FILLER PIC X(1).
+05 MINT-REDEEMER.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-mint-asset"
+             USING CURRENT-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-MINTED.
+        IF WS-MINTED IS NOT EQUAL TO 1000
+           REJECT BECAUSE "mint quantity deviates from policy"
+        END-IF.
+        CALL "count-mint-assets" RETURNING WS-ASSET-COUNT.
+        IF WS-ASSET-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "policy mints exactly one asset class"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT MC-MINT-POLICY.
+|}
+
+(* The identity leg: own-script-hash, the bare CURRENT-POLICY-ID and
+   own-script-credential all read the same context-derived policy id
+   and match the redeemer-declared values only when the fixture says
+   so. *)
+let mcm_identity_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MC-MINT-IDENTITY.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OWN-HASH PIC X(200).
+77 WS-OWN-CRED PIC X(200).
+77 WS-IS-EXPECTED PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 MINT-TRANSACTION.
+   10 FILLER PIC X(1).
+05 MINT-REDEEMER.
+   10 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   10 EXPECTED-CRED USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        IF WS-OWN-HASH IS NOT EQUAL TO EXPECTED-POLICY-ID OF MINT-REDEEMER
+           REJECT BECAUSE "own script hash is not the declared policy id"
+        END-IF.
+        IF CURRENT-POLICY-ID IS NOT EQUAL TO
+           EXPECTED-POLICY-ID OF MINT-REDEEMER
+           REJECT BECAUSE "policy id mismatch"
+        END-IF.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "script-credential-equals"
+             USING EXPECTED-CRED OF MINT-REDEEMER WS-OWN-CRED
+             RETURNING WS-IS-EXPECTED.
+        IF WS-IS-EXPECTED IS NOT EQUAL TO 1
+           REJECT BECAUSE "own credential is not the declared script credential"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT MC-MINT-IDENTITY.
+|}
+
+(* The identity fixture: the redeemer declares the expected policy id
+   bytestring and the expected ScriptCredential (Constr 1 [B hash]). *)
+let mcm_identity_ctx ~declared_policy ~scriptinfo_policy =
+  mcm_ctx_data
+    ~redeemer:
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.B (Bytes.of_string declared_policy);
+            xr_script_cred scriptinfo_policy ]))
+    ~scriptinfo:
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.B
+              (Bytes.of_string scriptinfo_policy) ]))
+    ~mint:(mcm_mint ~entries:[])
+
+type mcm_outcome =
+  | Mcm_accept
+  | Mcm_reject of string
+  | Mcm_compile_failed of string
+  | Mcm_unsupported of string
+
+let mcm_eval source sc =
+  match Parse.parse_string ~filename:"mc_mint_boundary.cabol" source with
+  | Error err -> Mcm_compile_failed ("parse: " ^ Parse.format_error err)
+  | Ok ast -> (
+      try
+        let cps_prog = Transform.transform_program ast in
+        let field_info = Field_analysis.analyze_program ast cps_prog in
+        let input : Cabol_backend.Backend_input.t =
+          { program = cps_prog;
+            source_files = [];
+            field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+            language_id = "cabol";
+            language_version = "0.0.0";
+            purpose = None;
+            source_map_locs = None }
+        in
+        match
+          (Cabol_backend.Compile.compile_from_cps
+             (Cabol_backend.Backend_config.default ())
+             input).artifacts
+        with
+        | None -> Mcm_compile_failed "compile_from_cps produced no artifacts"
+        | Some arts -> (
+            match Tc_eval.evaluate_validator_with_data arts sc with
+            | Tc_eval.Success _ -> Mcm_accept
+            | Tc_eval.Failure msg -> Mcm_reject msg
+            | Tc_eval.Unsupported msg -> Mcm_unsupported msg)
+      with
+      | Cabol_cps.Transform_error.Error e ->
+          Mcm_compile_failed (Cabol_cps.Transform_error.to_string e))
+
+let mcm_expect_accept ~label source sc =
+  match mcm_eval source sc with
+  | Mcm_accept -> ()
+  | Mcm_reject msg | Mcm_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
+  | Mcm_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* An evaluator gap must never count as a rejection (no faked gates). *)
+let mcm_expect_reject ~label source sc =
+  match mcm_eval source sc with
+  | Mcm_reject _ -> ()
+  | Mcm_accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | Mcm_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | Mcm_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* (a) The policy on concrete minting fixtures: the exact one-asset
+   mint accepts; wrong quantity, wrong redeemer asset, a second asset
+   class, and a burn (negative quantity) each reject on a distinct
+   leg. *)
+let test_mcm_mint_policy_accepts_exact_mint _ =
+  mcm_expect_accept
+    ~label:"mint policy accepts the exact one-asset mint"
+    mcm_policy_source
+    (mcm_minting_ctx ~asset_name:mcm_asset_name
+       ~mint:(mcm_one_asset_mint ~policy:mcm_policy_id
+                ~name:mcm_asset_name ~qty:1000)
+       ~policy_payload:mcm_policy_id)
+
+let test_mcm_mint_policy_rejects_wrong_quantity _ =
+  mcm_expect_reject
+    ~label:"mint policy rejects a deviating quantity"
+    mcm_policy_source
+    (mcm_minting_ctx ~asset_name:mcm_asset_name
+       ~mint:(mcm_one_asset_mint ~policy:mcm_policy_id
+                ~name:mcm_asset_name ~qty:999)
+       ~policy_payload:mcm_policy_id)
+
+let test_mcm_mint_policy_rejects_other_asset_name _ =
+  (* The redeemer names an asset the transaction does not mint: the
+     quantity probe reads 0 (absent key) and the floor leg rejects. *)
+  mcm_expect_reject
+    ~label:"mint policy rejects an un-minted asset name"
+    mcm_policy_source
+    (mcm_minting_ctx ~asset_name:"otherasset"
+       ~mint:(mcm_one_asset_mint ~policy:mcm_policy_id
+                ~name:mcm_asset_name ~qty:1000)
+       ~policy_payload:mcm_policy_id)
+
+let test_mcm_mint_policy_rejects_extra_asset_class _ =
+  mcm_expect_reject
+    ~label:"mint policy rejects a second asset class"
+    mcm_policy_source
+    (mcm_minting_ctx ~asset_name:mcm_asset_name
+       ~mint:
+         (mcm_mint
+            ~entries:[
+              ( Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_policy_id),
+                Cabol_uplc.Uplc_ast.Map
+                  [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name),
+                      xr_lovelace 1000 );
+                    ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "extra"),
+                      xr_lovelace 1 ) ] ) ])
+       ~policy_payload:mcm_policy_id)
+
+let test_mcm_mint_policy_rejects_burn _ =
+  (* value-of-mint-asset reads the signed quantity: a burn of the same
+     asset is -1000, not 1000 — the policy refuses it. *)
+  mcm_expect_reject
+    ~label:"mint policy rejects a burn of the policy asset"
+    mcm_policy_source
+    (mcm_minting_ctx ~asset_name:mcm_asset_name
+       ~mint:(mcm_one_asset_mint ~policy:mcm_policy_id
+                ~name:mcm_asset_name ~qty:(-1000))
+       ~policy_payload:mcm_policy_id)
+
+(* The identity leg on concrete fixtures: every identity view is the
+   ScriptInfo currency symbol (FAM-2, context-derived) — accept when
+   the redeemer declares the fixture's policy id, reject when it
+   declares another. *)
+let test_mcm_identity_leg_accepts_declared_policy _ =
+  mcm_expect_accept
+    ~label:"identity legs accept the declared policy id"
+    mcm_identity_source
+    (mcm_identity_ctx ~declared_policy:mcm_policy_id
+       ~scriptinfo_policy:mcm_policy_id)
+
+let test_mcm_identity_leg_rejects_other_policy _ =
+  mcm_expect_reject
+    ~label:"identity legs reject another policy id"
+    mcm_identity_source
+    (mcm_identity_ctx ~declared_policy:"otherpolicyhash"
+       ~scriptinfo_policy:mcm_policy_id)
+
+(* Wrong-purpose runtime law: the same policy program on a SPENDING
+   ScriptInfo fails at the preamble tag gate before any policy leg
+   runs; malformed minting ScriptInfo shapes (arity 0 / arity 2 /
+   non-bytestring payload / wrong tag) fail closed too. *)
+let test_mcm_policy_on_spending_fixture_rejects _ =
+  mcm_expect_reject
+    ~label:"minting program on spending fixture"
+    mcm_policy_source
+    xr_spending_ctx
+
+let test_mcm_preamble_arity_fail_closed _ =
+  mcm_expect_reject
+    ~label:"minting ScriptInfo arity 0"
+    mcm_policy_source
+    (mcm_ctx_data
+       ~redeemer:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.zero,
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]))
+       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr (Z.zero, []))
+       ~mint:(mcm_mint ~entries:[]))
+
+let test_mcm_preamble_extra_field_fail_closed _ =
+  mcm_expect_reject
+    ~label:"minting ScriptInfo arity 2"
+    mcm_policy_source
+    (mcm_ctx_data
+       ~redeemer:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.zero,
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]))
+       ~scriptinfo:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.zero,
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_policy_id);
+               Cabol_uplc.Uplc_ast.B (Bytes.of_string "extra") ]))
+       ~mint:(mcm_mint ~entries:[]))
+
+let test_mcm_preamble_non_bytestring_payload_fail_closed _ =
+  mcm_expect_reject
+    ~label:"minting ScriptInfo integer payload"
+    mcm_policy_source
+    (mcm_ctx_data
+       ~redeemer:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.zero,
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]))
+       ~scriptinfo:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.zero, [ xr_lovelace 5 ]))
+       ~mint:(mcm_mint ~entries:[]))
+
+let test_mcm_preamble_wrong_tag_fail_closed _ =
+  mcm_expect_reject
+    ~label:"minting ScriptInfo tag 7"
+    mcm_policy_source
+    (mcm_ctx_data
+       ~redeemer:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.zero,
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]))
+       ~scriptinfo:
+         (Cabol_uplc.Uplc_ast.Constr
+            (Z.of_int 7,
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_policy_id) ]))
+       ~mint:(mcm_mint ~entries:[]))
+
+let test_mcm_spending_program_on_minting_fixture_rejects _ =
+  let src = tc_fence_source
+      "        VALIDATE TIME-RANGE IS AT OR BEFORE WS-EXPIRY."
+  in
+  mcm_expect_reject
+    ~label:"spending program on minting fixture"
+    src
+    (mcm_minting_ctx ~asset_name:mcm_asset_name
+       ~mint:(mcm_one_asset_mint ~policy:mcm_policy_id
+                ~name:mcm_asset_name ~qty:1000)
+       ~policy_payload:mcm_policy_id)
+
+(* The preamble's S-02A gate strings for the Minting arm, pinned at
+   CPS level (the backend lowers TErrors to bare UPLC error, so the
+   CEK cannot carry them). *)
+let test_mcm_preamble_s02a_terror_strings _ =
+  let cps =
+    match Parse.parse_string ~filename:"mc_s02a.cabol" mcm_policy_source with
+    | Error err ->
+        assert_failure (Printf.sprintf "parse %s" (Parse.format_error err))
+    | Ok prog -> (Transform.transform_program prog).body
+  in
+  assert_bool "expected the Minting tag gate TError"
+    (vc_contains_terror "S-02A: invalid Minting ScriptInfo tag" cps);
+  assert_bool "expected the Minting arity gate TError"
+    (vc_contains_terror "S-02A: invalid Minting ScriptInfo arity" cps);
+  assert_bool "expected the Minting currency roundtrip gate TError"
+    (vc_contains_terror
+       "S-02A: invalid Minting currency symbol payload" cps)
+
+(* (b) Located wrong-purpose diagnostics: a bare CURRENT-POLICY-ID
+   under each of the other five declared purposes is a compile-time
+   located reject naming the owning purpose — never a substitution
+   (under SPENDING the policy id does not exist anywhere in the
+   ScriptInfo), and never the old mislabeled "[BE-CPS-WF] Free
+   variable in CPS (compiler bug)" backend failure. *)
+let test_mcm_current_policy_id_wrong_purpose_located _ =
+  let purpose_reject_program purpose =
+    Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-mc-purpose-reject.
+SCRIPT-PURPOSE. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-B PIC X(64).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-mint-asset"
+             USING CURRENT-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-A.
+        ACCEPT.
+
+END CONTRACT test-mc-purpose-reject.
+|} purpose
+  in
+  List.iter
+    (fun purpose ->
+       vc_expect_located_error
+         (Printf.sprintf
+            "CURRENT-POLICY-ID requires SCRIPT-PURPOSE. MINTING. (the \
+             policy id exists only in Minting ScriptInfo); %s ScriptInfo \
+             carries no policy id"
+            purpose)
+         23 8
+         (purpose_reject_program purpose))
+    [ "SPENDING"; "CERTIFYING"; "REWARDING"; "VOTING"; "PROPOSING" ]
+
+(* The gate covers the whole preamble-bound identity family: each name
+   under a purpose that does not bind it is a located reject naming
+   its own owner (the minting wave closes the class, not just the one
+   name — the live probe that opened this lane hit every member of it
+   through the same funnel). *)
+let test_mcm_scriptinfo_family_gate_located _ =
+  let move_program ~purpose ~name =
+    Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-mc-family-gate.
+SCRIPT-PURPOSE. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC X(200).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE %s TO WS-A.
+        ACCEPT.
+
+END CONTRACT test-mc-family-gate.
+|} purpose name
+  in
+  let cases =
+    [ ("MINTING", "CURRENT-STAKE-CRED", "REWARDING", "Rewarding",
+       "stake credential");
+      ("SPENDING", "CURRENT-VOTER", "VOTING", "Voting", "voter");
+      ("REWARDING", "CURRENT-CERTIFICATE", "CERTIFYING", "Certifying",
+       "governed certificate");
+      ("CERTIFYING", "CURRENT-PROPOSAL", "PROPOSING", "Proposing",
+       "governance proposal");
+      ("MINTING", "CURRENT-SPENDING-UTXO", "SPENDING", "Spending",
+       "spent UTXO reference");
+      ("VOTING", "CURRENT-POLICY-ID", "MINTING", "Minting", "policy id") ]
+  in
+  List.iter
+    (fun (purpose, name, owner, owner_title, desc) ->
+       vc_expect_located_error
+         (Printf.sprintf
+            "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+             ScriptInfo); %s ScriptInfo carries no %s"
+            name owner desc owner_title purpose desc)
+         16 8
+         (move_program ~purpose ~name))
+    cases
+
+(* The gate must not fire for the owning purpose: a MINTING program
+   reading CURRENT-POLICY-ID still compiles through the full backend
+   (guards against over-gating the surface). *)
+let test_mcm_gate_own_purpose_still_compiles _ =
+  vc_expect_compiles ~label:"mc-own-purpose-policyid" mcm_policy_source
+
 (* CO lane (CBL-33 boundary (a)): IS [NOT] OMITTED value-level
    semantics — the full pipeline (parse → CPS → backend) evaluated by
    the reference CEK on concrete V3 fixtures.
@@ -11878,6 +12398,40 @@ let suite =
       test_co_root_payload_tag_independent_semantics;
     "test_co_root_redeemer_refuses_before_runtime" >::
       test_co_root_redeemer_refuses_before_runtime;
+    "test_mcm_mint_policy_accepts_exact_mint" >::
+      test_mcm_mint_policy_accepts_exact_mint;
+    "test_mcm_mint_policy_rejects_wrong_quantity" >::
+      test_mcm_mint_policy_rejects_wrong_quantity;
+    "test_mcm_mint_policy_rejects_other_asset_name" >::
+      test_mcm_mint_policy_rejects_other_asset_name;
+    "test_mcm_mint_policy_rejects_extra_asset_class" >::
+      test_mcm_mint_policy_rejects_extra_asset_class;
+    "test_mcm_mint_policy_rejects_burn" >::
+      test_mcm_mint_policy_rejects_burn;
+    "test_mcm_identity_leg_accepts_declared_policy" >::
+      test_mcm_identity_leg_accepts_declared_policy;
+    "test_mcm_identity_leg_rejects_other_policy" >::
+      test_mcm_identity_leg_rejects_other_policy;
+    "test_mcm_policy_on_spending_fixture_rejects" >::
+      test_mcm_policy_on_spending_fixture_rejects;
+    "test_mcm_preamble_arity_fail_closed" >::
+      test_mcm_preamble_arity_fail_closed;
+    "test_mcm_preamble_extra_field_fail_closed" >::
+      test_mcm_preamble_extra_field_fail_closed;
+    "test_mcm_preamble_non_bytestring_payload_fail_closed" >::
+      test_mcm_preamble_non_bytestring_payload_fail_closed;
+    "test_mcm_preamble_wrong_tag_fail_closed" >::
+      test_mcm_preamble_wrong_tag_fail_closed;
+    "test_mcm_spending_program_on_minting_fixture_rejects" >::
+      test_mcm_spending_program_on_minting_fixture_rejects;
+    "test_mcm_preamble_s02a_terror_strings" >::
+      test_mcm_preamble_s02a_terror_strings;
+    "test_mcm_current_policy_id_wrong_purpose_located" >::
+      test_mcm_current_policy_id_wrong_purpose_located;
+    "test_mcm_scriptinfo_family_gate_located" >::
+      test_mcm_scriptinfo_family_gate_located;
+    "test_mcm_gate_own_purpose_still_compiles" >::
+      test_mcm_gate_own_purpose_still_compiles;
   ]
 
 let () =

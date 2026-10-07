@@ -1078,6 +1078,129 @@ END CONTRACT XR-REWARD-WRONG-PURPOSE.
   | Error err ->
       assert_failure (Cabol_parser.Parse.format_error err)
 
+(* MC lane (R3 minting wave): the minting purpose boundary compiles
+   end-to-end through codegen — the CBL-04 canonical minting header
+   (MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER." + SCRIPT-PURPOSE.
+   MINTING.), the minted-value views (CALL "value-of-mint-asset" and
+   the FUNCTION VALUE-OF-MINT-ASSET spelling, count-mint-assets), the
+   bare CURRENT-POLICY-ID identity read, and the I-C identity forms
+   under MINTING. The CEK value-level accept/reject on concrete V3
+   fixtures lives in test_call_cps.ml. *)
+let test_mc_minting_boundary_surface_compiles _ =
+  assert_compiles {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MC-MINT-BOUNDARY.
+MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-FUNCTION-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-ASSET-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OWN-HASH PIC X(200).
+77 WS-OWN-CRED PIC X(200).
+77 WS-IS-EXPECTED PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 MINT-TRANSACTION.
+   10 FILLER PIC X(1).
+05 MINT-REDEEMER.
+   10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-mint-asset"
+             USING CURRENT-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-MINTED.
+        MOVE FUNCTION VALUE-OF-MINT-ASSET(
+             CURRENT-POLICY-ID,
+             EXPECTED-ASSET-NAME OF MINT-REDEEMER)
+             TO WS-FUNCTION-MINTED.
+        IF WS-MINTED IS NOT EQUAL TO WS-FUNCTION-MINTED
+           REJECT BECAUSE "CALL and FUNCTION mint views disagree"
+        END-IF.
+        CALL "count-mint-assets" RETURNING WS-ASSET-COUNT.
+        IF WS-ASSET-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "policy mints exactly one asset class"
+        END-IF.
+        IF CURRENT-POLICY-ID IS NOT EQUAL TO EXPECTED-ASSET-NAME
+           REJECT BECAUSE "policy id mismatch"
+        END-IF.
+        CALL "own-script-hash" RETURNING WS-OWN-HASH.
+        CALL "own-script-credential" RETURNING WS-OWN-CRED.
+        CALL "script-credential-equals"
+             USING WS-OWN-CRED WS-OWN-CRED
+             RETURNING WS-IS-EXPECTED.
+        IF WS-IS-EXPECTED IS NOT EQUAL TO 1
+           REJECT BECAUSE "own credential mismatch"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT MC-MINT-BOUNDARY.
+|}
+
+(* MC: a bare CURRENT-POLICY-ID under a non-MINTING declared purpose is
+   a compile-time located reject naming the owning purpose at the
+   referencing statement — the identity name is preamble-bound from
+   Minting ScriptInfo only (FAM-2), never a substitution. *)
+let test_mc_current_policy_id_wrong_purpose_reject_located _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MC-POLICYID-WRONG-PURPOSE.
+SCRIPT-PURPOSE. CERTIFYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-NAME PIC X(64).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION VALUE-OF-MINT-ASSET(CURRENT-POLICY-ID, WS-NAME)
+             TO WS-MINTED.
+        ACCEPT.
+
+END CONTRACT MC-POLICYID-WRONG-PURPOSE.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      (try
+         ignore (Cabol_cps.Transform.transform_program ast);
+         assert_failure
+           "CURRENT-POLICY-ID under CERTIFYING must be a compile-time reject"
+       with
+       | Cabol_cps.Transform_error.Error
+           (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
+           assert_bool
+             "the purpose reject must point at the MOVE statement line"
+             (loc.Ast.line_start = 17);
+           assert_bool
+             "the purpose reject must point at the MOVE statement column"
+             (loc.Ast.col_start = 8);
+           assert_bool
+             "the purpose reject must name the purpose"
+             (try
+                ignore (Str.search_forward
+                          (Str.regexp_string "CERTIFYING ScriptInfo carries no policy id")
+                          msg 0);
+                true
+              with Not_found -> false)
+       | Cabol_cps.Transform_error.Error other ->
+           assert_failure
+             ("expected a Located error, got: "
+              ^ Cabol_cps.Transform_error.to_string other))
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
 (* T-C gap-closure (WO-T-C): parse-shape guards for the validity
    upper-bound surface. The new inclusive fence spelling desugars in
    the parser to the validate-time-at-or-before CALL primitive (the
@@ -1525,6 +1648,10 @@ let suite =
     >:: test_xr_rewarding_boundary_surface_compiles;
     "XR reward-credential wrong purpose is a located reject"
     >:: test_xr_reward_credential_wrong_purpose_reject_located;
+    "MC minting boundary surface compiles"
+    >:: test_mc_minting_boundary_surface_compiles;
+    "MC CURRENT-POLICY-ID wrong purpose is a located reject"
+    >:: test_mc_current_policy_id_wrong_purpose_reject_located;
     "CU-130 exact 2^63-1 literal is a located range refusal"
     >:: test_integer_literal_cu130_located_refusal;
     "CU-130 negative overflow is a located range refusal"
