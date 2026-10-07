@@ -45,3 +45,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.clog:244:47-244:47: invalid character '['
+
+## R1 K3 provenance
+
+- CU-153-plutus-apps-use-case-uniswap.karda: combinator datum reference retargeted UniswapDatumV1.UniswapDatum -> UniswapDatumV1.uniswap_pool (the module declares the source's own two-constructor sum uniswap_factory/uniswap_pool; the Pool record is the arm the spending face's dispatched rows read); policy reads no datum field, net relation unchanged (0b fail-closed); datum-module paragraph updated; karda check now exits 0 (was KARD-E2830 at line 268).

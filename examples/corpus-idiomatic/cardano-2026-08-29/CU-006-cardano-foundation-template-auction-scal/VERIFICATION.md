@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateAuctionScal | params: [Context] | body: [case]
+
+## R1 K3 provenance
+
+- CU-006-cardano-foundation-template-auction-scal.karda: combinator datum reference retargeted AuctionStateV1.Datum -> AuctionStateV1.AuctionState (the module's declared tag-0 record the header already documents); policy reads no datum field, net relation unchanged (0b fail-closed); karda check now exits 0 (was KARD-E2830 at line 131).

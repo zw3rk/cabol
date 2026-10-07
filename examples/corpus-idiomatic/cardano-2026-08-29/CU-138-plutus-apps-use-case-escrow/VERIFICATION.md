@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PlutusAppsUseCaseEscrow | params: [Context] | body: [case]
+
+## R1 K3 provenance
+
+- CU-138-plutus-apps-use-case-escrow.karda: import swapped EscrowDatumV1 -> EscrowContributorDatumV1 and reference retargeted to EscrowContributorDatumV1.escrow_contributor_datum (the module declaring exactly the documented CU-148 relocation shape: tag 0, single contributor PubKeyHash field; EscrowDatumV1 declares the CU-017 initiation/active_escrow sum); policy reads no datum field, net relation unchanged (0b fail-closed); datum-module paragraph and policy comment updated; karda check now exits 0 (was KARD-E2830 at line 146).

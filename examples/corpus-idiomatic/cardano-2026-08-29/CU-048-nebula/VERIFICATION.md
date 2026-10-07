@@ -40,3 +40,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.clog:121:25-121:25: invalid character '['
+
+## R1 K3 provenance
+
+- CU-048-nebula.karda: import swapped TradeDatumV1 -> NebulaTradeDatumV1 and reference retargeted to NebulaTradeDatumV1.NebulaTradeDatum (the module declaring tag 0 with the single owner field the Cancel guard reads; the two-constructor listing/bid sum stays owned by sibling TradeDatumV1); datum-module paragraph and policy comment updated to name the resolved module/type; karda check now exits 0 (was KARD-E2830 at line 145).

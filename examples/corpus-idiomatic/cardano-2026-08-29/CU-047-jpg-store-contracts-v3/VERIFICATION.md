@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: JpgStoreContractsV3 | params: [Context] | body: [case]
+
+## R1 K3 provenance
+
+- CU-047-jpg-store-contracts-v3.karda: combinator datum reference retargeted ListingDatumV1.ListingDatum -> ListingDatumV1.Listing (the module's declared tag-0 record; the stated guard reads only the declared owner field); karda check now exits 0 (was KARD-E2830 at line 61).

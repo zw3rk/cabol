@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PebbleTwoPartyEscrow | params: [Context] | body: [case]
+
+## R1 K3 provenance
+
+- CU-212-pebble-two-party-escrow.karda: import swapped EscrowDatumV1 -> EscrowV1 and reference retargeted to EscrowV1.escrow (the module declaring exactly the documented relocation shape: tag 0, fields deadline/buyer/seller/price in order, mined from this unit's own clog record; EscrowDatumV1 declares the CU-017 sum); the stated settle guards read the declared buyer/seller fields; datum-module paragraph updated; karda check now exits 0 (was KARD-E2830 at line 138).
