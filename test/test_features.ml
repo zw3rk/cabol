@@ -165,6 +165,25 @@ let test_co_omitted_record_itself_located_refusal _ =
     (co_omission_source
        "        IF SCRIPT-CONTEXT IS OMITTED REJECT BECAUSE \"X\" END-IF.")
 
+(* R2 fix evidence (review finding 1, cases 2-4): the TX-INFO and
+   REDEEMER roots are always-present script arguments whose shape no
+   preamble pins to the Maybe convention — an omission test on either
+   refuses at compile, located at the IF (a Constr-1 redeemer
+   previously read as "omitted", an integer redeemer errored at
+   runtime, a TX-INFO probe read the TxInfo constr tag). The refusal
+   is runtime-shape-independent; both spellings refuse. *)
+let test_co_omitted_txinfo_root_located_refusal _ =
+  co_expect_located_refusal ~line:27
+    ~needle:"tx-info argument, which is always present"
+    (co_omission_source
+       "        IF TX-INFO IS NOT OMITTED REJECT BECAUSE \"X\" END-IF.")
+
+let test_co_omitted_redeemer_root_located_refusal _ =
+  co_expect_located_refusal ~line:27
+    ~needle:"redeemer argument, which is always present"
+    (co_omission_source
+       "        IF REDEEMER IS OMITTED REJECT BECAUSE \"X\" END-IF.")
+
 (* A name that resolves to nothing keeps the pre-lowering refusal
    class (UndefinedCondition), now naming the omission spelling. *)
 let test_co_omitted_unknown_name_undefined_condition _ =
@@ -1485,6 +1504,10 @@ let suite =
     >:: test_co_omitted_occurs_located_refusal;
     "CO IS OMITTED on the argument record itself is a located refusal"
     >:: test_co_omitted_record_itself_located_refusal;
+    "CO IS NOT OMITTED on the TX-INFO root is a located refusal"
+    >:: test_co_omitted_txinfo_root_located_refusal;
+    "CO IS OMITTED on the REDEEMER root is a located refusal"
+    >:: test_co_omitted_redeemer_root_located_refusal;
     "CO IS OMITTED on an unknown name stays UndefinedCondition"
     >:: test_co_omitted_unknown_name_undefined_condition;
     "CO declared 88 OMITTED keeps the condition-name path"

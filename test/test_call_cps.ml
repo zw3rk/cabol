@@ -11207,7 +11207,10 @@ END CONTRACT test-xr-malformed.
    and CLAIM-WINDOW is a second optional nested INSIDE the payload —
    the shape whose presence probe is fully evaluated at runtime. *)
 
-let co_omitted_contract_source ~guard_stmt =
+(* The CO-OMIT-CEK contract template; [datum_tag] is the declared tag
+   of the optional payload root (the R2 fix tests pin that the
+   omission answer does not depend on it). *)
+let co_omitted_contract_source_with_tag ~datum_tag ~guard_stmt =
   Printf.sprintf
     {|
 IDENTIFICATION DIVISION.
@@ -11228,7 +11231,7 @@ LINKAGE SECTION.
       03 SPENDING-REF USAGE DATA TAG 0.
          04 TX-ID PIC X(32) USAGE BYTE-STRING.
          04 TX-INDEX USAGE INTEGER.
-      03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
+      03 VESTING-DATUM USAGE DATA TAG %d OPTIONAL.
          04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
          04 CLAIM-WINDOW USAGE DATA TAG 0 OPTIONAL.
 
@@ -11236,7 +11239,11 @@ PROCEDURE DIVISION USING SCRIPT-CONTEXT.
     CLAIM.
 %s
 END CONTRACT CO-OMIT-CEK.
-|} guard_stmt
+|}
+    datum_tag guard_stmt
+
+let co_omitted_contract_source ~guard_stmt =
+  co_omitted_contract_source_with_tag ~datum_tag:0 ~guard_stmt
 
 let co_just d = Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ])
 
@@ -11328,6 +11335,120 @@ let test_co_lock_form_omission_gate_semantics _ =
        ~maybe_datum:(co_just (co_vesting_datum ~window:co_nothing)));
   xr_expect_reject ~label:"vesting datum Nothing fails closed" lock_spelling
     (co_ctx ~maybe_datum:co_nothing)
+
+(* R2 fix evidence (review finding 1, case 1/1b): the payload root is
+   preamble-enforced present, so the omission answer must not depend
+   on the payload's own Constr tag. The S-02A preamble consumes the
+   Maybe wrapper and binds the UNWRAPPED payload, so the round-1 tag
+   probe actually read the payload's own tag: a TAG 1 payload
+   (present) answered "omitted". The fixed lowering answers the
+   constant NOT-omitted — both spellings agree with presence whatever
+   tag the payload carries. *)
+let co_root_tag1_payload =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.one,
+     [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); co_window ~start:1000 ])
+
+let test_co_root_payload_tag_independent_semantics _ =
+  let not_omitted =
+    co_omitted_contract_source_with_tag ~datum_tag:1
+      ~guard_stmt:
+        {|
+
+        IF VESTING-DATUM IS NOT OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+        END-IF.
+|}
+  in
+  let omitted =
+    co_omitted_contract_source_with_tag ~datum_tag:1
+      ~guard_stmt:
+        {|
+
+        IF VESTING-DATUM IS OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "SPENDING DATUM PRESENT"
+        END-IF.
+|}
+  in
+  let omitted_tag0 =
+    co_omitted_contract_source
+      ~guard_stmt:
+        {|
+
+        IF VESTING-DATUM IS OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "SPENDING DATUM PRESENT"
+        END-IF.
+|}
+  in
+  (* A present payload whose own tag is 1 (not the Maybe-Just 0):
+     previously the ELSE branch ran on this present datum. *)
+  xr_expect_accept ~label:"TAG 1 payload present, IS NOT OMITTED"
+    not_omitted (co_ctx ~maybe_datum:(co_just co_root_tag1_payload));
+  xr_expect_reject ~label:"TAG 1 payload present, IS OMITTED" omitted
+    (co_ctx ~maybe_datum:(co_just co_root_tag1_payload));
+  (* The canonical TAG 0 payload answers the inverted spelling the
+     same way: present means not omitted. *)
+  xr_expect_reject ~label:"TAG 0 payload present, IS OMITTED" omitted_tag0
+    (co_ctx
+       ~maybe_datum:(co_just (co_vesting_datum ~window:co_nothing)))
+
+(* R2 fix evidence (review finding 1, cases 2-3): the REDEEMER root is
+   an always-present script argument whose shape no preamble pins to
+   the Maybe convention, so an omission test on it refuses at COMPILE
+   time and the evaluator never runs — a Maybe-shaped Constr-1
+   redeemer previously read as "omitted" and an integer redeemer
+   errored in unConstrData at runtime. The refusal is
+   shape-independent: both runtime shapes fail the same located
+   compile check. *)
+let test_co_root_redeemer_refuses_before_runtime _ =
+  let contains needle msg =
+    try
+      ignore (Str.search_forward (Str.regexp_string needle) msg 0);
+      true
+    with Not_found -> false
+  in
+  let redeemer_probe =
+    co_omitted_contract_source
+      ~guard_stmt:
+        {|
+
+        IF REDEEMER IS NOT OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "REDEEMER REQUIRED"
+        END-IF.
+|}
+  in
+  let expect_compile_refusal ~label redeemer =
+    let sc =
+      xr_ctx_data ~redeemer ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
+        ~scriptinfo:(co_spending_scriptinfo
+                       ~maybe_datum:(co_just
+                                       (co_vesting_datum ~window:co_nothing)))
+    in
+    match xr_eval redeemer_probe sc with
+    | Xr_compile_failed msg ->
+        assert_bool
+          (Printf.sprintf "%s: refusal names the redeemer root (got: %s)"
+             label msg)
+          (contains "always present" msg && contains "redeemer argument" msg)
+    | Xr_accept ->
+        assert_failure (label ^ ": expected compile refusal, got accept")
+    | Xr_reject msg | Xr_unsupported msg ->
+        assert_failure
+          (label ^ ": refusal must fire at compile, got runtime: " ^ msg)
+  in
+  (* Maybe-shaped redeemer (Constr 1 [I 7]) — review case 2. *)
+  expect_compile_refusal ~label:"Constr-1 redeemer"
+    (Cabol_uplc.Uplc_ast.Constr (Z.one, [ xr_lovelace 7 ]));
+  (* Plain integer redeemer (I 5) — review case 3. *)
+  expect_compile_refusal ~label:"integer redeemer" (xr_lovelace 5)
 
 (* The lowering ships its sourcemap: the LOCK-spelling contract built
    with the source-map flag emits a populated source_map_v3 alongside
@@ -11753,6 +11874,10 @@ let suite =
       test_co_lock_form_omission_gate_semantics;
     "test_co_lock_form_emits_source_map" >::
       test_co_lock_form_emits_source_map;
+    "test_co_root_payload_tag_independent_semantics" >::
+      test_co_root_payload_tag_independent_semantics;
+    "test_co_root_redeemer_refuses_before_runtime" >::
+      test_co_root_redeemer_refuses_before_runtime;
   ]
 
 let () =

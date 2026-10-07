@@ -2472,6 +2472,15 @@ and transform_condition_identifier ctx cond_name var_name =
       the pre-lowering refusal class, unchanged;
     - the linkage record itself is refused (a script argument is
       always present);
+    - the TX-INFO and REDEEMER roots are refused too: they are
+      always-present script arguments whose shape no preamble pins to
+      the Maybe convention, so a wrapper-tag read would answer an
+      arbitrary datum's own tag (a Constr-1 redeemer would read as
+      "omitted"; an integer redeemer would error in unConstrData);
+    - the purpose-payload root (the SPENDING datum) answers the
+      constant NOT-omitted: the S-02A preamble requires the Maybe Just
+      and binds the unwrapped payload to that root before any body
+      statement runs, so reaching the body proves presence;
     - a leaf that is not a plain USAGE DATA field — wrong usage,
       OCCURS list, MAP-OF map — is refused, naming the declaration.
 
@@ -2505,19 +2514,50 @@ and transform_omitted_probe ctx var_name =
   | Some { field_path = []; param_name; _ } ->
       (* Root-depth resolution: [Linkage_role.explode_field_roots]
          exposes the role groups (TxInfo, Redeemer, and the purpose
-         payload — the optional datum itself) as directly bound CPS
-         vars, so the probe reads the root var's tag in place. Any
-         other root-depth name is the script-argument record (or a
-         SELECT reference-input record), which is always present. *)
+         payload) as root-depth names, but the three roots do not
+         share one runtime shape, so the probe dispatches per role.
+
+         TX-INFO and REDEEMER are always-present script arguments
+         whose shape no preamble pins to the Maybe convention — the
+         S-02A preamble binds them raw. A wrapper-tag read there would
+         answer an arbitrary datum's own tag (a Constr-1 redeemer
+         would read as "omitted"; an integer redeemer would error in
+         unConstrData): refuse, located at the IF.
+
+         The purpose payload (the SPENDING datum root) IS
+         preamble-enforced present: the S-02A preamble validates the
+         Maybe Just tag ("S-02A: Spending datum is not Just") and
+         binds field 0 of the Just — the unwrapped payload — to this
+         root before any body statement runs (generate_v3_preamble).
+         Reaching the body therefore proves the payload present, so
+         the omission question is settled before it is asked: answer
+         the constant NOT-omitted. (Non-Spending purposes validate
+         their payload the same way before the body and bind this
+         root's name to no var at all — the constant answer keeps
+         those programs compiling and truthful too.) *)
       let pieces = ctx.linkage_pieces in
-      let is_exploded_root =
-        List.exists
-          (fun n ->
-             match n with Some p -> same_ident p param_name | None -> false)
-          [ pieces.txinfo; pieces.redeemer; pieces.datum ]
+      let is_root n =
+        match n with Some p -> same_ident p param_name | None -> false
       in
-      if is_exploded_root then
-        probe (TVar param_name)
+      if is_root pieces.txinfo then
+        refuse
+          (Printf.sprintf
+             "IS [NOT] OMITTED tests the optional presence of a datum \
+              field; '%s' is the script context's tx-info argument, \
+              which is always present and carries no optional wrapper"
+             var_name)
+      else if is_root pieces.redeemer then
+        refuse
+          (Printf.sprintf
+             "IS [NOT] OMITTED tests the optional presence of a datum \
+              field; '%s' is the script context's redeemer argument, \
+              which is always present and carries no optional wrapper"
+             var_name)
+      else if is_root pieces.datum then
+        (* Preamble-enforced present: never omitted at body time. The
+           is-omitted answer is the constant false; the parser's NOT
+           spelling negates it at the CondNot arm. *)
+        mk_value (VBool false)
       else
         refuse
           (Printf.sprintf
