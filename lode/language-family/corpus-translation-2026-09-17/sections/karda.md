@@ -1051,4 +1051,75 @@ require["claim before vesting start";tx[`validity;`from]>datum`deadline];
 / extended from keys to slots; the unknown-key refusal itself stays)
 ```
 
+residual-closure R3 lane MK (2026-10-08), reviewed ACCEPT, merged; KRD-27 as
+drafted, with its KRD-15(2) amendment and KRD-23 note supersession below.
+
+**KRD-27 — The minting purpose boundary (`mintingValidator`) and the
+mint value view.** The locked four-part module form (KRD-03) extends
+additively: the purpose combinator family gains
+`name:PlutusV3.mintingValidator[Module.Type; policy];` with the policy
+lambda exactly `{[tx;policy]}`. The declared record `Module.Type` is the
+**datum-declared policy id**: the minting ScriptInfo is itself a Constr
+(`Constr 0 [CurrencySymbol]`), the combinator fixes its Constr tag and
+exact arity against the imported record at runtime — a wrong-purpose
+shape (spending Constr 1, rewarding Constr 2, certifying Constr 3, …)
+and a declared arity the minting shape cannot have both reject
+fail-closed at the boundary — and `policy`<field>`` reads the declared
+fields off the ScriptInfo's own field list (field 0 IS the
+context-derived own policy id — identity from context only, FAM-2;
+unknown keys refuse `KARD-E2826` located with the policy noun; a
+single-PubKeyHash/ScriptHash record declares exactly that shape). The
+policy body keeps every locked law (KRD-06/07/08/09/10) and gains the
+**mint value view**: `tx[`mint;`asset(`script;"<token-name>")]` — the
+minted quantity of one token under the context-derived own policy id.
+The policy slot is the symbolic `` `script `` ONLY: a literal or other
+symbol refuses located (`KARD-E2827`, FAM-2; KRD-12's literal posture
+stands — identity literals are unspelled on this surface). Token names
+are even-length hex up to 32 bytes, possibly empty (the KRD-20
+value-view identity law); the view is an Integer width consumed by the
+require-comparison machinery (strict `>` per KRD-16), absent assets read
+0, and `+/` over it refuses (a view is a read, not a fold — KRD-20).
+Malformed own identity fails closed (an own reference not among the
+inputs; a PubKey credential at the own address; the view under a
+rewarding host). Exactly one purpose combinator per artifact (spending
+XOR rewarding XOR minting, KRD-05); the export names the combinator
+binding.
+
+DO (the NFT one-shot policy: at most one token of this policy's empty-named asset):
+
+```
+/ minting policy: mint at most one empty-named nft of this policy
+imports:`PlutusV3`BeneficiaryDatumV1;
+mintNft:{[tx;policy]
+  require["mint cap";tx[`mint;`asset(`script;"")] <= 1];
+  1b
+ };
+compiledValidator:PlutusV3.mintingValidator[
+  BeneficiaryDatumV1.BeneficiaryDatum;
+  mintNft
+ ];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+```
+
+DON'T: spell the policy id as a literal (`tx[`mint;`asset("<56-hex>";"6e6674")]`
+refuses `KARD-E2827` — KRD-12's open decision is not opened by this rule;
+the own id arrives from the context); read the whole mint census (a
+"nothing else minted under my policy" leg is the R4 whole-map class —
+record it, KRD-17); compare the BARE `policy` (it is not a byte value —
+`policy in tx`signatories`` refuses `KARD-E2825`); order the policy id
+(`policy`beneficiary>=5` refuses `KARD-E2823`); or apply both purpose
+combinators in one artifact (`KARD-E2831`).
+
+**Amendment to KRD-15(2).** The non-Spending purposes row narrows again:
+`mintingValidator` is sanctioned (this rule); the row's remainder —
+certifying, voting, proposing combinators — stands as recorded (the
+CERTIFYING/VOTING/PROPOSING wave is the goal's next R3 lane batch).
+
+**Amendment to KRD-23's X-R note.** The minting design note recorded
+there ("every real minting policy would degenerate … no minted-amount
+views") is superseded by this rule: the minted value (asset name +
+quantity) is a sanctioned locked-surface policy leg, and the K2
+recorded-gap rows' hosting gap is closed (their remaining legs are
+assessed in the R3-MK lane report §5).
+
 ---

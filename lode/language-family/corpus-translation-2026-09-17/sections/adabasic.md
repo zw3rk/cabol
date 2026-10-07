@@ -1024,4 +1024,93 @@ LIMITATIONS); or re-spelling the *source's* name in place of the
 stand-in schema's (the datum module is a stand-in until schema products
 resolve — keep the mapping note accurate).
 
+residual-closure R3 lane MA (2026-10-08), reviewed ACCEPT, merged; ABA-31 as
+drafted. The round-1 review's two wording corrections applied at
+application: the count leg reads "strictly positive" (the implemented law
+is 0 < qty; burns are not counted), and the DO exemplar's byte figure is
+annotated (31,258 bytes is the EXACTLY(1) single-leg program; this
+two-leg exemplar measures 79,791). Its ABA-20 amendment (the
+non-spending-purposes row as amended by ABA-28) is applied below.
+
+**Amendment to the ABA-20 table row** (the non-spending-purposes row as
+amended by ABA-28 — replace the row):
+
+> | Non-spending purposes (MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING) | Only `SPENDING CONTEXT` was sanctioned (LD-A3); **REWARDING is sanctioned (lane X-R, ABA-28) and MINTING is sanctioned as of residual-closure R3 lane MA (2026-10-08, ABA-31): `MINTING CONTEXT Ctx` is the minting boundary**; CERTIFYING/VOTING/PROPOSING CONTEXT remain ABAS-E2280 rejections — record those three as purpose gaps; never write them by analogy | Spell rewarding per ABA-28 and minting per ABA-31; record the other three as gaps |
+
+**New rule:**
+
+**ABA-31 — The minting boundary: `MINTING CONTEXT Ctx`, the payload
+record, and the three own-policy mint legs.** A validator serving the
+MINTING script purpose opens with the purpose line `MINTING CONTEXT Ctx`
+(the canonical purpose-constrained context line, mirroring
+`SPENDING CONTEXT`/`REWARDING CONTEXT`; sanctioned as of residual-closure
+R3 lane MA, 2026-10-08 — the earlier "never by analogy" DON'T is
+superseded by this sanction). The policy view is the minted value —
+TxInfo.mint (field 4, `Map CurrencySymbol (Map TokenName Integer)`) — and
+the running policy's own identity is ScriptInfo's Minting payload
+(Constr 0 `[CurrencySymbol]`), read from the transaction context only;
+the compiler never fabricates identity (FAM-2), so the legs carry **no
+policy operand** and no policy or token-name literal spelling exists
+(ABA-16). The body decodes the purpose payload once — `WITH PAYLOAD AS
+<Record>`, the rewarding boundary's payload form: a minting ScriptInfo
+carries no datum, so the payload rides the redeemer position every V3
+purpose shares (Constr 0, exactly the declared field count, fields typed
+as declared; byte-typed, integer-typed, and `Credential`-typed fields are
+the sanctioned shapes) — and states the three sanctioned legs, one per
+`REQUIRE` (ABA-10), before `ACCEPT`:
+
+- `MINTS_OWN_ASSET_AT_LEAST(TokenName, Bound)` — the minted quantity of
+  (own policy, TokenName) is >= Bound; an absent asset counts as
+  quantity 0 (the ABA-25 bound law). `TokenName` is a ByteString payload
+  field; `Bound` is a non-negative integer literal or an Integer payload
+  field (a negative literal is ABAS-E2261; a field bound carries the
+  runtime non-negative guard).
+- `MINTS_OWN_ASSET_PRESENT(TokenName)` — the mint view carries a strictly
+  positive quantity of (own policy, TokenName): a zero entry and a
+  negative (burn) entry are well-formed "no"s.
+- `MINTS_OWN_ASSETS_EXACTLY(Count)` — the number of distinct token names
+  minted under the own policy with a strictly positive quantity equals
+  Count exactly (1 = the one-shot law); a second mint-map entry for the
+  own policy is a malformed Value and rejects.
+
+Every missing or malformed shape on the path (wrong-purpose ScriptInfo,
+malformed payload, malformed CurrencySymbol, a non-integer quantity, a
+non-bytestring policy key) fails closed; no partly decoded payload
+reaches a leg. The initialized `DIM <name> AS <Type> = <Ctx>.Datum` stays
+SPENDING-only (ABA-27/ABA-30): under a `MINTING CONTEXT` line it keeps
+the located ABAS-E2279 refusal — datum is a spending concept. DO (the
+lane MA exemplar; compiles end-to-end through the real CLI — this
+two-leg program measures 79,791 bytes of UPLC + `.uplc.map`, `compile`
+exit 0; the 31,258-byte figure is the EXACTLY(1) single-leg program):
+
+```basic
+CONTRACT MaMint
+TARGET PlutusV3
+TYPE MintPayload AS RECORD
+  TokenName AS ByteString
+  Amount AS Integer
+END TYPE
+VALIDATOR Mint
+    MINTING CONTEXT Ctx
+    WITH PAYLOAD AS MintPayload
+        ' One-shot: exactly one named token, at least Amount of it.
+        REQUIRE MINTS_OWN_ASSETS_EXACTLY(1)
+        REQUIRE MINTS_OWN_ASSET_AT_LEAST(TokenName, Amount)
+        ACCEPT
+    END WITH
+END VALIDATOR
+END CONTRACT
+```
+
+DON'T: a `CERTIFYING/VOTING/PROPOSING CONTEXT` line by analogy
+(ABAS-E2280; ABA-20); a policy operand or policy/token literal on a mint
+leg (identity is the ScriptInfo CurrencySymbol — FAM-2/ABA-16); a
+`WITH DATUM AS` under the minting line (the datum-module DIM gate refuses
+it — ABAS-E2279; a minting context has no datum); reading
+`Ctx.Signers`/`Ctx.ValidityStart` into the mint policy (not sanctioned on
+this boundary); folding a mint leg into an `IF` to smuggle it out of
+REQUIRE position; or a `WITH PAYLOAD` body with no mint legs (the route
+refuses it — ABAS-MA-CORE; a decoded payload with no stated policy never
+silently accepts).
+
 ---

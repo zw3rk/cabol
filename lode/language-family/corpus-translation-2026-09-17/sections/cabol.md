@@ -1395,4 +1395,83 @@ the token), an INSPECT target without its FIELD-INDEX pin, or
 restating the census with `count-tx-inputs-at-script` (counts inputs
 at a script address — a different predicate).
 
+### MC-cabol proposal (CBL-39 as drafted)
+
+residual-closure R3 lane MC (2026-10-08), reviewed ACCEPT, merged; CBL-39 as
+drafted. The round-1 review's application-time correction is folded into the
+DON'T list below (the gate matches spellings, not resolved references —
+fail-closed; zero in-tree effect at merge).
+
+---
+
+**CBL-39 — The minting purpose boundary: the policy id from the
+context, the mint view through the mint probes.** A minting policy
+declares `MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".` (FC04:5) and
+`SCRIPT-PURPOSE. MINTING.` (FC04:6; CBL-04); the preamble validates
+MintingScript = `Constr 0 [CurrencySymbol]` (tag, exact arity, and a
+UnBData+PBData byte-roundtrip — the same fail-closed S-02A gates the
+spending boundary uses) and binds `CURRENT-POLICY-ID` (the currency
+symbol, the minting script's own hash). The minted value is read with
+`CALL "value-of-mint-asset" USING CURRENT-POLICY-ID name` (signed
+integer quantity — negative for burns, 0 when the key is absent — pair
+with the count probe to separate absent from zero, CBL-32's
+presence-before-amount law) and `CALL "count-mint-assets"` (distinct
+asset classes; the value view also spells as `FUNCTION
+VALUE-OF-MINT-ASSET(policy, name)`). Identity is context-derived only
+(FAM-2): `own-script-hash` yields the currency symbol,
+`own-script-credential` reconstructs `ScriptCredential
+(CURRENT-POLICY-ID)`, declared-id equality composes with the I-C forms
+(the expected policy id rides a `USAGE DATA` / `PIC X(56) USAGE
+POLICY-ID` redeemer field into `script-credential-equals` or a plain
+bytestring IF-compare). The bare identity names are per-purpose
+compile-time gated: `CURRENT-POLICY-ID` spelled under any other
+declared purpose — and likewise CURRENT-SPENDING-UTXO, CURRENT-STAKE-CRED,
+CURRENT-CERTIFICATE, CURRENT-CERT-INDEX, CURRENT-VOTER,
+CURRENT-PROPOSAL, CURRENT-PROPOSAL-INDEX under a purpose that does not
+bind them — is a located compile-time reject naming the owning purpose
+(the R3 minting wave closed the class; before it, such a spelling fell
+through to a free CPS variable and died as `[BE-CPS-WF] Free variable
+in CPS (compiler bug)` — fail-closed, but mislabeled as a compiler bug
+and silent when the dead use was DCE'd away).
+
+DO (one-shot mint policy, the value-level oracle shape):
+
+```cobol
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MC-MINT-POLICY.
+       SCRIPT-PURPOSE. MINTING.
+      * (DATA/LINKAGE: WS-MINTED S9(18) TOKEN-AMOUNT; counters COMP-5;
+      *  05 MINT-REDEEMER. 10 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.)
+       PROCEDURE DIVISION.
+           MAIN.
+               CALL "value-of-mint-asset"
+                    USING CURRENT-POLICY-ID EXPECTED-ASSET-NAME
+                    RETURNING WS-MINTED.
+               IF WS-MINTED IS NOT EQUAL TO 1000
+                  REJECT BECAUSE "mint quantity deviates from policy"
+               END-IF.
+               CALL "count-mint-assets" RETURNING WS-ASSET-COUNT.
+               IF WS-ASSET-COUNT IS NOT EQUAL TO 1
+                  REJECT BECAUSE "policy mints exactly one asset class"
+               END-IF.
+               ACCEPT.
+```
+
+DON'T: spell `CURRENT-POLICY-ID` in a SPENDING/CERTIFYING/REWARDING/
+VOTING/PROPOSING artifact (located compile-time reject — the currency
+symbol exists only in Minting ScriptInfo; a spending contract auditing
+a mint names the policy id literally or from a datum field, never via
+the minting identity name); read the mint view with hand-rolled
+DATA-FIELD walks over `TX-INFO FIELD-INDEX MINT` (a two-level Map, not
+a list — the probes own the UnMapData folds; the positional walk
+faults); treat a 0 from `value-of-mint-asset` as "burned nothing"
+(absent and explicit-zero read the same); accept the old
+"[BE-CPS-WF] Free variable" note as a compiler-bug report (it was the
+wrong-purpose refusal wearing the wrong label), or rely on DCE to drop
+a wrong-purpose spelling in dead code (the spelling itself is now the
+refusal). User-declared variables spelled like the eight ScriptInfo
+identity names under non-owning purposes now refuse located (the gate
+matches spellings, not resolved references — fail-closed; zero
+in-tree effect at merge).
+
 ---

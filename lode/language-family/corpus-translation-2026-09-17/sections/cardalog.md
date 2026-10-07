@@ -1224,3 +1224,98 @@ DON'T counter-examples (what this posture refuses):
 % and artifacts remain accepted-pending-route (A6).
 ```
 
+residual-closure R3 lane ML (2026-10-08), reviewed ACCEPT, merged; CLG-26 as
+drafted, with its CLG-15 amendment block below.
+
+Amendment to the **CLG-15** gap row (the cardalog bullet in the
+per-language gap list):
+
+> **CLG-15 amendment (M-L, 2026-10-08) — minting purpose boundary
+> (pending-route, checked in the reference model).** The "no non-spending
+> purpose constructors" gap no longer holds for the MINTING half at the
+> checked relation level: the imported `cardano_plutus_v3` set carries
+> the reserved minting family `mint_policy_id/1`, `tx_mint_asset/3`, and
+> `mint_asset_count/1` (rule CLG-26 below). The locked-surface in-head
+> spelling (`minting_script(...)` beside `spending_script(...)` in a
+> `script_context` head) is still the QR-banked located refusal —
+> pending-route, unchanged.
+
+### CLG-26 — The minting purpose boundary: the policy id and the keyed
+mint view (checked relations, pending-route)
+
+**DO** state a MINTING policy with the reserved minting family — each
+relation is an exact registry-enforced declaration, and the policy id
+comes from the transaction context only (FAM-2), never a literal:
+
+```prolog
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred mint_policy_id(currency_symbol::out) is semidet.
+pred tx_mint_asset(currency_symbol::in, token_name::out, integer::out) is nondet.
+pred authority(currency_symbol::in) is semidet.
+authority("abab…(56 hex)").                          % the deployment's own policy id
+pred one_shot() is semidet.
+one_shot :- mint_policy_id(P), authority(P),
+            tx_mint_asset(P, Token, Q), Q >= 0.
+```
+
+- The purpose head is **the policy id**:
+  `mint_policy_id(P)` binds the PolicyId the MINTING ScriptInfo carries
+  (`currency_symbol::out`, semidet — one row for a minting context, zero
+  rows for a non-minting or absent context: the policy fails closed, it
+  never fabricates an identity). Equality against a deployment-declared
+  policy id is the CLG-10 fact join over a quoted typed constant;
+  the join is **bytewise** on the decoded payload (uppercase and
+  lowercase hex spellings are the same policy; a `currency_symbol` and a
+  `payment_key_hash` never span one variable, CLOG-E2004).
+- The mint view is **keyed, not enumerated**: `tx_mint_asset(P, T, Q)`
+  (In policy, Out token name + integer quantity, nondet — a mint map may
+  carry many token names under one policy) gives the presence probe, the
+  asset name, and the quantity in one goal; a negative quantity is a
+  burn. It reads the same mint map `tx_mint/3` (V-L) enumerates; the
+  In-keyed policy column is what lets the head's policy state the join
+  (an Out column would demand a fresh variable and could not). Call it
+  only with a bound key — the head variable or a quoted constant
+  (otherwise the `CLOG-E2301` scheduling refusal).
+- `mint_asset_count(N)` (`integer::out`, semidet) is the
+  transaction-level count of distinct minted assets. An absent mint
+  fixture materializes zero rows for every view — no default policy id,
+  asset, or count; an explicitly empty map counts zero.
+
+**DON'T** define any of the three relations in source (facts or rule
+heads are the located `CLOG-E2508` reserved-definition refusal — the
+policy identity is never fabricated), DON'T expect a
+`minting_script(...)` head constructor on the locked route (still the
+located non-spending-purpose refusal there; the family is the checked
+route's spelling), DON'T demand a `det` count — `mint_asset_count/1` is
+semidet and an absent context fails the clause, it never reports a
+default 0 — and DON'T use a bare `_` in a typed-route goal (the located
+`CLOG-E2011`; name the ignored token column `_Tn`, CLG-05's convention).
+Status: checked and reference-executed; **not yet lowered by a public
+CLI route** — artifacts using the family are `accepted-pending-route`
+(A6).
+
+Minimal DO example (verified in this lane through the library check
+surface `Cardano_relations.analyze_source` — the CLG-22 evidence shape:
+checks clean, and under a minting-policy + mint-map fixture the reference
+executor yields exactly one `issued` solution):
+
+```prolog
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred mint_policy_id(currency_symbol::out) is semidet.
+pred tx_mint_asset(currency_symbol::in, token_name::out, integer::out) is nondet.
+pred mint_asset_count(integer::out) is semidet.
+pred issued() is semidet.
+issued :- mint_policy_id(P), tx_mint_asset(P, _T, Q), Q >= 0,
+          mint_asset_count(N), N >= 1.
+```
+
+DON'T counter-example:
+
+```prolog
+% DON'T: fabricate the policy identity (FAM-2), key the view unbound,
+% or cross the policy nominal with a signer nominal.
+mint_policy_id("3c3c…").                              % reserved — CLOG-E2508
+any_asset(T, Q) :- tx_mint_asset(Unbound, T, Q).      % unground In key — CLOG-E2301
+clash :- mint_policy_id(P), tx_signatory(P).          % currency_symbol ≠ payment_key_hash — CLOG-E2004
+```
+
