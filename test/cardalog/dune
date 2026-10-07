@@ -113,6 +113,22 @@
         (setenv OUNIT_RUNNER sequential
          (run %{test}))))
 
+; ML (residual-closure R3 2026-10-08): minting purpose boundary — the
+; MINTING purpose-head PolicyId view, the keyed mint view, the
+; transaction-level minted-asset count, fail-closed wrong-purpose
+; accept/reject on concrete fixtures, and located diagnostics. The final
+; group runs the GEN-10 residual route: purpose(minting). gated against
+; concrete V3 ScriptContext data.
+(test
+       (name test_minting_boundary)
+       (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2
+         str zarith)
+       (modules test_minting_boundary)
+       (package cabol)
+       (action
+        (setenv OUNIT_RUNNER sequential
+         (run %{test}))))
+
 (test
        (name test_c4g_extensional)
        (libraries cabol.cardalog ounit2 str)

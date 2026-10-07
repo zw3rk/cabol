@@ -209,7 +209,16 @@ let baseline_interfaces =
        views, the keyed withdrawal probes, the withdrawal_count view, the
        stake_credential fixture type, the analyze_source fixture parameters,
        and the new registry/t/limitations fields. *)
-    ("cardano_relations.mli", "9fe32197c1856822a9a9738abfabdb91");
+    (* ML (residual-closure R3 2026-10-08) merged: re-pinned for the
+       minting purpose boundary — the mint_policy_id view, the tx_mint_asset
+       keyed mint view, the mint_asset_count view, the ?minting_policy
+       fixture parameter, and the new registry/t/limitations fields.
+       Assertion strength unchanged (the same exact-digest pin). Digest
+       derived through this test's own pipeline: fresh `dune build @install`,
+       md5 of the installed
+       _build/install/default/lib/cabol/cardalog/cardano_relations.mli,
+       which equals the source src/cardalog/cardano_relations.mli. *)
+    ("cardano_relations.mli", "4c3cc750fe1002f1a0651de3d38d32d5");
     (* Gap-closure 2026-10-03 lane M-L: digests re-pinned for the integer
        mul/div/mod evaluation builtins — the arithmetic marker on the syntax
        and checked goal records, the planner arithmetic evidence + scheduler
