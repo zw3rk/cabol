@@ -101,9 +101,18 @@ step). Law recorded: no controller commits while a merge drain is active.
   CLG-23/24, ABA-29 + amendments KRD-14, KRD-16, CBL-17, ABA-11, PAS-11,
   CLG-21 (9aed182ee); CLG-11 aggregates amendment deferred to L2A's merge.
 - Readiness + corpus STATUS updated (fa4649e0e).
-- OPEN: L2A fix round (running) → round-2 re-review → merge → CLG-11
-  amendment → flip its 4 rows → R1 fully closed; then R2 dispatch
-  (worktrees fork from post-L2A HEAD).
+- CLOSED 2026-10-08: L2A fix round done (digest re-pinned through the
+  test's own pipeline, mechanism-named report correction) → round-2
+  focused re-review ACCEPT (b92ce8943) → merge b914fc288 (gates green,
+  sweep IMPROVE exactly its 4 rows) → CLG-11 aggregates amendment applied
+  (08c6b1907) → final flip with --verify (d00fb2237).
+  **R1 final: 102/102 terminal — 717 accepted / 53 recorded-gap /
+  0 pending; final sweep 770 HOLD / 0 IMPROVE / 0 REGRESS
+  (sweep-r1-final.jsonl).**
+- Reviewer-flagged for the controller backlog: reg-c07 lexer-columns
+  flake flaked even isolated (no concurrent dune, no leftover temp file —
+  worth a look); test/property GENERATED-PROPERTY-FAILED line while the
+  suite still finishes OK in dune's accounting.
 
 | Lane | Class(es) | Rows | State |
 |------|-----------|------|-------|
