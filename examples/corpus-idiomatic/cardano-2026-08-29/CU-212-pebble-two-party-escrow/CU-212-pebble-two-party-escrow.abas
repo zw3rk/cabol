@@ -94,8 +94,12 @@
 ' artifact leg reads it -- its checking leg is the inexpressible
 ' payment output), Deadline PosixTime (the source's POSIX-
 ' millisecond int) -- PascalCased per house style, as are the
-' endpoint names (accept/refund/settle/recover become Accept/
-' Refund/Settle/Recover). Requiring and decoding the datum mirrors
+' endpoint names (accept/refund/settle/recover become AcceptTrade/
+' Refund/Settle/Recover; the accept arm label takes the CU-017
+' compound-label house form because the bare Accept is the
+' case-insensitive ACCEPT keyword (ABA-18) and cannot head a CASE
+' label -- R1 A1 rename, spelling only, no policy change).
+' Requiring and decoding the datum mirrors
 ' the source's typed state decode on the arms that read it: a
 ' missing or malformed datum rejects at the DIM, before any policy
 ' statement runs.
@@ -109,7 +113,7 @@ VALIDATOR TwoPartyEscrow
     DIM EscrowState AS TwoPartyEscrowDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
-        CASE Accept
+        CASE AcceptTrade
             ' The seller completes the trade and is paid. The
             ' source owes this arm: the seller must sign
             ' (index.pebble:45); the tx must be incapable of
