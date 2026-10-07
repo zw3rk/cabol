@@ -40,6 +40,19 @@
    own-policy id is derived only when the policy body actually reads a mint
    view (programs without one lower exactly as before).
 
+   Minting boundary (residual-closure R3 lane MK, 2026-10-08, step 2): the
+   purpose combinator family gains the mintingValidator spelling —
+   name:{[tx;policy] ...}; c:PlutusV3.mintingValidator[M.T; logic];.  The
+   declared record is the DATUM-DECLARED POLICY ID: the minting ScriptInfo
+   is itself a Constr (Constr 0 [CurrencySymbol]), the combinator fixes its
+   tag + exact arity against the imported record (a wrong-purpose shape or
+   a declared arity the minting shape cannot have rejects fail-closed), and
+   the policy's second parameter reads the declared fields off the
+   ScriptInfo's own field list (field 0 = the currency symbol — the own
+   policy id, FAM-2; unknown keys refuse KARD-E2826 with the policy noun).
+   Exactly one purpose combinator per artifact (KRD-05); the backend
+   purpose stamps Script_context.Minting.
+
    Ownership is PER-FORM (the WO's method constraint 2): [owns] gates on the
    locked spellings themselves — an [imports:] line, the
    PlutusV3.spendingValidator / rewardingValidator / exportValidator
@@ -423,14 +436,26 @@ type lambda = {
     the QR-landed boundary; rewardingValidator is the rewarding extension —
     the same four-part module form, the declared record types the reward
     credential (the datum-declared credential), and ScriptInfo must be the
-    rewarding shape Constr 2 [Credential]. *)
-type kind = KSpending | KRewarding
+    rewarding shape Constr 2 [Credential].  mintingValidator (R3-MK) is the
+    minting extension: the declared record is the DATUM-DECLARED POLICY ID —
+    the minting ScriptInfo IS a Constr whose shape the record declares
+    (Constr 0 [CurrencySymbol] under a tag-0 single-bytes-field record), the
+    combinator fixes its Constr tag + exact arity at runtime, and the
+    policy's second parameter reads the declared fields off the ScriptInfo's
+    own field list (field 0 = the context-derived own policy id, FAM-2). *)
+type kind = KSpending | KRewarding | KMinting
 
-let kind_name = function KSpending -> "spendingValidator" | KRewarding -> "rewardingValidator"
+let kind_name = function
+  | KSpending -> "spendingValidator"
+  | KRewarding -> "rewardingValidator"
+  | KMinting -> "mintingValidator"
 
 (** The checked-subject noun: what the policy's second parameter IS.  The
     datum/credential wordings of the symbol-key refusals follow it. *)
-let kind_noun = function KSpending -> "datum" | KRewarding -> "credential"
+let kind_noun = function
+  | KSpending -> "datum"
+  | KRewarding -> "credential"
+  | KMinting -> "policy"
 
 type combinator = {
   cbind : string;             (* binding name *)
@@ -968,6 +993,7 @@ let parse_program (p : parser_state) : program =
             let combinator_kind = function
               | "spendingValidator" -> Some KSpending
               | "rewardingValidator" -> Some KRewarding
+              | "mintingValidator" -> Some KMinting
               | _ -> None
             in
             match ppeek p with
@@ -1014,10 +1040,10 @@ let parse_program (p : parser_state) : program =
                 loop ()
             | Some _ ->
                 pfail (tok_span (Option.get (pcurrent p)))
-                  "expected `spendingValidator`, `rewardingValidator`, or `exportValidator` after `PlutusV3.`"
+                  "expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, or `exportValidator` after `PlutusV3.`"
             | None ->
                 pfail kw_span
-                  "expected `spendingValidator`, `rewardingValidator`, or `exportValidator` after `PlutusV3.`")
+                  "expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, or `exportValidator` after `PlutusV3.`")
         | Some _ ->
             pfail (tok_span (Option.get (pcurrent p)))
               "expected `{[` (a lambda definition) or `PlutusV3.` (a combinator) after `:`"
@@ -1041,11 +1067,11 @@ let parse_program (p : parser_state) : program =
 
 (** [true] when the source uses a locked-surface spelling OUTSIDE comments:
     an [imports:] line start, the PlutusV3.spendingValidator /
-    rewardingValidator / exportValidator combinator spellings, or a
-    top-level q lambda definition ([name:{[…]).  Canonical (pre-lock)
-    programs carry none of these spellings (verified over every canonical
-    example and every test source in this lane), so the gate is additive:
-    it never reroutes a program that parsed before. *)
+    rewardingValidator / mintingValidator / exportValidator combinator
+    spellings, or a top-level q lambda definition ([name:{[…).
+    Canonical (pre-lock) programs carry none of these spellings (verified
+    over every canonical example and every test source in this lane), so
+    the gate is additive: it never reroutes a program that parsed before. *)
 let owns (src : string) : bool =
   let n = String.length src in
   let prefix_matches prefix i =
@@ -1095,6 +1121,7 @@ let owns (src : string) : bool =
   else if (at_line_head i && prefix_matches "imports:" i)
           || prefix_matches "PlutusV3.spendingValidator[" i
           || prefix_matches "PlutusV3.rewardingValidator[" i
+          || prefix_matches "PlutusV3.mintingValidator[" i
           || prefix_matches "PlutusV3.exportValidator[" i then true
       else if prefix_matches ":{[" i && lambda_def_at i then true
       else scan (i + 1)
@@ -1643,7 +1670,8 @@ let check_program (prog : program) : checked_program =
        refuse code_module_form eof_span
          "the locked module form applies a purpose combinator (KRD-03): \
           name:PlutusV3.spendingValidator[Module.Type; policy]; or \
-          name:PlutusV3.rewardingValidator[Module.Type; policy]; — this \
+          name:PlutusV3.rewardingValidator[Module.Type; policy]; or \
+          name:PlutusV3.mintingValidator[Module.Type; policy]; — this \
           artifact applies none"
    | [ _ ] -> ()
    | second :: _ ->
@@ -1709,7 +1737,10 @@ let check_program (prog : program) : checked_program =
       (Printf.sprintf
          "the policy lambda takes exactly [tx;%s] — [TxInfo; %s] -> Bool \
           (KRD-03/KRD-04); this lambda takes %d parameters"
-         (if kind = KSpending then "datum" else "cred")
+         (match kind with
+          | KSpending -> "datum"
+          | KRewarding -> "cred"
+          | KMinting -> "policy")
          ctor.FD.cname (List.length policy.lparams));
   (* Helper lambdas: structural records (closed names), no type discipline. *)
   List.iter
@@ -2860,10 +2891,55 @@ let decode_credential ~(declared_tag : int) ~(declared_arity : int)
     H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair
       (H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag rewarding_check))
 
+(** The minting combinator's policy-id decode (R3-MK): the minting
+    ScriptInfo IS a Constr — Constr 0 [CurrencySymbol] — and the declared
+    record is the DATUM-DECLARED POLICY ID: the combinator fixes the
+    ScriptInfo's own Constr tag + exact arity against the declared record
+    (a wrong-purpose shape — spending Constr 1, rewarding Constr 2, … — or
+    a declared record whose arity the minting shape cannot have both
+    reject fail-closed), then hands the policy its second parameter as the
+    ScriptInfo's own field list: field 0 reads the currency symbol — the
+    context-derived own policy id (FAM-2, never a literal, KRD-12).  Same
+    continuation discipline as [decode_datum]/[decode_credential]. *)
+let decode_minting ~(declared_tag : int) ~(declared_arity : int)
+    ~(declared_spelling : string) ~(scriptinfo : C.var)
+    ~(body : flds:C.var -> C.term) : C.term =
+  let wrong_shape_message =
+    Printf.sprintf
+      "karda mintingValidator: the ScriptInfo does not have the declared \
+       record %s (expected Constr tag %d with exactly %d fields) — the \
+       combinator fixes the minting purpose at its call site"
+      declared_spelling declared_tag declared_arity
+  in
+  let k_body = H.fresh_cont "lk_k_body" in
+  let si_pair = H.fresh_var "lk_si_pair" in
+  let si_tag = H.fresh_var "lk_si_tag" in
+  let is_declared = H.fresh_var "lk_si_declared" in
+  let k_declared = H.fresh_cont "lk_k_declared" in
+  let si_fields = H.fresh_var "lk_si_fields" in
+  (* The ScriptInfo's own tag + exact arity (the declared record's shape),
+     then jump to the policy body with the ScriptInfo's field list. *)
+  let declared_check =
+    C.TLetCont (k_declared, [ is_declared ],
+      C.TIf (C.TVar is_declared,
+        H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
+          (H.validate_exact_list ~from_var:si_fields
+             ~expected:declared_arity ~reject:wrong_shape_message
+             (C.TContApp (k_body, [ C.TVar si_fields ]))),
+        C.TError wrong_shape_message),
+      C.TPrimApp
+        ( C.PEq, [ C.TVar si_tag; C.TValue (C.VInt declared_tag) ],
+          k_declared ))
+  in
+  let tag_read = H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag declared_check in
+  C.TLetCont (k_body, [ si_fields ], body ~flds:si_fields,
+    H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair tag_read)
+
 (** The whole exported policy: ScriptContext decode → the purpose shape the
     combinator fixed (spending: Constr 1 + required-Just datum of the
     declared type; rewarding: Constr 2 [Credential] with the declared
-    record's tag + arity) → the policy statements → the Boolean→Unit
+    record's tag + arity; minting: the ScriptInfo's own Constr shape as the
+    declared record fixes it) → the policy statements → the Boolean→Unit
     boundary. *)
 let build_policy ~(path : string) ~(source : string) (checked : checked_program)
     : Compile.compile_outcome =
@@ -2886,6 +2962,9 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
       | KRewarding -> decode_credential ~declared_tag:checked.cp_tag
             ~declared_arity:checked.cp_arity ~declared_spelling:declared
             ~scriptinfo
+      | KMinting -> decode_minting ~declared_tag:checked.cp_tag
+            ~declared_arity:checked.cp_arity ~declared_spelling:declared
+            ~scriptinfo
     in
     let policy_body ~flds ~own_policy =
       emit_stmts ~path ~env:[] ~datum_flds:flds ~txinfo ~own_policy stmts
@@ -2898,10 +2977,20 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
     if checked.cp_mentions_mint then
       (* The policy body reads the minted value: derive the own policy id
          from the context once (FAM-2 — identity from the ScriptInfo, never
-         a literal), then run the policy against it. *)
-      decode ~body:(fun ~flds ->
-          derive_own_policy ~txinfo ~scriptinfo ~found:(fun own ->
-              policy_body ~flds ~own_policy:(Some own)))
+         a literal), then run the policy against it.  Under the minting
+         combinator the decode ALREADY fixed the ScriptInfo shape, so the
+         own policy id is the declared field-0 read — no second dispatch. *)
+      (match checked.cp_kind with
+       | KMinting ->
+           decode ~body:(fun ~flds ->
+               let own = H.fresh_var "lk_own_policy" in
+               H.access_field_at flds
+                 P.ScriptInfo.Minting.currency_symbol_idx own
+                 (policy_body ~flds ~own_policy:(Some own)))
+       | KSpending | KRewarding ->
+           decode ~body:(fun ~flds ->
+               derive_own_policy ~txinfo ~scriptinfo ~found:(fun own ->
+                   policy_body ~flds ~own_policy:(Some own))))
     else
       (* No mint view: lower exactly as before (no identity walk). *)
       decode ~body:(fun ~flds -> policy_body ~flds ~own_policy:None)
@@ -2911,6 +3000,7 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
       match checked.cp_kind with
       | KSpending -> "karda-locked-surface"
       | KRewarding -> "karda-locked-rewarding"
+      | KMinting -> "karda-locked-minting"
     in
     Cps_builder.program ~name:program_name ~params:[ "ctx" ]
       ~body:(bind_context ~path ~body) ()
@@ -2919,6 +3009,7 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
     match checked.cp_kind with
     | KSpending -> Cabol_kernel.Script_context.Spending
     | KRewarding -> Cabol_kernel.Script_context.Rewarding
+    | KMinting -> Cabol_kernel.Script_context.Minting
   in
   let input : Backend_input.t =
     { Backend_input.program = cps_program;
