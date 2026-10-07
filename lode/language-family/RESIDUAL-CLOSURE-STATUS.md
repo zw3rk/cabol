@@ -157,4 +157,30 @@ driver-d2/d3 route-timeout flakes are load-sensitive on this host and
 defeat the one-rerun law (suite is controller-owned — needs bound
 recalibration or a serialized-runner decision).
 
+### R2 review wave (dwfrun-8b8a0b62): 1 ACCEPT / 2 REVISE / 0 REJECT
+
+- **CL ACCEPT** (merged 600a8bc, gates green) — recorded-with-design
+  verified TRUE (every load-bearing citation checked against code;
+  register-proposal DO example run through both real routes; worker logs
+  audited for the scoped-out failure-set gate). Controller numbering: CL's
+  proposed CLG-24 applies as **CLG-25** (bc4de9f39 moved the tail).
+- **CO REVISE** — HIGH correctness defect DEMONSTRATED by the reviewer
+  through the full pipeline: the root-depth probe branch reads the wrong
+  data's tag for always-present roots (SPENDING payload pre-unwrapped by
+  the S-02A preamble; REDEEMER arbitrary Data) → silently-wrong 'omitted'
+  on present TAG-1 payloads / Constr-1 redeemers, runtime error on
+  integer redeemers (all compile-refused pre-lane); report/register
+  describe a wrapper-tag mechanism the top level doesn't implement. Fix
+  round: refuse-or-constant the always-present roots + edge value-tests +
+  honest text corrections.
+- **AD REVISE** — HIGH report honesty: "CU-133 compiles end-to-end" is
+  false (check-clean only; pre-existing AD-independent CTX-CORE compile
+  boundary — reviewer proved the plain WITH DATUM spelling refuses
+  identically; the capability itself compiles for residual-owned bodies,
+  67KB UPLC). Report-only fix + optional E2213 span-equality over-refusal
+  fix. 3 INFOs (dead arm, shadowing corner, lazy USES — last disclosed).
+
+Fix rounds (combined workflow, Flash) gated then dispatched; round-2
+re-reviews follow, then merges + R2 exit.
+
 ## Stages R3–RC, final gate — pending R2 exit
