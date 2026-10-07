@@ -1,0 +1,23 @@
+[
+  {
+    "unit_id": "CU-028-cardano-foundation-template-price-bet-sc",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.abas",
+    "disposition": "accepted",
+    "note": "ELSE-less IF-guard ('IF Ctx.ValidityStart > BetState.Deadline THEN REJECT \"deadline passed\" END IF'; route ABAS-E2101 'IF requires ELSE before END IF' at 150:13 — the parser's block IF requires ELSE, src/adabasic/syntax_parser.ml:709-712) flattened to the exact-negation flat guard 'REQUIRE Ctx.ValidityStart <= BetState.Deadline' per the ABA-27 skeleton (class-card route: guards are flat REQUIRE lines; <= is in-grammar, src/adabasic/syntax.ml Less_equal; REQUIRE-position comparison on Ctx.ValidityStart has corpus precedent CU-204 'ValidityStart <'). Acceptance relation unchanged — same expression in REQUIRE position, including the fail-closed non-finite-bound class; the dropped REJECT message text carried no policy. adabasic parse exit 0 at family/a1-res01 (373a8407e).",
+    "provenance": "Artifact: IF block (3 lines) replaced by the one flat REQUIRE; header derivation sentence updated (stale '<= has no instance on this surface' retired, flatten noted in place); VERIFICATION.md gains '## R1 A1 provenance' (re-gate exit 0, supersedes the adabasic block for this stage); LIMITATIONS.md adabasic lane-uncertainty (1) superseded in place (the ELSE-less IF-guard spelling no longer exists)."
+  },
+  {
+    "unit_id": "CU-132-cardano-options-catalyst-milestone",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.abas",
+    "disposition": "accepted",
+    "note": "Datum field access 'ContractDatum.End' (route ABAS-E2101 'expected an identifier' at 160:56) renamed to 'EndBy': bare 'End' lexes as the case-insensitive END keyword (ABA-18; keyword End in src/adabasic/syntax.ml), so the field position after '.' has no identifier (src/adabasic/syntax_for_parser.ml:36). Spelling-only rename of the artifact-owned stand-in schema field (source field 'end', PascalCase uplift was itself an artifact choice); the one policy leg 'REQUIRE Ctx.ValidityStart >= ContractDatum.EndBy' is byte-for-byte the same comparison modulo the field spelling. adabasic parse exit 0 at family/a1-res01 (37dd86236).",
+    "provenance": "Artifact: one REQUIRE leg re-spelled End -> EndBy; header schema-note field list updated with the rename rationale (ABA-18 collision); VERIFICATION.md gains '## R1 A1 provenance' (re-gate exit 0); LIMITATIONS.md adabasic section gains the spelling-rename line."
+  },
+  {
+    "unit_id": "CU-212-pebble-two-party-escrow",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.abas",
+    "disposition": "accepted",
+    "note": "CASE arm label 'Accept' (route ABAS-E2101 'CASE expects an integer, boolean, or string literal' at 112:14) renamed to 'AcceptTrade': bare 'Accept' lexes as the ACCEPT keyword (ABA-18), so CASE-label literal parsing sees a keyword token, not an identifier (src/adabasic/syntax_expression_parser.ml:364-386 — parse_literal accepts a bare Identifier as Enum_constructor_literal; 'Refund'/'Settle'/'Recover' are not keywords and stand). SELECT CASE with identifier labels is in-grammar at HEAD, so the arm dispatch keeps its exact per-arm semantics — the class card's flat-REQUIRE conjunction would have been reject-all (Refund's strict fence and Recover's unconditional accept contradict) and was correctly NOT taken. Label takes the CU-017 compound-label house form (CompleteTrade/CancelTrade precedent); spelling only, no policy change. adabasic parse exit 0 at family/a1-res01 (380469e77).",
+    "provenance": "Artifact: one CASE label re-spelled Accept -> AcceptTrade; header schema-note endpoint mapping updated with the rename rationale (ABA-18 collision, CU-017 house form); VERIFICATION.md gains '## R1 A1 provenance' (re-gate exit 0); LIMITATIONS.md adabasic PascalCase-naming bullet updated in place."
+  }
+]
