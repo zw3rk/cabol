@@ -255,6 +255,26 @@ and expr_node =
   | Reward_withdrawn_at_least of { bound : expr }
       (** The lovelace withdrawn for the reward credential is >= the bound
           (an absent entry counts as 0 — the value predicates' bound law). *)
+  (* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary
+     (WO-R3-MA). The policy view is the minted value — TxInfo.mint (field 4,
+     a Value map) — read from the transaction context only; the running
+     policy's own identity is ScriptInfo's Minting payload (Constr 0
+     [CurrencySymbol]), read from the context only, never a literal and
+     never a label hash (FAM-2). The operands are typed payload-field reads
+     enforced at check (Basic_check_intrinsic); lowering resolves them
+     against the live payload bindings (Basic_minting_residual) and fails
+     closed on a malformed mint-value shape. *)
+  | Mints_own_asset_at_least of { name : expr; bound : expr }
+      (** The minted quantity of (own policy, TokenName) is >= the bound
+          (an absent asset counts as 0 — the value predicates' bound law). *)
+  | Mints_own_asset_present of { name : expr }
+      (** The mint view carries a strictly positive quantity of (own
+          policy, TokenName) — the presence probe; a zero or negative
+          (burn) entry is a well-formed "no". *)
+  | Mints_own_assets_exactly of { count : expr }
+      (** The number of distinct token names minted under the own policy
+          with a nonzero quantity equals the count exactly (the one-shot
+          probe; count 1 is the FC04 one-shot law). *)
   | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field

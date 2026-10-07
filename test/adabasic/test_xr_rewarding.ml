@@ -19,8 +19,9 @@
      message).
    - located diagnostics: exact error code + parser position (1-based
      line/column) for wrong arity, wrong operand types, credential and
-     key literals, negative literal bounds, the MINTING/VOTING purpose-line
-     rejections (ABAS-E2280 stands), the malformed purpose-line shapes,
+     key literals, negative literal bounds, the CERTIFYING/VOTING
+     purpose-line rejections (ABAS-E2280 stands; MINTING left with the
+     R3 minting wave), the malformed purpose-line shapes,
      and the route's fail-closed refusals (a REWARDING CONTEXT body that
      does not decode WITH PAYLOAD AS over REWARD_* legs).
    - additive-only guard: WITH PAYLOAD outside a REWARDING validator keeps
@@ -507,20 +508,24 @@ let test_payload_fail_closed _ =
 
 (* Parse-position pins: the purpose line is physical line 7 in these
    seven-line-header sources; the purpose token starts at column 5
-   (four-space indent). *)
+   (four-space indent). Residual-closure 2026-10-05 stage R3 lane MA:
+   MINTING CONTEXT is no longer an ABAS-E2280 refusal (the minting wave
+   sanctioned it — its E2280 pin moved to the lane MA suite as a
+   parse-positive), so the still-refused purpose word pinned here is
+   CERTIFYING. *)
 let test_parse_diagnostics _ =
-  let minting_src =
+  let certifying_src =
     String.concat "\n"
       [ "CONTRACT XrReward"; "TARGET PlutusV3"; "TYPE RewardPayload AS RECORD";
         "  PayTo AS Credential"; "END TYPE"; "VALIDATOR Claim";
-        "    MINTING CONTEXT Ctx"; "    ACCEPT"; "END VALIDATOR";
+        "    CERTIFYING CONTEXT Ctx"; "    ACCEPT"; "END VALIDATOR";
         "END CONTRACT"; "" ]
   in
-  let minting = parse_error ~filename:"xr.abas" minting_src in
-  assert_equal ~msg:"MINTING CONTEXT: code" "ABAS-E2280" minting.code;
-  assert_equal ~msg:"MINTING CONTEXT: line" 7 minting.span.start.line;
-  assert_equal ~msg:"MINTING CONTEXT: column" 5
-    minting.span.start.column;
+  let certifying = parse_error ~filename:"xr.abas" certifying_src in
+  assert_equal ~msg:"CERTIFYING CONTEXT: code" "ABAS-E2280" certifying.code;
+  assert_equal ~msg:"CERTIFYING CONTEXT: line" 7 certifying.span.start.line;
+  assert_equal ~msg:"CERTIFYING CONTEXT: column" 5
+    certifying.span.start.column;
   let voting_src =
     String.concat "\n"
       [ "CONTRACT XrReward"; "TARGET PlutusV3"; "TYPE RewardPayload AS RECORD";

@@ -599,6 +599,34 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
          | Ok () ->
              bad expression.span
                "REWARD_WITHDRAWN_AT_LEAST type is inconsistent")
+    | Basic_core.Mints_own_asset_at_least { name; bound } ->
+        (match check name, check bound with
+         | Error error, _ | _, Error error -> Error error
+         | Ok (), Ok ()
+           when typ_equal name.typ Basic_core.ByteString
+                && typ_equal bound.typ Basic_core.Integer
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok () ->
+             bad expression.span "MINTS_OWN_ASSET_AT_LEAST type is inconsistent")
+    | Basic_core.Mints_own_asset_present { name } ->
+        (match check name with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal name.typ Basic_core.ByteString
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok () ->
+             bad expression.span "MINTS_OWN_ASSET_PRESENT type is inconsistent")
+    | Basic_core.Mints_own_assets_exactly { count } ->
+        (match check count with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal count.typ Basic_core.Integer
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok () ->
+             bad expression.span "MINTS_OWN_ASSETS_EXACTLY type is inconsistent")
     | Basic_core.Field_projection (receiver, field) ->
         (match check receiver, receiver.typ with
         | Error error, _ -> Error error

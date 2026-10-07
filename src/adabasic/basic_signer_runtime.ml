@@ -480,6 +480,8 @@ let rec first_signer_present_expression (expression : Core.expr) =
   | Core.Output_paid_any_asset_own_script _
   | Core.Reward_credential_eq _ | Core.Reward_pays_to_key _
   | Core.Reward_withdrawn_present | Core.Reward_withdrawn_at_least _
+  | Core.Mints_own_asset_at_least _ | Core.Mints_own_asset_present _
+  | Core.Mints_own_assets_exactly _
   | Core.Transaction_outputs _ -> None
   | Core.Bool _ | Core.Int _ | Core.Bytes_literal _ | Core.Name _
   | Core.Enum_constructor _

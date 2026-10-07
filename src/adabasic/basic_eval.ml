@@ -404,7 +404,10 @@ let execute ?context declarations function_index (validator : Basic_core.validat
         | Basic_core.Reward_credential_eq _
         | Basic_core.Reward_pays_to_key _
         | Basic_core.Reward_withdrawn_present
-        | Basic_core.Reward_withdrawn_at_least _ ->
+        | Basic_core.Reward_withdrawn_at_least _
+        | Basic_core.Mints_own_asset_at_least _
+        | Basic_core.Mints_own_asset_present _
+        | Basic_core.Mints_own_assets_exactly _ ->
             fail trace e.span malformed_core
               "CONTEXT residual intrinsics are not evaluated by Basic_eval"
         (* Gap-closure 2026-10-03 lane T-A: the validity-end projection and

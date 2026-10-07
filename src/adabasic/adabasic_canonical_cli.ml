@@ -1218,6 +1218,8 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Output_paid_any_asset_own_script _
     | Core.Reward_credential_eq _ | Core.Reward_pays_to_key _
     | Core.Reward_withdrawn_present | Core.Reward_withdrawn_at_least _
+    | Core.Mints_own_asset_at_least _ | Core.Mints_own_asset_present _
+    | Core.Mints_own_assets_exactly _
     | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
     | Core.Unary _ | Core.Binary _ -> false
   in
@@ -1333,6 +1335,16 @@ let normalize_compile_constants (contract : Core.contract) =
       | Core.Reward_withdrawn_at_least { bound } ->
           Core.Reward_withdrawn_at_least
             { bound = expression constants bound }
+      | Core.Mints_own_asset_at_least { name; bound } ->
+          Core.Mints_own_asset_at_least
+            { name = expression constants name;
+              bound = expression constants bound }
+      | Core.Mints_own_asset_present { name } ->
+          Core.Mints_own_asset_present
+            { name = expression constants name }
+      | Core.Mints_own_assets_exactly { count } ->
+          Core.Mints_own_assets_exactly
+            { count = expression constants count }
       | Core.Call (signature, arguments) ->
           Core.Call (signature, List.map (expression constants) arguments)
       | Core.Field_projection (receiver, field) ->
@@ -1520,6 +1532,21 @@ let compile_checked_contract ~output_file ~filename source
       | Basic_rewarding_residual.Lowering_error error ->
           context_lowering_outcome error
       | Basic_rewarding_residual.Not_applicable ->
+      (* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary
+         owns every MINTING CONTEXT validator whose body decodes WITH
+         PAYLOAD AS <record> over MINTS_OWN_* legs (the purpose line is the
+         carrier). Claiming is shape-narrow on purpose: every other minting
+         shape keeps its exact pre-lane route (GEN-5 structural mint-only,
+         GEN-10 CONTEXT minting over the enrolled legs, the empty-ACCEPT
+         E2402 law) — additive-only. *)
+      match
+        Basic_minting_residual.try_compile ~output_file ~filename ~source
+          contract validator
+      with
+      | Basic_minting_residual.Compiled outcome -> outcome
+      | Basic_minting_residual.Lowering_error error ->
+          context_lowering_outcome error
+      | Basic_minting_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
          structural SHA2_256_EQ, GEN-11 FUNCTION+SHA2 after

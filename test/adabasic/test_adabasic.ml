@@ -7109,6 +7109,12 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   | Basic_core.Reward_credential_eq _ | Basic_core.Reward_pays_to_key _
   | Basic_core.Reward_withdrawn_present
   | Basic_core.Reward_withdrawn_at_least _
+  (* Residual-closure 2026-10-05 stage R3 lane MA: the minting residual
+     predicates — live residual intrinsics like the X-R forms above,
+     lowered by Basic_minting_residual, never host-evaluated. *)
+  | Basic_core.Mints_own_asset_at_least _
+  | Basic_core.Mints_own_asset_present _
+  | Basic_core.Mints_own_assets_exactly _
   | Basic_core.Transaction_outputs _ -> "LIVE"
   | Basic_core.Call (signature, arguments) ->
       "CALL:" ^ signature.Basic_core.name ^ "("
