@@ -54,8 +54,38 @@ several lanes flag coverage.jsonl absolute-path rows (~43) making worktree
 sweeps under-count IMPROVE (conservative; post-merge sweeps measure truth);
 K3/L2A/CD touched compiler surface — closest review attention.
 
-Review wave dispatched: run dwfrun-d5d6fcb9 (12 fresh-context GLM-5.3
-reviewers, dossier gate). Merge drain + scripted ledger flips follow.
+Review wave COMPLETE (run dwfrun-d5d6fcb9): **10 ACCEPT / 2 REVISE / 0
+REJECT** — every reviewer re-ran routes/pins/suites/sweeps independently
+(dossiers on lane branches under
+`lode/critical-review/residual-closure-r1/<slug>/REVIEW.md`, verdict lines
+pinned). REVISE:
+- **K1**: sole blocker = dispositions/ledger path-spelling mismatch (8
+  rows); resolved CONTROLLER-side by the ledger normalization (d5511ac6c) +
+  flip-script reciprocal normalization — round-2 focused re-review ACCEPT
+  (17/17 dispositions validate against the live ledger; dossier
+  REVIEW-R2.md at 51c5a159a; lane branch untouched).
+- **L2A**: new failing signature `ox-h11-installed-client:1` (public mli
+  digest pin broken by the aggregates field; report's 17=17 claim false
+  under --force, unmentioned) — Flash fix round dispatched per the
+  gate-approved package (re-pin precedent 7df9a6c5d + provenance comment +
+  mechanism-naming report correction; + 2 minors: stale manifest positions
+  in dispositions, double-producer register wording).
+
+Cross-cutting controller actions from the wave: ledger artifact keys
+normalized repo-relative (225 absolute prefixes, sha/states verified —
+d5511ac6c; fixes the worktree-sweep wrong-copy class and the flip-abort
+class); apply-dispositions.py reciprocal normalization (collision-guarded,
+focused-gate ACCEPT). Reviewer-flagged backlog (non-blocking): stale
+'mechanical state' headers in some VERIFICATION.md; KARD-E2400 legacy
+rendering without span; test_generated_properties property failure
+reproduces at base (not a suite:case signature).
+
+Process incident (recorded honestly): the first merge-drain attempt raced
+a controller commit — the drain's `git merge --no-commit` for k2 was
+consumed by a concurrent status-ledger commit, producing an accidental
+merge commit with the wrong message (reset away; all six gates had run
+green on that merged tree before the drain stopped at its own commit
+step). Law recorded: no controller commits while a merge drain is active.
 
 | Lane | Class(es) | Rows | State |
 |------|-----------|------|-------|

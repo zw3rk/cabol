@@ -58,8 +58,18 @@ def main() -> int:
     import datetime
     stamp = args.date or datetime.date.today().isoformat()
 
+    def norm(path: str) -> str:
+        # lane dispositions may spell artifacts repo-relative OR with the
+        # absolute controller prefix (pre-normalization ledger spellings);
+        # compare on the repo-relative form either way
+        return path[len(str(ROOT)) + 1:] if path.startswith(str(ROOT) + "/") else path
+
     rows = [json.loads(l) for l in LEDGER.read_text().splitlines() if l.strip()]
-    by_artifact = {r["artifact"]: r for r in rows}
+    by_artifact = {norm(r["artifact"]): r for r in rows}
+    if len(by_artifact) != len(rows):
+        print("ERROR: ledger carries duplicate artifact keys after normalization",
+              file=sys.stderr)
+        return 2
     residual = {a for a, r in by_artifact.items()
                 if "honest residual" in r.get("note", "")}
     if len(residual) != 102:
@@ -91,7 +101,7 @@ def main() -> int:
             if "honest residual" in e["note"]:
                 print(f"ERROR: {p}: note still bare for {e['unit_id']}", file=sys.stderr)
                 return 2
-            art = e["artifact"]
+            art = norm(e["artifact"])
             if art not in by_artifact:
                 print(f"ERROR: {p}: unknown artifact {art}", file=sys.stderr)
                 return 2
