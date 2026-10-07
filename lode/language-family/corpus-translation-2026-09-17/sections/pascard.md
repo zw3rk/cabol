@@ -1205,3 +1205,56 @@ zero-padding a short source TxId
 does not pin — both recorded, never written.
 
 ---
+
+### PAS-11 (amended — mint views on both routes, purpose-gated; R3 lane MP, 2026-10-08, reviewed ACCEPT, merged)
+
+residual-closure R3 lane MP (2026-10-08), reviewed ACCEPT, merged. Supersedes the 2026-10-07 route-split amendment's mint-view paragraph; the round-1 disclosure correction is part of this record (the base wrong-purpose acceptance hole the lane closed).
+
+**DO** — spell the FC04 mint idiom (`require
+Context.Tx.AuthoritySpent("<64-hex>", <index>);` +
+`require Context.Tx.MintsExactlyOne();`) in a `purpose minting` shell
+on EITHER route: the no-era Canonical_v2 shells (PAS-17 shells 1–2,
+FC04's own shape), or the era-clause shell 4 (`plutus v3` /
+`purpose minting` / `params Context`), where both legs now parse and
+compile. On the era route `MintsExactlyOne()` is the ONLY no-operand
+dotted require, and the quoted TxId decodes at parse (exactly 64 hex =
+32 bytes, PASC-P5-E010 — same law as the Canonical_v2 route). Identity
+is context-only (FAM-2): both legs read the own policy id from
+ScriptInfo's Minting variant and the mint Value from TxInfo; an
+artifact carries no policy bytes. A mint view under a declared
+non-minting purpose, or with no declared purpose, refuses located
+(`PASC-E2330`) at the leg; on the script-argument record surface
+(`params <Name>: ScriptContext`) a mint view refuses located too —
+shell 4 is the era route's minting shell. A minting program using
+`SignedBy` stays lattice-sanctioned; compilability stays with the
+plan-level purpose gates.
+
+**DON'T** — a mint view under a foreign or absent `purpose` (E2330);
+`Context.Tx.MintsAssetAtLeast(...)` on the era-clause route (recorded:
+the era route carries the FC04 idiom only; the at-least family stays
+Canonical_v2/PAS-23); and never pad or fabricate the `AuthoritySpent`
+TxId to satisfy the exactly-64-hex decode — a source TxId that is not
+32 bytes has no honest spelling: preserve it verbatim in the provenance
+header, keep the leg spelled, record the gap (the row stays refused —
+the refusal now names PASC-P5-E010 at the literal instead of the
+PASC-E2001 syntax class).
+
+DO example (era route, shell 4 — parses and compiles):
+
+```pascard
+  program FamilyOneShotMint;
+  plutus v3
+  purpose minting
+  params Context
+  begin
+    require Context.Tx.AuthoritySpent("1111111111111111111111111111111111111111111111111111111111111111", 0);
+    require Context.Tx.MintsExactlyOne();
+    accept
+  end.
+```
+
+DON'T counter-example: the same legs under `purpose spending` (or with
+the purpose line dropped) refuse `PASC-E2330` at the leg; a short
+source TxId (`AuthoritySpent("abc123", 0)`) refuses `PASC-P5-E010` at
+the literal — both recorded, never written around.
+
