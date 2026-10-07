@@ -462,7 +462,12 @@ let expand_validator ~uses ~type_declarations ~(validator : Syntax_ast.validator
                              span = declared.span };
                          validator =
                            { validator with items = [ with_as ] } })))
-  | Some _declaration -> Ok None
+  (* Unreachable — [first_dim_init] only ever yields [Dim_init]
+     declarations — but required for exhaustiveness ([declaration_node]
+     also carries [Dim]/[Let]/[Const]/[Typed_const]), so the remaining
+     constructors are enumerated explicitly: a future constructor fails
+     the build here instead of silently passing through a wildcard. *)
+  | Some { node = Dim _ | Let _ | Const _ | Typed_const _; _ } -> Ok None
 
 let declaration_name (declaration : type_declaration) =
   match declaration.node with
@@ -473,7 +478,27 @@ let declaration_name (declaration : type_declaration) =
 (* Merge the synthesized records into the program's declarations. Two
    validators DIMming one spelling to two different modules' shapes is the
    existing duplicate-type defect, located at the second spelling (never a
-   silent last-write). *)
+   silent last-write). Two validators DIMming the SAME spelling to the
+   SAME mined shape merge as one declaration: their synthesized records
+   differ only in spans (each DIM carries its own declaration span), so
+   the comparison is shape-relevant fields only — the record's name
+   spelling and the ordered (field spelling, type spelling) pairs — never
+   spans. Case-differing spellings of one name stay the duplicate-type
+   refusal (the surface's own case-folded-duplicate law). *)
+let same_shape (a : type_declaration) (b : type_declaration) =
+  match (a.node, b.node) with
+  | Record (name_a, fields_a), Record (name_b, fields_b) ->
+      String.equal name_a.spelling name_b.spelling
+      && List.length fields_a = List.length fields_b
+      && List.for_all2
+           (fun (x : record_field) (y : record_field) ->
+             String.equal x.name.spelling y.name.spelling
+             && String.equal x.type_name.spelling y.type_name.spelling)
+           fields_a fields_b
+      (* Injections are always records; any other pair keeps the exact
+         structural comparison (fail closed). *)
+  | _ -> a = b
+
 let merge_injections (declarations : type_declaration list)
     (injections : type_declaration list) : (type_declaration list, error) result
   =
@@ -489,7 +514,8 @@ let merge_injections (declarations : type_declaration list)
                 String.equal (declaration_name existing) name_key)
               declarations
           with
-          | Some existing when existing = declaration -> Ok declarations
+          | Some existing when same_shape existing declaration ->
+              Ok declarations
           | Some _ ->
               let name =
                 match declaration.node with
@@ -500,8 +526,10 @@ let merge_injections (declarations : type_declaration list)
               error_at name.span "ABAS-E2213"
                 (Printf.sprintf
                    "duplicate or case-folded type name %S (two validators \
-                    declare this datum-module DIM with different mined \
-                    shapes; one spelling carries one shape)"
+                    DIM this datum type under spellings that collide \
+                    case-insensitively; one case-folded name carries one \
+                    declaration — spell the type identically in every \
+                    validator to share the mined shape)"
                    name.spelling)
           | None -> Ok (declarations @ [ declaration ])))
     (Ok declarations) injections

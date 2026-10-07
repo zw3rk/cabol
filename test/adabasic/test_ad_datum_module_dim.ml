@@ -471,6 +471,95 @@ let test_gate_keeps_unlowered_shapes _ =
     ~column:3 no_context
 
 (* ------------------------------------------------------------------ *)
+(* Merge law for two validators DIMming one datum spelling (fix round)  *)
+
+(* Two validators DIMming the SAME type spelling resolve through the same
+   first-hit USES module, so their synthesized records always carry the
+   same mined fields; the records differ only in per-validator spans. The
+   merge compares shape-relevant fields only (record name spelling and the
+   ordered field spellings/types — never spans), so the second same-shape
+   DIM merges as one declaration instead of refusing ABAS-E2213 with the
+   old false "different mined shapes" message. A genuinely different
+   mined shape under one spelling-key is unreachable by the resolution
+   law (one spelling-key hits one module+constructor), and the merge
+   stays fail-closed for it by construction (any field difference
+   refuses). The live refusal left to the merge is the case-colliding
+   spelling pair — the surface's own duplicate/case-folded law. *)
+let two_validator_source ~second_dim_type =
+  String.concat "\n"
+    [ "CONTRACT TwoDim";
+      "TARGET PlutusV3";
+      "USES VestingDatumV1";
+      "VALIDATOR First";
+      "  SPENDING CONTEXT Ctx";
+      "  DIM ClaimDatum AS VestingDatum = Ctx.Datum";
+      "  ACCEPT";
+      "END VALIDATOR";
+      "VALIDATOR Second";
+      "  SPENDING CONTEXT Ctx";
+      Printf.sprintf "  DIM ClaimDatum AS %s = Ctx.Datum" second_dim_type;
+      "  ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
+let parse_checked ~label source =
+  match Parser.parse ~filename:"ad_dim.abas" source with
+  | Error error -> assert_failure (label ^ ": parse refused: " ^ error.code)
+  | Ok program -> (
+      match Check.check program with
+      | Error error -> Error error
+      | Ok contract -> Ok contract)
+
+let test_merge_same_shape_second_dim_accepted _ =
+  match parse_checked ~label:"same-shape merge" (two_validator_source ~second_dim_type:"VestingDatum") with
+  | Error error ->
+      assert_failure
+        ("same-shape second DIM refused: " ^ Syntax.error_to_string error)
+  | Ok contract -> (
+      let vesting_records =
+        List.filter
+          (function
+            | Core.Record_declaration record ->
+                String.equal (String.lowercase_ascii record.Core.record_name)
+                  "vestingdatum"
+            | _ -> false)
+          contract.Core.type_declarations
+      in
+      (* The two shape-identical injections merged as ONE declaration. *)
+      assert_equal ~msg:"one merged record" 1 (List.length vesting_records);
+      assert_equal ~msg:"two validators" 2
+        (List.length contract.Core.validators);
+      (* Both validators lowered to the WITH-DATUM shape over the merged
+         record. *)
+      List.iter
+        (fun validator ->
+          match validator.Core.body with
+          | [ { Core.node = Core.With_as (_, Core.Record reference, _); _ } ] ->
+              assert_equal ~msg:"decoded record name" ~printer:(fun s -> s)
+                "VestingDatum" reference.Core.name
+          | _ -> assert_failure "validator body is not the WITH-DATUM shape")
+        contract.Core.validators)
+
+let test_merge_case_folded_spelling_refuses _ =
+  (* The one live merge refusal: two spellings colliding case-insensitively
+     synthesize two case-folded-equal type names — the surface's own
+     duplicate-type law, at the second DIM's type position (11:21). *)
+  let error =
+    check_error ~label:"E2213 case-folded DIM type"
+      (two_validator_source ~second_dim_type:"VESTINGDATUM")
+  in
+  assert_equal ~msg:"E2213: code" ~printer:(fun s -> s) "ABAS-E2213" error.code;
+  assert_equal ~msg:"E2213: line" ~printer:string_of_int 11 error.span.start.line;
+  assert_equal ~msg:"E2213: column" ~printer:string_of_int 21
+    error.span.start.column;
+  assert_bool
+    ("E2213: message names the collision law: " ^ error.message)
+    (contains ~needle:"case-insensitively" error.message
+    && contains ~needle:"one case-folded name carries one declaration"
+         error.message)
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "AD initialized datum-module DIM (ABAS-E2279 gate closure)"
@@ -489,6 +578,10 @@ let suite =
          "located shape refusals" >:: test_located_shape_refusals;
          "the gate keeps every unlowered shape" >::
          test_gate_keeps_unlowered_shapes;
+         "merge: same-shape same-spelling second DIM accepted" >::
+         test_merge_same_shape_second_dim_accepted;
+         "merge: case-colliding spelling refuses E2213" >::
+         test_merge_case_folded_spelling_refuses;
        ]
 
 let () = run_test_tt_main suite
