@@ -54,6 +54,10 @@ dispatch on `ctx.linkage_pieces` — TxInfo / Redeemer / the purpose-payload
 groups are directly bound vars (`Linkage_role.explode_field_roots`), so the
 probe reads the bound var's tag in place; the script-argument record itself
 is refused. Deeper fields probe their `TSelect` chain (PlutusData branch).
+*(R2 fix correction: the root-depth dispatch is now two-tier — REDEEMER and
+TX-INFO refuse outright, the payload root answers the constant
+NOT-omitted; the round-1 tag read was wrong on TAG≠0 payloads and
+runtime-erroring on non-Constr redeemers. See the R2 FIX ROUND section.)*
 The probe term is the `data-constr-tag` machinery:
 `UnConstrData → FstPair → PEq 1` — `FstPair` of `unConstrData` is the tag
 as a raw Integer (per the note at `transform.ml:5155-5158`), so no
@@ -65,6 +69,13 @@ test (`test_co_lock_form_emits_source_map`) proves `source_map_v3` comes
 out populated for the LOCK-spelling contract.
 
 ### Semantics table (all cells CEK-verified, see tests)
+
+*(R2 fix correction: the payload-root cells of this table are superseded —
+the round-1 lowering probed the payload's own tag because the S-02A
+preamble binds the UNWRAPPED payload; the reviewer demonstrated a present
+TAG 1 payload answering "omitted". The corrected, post-fix semantics table
+is in the R2 FIX ROUND section below. The nested-optional rows stand
+unchanged.)*
 
 | Source spelling | Field's runtime Data | Probe (`PEq tag 1`) | Program outcome |
 |---|---|---|---|
@@ -80,6 +91,10 @@ Encoding authority: the locked fixture's own annotation
 `src/kernel/sc_fixture.ml:73-86` (Spending `Constr 1 [TxOutRef, Nothing]`).
 
 ### Fail-closed refusals (located at the IF via `Utils.current_stmt_loc`)
+
+*(R2 fix correction: this table omitted the REDEEMER and TX-INFO roots —
+the round-1 shapes that accepted unsoundly; the corrected table is in the
+R2 FIX ROUND section below.)*
 
 | Malformed shape | Diagnostic |
 |---|---|
@@ -259,6 +274,11 @@ routes are untouched.)
    — for optionals nested inside the payload (CLAIM-WINDOW), and for any
    field whose resolution yields a raw Data chain. This is recorded
    honestly rather than dressed up as one mechanism doing all the work.
+   *(R2 fix correction: this uncertainty told the wrapper mechanics but
+   never the consequence — the round-1 tag read on the unwrapped payload
+   answered a present TAG 1 payload "omitted" and errored at runtime on
+   non-Constr redeemers. The consequence and the fix are stated in the R2
+   FIX ROUND section below.)*
 4. **Stale QR assertion — resolved by ruling.** Runs 1–2 carried the one
    new signature `qr-route-landing:7` (deterministic; the QR lane's own
    assertion of the gate this WO orders closed, in a file then outside
@@ -331,3 +351,258 @@ to dodge the probe; mix level families inside one record (PARSE-041).
 `CO-dispositions.json` is an empty array: the work order names no corpus
 rows; the lane's terminal state is this capability record (boundary (a)
 shipped) plus the controller-owned follow-ups recorded above.
+
+## R2 FIX ROUND — corrections per the round-1 review (2026-10-08)
+
+The round-1 review (`lode/critical-review/residual-closure-r2/co/REVIEW.md`,
+verdict **REVISE**) demonstrated one substantive correctness defect at the
+root-depth edge plus matching honesty gaps. The round-1 text above is kept
+as written; pointers mark what this section supersedes. Fix commit:
+`68eec5598` (code + tests), plus the report commit you are reading. No new
+ACL: `src/cps/transform_expr.ml`, `test/test_features.ml`,
+`test/test_call_cps.ml` (WO ACL), `test/test_qr_route_landing.ml` (within
+the recorded ruling `dwfq-1805e798-1` amendment scope; its `test/dune`
+stanza needed no change). Parser untouched.
+
+### F1 (HIGH, correctness) — the root-depth probe read the wrong data's tag
+
+**Mechanism (round-1 state).** `transform_omitted_probe`'s root-depth arm
+(`src/cps/transform_expr.ml` at round-1 HEAD `52dbfcf93`,
+`Some { field_path = []; _ }`) probed `TVar param_name` for **all three**
+exploded roots (`pieces.txinfo`, `pieces.redeemer`, `pieces.datum`). Two of
+them hold no Maybe wrapper at body time:
+
+- **SPENDING payload root**: the S-02A preamble
+  (`src/cps/transform.ml:5450-5465`) validates the Maybe Just tag
+  (`~tag:P.Maybe.just_tag`, rejecting `"S-02A: Spending datum is not
+  Just"` at `:5461`) and binds **field 0 of the Just — the unwrapped
+  payload —** to the datum root (`~fields:[(0, datum_var)]`,
+  `src/cps/transform.ml:5464`). The round-1 probe therefore read the
+  **payload's own Constr tag**: right only because the locked fixture
+  declares `TAG 0`
+  (`test/family/locked_fc01/family_vesting_claim.cabol:38-39`).
+- **REDEEMER**: an always-present script argument holding arbitrary user
+  Data (no preamble constrains its shape).
+
+**Consequence (reviewer-demonstrated through the full pipeline into the
+reference CEK; the cause, not just the numbers).** Because the probe
+compared the payload's/argument's own tag to 1:
+
+- a `TAG 1` payload root (a PRESENT datum) made `IF VESTING-DATUM IS NOT
+  OMITTED … ELSE REJECT` take the REJECT branch — a present datum answered
+  "omitted", silently wrong;
+- `IF REDEEMER IS NOT OMITTED` with a perfectly valid Maybe-shaped
+  redeemer (`Constr 1 [I 7]`) answered "omitted" on an always-present
+  argument;
+- the same spelling with an integer redeemer (`I 5`) errored at runtime
+  (`unConstrData: expected Constr Data`) on a compile-accepted program;
+- `IF TX-INFO IS NOT OMITTED` read the TxInfo constr tag and answered
+  whatever that tag happened to be.
+
+All of these shapes were compile-refused pre-lane (`UndefinedCondition`,
+base `src/cps/transform_expr.ml:2346-2347`); round 1 accepted them and
+answered wrongly or errored. The lane's own round-1 CEK tests could not
+see any of it: the fixture payload is `TAG 0`, where wrapper-read and
+payload-tag-read are observationally identical.
+
+**Fix (two-tier, `68eec5598`).**
+
+- **REDEEMER and TX-INFO roots refuse outright**, reusing the located
+  "always present" refusal class (`transform_omitted_probe`'s root-depth
+  arm): no preamble pins their shape to the Maybe convention, so a
+  constant answer could be silently true or silently false — the class
+  the campaign bar forbids. Omission tests on them are compile-refused
+  again (the pre-lane posture), now with a named law instead of a bare
+  `UndefinedCondition`.
+- **The SPENDING payload root answers the constant NOT-omitted**
+  (`mk_value (VBool false)`; the NOT spelling negates at the existing
+  `CondNot` arm). Choice justified: its presence IS preamble-enforced —
+  the S-02A Just gate fails the script before any body statement runs, so
+  reaching the body *proves* the payload present and the constant is a
+  true answer, not a guessed one; refusing it would retract the CBL-33
+  LOCK form (`IF VESTING-DATUM IS NOT OMITTED` — the register's DO
+  example and the locked surface's spelling), which is the capability
+  this WO orders shipped. It also removes a latent round-1 hazard: the
+  non-Spending purposes never bind this root's name as a CPS var at all
+  (they bind literal names — CURRENT-POLICY-ID `transform.ml:5487`,
+  CURRENT-CERTIFICATE `:5503`, CURRENT-STAKE-CRED, CURRENT-VOTER,
+  CURRENT-PROPOSAL `:5556`) — the round-1 tag probe would have referenced
+  an unbound var there; the constant never dereferences the root.
+
+**Value-level edge tests added (the reviewer's cases verbatim, all
+individually run).**
+
+- `test_co_root_payload_tag_independent_semantics`
+  (`test/test_call_cps.ml`): TAG 1 payload (present) × both spellings —
+  `IS NOT OMITTED` ACCEPTs (round 1 REJECTed exactly this present datum),
+  `IS OMITTED` REJECTs; plus the TAG 0 inverted spelling pinning the
+  canonical shape's constant. Real reference-CEK evaluations.
+- `test_co_root_redeemer_refuses_before_runtime`
+  (`test/test_call_cps.ml`): `Constr 1 [I 7]` and `I 5` redeemers are
+  compile-refused with the located always-present message — the evaluator
+  never runs, so neither the wrong answer nor the `unConstrData` runtime
+  error can occur (asserted: the outcome is `compile_failed`, not a
+  runtime verdict).
+- `test_co_omitted_txinfo_root_located_refusal` /
+  `test_co_omitted_redeemer_root_located_refusal`
+  (`test/test_features.ml`): refusals carry the exact IF line (27) and
+  name the root argument.
+- `test/test_qr_route_landing.ml` (amendment scope): the probe-count
+  test's linkage was itself an unsound round-1 shape — it declared
+  VESTING-DATUM as the sole 02 of SCRIPT-CONTEXT, i.e. positionally the
+  TX-INFO slot. The linkage now declares the spending shape; counts run
+  on the nested CLAIM-WINDOW (the fully-evaluated class) and pin the
+  payload root's IF adding **zero** probes (the constant's structural
+  signature); the malformed-shapes test asserts both root refusals. The
+  existing nested-optional truth table stays green, unchanged.
+
+### F2 (MEDIUM, honesty) — corrected semantics record (supersedes the round-1 table above)
+
+What actually executes after the fix:
+
+| Omission test spelled on | Runtime situation | What executes | Outcome |
+|---|---|---|---|
+| an optional nested inside the payload (e.g. CLAIM-WINDOW), or any deeper field resolving to a Data chain | `Just p = Constr 0 [p]` | the presence probe `UnConstrData → FstPair → PEq 1` on the wrapper | `IS NOT OMITTED` → ACCEPT; `IS OMITTED` → REJECT |
+| same | `Nothing = Constr 1 []` | the same probe | `IS NOT OMITTED` → REJECT; `IS OMITTED` → ACCEPT |
+| the SPENDING payload root (the LOCK spelling) | body only ever runs with the payload present — the S-02A preamble requires Just (`transform.ml:5460-5461`) and binds the unwrapped payload (`:5464`); Nothing fails the script before the body | **no probe** — the constant NOT-omitted, tag-independent | `IS NOT OMITTED` → ACCEPT (true whatever tag the payload carries — `test_co_root_payload_tag_independent_semantics`); `IS OMITTED` → REJECT; a Nothing payload → script fails closed in the preamble (`"S-02A: Spending datum is not Just"`), never silently answered |
+| the REDEEMER root | arbitrary user Data (integer, Constr-1, …), always present | compile refusal, located at the IF | `… 'REDEEMER' is the script context's redeemer argument, which is always present and carries no optional wrapper` |
+| the TX-INFO root | always-present TxInfo constr | compile refusal, located at the IF | `… 'TX-INFO' is the script context's tx-info argument, which is always present and carries no optional wrapper` |
+| the argument record (the 01) | always present | compile refusal (round-1 law, unchanged) | `… 'X' is the script-argument record Y itself and is always present` |
+| a name resolving to nothing | — | `UndefinedCondition (name, "OMITTED")` (pre-lane class, unchanged) | located diagnostic |
+
+The round-1 fail-closed refusals table above omitted the REDEEMER and
+TX-INFO rows entirely — those were exactly the rows' unsound accept-shapes;
+they are refusal rows now. Round-1 uncertainty 3 described the wrapper
+mechanics but never the wrong-answer/runtime-error consequence; the
+consequence and its mechanism are stated in F1 above (the L2A precedent:
+name the cause, not just the numbers).
+
+### F3 (LOW) — qr evaluator mapping hardened (was: disclosed only)
+
+Round 1's `qr_omission_eval` mapped
+`Eval_reference.Unsupported msg → Qr_reject msg`, so an evaluator gap
+could in principle pass a reject-cell without a real rejection (mitigated
+by the paired accept-cells and by `xr_expect_reject` in
+`test/test_call_cps.ml` failing on Unsupported). The qr file was touched
+this round within the amendment scope, so it now carries the xr
+convention: `Qr_unsupported` is its own outcome and fails both
+`qr_expect_accept` and `qr_expect_reject`. All 26 qr cells still pass, so
+no cell's verdict depended on the folded mapping.
+
+### F4 (NOTE) — the compile-refused → runtime-error conversion class, recorded
+
+Round 1's admitted `OCCURS DYNAMIC` corner (uncertainty 1: the omission
+test compiles and fails closed at runtime — `unConstrData` on a list) is
+the same conversion class the reviewer flagged for F1's integer-redeemer
+case (compile-refused pre-lane → runtime error post-lane). Disposition:
+the OCCURS DYNAMIC runtime-fail-closed corner remains open (closing it
+needs a `src/common` ADT carrier for the dynamic form, outside this lane's
+ACL; the register DON'T pins the discipline); the REDEEMER/TX-INFO/payload
+corners of the class are closed outright by the two-tier fix (compile
+refusal / preamble-enforced constant). Both are named in the corrected
+DON'T below.
+
+### Fix-round gates
+
+- Three scoped suites at `68eec5598`, each new/changed test also run
+  individually (`-only-test`, Skip counts confirm exactly the targeted
+  case ran): `test_call_cps.exe` **198/198 OK** (was 196; +2),
+  `test_features.exe` **42/42 OK** (was 40; +2), `test_qr_route_landing.exe`
+  **26/26 OK** (cells extended inside the existing flip tests; count
+  unchanged).
+- Full-suite failure-set gate (serialized
+  `DUNE_CACHE=enabled direnv exec . dune test -j 1 --force`, run logs
+  `/tmp/co-r2-fix-fulltest-run{1,2}.log`): run 1 extracted **19
+  signatures: the 17 base signatures (0 missing) plus two extras** —
+  `Equivalence Tests:3:vesting_equivalence` (an Aiken-oracle mismatch on
+  a random QCheck scenario, CABOL matching the oracle) and
+  `reg-c07-lexer-columns:16` (a preprocessed PARSE-004 location read
+  0 instead of 9). **Rerun discrimination (the ask's one rerun):** both
+  suites pass standalone under the direnv environment immediately after
+  (`reg_C07_lexer_columns.exe` 17/17 OK, `test_equivalence.exe` 15/15
+  OK — no pluc/tool path issues), and the full-gate rerun (run 2, same
+  command) extracted **exactly the 17 base signatures — 0 NEW, 0
+  missing** (`diff` of run1/run2 sets: exactly those two lines gone).
+  Neither suite touches the omission lowering; both extras are the
+  known host-load flake class (subprocess/tool interactions under the
+  serialized --force rebuild), discriminated and not caused by this
+  diff. The gate's verdict: **17/17 base, 0 NEW**.
+- Route sweep
+  (`python3 scripts/test/family/route_sweep.py --langs cabol --out
+  /tmp/co-r2-fix-sweep.jsonl`): `sweep: 154 rows  HOLD 154  IMPROVE 0
+  REGRESS 0` — 0 REGRESS (compile-level lane; parse routes untouched,
+  as in round 1).
+- Fixture pins byte-identical before/after
+  (`shasum -a 256 …` before `/tmp/co-r2-pins-before.txt` vs after
+  `/tmp/co-r2-pins-after.txt`: empty diff; all five digests equal the
+  round-1 table above). Five locked routes exit 0 ×5 before and after
+  (cabol/pascard/adabasic `parse`, karda/cardalog `check`, each on its
+  own locked fixture; logs `/tmp/co-r2-route-{before,after}-*.log`).
+
+### REGISTER PROPOSAL (corrected — supersedes the round-1 text above; controller applies as the amendment to CBL-33)
+
+Amendment to the **CBL-33** row in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`
+(controller-owned; boundary (a) first sentence replaced, level-family
+sentence kept, DON'T extended — the R2 fix corrections applied):
+
+> (a) **the omission check is lowered — spell it on a plain optional
+> datum field** — `IF <field> IS [NOT] OMITTED` (a field's own declared
+> 88-levels win over the omission reading). An optional nested inside
+> the payload — or any deeper field resolving to a Data chain — lowers
+> to the Maybe Constr-tag presence probe: `Nothing = Constr 1 []` is
+> omitted, `Just = Constr 0 [payload]` present (LOCK:38-39's OPTIONAL
+> pairing). The SPENDING payload root itself is preamble-enforced
+> present (the S-02A preamble requires Just — Nothing fails the script
+> before the body — and binds the unwrapped payload), so its omission
+> test answers the constant NOT-omitted and emits no probe; the answer
+> never depends on the payload's own tag. The REDEEMER, TX-INFO, and
+> script-argument-record roots refuse outright, located at the IF —
+> always-present script arguments whose shape nothing pins to the Maybe
+> convention, where a constant answer could be silently true or
+> silently false. Malformed leaf shapes refuse, located at the IF:
+> non-`USAGE DATA` field, `OCCURS n TIMES` field, `MAP-OF` field; an
+> unknown name keeps the UndefinedCondition refusal. `OCCURS DYNAMIC`
+> is indistinguishable at CPS (the occurs ADT carries no dynamic form)
+> and such a test fails closed at runtime — never spell an omission
+> test on an OCCURS field. Never work around the check with a
+> condition-name or a sentinel (a declared 88 `OMITTED` keeps its
+> condition-name meaning for its own variable). The level-number family
+> must stay internally consistent (01/02/03/04 or 01/05/10/15 — a mixed
+> record like a 04 group with a 05 child is refused with PARSE-041
+> rather than accepted with a re-nested tree);
+
+DO (unchanged from round 1 — the fully-evaluated nested optional;
+LOCK:38-43 shape extended):
+
+```cobol
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs …
+          02 REDEEMER          USAGE DATA.
+          02 SPENDING-INFO     USAGE DATA TAG 1.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 CLAIM-WINDOW USAGE DATA TAG 0 OPTIONAL.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       CLAIM.
+           IF CLAIM-WINDOW IS NOT OMITTED
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "CLAIM WINDOW OMITTED"
+           END-IF.
+```
+
+DON'T: `IF SIGNATORY IS OMITTED …` on a `PAYMENT-KEY-HASH` field
+(usage refusal, located); `IF SCRIPT-CONTEXT IS OMITTED …` (the argument
+record is always present); `IF REDEEMER IS [NOT] OMITTED` or
+`IF TX-INFO IS [NOT] OMITTED` (compile refusal — always-present argument
+roots; round 1 briefly compiled these and answered wrongly or errored at
+runtime: the same compile-refused→runtime-error conversion class as the
+OCCURS DYNAMIC corner below); an omission test on an `OCCURS` (or
+`OCCURS DYNAMIC`) datum field (fails closed on-chain instead of
+answering); spelling the check as a declared 88-level or sentinel compare
+to dodge the probe; mix level families inside one record (PARSE-041).
