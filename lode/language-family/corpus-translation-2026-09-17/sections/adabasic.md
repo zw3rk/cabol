@@ -876,8 +876,7 @@ fields; the locked fixture's own legs record this boundary).
 
 residual-closure R2 lane AD (2026-10-08), reviewed ACCEPT, merged; the fix-round amended DON'T applied (merge_injections is span-blind since 9b60f9910).
 
-**ABA-30 — A datum-module DIM resolves one spelling through USES order;
-the mined shape is the whole truth.** The declared type of
+The declared type of
 `DIM <name> AS <Type> = <Ctx>.Datum` resolves against the FIRST `USES`
 line whose mined module records a constructor of `<Type>`
 (case-insensitive; either CamelCase or snake spelling names a module).
