@@ -901,6 +901,13 @@ let map_expr f (expression : Core.expr) =
     | Core.Reward_withdrawn_present -> Core.Reward_withdrawn_present
     | Core.Reward_withdrawn_at_least { bound } ->
         Core.Reward_withdrawn_at_least { bound = f bound }
+    | Core.Mints_own_asset_at_least { name; bound } ->
+        Core.Mints_own_asset_at_least
+          { name = f name; bound = f bound }
+    | Core.Mints_own_asset_present { name } ->
+        Core.Mints_own_asset_present { name = f name }
+    | Core.Mints_own_assets_exactly { count } ->
+        Core.Mints_own_assets_exactly { count = f count }
     | Core.Call (signature, arguments) ->
         Core.Call (signature, List.map f arguments)
     | Core.Field_projection (receiver, field) ->

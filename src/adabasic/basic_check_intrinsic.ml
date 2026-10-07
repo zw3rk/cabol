@@ -43,6 +43,10 @@ let reward_credential_eq_name = "reward_credential_eq"
 let reward_pays_to_key_name = "reward_pays_to_key"
 let reward_withdrawn_present_name = "reward_withdrawn_present"
 let reward_withdrawn_at_least_name = "reward_withdrawn_at_least"
+(* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary. *)
+let mints_own_asset_at_least_name = "mints_own_asset_at_least"
+let mints_own_asset_present_name = "mints_own_asset_present"
+let mints_own_assets_exactly_name = "mints_own_assets_exactly"
 
 let signer_present_arity = "ABAS-E2231"
 let signer_present_list_type = "ABAS-E2232"
@@ -135,6 +139,19 @@ let reward_credential_eq_type = own_script_credential_eq_type
 let reward_pays_to_key_type = outputs_pay_asset_at_least_beneficiary_type
 let reward_withdrawn_bound_type = outputs_pay_asset_at_least_bound_type
 
+(* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary.
+   ABAS-E2290.. are the next free codes in the register (checked against
+   src/adabasic before assignment; the highest prior row is the datum-module
+   pass's ABAS-E2289). Operand-type codes reuse the register rows whose laws
+   they mirror: the token-name operand follows the lane V-A name row
+   ABAS-E2256, the bound and count operands the bound row ABAS-E2257
+   (negative literals ABAS-E2261). *)
+let mints_own_asset_at_least_arity = "ABAS-E2290"
+let mints_own_asset_present_arity = "ABAS-E2291"
+let mints_own_assets_exactly_arity = "ABAS-E2292"
+let mints_own_name_type = outputs_pay_asset_at_least_name_type
+let mints_own_bound_type = outputs_pay_asset_at_least_bound_type
+
 let error_at span code message = Error { code; message; span }
 
 let is_signer_present (callee : identifier) =
@@ -213,6 +230,20 @@ let is_reward_withdrawn_present (callee : identifier) =
 let is_reward_withdrawn_at_least (callee : identifier) =
   String.equal (key callee.spelling) reward_withdrawn_at_least_name
 
+(* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary. *)
+let is_mints_own_asset_at_least (callee : identifier) =
+  String.equal (key callee.spelling) mints_own_asset_at_least_name
+
+let is_mints_own_asset_present (callee : identifier) =
+  String.equal (key callee.spelling) mints_own_asset_present_name
+
+let is_mints_own_assets_exactly (callee : identifier) =
+  String.equal (key callee.spelling) mints_own_assets_exactly_name
+
+let is_minting_boundary_intrinsic callee =
+  is_mints_own_asset_at_least callee || is_mints_own_asset_present callee
+  || is_mints_own_assets_exactly callee
+
 let is_rewarding_boundary_intrinsic callee =
   is_reward_credential_eq callee || is_reward_pays_to_key callee
   || is_reward_withdrawn_present callee || is_reward_withdrawn_at_least callee
@@ -237,6 +268,7 @@ let is_intrinsic callee =
   || is_outputs_pay_asset_at_least_own_script callee
   || is_output_paid_any_asset_own_script callee
   || is_rewarding_boundary_intrinsic callee
+  || is_minting_boundary_intrinsic callee
 
 let reserved_function_collision (name : identifier) =
   if is_signer_present name then
@@ -381,6 +413,24 @@ let reserved_function_collision (name : identifier) =
       (output_paid_to_function_collision,
        Printf.sprintf
          "FUNCTION name %S is reserved for REWARD_WITHDRAWN_AT_LEAST"
+         name.spelling)
+  else if is_mints_own_asset_at_least name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for MINTS_OWN_ASSET_AT_LEAST"
+         name.spelling)
+  else if is_mints_own_asset_present name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for MINTS_OWN_ASSET_PRESENT"
+         name.spelling)
+  else if is_mints_own_assets_exactly name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for MINTS_OWN_ASSETS_EXACTLY"
          name.spelling)
   else None
 
@@ -1042,6 +1092,78 @@ let check_reward_withdrawn_at_least (check : check_expr)
         (Printf.sprintf "%s expects exactly 1 argument (a bound), got %d"
            intrinsic (List.length arguments))
 
+(* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary. The
+   policy view is the minted value (TxInfo.mint); the running policy's own
+   identity is ScriptInfo's Minting payload (Constr 0 [CurrencySymbol]),
+   read from the transaction context only (FAM-2) — so the legs carry no
+   policy operand at all. The token-name operand is a ByteString payload
+   field (the lane V-A name law: token names carry no literal spelling);
+   the bound/count operands follow the value predicates' bound law
+   (non-negative integer literal or an Integer payload field; a negative
+   literal is ABAS-E2261). The forms are purpose-agnostic at check (typed
+   correctly they check); they lower only in the minting route, and any
+   other route refuses them with its own located diagnostic — the same
+   posture as the lane V-A/I-A/X-R forms outside their routes. *)
+
+let check_mints_own_asset_at_least (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "MINTS_OWN_ASSET_AT_LEAST" in
+  match arguments with
+  | [ name_source; bound_source ] ->
+      let* name =
+        check_bytestring_operand check ~intrinsic ~type_code:mints_own_name_type
+          name_source
+      in
+      let* bound =
+        check_integer_bound_operand check ~intrinsic
+          ~type_code:mints_own_bound_type bound_source
+      in
+      Ok
+        ({ Core.node = Core.Mints_own_asset_at_least { name; bound };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span mints_own_asset_at_least_arity
+        (Printf.sprintf
+           "%s expects exactly 2 arguments (token name, bound), got %d"
+           intrinsic (List.length arguments))
+
+let check_mints_own_asset_present (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "MINTS_OWN_ASSET_PRESENT" in
+  match arguments with
+  | [ name_source ] ->
+      let* name =
+        check_bytestring_operand check ~intrinsic ~type_code:mints_own_name_type
+          name_source
+      in
+      Ok
+        ({ Core.node = Core.Mints_own_asset_present { name };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span mints_own_asset_present_arity
+        (Printf.sprintf "%s expects exactly 1 argument (a token name), got %d"
+           intrinsic (List.length arguments))
+
+let check_mints_own_assets_exactly (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "MINTS_OWN_ASSETS_EXACTLY" in
+  match arguments with
+  | [ count_source ] ->
+      let* count =
+        check_integer_bound_operand check ~intrinsic
+          ~type_code:mints_own_bound_type count_source
+      in
+      Ok
+        ({ Core.node = Core.Mints_own_assets_exactly { count };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span mints_own_assets_exactly_arity
+        (Printf.sprintf "%s expects exactly 1 argument (a count), got %d"
+           intrinsic (List.length arguments))
+
 (* Gap-closure 2026-10-03 lane T-A: the validity-end fence shape. The caller
    (Basic_check's ordering-comparison branch) has already checked both
    operands and found the LEFT one to be the Ctx.ValidityEnd projection; this
@@ -1330,6 +1452,12 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
     check_reward_withdrawn_present check source arguments
   else if is_reward_withdrawn_at_least callee then
     check_reward_withdrawn_at_least check source arguments
+  else if is_mints_own_asset_at_least callee then
+    check_mints_own_asset_at_least check source arguments
+  else if is_mints_own_asset_present callee then
+    check_mints_own_asset_present check source arguments
+  else if is_mints_own_assets_exactly callee then
+    check_mints_own_assets_exactly check source arguments
   else
     error_at source.span output_paid_to_arity
       (Printf.sprintf "unknown AdaBasic intrinsic %S" callee.spelling)

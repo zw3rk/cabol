@@ -65,6 +65,10 @@ let rec function_calls (expression : Basic_core.expr) =
   | Basic_core.Reward_pays_to_key { key } -> function_calls key
   | Basic_core.Reward_withdrawn_present -> []
   | Basic_core.Reward_withdrawn_at_least { bound } -> function_calls bound
+  | Basic_core.Mints_own_asset_at_least { name; bound } ->
+      function_calls name @ function_calls bound
+  | Basic_core.Mints_own_asset_present { name } -> function_calls name
+  | Basic_core.Mints_own_assets_exactly { count } -> function_calls count
   | Basic_core.Transaction_outputs _ -> []
   | Basic_core.Field_projection (receiver, _) ->
       function_calls receiver

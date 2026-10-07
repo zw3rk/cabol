@@ -655,7 +655,10 @@ let path_is_datum expression =
    carries no datum, so the purpose payload rides the position every purpose
    shares: the redeemer (the CABOL family model binds REWARD-REDEEMER the
    same way). Rewarding-only: under any other purpose the pre-lane refusal
-   stands, unchanged. *)
+   stands, unchanged.
+   Residual-closure 2026-10-05 stage R3 lane MA: MintingScript (Constr 0
+   [CurrencySymbol]) carries no datum either, so the minting boundary opens
+   the same purpose payload record — `MINTING CONTEXT` joins REWARDING. *)
 let path_is_payload expression =
   match path_spelling expression with
   | [ "payload" ] -> true
@@ -930,8 +933,14 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
     (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary opens the
        purpose payload record. The purpose line already fixed the purpose, so
        the payload decode is a REWARDING-only form; under any other purpose
-       the pre-lane refusal stands (same code, same message). *)
-    if validator_purpose <> Basic_core.Rewarding then
+       the pre-lane refusal stands (same code, same message).
+       Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary
+       opens the same purpose payload record (MintingScript carries no
+       datum), so `MINTING CONTEXT` joins REWARDING. *)
+    if
+      validator_purpose <> Basic_core.Rewarding
+      && validator_purpose <> Basic_core.Minting
+    then
       error_at path.span narrow_error
         "WITH path must narrow DATUM or … SCRIPT for CONTEXT validators"
     else

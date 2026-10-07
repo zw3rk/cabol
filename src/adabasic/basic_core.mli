@@ -236,6 +236,14 @@ and expr_node =
   | Reward_pays_to_key of { key : expr }
   | Reward_withdrawn_present
   | Reward_withdrawn_at_least of { bound : expr }
+  (* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary in
+     REQUIRE position (see basic_core.ml for the lowering contract). The
+     policy view is the minted value (TxInfo.mint); the running policy's
+     own identity is ScriptInfo's Minting payload (Constr 0
+     [CurrencySymbol]), read from the transaction context only — FAM-2. *)
+  | Mints_own_asset_at_least of { name : expr; bound : expr }
+  | Mints_own_asset_present of { name : expr }
+  | Mints_own_assets_exactly of { count : expr }
   | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field
