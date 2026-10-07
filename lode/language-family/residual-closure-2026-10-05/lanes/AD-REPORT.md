@@ -20,6 +20,94 @@ routes unchanged. Corpus evidence at the check/compile level: CU-133
 (`DIM BountyState AS MathBountyDatum = Ctx.Datum`) now compiles end-to-end
 (`adabasic check` exit 0, route-verified in this worktree).
 
+## Corrections (R2 fix round — review wave 1; recorded, not rewritten)
+
+The independent review (REVISE,
+`lode/critical-review/residual-closure-r2/ad/REVIEW.md`) found one
+report-honesty defect (F1) and one code defect (F2), plus three
+informational notes. Per the L2A precedent (`lanes/L2A-REPORT.md`,
+"Correction (R1 fix, mandatory)"): the original text stands as written and
+is corrected HERE — history is not rewritten.
+
+**F1 (HIGH — the "CU-133 compiles end-to-end" claims above are FALSE;
+CU-133 is checks-clean only).** Three sentences claimed it: this
+Summary's "CU-133 … now compiles end-to-end (`adabasic check` exit 0
+…)", the corpus-evidence line "**1 compiles clean end-to-end (exit 0)**",
+and Proposal 1's DO clause "(the locked skeleton; CU-133 compiles
+end-to-end)". The runs behind them were real, but the LABEL was wrong:
+the `check` route is parse + `Basic_check.check` only — `check_source`
+never lowers (`src/adabasic/adabasic_canonical_cli.ml:1176-1180`), so a
+check-route exit 0 is not compile evidence. The refusing code
+(`ABAS-CTX-CORE`, `src/adabasic/basic_context_residual.ml:100-102`) is
+compile-route code the check route never reaches. Mechanism: unlike
+L2A's cached-green masking, nothing was masked here — the lane ran the
+check route and misread its exit as an end-to-end witness. Corrected
+claims (re-run in this fix-round worktree, exit codes observed directly):
+
+- CU-133 `check` → **exit 0, `ok:` — checks clean** (parse + check).
+- CU-133 `compile` → **exit 1**: `61:1: error: [ABAS-LOWER]
+  [ABAS-CTX-CORE] CONTEXT validator body must be WITH … SCRIPT, WITH
+  DATUM, MATCH REDEEMER`; `contract compile` and the lowering
+  `contract check` refuse identically. CU-133's decoded body is
+  REJECT-only and is owned by no residual route.
+- The boundary is PRE-EXISTING and AD-independent: the in-source
+  `WITH DATUM` spelling of the same un-owned shape refuses identically
+  (the pass is a no-op for programs without `Dim_init`).
+
+What STANDS: the capability compiles end-to-end for residual-owned
+bodies — the DIM signer+fence policy compiles through the real CLI to
+67,115 bytes of UPLC + `.uplc.map` (`mode=residual stamp=[RESIDUAL-SC]
+ok`), and all value-level CEK evidence is unaffected. The 90-refusal
+tally stands as CHECK-level evidence (its section header already said
+so); only the CU-133 line's "compiles" wording was false. Proposal 1's DO
+clause is corrected in the fix-round addendum below; Proposal 2's DO
+("route-verified `check` exit 0") was accurate as written and stands.
+The boundary itself is now uncertainty 7 (an admitted, scoped
+limitation).
+
+**F2 (LOW — resolved in CODE, not by amending the proposal text).**
+`merge_injections` compared synthesized records structurally; spans made
+two validators DIMming the SAME spelling to the SAME mined shape always
+unequal, so the second was refused E2213 with a false "different mined
+shapes" message. Fixed in commit `9b60f9910`: `same_shape` compares the
+record name spelling and the ordered field spellings/types — never
+spans — with a fail-closed structural fallback for non-record pairs.
+Why code, not text: (a) the E2213 message lied in its only real firing
+class, and this surface's law is exact located diagnostics; (b) the
+pass's own intent (same-shape merge, different-shape refusal — which the
+drafted ABA-30 DON'T already described) was defeated by the span leak,
+so the fix makes the code match both the intent and the proposed law;
+(c) additive-law clean — every initialized-DIM program was refused at
+base (E2279), so same-shape acceptance lives entirely inside the new
+form's space, the same class of flip the mission ordered. Honest
+sharpening discovered by the fix: with first-hit USES resolution, two
+colliding injections always carry IDENTICAL fields (one spelling-key
+resolves to one module+constructor), so the only reachable merge refusal
+is the case-colliding spelling pair — the E2213 parenthetical now states
+that law, and a genuinely different shape under one spelling-key is
+unreachable (still refused structurally should the resolution law ever
+change; no mined module records a same-named constructor to test it
+with). Tests (A/B-verified this round: both FAIL against the pre-fix
+pass, PASS with it): same-shape same-spelling second DIM accepted (one
+merged record, both validators WITH-DATUM); case-colliding spelling
+refuses E2213 at 11:21 naming the collision law. Lane suite 10/10 OK.
+
+**F3 (INFO — recorded; not trivially removable).** The arm after the
+`Dim_init` binding is UNREACHABLE (`first_dim_init` only yields
+`Dim_init`) but NOT removable: `declaration_node` also carries
+`Dim`/`Let`/`Const`/`Typed_const`, so the arm completes exhaustiveness
+and plain deletion fails the build. It now enumerates the remaining
+constructors explicitly — a future constructor fails the build there
+instead of silently passing through a wildcard (commit `9b60f9910`).
+
+**F4 (INFO — register text).** `rewrite_scope` rewrites `<Name>.<Field>`
+across the body without shadowing tracking: a local rebinding of the DIM
+name after the DIM, followed by a qualified read, reads the datum field,
+not the local. Added to ABA-30's DON'T in the addendum below.
+
+**F5 (INFO — no action).** The lazy USES validation stands as disclosed
+in the semantics table ("and the type unresolved").
+
 **Root cause (at the base commit).** Two stacked refusals:
 
 1. `src/adabasic/basic_type_check.ml:87-123`
@@ -105,7 +193,7 @@ exactly the flip the mission orders. Parse trees, format round trips, and
 the corpus parse sweep are untouched (the pass lives inside check; no
 parse or format route sees the rewrite).
 
-## Value-level evidence (test/adabasic/test_ad_datum_module_dim.ml, 8 cases, all run in this session)
+## Value-level evidence (test/adabasic/test_ad_datum_module_dim.ml, 8 cases at round 1 — 10 after the fix round's two merge-law cases; all run in this session)
 
 `./_build/default/test/adabasic/test_ad_datum_module_dim.exe` →
 `Ran: 8 tests in: 0.15 seconds. OK`
@@ -201,6 +289,27 @@ both outside this WO's ACL.
   IMPROVE 0, REGRESS 0** (all-hold is the expected post-A1-merge state;
   this lane touched no artifacts and the corpus route is parse-level).
 
+**Fix-round gates (all run in the fix-round session, after commits
+`9b60f9910`):** build `DUNE_CACHE=enabled direnv exec . dune build -j 1`
+→ exit 0; lane suites `test_ad_datum_module_dim.exe` → **Ran: 10 tests
+… OK** (8 round-1 + 2 merge-law; the two new cases were A/B-verified to
+FAIL against the pre-fix pass), `test_qr_route_landing.exe` → **Ran: 11
+tests … OK**; **forced** full suite `DUNE_CACHE=enabled direnv exec .
+dune test -j 1 --force` (log `/tmp/ad-fix-fulltest.log`, exit 1) → the
+9 failing OUnit blocks carry EXACTLY the 17 base signatures (2+6+3+1+1+
+1+1+1+1 = 17 failing cases; distinct `suite:case` extraction = the 17
+recorded lines; NEW: none, missing: none) — the seeded
+`GENERATED-PROPERTY-FAILED … generated-model-invalid-renderers seed=51888`
+line is present exactly once here AND in both round-1 logs
+(`/tmp/ad_fulltest.log`, `/tmp/ad-review-fulltest.log`), its suite's
+OUnit summary reports OK, so it is a tolerated constant, not a failure;
+no flake observed (no rerun needed); sweep → **154 rows: HOLD 154,
+IMPROVE 0, REGRESS 0**, exit 0; fixture pins byte-identical before and
+after; the five protected route exits 0 before and after (cabol parse,
+pascard parse, adabasic parse, karda check, cardalog check). CU-133
+re-run this round: `check` → exit 0 `ok:`; `compile` → exit 1
+CTX-CORE at 61:1 (the F1 relabel's grounding).
+
 ## Fixture pin check (before AND after — identical)
 
 ```
@@ -227,6 +336,13 @@ the DIM is this lane's mission (the QR pin records it, above).
    `resolve_type`.
 3. `bbc47376d` — QR route-landing pins flip with the closed gate.
 4. (this commit) — report + dispositions.
+5. `9b60f9910` — (fix round) F2: `merge_injections` compares
+   shape-relevant fields only + the two merge-law tests (A/B-verified);
+   F3: the exhaustiveness arm enumerates the dead constructors.
+6. (this commit) — (fix round) report corrections section (F1 relabels
+   CU-133 checks-clean, records the CTX-CORE boundary as uncertainty 7),
+   proposal addendum (corrected Proposal 1 DO; amended ABA-30 DON'T with
+   the F4 shadowing line).
 
 ## Uncertainties / findings for the reviewer
 
@@ -266,6 +382,17 @@ the DIM is this lane's mission (the QR pin records it, above).
 6. **No goldens to regenerate**: the lane touched no corpus artifacts
    and the new tests assert live compile+eval outcomes (no golden
    files); the QR/AD test updates are in-lane and assertion-preserving.
+7. **(fix round) The compile-route context-residual boundary is an
+   admitted, scoped limitation.** A decoded validator body that no
+   residual route owns — concretely a REJECT-only body, as CU-133's —
+   refuses on every compile route with `ABAS-CTX-CORE`
+   (`basic_context_residual.ml:100-102`), identically for the DIM
+   spelling and the pre-existing WITH DATUM spelling (the boundary
+   predates this lane and is unchanged by it). DIM programs whose legs
+   are residual-owned (signer/fence/value-predicate shapes) compile
+   end-to-end; checks-clean-but-unowned bodies stop at this boundary
+   until a residual route owns their shape. Unblocking is a residual
+   surface decision outside this WO's ACL.
 
 ## REGISTER PROPOSAL
 
@@ -334,6 +461,39 @@ the matching DON'T clause with:
 > diagnostic vocabulary); or shadowing a decoded field name with a local
 > (the decoded names bind like WITH-DATUM fields; a duplicate binds as
 > ABAS-E2202).
+
+### Fix-round addendum (R2 review wave 1 — the controller applies THESE versions where they differ)
+
+**Corrected Proposal 1 DO clause (F1).** Replace Proposal 1's DO line
+"(the locked skeleton; CU-133 compiles end-to-end)" with:
+
+> DO (the locked skeleton; the residual-owned policy compiles end-to-end
+> — 67,115 bytes of UPLC + `.uplc.map` through the real CLI; CU-133
+> checks clean, `check` exit 0, and still refuses at the pre-existing
+> ABAS-CTX-CORE boundary on the compile routes because its REJECT-only
+> body is owned by no residual — see the report's uncertainty 7):
+
+The DON'T clause of Proposal 1 stands as drafted.
+
+**Amended Proposal 2 / ABA-30 (F2 fixed in code; F4 DON'T line).** With
+`merge_injections` now comparing shape-relevant fields only (commit
+`9b60f9910`), ABA-30's first DON'T clause is TRUE as drafted for the
+same-shape case; the DON'T is restated precisely and extended (the
+controller applies this version of ABA-30's DON'T):
+
+> DON'T: two USES lines relied on to merge shapes (first hit wins — one
+> spelling carries one mined shape); two validators DIMming the same
+> spelling to the same mined shape merge as one declaration, and a
+> case-colliding second spelling of the type refuses ABAS-E2213 (one
+> case-folded name carries one declaration — spell the type identically
+> in every validator to share the mined shape); renaming mined fields in
+> the artifact (the mined spelling is the diagnostic vocabulary);
+> shadowing a decoded field name with a local (the decoded names bind
+> like WITH-DATUM fields; a duplicate binds as ABAS-E2202); or rebinding
+> the DIM name locally after the DIM and then reading `<Name>.<Field>`
+> (the qualified read lowers as a datum field decode regardless of the
+> local — the rewrite does not track shadowing; never rebind the DIM
+> name).
 
 ## Dispositions
 
