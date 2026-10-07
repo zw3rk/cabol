@@ -183,4 +183,18 @@ recalibration or a serialized-runner decision).
 Fix rounds (combined workflow, Flash) gated then dispatched; round-2
 re-reviews follow, then merges + R2 exit.
 
-## Stages R3–RC, final gate — pending R2 exit
+### R2 CLOSED 2026-10-08
+
+All three lanes merged with green gates: CL 600a8bc (ACCEPT round 1),
+CO 396da14 (REVISE→fix→round-2 ACCEPT df34ed84d), AD 422855a (REVISE→fix→
+round-2 ACCEPT 02aef76e2). Registers applied at merge: CBL-33 amendment
+(59e34be37, corrected proposal), CLG-25 (8f1ec70f3, renumbered from the
+drafted CLG-24), ABA-27 amendment + ABA-30 (b39cf8aea, fix-round versions
+with the corrected DO and span-blind DON'T; duplicate header cleaned
+c6d794f3f). COMMON-LAWS fixture-route baseline UNCHANGED (no compile-lock
+retirement shipped — CL closed recorded-with-design). Final sweep
+sweep-r2-final.jsonl: 770 HOLD / 0 IMPROVE / 0 REGRESS. Stage outcomes:
+goal §0.2 items — cardalog compile = recorded-with-design (terminal),
+cabol IS OMITTED = shipped, adabasic DIM = shipped.
+
+## Stages R3–RC, final gate — R3 next

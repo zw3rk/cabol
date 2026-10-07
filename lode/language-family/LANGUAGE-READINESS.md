@@ -1,5 +1,22 @@
 # Language readiness matrix (living)
 
+> **RESIDUAL-CLOSURE R2 (2026-10-08, stage landed):** all three lowering
+> gates at terminal states. CO SHIPPED — cabol `IS [NOT] OMITTED` lowers
+> (nested/deeper optionals probe the Maybe Constr tag; SPENDING payload
+> root constant NOT-omitted per the S-02A preamble; REDEEMER/TX-INFO
+> roots refuse located — the round-1 silently-wrong shapes eliminated,
+> reviewer-demonstrated then fixed and re-verified). AD SHIPPED —
+> adabasic initialized `DIM` checks and compiles (E2285-E2289/E2218
+> located refusals; residual-owned policies compile end-to-end). CL
+> RECORDED-WITH-DESIGN — `cardalog compile` on locked modules stays
+> CLOG-LOCKED-ROUTE honestly (tags unpinned by check, relation semantics
+> in hand ports); the joint L+T+S redesign is recorded (CLG-25) for a
+> future stage. Registers: CBL-33 amended, ABA-27 amended + ABA-30,
+> CLG-25. Boundary sweep 770/770 HOLD. Open into R3: the four purposes
+> (MINTING wave first, karda policy-leg-first); R4 census classes;
+> RC corpus closure.
+
+
 > **RESIDUAL-CLOSURE R1 (2026-10-07, stage landed):** the 102 gap-closure
 > route residuals are at terminal states 98/102 (45 rows re-expressed to
 > `accepted` with route-verified exits, 53 `recorded-gap` with sharpened
